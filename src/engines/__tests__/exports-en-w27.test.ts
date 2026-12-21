@@ -6,6 +6,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createElement } from 'react';
 import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
+import * as XLSXNS from 'xlsx';
+
+const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
 const dbMock = vi.hoisted(() => ({
   readSpaceStores: vi.fn(async (_spaceId: string) => ({}) as Record<string, unknown[]>),
@@ -38,7 +41,13 @@ vi.mock('../../core/apk-share', () => ({
 import { generateComprehensiveReportHTML, reportGoalLabel, reportPeriodLabel } from '../comprehensive-report-html';
 import type { ComprehensiveReport } from '../comprehensive-report.engine';
 import { buildDiariesExportHtml } from '../../ui/screens/ProfileScreen_v2/diary-pdf-export';
-import { CoachReportSheet } from '../../ui/screens/ProfileScreen_v2/CoachReportSheet';
+import {
+  CoachReportSheet,
+  buildCoachReportXlsHtml,
+  buildCoachReportXlsxBuffer,
+  saveCoachReportXlsx,
+} from '../../ui/screens/ProfileScreen_v2/CoachReportSheet';
+import { buildCoachReport } from '../coach/coach-report.engine';
 import { addCoachAthlete, emptyCoachState } from '../coach/coach-mode.engine';
 import { setLocale } from '../../data/interactions-labels';
 
@@ -116,6 +125,22 @@ function makeReport(): ComprehensiveReport {
             delta: null,
             trend: 'new',
             unproven: 'bound',
+          },
+        ],
+      },
+      {
+        id: 'training',
+        title: 'Training',
+        icon: '🏋️',
+        metrics: [
+          {
+            label: 'Volume',
+            unit: 'т',
+            prev: 10,
+            current: 12,
+            delta: 2,
+            deltaPct: 20,
+            status: 'info',
           },
         ],
       },
@@ -322,6 +347,40 @@ describe('comprehensive-report-html: EN-вывод и imperial (волна 27)',
     expect(ruImperial).toContain('-0.4 дюйм (-1.2%)');
     expect(ruImperial).toContain('📊 Комплексный отчёт');
   });
+
+  it('training volume т и trends.volumeWeekly: imperial переводит в lb, metric оставляет числа', () => {
+    const report = makeReport();
+    const metricEn = generateComprehensiveReportHTML(report, undefined, { locale: 'en' });
+    expect(metricEn).toContain('Volume (t)');
+    expect(metricEn).toContain('>10</td>');
+    expect(metricEn).toContain('>12</td>');
+    expect(metricEn).toContain('>12.5</td>');
+    expect(metricEn).toContain('+2 t (+20.0%)');
+    expect(metricEn).not.toContain('22046.2');
+
+    const imperialEn = generateComprehensiveReportHTML(report, undefined, { locale: 'en', units: 'imperial' });
+    expect(imperialEn).toContain('Volume (lb)');
+    expect(imperialEn).toContain('>22046.2</td>');
+    expect(imperialEn).toContain('>26455.5</td>');
+    expect(imperialEn).toContain('+4409.2 lb (+20.0%)');
+    expect(imperialEn).toContain('>27557.8</td>');
+    expect(imperialEn).not.toContain('Volume (t)');
+    expect(imperialEn).not.toMatch(/[А-Яа-яЁё]/);
+
+    const metricRu = generateComprehensiveReportHTML(report);
+    expect(metricRu).toContain('Объём (т)');
+    expect(metricRu).toContain('>10</td>');
+    expect(metricRu).toContain('>12</td>');
+    expect(metricRu).toContain('>12.5</td>');
+    expect(metricRu).toContain('+2 т (+20.0%)');
+
+    const imperialRu = generateComprehensiveReportHTML(report, undefined, { units: 'imperial' });
+    expect(imperialRu).toContain('Объём (lb)');
+    expect(imperialRu).toContain('>22046.2</td>');
+    expect(imperialRu).toContain('>26455.5</td>');
+    expect(imperialRu).toContain('+4409.2 lb (+20.0%)');
+    expect(imperialRu).toContain('>27557.8</td>');
+  });
 });
 
 const diaryPayload = {
@@ -523,5 +582,68 @@ describe('CoachReportSheet: текст/HTML/CSV следуют локали (в�
     await waitFor(() => expect(shareMock.printed).toHaveLength(1));
     expect(shareMock.printed[0]).toContain('<html lang="en">');
     expect(shareMock.printed[0]).toContain('Report: Ivan');
+  });
+
+  it('EN XLSX и резервный HTML-XLS: листы Summary/Metrics/Text, английские подписи, RU-дефолт прежний', async () => {
+    const weights = [
+      { date: '2026-11-02', kg: 82.5 },
+      { date: '2026-11-08', kg: 82 },
+    ];
+    const report = buildCoachReport({
+      athlete: { name: 'Ivan', direction: 'PL', goal: 'Squat 200', group: 'Evening', startedAt: '2026-09-01' },
+      period: { from: '2026-11-02', to: '2026-11-08', label: 'week Nov 2–Nov 8' },
+      sessions: [{ date: '2026-11-02', tonnage: 500, sets: [{ exercise: 'Squat', weight: 100, reps: 5 }] }],
+      weights,
+      notes: [{ createdAt: '2026-11-03T10:00:00.000Z', title: 'Sleep', body: '6 h' }],
+      adherenceLine: 'adherence: 2 of 3',
+      generatedAt: '2026-11-08',
+    });
+
+    const wb = XLSX.read(await buildCoachReportXlsxBuffer(report, weights, 'Report: Ivan', 'en'), { type: 'array' });
+    expect(wb.SheetNames).toEqual(['Summary', 'Metrics', 'Text']);
+    const summary = XLSX.utils.sheet_to_json(wb.Sheets['Summary'], { header: 1, raw: true }) as any[][];
+    expect(summary[0]).toEqual(['Metric', 'Value']);
+    expect(summary.some((r) => r[0] === 'Athlete' && r[1] === 'Ivan')).toBe(true);
+    const metrics = XLSX.utils.sheet_to_json(wb.Sheets['Metrics'], { header: 1, raw: true }) as any[][];
+    expect(metrics[0]).toEqual(['Section', 'Metric', 'Value', 'Date', 'Note']);
+    expect(metrics.some((r) => r[0] === 'Weight' && r[1] === 'Weigh-in' && r[2] === 82.5)).toBe(true);
+    expect(metrics.some((r) => r[0] === 'Exercise' && r[1] === 'Squat' && String(r[4]).includes('sets 1'))).toBe(true);
+    const textRows = XLSX.utils.sheet_to_json(wb.Sheets['Text'], { header: 1, raw: true }) as any[][];
+    expect(textRows[0]).toEqual(['Report text']);
+    expect(textRows[1]).toEqual(['Report: Ivan']);
+
+    const ruHtml = buildCoachReportXlsHtml(report, weights, 'Отчёт: Ivan');
+    expect(buildCoachReportXlsHtml(report, weights, 'Отчёт: Ivan', 'ru')).toBe(ruHtml);
+    expect(ruHtml).toContain('<title>Отчёт: Ivan</title>');
+    expect(ruHtml).toContain('<h3>Сводка</h3>');
+
+    const enHtml = buildCoachReportXlsHtml(report, weights, 'Report: Ivan', 'en');
+    expect(enHtml).toContain('<title>Report: Ivan</title>');
+    expect(enHtml).toContain('<h3>Summary</h3>');
+    expect(enHtml).toContain('<h3>Metrics</h3>');
+    expect(enHtml).toContain('<h3>Text</h3>');
+    expect(enHtml).toContain('<td>Report text</td>');
+    expect(enHtml).toContain('<td>Diary record</td>');
+    expect(enHtml).not.toMatch(/[А-Яа-яЁё]/);
+
+    let savedHtml = '';
+    const outcome = await saveCoachReportXlsx(
+      report,
+      weights,
+      'Report: Ivan',
+      'Ivan_report',
+      {
+        saveBlobApk: async () => 'failed' as const,
+        saveTextFileApk: async (_name, text) => {
+          savedHtml = text;
+          return 'saved' as const;
+        },
+        shareOutcomeLabel: (o) => `[${o}]`,
+      },
+      'en',
+    );
+    expect(savedHtml).toBe(enHtml);
+    expect(outcome).toContain('💾 Saved · XLSX not built');
+    expect(outcome).not.toContain('резервн');
   });
 });

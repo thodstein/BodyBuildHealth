@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { generateComprehensiveReport } from '../../engines/comprehensive-report.engine';
-import { generateComprehensiveReportHTML } from '../../engines/comprehensive-report-html';
+import {
+  generateComprehensiveReportHTML,
+  reportPeriodLabel as comprehensiveReportPeriodLabel,
+} from '../../engines/comprehensive-report-html';
 import { loadReportPhotosWithMigration, saveReportPhotos } from '../../engines/report-photo-store';
 import { ReportSparkline } from '../../ui/components/ReportSparkline';
 import { MetricCard } from '../../ui/components/MetricCard';
@@ -8,6 +11,7 @@ import type { ComprehensiveReport, ProgressPhoto, ReportMetric } from '../../eng
 import { colors, glassCard, inputStyle } from '../screens/ProfileScreen_v2/ui';
 import { isIsoDate, localIsoDate, localIsoDateOffset } from '../../core/local-date';
 import { getLocale } from '../../data/interactions-labels';
+import { formatProfileDate, localeTag, pick, useLocale, type Locale } from './ProfileScreen_v2/profile-i18n';
 import { useProfileRefresh } from '../../core/profile-manager';
 import {
   convertKgText,
@@ -44,6 +48,7 @@ import {
   reportPeriodLabel,
   reportPeriodSummary,
   resolveReportPeriodMode,
+  type ReportPeriodMetaLike,
   type ReportPeriodMode,
 } from './ProfileScreen_v2/report-export';
 
@@ -57,9 +62,78 @@ const PROGRESS_PHOTO_MAX_FILE_BYTES = 12 * 1024 * 1024;
 const PROGRESS_PHOTO_MAX_DATA_URL_CHARS = 1_500_000;
 const PROGRESS_PHOTOS_TOTAL_DATA_URL_CHARS = 2_500_000;
 const PROGRESS_PHOTO_DATA_URL_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i;
-const PROGRESS_PHOTO_STORE_ERROR = '⚠ Не удалось сохранить фото: недостаточно места в хранилище';
-const PROGRESS_PHOTO_BUDGET_ERROR =
-  '⚠ Фото не загружены: файлы слишком большие (превышен суммарный лимит размера фото)';
+type LocalizedText = { ru: string; en: string };
+const PROGRESS_PHOTO_STORE_ERROR: LocalizedText = {
+  ru: '⚠ Не удалось сохранить фото: недостаточно места в хранилище',
+  en: '⚠ Could not save photos: not enough storage space',
+};
+const PROGRESS_PHOTO_BUDGET_ERROR: LocalizedText = {
+  ru: '⚠ Фото не загружены: файлы слишком большие (превышен суммарный лимит размера фото)',
+  en: '⚠ Photos not uploaded: files are too large (total photo size limit exceeded)',
+};
+
+const REPORT_TEMPLATE_LABELS_EN: Record<ReportTemplate, string> = {
+  full: 'Full',
+  doctor: 'For doctor',
+  coach: 'For coach',
+};
+
+const REPORT_TEMPLATE_DESCRIPTIONS_EN: Record<ReportTemplate, string> = {
+  full: 'All sections, photos, trends and recommendations in original order.',
+  doctor: 'Labs, risks, blood pressure, symptoms and recommendations with notes; no photos or trends.',
+  coach: 'Training, weight, recovery, support, photos and trends; recommendations — safety only.',
+};
+
+function localizedTemplateLabel(template: ReportTemplate, locale: Locale = 'ru'): string {
+  if (locale !== 'en') return reportTemplateLabel(template);
+  const t = isReportTemplate(template) ? template : 'full';
+  return REPORT_TEMPLATE_LABELS_EN[t];
+}
+
+function localizedTemplateDescription(template: ReportTemplate, locale: Locale = 'ru'): string {
+  if (locale !== 'en') return reportTemplateDescription(template);
+  const t = isReportTemplate(template) ? template : 'full';
+  return REPORT_TEMPLATE_DESCRIPTIONS_EN[t];
+}
+
+function localizedPeriodLabel(meta: ReportPeriodMetaLike, locale: Locale): string {
+  if (locale !== 'en') return reportPeriodLabel(meta);
+  return comprehensiveReportPeriodLabel(meta, 'en');
+}
+
+function localizedPeriodSummary(meta: ReportPeriodMetaLike, locale: Locale): string {
+  if (locale !== 'en') return reportPeriodSummary(meta);
+  const label = comprehensiveReportPeriodLabel(meta, 'en');
+  if (resolveReportPeriodMode(meta) === 'custom') return label;
+  if (meta.dateFrom || meta.dateTo) {
+    const from = meta.dateFrom ? formatProfileDate(meta.dateFrom, 'en') || meta.dateFrom : '';
+    const to = meta.dateTo ? formatProfileDate(meta.dateTo, 'en') || meta.dateTo : '';
+    return `${label} · ${from} — ${to}`;
+  }
+  return label;
+}
+
+function formatReportDateLocalized(iso: string | undefined, locale: Locale): string {
+  if (locale !== 'en') return formatIsoDateRu(iso || '');
+  return iso ? formatProfileDate(iso, 'en') || iso : '';
+}
+
+/** Честная единица в EN-выводе: кг→kg, см→cm, т→t, дюйм→in; RU — как есть. */
+function localizedMetricUnitLabel(unit: string | undefined, locale: Locale): string | undefined {
+  if (!unit || locale !== 'en') return unit;
+  switch (unit) {
+    case 'кг':
+      return 'kg';
+    case 'см':
+      return 'cm';
+    case 'т':
+      return 't';
+    case 'дюйм':
+      return 'in';
+    default:
+      return unit;
+  }
+}
 
 /** Компактный текстовый снимок отчёта для просмотра из «Архива отчётов» профиля. */
 export interface ReportArchiveSnapshot {
@@ -93,18 +167,18 @@ function metaPeriodModeOf(meta: unknown): unknown {
   return meta && typeof meta === 'object' ? (meta as Record<string, unknown>).periodMode : undefined;
 }
 
-function snapshotStatusLabel(m: ReportMetric): string {
-  if (m.unproven === 'bound') return 'БЕЗ ВЫВОДА';
-  if (m.unproven === 'no_norm') return 'НЕТ НОРМЫ';
+function snapshotStatusLabel(m: ReportMetric, locale: Locale = 'ru'): string {
+  if (m.unproven === 'bound') return pick(locale, 'БЕЗ ВЫВОДА', 'NO VERDICT');
+  if (m.unproven === 'no_norm') return pick(locale, 'НЕТ НОРМЫ', 'NO NORM');
   switch (m.status) {
     case 'normal':
-      return 'НОРМА';
+      return pick(locale, 'НОРМА', 'NORMAL');
     case 'warning':
-      return 'ВНИМАНИЕ';
+      return pick(locale, 'ВНИМАНИЕ', 'WARNING');
     case 'critical':
-      return 'КРИТИЧНО';
+      return pick(locale, 'КРИТИЧНО', 'CRITICAL');
     case 'info':
-      return 'ИНФО';
+      return pick(locale, 'ИНФО', 'INFO');
     default:
       return '';
   }
@@ -167,7 +241,9 @@ export function buildReportArchiveSnapshot(
   fallbackType: 'weekly' | 'monthly',
   template: ReportTemplate = 'full',
   periodMode?: ReportPeriodMode,
+  opts?: { locale?: Locale },
 ): ReportArchiveSnapshot {
+  const locale: Locale = opts?.locale === 'en' ? 'en' : 'ru';
   const units = getProfileUnits();
   const t = isReportTemplate(template) ? template : 'full';
   const templated = applyReportTemplate(report, t);
@@ -182,23 +258,37 @@ export function buildReportArchiveSnapshot(
     dateTo,
     periodMode: periodMode ?? metaPeriodMode,
   });
-  const period = reportPeriodSummary({ type, dateFrom, dateTo, periodMode: resolvedPeriodMode });
-  const title = 'Комплексный отчёт';
-  const lines: string[] = [title, period, `Шаблон: ${reportTemplateLabel(t)}`];
+  const period = localizedPeriodSummary({ type, dateFrom, dateTo, periodMode: resolvedPeriodMode }, locale);
+  const title = pick(locale, 'Комплексный отчёт', 'Comprehensive report');
+  const lines: string[] = [
+    title,
+    period,
+    pick(locale, `Шаблон: ${reportTemplateLabel(t)}`, `Template: ${localizedTemplateLabel(t, locale)}`),
+  ];
 
   const profileBits: string[] = [];
   if (meta?.userName) profileBits.push(meta.userName);
-  if (meta?.age) profileBits.push(`${meta.age} лет`);
-  if (meta?.sex === 'male') profileBits.push('мужской');
-  else if (meta?.sex === 'female') profileBits.push('женский');
-  if (profileBits.length) lines.push(`Профиль: ${profileBits.join(' | ')}`);
-  if (meta?.generatedAt) lines.push(`Сформирован: ${meta.generatedAt}`);
+  if (meta?.age) profileBits.push(`${meta.age} ${pick(locale, 'лет', 'years')}`);
+  if (meta?.sex === 'male') profileBits.push(pick(locale, 'мужской', 'male'));
+  else if (meta?.sex === 'female') profileBits.push(pick(locale, 'женский', 'female'));
+  if (profileBits.length) lines.push(`${pick(locale, 'Профиль', 'Profile')}: ${profileBits.join(' | ')}`);
+  if (meta?.generatedAt) lines.push(`${pick(locale, 'Сформирован', 'Generated')}: ${meta.generatedAt}`);
   if (meta?.courseWeek) {
-    lines.push(`Курс: неделя ${meta.courseWeek}${meta.coursePhase ? ` (${meta.coursePhase})` : ''}`);
+    lines.push(
+      pick(
+        locale,
+        `Курс: неделя ${meta.courseWeek}${meta.coursePhase ? ` (${meta.coursePhase})` : ''}`,
+        `Cycle: week ${meta.courseWeek}${meta.coursePhase ? ` (${meta.coursePhase})` : ''}`,
+      ),
+    );
   }
   if (meta?.cyclePhase) {
     lines.push(
-      `Цикл: ${meta.cyclePhase.label}, ${meta.cyclePhase.cycleDay}-й день (из ${meta.cyclePhase.cycleLength})`,
+      pick(
+        locale,
+        `Цикл: ${meta.cyclePhase.label}, ${meta.cyclePhase.cycleDay}-й день (из ${meta.cyclePhase.cycleLength})`,
+        `Cycle: ${meta.cyclePhase.label}, day ${meta.cyclePhase.cycleDay} (of ${meta.cyclePhase.cycleLength})`,
+      ),
     );
   }
 
@@ -208,7 +298,8 @@ export function buildReportArchiveSnapshot(
     const metrics = Array.isArray(section.metrics) ? section.metrics : [];
     for (const rawMetric of metrics) {
       const m = displayReportMetric(rawMetric, units);
-      const unit = m.unit ? ` ${m.unit}` : '';
+      const localizedUnit = localizedMetricUnitLabel(m.unit, locale);
+      const unit = localizedUnit ? ` ${localizedUnit}` : '';
       const parts = [`• ${m.label}: ${formatVal(m.prev)} → ${formatVal(m.current)}${unit}`];
       if (m.delta !== undefined && m.delta !== null) {
         const pct =
@@ -217,62 +308,72 @@ export function buildReportArchiveSnapshot(
             : '';
         parts.push(`Δ ${m.delta > 0 ? '+' : ''}${formatVal(m.delta)}${unit}${pct}`);
       }
-      const status = snapshotStatusLabel(m);
+      const status = snapshotStatusLabel(m, locale);
       if (status) parts.push(status);
-      if (m.note) parts.push(`примечание: ${m.note}`);
+      if (m.note) parts.push(`${pick(locale, 'примечание', 'note')}: ${m.note}`);
       lines.push(parts.join(' | '));
     }
   }
 
   const support = templated.support;
-  lines.push('', '💉 Курс ААС + Поддержка');
+  lines.push('', pick(locale, '💉 Курс ААС + Поддержка', '💉 AAS cycle + Support'));
   const course = support?.course;
   if (course?.isActive) {
     lines.push(
-      `Курс: старт ${course.startDate || '—'} | неделя ${course.weekCurrent} из ${course.weekTotal} | фаза: ${course.phase || '—'}`,
+      pick(
+        locale,
+        `Курс: старт ${course.startDate || '—'} | неделя ${course.weekCurrent} из ${course.weekTotal} | фаза: ${course.phase || '—'}`,
+        `Cycle: start ${course.startDate || '—'} | week ${course.weekCurrent} of ${course.weekTotal} | phase: ${course.phase || '—'}`,
+      ),
     );
   }
   const substances = Array.isArray(course?.substances) ? course.substances : [];
   if (substances.length) {
-    lines.push('Вещества:');
+    lines.push(pick(locale, 'Вещества:', 'Substances:'));
     for (const s of substances) {
       lines.push(
-        `• ${s.name} | ${s.className || '—'} | ${s.doseDisplay} | ${s.route === 'inject' ? 'Инъекция' : 'Орально'} | ${s.frequency} | нед. ${s.startWeek}-${s.endWeek}`,
+        `• ${s.name} | ${s.className || '—'} | ${s.doseDisplay} | ${pick(locale, s.route === 'inject' ? 'Инъекция' : 'Орально', s.route === 'inject' ? 'Injection' : 'Oral')} | ${s.frequency} | ${pick(locale, `нед. ${s.startWeek}-${s.endWeek}`, `wk ${s.startWeek}-${s.endWeek}`)}`,
       );
     }
   }
   const supplements = Array.isArray(support?.supplements) ? support.supplements : [];
   if (supplements.length) {
-    lines.push(`БАДы (${supplements.length}):`);
+    lines.push(pick(locale, `БАДы (${supplements.length}):`, `Supplements (${supplements.length}):`));
     for (const s of supplements) {
       lines.push(`• ${s.name} — ${s.doseMg > 0 ? `${s.doseMg} ${s.unit}` : '—'}`);
     }
   }
   const monitoring = Array.isArray(support?.monitoring) ? support.monitoring : [];
   if (monitoring.length) {
-    lines.push('Мониторинг анализов:');
+    lines.push(pick(locale, 'Мониторинг анализов:', 'Lab monitoring:'));
     for (const m of monitoring) {
-      lines.push(`• ${m.marker} — ${m.when}${m.targetRange ? ` (цель: ${m.targetRange})` : ''}`);
+      lines.push(
+        `• ${m.marker} — ${m.when}${m.targetRange ? ` (${pick(locale, 'цель', 'target')}: ${m.targetRange})` : ''}`,
+      );
     }
   }
   if (support?.pillBurden) {
     const pb = support.pillBurden;
     lines.push(
-      `Нагрузка: ${pb.totalSubstances} веществ, ~${pb.pillsPerDay} таб/день${pb.feasibility ? `, переносимость: ${pb.feasibility}` : ''}`,
+      pick(
+        locale,
+        `Нагрузка: ${pb.totalSubstances} веществ, ~${pb.pillsPerDay} таб/день${pb.feasibility ? `, переносимость: ${pb.feasibility}` : ''}`,
+        `Pill burden: ${pb.totalSubstances} substances, ~${pb.pillsPerDay} pills/day${pb.feasibility ? `, tolerability: ${pb.feasibility}` : ''}`,
+      ),
     );
   }
 
   // Блоки безопасности печатаются в снимке ВСЕХ шаблонов.
   const depletionWarnings = Array.isArray(support?.depletionWarnings) ? support.depletionWarnings : [];
   if (depletionWarnings.length) {
-    lines.push('', '⚠ Предупреждения по дефицитам');
+    lines.push('', pick(locale, '⚠ Предупреждения по дефицитам', '⚠ Depletion warnings'));
     for (const w of depletionWarnings) {
       lines.push(`• ${w.depleter} → ${w.depleted}: ${w.recommendation}`);
     }
   }
   const conflicts = Array.isArray(support?.conflicts) ? support.conflicts : [];
   if (conflicts.length) {
-    lines.push('', '⚠ Конфликты поддержки');
+    lines.push('', pick(locale, '⚠ Конфликты поддержки', '⚠ Support conflicts'));
     for (const c of conflicts) {
       lines.push(
         `• ${c.a} + ${c.b}: ${c.effect}${c.severity ? ` [${c.severity}]` : ''}${c.advice ? ` — ${c.advice}` : ''}`,
@@ -281,25 +382,37 @@ export function buildReportArchiveSnapshot(
   }
   if (templated.pedRisk) {
     const pr = templated.pedRisk;
-    const subs = Array.isArray(pr.subs) && pr.subs.length ? `; активные БАД: ${pr.subs.join(', ')}` : '';
-    lines.push('', `🛡 PED риск: до ${formatVal(pr.riskBefore)} → после ${formatVal(pr.riskAfter)} баллов${subs}`);
+    const subs =
+      Array.isArray(pr.subs) && pr.subs.length
+        ? `; ${pick(locale, 'активные БАД', 'active supplements')}: ${pr.subs.join(', ')}`
+        : '';
+    lines.push(
+      '',
+      pick(
+        locale,
+        `🛡 PED риск: до ${formatVal(pr.riskBefore)} → после ${formatVal(pr.riskAfter)} баллов${subs}`,
+        `🛡 PED risk: up to ${formatVal(pr.riskBefore)} → after ${formatVal(pr.riskAfter)} points${subs}`,
+      ),
+    );
   }
 
   const trends = templated.trends;
   if (trends && Array.isArray(trends.weightWeekly) && trends.weightWeekly.length) {
-    lines.push('', '📈 Тренды по неделям');
+    lines.push('', pick(locale, '📈 Тренды по неделям', '📈 Weekly trends'));
     trends.weightWeekly.forEach((w, i) => {
-      const weightText = units === 'metric' ? `${formatVal(w.kg)} кг` : formatWeight(w.kg, units);
-      const bits = [`${w.week}: вес ${weightText}`];
+      const weightText =
+        units === 'metric' ? `${formatVal(w.kg)} ${pick(locale, 'кг', 'kg')}` : formatWeight(w.kg, units);
+      const bits = [`${w.week}: ${pick(locale, 'вес', 'weight')} ${weightText}`];
       const hrv = trends.hrvWeekly?.[i]?.avg;
       const volume = trends.volumeWeekly?.[i]?.tonnes;
       const risk = trends.riskWeekly?.[i]?.score;
-      if (hrv !== undefined && hrv !== null) bits.push(`HRV ${Math.round(hrv)} мс`);
+      if (hrv !== undefined && hrv !== null) bits.push(`HRV ${Math.round(hrv)} ${pick(locale, 'мс', 'ms')}`);
       if (volume !== undefined && volume !== null) {
-        const volumeText = units === 'metric' ? `${volume.toFixed(1)} т` : formatWeight(volume * 1000, units);
-        bits.push(`объём ${volumeText}`);
+        const volumeText =
+          units === 'metric' ? `${volume.toFixed(1)} ${pick(locale, 'т', 't')}` : formatWeight(volume * 1000, units);
+        bits.push(`${pick(locale, 'объём', 'volume')} ${volumeText}`);
       }
-      if (risk !== undefined && risk !== null) bits.push(`риск ${Math.round(risk)}`);
+      if (risk !== undefined && risk !== null) bits.push(`${pick(locale, 'риск', 'risk')} ${Math.round(risk)}`);
       lines.push(`• ${bits.join(' | ')}`);
     });
   }
@@ -308,8 +421,16 @@ export function buildReportArchiveSnapshot(
   if (recommendations.length) {
     const heading =
       t === 'coach'
-        ? `📋 Рекомендации по безопасности (${recommendations.length})`
-        : `📋 Рекомендации для врача (${recommendations.length})`;
+        ? pick(
+            locale,
+            `📋 Рекомендации по безопасности (${recommendations.length})`,
+            `📋 Safety recommendations (${recommendations.length})`,
+          )
+        : pick(
+            locale,
+            `📋 Рекомендации для врача (${recommendations.length})`,
+            `📋 Recommendations for the doctor (${recommendations.length})`,
+          );
     lines.push('', heading);
     for (const r of recommendations) {
       const text = r.text ? convertKgText(r.text, units) : '';
@@ -319,12 +440,12 @@ export function buildReportArchiveSnapshot(
 
   const notesRaw = typeof templated.userNotes === 'string' ? templated.userNotes.trim() : '';
   const notes = notesRaw ? convertKgText(notesRaw, units) : '';
-  lines.push('', '📝 Дополнительные сведения', notes || '—');
+  lines.push('', pick(locale, '📝 Дополнительные сведения', '📝 Additional information'), notes || '—');
 
   let text = lines.join('\n');
   let truncated = false;
   if (text.length > REPORT_SNAPSHOT_MAX_CHARS) {
-    const suffix = '\n… (сокращено)';
+    const suffix = pick(locale, '\n… (сокращено)', '\n… (truncated)');
     text = text.slice(0, REPORT_SNAPSHOT_MAX_CHARS - suffix.length) + suffix;
     truncated = true;
   }
@@ -334,11 +455,20 @@ export function buildReportArchiveSnapshot(
 
 export type ArchiveSaveOutcome = 'saved' | 'saved_without_snapshot' | 'failed';
 
-function archiveSaveStatusLabel(outcome: ArchiveSaveOutcome, template: ReportTemplate = 'full'): string {
-  const tpl = ` · шаблон: ${reportTemplateLabel(template)}`;
-  if (outcome === 'saved') return `💾 Отчёт сохранён в архив${tpl}`;
-  if (outcome === 'saved_without_snapshot') return `💾 Отчёт сохранён в архив${tpl} (без снимка — не хватило места)`;
-  return '⚠ Не удалось сохранить отчёт в архив';
+function archiveSaveStatusLabel(outcome: ArchiveSaveOutcome, template: ReportTemplate = 'full'): LocalizedText {
+  const t = isReportTemplate(template) ? template : 'full';
+  const ruTpl = ` · шаблон: ${reportTemplateLabel(t)}`;
+  const enTpl = ` · template: ${localizedTemplateLabel(t, 'en')}`;
+  if (outcome === 'saved') {
+    return { ru: `💾 Отчёт сохранён в архив${ruTpl}`, en: `💾 Report saved to archive${enTpl}` };
+  }
+  if (outcome === 'saved_without_snapshot') {
+    return {
+      ru: `💾 Отчёт сохранён в архив${ruTpl} (без снимка — не хватило места)`,
+      en: `💾 Report saved to archive${enTpl} (no snapshot — not enough space)`,
+    };
+  }
+  return { ru: '⚠ Не удалось сохранить отчёт в архив', en: '⚠ Could not save report to archive' };
 }
 
 function readProfileReportEntries(): Array<Record<string, unknown>> {
@@ -360,6 +490,7 @@ export function saveComprehensiveReportToArchive(
   fallbackType: 'weekly' | 'monthly',
   template: ReportTemplate = 'full',
   periodMode?: ReportPeriodMode,
+  opts?: { locale?: Locale },
 ): ArchiveSaveOutcome {
   try {
     const t = isReportTemplate(template) ? template : 'full';
@@ -403,7 +534,7 @@ export function saveComprehensiveReportToArchive(
     const existingHasSnapshot = !!existing && !!existing.snapshot;
     let snapshotEntry: Record<string, unknown> | null = null;
     try {
-      const snapshot = buildReportArchiveSnapshot(report, fallbackType, t, resolvedPeriodMode);
+      const snapshot = buildReportArchiveSnapshot(report, fallbackType, t, resolvedPeriodMode, opts);
       snapshotEntry = { ...baseEntry, title: snapshot.title, period: snapshot.period, snapshot };
     } catch {
       // Снимок мог не собраться/не влезть в квоту — решаем ниже, можно ли писать метаданные.
@@ -440,65 +571,122 @@ async function compressProgressPhoto(dataUrl: string): Promise<string> {
   }
 }
 
-function copyTsvStatusLabel(outcome: ApkShareOutcome, filename: string): string {
-  if (outcome === 'copied') return `📋 Скопировано: TSV для Excel (${filename})`;
-  if (outcome === 'shared') return `📤 Отправлено: TSV для Excel (${filename})`;
-  if (outcome === 'saved') return `💾 Сохранено: TSV для Excel (${filename})`;
-  return '⚠ Не удалось скопировать TSV (буфер обмена недоступен)';
+function copyTsvStatusLabel(outcome: ApkShareOutcome, filename: string): LocalizedText {
+  if (outcome === 'copied') {
+    return { ru: `📋 Скопировано: TSV для Excel (${filename})`, en: `📋 Copied: TSV for Excel (${filename})` };
+  }
+  if (outcome === 'shared') {
+    return { ru: `📤 Отправлено: TSV для Excel (${filename})`, en: `📤 Sent: TSV for Excel (${filename})` };
+  }
+  if (outcome === 'saved') {
+    return { ru: `💾 Сохранено: TSV для Excel (${filename})`, en: `💾 Saved: TSV for Excel (${filename})` };
+  }
+  return {
+    ru: '⚠ Не удалось скопировать TSV (буфер обмена недоступен)',
+    en: '⚠ Could not copy TSV (clipboard unavailable)',
+  };
 }
 
-function csvStatusLabel(outcome: ApkShareOutcome, filename: string): string {
-  if (outcome === 'saved') return `💾 Сохранено: CSV для Excel (${filename})`;
-  if (outcome === 'shared') return `📤 Отправлено: CSV для Excel (${filename})`;
-  if (outcome === 'copied') return `📋 Скопировано: CSV для Excel (${filename})`;
-  return `⚠ Не удалось сохранить CSV (${filename})`;
+function csvStatusLabel(outcome: ApkShareOutcome, filename: string): LocalizedText {
+  if (outcome === 'saved') {
+    return { ru: `💾 Сохранено: CSV для Excel (${filename})`, en: `💾 Saved: CSV for Excel (${filename})` };
+  }
+  if (outcome === 'shared') {
+    return { ru: `📤 Отправлено: CSV для Excel (${filename})`, en: `📤 Sent: CSV for Excel (${filename})` };
+  }
+  if (outcome === 'copied') {
+    return { ru: `📋 Скопировано: CSV для Excel (${filename})`, en: `📋 Copied: CSV for Excel (${filename})` };
+  }
+  return { ru: `⚠ Не удалось сохранить CSV (${filename})`, en: `⚠ Could not save CSV (${filename})` };
 }
 
-function printStatusLabel(outcome: ApkShareOutcome): string {
-  if (outcome === 'saved') return '🖨 HTML готов к печати: PDF сохраните через диалог печати';
-  if (outcome === 'shared') return '📤 HTML отправлен';
-  if (outcome === 'copied') return '📋 HTML/текст скопирован';
-  return '⚠ Не удалось открыть печать или сохранить HTML';
+function printStatusLabel(outcome: ApkShareOutcome): LocalizedText {
+  if (outcome === 'saved') {
+    return {
+      ru: '🖨 HTML готов к печати: PDF сохраните через диалог печати',
+      en: '🖨 HTML ready to print: save the PDF via the print dialog',
+    };
+  }
+  if (outcome === 'shared') return { ru: '📤 HTML отправлен', en: '📤 HTML sent' };
+  if (outcome === 'copied') return { ru: '📋 HTML/текст скопирован', en: '📋 HTML/text copied' };
+  return {
+    ru: '⚠ Не удалось открыть печать или сохранить HTML',
+    en: '⚠ Could not open print or save HTML',
+  };
 }
 
-function xlsxStatusLabel(outcome: ApkShareOutcome, filename: string): string {
-  if (outcome === 'saved') return `💾 Сохранено: XLSX для Excel (${filename})`;
-  if (outcome === 'shared') return `📤 Отправлено: XLSX для Excel (${filename})`;
-  if (outcome === 'copied') return `📋 Скопировано: XLSX для Excel (${filename})`;
-  return `⚠ Не удалось сохранить XLSX (${filename})`;
+function xlsxStatusLabel(outcome: ApkShareOutcome, filename: string): LocalizedText {
+  if (outcome === 'saved') {
+    return { ru: `💾 Сохранено: XLSX для Excel (${filename})`, en: `💾 Saved: XLSX for Excel (${filename})` };
+  }
+  if (outcome === 'shared') {
+    return { ru: `📤 Отправлено: XLSX для Excel (${filename})`, en: `📤 Sent: XLSX for Excel (${filename})` };
+  }
+  if (outcome === 'copied') {
+    return { ru: `📋 Скопировано: XLSX для Excel (${filename})`, en: `📋 Copied: XLSX for Excel (${filename})` };
+  }
+  return { ru: `⚠ Не удалось сохранить XLSX (${filename})`, en: `⚠ Could not save XLSX (${filename})` };
 }
 
-function xlsxFallbackStatusLabel(outcome: ApkShareOutcome, filename: string): string {
-  if (outcome === 'saved') return `💾 Сохранено: XLS для Excel (${filename}) — резервная HTML-таблица`;
-  if (outcome === 'shared') return `📤 Отправлено: XLS для Excel (${filename}) — резервная HTML-таблица`;
-  if (outcome === 'copied') return `📋 Скопировано: XLS для Excel (${filename})`;
-  return `⚠ Не удалось сохранить XLSX и резервный XLS (${filename})`;
+function xlsxFallbackStatusLabel(outcome: ApkShareOutcome, filename: string): LocalizedText {
+  if (outcome === 'saved') {
+    return {
+      ru: `💾 Сохранено: XLS для Excel (${filename}) — резервная HTML-таблица`,
+      en: `💾 Saved: XLS for Excel (${filename}) — fallback HTML table`,
+    };
+  }
+  if (outcome === 'shared') {
+    return {
+      ru: `📤 Отправлено: XLS для Excel (${filename}) — резервная HTML-таблица`,
+      en: `📤 Sent: XLS for Excel (${filename}) — fallback HTML table`,
+    };
+  }
+  if (outcome === 'copied') {
+    return { ru: `📋 Скопировано: XLS для Excel (${filename})`, en: `📋 Copied: XLS for Excel (${filename})` };
+  }
+  return {
+    ru: `⚠ Не удалось сохранить XLSX и резервный XLS (${filename})`,
+    en: `⚠ Could not save XLSX or fallback XLS (${filename})`,
+  };
+}
+
+const SHARE_OUTCOME_LABELS_EN: Record<ApkShareOutcome, string> = {
+  saved: '💾 Saved',
+  shared: '📤 Sent',
+  copied: '📋 Copied',
+  failed: '⚠ Failed',
+};
+
+function shareOutcomeLabelLocalized(outcome: ApkShareOutcome, locale: Locale): string {
+  if (locale === 'en') return SHARE_OUTCOME_LABELS_EN[outcome] ?? '⚠ Failed';
+  return shareOutcomeLabel(outcome);
 }
 
 type PeriodPreset = ReportPeriodMode;
 
-const PERIOD_PRESETS: Array<{ id: PeriodPreset; label: string }> = [
-  { id: '7d', label: '7д' },
-  { id: '30d', label: '30д' },
-  { id: '90d', label: '90д' },
-  { id: 'custom', label: 'Произвольный' },
+const PERIOD_PRESETS: Array<{ id: PeriodPreset; label: string; labelEn: string }> = [
+  { id: '7d', label: '7д', labelEn: '7d' },
+  { id: '30d', label: '30д', labelEn: '30d' },
+  { id: '90d', label: '90д', labelEn: '90d' },
+  { id: 'custom', label: 'Произвольный', labelEn: 'Custom' },
 ];
 
 export const ReportsScreen: React.FC = () => {
   useProfileRefresh();
+  const locale = useLocale();
   const units = getProfileUnits();
   const [type, setType] = useState<'weekly' | 'monthly'>('weekly');
   const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({});
   const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('7d');
   const [customFrom, setCustomFrom] = useState(() => localIsoDateOffset(-14));
   const [customTo, setCustomTo] = useState(() => localIsoDate());
-  const [customError, setCustomError] = useState<string | null>(null);
+  const [customError, setCustomError] = useState<LocalizedText | null>(null);
   const [template, setTemplate] = useState<ReportTemplate>('full');
   const templateRef = useRef<ReportTemplate>(template);
   templateRef.current = template;
   const [report, setReport] = useState<ComprehensiveReport | null>(null);
   const [loading, setLoading] = useState(true);
-  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [generationError, setGenerationError] = useState<LocalizedText | null>(null);
   const [attempt, setAttempt] = useState(0);
   // Заметки читаем синхронно при инициализации состояния: генерация отчёта
   // стартует сразу после mount и не должна затирать сохранённые заметки пустым
@@ -521,7 +709,7 @@ export const ReportsScreen: React.FC = () => {
   const [xlsxOutcome, setXlsxOutcome] = useState<ApkShareOutcome | null>(null);
   const [xlsxFallback, setXlsxFallback] = useState(false);
   const [xlsxLoading, setXlsxLoading] = useState(false);
-  const [ioStatus, setIoStatus] = useState<string | null>(null);
+  const [ioStatus, setIoStatus] = useState<LocalizedText | null>(null);
   const prevTemplateRef = useRef<ReportTemplate>(template);
 
   useEffect(() => {
@@ -587,6 +775,7 @@ export const ReportsScreen: React.FC = () => {
           type,
           templateRef.current,
           periodAtRequest,
+          { locale: getLocale() },
         );
         setReport(reportWithNotes);
         if (notesNow !== userNotesRef.current) {
@@ -599,7 +788,12 @@ export const ReportsScreen: React.FC = () => {
       } catch (err) {
         if (cancelled) return;
         setReport(null);
-        setGenerationError(err instanceof Error && err.message ? err.message : 'Не удалось сформировать отчёт');
+        const message = err instanceof Error && err.message ? err.message : '';
+        setGenerationError(
+          message
+            ? { ru: message, en: message }
+            : { ru: 'Не удалось сформировать отчёт', en: 'Could not generate the report' },
+        );
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -626,7 +820,9 @@ export const ReportsScreen: React.FC = () => {
       const base = reportRef.current;
       if (!base) return;
       try {
-        saveComprehensiveReportToArchive({ ...base, userNotes }, type, templateRef.current);
+        saveComprehensiveReportToArchive({ ...base, userNotes }, type, templateRef.current, undefined, {
+          locale: getLocale(),
+        });
       } catch {
         /* архив — необязательный слой */
       }
@@ -641,7 +837,13 @@ export const ReportsScreen: React.FC = () => {
     prevTemplateRef.current = template;
     const base = reportRef.current;
     if (!base) return;
-    const outcome = saveComprehensiveReportToArchive({ ...base, userNotes: userNotesRef.current }, type, template);
+    const outcome = saveComprehensiveReportToArchive(
+      { ...base, userNotes: userNotesRef.current },
+      type,
+      template,
+      undefined,
+      { locale: getLocale() },
+    );
     setIoStatus(archiveSaveStatusLabel(outcome, template));
   }, [template, type]);
 
@@ -660,16 +862,16 @@ export const ReportsScreen: React.FC = () => {
       units: getProfileUnits(),
     });
     const filename = `health-report-${type}-${localIsoDate()}.html`;
-    void printHtmlApk(html, filename, buildReportTSV(templateReport))
+    void printHtmlApk(html, filename, buildReportTSV(templateReport, { locale: getLocale() }))
       .then((outcome) => setIoStatus(printStatusLabel(outcome)))
       .catch(() => setIoStatus(printStatusLabel('failed')));
   }, [templateReport, type]);
 
   const handleCopyTSV = useCallback(() => {
     if (!templateReport) return;
-    const tsv = buildReportTSV(templateReport);
+    const tsv = buildReportTSV(templateReport, { locale });
     const filename = `health-report-${type}-${localIsoDate()}.tsv`;
-    void copyOrShareText(tsv, 'Комплексный отчёт')
+    void copyOrShareText(tsv, pick(locale, 'Комплексный отчёт', 'Comprehensive report'))
       .then((outcome) => {
         setCopyOutcome(outcome);
         setIoStatus(copyTsvStatusLabel(outcome, filename));
@@ -678,11 +880,11 @@ export const ReportsScreen: React.FC = () => {
         setCopyOutcome('failed');
         setIoStatus(copyTsvStatusLabel('failed', filename));
       });
-  }, [templateReport, type]);
+  }, [templateReport, type, locale]);
 
   const handleDownloadCSV = useCallback(() => {
     if (!templateReport) return;
-    const csv = buildReportCSV(templateReport);
+    const csv = buildReportCSV(templateReport, { locale });
     const filename = `health-report-${type}-${template}-${localIsoDate()}.csv`;
     void saveTextFileApk(filename, csv, 'text/csv;charset=utf-8')
       .then((outcome) => {
@@ -693,7 +895,7 @@ export const ReportsScreen: React.FC = () => {
         setCsvOutcome('failed');
         setIoStatus(csvStatusLabel('failed', filename));
       });
-  }, [templateReport, type, template]);
+  }, [templateReport, type, template, locale]);
 
   const handleDownloadXLSX = useCallback(async () => {
     if (!templateReport || xlsxLoading || typeof Blob === 'undefined') return;
@@ -758,25 +960,37 @@ export const ReportsScreen: React.FC = () => {
     const from = customFrom.trim();
     const to = customTo.trim();
     if (!from || !to) {
-      setCustomError('Укажите даты начала и окончания периода');
+      setCustomError({
+        ru: 'Укажите даты начала и окончания периода',
+        en: 'Enter the period start and end dates',
+      });
       return;
     }
     if (!isIsoDate(from) || !isIsoDate(to)) {
-      setCustomError('Некорректная дата');
+      setCustomError({ ru: 'Некорректная дата', en: 'Invalid date' });
       return;
     }
     if (from > to) {
-      setCustomError('Дата начала должна быть не позже даты окончания');
+      setCustomError({
+        ru: 'Дата начала должна быть не позже даты окончания',
+        en: 'Start date must not be later than end date',
+      });
       return;
     }
     const todayIso = localIsoDate();
     if (from > todayIso || to > todayIso) {
-      setCustomError('Дата не может быть позже сегодняшней');
+      setCustomError({
+        ru: 'Дата не может быть позже сегодняшней',
+        en: 'The date cannot be later than today',
+      });
       return;
     }
     const span = reportDaySpan(from, to);
     if (span !== null && span > REPORT_CUSTOM_MAX_SPAN_DAYS) {
-      setCustomError(`Период не может превышать ${REPORT_CUSTOM_MAX_SPAN_DAYS} дней`);
+      setCustomError({
+        ru: `Период не может превышать ${REPORT_CUSTOM_MAX_SPAN_DAYS} дней`,
+        en: `The period cannot exceed ${REPORT_CUSTOM_MAX_SPAN_DAYS} days`,
+      });
       return;
     }
     setCustomError(null);
@@ -849,15 +1063,21 @@ export const ReportsScreen: React.FC = () => {
           }
         }
         if (newPhotos.length === 0) {
-          const reason =
+          const reason: LocalizedText =
             tooLarge > 0 && unreadable === 0 && invalidType === 0
-              ? 'файл слишком большой'
+              ? { ru: 'файл слишком большой', en: 'file is too large' }
               : unreadable > 0 && tooLarge === 0 && invalidType === 0
-                ? 'файл не читается'
+                ? { ru: 'файл не читается', en: 'file cannot be read' }
                 : invalidType > 0 && tooLarge === 0 && unreadable === 0
-                  ? 'неподдерживаемый формат изображения'
-                  : 'файлы слишком большие, не читаются или неподдерживаемый формат';
-          setIoStatus(`⚠ Фото не загружены: ${reason}`);
+                  ? { ru: 'неподдерживаемый формат изображения', en: 'unsupported image format' }
+                  : {
+                      ru: 'файлы слишком большие, не читаются или неподдерживаемый формат',
+                      en: 'files are too large, unreadable, or in an unsupported format',
+                    };
+          setIoStatus({
+            ru: `⚠ Фото не загружены: ${reason.ru}`,
+            en: `⚠ Photos not uploaded: ${reason.en}`,
+          });
           return;
         }
         // Функциональное обновление от актуального списка: onload-и больше не
@@ -871,15 +1091,32 @@ export const ReportsScreen: React.FC = () => {
         }
         const saved = await persistPhotos(updated);
         if (saved) {
-          const notes: string[] = [];
+          const notesRu: string[] = [];
+          const notesEn: string[] = [];
           if (overflowCount > 0) {
-            notes.push(`выбрано больше ${PROGRESS_PHOTOS_MAX} фото — взяты первые ${PROGRESS_PHOTOS_MAX}`);
+            notesRu.push(`выбрано больше ${PROGRESS_PHOTOS_MAX} фото — взяты первые ${PROGRESS_PHOTOS_MAX}`);
+            notesEn.push(`more than ${PROGRESS_PHOTOS_MAX} photos selected — first ${PROGRESS_PHOTOS_MAX} used`);
           }
-          if (droppedOld > 0) notes.push(`вытеснено старых фото: ${droppedOld}`);
-          if (tooLarge > 0) notes.push(`пропущено слишком больших: ${tooLarge}`);
-          if (unreadable > 0) notes.push(`не прочитано: ${unreadable}`);
-          if (invalidType > 0) notes.push(`неподдерживаемый формат: ${invalidType}`);
-          setIoStatus(`📸 Фото сохранены: ${newPhotos.length}${notes.length ? ` (${notes.join('; ')})` : ''}`);
+          if (droppedOld > 0) {
+            notesRu.push(`вытеснено старых фото: ${droppedOld}`);
+            notesEn.push(`old photos replaced: ${droppedOld}`);
+          }
+          if (tooLarge > 0) {
+            notesRu.push(`пропущено слишком больших: ${tooLarge}`);
+            notesEn.push(`too large skipped: ${tooLarge}`);
+          }
+          if (unreadable > 0) {
+            notesRu.push(`не прочитано: ${unreadable}`);
+            notesEn.push(`unreadable: ${unreadable}`);
+          }
+          if (invalidType > 0) {
+            notesRu.push(`неподдерживаемый формат: ${invalidType}`);
+            notesEn.push(`unsupported format: ${invalidType}`);
+          }
+          setIoStatus({
+            ru: `📸 Фото сохранены: ${newPhotos.length}${notesRu.length ? ` (${notesRu.join('; ')})` : ''}`,
+            en: `📸 Photos saved: ${newPhotos.length}${notesEn.length ? ` (${notesEn.join('; ')})` : ''}`,
+          });
         }
       } finally {
         try {
@@ -907,7 +1144,7 @@ export const ReportsScreen: React.FC = () => {
   if (loading) {
     return (
       <div className="rep-screen" style={{ padding: 20, textAlign: 'center', color: colors.textMuted }}>
-        Формирование отчёта...
+        {pick(locale, 'Формирование отчёта...', 'Generating report...')}
       </div>
     );
   }
@@ -916,9 +1153,18 @@ export const ReportsScreen: React.FC = () => {
     return (
       <div className="rep-screen" style={{ padding: 20, textAlign: 'center', color: colors.textMuted }}>
         <div role="alert" style={{ fontSize: 13, color: colors.danger, marginBottom: 10, lineHeight: 1.5 }}>
-          ⚠ {generationError || 'Не удалось сформировать отчёт'}
+          ⚠{' '}
+          {generationError
+            ? generationError[locale]
+            : pick(locale, 'Не удалось сформировать отчёт', 'Could not generate the report')}
         </div>
-        <div style={{ fontSize: 11, marginBottom: 14 }}>Проверьте данные и попробуйте сформировать отчёт ещё раз.</div>
+        <div style={{ fontSize: 11, marginBottom: 14 }}>
+          {pick(
+            locale,
+            'Проверьте данные и попробуйте сформировать отчёт ещё раз.',
+            'Check the data and try generating the report again.',
+          )}
+        </div>
         <button
           type="button"
           onClick={handleRetry}
@@ -934,7 +1180,7 @@ export const ReportsScreen: React.FC = () => {
             cursor: 'pointer',
           }}
         >
-          Повторить
+          {pick(locale, 'Повторить', 'Retry')}
         </button>
       </div>
     );
@@ -951,46 +1197,52 @@ export const ReportsScreen: React.FC = () => {
     dateTo: activeMeta?.dateTo || '',
     periodMode: metaPeriodMode,
   });
-  const periodLabel = reportPeriodLabel({
-    type: metaType,
-    dateFrom: activeMeta?.dateFrom || '',
-    dateTo: activeMeta?.dateTo || '',
-    periodMode: resolvedPeriodMode,
-  });
+  const periodLabel = localizedPeriodLabel(
+    {
+      type: metaType,
+      dateFrom: activeMeta?.dateFrom || '',
+      dateTo: activeMeta?.dateTo || '',
+      periodMode: resolvedPeriodMode,
+    },
+    locale,
+  );
   const periodHasCustomDates = resolvedPeriodMode === 'custom';
   const copyLabel =
     copyOutcome === null
-      ? '📋 Копировать TSV (Excel)'
+      ? pick(locale, '📋 Копировать TSV (Excel)', '📋 Copy TSV (Excel)')
       : copyOutcome === 'copied'
-        ? '✓ Скопировано'
+        ? pick(locale, '✓ Скопировано', '✓ Copied')
         : copyOutcome === 'shared'
-          ? '✓ Отправлено'
-          : shareOutcomeLabel(copyOutcome);
+          ? pick(locale, '✓ Отправлено', '✓ Sent')
+          : shareOutcomeLabelLocalized(copyOutcome, locale);
   const csvLabel =
     csvOutcome === null
-      ? '💾 Скачать CSV (Excel)'
+      ? pick(locale, '💾 Скачать CSV (Excel)', '💾 Download CSV (Excel)')
       : csvOutcome === 'saved'
-        ? '✓ CSV сохранён'
+        ? pick(locale, '✓ CSV сохранён', '✓ CSV saved')
         : csvOutcome === 'shared'
-          ? '✓ CSV отправлен'
+          ? pick(locale, '✓ CSV отправлен', '✓ CSV sent')
           : csvOutcome === 'copied'
-            ? '✓ CSV скопирован'
-            : shareOutcomeLabel(csvOutcome);
+            ? pick(locale, '✓ CSV скопирован', '✓ CSV copied')
+            : shareOutcomeLabelLocalized(csvOutcome, locale);
   const xlsxLabel = xlsxLoading
-    ? '⏳ Формирование XLSX…'
+    ? pick(locale, '⏳ Формирование XLSX…', '⏳ Building XLSX…')
     : xlsxOutcome === null
-      ? '💾 Скачать XLSX'
+      ? pick(locale, '💾 Скачать XLSX', '💾 Download XLSX')
       : xlsxFallback && xlsxOutcome === 'saved'
-        ? '✓ XLS сохранён (резерв)'
+        ? pick(locale, '✓ XLS сохранён (резерв)', '✓ XLS saved (fallback)')
         : xlsxFallback && xlsxOutcome === 'shared'
-          ? '✓ XLS отправлен (резерв)'
+          ? pick(locale, '✓ XLS отправлен (резерв)', '✓ XLS sent (fallback)')
           : xlsxOutcome === 'saved'
-            ? '✓ XLSX сохранён'
+            ? pick(locale, '✓ XLSX сохранён', '✓ XLSX saved')
             : xlsxOutcome === 'shared'
-              ? '✓ XLSX отправлен'
-              : shareOutcomeLabel(xlsxOutcome);
+              ? pick(locale, '✓ XLSX отправлен', '✓ XLSX sent')
+              : shareOutcomeLabelLocalized(xlsxOutcome, locale);
   const xlsxDisabled = xlsxLoading || typeof Blob === 'undefined';
-  const recommendationsHeading = template === 'coach' ? '📋 Рекомендации по безопасности' : '📋 Рекомендации для врача';
+  const recommendationsHeading =
+    template === 'coach'
+      ? pick(locale, '📋 Рекомендации по безопасности', '📋 Safety recommendations')
+      : pick(locale, '📋 Рекомендации для врача', '📋 Recommendations for the doctor');
 
   return (
     <div className="rep-screen" style={{ padding: '0 0 80px', maxWidth: 900, margin: '0 auto' }}>
@@ -1010,9 +1262,15 @@ export const ReportsScreen: React.FC = () => {
           borderBottom: '1px solid rgba(255,255,255,0.06)',
         }}
       >
-        <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>📊 Комплексный отчёт</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+          {pick(locale, '📊 Комплексный отчёт', '📊 Comprehensive report')}
+        </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <div role="group" aria-label="Период отчёта" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div
+            role="group"
+            aria-label={pick(locale, 'Период отчёта', 'Report period')}
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+          >
             {PERIOD_PRESETS.map((p) => (
               <button
                 key={p.id}
@@ -1031,11 +1289,15 @@ export const ReportsScreen: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                {p.label}
+                {pick(locale, p.label, p.labelEn)}
               </button>
             ))}
           </div>
-          <div role="group" aria-label="Шаблон отчёта" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div
+            role="group"
+            aria-label={pick(locale, 'Шаблон отчёта', 'Report template')}
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+          >
             {REPORT_TEMPLATES.map((t) => (
               <button
                 key={t.id}
@@ -1054,7 +1316,7 @@ export const ReportsScreen: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                {t.label}
+                {localizedTemplateLabel(t.id, locale)}
               </button>
             ))}
           </div>
@@ -1142,7 +1404,7 @@ export const ReportsScreen: React.FC = () => {
               cursor: 'pointer',
             }}
           >
-            🖨 Печать / HTML (PDF через печать)
+            {pick(locale, '🖨 Печать / HTML (PDF через печать)', '🖨 Print / HTML (PDF via print)')}
           </button>
         </div>
       </div>
@@ -1150,7 +1412,7 @@ export const ReportsScreen: React.FC = () => {
       {periodPreset === 'custom' && (
         <div
           role="group"
-          aria-label="Произвольный период"
+          aria-label={pick(locale, 'Произвольный период', 'Custom period')}
           style={{
             ...glassCard,
             marginTop: 12,
@@ -1174,7 +1436,7 @@ export const ReportsScreen: React.FC = () => {
               flex: '1 1 150px',
             }}
           >
-            Дата начала
+            {pick(locale, 'Дата начала', 'Start date')}
             <input
               id="report-custom-from"
               type="date"
@@ -1199,7 +1461,7 @@ export const ReportsScreen: React.FC = () => {
               flex: '1 1 150px',
             }}
           >
-            Дата окончания
+            {pick(locale, 'Дата окончания', 'End date')}
             <input
               id="report-custom-to"
               type="date"
@@ -1227,11 +1489,11 @@ export const ReportsScreen: React.FC = () => {
               cursor: 'pointer',
             }}
           >
-            Сформировать
+            {pick(locale, 'Сформировать', 'Generate')}
           </button>
           {customError && (
             <div role="alert" style={{ flexBasis: '100%', fontSize: 11, fontWeight: 600, color: colors.danger }}>
-              {customError}
+              {customError[locale]}
             </div>
           )}
         </div>
@@ -1239,45 +1501,52 @@ export const ReportsScreen: React.FC = () => {
 
       {ioStatus && (
         <div role="status" style={{ fontSize: 11, fontWeight: 600, color: colors.textMuted, padding: '6px 2px 0' }}>
-          {ioStatus}
+          {ioStatus[locale]}
         </div>
       )}
       <div
         data-report-template={template}
         style={{ fontSize: 10.5, color: colors.textMuted, padding: '6px 2px 0', lineHeight: 1.45 }}
       >
-        Шаблон: <b style={{ color: colors.text }}>{reportTemplateLabel(template)}</b> —{' '}
-        {reportTemplateDescription(template)}
+        {pick(locale, 'Шаблон:', 'Template:')}{' '}
+        <b style={{ color: colors.text }}>{localizedTemplateLabel(template, locale)}</b> —{' '}
+        {localizedTemplateDescription(template, locale)}
       </div>
 
       <div style={{ padding: '12px 0' }}>
         <div style={{ ...glassCard, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
-          <b style={{ color: colors.text }}>{report.meta.userName}</b> | {report.meta.age || '—'} лет |{' '}
-          {report.meta.sex === 'male' ? '♂' : report.meta.sex === 'female' ? '♀' : '—'} |<b> {periodLabel}</b>
+          <b style={{ color: colors.text }}>{report.meta.userName}</b> | {report.meta.age || '—'}{' '}
+          {pick(locale, 'лет', 'years')} | {report.meta.sex === 'male' ? '♂' : report.meta.sex === 'female' ? '♀' : '—'}{' '}
+          |<b> {periodLabel}</b>
           {!periodHasCustomDates && (
             <>
               {' '}
-              | {formatIsoDateRu(report.meta.dateFrom)} — {formatIsoDateRu(report.meta.dateTo)}
+              | {formatReportDateLocalized(report.meta.dateFrom, locale)} —{' '}
+              {formatReportDateLocalized(report.meta.dateTo, locale)}
             </>
           )}
           {report.meta.courseWeek && (
             <span>
               {' '}
-              | Курс: нед. {report.meta.courseWeek} ({report.meta.coursePhase || 'course'})
+              | {pick(locale, 'Курс: нед.', 'Cycle: wk')} {report.meta.courseWeek} (
+              {report.meta.coursePhase || 'course'})
             </span>
           )}
           {report.meta.cyclePhase && (
             <span>
               {' '}
-              | Цикл: {report.meta.cyclePhase.label.toLowerCase()}, {report.meta.cyclePhase.cycleDay}-й день (из{' '}
-              {report.meta.cyclePhase.cycleLength})
+              | {pick(locale, 'Цикл:', 'Cycle:')} {report.meta.cyclePhase.label.toLowerCase()},{' '}
+              {pick(locale, `${report.meta.cyclePhase.cycleDay}-й день`, `day ${report.meta.cyclePhase.cycleDay}`)} (
+              {pick(locale, 'из', 'of')} {report.meta.cyclePhase.cycleLength})
             </span>
           )}
         </div>
 
         {template !== 'doctor' ? (
           <div style={{ ...glassCard, marginBottom: 12 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: colors.text }}>📸 Фото прогресса</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: colors.text }}>
+              {pick(locale, '📸 Фото прогресса', '📸 Progress photos')}
+            </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
               {photos.map((p, i) => (
                 <div key={i} style={{ width: '45%', minWidth: 140, position: 'relative' }}>
@@ -1289,7 +1558,7 @@ export const ReportsScreen: React.FC = () => {
                   />
                   <button
                     type="button"
-                    aria-label={`Удалить фото ${i + 1}`}
+                    aria-label={pick(locale, `Удалить фото ${i + 1}`, `Delete photo ${i + 1}`)}
                     onClick={() => handleDeletePhoto(i)}
                     style={{
                       position: 'absolute',
@@ -1311,12 +1580,14 @@ export const ReportsScreen: React.FC = () => {
                     <span aria-hidden="true">×</span>
                   </button>
                   <div style={{ fontSize: 10, color: colors.textMuted, marginTop: 2 }}>
-                    {p.date} {p.label || ''}
+                    {locale === 'en' ? formatProfileDate(p.date, 'en') || p.date : p.date} {p.label || ''}
                   </div>
                 </div>
               ))}
               {photos.length === 0 && (
-                <div style={{ fontSize: 11, color: colors.textMuted }}>Нет фото. Загрузите до 4 фото.</div>
+                <div style={{ fontSize: 11, color: colors.textMuted }}>
+                  {pick(locale, 'Нет фото. Загрузите до 4 фото.', 'No photos. Upload up to 4 photos.')}
+                </div>
               )}
             </div>
             <input
@@ -1332,7 +1603,7 @@ export const ReportsScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              aria-label="Загрузить фото прогресса"
+              aria-label={pick(locale, 'Загрузить фото прогресса', 'Upload progress photos')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -1347,16 +1618,23 @@ export const ReportsScreen: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              📷 Загрузить фото
+              {pick(locale, '📷 Загрузить фото', '📷 Upload photo')}
             </button>
             <div style={{ fontSize: 10, color: colors.textMuted, marginTop: 6 }}>
-              До 4 фото; перед сохранением сжимаются (длинная сторона до 1600px) и хранятся в IndexedDB устройства —
-              localStorage больше не раздувается base64.
+              {pick(
+                locale,
+                'До 4 фото; перед сохранением сжимаются (длинная сторона до 1600px) и хранятся в IndexedDB устройства — localStorage больше не раздувается base64.',
+                'Up to 4 photos; compressed before saving (long side up to 1600px) and stored in device IndexedDB — localStorage is no longer bloated with base64.',
+              )}
             </div>
           </div>
         ) : (
           <div style={{ ...glassCard, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
-            📸 Фото прогресса не включаются в шаблон «Для врача».
+            {pick(
+              locale,
+              '📸 Фото прогресса не включаются в шаблон «Для врача».',
+              '📸 Progress photos are not included in the “For doctor” template.',
+            )}
           </div>
         )}
 
@@ -1367,7 +1645,7 @@ export const ReportsScreen: React.FC = () => {
             </div>
             <div style={{ display: 'grid', gap: 8 }}>
               {section.metrics.map((m, i) => (
-                <MetricCard key={i} {...m} compact />
+                <MetricCard key={i} {...m} unit={localizedMetricUnitLabel(m.unit, locale)} compact />
               ))}
             </div>
           </div>
@@ -1375,12 +1653,15 @@ export const ReportsScreen: React.FC = () => {
 
         <div style={{ ...glassCard, marginBottom: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
-            💉 Курс ААС + Поддержка
+            {pick(locale, '💉 Курс ААС + Поддержка', '💉 AAS cycle + Support')}
           </div>
           {activeReport.support.course.isActive && (
             <div style={{ fontSize: 11, color: colors.textMuted, marginBottom: 8 }}>
-              Старт: {activeReport.support.course.startDate} | Неделя {activeReport.support.course.weekCurrent} из{' '}
-              {activeReport.support.course.weekTotal} | Фаза: {activeReport.support.course.phase}
+              {pick(
+                locale,
+                `Старт: ${activeReport.support.course.startDate} | Неделя ${activeReport.support.course.weekCurrent} из ${activeReport.support.course.weekTotal} | Фаза: ${activeReport.support.course.phase}`,
+                `Start: ${activeReport.support.course.startDate} | Week ${activeReport.support.course.weekCurrent} of ${activeReport.support.course.weekTotal} | Phase: ${activeReport.support.course.phase}`,
+              )}
             </div>
           )}
           {activeReport.support.course.substances.length > 0 && (
@@ -1389,22 +1670,22 @@ export const ReportsScreen: React.FC = () => {
                 <thead>
                   <tr style={{ background: 'rgba(255,255,255,0.04)' }}>
                     <th style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'left' }}>
-                      Вещество
+                      {pick(locale, 'Вещество', 'Substance')}
                     </th>
                     <th style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}>
-                      Класс
+                      {pick(locale, 'Класс', 'Class')}
                     </th>
                     <th style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}>
-                      Доза
+                      {pick(locale, 'Доза', 'Dose')}
                     </th>
                     <th style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}>
-                      Путь
+                      {pick(locale, 'Путь', 'Route')}
                     </th>
                     <th style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}>
-                      Кратность
+                      {pick(locale, 'Кратность', 'Frequency')}
                     </th>
                     <th style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}>
-                      Недели
+                      {pick(locale, 'Недели', 'Weeks')}
                     </th>
                   </tr>
                 </thead>
@@ -1425,7 +1706,7 @@ export const ReportsScreen: React.FC = () => {
                       <td
                         style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}
                       >
-                        {s.route === 'inject' ? 'Инъекция' : 'Орально'}
+                        {s.route === 'inject' ? pick(locale, 'Инъекция', 'Injection') : pick(locale, 'Орально', 'Oral')}
                       </td>
                       <td
                         style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}
@@ -1447,7 +1728,11 @@ export const ReportsScreen: React.FC = () => {
           {activeReport.support.supplements.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.text }}>
-                💊 БАДы ({activeReport.support.supplements.length})
+                {pick(
+                  locale,
+                  `💊 БАДы (${activeReport.support.supplements.length})`,
+                  `💊 Supplements (${activeReport.support.supplements.length})`,
+                )}
               </div>
               <div style={{ display: 'grid', gap: 4 }}>
                 {activeReport.support.supplements.slice(0, 10).map((s, i) => (
@@ -1472,7 +1757,7 @@ export const ReportsScreen: React.FC = () => {
 
           <div style={{ marginTop: 12 }}>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.text }}>
-              🔬 Мониторинг анализов
+              {pick(locale, '🔬 Мониторинг анализов', '🔬 Lab monitoring')}
             </div>
             <div style={{ display: 'grid', gap: 4 }}>
               {activeReport.support.monitoring.map((m, i) => (
@@ -1496,8 +1781,9 @@ export const ReportsScreen: React.FC = () => {
           </div>
 
           <div style={{ marginTop: 10, fontSize: 11, color: colors.textMuted }}>
-            <b>Нагрузка:</b> {activeReport.support.pillBurden.totalSubstances} веществ, ~
-            {activeReport.support.pillBurden.pillsPerDay} таб/день
+            <b>{pick(locale, 'Нагрузка:', 'Pill burden:')}</b> {activeReport.support.pillBurden.totalSubstances}{' '}
+            {pick(locale, 'веществ', 'substances')}, ~{activeReport.support.pillBurden.pillsPerDay}{' '}
+            {pick(locale, 'таб/день', 'pills/day')}
             {activeReport.support.pillBurden.feasibility !== 'Низкая' && (
               <span>
                 {' '}
@@ -1509,7 +1795,7 @@ export const ReportsScreen: React.FC = () => {
           {activeReport.support.depletionWarnings.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.warning }}>
-                ⚠ Дефициты на поддержке
+                {pick(locale, '⚠ Дефициты на поддержке', '⚠ Depletion warnings')}
               </div>
               {activeReport.support.depletionWarnings.map((w, i) => (
                 <div
@@ -1533,7 +1819,7 @@ export const ReportsScreen: React.FC = () => {
           {activeReport.support.conflicts.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.danger }}>
-                ⚠ Конфликты поддержки
+                {pick(locale, '⚠ Конфликты поддержки', '⚠ Support conflicts')}
               </div>
               {activeReport.support.conflicts.map((c, i) => (
                 <div
@@ -1561,8 +1847,9 @@ export const ReportsScreen: React.FC = () => {
 
           {activeReport.pedRisk && (
             <div style={{ marginTop: 10, fontSize: 11, color: colors.textMuted }}>
-              <b>🛡 PED риск:</b> до {formatVal(activeReport.pedRisk.riskBefore)} → после{' '}
-              {formatVal(activeReport.pedRisk.riskAfter)} баллов
+              <b>{pick(locale, '🛡 PED риск:', '🛡 PED risk:')}</b> {pick(locale, 'до', 'up to')}{' '}
+              {formatVal(activeReport.pedRisk.riskBefore)} → {pick(locale, 'после', 'after')}{' '}
+              {formatVal(activeReport.pedRisk.riskAfter)} {pick(locale, 'баллов', 'points')}
             </div>
           )}
         </div>
@@ -1593,12 +1880,16 @@ export const ReportsScreen: React.FC = () => {
 
         <div style={{ ...glassCard, marginBottom: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8, color: colors.text }}>
-            📝 Дополнительные сведения
+            {pick(locale, '📝 Дополнительные сведения', '📝 Additional information')}
           </div>
           <textarea
             value={userNotes}
             onChange={(e) => setUserNotes(e.target.value)}
-            placeholder="Запишите всё, что считаете важным для врача: стрессовые факторы, изменения сна, диеты, побочные эффекты, вопросы..."
+            placeholder={pick(
+              locale,
+              'Запишите всё, что считаете важным для врача: стрессовые факторы, изменения сна, диеты, побочные эффекты, вопросы...',
+              'Write down anything important for the doctor: stress, sleep changes, diets, side effects, questions...',
+            )}
             rows={4}
             style={{ ...inputStyle, resize: 'vertical', minHeight: 80 }}
           />
@@ -1614,8 +1905,9 @@ export const ReportsScreen: React.FC = () => {
             borderTop: '1px solid rgba(255,255,255,0.06)',
           }}
         >
-          Сформировано автоматически | {new Date().toLocaleString('ru-RU')} | Health Engine TZ v2 | Шаблон:{' '}
-          {reportTemplateLabel(template)}
+          {pick(locale, 'Сформировано автоматически', 'Generated automatically')} |{' '}
+          {new Date().toLocaleString(localeTag(locale))} | Health Engine TZ v2 | {pick(locale, 'Шаблон:', 'Template:')}{' '}
+          {localizedTemplateLabel(template, locale)}
         </div>
       </div>
     </div>
@@ -1659,51 +1951,84 @@ interface ReportTableBlock {
  * Блоки безопасности для табличных экспортов (TSV/CSV): дефициты, конфликты
  * поддержки и сводка PED-риска печатаются во всех шаблонах отчёта.
  */
-function collectSafetyBlocks(report: ComprehensiveReport): ReportTableBlock[] {
+function collectSafetyBlocks(report: ComprehensiveReport, locale: Locale = 'ru'): ReportTableBlock[] {
   const blocks: ReportTableBlock[] = [];
   const support = report.support;
   const depletionWarnings = Array.isArray(support?.depletionWarnings) ? support.depletionWarnings : [];
   if (depletionWarnings.length > 0) {
     blocks.push({
-      title: '⚠ Предупреждения по дефицитам',
-      header: ['Дефицит', 'Рекомендация'],
+      title: pick(locale, '⚠ Предупреждения по дефицитам', '⚠ Depletion warnings'),
+      header: [pick(locale, 'Дефицит', 'Depletion'), pick(locale, 'Рекомендация', 'Recommendation')],
       rows: depletionWarnings.map((w) => [`${w.depleter} → ${w.depleted}`, w.recommendation || '']),
     });
   }
   const conflicts = Array.isArray(support?.conflicts) ? support.conflicts : [];
   if (conflicts.length > 0) {
     blocks.push({
-      title: '⚠ Конфликты поддержки',
-      header: ['Конфликт', 'Эффект', 'Тяжесть', 'Совет'],
+      title: pick(locale, '⚠ Конфликты поддержки', '⚠ Support conflicts'),
+      header: [
+        pick(locale, 'Конфликт', 'Conflict'),
+        pick(locale, 'Эффект', 'Effect'),
+        pick(locale, 'Тяжесть', 'Severity'),
+        pick(locale, 'Совет', 'Advice'),
+      ],
       rows: conflicts.map((c) => [`${c.a} + ${c.b}`, c.effect || '', c.severity || '', c.advice || '']),
     });
   }
   const pr = report.pedRisk;
   if (pr) {
     const rows: Array<Array<string | number>> = [
-      ['Риск до поддержки', pr.riskBefore],
-      ['Риск после поддержки', pr.riskAfter],
-      ['Снижение риска', `${pr.riskBefore > 0 ? Math.round((1 - pr.riskAfter / pr.riskBefore) * 100) : 0}%`],
+      [pick(locale, 'Риск до поддержки', 'Risk before support'), pr.riskBefore],
+      [pick(locale, 'Риск после поддержки', 'Risk after support'), pr.riskAfter],
+      [
+        pick(locale, 'Снижение риска', 'Risk reduction'),
+        `${pr.riskBefore > 0 ? Math.round((1 - pr.riskAfter / pr.riskBefore) * 100) : 0}%`,
+      ],
     ];
-    if (typeof pr.supportScore === 'number') rows.push(['Оценка поддержки', pr.supportScore]);
-    if (Array.isArray(pr.subs) && pr.subs.length > 0) rows.push(['Активные БАД', pr.subs.join(', ')]);
+    if (typeof pr.supportScore === 'number') {
+      rows.push([pick(locale, 'Оценка поддержки', 'Support score'), pr.supportScore]);
+    }
+    if (Array.isArray(pr.subs) && pr.subs.length > 0) {
+      rows.push([pick(locale, 'Активные БАД', 'Active supplements'), pr.subs.join(', ')]);
+    }
     if (pr.riskStatus && pr.riskStatus !== 'ok') {
-      rows.push(['Полнота расчёта риска', pr.riskStatus === 'no_data' ? 'не рассчитан' : 'неполный']);
+      rows.push([
+        pick(locale, 'Полнота расчёта риска', 'Risk calculation completeness'),
+        pr.riskStatus === 'no_data'
+          ? pick(locale, 'не рассчитан', 'not calculated')
+          : pick(locale, 'неполный', 'incomplete'),
+      ]);
     }
     if (Array.isArray(pr.unmodeledDrugs) && pr.unmodeledDrugs.length > 0) {
-      rows.push(['Не смоделированы', pr.unmodeledDrugs.join(', ')]);
+      rows.push([pick(locale, 'Не смоделированы', 'Not modeled'), pr.unmodeledDrugs.join(', ')]);
     }
     if (Array.isArray(pr.supportDerived) && pr.supportDerived.length > 0) {
-      rows.push(['Оценочное покрытие', pr.supportDerived.join(', ')]);
+      rows.push([pick(locale, 'Оценочное покрытие', 'Estimated coverage'), pr.supportDerived.join(', ')]);
     }
-    blocks.push({ title: '🛡 PED риск', header: ['Показатель', 'Значение'], rows });
+    blocks.push({
+      title: pick(locale, '🛡 PED риск', '🛡 PED risk'),
+      header: [pick(locale, 'Показатель', 'Metric'), pick(locale, 'Значение', 'Value')],
+      rows,
+    });
   }
   return blocks;
 }
 
-export function buildReportTSV(report: ComprehensiveReport): string {
+export function buildReportTSV(report: ComprehensiveReport, opts?: { locale?: Locale }): string {
+  const locale: Locale = opts?.locale === 'en' ? 'en' : 'ru';
   const units = getProfileUnits();
-  const rows: string[] = [tsvRow(['Секция', 'Метрика', 'Ед.', 'Начало', 'Текущее', 'Δ', 'Δ%', 'Статус'])];
+  const rows: string[] = [
+    tsvRow([
+      pick(locale, 'Секция', 'Section'),
+      pick(locale, 'Метрика', 'Metric'),
+      pick(locale, 'Ед.', 'Unit'),
+      pick(locale, 'Начало', 'Start'),
+      pick(locale, 'Текущее', 'Current'),
+      'Δ',
+      'Δ%',
+      pick(locale, 'Статус', 'Status'),
+    ]),
+  ];
   report.sections.forEach((s) => {
     s.metrics.forEach((rawMetric) => {
       const m = displayReportMetric(rawMetric, units);
@@ -1711,7 +2036,7 @@ export function buildReportTSV(report: ComprehensiveReport): string {
         tsvRow([
           s.title,
           m.label,
-          m.unit || '',
+          localizedMetricUnitLabel(m.unit, locale) || '',
           formatVal(m.prev),
           formatVal(m.current),
           m.delta !== undefined && m.delta !== null ? `${m.delta > 0 ? '+' : ''}${formatVal(m.delta)}` : '',
@@ -1725,15 +2050,24 @@ export function buildReportTSV(report: ComprehensiveReport): string {
   });
   if (report.support.course.substances.length > 0) {
     rows.push('');
-    rows.push(escapeTsvField('Курс ААС'));
-    rows.push(tsvRow(['Вещество', 'Класс', 'Доза', 'Путь', 'Кратность', 'Недели']));
+    rows.push(escapeTsvField(pick(locale, 'Курс ААС', 'AAS cycle')));
+    rows.push(
+      tsvRow([
+        pick(locale, 'Вещество', 'Substance'),
+        pick(locale, 'Класс', 'Class'),
+        pick(locale, 'Доза', 'Dose'),
+        pick(locale, 'Путь', 'Route'),
+        pick(locale, 'Кратность', 'Frequency'),
+        pick(locale, 'Недели', 'Weeks'),
+      ]),
+    );
     report.support.course.substances.forEach((s) => {
       rows.push(
         tsvRow([
           s.name,
           s.className || '',
           s.doseDisplay,
-          s.route === 'inject' ? 'Инъекция' : 'Орально',
+          s.route === 'inject' ? pick(locale, 'Инъекция', 'Injection') : pick(locale, 'Орально', 'Oral'),
           s.frequency,
           `${s.startWeek}-${s.endWeek}`,
         ]),
@@ -1742,29 +2076,41 @@ export function buildReportTSV(report: ComprehensiveReport): string {
   }
   if (report.support.supplements.length > 0) {
     rows.push('');
-    rows.push(escapeTsvField('БАДы'));
-    rows.push(tsvRow(['ID', 'Название', 'Доза', 'Ед.', 'Источник']));
+    rows.push(escapeTsvField(pick(locale, 'БАДы', 'Supplements')));
+    rows.push(
+      tsvRow([
+        'ID',
+        pick(locale, 'Название', 'Name'),
+        pick(locale, 'Доза', 'Dose'),
+        pick(locale, 'Ед.', 'Unit'),
+        pick(locale, 'Источник', 'Source'),
+      ]),
+    );
     report.support.supplements.forEach((s) => {
       rows.push(tsvRow([s.id, s.name, s.doseMg, s.unit, s.source]));
     });
   }
   if (report.support.monitoring.length > 0) {
     rows.push('');
-    rows.push(escapeTsvField('Мониторинг'));
-    rows.push(tsvRow(['Маркер', 'Когда', 'Цель']));
+    rows.push(escapeTsvField(pick(locale, 'Мониторинг', 'Monitoring')));
+    rows.push(
+      tsvRow([pick(locale, 'Маркер', 'Marker'), pick(locale, 'Когда', 'When'), pick(locale, 'Цель', 'Target')]),
+    );
     report.support.monitoring.forEach((m) => {
       rows.push(tsvRow([m.marker, m.when, m.targetRange || '']));
     });
   }
   if (report.recommendations.length > 0) {
     rows.push('');
-    rows.push(escapeTsvField('Рекомендации'));
-    rows.push(tsvRow(['Приоритет', 'Секция', 'Текст']));
+    rows.push(escapeTsvField(pick(locale, 'Рекомендации', 'Recommendations')));
+    rows.push(
+      tsvRow([pick(locale, 'Приоритет', 'Priority'), pick(locale, 'Секция', 'Section'), pick(locale, 'Текст', 'Text')]),
+    );
     report.recommendations.forEach((r) => {
       rows.push(tsvRow([r.priority, r.section, r.text ? convertKgText(r.text, units) : r.text]));
     });
   }
-  for (const block of collectSafetyBlocks(report)) {
+  for (const block of collectSafetyBlocks(report, locale)) {
     rows.push('');
     rows.push(escapeTsvField(block.title));
     if (block.header) rows.push(tsvRow(block.header));
@@ -1774,8 +2120,8 @@ export function buildReportTSV(report: ComprehensiveReport): string {
   const notes = notesRaw ? convertKgText(notesRaw, units) : '';
   if (notesRaw.trim()) {
     rows.push('');
-    rows.push(escapeTsvField('Дополнительные сведения'));
-    rows.push(tsvRow(['Заметки']));
+    rows.push(escapeTsvField(pick(locale, 'Дополнительные сведения', 'Additional information')));
+    rows.push(tsvRow([pick(locale, 'Заметки', 'Notes')]));
     rows.push(tsvRow([notes]));
   }
   return rows.join('\n');
@@ -1797,9 +2143,21 @@ function csvRow(cells: Array<string | number | null | undefined>): string {
  * поддержки, рекомендаций и заметок. Вызывать для отчёта, уже прошедшего
  * applyReportTemplate; BOM идемпотентен с saveTextFileApk.
  */
-export function buildReportCSV(report: ComprehensiveReport): string {
+export function buildReportCSV(report: ComprehensiveReport, opts?: { locale?: Locale }): string {
+  const locale: Locale = opts?.locale === 'en' ? 'en' : 'ru';
   const units = getProfileUnits();
-  const rows: string[] = [csvRow(['Секция', 'Метрика', 'Ед.', 'Начало', 'Текущее', 'Δ', 'Δ%', 'Статус'])];
+  const rows: string[] = [
+    csvRow([
+      pick(locale, 'Секция', 'Section'),
+      pick(locale, 'Метрика', 'Metric'),
+      pick(locale, 'Ед.', 'Unit'),
+      pick(locale, 'Начало', 'Start'),
+      pick(locale, 'Текущее', 'Current'),
+      'Δ',
+      'Δ%',
+      pick(locale, 'Статус', 'Status'),
+    ]),
+  ];
   report.sections.forEach((s) => {
     s.metrics.forEach((rawMetric) => {
       const m = displayReportMetric(rawMetric, units);
@@ -1807,7 +2165,7 @@ export function buildReportCSV(report: ComprehensiveReport): string {
         csvRow([
           s.title,
           m.label,
-          m.unit || '',
+          localizedMetricUnitLabel(m.unit, locale) || '',
           formatVal(m.prev),
           formatVal(m.current),
           m.delta !== undefined && m.delta !== null ? `${m.delta > 0 ? '+' : ''}${formatVal(m.delta)}` : '',
@@ -1822,15 +2180,24 @@ export function buildReportCSV(report: ComprehensiveReport): string {
   const courseSubstances = Array.isArray(report.support?.course?.substances) ? report.support.course.substances : [];
   if (courseSubstances.length > 0) {
     rows.push('');
-    rows.push(csvRow(['Курс ААС']));
-    rows.push(csvRow(['Вещество', 'Класс', 'Доза', 'Путь', 'Кратность', 'Недели']));
+    rows.push(csvRow([pick(locale, 'Курс ААС', 'AAS cycle')]));
+    rows.push(
+      csvRow([
+        pick(locale, 'Вещество', 'Substance'),
+        pick(locale, 'Класс', 'Class'),
+        pick(locale, 'Доза', 'Dose'),
+        pick(locale, 'Путь', 'Route'),
+        pick(locale, 'Кратность', 'Frequency'),
+        pick(locale, 'Недели', 'Weeks'),
+      ]),
+    );
     courseSubstances.forEach((s) => {
       rows.push(
         csvRow([
           s.name,
           s.className || '',
           s.doseDisplay,
-          s.route === 'inject' ? 'Инъекция' : 'Орально',
+          s.route === 'inject' ? pick(locale, 'Инъекция', 'Injection') : pick(locale, 'Орально', 'Oral'),
           s.frequency,
           `${s.startWeek}-${s.endWeek}`,
         ]),
@@ -1840,8 +2207,16 @@ export function buildReportCSV(report: ComprehensiveReport): string {
   const supplements = Array.isArray(report.support?.supplements) ? report.support.supplements : [];
   if (supplements.length > 0) {
     rows.push('');
-    rows.push(csvRow(['БАДы']));
-    rows.push(csvRow(['ID', 'Название', 'Доза', 'Ед.', 'Источник']));
+    rows.push(csvRow([pick(locale, 'БАДы', 'Supplements')]));
+    rows.push(
+      csvRow([
+        'ID',
+        pick(locale, 'Название', 'Name'),
+        pick(locale, 'Доза', 'Dose'),
+        pick(locale, 'Ед.', 'Unit'),
+        pick(locale, 'Источник', 'Source'),
+      ]),
+    );
     supplements.forEach((s) => {
       rows.push(csvRow([s.id, s.name, s.doseMg, s.unit, s.source]));
     });
@@ -1849,21 +2224,25 @@ export function buildReportCSV(report: ComprehensiveReport): string {
   const monitoring = Array.isArray(report.support?.monitoring) ? report.support.monitoring : [];
   if (monitoring.length > 0) {
     rows.push('');
-    rows.push(csvRow(['Мониторинг']));
-    rows.push(csvRow(['Маркер', 'Когда', 'Цель']));
+    rows.push(csvRow([pick(locale, 'Мониторинг', 'Monitoring')]));
+    rows.push(
+      csvRow([pick(locale, 'Маркер', 'Marker'), pick(locale, 'Когда', 'When'), pick(locale, 'Цель', 'Target')]),
+    );
     monitoring.forEach((m) => {
       rows.push(csvRow([m.marker, m.when, m.targetRange || '']));
     });
   }
   if (Array.isArray(report.recommendations) && report.recommendations.length > 0) {
     rows.push('');
-    rows.push(csvRow(['Рекомендации']));
-    rows.push(csvRow(['Приоритет', 'Секция', 'Текст']));
+    rows.push(csvRow([pick(locale, 'Рекомендации', 'Recommendations')]));
+    rows.push(
+      csvRow([pick(locale, 'Приоритет', 'Priority'), pick(locale, 'Секция', 'Section'), pick(locale, 'Текст', 'Text')]),
+    );
     report.recommendations.forEach((r) => {
       rows.push(csvRow([r.priority, r.section, r.text ? convertKgText(r.text, units) : r.text]));
     });
   }
-  for (const block of collectSafetyBlocks(report)) {
+  for (const block of collectSafetyBlocks(report, locale)) {
     rows.push('');
     rows.push(csvRow([block.title]));
     if (block.header) rows.push(csvRow(block.header));
@@ -1873,8 +2252,8 @@ export function buildReportCSV(report: ComprehensiveReport): string {
   const notes = notesRaw ? convertKgText(notesRaw, units) : '';
   if (notesRaw.trim()) {
     rows.push('');
-    rows.push(csvRow(['Дополнительные сведения']));
-    rows.push(csvRow(['Заметки']));
+    rows.push(csvRow([pick(locale, 'Дополнительные сведения', 'Additional information')]));
+    rows.push(csvRow([pick(locale, 'Заметки', 'Notes')]));
     rows.push(csvRow([notes]));
   }
   return '\uFEFF' + rows.join('\r\n');

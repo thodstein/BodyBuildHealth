@@ -5,17 +5,33 @@
  * (b) карточка задачи, повтор, приоритет, длительность и snooze-меню — на EN;
  * (c) даты шапки области — через locale (en-US) под en.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
 import { ProfilePlannerTab } from '../ProfilePlannerTab';
 import { localIsoDate } from '../../../../core/local-date';
+import { toastStore } from '../../../../core/toast';
 import { addCoachTask, emptyCoachPlanner, writeCoachPlanner } from '../../../../engines/coach/coach-planner.engine';
 import { setLocale } from '../../../../data/interactions-labels';
+
+const shareMock = vi.hoisted(() => ({
+  calls: [] as { name: string; text: string; mime: string }[],
+  outcome: 'saved' as 'saved' | 'failed' | 'shared' | 'copied',
+}));
+vi.mock('../../../../core/apk-share', () => ({
+  saveTextFileApk: vi.fn(async (name: string, text: string, mime?: string) => {
+    shareMock.calls.push({ name, text, mime: mime ?? '' });
+    return shareMock.outcome;
+  }),
+  shareOutcomeLabel: (o: string) => (o === 'failed' ? '⚠ Не удалось' : '💾 Сохранено'),
+  copyOrShareText: vi.fn(async () => 'copied'),
+}));
 
 const today = localIsoDate();
 
 beforeEach(() => {
   localStorage.clear();
+  shareMock.calls = [];
+  shareMock.outcome = 'saved';
   setLocale('ru');
 });
 
@@ -181,5 +197,40 @@ describe('ProfilePlannerTab — живой EN/RU', () => {
     expect(q(container, '[data-planner="detail-priority"]').textContent).toContain('Высокий');
     expect(q(container, '[data-planner="detail-duration-chip"][data-min="30"]').textContent).toBe('30 мин');
     expect(screen.queryByRole('dialog')).not.toBeNull();
+  });
+
+  it('EN: импорт JSON с неподдерживаемой версией и экспорт дают английские тосты', async () => {
+    const toasts: { type?: string; message: string }[] = [];
+    const unsub = toastStore.subscribe((t) => toasts.push({ type: t.type, message: t.message }));
+    try {
+      const { container } = render(<ProfilePlannerTab />);
+      act(() => {
+        setLocale('en');
+      });
+
+      const input = container.querySelector('[data-planner="import-file"]') as HTMLInputElement;
+      const badVersion = new File([JSON.stringify({ version: 99, items: [] })], 'bad.json', {
+        type: 'application/json',
+      });
+      fireEvent.change(input, { target: { files: [badVersion] } });
+      await waitFor(() =>
+        expect(
+          toasts.some((t) => t.type === 'error' && t.message === 'Unsupported planner tasks file version: 99.'),
+        ).toBe(true),
+      );
+      expect(container.querySelector('[data-planner="import-preview"]')).toBeNull();
+      expect(toasts.every((t) => !/[А-Яа-яЁё]/.test(t.message))).toBe(true);
+
+      fireEvent.click(q(container, '[data-planner="export-json"]'));
+      await waitFor(() => expect(shareMock.calls).toHaveLength(1));
+      await waitFor(() =>
+        expect(
+          toasts.some((t) => t.type === 'success' && t.message.includes('Tasks exported (JSON, 0): 💾 Saved')),
+        ).toBe(true),
+      );
+      expect(shareMock.calls[0].name).toBe(`planner-tasks-${today}.json`);
+    } finally {
+      unsub();
+    }
   });
 });

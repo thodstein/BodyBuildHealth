@@ -24,7 +24,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { isNativeApp } from '../../../core/app-platform';
 import { colors, withAlpha } from './ui';
-import { formatProfileDate, pick as pickText, tr, useLocale, type Locale } from './profile-i18n';
+import { formatProfileDate, pick as pickText, shareOutcomeText, tr, useLocale, type Locale } from './profile-i18n';
 import { PlannerCheckButton, PlannerSelect } from './planner-controls';
 import { localIsoDate } from '../../../core/local-date';
 import { COACH_COURSE_ID_PREFIX } from '../../../engines/coach/coach-course.engine';
@@ -672,7 +672,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
         setError('Не удалось сохранить файл назначения — устройство отклонило запись.');
         return;
       }
-      setNotice(`Файл назначения: ${mod.shareOutcomeLabel(res)}`);
+      setNotice(
+        pickText(
+          locale,
+          `Файл назначения: ${shareOutcomeText(res, locale)}`,
+          `Assignment file: ${shareOutcomeText(res, locale)}`,
+        ),
+      );
       onAudit?.('assignment-exported');
     } catch {
       setError('Не удалось сохранить файл назначения.');
@@ -838,7 +844,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     setNotice(null);
     setError(null);
     try {
-      const { printHtmlApk, shareOutcomeLabel } = await import('../../../core/apk-share');
+      const { printHtmlApk } = await import('../../../core/apk-share');
       const html = buildAssignmentSheetHtml(input);
       const text = buildAssignmentSheetText(input);
       const res = await printHtmlApk(html, assignmentSheetFileName(athlete.name, localIsoDate()), text);
@@ -846,7 +852,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
         setError('Не удалось открыть лист назначения — устройство отклонило печать/сохранение.');
         return;
       }
-      setNotice(`Лист назначения: ${shareOutcomeLabel(res)}`);
+      setNotice(
+        pickText(
+          locale,
+          `Лист назначения: ${shareOutcomeText(res, locale)}`,
+          `Assignment sheet: ${shareOutcomeText(res, locale)}`,
+        ),
+      );
       onAudit?.('sheet-printed', athlete.id);
     } catch {
       setError('Не удалось открыть лист назначения.');
@@ -858,13 +870,19 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     setNotice(null);
     setError(null);
     try {
-      const { copyOrShareText, shareOutcomeLabel } = await import('../../../core/apk-share');
+      const { copyOrShareText } = await import('../../../core/apk-share');
       const res = await copyOrShareText(sheetText, 'Лист назначения');
       if (res === 'failed') {
         setError('Копирование недоступно в этом окне.');
         return;
       }
-      setNotice(`Лист назначения: ${shareOutcomeLabel(res)}.`);
+      setNotice(
+        pickText(
+          locale,
+          `Лист назначения: ${shareOutcomeText(res, locale)}.`,
+          `Assignment sheet: ${shareOutcomeText(res, locale)}.`,
+        ),
+      );
     } catch {
       setError('Копирование недоступно в этом окне.');
     }

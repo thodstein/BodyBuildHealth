@@ -159,7 +159,7 @@ import {
   saveNoteMediaMany,
   type NoteMediaRecord,
 } from '../../../engines/note-media-store';
-import { copyOrShareText, saveBlobApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { copyOrShareText, saveBlobApk, saveTextFileApk } from '../../../core/apk-share';
 import {
   clearNotifySnooze,
   emptyFeatureNotifyPrefs,
@@ -175,7 +175,7 @@ import {
   shiftTimeOutOfQuietHours,
 } from '../../../core/notifications';
 import { toastStore } from '../../../core/toast';
-import { formatProfileDate, pick, tr, useLocale, type Locale } from './profile-i18n';
+import { formatProfileDate, pick, shareOutcomeText, tr, useLocale, type Locale } from './profile-i18n';
 import { getLocale } from '../../../data/interactions-labels';
 
 const AMBER = '#f59e0b';
@@ -428,15 +428,6 @@ const attachmentSummaryLocalized = (items: CoachNoteAttachment[], locale: Locale
     parts.push(total > 0 ? `${audios.length} audio ${formatDuration(total)}` : `${audios.length} audio`);
   }
   return parts.join(' · ');
-};
-
-/** Итог шаринга/сохранения в локали интерфейса (RU-путь — общий apk-share). */
-const shareOutcomeText = (outcome: Parameters<typeof shareOutcomeLabel>[0], locale: Locale): string => {
-  if (locale !== 'en') return shareOutcomeLabel(outcome);
-  if (outcome === 'shared') return '📤 Shared';
-  if (outcome === 'saved') return '💾 Saved';
-  if (outcome === 'copied') return '📋 Copied';
-  return '⚠ Failed';
 };
 
 /**
@@ -3595,6 +3586,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       let reported = false;
       const session = await startDictation({
         lang: locale === 'en' ? 'en-US' : 'ru-RU',
+        locale,
         onText: (text, final) => {
           // Промежуточную гипотезу показываем отдельной строкой: писать её в
           // текст заметки нельзя — она меняется на лету и дублировалась бы.
@@ -4194,7 +4186,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       const text =
         format === 'json'
           ? buildNotesExportJson(storeRef.current, new Date(), foldersRef.current)
-          : buildNotesMarkdown(storeRef.current, { athleteName: (id) => nameOf(id), folders: foldersRef.current });
+          : buildNotesMarkdown(storeRef.current, {
+              athleteName: (id) => nameOf(id),
+              folders: foldersRef.current,
+              locale,
+            });
       const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8';
       const res = await saveTextFileApk(filename, text, mime);
       if (res === 'failed') {

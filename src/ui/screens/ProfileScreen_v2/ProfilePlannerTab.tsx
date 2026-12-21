@@ -52,7 +52,7 @@ import {
 } from '../../../core/notifications';
 import { PlannerSelect } from './planner-controls';
 import { buildPlannerExportJson, buildPlannerIcs, mergePlannerImport, parsePlannerImport } from './planner-export';
-import { formatProfileDate, localeTag, pick, useLocale, type Locale } from './profile-i18n';
+import { formatProfileDate, localeTag, pick, shareOutcomeText, useLocale, type Locale } from './profile-i18n';
 import { getLocale } from '../../../data/interactions-labels';
 import {
   COACH_MONTH_LABELS,
@@ -321,6 +321,8 @@ const SOURCE_EN: Record<AgendaSourceId, { label: string; short: string; hint: st
  * отсутствие ключа возвращает исходную RU-строку.
  */
 const LOCAL_EN: Record<string, string> = {
+  'В файле нет версии формата — это не экспорт задач планёра.':
+    'The file has no format version — this is not a planner tasks export.',
   // группировка/сортировка/виды
   'Без групп': 'No groups',
   'По списку': 'By list',
@@ -1620,17 +1622,7 @@ export const ProfilePlannerTab: React.FC<{
         toastStore.error(L('Не удалось сохранить файл задач — попробуйте ещё раз.'));
         return;
       }
-      const shareLabel =
-        locale === 'en'
-          ? ((
-              {
-                saved: '💾 Saved',
-                shared: '📤 Shared',
-                copied: '📋 Copied',
-                failed: '⚠ Failed',
-              } as Record<string, string>
-            )[String(res)] ?? String(res))
-          : mod.shareOutcomeLabel(res);
+      const shareLabel = shareOutcomeText(res, locale);
       toastStore.success(
         pick(
           locale,
@@ -2096,10 +2088,10 @@ export const ProfilePlannerTab: React.FC<{
       if (weekAnchor < from) from = weekAnchor;
       if (weekLast > to) to = weekLast;
     }
-    return collectAgenda(ls(), { from, to, today, sources });
+    return collectAgenda(ls(), { from, to, today, sources, locale });
     // refreshTick — осознанная зависимость: другие модули пишут в свои ключи,
     // поэтому перечитываем при возврате на вкладку, а не по таймеру.
-  }, [grid, today, sources, refreshTick, selected, view, weekAnchor]);
+  }, [grid, today, sources, refreshTick, selected, view, weekAnchor, locale]);
   const agendaCounts = useMemo(() => countAgendaByDate(agenda), [agenda]);
   const agendaInGrid = useMemo(() => {
     const flat = grid.flat();
@@ -2234,6 +2226,7 @@ export const ProfilePlannerTab: React.FC<{
       let reported = false;
       const session = await startDictation({
         lang: localeTag(locale),
+        locale,
         onText: (text, final) => {
           if (!final) {
             setVoiceInterim(text);
@@ -5315,7 +5308,7 @@ export const ProfilePlannerTab: React.FC<{
                   )}
                   {g.tasks.map((t) => renderTask(t))}
                   {g.auto.map((ev) => {
-                    const meta = agendaSourceMeta(ev.source);
+                    const meta = agendaSourceMeta(ev.source, locale);
                     return (
                       <div
                         key={ev.id}
@@ -6202,7 +6195,7 @@ export const ProfilePlannerTab: React.FC<{
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
               {dayAgenda.map((ev) => {
-                const meta = agendaSourceMeta(ev.source);
+                const meta = agendaSourceMeta(ev.source, locale);
                 return (
                   <div
                     key={ev.id}

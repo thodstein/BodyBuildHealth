@@ -18,7 +18,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ruCount, RU_SECTIONS } from '../../../engines/ru-plural';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
-import { formatProfileDate, pick as pickText, useLocale, type Locale } from './profile-i18n';
+import { formatProfileDate, pick as pickText, shareOutcomeText, useLocale, type Locale } from './profile-i18n';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { shiftIsoDate } from '../../../core/local-date';
 import { PlannerCheckButton, PlannerSelect } from './planner-controls';
@@ -1313,8 +1313,8 @@ export const ProfileCoachTab: React.FC<{
       setProgramNotice(
         pickText(
           locale,
-          `Файл программы: ${L(mod.shareOutcomeLabel(res))}`,
-          `Program file: ${L(mod.shareOutcomeLabel(res))}`,
+          `Файл программы: ${shareOutcomeText(res, locale)}`,
+          `Program file: ${shareOutcomeText(res, locale)}`,
         ),
       );
       auditEvent('program-exported');
@@ -1454,8 +1454,8 @@ export const ProfileCoachTab: React.FC<{
       setCopyNotice(
         pickText(
           locale,
-          `Копия: ${d.keys} ${plural(d.keys, 'ключ', 'ключа', 'ключей')}, ${d.records} ${plural(d.records, 'запись', 'записи', 'записей')} · ${L(share.shareOutcomeLabel(res))}. Фото веса в копию не входят.`,
-          `Copy: ${d.keys} ${pluralEn(d.keys, 'key', 'keys')}, ${d.records} ${pluralEn(d.records, 'record', 'records')} · ${L(share.shareOutcomeLabel(res))}. Weight photos are not included in the copy.`,
+          `Копия: ${d.keys} ${plural(d.keys, 'ключ', 'ключа', 'ключей')}, ${d.records} ${plural(d.records, 'запись', 'записи', 'записей')} · ${shareOutcomeText(res, locale)}. Фото веса в копию не входят.`,
+          `Copy: ${d.keys} ${pluralEn(d.keys, 'key', 'keys')}, ${d.records} ${pluralEn(d.records, 'record', 'records')} · ${shareOutcomeText(res, locale)}. Weight photos are not included in the copy.`,
         ),
       );
       auditEvent('copy-exported', athlete.id);

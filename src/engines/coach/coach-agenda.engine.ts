@@ -179,12 +179,118 @@ export const AGENDA_SOURCES: readonly AgendaSourceMeta[] = [
   },
 ];
 
+/** EN-подписи источников планёра (RU-дефолт выше остаётся байт-в-байт). */
+export const AGENDA_SOURCES_EN: readonly AgendaSourceMeta[] = [
+  {
+    id: 'training',
+    label: 'Training',
+    short: 'Train.',
+    icon: '🏋️',
+    color: '#38bdf8',
+    hint: 'Days from the training schedule and exercises from the active plan (“Training”).',
+  },
+  {
+    id: 'cardio',
+    label: 'Cardio',
+    short: 'Cardio',
+    icon: '🏃',
+    color: '#22d3ee',
+    hint: 'Planned cardio sessions of the active cycle (“Training” → Cardio).',
+  },
+  {
+    id: 'injections',
+    label: 'Injections',
+    short: 'Inject.',
+    icon: '💉',
+    color: '#f472b6',
+    hint: 'Weekly injection schedule from the injection diary.',
+  },
+  {
+    id: 'supplements',
+    label: 'Supplements',
+    short: 'Supps',
+    icon: '💊',
+    color: '#22c55e',
+    hint: 'Intake slots (morning/day/evening) from the supplement plan, timed by meals.',
+  },
+  {
+    id: 'lifestyle',
+    label: 'Lifestyle',
+    short: 'Lifestyle',
+    icon: '🌿',
+    color: '#84cc16',
+    hint: 'Water, steps, smoking/alcohol cessation from the support plan — separate from supplements.',
+  },
+  {
+    id: 'meals',
+    label: 'Meals',
+    short: 'Meals',
+    icon: '🍽️',
+    color: '#f59e0b',
+    hint: 'Active diet menu by each meal time.',
+  },
+  {
+    id: 'food_shop',
+    label: 'Food shopping',
+    short: 'Food',
+    icon: '🛒',
+    color: '#f97316',
+    hint: 'Shopping for the active diet cycle (start of each cycle).',
+  },
+  {
+    id: 'supp_shop',
+    label: 'Supplement shopping',
+    short: 'Buy supps',
+    icon: '🧺',
+    color: '#14b8a6',
+    hint: 'Items from the supplement basket — reminder for the next Monday.',
+  },
+  {
+    id: 'pharma_shop',
+    label: 'Pharma / shopping',
+    short: 'Pharma',
+    icon: '🧪',
+    color: '#ef4444',
+    hint: 'Items from the pharma basket, cycle start date and preparation.',
+  },
+  {
+    id: 'labs',
+    label: 'Labs',
+    short: 'Labs',
+    icon: '🔬',
+    color: '#a78bfa',
+    hint: 'Lab checkpoints from the cycle start date (phase from profile).',
+  },
+  {
+    id: 'weigh',
+    label: 'Weigh-in',
+    short: 'Weight',
+    icon: '⚖️',
+    color: '#e879f9',
+    hint: 'Enabled weigh-in reminder; actual value comes from the weight diary.',
+  },
+  {
+    id: 'habits',
+    label: 'Habits',
+    short: 'Habits',
+    icon: '✅',
+    color: '#2dd4bf',
+    hint: 'Daily habits from the habit tracker (water, steps, sleep, etc.).',
+  },
+];
+
 export const SOURCE_BY_ID: Readonly<Record<AgendaSourceId, AgendaSourceMeta>> = AGENDA_SOURCES.reduce(
   (acc, src) => ({ ...acc, [src.id]: src }),
   {} as Record<AgendaSourceId, AgendaSourceMeta>,
 );
 
-export const agendaSourceMeta = (id: AgendaSourceId): AgendaSourceMeta => SOURCE_BY_ID[id];
+export const SOURCE_BY_ID_EN: Readonly<Record<AgendaSourceId, AgendaSourceMeta>> = AGENDA_SOURCES_EN.reduce(
+  (acc, src) => ({ ...acc, [src.id]: src }),
+  {} as Record<AgendaSourceId, AgendaSourceMeta>,
+);
+
+export const agendaSourceMeta = (id: AgendaSourceId, locale: 'ru' | 'en' = 'ru'): AgendaSourceMeta =>
+  (locale === 'en' ? SOURCE_BY_ID_EN[id] : SOURCE_BY_ID[id]) ?? SOURCE_BY_ID[id];
 
 export interface CoachAgendaEvent {
   /** Стабильный id: одна и та же запись не «мигает» между рендерами. */
@@ -213,6 +319,8 @@ export interface CollectAgendaOptions {
   sources?: readonly AgendaSourceId[];
   /** Опорная «сегодня» (для тестов и пересчёта через полночь). */
   today?: string;
+  /** Локаль подписей событий (RU — дефолт, байт-в-байт). */
+  locale?: 'ru' | 'en';
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -381,6 +489,7 @@ interface MealPlanLike {
 
 interface AgendaContext {
   today: string;
+  locale: 'ru' | 'en';
   /** Настроенный профиль (только если `he_profile_v2` реально существует). */
   profile: { training: JsonRecord | null; pharma: JsonRecord | null; personal: JsonRecord | null } | null;
   runtime: JsonRecord | null;
@@ -521,7 +630,11 @@ function readHabits(storage: AgendaStorage | null | undefined): JsonRecord[] {
     .slice(0, 20);
 }
 
-function buildContext(storage: AgendaStorage | null | undefined, today: string): AgendaContext {
+function buildContext(
+  storage: AgendaStorage | null | undefined,
+  today: string,
+  locale: 'ru' | 'en' = 'ru',
+): AgendaContext {
   const profileRaw = readJson(storage, 'he_profile_v2');
   let profile: AgendaContext['profile'] = null;
   if (isRecord(profileRaw)) {
@@ -545,6 +658,7 @@ function buildContext(storage: AgendaStorage | null | undefined, today: string):
 
   return {
     today,
+    locale,
     profile,
     runtime,
     runtimeDays,
@@ -655,6 +769,7 @@ function trainingEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
   const schedule = training && isRecord(training.schedule) ? (training.schedule as { startTime?: unknown }) : null;
   const startTime = validTime(schedule?.startTime);
   const focus = text(ctx.runtime?.focus, 60);
+  const en = ctx.locale === 'en';
   const out: CoachAgendaEvent[] = [];
 
   eachDate(from, to, (iso) => {
@@ -662,11 +777,18 @@ function trainingEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
     const idx = pickTrainingDayIndex(ctx, training, iso, ctx.runtimeDays.length);
     const day = ctx.runtimeDays[idx % ctx.runtimeDays.length];
     if (!isRecord(day)) return;
-    const label = text(day.label, 40) || 'Тренировка';
+    const label = text(day.label, 40) || (en ? 'Workout' : 'Тренировка');
     const exercises = asArray(day.exercises).filter(isRecord);
     const sets = exercises.reduce((sum, ex) => sum + asArray(ex.targetSets).length, 0);
     const title = focus && focus !== label ? `${focus} · ${label}` : label;
-    const detail = [exercises.length > 0 ? `${exercises.length} упр.` : '', sets > 0 ? `${sets} подх.` : '']
+    const detail = [
+      exercises.length > 0
+        ? en
+          ? `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`
+          : `${exercises.length} упр.`
+        : '',
+      sets > 0 ? (en ? `${sets} ${sets === 1 ? 'set' : 'sets'}` : `${sets} подх.`) : '',
+    ]
       .filter(Boolean)
       .join(' · ');
     pushEvent(out, {
@@ -697,6 +819,7 @@ const CARDIO_TYPE_LABEL: Record<string, string> = {
 function cardioEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   const cycle = ctx.cardioCycle;
   if (!cycle) return [];
+  const en = ctx.locale === 'en';
   const out: CoachAgendaEvent[] = [];
   eachDate(from, to, (iso) => {
     let scheduled: ReturnType<typeof cardioSessionsForDate> = null;
@@ -708,7 +831,7 @@ function cardioEvents(ctx: AgendaContext, from: string, to: string): CoachAgenda
     if (!scheduled || scheduled.sessions.length === 0) return;
     scheduled.sessions.forEach((session, i) => {
       const type = text(session.type, 20);
-      const label = CARDIO_TYPE_LABEL[type] ?? (type || 'Кардио');
+      const label = CARDIO_TYPE_LABEL[type] ?? (type || (en ? 'Cardio' : 'Кардио'));
       const minutes = Math.max(0, Math.round(num(session.durationMin)));
       const equipment = text(session.equipment, 20);
       pushEvent(out, {
@@ -716,7 +839,7 @@ function cardioEvents(ctx: AgendaContext, from: string, to: string): CoachAgenda
         source: 'cardio',
         date: iso,
         time: '',
-        title: `${label}${minutes > 0 ? ` · ${minutes} мин` : ''}`,
+        title: `${label}${minutes > 0 ? ` · ${minutes} ${en ? 'min' : 'мин'}` : ''}`,
         detail: [text(session.purpose, 100), equipment].filter(Boolean).join(' · '),
         done: ctx.cardioDone.has(iso),
       });
@@ -750,7 +873,7 @@ function injectionEvents(ctx: AgendaContext, from: string, to: string): CoachAge
         source: 'injections',
         date: iso,
         time,
-        title: `Инъекция · ${substance}${dose ? ` ${dose}` : ''}`,
+        title: `${ctx.locale === 'en' ? 'Injection' : 'Инъекция'} · ${substance}${dose ? ` ${dose}` : ''}`,
         detail: [text(raw.zone, 40), text(raw.notes, 80)].filter(Boolean).join(' · '),
         done: ctx.injectionDone.has(`${iso}|${substance.toLowerCase()}`),
       });
@@ -804,7 +927,7 @@ function mealsForDate(ctx: AgendaContext, iso: string): { meals: SuppTimingMeal[
   const rawMeals = asArray(day?.meals).filter(isRecord);
   const meals: SuppTimingMeal[] = rawMeals.map((m, i) => ({
     type: text(m.type, 24),
-    label: text(m.label, 40) || `Приём ${i + 1}`,
+    label: text(m.label, 40) || (ctx.locale === 'en' ? `Meal ${i + 1}` : `Приём ${i + 1}`),
     time: mealTimeOf(m, i),
     items: asArray(m.items)
       .filter(isRecord)
@@ -872,7 +995,7 @@ function mealEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEv
       const shown = names.slice(0, 3).join(', ');
       const rest = names.length > 3 ? ` +${names.length - 3}` : '';
       const detailParts = [shown + rest];
-      if (kcal > 0) detailParts.push(`${Math.round(kcal)} ккал`);
+      if (kcal > 0) detailParts.push(`${Math.round(kcal)} ${ctx.locale === 'en' ? 'kcal' : 'ккал'}`);
       pushEvent(out, {
         id: `agenda:meals:${iso}:${i}`,
         source: 'meals',
@@ -913,7 +1036,10 @@ function foodShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
       source: 'food_shop',
       date: iso,
       time: '',
-      title: `Закупка продуктов · ${items.length} поз.`,
+      title:
+        ctx.locale === 'en'
+          ? `Food shopping · ${items.length} ${items.length === 1 ? 'item' : 'items'}`
+          : `Закупка продуктов · ${items.length} поз.`,
       detail,
       done: false,
     });
@@ -953,6 +1079,25 @@ const SUPP_SLOT_TITLE: Record<SuppSlotKey, string> = {
   dinner: 'ужин',
   presleep: 'перед сном',
   anytime: 'в течение дня',
+};
+
+const SUPP_SLOT_TITLE_EN: Record<SuppSlotKey, string> = {
+  preWO: 'pre-workout',
+  intra: 'intra-workout',
+  postWO: 'post-workout',
+  breakfast: 'breakfast',
+  lunch: 'lunch',
+  dinner: 'dinner',
+  presleep: 'before sleep',
+  anytime: 'during the day',
+};
+
+const LIFESTYLE_NAME_EN: Record<string, string> = {
+  hydration: 'Hydration',
+  cardio_aerobic: 'Aerobic cardio',
+  daily_steps: 'Daily activity (10,000+ steps)',
+  no_smoking: 'Smoking cessation',
+  no_alcohol: 'Alcohol cessation',
 };
 
 function takenSubstances(ctx: AgendaContext, iso: string): Set<string> {
@@ -1029,7 +1174,10 @@ function supplementEvents(ctx: AgendaContext, from: string, to: string): CoachAg
         source: 'supplements',
         date: iso,
         time: validTime(slot.time),
-        title: `БАДы · ${SUPP_SLOT_TITLE[slot.slot] ?? 'приём'}`,
+        title:
+          ctx.locale === 'en'
+            ? `Supplements · ${SUPP_SLOT_TITLE_EN[slot.slot] ?? 'intake'}`
+            : `БАДы · ${SUPP_SLOT_TITLE[slot.slot] ?? 'приём'}`,
         detail: names.join(', '),
         done,
       });
@@ -1046,6 +1194,7 @@ function supplementEvents(ctx: AgendaContext, from: string, to: string): CoachAg
 function lifestyleEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   const ids = ctx.supplementPlan.filter(isLifestyleSupportId);
   if (ids.length === 0) return [];
+  const en = ctx.locale === 'en';
   const out: CoachAgendaEvent[] = [];
   eachDate(from, to, (iso) => {
     const taken = takenSubstances(ctx, iso);
@@ -1055,8 +1204,8 @@ function lifestyleEvents(ctx: AgendaContext, from: string, to: string): CoachAge
         source: 'lifestyle',
         date: iso,
         time: '',
-        title: supportNameRu(id),
-        detail: 'Из плана поддержки · ежедневно',
+        title: en ? (LIFESTYLE_NAME_EN[id] ?? supportNameRu(id)) : supportNameRu(id),
+        detail: en ? 'From the support plan · daily' : 'Из плана поддержки · ежедневно',
         done: taken.has(id),
       });
     }
@@ -1071,6 +1220,7 @@ function lifestyleEvents(ctx: AgendaContext, from: string, to: string): CoachAge
 function weighEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   const reminder = ctx.weighReminder;
   if (!reminder) return [];
+  const en = ctx.locale === 'en';
   const out: CoachAgendaEvent[] = [];
   eachDate(from, to, (iso) => {
     pushEvent(out, {
@@ -1078,8 +1228,10 @@ function weighEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaE
       source: 'weigh',
       date: iso,
       time: reminder.time,
-      title: 'Взвешивание',
-      detail: 'Напоминание из «Напоминаний» · факт из дневника веса',
+      title: en ? 'Weigh-in' : 'Взвешивание',
+      detail: en
+        ? 'Reminder from “Reminders” · actual value from the weight diary'
+        : 'Напоминание из «Напоминаний» · факт из дневника веса',
       done: ctx.weightDone.has(iso),
     });
   });
@@ -1154,6 +1306,7 @@ function cartShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
   const supp = items.filter((it) => !isPharmaCartItem(it));
   const pharma = items.filter(isPharmaCartItem);
   if (supp.length === 0 && pharma.length === 0) return [];
+  const en = ctx.locale === 'en';
   const dates = mondayShopDates(ctx, from, to);
   const out: CoachAgendaEvent[] = [];
   for (const iso of dates) {
@@ -1163,7 +1316,9 @@ function cartShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
         source: 'supp_shop',
         date: iso,
         time: '',
-        title: `Закупка БАДов · ${supp.length} поз.`,
+        title: en
+          ? `Supplement shopping · ${supp.length} ${supp.length === 1 ? 'item' : 'items'}`
+          : `Закупка БАДов · ${supp.length} поз.`,
         detail: cartNames(supp),
         done: false,
       });
@@ -1174,7 +1329,9 @@ function cartShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
         source: 'pharma_shop',
         date: iso,
         time: '',
-        title: `Закупка фармы · ${pharma.length} поз.`,
+        title: en
+          ? `Pharma shopping · ${pharma.length} ${pharma.length === 1 ? 'item' : 'items'}`
+          : `Закупка фармы · ${pharma.length} поз.`,
         detail: cartNames(pharma),
         done: false,
       });
@@ -1186,6 +1343,7 @@ function cartShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
 function pharmaCourseEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   const start = validIso(ctx.profile?.pharma?.courseStartDate);
   if (!start) return [];
+  const en = ctx.locale === 'en';
   const out: CoachAgendaEvent[] = [];
   if (start >= from && start <= to) {
     pushEvent(out, {
@@ -1193,8 +1351,8 @@ function pharmaCourseEvents(ctx: AgendaContext, from: string, to: string): Coach
       source: 'pharma_shop',
       date: start,
       time: '',
-      title: 'Старт курса фармы',
-      detail: 'Дата из профиля (фарма → старт курса).',
+      title: en ? 'Pharma cycle start' : 'Старт курса фармы',
+      detail: en ? 'Date from profile (pharma → cycle start).' : 'Дата из профиля (фарма → старт курса).',
       done: false,
     });
   }
@@ -1205,8 +1363,8 @@ function pharmaCourseEvents(ctx: AgendaContext, from: string, to: string): Coach
       source: 'pharma_shop',
       date: prep,
       time: '',
-      title: 'Подготовить фарму к курсу',
-      detail: 'За неделю до старта: проверьте наличие и дозы.',
+      title: en ? 'Prepare pharma for the cycle' : 'Подготовить фарму к курсу',
+      detail: en ? 'One week before start: check stock and doses.' : 'За неделю до старта: проверьте наличие и дозы.',
       done: false,
     });
   }
@@ -1262,13 +1420,14 @@ function labEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEve
     const iso = shiftIsoDate(start, week * 7);
     if (iso < from || iso > to) continue;
     const labs = Array.isArray(item.labs) ? item.labs : [];
-    const label = text(item.label, 60) || 'Контроль';
+    const en = ctx.locale === 'en';
+    const label = text(item.label, 60) || (en ? 'Checkpoint' : 'Контроль');
     pushEvent(out, {
       id: `agenda:labs:${start}:${week}:${label}`,
       source: 'labs',
       date: iso,
       time: '',
-      title: `Анализы · ${label}`,
+      title: `${en ? 'Labs' : 'Анализы'} · ${label}`,
       detail: `${labs.slice(0, 5).join(', ')}${labs.length > 5 ? ` +${labs.length - 5}` : ''}`,
       done: false,
     });
@@ -1396,7 +1555,7 @@ export function collectAgenda(
 
   let ctx: AgendaContext;
   try {
-    ctx = buildContext(storage, today);
+    ctx = buildContext(storage, today, opts.locale === 'en' ? 'en' : 'ru');
   } catch {
     return [];
   }

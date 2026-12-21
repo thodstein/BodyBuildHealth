@@ -314,6 +314,107 @@ describe('AddBodyMeasurementsModal — единицы профиля', () => {
     const banner = screen.getByRole('status');
     expect(banner.textContent).toContain('181.9 lb');
   });
+
+  it('imperial: талия 31.5 in → 80 см, мышцы 176.4 lb → 80 кг, % жира не конвертируется', () => {
+    seedProfile('imperial');
+    const saved: any[] = [];
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+
+    fireEvent.change(screen.getByLabelText(/Талия/) as HTMLInputElement, { target: { value: '31.5' } });
+    fireEvent.change(screen.getByLabelText(/Мышцы/) as HTMLInputElement, { target: { value: '176.4' } });
+    fireEvent.change(screen.getByLabelText(/Жир/) as HTMLInputElement, { target: { value: '15' } });
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ weight: 80, waistCm: 80, muscleMass: 80, bodyFat: 15 });
+  });
+
+  it('смена единиц metric→imperial→metric пересчитывает черновик один раз, % жира не меняет', async () => {
+    seedProfile('metric');
+    const saved: any[] = [];
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+
+    fireEvent.change(screen.getByLabelText('Вес, кг') as HTMLInputElement, { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText(/Талия/) as HTMLInputElement, { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText(/Мышцы/) as HTMLInputElement, { target: { value: '36.3' } });
+    fireEvent.change(screen.getByLabelText(/Жир/) as HTMLInputElement, { target: { value: '15' } });
+
+    act(() => {
+      updateSection('system', { preferredUnits: 'imperial' });
+    });
+    await waitFor(() => {
+      expect((screen.getByLabelText('Вес, lb') as HTMLInputElement).value).toBe('176.4');
+      expect((screen.getByLabelText(/Талия/) as HTMLInputElement).value).toBe('31.5');
+      expect((screen.getByLabelText(/Мышцы/) as HTMLInputElement).value).toBe('80');
+      expect((screen.getByLabelText(/Жир/) as HTMLInputElement).value).toBe('15');
+    });
+
+    act(() => {
+      updateSection('system', { preferredUnits: 'metric' });
+    });
+    await waitFor(() => {
+      expect((screen.getByLabelText('Вес, кг') as HTMLInputElement).value).toBe('80');
+      expect((screen.getByLabelText(/Талия/) as HTMLInputElement).value).toBe('80');
+      expect((screen.getByLabelText(/Мышцы/) as HTMLInputElement).value).toBe('36.3');
+      expect((screen.getByLabelText(/Жир/) as HTMLInputElement).value).toBe('15');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ weight: 80, waistCm: 80, muscleMass: 36.3, bodyFat: 15 });
+  });
+
+  it('черновик из sessionStorage в метрике при империале показывается в lb/дюймах и сохраняется в канон', () => {
+    seedProfile('imperial');
+    sessionStorage.setItem(
+      'he_draft_weight',
+      JSON.stringify({
+        date: todayIso(),
+        values: { weight: '80', waistCm: '80', muscleMass: '36.3', bodyFat: '15' },
+        notes: '',
+        photos: [],
+        timeOfDay: 'morning',
+        units: 'metric',
+      }),
+    );
+    const saved: any[] = [];
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+
+    expect((screen.getByLabelText('Вес, lb') as HTMLInputElement).value).toBe('176.4');
+    expect((screen.getByLabelText(/Талия/) as HTMLInputElement).value).toBe('31.5');
+    expect((screen.getByLabelText(/Мышцы/) as HTMLInputElement).value).toBe('80');
+    expect((screen.getByLabelText(/Жир/) as HTMLInputElement).value).toBe('15');
+
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ weight: 80, waistCm: 80, muscleMass: 36.3, bodyFat: 15 });
+  });
+
+  it('империальный черновик из sessionStorage не конвертируется повторно', () => {
+    seedProfile('imperial');
+    sessionStorage.setItem(
+      'he_draft_weight',
+      JSON.stringify({
+        date: todayIso(),
+        values: { weight: '176.4', waistCm: '31.5', muscleMass: '80', bodyFat: '15' },
+        notes: '',
+        photos: [],
+        timeOfDay: 'morning',
+        units: 'imperial',
+      }),
+    );
+    const saved: any[] = [];
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+
+    expect((screen.getByLabelText('Вес, lb') as HTMLInputElement).value).toBe('176.4');
+    expect((screen.getByLabelText(/Талия/) as HTMLInputElement).value).toBe('31.5');
+    expect((screen.getByLabelText(/Мышцы/) as HTMLInputElement).value).toBe('80');
+    expect((screen.getByLabelText(/Жир/) as HTMLInputElement).value).toBe('15');
+
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ weight: 80, waistCm: 80, muscleMass: 36.3, bodyFat: 15 });
+  });
 });
 
 describe('ReportsScreen — экспорт и снимок в единицах профиля', () => {

@@ -9,6 +9,7 @@
  *   pick(locale, `Найдено ${n}`, `${n} found`) // для шаблонных строк
  */
 import { useLocale, type Locale, pick } from '../../../data/interactions-labels';
+import { shareOutcomeLabel } from '../../../core/apk-share';
 
 export type { Locale };
 export { pick, useLocale };
@@ -994,4 +995,13 @@ export const PROFILE_EN_DICT: Record<string, string> = {
 export function tr(locale: Locale, ru: string): string {
   if (locale !== 'en') return ru;
   return PROFILE_EN_DICT[ru] ?? ru;
+}
+
+/** Итог шаринга/сохранения в локали интерфейса (RU-путь — общий apk-share). */
+export function shareOutcomeText(outcome: string, locale: Locale): string {
+  if (locale !== 'en') return shareOutcomeLabel(outcome as Parameters<typeof shareOutcomeLabel>[0]);
+  if (outcome === 'saved') return '💾 Saved';
+  if (outcome === 'shared') return '📤 Shared';
+  if (outcome === 'copied') return '📋 Copied';
+  return '⚠ Failed';
 }

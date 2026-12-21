@@ -2244,45 +2244,60 @@ export function buildNotesMarkdown(
     athleteName?: (id: string) => string;
     folderName?: (id: string) => string;
     folders?: CoachNoteFolderSource;
+    locale?: 'ru' | 'en';
   } = {},
+  localeArg?: 'ru' | 'en',
 ): string {
+  const locale = localeArg ?? opts.locale ?? 'ru';
+  const en = locale === 'en';
   const folderNames = new Map(normalizeFolderSource(opts.folders).map((f) => [f.id, f.name]));
   const live = sortCoachNotes(
     store.items.filter((n) => !isCoachNoteDeleted(n)),
     'updated',
   );
-  const lines: string[] = ['# Заметки', ''];
+  const lines: string[] = [en ? '# Notes' : '# Заметки', ''];
   if (live.length === 0) {
-    lines.push('_Заметок пока нет._', '');
+    lines.push(en ? '_No notes yet._' : '_Заметок пока нет._', '');
     return lines.join('\n');
   }
   for (const n of live) {
-    const title = n.title || n.body.split('\n')[0].trim().slice(0, 80) || 'Заметка';
+    const title = n.title || n.body.split('\n')[0].trim().slice(0, 80) || (en ? 'Note' : 'Заметка');
     lines.push(`## ${escapeMdInline(title)}`, '');
     const meta: string[] = [];
     if (n.athleteId) {
       const name = opts.athleteName?.(n.athleteId) || n.athleteId;
-      meta.push(`Атлет: ${escapeMdInline(name)}`);
+      meta.push(`${en ? 'Athlete' : 'Атлет'}: ${escapeMdInline(name)}`);
     }
     const folderId = normalizeNoteFolderId(n.folderId);
     if (folderId) {
       const name = opts.folderName?.(folderId) || folderNames.get(folderId) || folderId;
-      meta.push(`Папка: ${escapeMdInline(name)}`);
+      meta.push(`${en ? 'Folder' : 'Папка'}: ${escapeMdInline(name)}`);
     }
-    if (n.pinned) meta.push('Закреплена');
-    if (n.locked === true) meta.push('Заблокирована PIN');
+    if (n.pinned) meta.push(en ? 'Pinned' : 'Закреплена');
+    if (n.locked === true) meta.push(en ? 'PIN locked' : 'Заблокирована PIN');
     const tags = noteTags(n);
-    if (tags.length > 0) meta.push(`Теги: ${tags.map((t) => `#${escapeMdInline(t)}`).join(' ')}`);
+    if (tags.length > 0) meta.push(`${en ? 'Tags' : 'Теги'}: ${tags.map((t) => `#${escapeMdInline(t)}`).join(' ')}`);
     const dueAt = parseDueAt(n.dueAt);
-    if (dueAt) meta.push(`Срок: ${dueAt}`);
+    if (dueAt) meta.push(`${en ? 'Due' : 'Срок'}: ${dueAt}`);
     const remindTimes = dueAt ? coachNoteReminders(n) : [];
-    if (remindTimes.length > 0) meta.push(`Напоминание: ${remindTimes.join(', ')}`);
+    if (remindTimes.length > 0) meta.push(`${en ? 'Reminder' : 'Напоминание'}: ${remindTimes.join(', ')}`);
     const repeat = dueAt ? normalizeNoteRepeat(n.repeat) : null;
     if (repeat) {
-      meta.push(`Повтор: ${repeat === 'daily' ? 'ежедневно' : repeat === 'weekly' ? 'еженедельно' : 'ежемесячно'}`);
+      const repeatLabel = en
+        ? repeat === 'daily'
+          ? 'daily'
+          : repeat === 'weekly'
+            ? 'weekly'
+            : 'monthly'
+        : repeat === 'daily'
+          ? 'ежедневно'
+          : repeat === 'weekly'
+            ? 'еженедельно'
+            : 'ежемесячно';
+      meta.push(`${en ? 'Repeat' : 'Повтор'}: ${repeatLabel}`);
     }
-    if (n.priority === 'high') meta.push('Приоритет: высокий');
-    else if (n.priority === 'low') meta.push('Приоритет: низкий');
+    if (n.priority === 'high') meta.push(en ? 'Priority: high' : 'Приоритет: высокий');
+    else if (n.priority === 'low') meta.push(en ? 'Priority: low' : 'Приоритет: низкий');
     if (meta.length > 0) lines.push(meta.join(' · '), '');
     const checklist = normalizeChecklist(n.checklist);
     if (checklist.length > 0) {
@@ -2302,9 +2317,31 @@ export function buildNotesMarkdown(
     const atts = noteAttachments(n);
     if (atts.length > 0) {
       const kindLabel = (kind: CoachNoteAttachmentKind): string =>
-        kind === 'photo' ? 'фото' : kind === 'audio' ? 'аудио' : kind === 'pdf' ? 'PDF' : 'скан';
-      const list = atts.map((a) => `${kindLabel(a.kind)}${a.name ? ` «${a.name}»` : ''} (${a.size} Б)`).join(', ');
-      lines.push(`Вложения (файлы не входят в Markdown): ${list}`, '');
+        en
+          ? kind === 'photo'
+            ? 'photo'
+            : kind === 'audio'
+              ? 'audio'
+              : kind === 'pdf'
+                ? 'PDF'
+                : 'scan'
+          : kind === 'photo'
+            ? 'фото'
+            : kind === 'audio'
+              ? 'аудио'
+              : kind === 'pdf'
+                ? 'PDF'
+                : 'скан';
+      const list = atts
+        .map(
+          (a) =>
+            `${kindLabel(a.kind)}${a.name ? (en ? ` “${a.name}”` : ` «${a.name}»`) : ''} (${a.size} ${en ? 'B' : 'Б'})`,
+        )
+        .join(', ');
+      lines.push(
+        `${en ? 'Attachments (files are not included in Markdown)' : 'Вложения (файлы не входят в Markdown)'}: ${list}`,
+        '',
+      );
     }
   }
   return `${lines.join('\n').trimEnd()}\n`;

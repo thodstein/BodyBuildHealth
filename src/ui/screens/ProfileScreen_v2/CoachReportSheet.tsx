@@ -185,64 +185,92 @@ function parseAdherenceSummary(
   return { planned, done, percent: percent != null && Number.isFinite(percent) ? percent : null };
 }
 
-function buildCoachSummaryRows(report: CoachReport): unknown[][] {
+function buildCoachSummaryRows(report: CoachReport, locale: 'ru' | 'en' = 'ru'): unknown[][] {
+  const en = locale === 'en';
+  const t = (ru: string, eng: string): string => (en ? eng : ru);
   const rows: unknown[][] = [
-    ['Показатель', 'Значение'],
-    ['Атлет', report.athlete.name || '—'],
-    ['Период', report.period.label],
-    ['Начало периода', report.period.from],
-    ['Конец периода', report.period.to],
+    [t('Показатель', 'Metric'), t('Значение', 'Value')],
+    [t('Атлет', 'Athlete'), report.athlete.name || '—'],
+    [t('Период', 'Period'), report.period.label],
+    [t('Начало периода', 'Period start'), report.period.from],
+    [t('Конец периода', 'Period end'), report.period.to],
   ];
-  if (report.athlete.direction) rows.push(['Направление', report.athlete.direction]);
-  if (report.athlete.goal) rows.push(['Цель', report.athlete.goal]);
-  if (report.athlete.group) rows.push(['Группа', report.athlete.group]);
-  rows.push(['Выполнение', report.adherenceLine || '—']);
+  if (report.athlete.direction) rows.push([t('Направление', 'Direction'), report.athlete.direction]);
+  if (report.athlete.goal) rows.push([t('Цель', 'Goal'), report.athlete.goal]);
+  if (report.athlete.group) rows.push([t('Группа', 'Group'), report.athlete.group]);
+  rows.push([t('Выполнение', 'Adherence'), report.adherenceLine || '—']);
   const adherence = parseAdherenceSummary(report.adherenceLine);
   if (adherence) {
-    rows.push(['План, тренировок', adherence.planned]);
-    rows.push(['Сделано, тренировок', adherence.done]);
-    if (adherence.percent != null) rows.push(['Процент выполнения, %', adherence.percent]);
+    rows.push([t('План, тренировок', 'Planned workouts'), adherence.planned]);
+    rows.push([t('Сделано, тренировок', 'Done workouts'), adherence.done]);
+    if (adherence.percent != null) rows.push([t('Процент выполнения, %', 'Completion percent, %'), adherence.percent]);
   }
-  rows.push(['Сформирован', report.generatedAt || '—']);
+  rows.push([t('Сформирован', 'Generated'), report.generatedAt || '—']);
   return rows;
 }
 
-function buildCoachMetricsRows(report: CoachReport, weights: readonly { date: string; kg: number }[]): unknown[][] {
-  const rows: unknown[][] = [['Раздел', 'Показатель', 'Значение', 'Дата', 'Примечание']];
-  rows.push(['Итоги', 'Тренировок', report.sessions, '', '']);
-  rows.push(['Итоги', 'Дней с тренировками', report.trainingDays, '', '']);
-  rows.push(['Итоги', 'Тоннаж, кг', report.tonnage, '', '']);
+function buildCoachMetricsRows(
+  report: CoachReport,
+  weights: readonly { date: string; kg: number }[],
+  locale: 'ru' | 'en' = 'ru',
+): unknown[][] {
+  const en = locale === 'en';
+  const t = (ru: string, eng: string): string => (en ? eng : ru);
+  const fmt = (n: number): string => (en ? String(n) : numRu(n));
+  const rows: unknown[][] = [
+    [
+      t('Раздел', 'Section'),
+      t('Показатель', 'Metric'),
+      t('Значение', 'Value'),
+      t('Дата', 'Date'),
+      t('Примечание', 'Note'),
+    ],
+  ];
+  rows.push([t('Итоги', 'Summary'), t('Тренировок', 'Workouts'), report.sessions, '', '']);
+  rows.push([t('Итоги', 'Summary'), t('Дней с тренировками', 'Training days'), report.trainingDays, '', '']);
+  rows.push([t('Итоги', 'Summary'), t('Тоннаж, кг', 'Tonnage, kg'), report.tonnage, '', '']);
   if (report.weight.count) {
     const f = report.weight.first!;
     const l = report.weight.last!;
-    rows.push(['Вес', 'Начало периода', f.kg, f.date, '']);
-    rows.push(['Вес', 'Конец периода', l.kg, l.date, '']);
-    if (report.weight.changeKg != null) rows.push(['Вес', 'Изменение, кг', report.weight.changeKg, '', '']);
+    rows.push([t('Вес', 'Weight'), t('Начало периода', 'Period start'), f.kg, f.date, '']);
+    rows.push([t('Вес', 'Weight'), t('Конец периода', 'Period end'), l.kg, l.date, '']);
+    if (report.weight.changeKg != null)
+      rows.push([t('Вес', 'Weight'), t('Изменение, кг', 'Change, kg'), report.weight.changeKg, '', '']);
   }
   // Все взвешивания из readWeights (включая архив), дата + кг — сырьё для графика в Excel.
-  for (const w of weights) rows.push(['Вес', 'Взвешивание', w.kg, w.date, '']);
+  for (const w of weights) rows.push([t('Вес', 'Weight'), t('Взвешивание', 'Weigh-in'), w.kg, w.date, '']);
   for (const e of report.exercises) {
-    const best = e.best ? `, лучший подход ${numRu(e.best.weight)} кг × ${e.best.reps}` : '';
-    rows.push(['Упражнение', e.exercise, e.tonnage, '', `подходов ${e.sets}${best}`]);
+    const best = e.best
+      ? `, ${t('лучший подход', 'best set')} ${fmt(e.best.weight)} ${t('кг', 'kg')} × ${e.best.reps}`
+      : '';
+    rows.push([t('Упражнение', 'Exercise'), e.exercise, e.tonnage, '', `${t('подходов', 'sets')} ${e.sets}${best}`]);
   }
   for (const b of report.personalBests) {
     rows.push([
-      'Максимум по записям',
+      t('Максимум по записям', 'Diary record'),
       b.exercise,
-      `${numRu(b.weight)} кг × ${b.reps}`,
+      `${fmt(b.weight)} ${t('кг', 'kg')} × ${b.reps}`,
       b.date,
-      'максимум по записям в дневнике, а не «настоящий ПМ»',
+      t('максимум по записям в дневнике, а не «настоящий ПМ»', 'maximum from diary records, not a true 1RM'),
     ]);
   }
-  if (report.coachLogCount > 0) rows.push(['Журнал тренера', 'Записей за период', report.coachLogCount, '', '']);
+  if (report.coachLogCount > 0) {
+    rows.push([
+      t('Журнал тренера', 'Coach log'),
+      t('Записей за период', 'Entries for the period'),
+      report.coachLogCount,
+      '',
+      '',
+    ]);
+  }
   for (const n of report.notes) {
-    rows.push(['Заметка тренера', n.title, n.body, (n.createdAt ?? '').slice(0, 10), '']);
+    rows.push([t('Заметка тренера', 'Coach note'), n.title, n.body, (n.createdAt ?? '').slice(0, 10), '']);
   }
   return rows;
 }
 
-function buildCoachTextRows(text: string): unknown[][] {
-  return [['Текст отчёта'], ...text.split(/\r?\n/).map((line) => [line])];
+function buildCoachTextRows(text: string, locale: 'ru' | 'en' = 'ru'): unknown[][] {
+  return [[locale === 'en' ? 'Report text' : 'Текст отчёта'], ...text.split(/\r?\n/).map((line) => [line])];
 }
 
 export interface CoachReportSheetTable {
@@ -255,11 +283,17 @@ export function buildCoachReportXlsxSheets(
   report: CoachReport,
   weights: readonly { date: string; kg: number }[],
   text: string,
+  locale: 'ru' | 'en' = 'ru',
 ): CoachReportSheetTable[] {
+  const en = locale === 'en';
   return [
-    { name: 'Сводка', rows: buildCoachSummaryRows(report), widths: [28, 90] },
-    { name: 'Метрики', rows: buildCoachMetricsRows(report, weights), widths: [24, 28, 18, 14, 44] },
-    { name: 'Текст', rows: buildCoachTextRows(text), widths: [110] },
+    { name: en ? 'Summary' : 'Сводка', rows: buildCoachSummaryRows(report, locale), widths: [28, 90] },
+    {
+      name: en ? 'Metrics' : 'Метрики',
+      rows: buildCoachMetricsRows(report, weights, locale),
+      widths: [24, 28, 18, 14, 44],
+    },
+    { name: en ? 'Text' : 'Текст', rows: buildCoachTextRows(text, locale), widths: [110] },
   ];
 }
 
@@ -271,11 +305,12 @@ export async function buildCoachReportXlsxBuffer(
   report: CoachReport,
   weights: readonly { date: string; kg: number }[],
   text: string,
+  locale: 'ru' | 'en' = 'ru',
 ): Promise<Uint8Array> {
   const XLSXNS = await import('xlsx');
   const XLSX: any = (XLSXNS as any).default || XLSXNS;
   const wb = XLSX.utils.book_new();
-  for (const table of buildCoachReportXlsxSheets(report, weights, text)) {
+  for (const table of buildCoachReportXlsxSheets(report, weights, text, locale)) {
     const safeRows: XlsxCellValue[][] = table.rows.map((row) => row.map(plainXlsxCell));
     const ws = XLSX.utils.aoa_to_sheet(safeRows);
     // Строковые ячейки — только данные: никаких формул (t='s', f отсутствует).
@@ -312,8 +347,9 @@ export function buildCoachReportXlsHtml(
   report: CoachReport,
   weights: readonly { date: string; kg: number }[],
   text: string,
+  locale: 'ru' | 'en' = 'ru',
 ): string {
-  const tables = buildCoachReportXlsxSheets(report, weights, text)
+  const tables = buildCoachReportXlsxSheets(report, weights, text, locale)
     .map(
       ({ name, rows }) =>
         `<h3>${escapeHtmlCell(name)}</h3><table border="1" cellspacing="0" cellpadding="4">${rows
@@ -321,7 +357,8 @@ export function buildCoachReportXlsHtml(
           .join('')}</table>`,
     )
     .join('\n');
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Отчёт: ${escapeHtmlCell(report.athlete.name)}</title></head><body>${tables}</body></html>`;
+  const titlePrefix = locale === 'en' ? 'Report' : 'Отчёт';
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${titlePrefix}: ${escapeHtmlCell(report.athlete.name)}</title></head><body>${tables}</body></html>`;
 }
 
 interface CoachShareModule {
@@ -359,7 +396,7 @@ export async function saveCoachReportXlsx(
     en ? (SHARE_OUTCOME_EN[String(o)] ?? String(o)) : shareMod.shareOutcomeLabel(o);
   try {
     if (typeof Blob !== 'undefined') {
-      const buffer = await buildCoachReportXlsxBuffer(report, weights, text);
+      const buffer = await buildCoachReportXlsxBuffer(report, weights, text, locale);
       const res = await shareMod.saveBlobApk(
         `${fileBase}.xlsx`,
         new Blob([buffer as any], { type: COACH_REPORT_XLSX_MIME }),
@@ -371,7 +408,7 @@ export async function saveCoachReportXlsx(
   }
   const fallbackName = `${fileBase}.xls`;
   try {
-    const htmlXls = buildCoachReportXlsHtml(report, weights, text);
+    const htmlXls = buildCoachReportXlsHtml(report, weights, text, locale);
     const fallback = await shareMod.saveTextFileApk(fallbackName, htmlXls, 'application/vnd.ms-excel;charset=utf-8');
     if (fallback !== 'failed') {
       return en

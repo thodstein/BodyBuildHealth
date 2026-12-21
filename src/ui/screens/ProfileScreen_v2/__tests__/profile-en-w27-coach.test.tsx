@@ -35,6 +35,13 @@ import {
 } from '../../../../engines/coach/coach-mode.engine';
 import { createCoachLock, writeCoachLock } from '../../../../engines/coach/coach-lock.engine';
 import {
+  COACH_PROGRAMS_KEY,
+  COACH_PROGRAMS_MAX,
+  emptyCoachPrograms,
+  writeCoachPrograms,
+} from '../../../../engines/coach/coach-program-library.engine';
+import { normalizeProgramBundle } from '../../../../engines/coach/coach-program-bundle.engine';
+import {
   ATHLETE_SPACE_PREFIX,
   _resetDataSpaceCache,
   athleteSpaceId,
@@ -159,6 +166,11 @@ describe('ProfileCoachTab — живой EN/RU', () => {
     expect(container.querySelector('[data-coach="program-import-label"]')?.textContent).toBe('From file');
     expect(container.querySelector('[data-coach="forget-all-card"]')?.textContent).toContain('Forget all athletes');
 
+    const boundary = container.querySelector('[data-coach="boundary"]')?.textContent ?? '';
+    expect(boundary).toContain('Enter their data');
+    expect(boundary).toContain('Separate accounts still do not exist');
+    expect(boundary).not.toContain('Войти в его данные');
+
     act(() => {
       setLocale('ru');
     });
@@ -174,6 +186,46 @@ describe('ProfileCoachTab — живой EN/RU', () => {
     expect(container.querySelector('[data-coach="athlete"] [data-coach="pause"]')?.textContent).toBe('В паузу');
     expect(container.querySelector('[data-coach="athlete"] [data-coach="edit"]')?.textContent).toBe('Изменить');
     expect(container.querySelector('[data-coach="programs"]')?.textContent).toContain('Мои программы');
+    const boundaryRu = container.querySelector('[data-coach="boundary"]')?.textContent ?? '';
+    expect(boundaryRu).toContain('Войти в его данные');
+    expect(boundaryRu).not.toContain('Enter their data');
+  });
+
+  it('EN: лимит библиотеки программ при импорте файла показывает английскую ошибку', async () => {
+    seed(1);
+    const bundle = normalizeProgramBundle({
+      app: 'bodybuildhealth',
+      kind: 'coach-program',
+      version: 1,
+      keys: { he_pl_macro: '{"a":1}' },
+    }).bundle!;
+    const items = Array.from({ length: COACH_PROGRAMS_MAX }, (_, i) => ({
+      id: `p${i}`,
+      name: `Program ${i}`,
+      note: '',
+      createdAt: '2026-11-05T10:00:00.000Z',
+      updatedAt: '2026-11-05T10:00:00.000Z',
+      issuedCount: 0,
+      lastIssuedAt: null,
+      sourceLabel: '',
+      bundle,
+    }));
+    const store = { ...emptyCoachPrograms(), items };
+    writeCoachPrograms(localStorage, store);
+    expect(JSON.parse(localStorage.getItem(COACH_PROGRAMS_KEY) || '{}').items).toHaveLength(COACH_PROGRAMS_MAX);
+
+    const { container } = render(<ProfileCoachTab />);
+    act(() => {
+      setLocale('en');
+    });
+    const file = new File([JSON.stringify(bundle)], 'new.coach-program.json', { type: 'application/json' });
+    fireEvent.change(container.querySelector('[data-coach="program-import"]') as HTMLElement, {
+      target: { files: [file] },
+    });
+    await waitFor(() => expect(container.querySelector('[data-coach="program-error"]')).not.toBeNull());
+    expect(container.querySelector('[data-coach="program-error"]')?.textContent).toBe(
+      `Library already has ${COACH_PROGRAMS_MAX} programs — delete one you do not need.`,
+    );
   });
 
   it('EN: ошибка пустого имени, подтверждения удаления и «Забыть всех»', async () => {

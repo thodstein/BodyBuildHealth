@@ -30,7 +30,8 @@ import {
 } from './diary-helpers';
 import { calculateTrend } from './diaries/BPDiary/bp-trend-prediction';
 import { buildDiariesExportHtml } from './diary-pdf-export';
-import { saveTextFileApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { saveTextFileApk, printHtmlApk } from '../../../core/apk-share';
+import { pick, shareOutcomeText } from './profile-i18n';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import { PROFILE_ROUTINE_SESSION_KEY, collectProfileDiaryKeySets } from './profile-reset';
@@ -1314,8 +1315,18 @@ export const ProfileDiariesTab: React.FC<{
     const json = JSON.stringify(payload, null, 2);
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
     const outcome = await saveTextFileApk(`diaries-${localIsoDate()}.json`, json, 'application/json;charset=utf-8');
-    if (outcome === 'failed') toastStore.error('⚠ Не удалось экспортировать дневники в JSON');
-    else toastStore.success(`${shareOutcomeLabel(outcome)} · 📦 Все дневники экспортированы в JSON`);
+    if (outcome === 'failed')
+      toastStore.error(
+        pick(locale, '⚠ Не удалось экспортировать дневники в JSON', '⚠ Could not export diaries to JSON'),
+      );
+    else
+      toastStore.success(
+        pick(
+          locale,
+          `${shareOutcomeText(outcome, locale)} · 📦 Все дневники экспортированы в JSON`,
+          `${shareOutcomeText(outcome, locale)} · 📦 All diaries exported to JSON`,
+        ),
+      );
   };
 
   const exportAllDiariesPdf = () => {
@@ -1340,10 +1351,24 @@ export const ProfileDiariesTab: React.FC<{
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `diaries-${localIsoDate()}.html`)
       .then((outcome) => {
-        if (outcome === 'failed') toastStore.error('⚠ Не удалось открыть печать всех дневников');
-        else toastStore.success(`${shareOutcomeLabel(outcome)} · 🖨 Дневники: HTML готов`);
+        if (outcome === 'failed')
+          toastStore.error(
+            pick(locale, '⚠ Не удалось открыть печать всех дневников', '⚠ Could not open print for all diaries'),
+          );
+        else
+          toastStore.success(
+            pick(
+              locale,
+              `${shareOutcomeText(outcome, locale)} · 🖨 Дневники: HTML готов`,
+              `${shareOutcomeText(outcome, locale)} · 🖨 Diaries: HTML ready`,
+            ),
+          );
       })
-      .catch(() => toastStore.error('⚠ Не удалось открыть печать всех дневников'));
+      .catch(() =>
+        toastStore.error(
+          pick(locale, '⚠ Не удалось открыть печать всех дневников', '⚠ Could not open print for all diaries'),
+        ),
+      );
   };
 
   /** Валидация структуры импортируемых дневников — защита от битых данных. */

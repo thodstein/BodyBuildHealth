@@ -15,10 +15,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
-import { formatProfileDate, pick, tr, useLocale, type Locale } from './profile-i18n';
+import { formatProfileDate, pick, shareOutcomeText, tr, useLocale, type Locale } from './profile-i18n';
 import { localIsoDate } from '../../../core/local-date';
 import { readCoachState } from '../../../engines/coach/coach-mode.engine';
-import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { saveTextFileApk } from '../../../core/apk-share';
 import { toastStore } from '../../../core/toast';
 import {
   COACH_LOG_MAX,
@@ -501,8 +501,8 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
       toastStore.success(
         pick(
           locale,
-          `Журнал экспортирован в CSV (${count} записей): ${shareOutcomeLabel(res)}`,
-          `Log exported to CSV (${count} entries): ${shareOutcomeLabel(res)}`,
+          `Журнал экспортирован в CSV (${count} записей): ${shareOutcomeText(res, locale)}`,
+          `Log exported to CSV (${count} entries): ${shareOutcomeText(res, locale)}`,
         ),
       );
     } catch {

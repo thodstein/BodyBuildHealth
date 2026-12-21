@@ -12,6 +12,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { colors, withAlpha } from './ui';
+import { shareOutcomeText, useLocale } from './profile-i18n';
 import { isBiometricAvailable } from '../../../core/native-bridge';
 import { localIsoDate } from '../../../core/local-date';
 import {
@@ -142,6 +143,7 @@ export function CoachLockSettingsCard({
   mode: controlledMode,
   onModeChange,
 }: Props) {
+  const locale = useLocale();
   const [innerMode, setInnerMode] = useState<CoachLockCardMode>('idle');
   const mode = controlledMode ?? innerMode;
   const setMode = (next: CoachLockCardMode) => {
@@ -205,7 +207,7 @@ export function CoachLockSettingsCard({
         text,
         'text/plain;charset=utf-8',
       );
-      setAuditNotice(mod.shareOutcomeLabel(res));
+      setAuditNotice(shareOutcomeText(res, locale));
     } catch {
       setAuditNotice('Не удалось сохранить журнал.');
     }

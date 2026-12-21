@@ -7,7 +7,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { colors, glassCard, inputStyle, labelStyle, selectStyle, withAlpha } from '../../ui';
-import { formatProfileDate, pick, tr, useLocale } from '../../profile-i18n';
+import { formatProfileDate, pick, shareOutcomeText, tr, useLocale } from '../../profile-i18n';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import {
   btnBase,
@@ -25,7 +25,7 @@ import {
   tableTd,
 } from '../diary-page-styles';
 import { DiaryHeader } from '../DiaryHeader';
-import { saveCsvApk, printHtmlApk, shareOutcomeLabel } from '../../../../../core/apk-share';
+import { saveCsvApk, printHtmlApk } from '../../../../../core/apk-share';
 import { ruCount, RU_SESSIONS, RU_TRAININGS } from '../../../../../engines/ru-plural';
 import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
@@ -673,8 +673,12 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     const csv = buildCsv([head, ...body]);
     // АПК: `&lt;a download&gt;` в WebView не сохраняет — Documents + Share.
     void saveCsvApk(`cardio-${todayIso()}.csv`, csv)
-      .then((r) => flashMsg(r === 'failed' ? '⚠ CSV не сохранён' : `${shareOutcomeLabel(r)} CSV`))
-      .catch(() => flashMsg('⚠ CSV не сохранён'));
+      .then((r) =>
+        flashMsg(
+          r === 'failed' ? pick(locale, '⚠ CSV не сохранён', '⚠ CSV not saved') : `${shareOutcomeText(r, locale)} CSV`,
+        ),
+      )
+      .catch(() => flashMsg(pick(locale, '⚠ CSV не сохранён', '⚠ CSV not saved')));
   };
 
   const printPdf = () => {

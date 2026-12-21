@@ -9,7 +9,7 @@
  *  • динамические счётчики/статусы («Showing X of Y», notice) и даты (en-US
  *    через formatProfileDate) локализованы.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { ProfileNotesTab } from '../ProfileNotesTab';
 import {
@@ -20,14 +20,11 @@ import {
   addCoachNoteFolder,
   emptyCoachNoteFolders,
   emptyCoachNotes,
-  noteNextOccurrenceDate,
-  readCoachNotes,
   trashCoachNote,
   writeCoachNoteFolders,
   writeCoachNotes,
 } from '../../../../engines/coach/coach-notes.engine';
 import { setLocale } from '../../../../data/interactions-labels';
-import { formatProfileDate } from '../profile-i18n';
 
 const NOW = '2026-12-01T10:00:00.000Z';
 
@@ -291,88 +288,86 @@ describe('редактор, папки и PIN в EN', () => {
 
 describe('карточка, даты и статусы в EN', () => {
   it('locked-заглушка, бейджи, дата en-US, меню срока/snooze и notice; возврат RU', async () => {
-    const due = localDay(0);
-    let s = emptyCoachNotes();
-    s = addCoachNote(
-      s,
-      {
-        title: 'Knee',
-        body: 'No deep squats',
-        dueAt: due,
-        remindTime: '09:00',
-        repeat: 'daily',
-        priority: 'high',
-        pinned: true,
-        checklist: [
-          { id: 'c1', text: 'Warm up', done: true },
-          { id: 'c2', text: 'Squat test', done: false },
-        ],
-      },
-      { id: 'n1', now: NOW },
-    ).store;
-    s = addCoachNote(s, { title: 'Secret', locked: true }, { id: 'n2', now: '2026-12-02T10:00:00.000Z' }).store;
-    writeCoachNotes(localStorage, s);
-    const saved = readCoachNotes(localStorage).items.find((n) => n.id === 'n1');
-    const dueDay = noteNextOccurrenceDate({ dueAt: due, repeat: 'daily' }, localDay(0)) ?? due;
-    const dueEn = formatProfileDate(dueDay, 'en', { day: '2-digit', month: '2-digit', year: '2-digit' });
-    const updatedEn = formatProfileDate(saved?.updatedAt ?? NOW, 'en', {
-      day: '2-digit',
-      month: '2-digit',
-      year: '2-digit',
-    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 1, 12, 0, 0));
+      const due = localDay(0);
+      let s = emptyCoachNotes();
+      s = addCoachNote(
+        s,
+        {
+          title: 'Knee',
+          body: 'No deep squats',
+          dueAt: due,
+          remindTime: '09:00',
+          repeat: 'daily',
+          priority: 'high',
+          pinned: true,
+          checklist: [
+            { id: 'c1', text: 'Warm up', done: true },
+            { id: 'c2', text: 'Squat test', done: false },
+          ],
+        },
+        { id: 'n1', now: '2026-11-30' },
+      ).store;
+      s = addCoachNote(s, { title: 'Secret', locked: true }, { id: 'n2', now: '2026-12-02T10:00:00.000Z' }).store;
+      writeCoachNotes(localStorage, s);
 
-    const { container } = render(<ProfileNotesTab />);
-    await act(async () => {});
-    act(() => {
-      setLocale('en');
-    });
+      const { container } = render(<ProfileNotesTab />);
+      await act(async () => {});
+      act(() => {
+        setLocale('en');
+      });
 
-    const card = container.querySelector('[data-note-id="n1"]') as HTMLElement;
-    const locked = container.querySelector('[data-note-id="n2"]') as HTMLElement;
-    expect(locked.querySelector('[data-notes="locked-placeholder"]')?.textContent).toBe('🔒 Locked');
-    expect(card.textContent).toContain('pinned');
-    expect(card.textContent).toContain('Daily');
-    expect(card.textContent).toContain('No folder');
-    expect(card.textContent).toContain('Checklist · 1/2');
-    expect(card.querySelector('[data-notes="star"]')?.getAttribute('title')).toBe('High priority');
-    expect(card.querySelector('[data-notes="repeat-badge"]')?.getAttribute('title')).toBe('Repeat: daily');
+      const card = container.querySelector('[data-note-id="n1"]') as HTMLElement;
+      const locked = container.querySelector('[data-note-id="n2"]') as HTMLElement;
+      expect(locked.querySelector('[data-notes="locked-placeholder"]')?.textContent).toBe('🔒 Locked');
+      expect(card.textContent).toContain('pinned');
+      expect(card.textContent).toContain('Daily');
+      expect(card.textContent).toContain('No folder');
+      expect(card.textContent).toContain('Checklist · 1/2');
+      expect(card.querySelector('[data-notes="star"]')?.getAttribute('title')).toBe('High priority');
+      expect(card.querySelector('[data-notes="repeat-badge"]')?.getAttribute('title')).toBe('Repeat: daily');
 
-    const dueEl = card.querySelector('[data-notes="due"]') as HTMLElement;
-    expect(dueEl.textContent).toContain(`Due ${dueEn} · ⏰ 09:00`);
-    expect(dueEl.getAttribute('aria-label')).toBe(`Due: ${dueEn}, reminder at 09:00`);
-    expect(card.textContent).toContain(updatedEn);
+      const dueEl = card.querySelector('[data-notes="due"]') as HTMLElement;
+      expect(dueEl.textContent).toContain('Due 12/01/26 · ⏰ 09:00');
+      expect(dueEl.getAttribute('aria-label')).toBe('Due: 12/01/26, reminder at 09:00');
+      expect(card.textContent).toContain('11/30/26');
 
-    expect(card.querySelector('[data-notes="pin"]')?.textContent).toBe('Unpin');
-    expect(card.querySelector('[data-notes="edit"]')?.textContent).toBe('Edit');
-    expect(card.querySelector('[data-notes="note-duplicate"]')?.textContent).toBe('Duplicate');
-    expect(card.querySelector('[data-notes="delete"]')?.textContent).toBe('Move to trash');
+      expect(card.querySelector('[data-notes="pin"]')?.textContent).toBe('Unpin');
+      expect(card.querySelector('[data-notes="edit"]')?.textContent).toBe('Edit');
+      expect(card.querySelector('[data-notes="note-duplicate"]')?.textContent).toBe('Duplicate');
+      expect(card.querySelector('[data-notes="delete"]')?.textContent).toBe('Move to trash');
 
-    // Меню срока и snooze — EN.
-    fireEvent.click(card.querySelector('[data-notes="due-quick"]') as HTMLElement);
-    expect(card.querySelector('[data-notes="due-menu"]')?.textContent).toContain('Today');
-    expect(card.querySelector('[data-notes="due-menu"]')?.textContent).toContain('Next week');
-    expect(card.querySelector('[data-notes="due-quick-clear"]')?.textContent).toBe('Clear due date');
-    fireEvent.click(card.querySelector('[data-notes="due-quick"]') as HTMLElement);
-    fireEvent.click(card.querySelector('[data-notes="snooze"]') as HTMLElement);
-    expect(card.querySelector('[data-notes="snooze-menu"]')?.textContent).toContain('+1 hour');
-    expect(card.querySelector('[data-notes="snooze-menu"]')?.textContent).toContain('+3 hours');
-    expect(card.querySelector('[data-notes="snooze-morning"]')?.textContent).toBe('Until morning (09:00)');
-    fireEvent.click(card.querySelector('[data-notes="snooze"]') as HTMLElement);
+      // Меню срока и snooze — EN.
+      fireEvent.click(card.querySelector('[data-notes="due-quick"]') as HTMLElement);
+      expect(card.querySelector('[data-notes="due-menu"]')?.textContent).toContain('Today');
+      expect(card.querySelector('[data-notes="due-menu"]')?.textContent).toContain('Next week');
+      expect(card.querySelector('[data-notes="due-quick-clear"]')?.textContent).toBe('Clear due date');
+      fireEvent.click(card.querySelector('[data-notes="due-quick"]') as HTMLElement);
+      fireEvent.click(card.querySelector('[data-notes="snooze"]') as HTMLElement);
+      expect(card.querySelector('[data-notes="snooze-menu"]')?.textContent).toContain('+1 hour');
+      expect(card.querySelector('[data-notes="snooze-menu"]')?.textContent).toContain('+3 hours');
+      expect(card.querySelector('[data-notes="snooze-morning"]')?.textContent).toBe('Until morning (09:00)');
+      fireEvent.click(card.querySelector('[data-notes="snooze"]') as HTMLElement);
 
-    // Динамический notice и счётчик живой заметки.
-    const delBtn = () => card.querySelector('[data-notes="delete"]') as HTMLElement;
-    fireEvent.click(delBtn());
-    expect(delBtn().textContent).toBe('Really move to trash?');
-    fireEvent.click(delBtn());
-    expect(q(container, 'notice').textContent).toContain('Note moved to trash — you can restore it.');
-    expect(container.querySelector('[data-notes="view"][data-view="active"]')?.textContent).toContain('Notes · 1');
+      // Динамический notice и счётчик живой заметки.
+      const delBtn = () => card.querySelector('[data-notes="delete"]') as HTMLElement;
+      fireEvent.click(delBtn());
+      expect(delBtn().textContent).toBe('Really move to trash?');
+      fireEvent.click(delBtn());
+      expect(q(container, 'notice').textContent).toContain('Note moved to trash — you can restore it.');
+      expect(container.querySelector('[data-notes="view"][data-view="active"]')?.textContent).toContain('Notes · 1');
 
-    act(() => {
-      setLocale('ru');
-    });
-    expect(container.querySelector('[data-note-id="n2"] [data-notes="locked-placeholder"]')?.textContent).toBe(
-      '🔒 Заблокировано',
-    );
-    expect(container.querySelector('[data-notes="view"][data-view="active"]')?.textContent).toContain('Заметки · 1');
+      act(() => {
+        setLocale('ru');
+      });
+      expect(container.querySelector('[data-note-id="n2"] [data-notes="locked-placeholder"]')?.textContent).toBe(
+        '🔒 Заблокировано',
+      );
+      expect(container.querySelector('[data-notes="view"][data-view="active"]')?.textContent).toContain('Заметки · 1');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

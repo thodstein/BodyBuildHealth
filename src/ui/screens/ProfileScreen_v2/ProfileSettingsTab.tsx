@@ -28,7 +28,8 @@ import { RemindersCard } from '../../../ui/native/RemindersCard';
 import { WebPushCard } from './WebPushCard';
 import { ProfilePrivacyCard } from './ProfilePrivacyCard';
 import { SyncLinkSection } from './SyncLinkSection';
-import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { copyOrShareText, saveTextFileApk } from '../../../core/apk-share';
+import { shareOutcomeText } from './profile-i18n';
 import { toastStore } from '../../../core/toast';
 import { ConfirmDialogProvider, useConfirmDialog } from '../TrainingScreen_parts/ConfirmDialog';
 import { useLocale, pick, setLocale } from '../../../data/interactions-labels';
@@ -693,8 +694,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       const data = JSON.stringify(exportProfile, null, 2);
       // АПК: <a download> в WebView не сохраняет — Documents + Share.
       const o = await saveTextFileApk(`profile_backup_${localIsoDate()}.json`, data, 'application/json;charset=utf-8');
-      const label = shareOutcomeLabel(o);
-      if (o === 'failed') toastStore.error('Не удалось экспортировать профиль: ' + label);
+      const label = shareOutcomeText(o, locale);
+      if (o === 'failed')
+        toastStore.error(pick(locale, 'Не удалось экспортировать профиль: ', 'Could not export profile: ') + label);
       else toastStore.success(label);
     } catch (e) {
       toastStore.error('Ошибка экспорта: ' + (e as Error).message);
@@ -813,8 +815,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       const data = JSON.stringify(exportProfile, null, 2);
       // АПК: clipboard в WebView ненадёжен — Share-диалог как основной путь.
       const o = await copyOrShareText(data, 'Профиль');
-      const label = shareOutcomeLabel(o);
-      if (o === 'failed') toastStore.error('Не удалось скопировать профиль: ' + label);
+      const label = shareOutcomeText(o, locale);
+      if (o === 'failed')
+        toastStore.error(pick(locale, 'Не удалось скопировать профиль: ', 'Could not copy profile: ') + label);
       else toastStore.success(label);
     } catch (e) {
       toastStore.error('Ошибка: ' + (e as Error).message);
@@ -881,11 +884,19 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       const outcome = await saveTextFileApk(name, text, 'application/json;charset=utf-8');
       // Про вложения говорим сразу: «копия готова» соврала бы, если файл их не взял.
       const media = info?.noteMediaOmitted
-        ? ' Вложения заметок не вошли: их объём больше лимита копии.'
+        ? pick(
+            locale,
+            ' Вложения заметок не вошли: их объём больше лимита копии.',
+            ' Note attachments were not included: they exceed the backup size limit.',
+          )
         : info && info.noteMedia > 0
-          ? ` Вложений заметок в копии: ${info.noteMedia}.`
+          ? pick(
+              locale,
+              ` Вложений заметок в копии: ${info.noteMedia}.`,
+              ` Note attachments in backup: ${info.noteMedia}.`,
+            )
           : '';
-      const label = shareOutcomeLabel(outcome) + media;
+      const label = shareOutcomeText(outcome, locale) + media;
       if (outcome === 'failed') toastStore.error(label);
       else if (info?.noteMediaOmitted) toastStore.warning(label);
       else toastStore.success(label);
