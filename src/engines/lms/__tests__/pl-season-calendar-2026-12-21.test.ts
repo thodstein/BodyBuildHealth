@@ -42,6 +42,17 @@ describe('synthesizePLSeasonCalendar', () => {
     expect(res.rationale).toContain('дата старта первична');
   });
 
+  it('пропущенные недели сдвигают все старты и дают предупреждение', () => {
+    const input = base();
+    input.skippedWeeks = 2;
+    const res = synthesizePLSeasonCalendar(input);
+    expect(res.ok).toBe(true);
+    expect(res.totalWeeks).toBe(20);
+    expect(res.segments[0]).toMatchObject({ meetWeek: 8, trainingWeeks: 5 });
+    expect(res.warnings.join(' ')).toContain('Пропущено 2 нед');
+    expect(res.output?.synthProvenance?.warnings.join(' ')).toContain('Пропущено 2 нед');
+  });
+
   it('пост-неделя после первого старта сдвигает границу второго, общая длина учитывает пост', () => {
     const input = base();
     input.meets = [

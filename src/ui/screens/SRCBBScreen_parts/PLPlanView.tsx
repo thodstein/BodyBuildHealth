@@ -619,7 +619,16 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         )}
                         {sp.weeks.length > 0 && (
                           <details style={{ marginTop: 4 }}>
-                            <summary style={{ cursor: 'pointer', fontSize: 10, color: '#fff' }}>
+                            <summary
+                              style={{
+                                cursor: 'pointer',
+                                fontSize: 10,
+                                color: '#fff',
+                                minHeight: 44,
+                                display: 'flex',
+                                alignItems: 'center',
+                              }}
+                            >
                               Провенанс по неделям ({sp.weeks.length})
                             </summary>
                             {sp.weeks.map((w) => (
@@ -956,6 +965,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       pmSquat,
                       pmBench,
                       pmDead,
+                      totalWeeks: W.length,
                       synthProvenance: displaySrc.synthProvenance,
                     });
                     const result = await openPLShare(url, { title: `ПЛ: ${title}`, text: digest, url });
@@ -3886,6 +3896,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           pmSquat,
                           pmBench,
                           pmDead,
+                          totalWeeks: exportSrc.weeks.length,
                           synthProvenance: exportSrc.synthProvenance,
                         }),
                       });

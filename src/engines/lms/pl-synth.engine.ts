@@ -265,9 +265,24 @@ function resolveWeekConstraints(layout: SRDaySpec[], ctx: ConstraintContext): Re
           reasons.push(`упражнение «${rawName}» в списке запрещённых`);
           continue;
         }
-        // Нерезолвленное имя не блокируем: проверить оборудование/паттерн нельзя — честный warning.
-        if (!/^(отдых|тест\s*:)/i.test(rawName.trim()))
-          warnings.push(`упражнение «${rawName}» не найдено в каталоге — ограничения не проверены`);
+        const isPseudo = /^(отдых|тест\s*:)/i.test(rawName.trim());
+        const equipmentRestricted =
+          ctx.equipment != null &&
+          !ctx.equipment.has('all') &&
+          !ctx.equipment.has('full_gym') &&
+          !ctx.equipment.has('полный зал') &&
+          !ctx.equipment.has('gym') &&
+          !ctx.equipment.has('зал');
+        // Нерезолвленное имя нельзя проверить по каталогу: при активных жёстких
+        // ограничениях (ортопедия/запреты/оборудование) не пропускаем его молча.
+        if (!isPseudo && (ctx.blocked.size > 0 || ctx.banned.size > 0 || equipmentRestricted)) {
+          reasons.push(
+            `упражнение «${rawName}» не найдено в каталоге — нельзя проверить активные ограничения оборудования/паттернов/запретов`,
+          );
+          continue;
+        }
+        // Без ограничений нерезолвленное имя не блокируем — честный warning.
+        if (!isPseudo) warnings.push(`упражнение «${rawName}» не найдено в каталоге — ограничения не проверены`);
         exercises.push({ ...exercise, sets: (exercise.sets ?? []).map((s) => ({ ...s })) });
         continue;
       }
@@ -380,7 +395,27 @@ function resolveBlockForInput(
   }
   const uniqueSubs = dedupeSubstitutions(substitutions);
   const baseCost = scoreBlock(block, input, getPLSourceIndex(), goal);
-  const cost = [baseCost[0], reasons.length ? 99 : daysCost, baseCost[2], uniqueSubs.length, baseCost[4], 1];
+  const limitMin =
+    input.minutesPerSession != null &&
+    Number.isFinite(Number(input.minutesPerSession)) &&
+    Number(input.minutesPerSession) > 0
+      ? Number(input.minutesPerSession)
+      : null;
+  const durationPenalty =
+    limitMin != null &&
+    block.weekSnapshots.some((w) =>
+      (Array.isArray(w.layout) ? w.layout : []).some((day) => estimateMinutes([day]) > limitMin),
+    )
+      ? 0.5
+      : 0;
+  const cost = [
+    baseCost[0],
+    reasons.length ? 99 : daysCost,
+    baseCost[2],
+    uniqueSubs.length,
+    baseCost[4] + durationPenalty,
+    1,
+  ];
   const scored: ScoredBlock = {
     block,
     cost,
@@ -686,8 +721,11 @@ function synthesizeFromCycle(
     };
   }
   const startIdx = targetWeeks <= allWeeks.length && goal === 'peak' ? allWeeks.length - targetWeeks : 0;
+  const repeats = targetWeeks > allWeeks.length;
+  const repeatBase = Math.max(1, allWeeks.length - 1); // финальную/пиковую неделю не крутим в середине
   for (let wi = 0; wi < targetWeeks; wi++) {
-    const sourceWeekIndex = targetWeeks <= allWeeks.length ? startIdx + wi : wi % allWeeks.length;
+    const sourceWeekIndex =
+      targetWeeks <= allWeeks.length ? startIdx + wi : wi === targetWeeks - 1 ? allWeeks.length - 1 : wi % repeatBase;
     const sourceWeek = allWeeks[sourceWeekIndex] ?? [];
     const n = sourceWeek.length;
     if (n === 0)
@@ -768,10 +806,12 @@ function synthesizeFromCycle(
       sourceWeekNumber: sourceWeekIndex + 1,
       substituted: dedupeSubstitutions(best.subs),
       omittedDayIndexes: Array.from({ length: n }, (_, i) => i).filter((i) => !best.idx.includes(i)),
-      reused: targetWeeks > allWeeks.length && wi >= allWeeks.length,
+      reused: repeats && wi >= allWeeks.length,
       note:
-        targetWeeks > allWeeks.length && wi >= allWeeks.length
-          ? 'реальная неделя источника повторена для длины плана'
+        repeats && wi >= allWeeks.length
+          ? wi === targetWeeks - 1
+            ? 'финальная неделя источника поставлена в конец плана'
+            : 'реальная неделя источника повторена без финальной/пиковой недели'
           : undefined,
     });
   }
@@ -805,6 +845,18 @@ function cycleApproxCost(cycle: SRCycleTemplate, input: PLSynthInput, index: PLS
         Math.abs(avgSets - bucket.sets.p50) / Math.max(1, bucket.sets.p50) +
         Math.abs(avgPct - bucket.avgPct.p50) / Math.max(0.05, bucket.avgPct.p50);
     }
+  }
+  const limitMin =
+    input.minutesPerSession != null &&
+    Number.isFinite(Number(input.minutesPerSession)) &&
+    Number(input.minutesPerSession) > 0
+      ? Number(input.minutesPerSession)
+      : null;
+  if (
+    limitMin != null &&
+    (cycle.weeks ?? []).some((week) => (week ?? []).some((day) => estimateMinutes([day]) > limitMin))
+  ) {
+    metricCost += 0.5;
   }
   return [
     periodCost,
@@ -1280,6 +1332,14 @@ export function buildPLSynthesizedOutput(result: PLSynthResult, input: PLSynthIn
       mockMeet: meet.mockMeet ? { strategy: meet.strategy ?? 'balanced' } : undefined,
       peakCycleId: meet.peakCycleId,
     });
+    const expectedPlanWeeks = result.calendar.meetWeek
+      ? result.calendar.totalWeeks
+      : Math.max(1, Math.round(meet.weeksToStart)) + (meet.postMeet ? 1 : 0);
+    if (plan.weeks.length !== expectedPlanWeeks) {
+      throw new Error(
+        `Синтез: длина плана ${plan.weeks.length} нед ≠ календарю ${expectedPlanWeeks} нед (mock/тапер не добавились — проверьте соревновательные движения)`,
+      );
+    }
   }
   const weeksProv: PLSynthWeekProvenance[] = [...result.provenance.weeks];
   for (let i = weeksProv.length; i < plan.weeks.length; i++) {
@@ -1322,7 +1382,12 @@ export function buildPLSynthesizedOutput(result: PLSynthResult, input: PLSynthIn
 /** Проверка ограничений готового шаблона (для пути A: без замен не собираем). */
 export function checkPLTemplateConstraints(
   template: SRCycleTemplate,
-  opts: { equipment?: string[]; blockedPatterns?: string[]; bannedExercises?: string[] },
+  opts: {
+    equipment?: string[];
+    blockedPatterns?: string[];
+    bannedExercises?: string[];
+    daysPerWeek?: number;
+  },
 ): { ok: boolean; reasons: string[]; warnings: string[]; substitutions: PLSynthSubstitution[] } {
   const ctx = makeConstraintContext({
     goal: 'strength',
@@ -1336,8 +1401,21 @@ export function checkPLTemplateConstraints(
   const reasons: string[] = [];
   const warnings: string[] = [];
   const substitutions: PLSynthSubstitution[] = [];
+  if (opts.daysPerWeek != null) {
+    const limit = Math.round(opts.daysPerWeek);
+    if (!Number.isFinite(limit) || limit < 1)
+      reasons.push(`некорректный лимит дней в неделю: ${String(opts.daysPerWeek)}`);
+    else {
+      layouts.forEach((week, wi) => {
+        const daysCount = Array.isArray(week) ? week.length : 0;
+        if (daysCount > limit) {
+          reasons.push(`неделя ${wi + 1}: ${daysCount} дн/нед > лимита ${limit}`);
+        }
+      });
+    }
+  }
   for (const week of layouts) {
-    const res = resolveWeekConstraints(week, ctx);
+    const res = resolveWeekConstraints(Array.isArray(week) ? week : [], ctx);
     for (const r of res.reasons) reasons.push(r);
     for (const w of res.warnings) warnings.push(w);
     for (const s of res.substitutions) substitutions.push(s);
@@ -1358,6 +1436,8 @@ export function summarizePLSynthResult(result: PLSynthResult): string[] {
   if (!p) return result.reasons;
   lines.push(
     `${p.mode === 'compose' ? 'Композиция блоков' : 'Дневной синтез'}: ${p.trainingWeeks} нед обучения${
+      p.mockMeet ? ' + mock meet' : ''
+    }${
       p.meetWeek
         ? ` + тапер ${p.taperWeeks} нед + старт (нед ${p.meetWeek})${p.postMeet ? ' + восстановление' : ''}`
         : ''

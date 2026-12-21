@@ -187,13 +187,14 @@ function daySnapshot(cycle: SRCycleTemplate, weekIndex: number, dayIndex: number
 }
 
 function weekSnapshot(cycle: SRCycleTemplate, weekIndex: number, layout: SRDaySpec[]): PLSourceWeekSnapshot {
+  const safeLayout: SRDaySpec[] = Array.isArray(layout) ? layout : [];
   const acc = emptyAcc();
-  for (const day of layout ?? []) for (const ex of day.exercises ?? []) addExerciseToAcc(acc, ex);
+  for (const day of safeLayout) for (const ex of day?.exercises ?? []) addExerciseToAcc(acc, ex);
   const m = accToMetrics(acc);
   const metrics: PLSourceWeekMetrics = {
     weekIndex,
     weekNumber: weekIndex + 1,
-    days: Array.isArray(layout) ? layout.length : 0,
+    days: safeLayout.length,
     ...m,
     unresolvedExercises: [...acc.unresolved].sort(),
   };
@@ -206,7 +207,7 @@ function weekSnapshot(cycle: SRCycleTemplate, weekIndex: number, layout: SRDaySp
     sessionsPerWeek: cycle.meta.sessionsPerWeek,
     weekIndex,
     weekNumber: weekIndex + 1,
-    layout,
+    layout: safeLayout,
     metrics,
   };
 }
@@ -239,8 +240,8 @@ function blockMetricsOf(weekSnapshots: PLSourceWeekSnapshot[]): PLSourceBlockMet
     weekSnapshots.reduce(
       (sum, w) =>
         sum +
-        w.layout.filter((d) =>
-          (d.exercises ?? []).some((e) => {
+        (Array.isArray(w.layout) ? w.layout : []).filter((d) =>
+          (d?.exercises ?? []).some((e) => {
             const detected = detectLift(e.name, e.group || '');
             return detected === (lift === 'deadlift' ? 'dead' : lift);
           }),
@@ -298,7 +299,7 @@ export function buildPLSourceIndex(): PLSourceIndex {
       const snap = weekSnapshot(cycle, wi, layout);
       weekSnapshots.push(snap);
       weeks.push(snap);
-      (layout ?? []).forEach((day, di) => days.push(daySnapshot(cycle, wi, di, day)));
+      (Array.isArray(layout) ? layout : []).forEach((day, di) => days.push(daySnapshot(cycle, wi, di, day)));
     });
 
     const metrics = blockMetricsOf(weekSnapshots);
@@ -428,7 +429,11 @@ export function catalogBySubstitutionGroup(group: string): Exercise[] {
 /** Все имена в блоках индекса (для тестов полноты/резолва). */
 export function collectPLSourceExerciseNames(index: PLSourceIndex): string[] {
   return [
-    ...new Set(index.weeks.flatMap((w) => w.layout.flatMap((d) => (d.exercises ?? []).map((e) => e.name)))),
+    ...new Set(
+      index.weeks.flatMap((w) =>
+        (Array.isArray(w.layout) ? w.layout : []).flatMap((d) => (d?.exercises ?? []).map((e) => e.name)),
+      ),
+    ),
   ].sort();
 }
 

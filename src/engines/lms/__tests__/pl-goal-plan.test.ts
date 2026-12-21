@@ -87,6 +87,30 @@ describe('evaluatePLRankGoal', () => {
     expect(res.note).toContain('таблицы по этому полу/дисциплине нет');
   });
 
+  it('нормализует федерацию (регистр/пробелы) и не смешивает дисциплины', () => {
+    const upper = evaluatePLRankGoal({
+      fed: ' FPR ',
+      gear: 'classic',
+      sex: 'male',
+      bodyWeight: 83,
+      plannedPm: PM,
+      targetRank: 'kms',
+    });
+    expect(upper.ok).toBe(true);
+    expect(upper.targetTotal).toBeTruthy();
+    const nonTotal = evaluatePLRankGoal({
+      fed: 'fpr',
+      sex: 'male',
+      bodyWeight: 83,
+      plannedPm: PM,
+      targetRank: 'kms',
+      discipline: 'bench',
+    });
+    expect(nonTotal.ok).toBe(false);
+    expect(nonTotal.targetTotal).toBeNull();
+    expect(nonTotal.note).toContain('только для троеборья');
+  });
+
   it('опции целей — взрослые разряды', () => {
     expect(PL_GOAL_RANK_OPTIONS).toEqual(['iii', 'ii', 'i', 'kms', 'ms', 'msmk']);
   });

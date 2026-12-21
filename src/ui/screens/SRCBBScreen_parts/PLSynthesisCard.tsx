@@ -203,7 +203,13 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
         ...input,
         weeks: undefined,
         meet: null,
-        meets: meets.map((m) => ({ id: m.id, name: m.name, weeksToStart: m.weeksToStart, taperWeeks: 2 })),
+        meets: meets.map((m) => ({
+          id: m.id,
+          name: m.name,
+          weeksToStart: m.weeksToStart,
+          taperWeeks: Math.max(1, Math.min(4, Math.round(Number(taperWeeks) || 2))),
+          postMeet,
+        })),
       });
       setSeasonResult(result);
       setLastResult(null);
@@ -358,7 +364,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
           {useMeet && (
             <>
               {meets.length > 0 ? (
-                <label>
+                <div>
                   <span style={labelStyle}>Старт из реестра</span>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                     {meets.slice(0, 4).map((m) => (
@@ -373,7 +379,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                       </button>
                     ))}
                   </div>
-                </label>
+                </div>
               ) : (
                 <label>
                   <span style={labelStyle}>Недель до старта</span>

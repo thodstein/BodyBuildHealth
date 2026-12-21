@@ -237,6 +237,18 @@ describe('synthesize — дневной синтез из реального ц�
     expect(
       out.weeks.every((w) => w.days.every((d) => d.exercises.every((e) => Number.isFinite(e.workSets[0]?.weight)))),
     ).toBe(true);
+    const benchSub = res.provenance!.substitutions.find(
+      (s) => s.from.toLowerCase().includes('жим') && s.to.toLowerCase().includes('гантел'),
+    );
+    if (benchSub) {
+      const ex = out.weeks
+        .flatMap((w) => w.days)
+        .flatMap((d) => d.exercises)
+        .find((e) => e.name === benchSub.to);
+      expect(ex).toBeTruthy();
+      expect(ex!.pm).toBe(110);
+      expect(ex!.workSets[0].weight).toBe(Math.round(110 * ex!.workSets[0].pct * 10) / 10);
+    }
     const lines = summarizePLSynthResult(res);
     expect(lines[0]).toContain('Дневной синтез');
   });
@@ -330,6 +342,35 @@ describe('оценка длительности и сводка', () => {
     const blocked = checkPLTemplateConstraints(hatch, { blockedPatterns: ['horizontal_push'] });
     expect(blocked.ok || blocked.reasons.length > 0).toBe(true);
     expect(blocked.reasons.length + blocked.substitutions.length).toBeGreaterThan(0);
+    const tooManyDays = checkPLTemplateConstraints(hatch, { daysPerWeek: 1 });
+    expect(tooManyDays.ok).toBe(false);
+    expect(tooManyDays.reasons.join(' ')).toContain('дн/нед > лимита 1');
+  });
+
+  it('нерезолвленные имена не проходят жёсткие ограничения молча', () => {
+    const golovinsky = getCycleById('golovinsky-8')!;
+    const denied = checkPLTemplateConstraints(golovinsky, { blockedPatterns: ['squat'] });
+    expect(denied.ok).toBe(false);
+    expect(denied.reasons.join(' ')).toContain('не найдено в каталоге');
+  });
+
+  it('mockMeet: длина плана и провенанс совпадают с календарём, mock отражён в сводке', () => {
+    const input = baseInput({
+      weeks: undefined,
+      meet: { weeksToStart: 10, taperWeeks: 2, mockMeet: true, postMeet: true },
+      mode: 'auto',
+      level: 'II-KMS',
+      daysPerWeek: 3,
+    });
+    const res = synthesizePLPlan(input);
+    expect(res.ok).toBe(true);
+    expect(res.calendar.mockWeeks).toBe(1);
+    expect(res.calendar.totalWeeks).toBe(11); // 10 + post
+    const out = buildPLSynthesizedOutput(res, input);
+    expect(out.weeks.length).toBe(res.calendar.totalWeeks);
+    expect(out.weeks.some((w) => w.mockMeet)).toBe(true);
+    expect(out.weeks[out.weeks.length - 1].postMeet).toBe(true);
+    expect(summarizePLSynthResult(res)[0]).toContain('mock meet');
   });
 
   it('пропущенные недели сокращают окно и не догоняются объёмом', () => {

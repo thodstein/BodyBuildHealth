@@ -1127,7 +1127,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     deloadOverride?: PLDeloadCfg | null,
     autoRegOverride?: PLAutoRegCfg | null,
     pmAutoRegConsentOverride?: boolean,
-  ) => {
+  ): boolean => {
     // Длина, которую уже знает вызывающий код (смена цикла): значение одноразовое —
     // читаем и сразу сбрасываем, чтобы оно не «протекло» в следующую сборку.
     const explicitWeeks = buildWeeksOverrideRef.current;
@@ -1137,7 +1137,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       // Раньше — тихий return: кнопка «Применить как активный цикл» молча
       // ничего не делала, если cycleId блока не найден в каталоге.
       setMethodNote(`⚠ Цикл «${cycleId}» не найден в каталоге — перестройте макроцикл`);
-      return;
+      return false;
     }
     // Длина авторского цикла меняется ТОЛЬКО по явному согласию (чекбокс в настройках).
     const origWeeks = originalCycleWeeks(tpl);
@@ -1161,11 +1161,12 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       setMethodNote(
         `⚠ Цикл «${tplForBuild.meta.title}» требует ${tplForBuild.meta.sessionsPerWeek} дн/нед, а выбрано ${days}. Увеличьте дни или выберите цикл с ≤${days} дн/нед (или синтез из реальных блоков).`,
       );
-      return;
+      return false;
     }
     const constraintCheck = checkPLTemplateConstraints(tplForBuild, {
       equipment: (linked.profile?.settings as Record<string, any> | undefined)?.equipment as string[] | undefined,
       blockedPatterns: orthopedicBlockedPatterns,
+      daysPerWeek: Number.isFinite(days) && days > 0 ? days : undefined,
     });
     if (!constraintCheck.ok || constraintCheck.substitutions.length > 0) {
       setMethodNote(
@@ -1174,7 +1175,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           `нужна замена по каталогу (${constraintCheck.substitutions.map((s) => `${s.from}→${s.to}`).join('; ')})`
         }. Путь A не меняет упражнения без согласия — используйте синтез из реальных блоков или измените оборудование/ограничения.`,
       );
-      return;
+      return false;
     }
     const pmMap: Record<string, number> = {
       ...exercisePMs,
@@ -1248,6 +1249,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     setSrcAdditions({});
     setEditMode(false);
     setPickerDay(null);
+    return true;
   };
 
   /**
@@ -1291,6 +1293,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         const macroConstraint = checkPLTemplateConstraints(blockTpl, {
           equipment: (linked.profile?.settings as Record<string, any> | undefined)?.equipment as string[] | undefined,
           blockedPatterns: orthopedicBlockedPatterns,
+          daysPerWeek: Number.isFinite(days) && days > 0 ? days : undefined,
         });
         if (!macroConstraint.ok || macroConstraint.substitutions.length > 0) {
           throw new Error(
@@ -1760,10 +1763,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const [bbWeekSel, setBbWeekSel] = useState<number>(_bbSaved?.bbWeekSel ?? 1);
   const [weakPoints, setWeakPoints] = useState<string[]>(_profPL.weakPoints || []);
   useEffect(() => {
+    if (!profileContextConsent) return;
     try {
       saveTrainingProfile({ ...loadTrainingProfile(), weakPoints });
     } catch {}
-  }, [weakPoints]);
+  }, [weakPoints, profileContextConsent]);
   // 🎯 Слабые точки СРЦ-движений (профи-диагностика weakpoint-pl) — заполняются из единого калькулятора движения (PlDeadpointsBarPathCard, weakpoints-событие)
   const [plWeakPoints, setPlWeakPoints] = useState<{ lift: Lift; weakPoint: WeakPoint }[]>([]);
   // 📅 Ручной выбор дней недели для слабых групп и слабых точек (1-based)
@@ -2088,15 +2092,15 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       setMethodNote('⚠ Множители авторегуляции некорректны — план не изменён.');
       return;
     }
-    setAutoRegCfg(cfg);
     if (builtSrc) {
       try {
-        buildSrc(selectedCycleId, undefined, cfg);
+        if (!buildSrc(selectedCycleId, undefined, cfg)) return;
       } catch (error) {
         setMethodNote(`⚠ План не пересобран: ${(error as Error).message}`);
         return;
       }
     }
+    setAutoRegCfg(cfg);
     setMethodNote(
       `🧠 Авторегуляция применена один раз: вес ×${cfg.topSetPctMultiplier.toFixed(2)}, объём ×${cfg.volumeMultiplier.toFixed(2)}, RIR +${cfg.rirShift}${cfg.deload ? ' · 🔴 делод' : ''}.`,
     );
@@ -2147,7 +2151,8 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     // по старой кривой ПМ, пока флаг говорит «не применено».
     if (wasApplied && builtSrc) {
       try {
-        buildSrc(selectedCycleId, undefined, undefined, false);
+        const rebuilt = buildSrc(selectedCycleId, undefined, undefined, false);
+        if (!rebuilt) return;
         setMethodNote(
           mode === 'off'
             ? '⚡ Авторегуляция ПМ выключена — план пересобран по данным цикла.'
@@ -2165,7 +2170,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       return;
     }
     try {
-      buildSrc(selectedCycleId, undefined, undefined, true);
+      const rebuilt = buildSrc(selectedCycleId, undefined, undefined, true);
+      if (!rebuilt) {
+        setPmAutoRegApplied(false);
+        return;
+      }
       setPmAutoRegApplied(true);
       setMethodNote(
         pmAutoRegMode === 'auto'
@@ -2173,6 +2182,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           : `📒 Авторегуляция ПМ по дневнику применена к плану по вашему согласию (${pmDiary?.adjusted ?? 0} упр.).`,
       );
     } catch (error) {
+      setPmAutoRegApplied(false);
       setMethodNote(`⚠ План не пересобран: ${(error as Error).message}`);
     }
   };
@@ -3864,6 +3874,17 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               setEditMode(false);
               setPickerDay(null);
               setPlSeasonMode('single');
+              // P1-4: синтезированный план собран без старых оверлеев — не оставляем
+              // «применённые» флаги/делод от прошлой сборки, иначе UI врёт.
+              setPlDeloadCfg(null);
+              setAutoRegCfg(null);
+              setDiaryAutoRegApplied(false);
+              setAutoRegMode('off');
+              setPmAutoRegMode('off');
+              setPmAutoRegApplied(false);
+              setSourceChangeConsent(false);
+              setAcwrConsent(false);
+              setCycleWeeks(out.weeks.length);
               setMethodNote(
                 `✅ Применён синтезированный план (${out.synthProvenance?.mode === 'compose' ? 'композиция блоков' : 'дневной синтез'}): ${out.weeks.length} нед. Провенанс — в карточке синтеза и «Как собран план».`,
               );

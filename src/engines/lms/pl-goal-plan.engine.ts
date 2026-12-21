@@ -66,9 +66,38 @@ export interface PLRankGoalResult {
 export const PL_GOAL_RANK_OPTIONS: RankKey[] = ['iii', 'ii', 'i', 'kms', 'ms', 'msmk'];
 
 export function evaluatePLRankGoal(input: PLRankGoalInput): PLRankGoalResult {
-  const federation = resolveNormsFederation(input.fed, input.gear ?? 'classic');
-  const fedLabel = normsFedLabel(input.fed, input.gear ?? 'classic');
+  const fedKey = String(input.fed ?? '')
+    .trim()
+    .toLowerCase();
+  const federation = resolveNormsFederation(fedKey, input.gear ?? 'classic');
+  const fedLabel = normsFedLabel(fedKey, input.gear ?? 'classic');
   const discipline: Discipline = input.discipline ?? 'total';
+  if (discipline !== 'total') {
+    const liftsRaw = resolveCompetitionLifts(input.plannedPm ?? {});
+    return {
+      ok: false,
+      fedLabel,
+      federationFound: Boolean(federation),
+      tableFound: false,
+      categoryLabel: null,
+      total: Math.round(liftsRaw.reduce((s, l) => s + l.pm, 0) * 10) / 10,
+      lifts: liftsRaw.map((l) => ({ lift: l.lift, key: l.key, pm: l.pm })),
+      liftsFound: liftsRaw.length,
+      incomplete: liftsRaw.length < 3,
+      targetRank: input.targetRank ?? null,
+      targetLabel: input.targetRank ? (RANK_LABELS[input.targetRank] ?? input.targetRank) : null,
+      targetTotal: null,
+      gapKg: null,
+      reached: null,
+      achievedRank: null,
+      achievedLabel: '—',
+      nextRank: null,
+      nextLabel: '—',
+      kgToNext: 0,
+      progressPct: 0,
+      note: 'Цель по разряду считается только для троеборья (total = присед + жим + тяга): таблицы отдельных дисциплин не смешиваем.',
+    };
+  }
   const liftsRaw = resolveCompetitionLifts(input.plannedPm ?? {});
   const lifts: PLRankGoalLift[] = liftsRaw.map((l) => ({ lift: l.lift, key: l.key, pm: l.pm }));
   const total = Math.round(lifts.reduce((s, l) => s + l.pm, 0) * 10) / 10;

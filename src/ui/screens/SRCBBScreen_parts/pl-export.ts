@@ -634,7 +634,7 @@ export function plShareDigest(o: {
   totalWeeks?: number;
   synthProvenance?: PLSynthProvenance | null;
 }): string {
-  const total = o.weeks.length > 0 ? o.weeks.length : (o.totalWeeks ?? 0);
+  const total = o.totalWeeks ?? (o.weeks.length > 0 ? o.weeks.length : 0);
   const lines: string[] = [];
   lines.push(`🏋️ ПЛ-цикл «${o.title}» — ${total} нед.`);
   lines.push(`Присед ${o.pmSquat} / Жим ${o.pmBench} / Тяга ${o.pmDead} кг.`);

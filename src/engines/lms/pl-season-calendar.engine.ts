@@ -13,6 +13,7 @@ import { getPLVolumeLandmarks } from './lms-builder.engine';
 import { calcCycleMetrics, type SRExercise } from './lms-metrics.engine';
 import { buildPLSynthesizedOutput, synthesizePLPlan } from './pl-synth.engine';
 import type { PLSynthInput, PLSynthProvenance, PLSynthResult, PLSynthWeekProvenance } from './pl-synth-types';
+import type { TaperMode, TaperWeightGoal } from './lms-taper.engine';
 
 export interface PLSeasonCalendarMeet {
   id: string;
@@ -20,7 +21,11 @@ export interface PLSeasonCalendarMeet {
   /** Неделя старта от начала сезона (1-based). */
   weeksToStart: number;
   taperWeeks?: number;
+  taperMode?: TaperMode;
+  weightGoal?: TaperWeightGoal;
+  mockMeet?: boolean;
   postMeet?: boolean;
+  peakCycleId?: string;
   strategy?: 'conservative' | 'balanced' | 'aggressive';
 }
 
@@ -80,20 +85,43 @@ function weeksToExercises(weeks: LMSPlanWeek[]): SRExercise[][] {
 }
 
 export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeasonCalendarResult {
-  const meets = [...(input.meets ?? [])]
+  const skippedWeeks = Number.isFinite(Number(input.skippedWeeks))
+    ? Math.max(0, Math.min(51, Math.round(Number(input.skippedWeeks))))
+    : 0;
+  const rawMeets = [...(input.meets ?? [])]
     .filter((m) => m && isInt(m.weeksToStart) && m.weeksToStart >= 1)
+    .map((m) => ({ ...m, weeksToStart: m.weeksToStart - skippedWeeks }));
+  const droppedPast = rawMeets.filter((m) => m.weeksToStart < 1);
+  const meets = rawMeets
+    .filter((m) => m.weeksToStart >= 1)
     .sort((a, b) => a.weeksToStart - b.weeksToStart || a.id.localeCompare(b.id));
+  const skippedWarnings =
+    skippedWeeks > 0
+      ? [
+          `⚠ Пропущено ${skippedWeeks} нед: календарь стартов сдвинут на ${skippedWeeks} нед${
+            droppedPast.length > 0 ? `; прошедшие исключены: ${droppedPast.map((m) => m.id).join(', ')}` : ''
+          } (объём не догоняется)`,
+        ]
+      : [];
   const base: PLSeasonCalendarResult = {
     ok: false,
     blocked: true,
     reasons: [],
-    warnings: [],
+    warnings: [...skippedWarnings],
     segments: [],
     totalWeeks: 0,
     rationale: '',
   };
-  if (meets.length === 0) {
+  if (rawMeets.length === 0) {
     return { ...base, reasons: ['нет стартов с корректной неделей (weeksToStart ≥ 1)'] };
+  }
+  if (meets.length === 0) {
+    return {
+      ...base,
+      reasons: [
+        `все старты уже вне горизонта после пропуска ${skippedWeeks} нед (${droppedPast.map((m) => m.id).join(', ')})`,
+      ],
+    };
   }
   const duplicates: string[] = [];
   for (let i = 1; i < meets.length; i++) {
@@ -112,23 +140,24 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
 
   const segments: PLSeasonCalendarSegment[] = [];
   const reasons: string[] = [];
-  const warnings: string[] = [];
+  const warnings: string[] = [...skippedWarnings];
   let boundary = 1; // первая свободная неделя сегмента
   let prevPost = false;
   for (const meet of meets) {
     const taperWeeks = clampTaper(meet.taperWeeks, 2);
+    const mockWeeks = meet.mockMeet ? 1 : 0;
     const postMeet = meet.postMeet === true;
-    const trainingEnd = meet.weeksToStart - 1 - taperWeeks;
+    const trainingEnd = meet.weeksToStart - 1 - taperWeeks - mockWeeks;
     const trainingWeeks = trainingEnd - boundary + 1;
     const segStart = boundary;
     const segEnd = meet.weeksToStart + (postMeet ? 1 : 0);
     if (trainingWeeks < 1) {
       reasons.push(
-        `старт «${meet.name}» (нед ${meet.weeksToStart}): после предыдущего старта/тапера (${taperWeeks} нед) не остаётся тренировочных недель (свободно с нед ${boundary})`,
+        `старт «${meet.name}» (нед ${meet.weeksToStart}): после предыдущего старта/тапера (${taperWeeks} нед${mockWeeks ? ' + mock' : ''}) не остаётся тренировочных недель (свободно с нед ${boundary})`,
       );
       break;
     }
-    const localMeetWeek = trainingWeeks + taperWeeks + 1;
+    const localMeetWeek = trainingWeeks + taperWeeks + mockWeeks + 1;
     const segmentBaseInput: PLSynthInput = {
       ...input,
       weeks: trainingWeeks,
@@ -149,7 +178,11 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
         weeksToStart: localMeetWeek,
         name: meet.name,
         taperWeeks,
+        taperMode: meet.taperMode,
+        weightGoal: meet.weightGoal,
+        mockMeet: meet.mockMeet,
         postMeet,
+        peakCycleId: meet.peakCycleId,
         strategy: meet.strategy ?? 'balanced',
       },
       mode: synthesis.provenance?.mode ?? 'compose',
@@ -157,7 +190,7 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
     // Проверяем, что локальный output действительно даёт нужную длину сегмента
     try {
       const localOut = buildPLSynthesizedOutput(synthesis, localInput);
-      const expected = trainingWeeks + taperWeeks + 1 + (postMeet ? 1 : 0);
+      const expected = trainingWeeks + taperWeeks + mockWeeks + 1 + (postMeet ? 1 : 0);
       if (localOut.weeks.length !== expected) {
         reasons.push(`сегмент к «${meet.name}»: длина ${localOut.weeks.length} ≠ ожидаемой ${expected}`);
         break;
@@ -176,7 +209,7 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
       taperWeeks,
       postMeet,
       synthesis,
-      note: `нед ${boundary}–${trainingEnd} обучение (${trainingWeeks}) + тапер ${taperWeeks} + старт нед ${meet.weeksToStart}${postMeet ? ' + пост' : ''}`,
+      note: `нед ${boundary}–${trainingEnd} обучение (${trainingWeeks})${mockWeeks ? ' + mock' : ''} + тапер ${taperWeeks} + старт нед ${meet.weeksToStart}${postMeet ? ' + пост' : ''}`,
     });
     boundary = meet.weeksToStart + 1 + (postMeet ? 1 : 0);
     prevPost = postMeet;
@@ -202,16 +235,22 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
   let weekCursor = 1;
   for (const seg of segments) {
     const { synthesis } = seg;
+    const segMeet = meets.find((m) => m.id === seg.meetId);
+    const segMock = segMeet?.mockMeet ? 1 : 0;
     const localInput: PLSynthInput = {
       ...input,
       weeks: seg.trainingWeeks,
       skippedWeeks: 0,
       meet: {
-        weeksToStart: seg.trainingWeeks + seg.taperWeeks + 1,
+        weeksToStart: seg.trainingWeeks + seg.taperWeeks + segMock + 1,
         name: seg.meetName,
         taperWeeks: seg.taperWeeks,
+        taperMode: segMeet?.taperMode,
+        weightGoal: segMeet?.weightGoal,
+        mockMeet: segMeet?.mockMeet,
         postMeet: seg.postMeet,
-        strategy: meets.find((m) => m.id === seg.meetId)?.strategy ?? 'balanced',
+        peakCycleId: segMeet?.peakCycleId,
+        strategy: segMeet?.strategy ?? 'balanced',
       },
       mode: synthesis.provenance?.mode ?? 'compose',
     };
@@ -262,7 +301,7 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
     blocks: allBlocks,
     weeks: allProvWeeks,
     substitutions: allSubs.filter((s, i, arr) => arr.findIndex((x) => x.from === s.from && x.to === s.to) === i),
-    warnings: [...new Set([...allWarnings, ...input.meets.flatMap(() => [])])],
+    warnings: [...new Set([...allWarnings, ...skippedWarnings, ...input.meets.flatMap(() => [])])],
     minutesEstimate: firstOut.synthProvenance?.minutesEstimate,
   };
   const title = `Сезон: синтез из реальных блоков (${segments.length} старт${segments.length === 1 ? '' : segments.length < 5 ? 'а' : 'ов'})`;
@@ -291,7 +330,10 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
     cycleMetrics,
     plVolumeLandmarks,
     progressionRationale: rationale,
-    synthProvenance: { ...provenance, warnings: [...new Set([...provenance.warnings, ...allWarnings])] },
+    synthProvenance: {
+      ...provenance,
+      warnings: [...new Set([...provenance.warnings, ...allWarnings, ...skippedWarnings])],
+    },
   };
   return {
     ok: true,

@@ -35,6 +35,10 @@ describe('P0/P1: проводка второго пути и честности'
     expect(screen).toContain('Увеличьте дни или выберите цикл');
     expect(screen).toContain('checkPLTemplateConstraints');
     expect(screen).toContain('Путь A не меняет упражнения без согласия');
+    expect(screen).toContain('daysPerWeek: Number.isFinite(days) && days > 0 ? days : undefined');
+    expect(screen).toMatch(/const buildSrc =[\s\S]*?: boolean => \{/);
+    expect(screen).toContain('if (!rebuilt) return;');
+    expect(screen).toContain('setPmAutoRegApplied(false);');
   });
 
   it('фоновые коррекции профиля гейтятся profileContextConsent', () => {
