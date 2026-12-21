@@ -33,13 +33,13 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
 }) => (
   <div data-bb="vr-panel">
     {/* BB-G-01: единый ответ «что ограничивает рост» — объём, острая нагрузка, восстановление. */}
-    <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 4 }}>
       Объём · Recovery · Mobility — что ограничивает рост сейчас
     </div>
     <div
       style={{
         fontSize: 10,
-        color: '#fff',
+        color: 'var(--text, #fff)',
         background: 'rgba(255,255,255,0.03)',
         border: '1px solid rgba(255,255,255,0.06)',
         borderRadius: 8,
@@ -70,7 +70,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
           <b>
             {c.label}: {c.value}
           </b>
-          <span style={{ display: 'block', color: '#fff', fontSize: 10, opacity: 0.85 }}>{c.detail}</span>
+          <span style={{ display: 'block', color: 'var(--text, #fff)', fontSize: 10, opacity: 0.85 }}>{c.detail}</span>
         </span>
       ))}
     </div>
@@ -90,7 +90,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
       <b style={{ color: vrZoneColor(vrPanel.limiter?.zone ?? 'green') }}>
         Ограничитель: {vrPanel.limiter ? vrPanel.limiter.label : 'нет'}
       </b>
-      <div style={{ color: '#fff' }}>
+      <div style={{ color: 'var(--text, #fff)' }}>
         {vrPanel.limiter
           ? vrPanel.limiter.detail
           : 'Ни один канал не ограничивает объём — можно держать MAV по приоритетам.'}
@@ -110,7 +110,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
         }}
       >
         {vrPanel.advice.map((a, i) => (
-          <div key={i} style={{ color: '#fff' }}>
+          <div key={i} style={{ color: 'var(--text, #fff)' }}>
             • {a}
           </div>
         ))}
@@ -129,12 +129,12 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
                   : 'оптимум';
           const col =
             r.status === 'exceeding_mrv'
-              ? '#ef4444'
+              ? 'var(--danger, #ef4444)'
               : r.status === 'approaching_mrv'
-                ? '#f59e0b'
+                ? 'var(--warning, #f59e0b)'
                 : r.status === 'below_mev'
-                  ? '#60a5fa'
-                  : '#22c55e';
+                  ? 'var(--info, #60a5fa)'
+                  : 'var(--success, #22c55e)';
           return (
             <div
               key={r.group}
@@ -150,11 +150,11 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
                 lineHeight: 1.5,
               }}
             >
-              <b style={{ fontSize: 11, color: '#fff' }}>{r.label}</b>
+              <b style={{ fontSize: 11, color: 'var(--text, #fff)' }}>{r.label}</b>
               <span style={{ color: col, marginLeft: 6 }}>
                 {r.sets} сет/нед · MEV {r.mev} · MAV {r.mav} · MRV {r.mrv} · {statusRu}
               </span>
-              <div style={{ color: '#fff' }}>
+              <div style={{ color: 'var(--text, #fff)' }}>
                 {r.headroom >= 0 ? `запас до MRV: ${r.headroom}` : `сверх MRV: ${-r.headroom}`}
                 {r.acwrRatio != null
                   ? ` · ACWR ×${r.acwrRatio} (${r.acwrZone === 'dangerous' ? 'опасно' : r.acwrZone === 'caution' ? 'осторожно' : r.acwrZone === 'undertrained' ? 'мало' : 'норма'})`
@@ -170,10 +170,10 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
         style={{
           padding: '8px 10px',
           borderRadius: 8,
-          background: '#0a1629',
-          border: '1px solid #1f3a5f',
+          background: 'var(--bb-tint-0a1629, #0a1629)',
+          border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)',
           fontSize: 10,
-          color: '#fff',
+          color: 'var(--text, #fff)',
           marginBottom: 8,
         }}
       >
@@ -194,11 +194,11 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
         lineHeight: 1.5,
       }}
     >
-      <b style={{ fontSize: 11, color: '#fff' }}>⏱ Эффект коррекции (окно 4–6 нед)</b>
+      <b style={{ fontSize: 11, color: 'var(--text, #fff)' }}>⏱ Эффект коррекции (окно 4–6 нед)</b>
       <div
         style={{
           color:
-            corrEffect.status === 'no_injection' ? '#9ca3af' : corrEffect.status === 'too_early' ? '#f59e0b' : '#fff',
+            corrEffect.status === 'no_injection' ? 'var(--bb-tint-9ca3af, #9ca3af)' : corrEffect.status === 'too_early' ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)',
           marginTop: 2,
         }}
       >
@@ -207,12 +207,12 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
       {corrEffect.rows.map((r) => {
         const vCol =
           r.verdict === 'improved'
-            ? '#22c55e'
+            ? 'var(--success, #22c55e)'
             : r.verdict === 'worse'
-              ? '#ef4444'
+              ? 'var(--danger, #ef4444)'
               : r.verdict === 'flat'
-                ? '#9ca3af'
-                : '#f59e0b';
+                ? 'var(--bb-tint-9ca3af, #9ca3af)'
+                : 'var(--warning, #f59e0b)';
         const vRu =
           r.verdict === 'improved'
             ? 'рост объёма'
@@ -222,7 +222,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
                 ? 'без изменений'
                 : 'ждём окно оценки';
         return (
-          <div key={r.zone} data-bb="diag-effect-row" data-verdict={r.verdict} style={{ color: '#fff', marginTop: 2 }}>
+          <div key={r.zone} data-bb="diag-effect-row" data-verdict={r.verdict} style={{ color: 'var(--text, #fff)', marginTop: 2 }}>
             <b>{weakRu(r.zone)}</b>: {r.setsBeforeWeekly ?? '—'} → {r.setsAfterWeekly ?? '—'} сет/нед
             {r.deltaPct != null ? ` (${r.deltaPct > 0 ? '+' : ''}${r.deltaPct}%)` : ''} ·{' '}
             <span style={{ color: vCol }}>{vRu}</span>
@@ -255,7 +255,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
             borderRadius: 10,
             background: 'rgba(255,255,255,0.04)',
             border: '1px solid rgba(255,255,255,0.14)',
-            color: '#fff',
+            color: 'var(--text, #fff)',
             fontSize: 12,
             fontWeight: 700,
             cursor: 'pointer',

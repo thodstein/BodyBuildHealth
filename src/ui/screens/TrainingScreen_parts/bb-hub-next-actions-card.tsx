@@ -25,24 +25,24 @@ export const BbNextActionsCard: React.FC<BbNextActionsCardProps> = ({ actions, n
   return (
     <div data-bb="next-actions" style={{ ...CARD, padding: '10px 10px 8px', margin: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Что делать дальше</div>
-        <div style={{ fontSize: 9, color: '#94a3b8' }}>из данных, не из шаблона</div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)' }}>Что делать дальше</div>
+        <div style={{ fontSize: 10, color: 'var(--text-soft, #94a3b8)' }}>из данных, не из шаблона</div>
       </div>
       {actions.map((a, i) => {
         const rowStyle: React.CSSProperties = {
           display: 'flex', gap: 8, alignItems: 'flex-start', padding: '6px 8px', borderRadius: 8,
           background: vrZoneBg(a.zone), border: `1px solid ${vrZoneColor(a.zone)}33`, marginBottom: 6,
-          width: '100%', textAlign: 'left', minHeight: 44, font: 'inherit', color: '#fff',
+          width: '100%', textAlign: 'left', minHeight: 44, font: 'inherit', color: 'var(--text, #fff)',
         };
         const inner = (
           <>
-            <span style={{ width: 18, height: 18, borderRadius: 9, flex: '0 0 auto', background: vrZoneColor(a.zone), color: '#06281c', fontSize: 11, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+            <span style={{ width: 18, height: 18, borderRadius: 9, flex: '0 0 auto', background: vrZoneColor(a.zone), color: 'var(--bb-tint-06281c, #06281c)', fontSize: 11, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{a.title}</span>
-              <span style={{ display: 'block', fontSize: 10, color: '#cbd5e1', lineHeight: 1.45 }}>{a.why}</span>
+              <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--text, #fff)', lineHeight: 1.3 }}>{a.title}</span>
+              <span style={{ display: 'block', fontSize: 10, color: 'var(--bb-tint-cbd5e1, #cbd5e1)', lineHeight: 1.45 }}>{a.why}</span>
             </span>
             {/* Место шага — визуальный чип; имя кнопки = сам шаг (а не название раздела). */}
-            {a.target && <span aria-hidden="true" style={{ flex: '0 0 auto', padding: '3px 8px', borderRadius: 999, background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.25)', color: '#00e68a', fontSize: 10, fontWeight: 700, lineHeight: 1.6 }}>{a.target.label} →</span>}
+            {a.target && <span aria-hidden="true" style={{ flex: '0 0 auto', padding: '3px 8px', borderRadius: 999, background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.25)', color: 'var(--accent, #00e68a)', fontSize: 10, fontWeight: 700, lineHeight: 1.6 }}>{a.target.label} →</span>}
           </>
         );
         return a.target ? (
@@ -64,7 +64,7 @@ export const BbNextActionsCard: React.FC<BbNextActionsCardProps> = ({ actions, n
         );
       })}
       {actions.length === 0 && note && (
-        <div style={{ fontSize: 10, color: '#94a3b8', lineHeight: 1.5 }}>{note}</div>
+        <div style={{ fontSize: 10, color: 'var(--text-soft, #94a3b8)', lineHeight: 1.5 }}>{note}</div>
       )}
     </div>
   );

@@ -308,7 +308,8 @@ import {
   type BBInlineEdit,
 } from './bb-auto-constructor-shared';
 import { resolveBbAutoOpenStep, shouldFollowExternalPlan, annualBlockCtxIsFresh, clampBbWeek } from './bb-auto-nav';
-import { buildBBQualityReportTxt } from './bb-auto-plan-utils';
+import { buildBBPlanCsvContent, buildBBQualityReportTxt } from './bb-auto-plan-utils';
+import { formatBBPlanExplanationText as buildBBPlanExplanationText } from '../../../engines/bb/bb-explanations.engine';
 import { BbSplitStep } from './bb-step-split';
 import { BbPedWorkMaxStep } from './bb-step-ped';
 import { BbWeightsStep } from './bb-step-weights';
@@ -316,6 +317,8 @@ import { BbExSwapModal } from './bb-step-ex-swap';
 import { BbAdjustStep } from './bb-step-adjust';
 import { BbPrepCycleStep } from './bb-step-prep-cycle';
 import { BbParamsStep } from './bb-step-params';
+import { BbWorkModeBar, BbQuickModePanel, type BBWorkMode } from './BbWorkModePanel';
+import { buildBBStandaloneWorkout } from '../../../engines/bb/bb-standalone-workout.engine';
 import { BbPlanStep } from './bb-step-plan';
 import { BbQualityUnifiedCard, BbQualityPlanLogicCard, BbQualitySafetySection } from './bb-quality-sections';
 import {
@@ -384,6 +387,8 @@ export const BbAutoConstructor: React.FC = () => {
   const [bbGoal, setBbGoal] = useState<string>(prof.goal === 'bulk' ? 'mass' : prof.goal || 'mass');
   const [bbDays, setBbDays] = useState<number>(prof.daysPerWeek || 4);
   const [bbWeeks, setBbWeeks] = useState<number>(8);
+  // D-04: ось режимов «Быстрый / Обычный / Про». Не влияет на числа/план — только на объём UI.
+  const [workMode, setWorkMode] = useState<BBWorkMode>('normal');
   // ═══ 🏁 Prep-цикл: отдельный режим подготовки к соревнованиям ═══
   const personal = linked.profile?.settings?.personal;
   const profileWeight = Number(personal?.weight) || 80;
@@ -468,9 +473,11 @@ export const BbAutoConstructor: React.FC = () => {
       if (saved.bodyFat != null && Number.isFinite(Number(saved.bodyFat))) setPrepBodyFat(Number(saved.bodyFat));
       if (Array.isArray(saved.comps)) setPrepComps(saved.comps);
       if (typeof saved.mainId === 'string') setPrepMainId(saved.mainId);
-      if (['gentle', 'balanced', 'aggressive'].includes(saved.prepVolumeStrategy)) setPrepVolumeStrategy(saved.prepVolumeStrategy);
+      if (['gentle', 'balanced', 'aggressive'].includes(saved.prepVolumeStrategy))
+        setPrepVolumeStrategy(saved.prepVolumeStrategy);
       if (Number.isFinite(Number(saved.prepDeloadEvery))) setPrepDeloadEvery(Number(saved.prepDeloadEvery));
-      if (saved.prepExperience != null && Number.isFinite(Number(saved.prepExperience))) setPrepExperience(Number(saved.prepExperience));
+      if (saved.prepExperience != null && Number.isFinite(Number(saved.prepExperience)))
+        setPrepExperience(Number(saved.prepExperience));
       if (Number.isFinite(Number(saved.prepGlycogenLevel))) setPrepGlycogenLevel(Number(saved.prepGlycogenLevel));
       if (Array.isArray(saved.prepContraExtra)) setPrepContraExtra(saved.prepContraExtra.map((x: any) => String(x)));
       if (typeof saved.prepConfirmedManip === 'boolean') setPrepConfirmedManip(saved.prepConfirmedManip);
@@ -665,7 +672,7 @@ export const BbAutoConstructor: React.FC = () => {
           minHeight: 30,
           background: 'rgba(34,211,238,0.12)',
           border: '1px solid rgba(34,211,238,0.35)',
-          color: '#22d3ee',
+          color: 'var(--bb-tint-22d3ee, #22d3ee)',
         }}
       >
         💡 Рекомендуем:{' '}
@@ -714,14 +721,11 @@ export const BbAutoConstructor: React.FC = () => {
   useEffect(() => {
     if (isMinorProfile && peds.length > 0) setPeds([]);
   }, [isMinorProfile, peds.length]);
-  const [pedDoses, setPedDoses] = useState<Record<string, number>>({
-    AAS: 500,
-    insulin: 10,
-    MGF: 200,
-    IGF1: 50,
-    GH: 4,
+  // M-01: никаких скрытых дефолтных доз PED. Дозы появляются только из активного
+  // курса (авто-синк) или явного ввода пользователя; для натурала/off/PCT/<18 — пусто.
+  const [pedDoses, setPedDoses] = useState<Record<string, number>>(() => ({
     ...(prof.pedDoses || {}),
-  });
+  }));
   const [courseIntensity, setCourseIntensity] = useState<'mild' | 'moderate' | 'heavy'>(
     prof.courseIntensity || 'moderate',
   );
@@ -938,6 +942,10 @@ export const BbAutoConstructor: React.FC = () => {
   // Осознанно НЕ персистится: это параметр «на сегодня», сохранённый вчерашний
   // день цикла дал бы неверную модуляцию объёма.
   const [cycleDay, setCycleDay] = useState<number | undefined>(undefined);
+  // M-07: лютеиновая модуляция объёма — только осознанный opt-in (по умолчанию выкл.).
+  const [cycleVolumeOptIn, setCycleVolumeOptIn] = useState<boolean>(false);
+  // M-09: профиль амплитуды (полная — дефолт; растянутые частичные — опция).
+  const [romProfile, setRomProfile] = useState<'full' | 'lengthened_partial' | 'stretch_emphasis'>('full');
   // P1: целевой % жира (уточняет cut/recomp) — дефолт из defaultTargetBodyFat.
   const [targetBodyFat, setTargetBodyFat] = useState<number | undefined>(() => {
     const sex = linked?.profile?.settings?.personal?.sex;
@@ -978,7 +986,7 @@ export const BbAutoConstructor: React.FC = () => {
     }
   }, [wearableTick]);
   useEffect(() => {
-    const syncWearable = () => setWearableTick(t => t + 1);
+    const syncWearable = () => setWearableTick((t) => t + 1);
     window.addEventListener('he-wearable-updated', syncWearable);
     window.addEventListener('storage', syncWearable);
     return () => {
@@ -1017,6 +1025,8 @@ export const BbAutoConstructor: React.FC = () => {
   const [autoRegOn, setAutoRegOn] = useState(false);
   const [isBuilding, setIsBuilding] = useState(false);
   const buildingRef = useRef(false);
+  // D-04: программа, выбранная «в 1 клик» в быстром режиме (передаётся в buildBb без гонки state).
+  const quickProgramOverrideRef = useRef<FullProgram | null>(null);
   const buildReqIdRef = useRef(0);
   const pcBusyRef = useRef(false);
   const [collapsedDays, setCollapsedDays] = useState<Set<number>>(new Set());
@@ -2215,6 +2225,9 @@ export const BbAutoConstructor: React.FC = () => {
             usePreviousPlan,
             platePreset,
             targetBodyFat,
+            cycleVolumeOptIn,
+            romProfile,
+            workMode,
             injuries,
             mobilityRestrictions,
             tempoProfile,
@@ -3481,6 +3494,10 @@ export const BbAutoConstructor: React.FC = () => {
           if (typeof state.usePreviousPlan === 'boolean') setUsePreviousPlan(state.usePreviousPlan);
           if (typeof state.platePreset === 'string') setPlatePreset(state.platePreset);
           if (Number.isFinite(state.targetBodyFat)) setTargetBodyFat(Number(state.targetBodyFat));
+          if (state.cycleVolumeOptIn === true) setCycleVolumeOptIn(true);
+          if (state.romProfile === 'lengthened_partial' || state.romProfile === 'stretch_emphasis') {
+            setRomProfile(state.romProfile);
+          }
           if (Array.isArray(state.injuries)) setInjuries(state.injuries as any);
           if (Array.isArray(state.mobilityRestrictions))
             setMobilityRestrictions(state.mobilityRestrictions.map((x: any) => String(x)));
@@ -3508,6 +3525,9 @@ export const BbAutoConstructor: React.FC = () => {
           }
           if (state.bbAdaptMode === 'faithful' || state.bbAdaptMode === 'adapt') setBbAdaptMode(state.bbAdaptMode);
           if (state.planMode === 'generic_split' || state.planMode === 'programs') setPlanMode(state.planMode);
+          if (state.workMode === 'quick' || state.workMode === 'normal' || state.workMode === 'pro') {
+            setWorkMode(state.workMode);
+          }
         }
       }
       // Позиция: hand-off годового плана открывает «План» переданного цикла
@@ -3531,8 +3551,8 @@ export const BbAutoConstructor: React.FC = () => {
         setStep(resolveBbAutoOpenStep(persistedStep, { hasPlan, programMode: effectiveProgramMode }));
         if (hasPlan) setBbWeekSel(clampBbWeek(persistedWeek, planWeeks));
       }
-    } catch {}
-    finally {
+    } catch {
+    } finally {
       stateHydratedRef.current = true;
       persistReadyRef.current = true;
     }
@@ -3685,8 +3705,7 @@ export const BbAutoConstructor: React.FC = () => {
     const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
     const edited = structuredClone(plan) as BBPlan;
     const isFaithful =
-      (planMode === 'programs' && bbAdaptMode === 'faithful') ||
-      (edited as any).preserveSource === true;
+      (planMode === 'programs' && bbAdaptMode === 'faithful') || (edited as any).preserveSource === true;
     const out = finalizeBBPlan(edited, {
       reorder: false,
       preserveSource: isFaithful,
@@ -3798,7 +3817,10 @@ export const BbAutoConstructor: React.FC = () => {
         }
     }
     preserveManualCutRef.current = mult < 1;
-    setBuiltPlan(revalidateEditedPlan({ ...effectivePlan, weeks: w2 }));
+    const nextPlan = revalidateEditedPlan({ ...effectivePlan, weeks: w2 });
+    builtPlanRef.current = nextPlan;
+    setBuiltPlan(nextPlan);
+    persistPlanAndRuntime(nextPlan);
     setExerciseEdits({});
     setEditsHistory([]);
     setRedosHistory([]);
@@ -3824,7 +3846,10 @@ export const BbAutoConstructor: React.FC = () => {
         }
     }
     preserveManualCutRef.current = mult < 1;
-    setBuiltPlan(revalidateEditedPlan({ ...effectivePlan, weeks: w2 }));
+    const nextPlan = revalidateEditedPlan({ ...effectivePlan, weeks: w2 });
+    builtPlanRef.current = nextPlan;
+    setBuiltPlan(nextPlan);
+    persistPlanAndRuntime(nextPlan);
     setExerciseEdits({});
     setEditsHistory([]);
     setRedosHistory([]);
@@ -3994,7 +4019,9 @@ export const BbAutoConstructor: React.FC = () => {
               return c ? cycleTemplateToFullProgram(c) : null;
             })()
           : null;
-      const effectiveProgram = bbSource === 'cycle' ? cycleSourceProgram : customProgram;
+      const overrideProgram = quickProgramOverrideRef.current;
+      quickProgramOverrideRef.current = null;
+      const effectiveProgram = overrideProgram ?? (bbSource === 'cycle' ? cycleSourceProgram : customProgram);
 
       // BUG-FIX (выбор сплита): раньше ветка программы срабатывала и при
       // `planMode==='generic_split'`, если оставался `customProgram` от прошлой
@@ -4068,6 +4095,8 @@ export const BbAutoConstructor: React.FC = () => {
             // (множители объёма adapt-пути; без данных = 1.0 байт-в-байт).
             targetBodyFat,
             cycleDay,
+            cycleVolumeOptIn: cycleVolumeOptIn === true ? true : undefined,
+            romProfile: romProfile !== 'full' ? romProfile : undefined,
             recoveryMultOverride: recoveryOverride ?? undefined,
             planStartWeek: planAnchorIso(),
             supersetMode,
@@ -4265,6 +4294,8 @@ export const BbAutoConstructor: React.FC = () => {
                 ? undefined
                 : (PLATE_SET_PRESETS.find((p) => p.id === platePreset)?.plates ?? undefined),
             cycleDay,
+            cycleVolumeOptIn: cycleVolumeOptIn === true ? true : undefined,
+            romProfile: romProfile !== 'full' ? romProfile : undefined,
             wearable: wearableData,
             targetBodyFat,
             // Аудит 2026-11: возраст и боль/крепатура объявлены в BBBuilderInput,
@@ -5123,10 +5154,12 @@ export const BbAutoConstructor: React.FC = () => {
   /** Структурные операции из шага «Коррекция» (например, «Применить факт»):
    *  прогоняем через revalidate/finalize и фиксируем правки. */
   const handleAdjustPlanChange: React.Dispatch<React.SetStateAction<BBPlan | null>> = (action) => {
-    setBuiltPlan((prev) => {
-      const next = typeof action === 'function' ? (action as (p: BBPlan | null) => BBPlan | null)(prev) : action;
-      return next ? revalidateEditedPlan(next) : next;
-    });
+    const prev = builtPlanRef.current ?? builtPlan;
+    const next = typeof action === 'function' ? (action as (p: BBPlan | null) => BBPlan | null)(prev) : action;
+    const finalNext = next ? revalidateEditedPlan(next) : next;
+    builtPlanRef.current = finalNext;
+    setBuiltPlan(finalNext);
+    if (finalNext) persistPlanAndRuntime(finalNext);
     setExerciseEdits({});
     setEditsHistory([]);
     setRedosHistory([]);
@@ -5707,7 +5740,9 @@ export const BbAutoConstructor: React.FC = () => {
     setTargetBodyFat(Number.isFinite(vp.targetBodyFat) ? Number(vp.targetBodyFat) : undefined);
     if (Number.isFinite(vp.cycleDay)) setCycleDay(Number(vp.cycleDay));
     setTempoProfile((vp.tempoProfile as any) || 'auto');
-    setMesoTemplate((['classic', 'resensitization', 'metabolite'].includes(vp.mesoTemplate) ? vp.mesoTemplate : 'classic') as any);
+    setMesoTemplate(
+      (['classic', 'resensitization', 'metabolite'].includes(vp.mesoTemplate) ? vp.mesoTemplate : 'classic') as any,
+    );
     setMaxSessionMinutes(Number.isFinite(vp.maxSessionMinutes) ? Number(vp.maxSessionMinutes) : 0);
     setRehabWeekStart(Number.isFinite(vp.rehabWeekStart) ? Number(vp.rehabWeekStart) : 1);
     setRehabMuscles(Array.isArray(vp.rehabMuscles) ? vp.rehabMuscles.map((m: any) => String(m)) : []);
@@ -5715,7 +5750,9 @@ export const BbAutoConstructor: React.FC = () => {
     setCustomPattern(vp.customPattern || null);
     setBbAdaptMode(vp.bbAdaptMode === 'adapt' ? 'adapt' : 'faithful');
     setAutoSyncCourse(vp.autoSyncCourse !== false);
-    setDupMode((['full_dup', 'strength_hypertrophy', 'heavy_light'].includes(vp.dupMode) ? vp.dupMode : 'none') as DUPMode);
+    setDupMode(
+      (['full_dup', 'strength_hypertrophy', 'heavy_light'].includes(vp.dupMode) ? vp.dupMode : 'none') as DUPMode,
+    );
     setDupMuscles(Array.isArray(vp.dupMuscles) ? vp.dupMuscles.map((m: any) => String(m)) : []);
     setAllowStrengthLifts(Boolean(vp.allowStrengthLifts));
     setAutoRegOn(vp.autoRegOn === true);
@@ -6048,27 +6085,27 @@ export const BbAutoConstructor: React.FC = () => {
                 const expl = bbExerciseExplanation(e);
                 const subLabel = sub || expl.subgroup || '';
                 const commentCell = [feat ? '💥 ' + feat : '', e.comment || ''].filter(Boolean).join(' · ');
-                return `<tr><td style="padding:4px 8px;border:1px solid #ddd">${esc(e.exerciseName || e.name || '')}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(muscleLabel(e.muscle))}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(subLabel)}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(expl.pattern)}</td><td style="padding:4px 8px;border:1px solid #ddd">${e.sets}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(sets)}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc([expl.why, expl.how].filter(Boolean).join(' · '))}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(commentCell)}</td></tr>`;
+                return `<tr><td style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">${esc(e.exerciseName || e.name || '')}</td><td style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">${esc(muscleLabel(e.muscle))}</td><td style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">${esc(subLabel)}</td><td style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">${esc(expl.pattern)}</td><td style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">${e.sets}</td><td style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">${esc(sets)}</td><td style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">${esc([expl.why, expl.how].filter(Boolean).join(' · '))}</td><td style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">${esc(commentCell)}</td></tr>`;
               })
               .join('');
             const restNote =
               s.exercises.length === 0
-                ? `<p style="font-size:11px;color:#888;margin:6px 0">😴 Полный отдых — позирование, растяжка, сон 8–9 ч.${(s as any).comment ? ' ' + esc((s as any).comment) : ''}</p>`
+                ? `<p style="font-size:11px;color:var(--bb-tint-888, #888);margin:6px 0">😴 Полный отдых — позирование, растяжка, сон 8–9 ч.${(s as any).comment ? ' ' + esc((s as any).comment) : ''}</p>`
                 : '';
-            return `<h3 style="margin:12px 0 4px">День ${si + 1}${s.sessionTag ? ' — ' + esc(sessionTagLabel(s.sessionTag)) : ''}${(s as any).peakWeekTraining ? ' — 🎭 памп' : ''}${(s as any).peakWeekRest ? ' — 😴 отдых' : ''}</h3>${restNote}<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="background:#f0f0f0"><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Упражнение</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Мышца</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Подгруппа</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Паттерн</th><th style="padding:4px 8px;border:1px solid #ddd">Сеты</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Вес/Reps</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Пояснение</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Коммент</th></tr></thead><tbody>${exsHtml}</tbody></table>`;
+            return `<h3 style="margin:12px 0 4px">День ${si + 1}${s.sessionTag ? ' — ' + esc(sessionTagLabel(s.sessionTag)) : ''}${(s as any).peakWeekTraining ? ' — 🎭 памп' : ''}${(s as any).peakWeekRest ? ' — 😴 отдых' : ''}</h3>${restNote}<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="background:var(--bb-tint-f0f0f0, #f0f0f0)"><th style="padding:4px 8px;border:1px solid var(--border-light, #ddd);text-align:left">Упражнение</th><th style="padding:4px 8px;border:1px solid var(--border-light, #ddd);text-align:left">Мышца</th><th style="padding:4px 8px;border:1px solid var(--border-light, #ddd);text-align:left">Подгруппа</th><th style="padding:4px 8px;border:1px solid var(--border-light, #ddd);text-align:left">Паттерн</th><th style="padding:4px 8px;border:1px solid var(--border-light, #ddd)">Сеты</th><th style="padding:4px 8px;border:1px solid var(--border-light, #ddd);text-align:left">Вес/Reps</th><th style="padding:4px 8px;border:1px solid var(--border-light, #ddd);text-align:left">Пояснение</th><th style="padding:4px 8px;border:1px solid var(--border-light, #ddd);text-align:left">Коммент</th></tr></thead><tbody>${exsHtml}</tbody></table>`;
           })
           .join('');
         const peakNote = (wk as any).peakWeek === true ? ` — 🎭 ПИК-НЕДЕЛЯ (тапер ББ)` : '';
         const prepNote = (wk as any).prepProtocol
-          ? `<p style="font-size:10px;color:#888;margin:2px 0">${esc((wk as any).prepProtocol)}</p>`
+          ? `<p style="font-size:10px;color:var(--bb-tint-888, #888);margin:2px 0">${esc((wk as any).prepProtocol)}</p>`
           : '';
         const phaseRu = BB_PHASE_LABEL_RU[String((wk as any).phase || '')] || esc((wk as any).phase || '');
-        const phaseColor = BB_PHASE_COLOR[String((wk as any).phase || '')] || '#444';
+        const phaseColor = BB_PHASE_COLOR[String((wk as any).phase || '')] || 'var(--bb-tint-444, #444)';
         return `<h2 style="margin:16px 0 6px;color:${phaseColor};border-left:4px solid ${phaseColor};padding-left:8px">Неделя ${wk.week} (${phaseRu}${wk.deload ? ' — DELOAD' : ''})${peakNote}</h2>${prepNote}${sessionsHtml}`;
       })
       .join('');
     const rationaleHtml = (plan.rationale || [])
-      .map((r) => `<div style="font-size:10px;color:#666;margin:2px 0">${esc(r)}</div>`)
+      .map((r) => `<div style="font-size:10px;color:var(--bb-tint-666, #666);margin:2px 0">${esc(r)}</div>`)
       .join('');
     let movementHtml = '';
     try {
@@ -6080,26 +6117,34 @@ export const BbAutoConstructor: React.FC = () => {
     const hmWeeks = [...new Set(hm.map((h) => h.week))].sort((a, b) => a - b);
     const hmMuscles = [...new Set(hm.map((h) => h.muscle))];
     const hmColor: Record<string, string> = {
-      below_mev: '#f87171',
-      mev_mav: '#22c55e',
-      above_mav: '#f59e0b',
-      over_mrv: '#ef4444',
-      none: '#e5e7eb',
+      below_mev: 'var(--danger, #f87171)',
+      mev_mav: 'var(--success, #22c55e)',
+      above_mav: 'var(--warning, #f59e0b)',
+      over_mrv: 'var(--danger, #ef4444)',
+      none: 'var(--bb-tint-e5e7eb, #e5e7eb)',
     };
     const hmHtml = hmMuscles.length
-      ? `<h2 style="font-size:14px;margin:16px 0 4px">🧬 Heatmap «мышца × неделя»</h2><table style="border-collapse:collapse;font-size:10px"><tr><th style="border:1px solid #ddd;padding:3px 6px;text-align:left">Мышца</th>${hmWeeks.map((ww) => `<th style="border:1px solid #ddd;padding:3px 6px">Нед ${ww}</th>`).join('')}</tr>${hmMuscles
+      ? `<h2 style="font-size:14px;margin:16px 0 4px">🧬 Heatmap «мышца × неделя»</h2><table style="border-collapse:collapse;font-size:10px"><tr><th style="border:1px solid var(--border-light, #ddd);padding:3px 6px;text-align:left">Мышца</th>${hmWeeks.map((ww) => `<th style="border:1px solid var(--border-light, #ddd);padding:3px 6px">Нед ${ww}</th>`).join('')}</tr>${hmMuscles
           .map(
             (m) =>
-              `<tr><td style="border:1px solid #ddd;padding:3px 6px">${esc(muscleLabel(m))}</td>${hmWeeks
+              `<tr><td style="border:1px solid var(--border-light, #ddd);padding:3px 6px">${esc(muscleLabel(m))}</td>${hmWeeks
                 .map((ww) => {
                   const c = hm.find((h) => h.muscle === m && h.week === ww);
-                  return `<td style="border:1px solid #ddd;text-align:center;background:${c ? hmColor[c.status] : '#fafafa'}">${c ? c.sets : ''}</td>`;
+                  return `<td style="border:1px solid var(--border-light, #ddd);text-align:center;background:${c ? hmColor[c.status] : 'var(--bb-tint-fafafa, #fafafa)'}">${c ? c.sets : ''}</td>`;
                 })
                 .join('')}</tr>`,
           )
           .join('')}</table>`
       : '';
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(plan.pattern?.name || 'BB-план')}</title><style>@media print{body{font-size:10px}h2{page-break-before:auto}}</style></head><body style="font-family:Arial,sans-serif;max-width:900px;margin:0 auto;padding:20px"><h1>${esc(plan.pattern?.name || 'BB-план')} — ${plan.weeks.length} нед</h1>${rationaleHtml}${movementHtml}${weeksHtml}${hmHtml}</body></html>`;
+    // D-06: в печать добавляем провенанс и «Почему и источники» (без литералов PMID в движке — текст отдаёт реестр).
+    let whyHtml = '';
+    try {
+      const whyText = buildBBPlanExplanationText(plan);
+      whyHtml = `<h2 style="font-size:14px;margin:16px 0 4px">📚 Почему и источники</h2><pre style="white-space:pre-wrap;font-family:inherit;font-size:10px;color:var(--bb-tint-555, #555)">${esc(whyText)}</pre>`;
+    } catch {
+      /* тихо: печать не должна падать из-за приложения */
+    }
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(plan.pattern?.name || 'BB-план')}</title><style>@media print{body{font-size:10px}h2{page-break-before:auto}}</style></head><body style="font-family:Arial,sans-serif;max-width:900px;margin:0 auto;padding:20px"><h1>${esc(plan.pattern?.name || 'BB-план')} — ${plan.weeks.length} нед</h1>${rationaleHtml}${movementHtml}${weeksHtml}${hmHtml}${whyHtml}</body></html>`;
     void printHtmlApk(html, `bb-plan-${plan.pattern?.id || 'plan'}.html`).then((res) => {
       if (res === 'failed') flash('Разрешите всплывающие окна для печати');
     });
@@ -6402,86 +6447,9 @@ export const BbAutoConstructor: React.FC = () => {
   const handleExportCSV = () => {
     if (!effectivePlan) return;
     const plan = effectivePlan;
-    // Wave 7: UTF-8 BOM + точка с запятой (Excel RU-локаль), per-set tempo/rest и защита от формул.
-    const SEP = ';';
-    const csvCell = (v: any) => {
-      let s = String(v ?? '');
-      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-      return `"${s.replace(/"/g, '""')}"`;
-    };
-    const rows: string[] = [
-      [
-        'Неделя',
-        'День',
-        'Упражнение',
-        'Мышца',
-        'Подгруппа',
-        'Роль',
-        'Сет',
-        'Повторы',
-        'Вес(кг)',
-        'RIR',
-        'Темп',
-        'Отдых(с)',
-        'Паттерн',
-        'Ключи техники',
-        'Растяжение',
-        'Пиковое сокращение',
-        'Ошибки',
-        'Комментарий',
-        'Техника/Схема',
-        'Пояснение',
-      ]
-        .map(csvCell)
-        .join(SEP),
-    ];
-    for (const wk of plan.weeks) {
-      for (let si = 0; si < wk.sessions.length; si++) {
-        const s = wk.sessions[si];
-        for (const ex of s.exercises) {
-          if ((ex as any).warmupActivator) continue;
-          const ws = ex.workSets || [];
-          const chain = techniqueChainParts(ex);
-          const feat = [
-            ...exerciseFeatureBadges(ex).map((b) => b.label),
-            ...(chain ? [chain.label + ': ' + chain.parts.join(' -> ')] : []),
-          ].join('; ');
-          const expl = bbExerciseExplanation(ex);
-          for (let i = 0; i < (ws.length || ex.sets); i++) {
-            const set: any = ws[i] || { reps: ex.repsRange?.[0] || 10, weight: 0, rir: ex.rir };
-            const esc = csvCell;
-            rows.push(
-              [
-                wk.week,
-                si + 1,
-                esc(ex.exerciseName || ex.name),
-                esc(muscleLabel(ex.muscle)),
-                esc(expl.subgroup),
-                esc(ex.role),
-                i + 1,
-                set.reps,
-                set.weight,
-                set.rir,
-                esc(set.tempo || ex.tempoSpec || ''),
-                set.restSeconds ?? ex.restSeconds ?? '',
-                esc(ex.executionProfile?.pattern || expl.pattern),
-                esc(ex.executionProfile?.cues.join('; ') || ''),
-                esc(ex.executionProfile?.stretch || ''),
-                esc(ex.executionProfile?.peak || ''),
-                esc(ex.executionProfile?.mistakes.join('; ') || ''),
-                esc(ex.comment || ''),
-                esc(feat),
-                esc([expl.why, expl.how].filter(Boolean).join(' · ')),
-              ].join(SEP),
-            );
-          }
-        }
-      }
-    }
-    void saveCsvApk(
-      `bb-plan-${plan.pattern?.id || 'export'}-${plan.weeks.length}wk.csv`,
-      '\uFEFF' + rows.join('\r\n'),
-    ).then((res) => {
+    // D-06: единый канонический CSV-билдер (bb-auto-plan-utils) — с провенансом и «Почему и источники».
+    const csv = buildBBPlanCsvContent(plan);
+    void saveCsvApk(`bb-plan-${plan.pattern?.id || 'export'}-${plan.weeks.length}wk.csv`, csv).then((res) => {
       flash(
         res === 'failed'
           ? '⚠ Не удалось сохранить CSV в устройство'
@@ -6700,7 +6668,7 @@ export const BbAutoConstructor: React.FC = () => {
     return (
       <BbCard
         icon="🎯"
-        accent="#f59e0b"
+        accent="var(--warning, #f59e0b)"
         title="Отстающие мышцы (специализация, 1-2)"
         desc="Блоки по 3–6 недель: цели получают акцент (объём и приоритет), доноры перераспределяются. Пусто — план без акцентов."
       >
@@ -6716,7 +6684,7 @@ export const BbAutoConstructor: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-              <span style={{ fontSize: 10, fontWeight: 800, color: '#fbbf24' }}>
+              <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--warning, #fbbf24)' }}>
                 Блок {idx + 1} · нед {blockWeekRange(idx, b.weeks)}
               </span>
               <PopupNumber
@@ -6738,7 +6706,7 @@ export const BbAutoConstructor: React.FC = () => {
                   cursor: 'pointer',
                   border: '1px solid rgba(239,68,68,0.35)',
                   background: 'rgba(239,68,68,0.08)',
-                  color: '#f87171',
+                  color: 'var(--danger, #f87171)',
                 }}
               >
                 ✕ Удалить
@@ -6768,7 +6736,7 @@ export const BbAutoConstructor: React.FC = () => {
                       minHeight: 32,
                       background: on ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
                       border: on ? '1px solid rgba(245,158,11,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                      color: on ? '#fbbf24' : disabled ? 'rgba(255,255,255,0.25)' : '#fff',
+                      color: on ? 'var(--warning, #fbbf24)' : disabled ? 'rgba(255,255,255,0.25)' : 'var(--text, #fff)',
                       opacity: disabled ? 0.5 : 1,
                     }}
                   >
@@ -6794,13 +6762,13 @@ export const BbAutoConstructor: React.FC = () => {
                       style={{
                         padding: '4px 8px',
                         borderRadius: 999,
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: 700,
                         cursor: 'pointer',
                         minHeight: 30,
-                        border: b.tradeoffMode === mode ? '1px solid #ec4899' : '1px solid rgba(255,255,255,0.08)',
+                        border: b.tradeoffMode === mode ? '1px solid var(--accent-pink, #ec4899)' : '1px solid rgba(255,255,255,0.08)',
                         background: b.tradeoffMode === mode ? 'rgba(236,72,153,0.15)' : 'rgba(255,255,255,0.03)',
-                        color: b.tradeoffMode === mode ? '#ec4899' : '#fff',
+                        color: b.tradeoffMode === mode ? 'var(--accent-pink, #ec4899)' : 'var(--text, #fff)',
                       }}
                     >
                       {label}
@@ -6809,7 +6777,7 @@ export const BbAutoConstructor: React.FC = () => {
                 </div>
                 {b.tradeoffMode !== 'none' && (
                   <div style={{ marginBottom: 6 }}>
-                    <div style={{ fontSize: 9, fontWeight: 700, color: '#ec4899', marginBottom: 4 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent-pink, #ec4899)', marginBottom: 4 }}>
                       👤 Доноры (1-2, косвенная нагрузка сохраняется):
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -6837,12 +6805,12 @@ export const BbAutoConstructor: React.FC = () => {
                               padding: '4px 8px',
                               borderRadius: 999,
                               cursor: disabled ? 'default' : 'pointer',
-                              fontSize: 9,
+                              fontSize: 10,
                               fontWeight: 700,
                               minHeight: 30,
                               background: on ? 'rgba(236,72,153,0.15)' : 'rgba(255,255,255,0.03)',
                               border: on ? '1px solid rgba(236,72,153,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                              color: on ? '#ec4899' : disabled ? 'rgba(255,255,255,0.25)' : '#fff',
+                              color: on ? 'var(--accent-pink, #ec4899)' : disabled ? 'rgba(255,255,255,0.25)' : 'var(--text, #fff)',
                               opacity: disabled ? 0.5 : 1,
                             }}
                           >
@@ -6852,7 +6820,7 @@ export const BbAutoConstructor: React.FC = () => {
                         );
                       })}
                     </div>
-                    <div style={{ marginTop: 4, fontSize: 9, color: '#fff', lineHeight: 1.4 }}>
+                    <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.4 }}>
                       Косвенная нагрузка донора (тяги → бицепс, жимы → трицепс) всегда сохраняется; effective объём не
                       опускается ниже MEV.
                     </div>
@@ -6873,13 +6841,13 @@ export const BbAutoConstructor: React.FC = () => {
             cursor: 'pointer',
             border: '1px dashed rgba(236,72,153,0.4)',
             background: 'rgba(236,72,153,0.04)',
-            color: '#ec4899',
+            color: 'var(--accent-pink, #ec4899)',
           }}
         >
           + Добавить блок специализации (3-6 нед)
         </button>
         {specSchedulePreview && (
-          <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.5 }}>Итог: {specSchedulePreview}</div>
+          <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.5 }}>Итог: {specSchedulePreview}</div>
         )}
         {bbLevel === 'beginner' && specBlocks.some((b) => b.targets.length > 0) && (
           <div
@@ -6890,7 +6858,7 @@ export const BbAutoConstructor: React.FC = () => {
               background: 'rgba(245,158,11,0.12)',
               border: '1px solid rgba(245,158,11,0.35)',
               fontSize: 10,
-              color: '#fbbf24',
+              color: 'var(--warning, #fbbf24)',
               lineHeight: 1.4,
             }}
           >
@@ -6899,7 +6867,7 @@ export const BbAutoConstructor: React.FC = () => {
           </div>
         )}
         {specTargets.length > 0 && (
-          <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+          <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.5 }}>
             Базовый ориентир блока 1: {specVolumeSummary}. Фактический план дополнительно учитывает уровень, стаж, цель,
             PED, восстановление, питание, лабораторную коррекцию и фазу.
           </div>
@@ -6908,139 +6876,220 @@ export const BbAutoConstructor: React.FC = () => {
     );
   };
 
+  // D-04: быстрый сценарий в 1 клик — работает и для generic, и для programs
+  // (в programs без выбранной программы подбирает первую подходящую по дням/уровню).
+  const handleQuickBuild = async () => {
+    if (planMode === 'programs' && !customProgram && bbSource !== 'cycle') {
+      const pool = bbLibraryPrograms.length ? bbLibraryPrograms : bbCyclePrograms;
+      const pick =
+        pool.find((p) => p.daysPerWeek === bbDays && p.level === bbLevel) ||
+        pool.find((p) => p.daysPerWeek === bbDays) ||
+        pool[0];
+      if (pick) {
+        applyProgramToBb(pick);
+        quickProgramOverrideRef.current = pick;
+      }
+    }
+    await buildBb();
+  };
+
+  // D-03: разовая тренировка — тот же движок, но 1 день; сразу в плеер, мезоцикл не меняем.
+  const handleStandaloneWorkout = async (focus: string) => {
+    try {
+      const plan = buildBBStandaloneWorkout({
+        focus,
+        level: bbLevel,
+        goal: bbGoal as any,
+        minutes: maxSessionMinutes || 60,
+        equipment: bbEquipment && bbEquipment.length ? bbEquipment : undefined,
+        workMax: bbWorkMax,
+        trainingYears: bbTrainingYears,
+        sex: linked?.profile?.settings?.personal?.sex === 'female' ? 'female' : 'male',
+        dateIso: planAnchorIso(),
+      });
+      const validation = plan.validation || validateBBPlan(plan, plan.safetyConstraints);
+      if (!validation.valid) {
+        flash('⚠ Разовая тренировка не собрана: ошибки валидации.');
+        return;
+      }
+      const playerDays = serializePlanToPlayerDays(plan);
+      localStorage.setItem(
+        'he_pl_runtime',
+        JSON.stringify({
+          days: playerDays,
+          focus: plan.rationale?.[0] || 'Разовая тренировка',
+          week: 1,
+          track: 'bb',
+          startDate: planAnchorIso(),
+        }),
+      );
+      notifyPlRuntimeSaved();
+      flash('⚡ Разовая тренировка собрана и отправлена в плеер (мезоцикл не изменён)');
+      window.dispatchEvent(new CustomEvent('training-exit-constructor', { detail: { tab: 'runtime' } }));
+    } catch {
+      flash('⚠ Не удалось собрать разовую тренировку');
+    }
+  };
+
   const renderParams = () => (
-    <BbParamsStep
-      planMode={planMode}
-      setPlanMode={setPlanMode}
-      specializationSelection={renderSpecializationSelection()}
-      mevCal={mevCal}
-      setMevCal={setMevCal}
-      mevDraft={mevDraft}
-      setMevDraft={setMevDraft}
-      startMEVCalibration={startMEVCalibration}
-      commitMEVWeek={commitMEVWeek}
-      resetMEVCalibration={resetMEVCalibration}
-      bbSource={bbSource}
-      setBbSource={setBbSource}
-      selectedCycleId={selectedCycleId}
-      setSelectedCycleId={setSelectedCycleId}
-      bbCyclesList={bbCyclesList}
-      setBbDays={setBbDays}
-      setBbWeeks={setBbWeeks}
-      selectedProgramId={selectedProgramId}
-      bbLibraryPrograms={bbLibraryPrograms}
-      applyProgramToBb={applyProgramToBb}
-      bbAdaptMode={bbAdaptMode}
-      setBbAdaptMode={setBbAdaptMode}
-      bbLevel={bbLevel}
-      setBbLevel={setBbLevel}
-      bbGoal={bbGoal}
-      setBbGoal={setBbGoal}
-      bbTrainingYears={bbTrainingYears}
-      setBbTrainingYears={setBbTrainingYears}
-      bbDays={bbDays}
-      bbWeeks={bbWeeks}
-      bbSuggest={bbSuggest}
-      bbTrainingFocus={bbTrainingFocus}
-      setBbTrainingFocus={setBbTrainingFocus}
-      bbMethodology={bbMethodology}
-      setBbMethodology={setBbMethodology}
-      intensityTech={intensityTech}
-      pedDoses={effectivePedDoses}
-      onCourse={bbOnCourse}
-      setIntensityTech={setIntensityTech}
-      dupMode={dupMode}
-      setDupMode={setDupMode}
-      dupRecommendChip={dupRecommendChip}
-      dupMuscles={dupMuscles}
-      setDupMuscles={setDupMuscles}
-      supersetMode={supersetMode}
-      setSupersetMode={setSupersetMode}
-      volumeScheme={volumeScheme}
-      setVolumeScheme={setVolumeScheme}
-      peds={effectivePeds}
-      loadStrategy={loadStrategy}
-      setLoadStrategy={setLoadStrategy}
-      onUserLoadStrategy={onUserLoadStrategy}
-      deloadType={deloadType}
-      setDeloadType={setDeloadType}
-      onUserDeloadType={onUserDeloadType}
-      onUserIntensityTech={onUserIntensityTech}
-      eccentricMult={eccentricMult}
-      setEccentricMult={setEccentricMult}
-      calorieSurplus={calorieSurplus}
-      setCalorieSurplus={setCalorieSurplus}
-      rotationMode={rotationMode}
-      setRotationMode={setRotationMode}
-      intensityLevel={intensityLevel}
-      setIntensityLevel={setIntensityLevel}
-      bbVolGoal={bbVolGoal}
-      setBbVolGoal={setBbVolGoal}
-      onUserVolGoal={onUserVolGoal}
-      bbVolumeRamp={bbVolumeRamp}
-      setBbVolumeRamp={setBbVolumeRamp}
-      volumeWave={bbVolumeWave}
-      setVolumeWave={setBbVolumeWave}
-      trainingVolumeMode={trainingVolumeMode}
-      setTrainingVolumeMode={setTrainingVolumeMode}
-      avoidAxialLoadUi={avoidAxialLoadUi}
-      setAvoidAxialLoadUi={setAvoidAxialLoadUi}
-      fewerCompound={fewerCompound}
-      setFewerCompound={setFewerCompound}
-      allowStrengthLifts={allowStrengthLifts}
-      setAllowStrengthLifts={setAllowStrengthLifts}
-      abRotation={abRotation}
-      setAbRotation={setAbRotation}
-      packingV2={packingV2}
-      setPackingV2={setPackingV2}
-      autoRegOn={autoRegOn}
-      setAutoRegOn={setAutoRegOn}
-      labAdjust={labAdjust}
-      labMultOverride={labMultOverride}
-      setLabMultOverride={setLabMultOverride}
-      recoveryOverride={recoveryOverride}
-      setRecoveryOverride={setRecoveryOverride}
-      bbFavEx={bbFavEx}
-      setBbFavEx={setBbFavEx}
-      bbExclEx={bbExclEx}
-      setBbExclEx={setBbExclEx}
-      syncProf={syncProf}
-      bbEquipment={bbEquipment}
-      setBbEquipment={setBbEquipment}
-      platePreset={platePreset}
-      setPlatePreset={setPlatePreset}
-      isFemaleProfile={linked?.profile?.settings?.personal?.sex === 'female'}
-      cycleDay={cycleDay}
-      setCycleDay={setCycleDay}
-      targetBodyFat={targetBodyFat}
-      setTargetBodyFat={setTargetBodyFat}
-      wearableData={wearableData}
-      setWearableTick={setWearableTick}
-      injuries={injuries}
-      setInjuries={setInjuries}
-      rehabMuscles={rehabMuscles}
-      setRehabMuscles={setRehabMuscles}
-      mobilityRestrictions={mobilityRestrictions}
-      setMobilityRestrictions={setMobilityRestrictions}
-      autoDeload={autoDeload}
-      setAutoDeload={setAutoDeload}
-      savedPlans={savedPlans}
-      usePreviousPlan={usePreviousPlan}
-      setUsePreviousPlan={setUsePreviousPlan}
-      tempoProfile={tempoProfile}
-      setTempoProfile={setTempoProfile}
-      mesoTemplate={mesoTemplate}
-      setMesoTemplate={setMesoTemplate}
-      maxSessionMinutes={maxSessionMinutes}
-      setMaxSessionMinutes={setMaxSessionMinutes}
-      rehabWeekStart={rehabWeekStart}
-      setRehabWeekStart={setRehabWeekStart}
-      vbtInput={vbtInput}
-      setVbtInput={setVbtInput}
-      flash={flash}
-      setStep={setStep}
-      onQuickBuild={buildBb}
-    />
+    <div>
+      <BbWorkModeBar workMode={workMode} onChange={setWorkMode} />
+      {workMode === 'quick' ? (
+        <BbQuickModePanel
+          planMode={planMode}
+          setPlanMode={setPlanMode}
+          bbGoal={bbGoal}
+          setBbGoal={setBbGoal}
+          bbDays={bbDays}
+          setBbDays={setBbDays}
+          bbLevel={bbLevel}
+          setBbLevel={setBbLevel}
+          bbWeeks={bbWeeks}
+          setBbWeeks={setBbWeeks}
+          programName={customProgram?.name || null}
+          isBuilding={isBuilding}
+          onBuild={handleQuickBuild}
+          onStandalone={handleStandaloneWorkout}
+        />
+      ) : (
+        <BbParamsStep
+          planMode={planMode}
+          setPlanMode={setPlanMode}
+          specializationSelection={renderSpecializationSelection()}
+          mevCal={mevCal}
+          setMevCal={setMevCal}
+          mevDraft={mevDraft}
+          setMevDraft={setMevDraft}
+          startMEVCalibration={startMEVCalibration}
+          commitMEVWeek={commitMEVWeek}
+          resetMEVCalibration={resetMEVCalibration}
+          bbSource={bbSource}
+          setBbSource={setBbSource}
+          selectedCycleId={selectedCycleId}
+          setSelectedCycleId={setSelectedCycleId}
+          bbCyclesList={bbCyclesList}
+          setBbDays={setBbDays}
+          setBbWeeks={setBbWeeks}
+          selectedProgramId={selectedProgramId}
+          bbLibraryPrograms={bbLibraryPrograms}
+          applyProgramToBb={applyProgramToBb}
+          bbAdaptMode={bbAdaptMode}
+          setBbAdaptMode={setBbAdaptMode}
+          bbLevel={bbLevel}
+          setBbLevel={setBbLevel}
+          bbGoal={bbGoal}
+          setBbGoal={setBbGoal}
+          bbTrainingYears={bbTrainingYears}
+          setBbTrainingYears={setBbTrainingYears}
+          bbDays={bbDays}
+          bbWeeks={bbWeeks}
+          bbSuggest={bbSuggest}
+          bbTrainingFocus={bbTrainingFocus}
+          setBbTrainingFocus={setBbTrainingFocus}
+          bbMethodology={bbMethodology}
+          setBbMethodology={setBbMethodology}
+          intensityTech={intensityTech}
+          pedDoses={effectivePedDoses}
+          onCourse={bbOnCourse}
+          setIntensityTech={setIntensityTech}
+          dupMode={dupMode}
+          setDupMode={setDupMode}
+          dupRecommendChip={dupRecommendChip}
+          dupMuscles={dupMuscles}
+          setDupMuscles={setDupMuscles}
+          supersetMode={supersetMode}
+          setSupersetMode={setSupersetMode}
+          volumeScheme={volumeScheme}
+          setVolumeScheme={setVolumeScheme}
+          peds={effectivePeds}
+          loadStrategy={loadStrategy}
+          setLoadStrategy={setLoadStrategy}
+          onUserLoadStrategy={onUserLoadStrategy}
+          deloadType={deloadType}
+          setDeloadType={setDeloadType}
+          onUserDeloadType={onUserDeloadType}
+          onUserIntensityTech={onUserIntensityTech}
+          eccentricMult={eccentricMult}
+          setEccentricMult={setEccentricMult}
+          calorieSurplus={calorieSurplus}
+          setCalorieSurplus={setCalorieSurplus}
+          rotationMode={rotationMode}
+          setRotationMode={setRotationMode}
+          intensityLevel={intensityLevel}
+          setIntensityLevel={setIntensityLevel}
+          bbVolGoal={bbVolGoal}
+          setBbVolGoal={setBbVolGoal}
+          onUserVolGoal={onUserVolGoal}
+          bbVolumeRamp={bbVolumeRamp}
+          setBbVolumeRamp={setBbVolumeRamp}
+          volumeWave={bbVolumeWave}
+          setVolumeWave={setBbVolumeWave}
+          trainingVolumeMode={trainingVolumeMode}
+          setTrainingVolumeMode={setTrainingVolumeMode}
+          avoidAxialLoadUi={avoidAxialLoadUi}
+          setAvoidAxialLoadUi={setAvoidAxialLoadUi}
+          fewerCompound={fewerCompound}
+          setFewerCompound={setFewerCompound}
+          allowStrengthLifts={allowStrengthLifts}
+          setAllowStrengthLifts={setAllowStrengthLifts}
+          abRotation={abRotation}
+          setAbRotation={setAbRotation}
+          packingV2={packingV2}
+          setPackingV2={setPackingV2}
+          autoRegOn={autoRegOn}
+          setAutoRegOn={setAutoRegOn}
+          labAdjust={labAdjust}
+          labMultOverride={labMultOverride}
+          setLabMultOverride={setLabMultOverride}
+          recoveryOverride={recoveryOverride}
+          setRecoveryOverride={setRecoveryOverride}
+          bbFavEx={bbFavEx}
+          setBbFavEx={setBbFavEx}
+          bbExclEx={bbExclEx}
+          setBbExclEx={setBbExclEx}
+          syncProf={syncProf}
+          bbEquipment={bbEquipment}
+          setBbEquipment={setBbEquipment}
+          platePreset={platePreset}
+          setPlatePreset={setPlatePreset}
+          isFemaleProfile={linked?.profile?.settings?.personal?.sex === 'female'}
+          cycleDay={cycleDay}
+          setCycleDay={setCycleDay}
+          cycleVolumeOptIn={cycleVolumeOptIn}
+          setCycleVolumeOptIn={setCycleVolumeOptIn}
+          romProfile={romProfile}
+          setRomProfile={setRomProfile}
+          targetBodyFat={targetBodyFat}
+          setTargetBodyFat={setTargetBodyFat}
+          wearableData={wearableData}
+          setWearableTick={setWearableTick}
+          injuries={injuries}
+          setInjuries={setInjuries}
+          rehabMuscles={rehabMuscles}
+          setRehabMuscles={setRehabMuscles}
+          mobilityRestrictions={mobilityRestrictions}
+          setMobilityRestrictions={setMobilityRestrictions}
+          autoDeload={autoDeload}
+          setAutoDeload={setAutoDeload}
+          savedPlans={savedPlans}
+          usePreviousPlan={usePreviousPlan}
+          setUsePreviousPlan={setUsePreviousPlan}
+          tempoProfile={tempoProfile}
+          setTempoProfile={setTempoProfile}
+          mesoTemplate={mesoTemplate}
+          setMesoTemplate={setMesoTemplate}
+          maxSessionMinutes={maxSessionMinutes}
+          setMaxSessionMinutes={setMaxSessionMinutes}
+          rehabWeekStart={rehabWeekStart}
+          setRehabWeekStart={setRehabWeekStart}
+          vbtInput={vbtInput}
+          setVbtInput={setVbtInput}
+          flash={flash}
+          setStep={setStep}
+          onQuickBuild={handleQuickBuild}
+        />
+      )}
+    </div>
   );
 
   const renderPedWorkMax = () => (
@@ -7204,7 +7253,7 @@ export const BbAutoConstructor: React.FC = () => {
                 border: '1px solid rgba(16,185,129,0.2)',
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--success, #34d399)', marginBottom: 6 }}>
                 🔄 Пересборка остатка мезоцикла по факту
               </div>
               <div style={{ fontSize: 11, color: 'var(--text, #fff)', opacity: 0.85, marginBottom: 8 }}>{hint}</div>
@@ -7242,24 +7291,24 @@ export const BbAutoConstructor: React.FC = () => {
             border: '1px solid rgba(96,165,250,0.2)',
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#60a5fa', marginBottom: 6 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--info, #60a5fa)', marginBottom: 6 }}>
             🔧 Оптимизация частоты по мышцам (по дневнику)
           </div>
           {freqOptResult.recommendations.length === 0 ? (
-            <div style={{ fontSize: 11, color: '#fff' }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #fff)' }}>
               ✅ Частота по мышцам оптимальна — ACWR в норме, размер и восстановление учтены.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {freqOptResult.recommendations.slice(0, 6).map((r) => (
-                <div key={r.muscle} style={{ fontSize: 11, color: '#fff' }}>
+                <div key={r.muscle} style={{ fontSize: 11, color: 'var(--text, #fff)' }}>
                   {r.recommendedFrequency > r.currentFrequency ? '↑ повысить' : '↓ снизить'} «
                   {muscleLabel(r.muscle) || r.muscle}»: {r.currentFrequency}→{r.recommendedFrequency}×/нед
                   {r.acwr != null ? ` · ACWR ${r.acwr.toFixed(2)}` : ''}
                   {r.e1rmTrend != null ? ` · e1RM ${r.e1rmTrend > 0 ? '+' : ''}${r.e1rmTrend}%` : ''}
                 </div>
               ))}
-              <div style={{ fontSize: 10, color: '#fff', opacity: 0.75 }}>
+              <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.75 }}>
                 Справочно — в сборку не вносится (учтите вручную или через сплит).
               </div>
             </div>
@@ -7420,7 +7469,7 @@ export const BbAutoConstructor: React.FC = () => {
               textAlign: 'left',
             }}
           >
-            <span style={{ fontSize: 14, fontWeight: 900, color: '#fff' }}>🏋️ Тренировочная нагрузка плана</span>
+            <span style={{ fontSize: 14, fontWeight: 900, color: 'var(--text, #fff)' }}>🏋️ Тренировочная нагрузка плана</span>
             <span
               style={{
                 width: 32,
@@ -7431,7 +7480,7 @@ export const BbAutoConstructor: React.FC = () => {
                 justifyContent: 'center',
                 background: 'rgba(255,255,255,0.07)',
                 border: '1px solid rgba(255,255,255,0.1)',
-                color: '#fff',
+                color: 'var(--text, #fff)',
                 fontSize: 13,
                 transform: qualityOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
                 transition: 'transform 0.2s',
@@ -7478,7 +7527,7 @@ export const BbAutoConstructor: React.FC = () => {
           defaultOpen={false}
           headerStyle={{
             background: 'linear-gradient(135deg, rgba(96,165,250,0.12), rgba(96,165,250,0.04))',
-            color: '#60a5fa',
+            color: 'var(--info, #60a5fa)',
           }}
           badge="PDF · CSV · тренеру"
         >
@@ -7971,9 +8020,27 @@ export const BbAutoConstructor: React.FC = () => {
       cfg.methodology !== bbMethodology
     );
   }, [
-    prepResult, pcWeeks, prepTaper, pcShowDate, prepCat, prepAccent, prepMinimal, prepMinMode, prepSplit,
-    prepVolumeStrategy, prepDeloadEvery, prepExperience, prepGlycogenLevel, prepCarbMode, prepWaterMode,
-    prepSodiumMode, prepConfirmedManip, effectivePedDoses, intensityTech, loadStrategy, bbMethodology,
+    prepResult,
+    pcWeeks,
+    prepTaper,
+    pcShowDate,
+    prepCat,
+    prepAccent,
+    prepMinimal,
+    prepMinMode,
+    prepSplit,
+    prepVolumeStrategy,
+    prepDeloadEvery,
+    prepExperience,
+    prepGlycogenLevel,
+    prepCarbMode,
+    prepWaterMode,
+    prepSodiumMode,
+    prepConfirmedManip,
+    effectivePedDoses,
+    intensityTech,
+    loadStrategy,
+    bbMethodology,
   ]);
 
   // 🏁 Сезон: цепочка prep-циклов под все старты (P3.3).
@@ -8159,8 +8226,8 @@ export const BbAutoConstructor: React.FC = () => {
               fontWeight: 800,
               cursor: 'pointer',
               border: '1px solid rgba(236,72,153,0.4)',
-              background: prepMode ? 'linear-gradient(135deg,#ec4899,#be185d)' : 'rgba(236,72,153,0.1)',
-              color: prepMode ? '#fff' : '#ec4899',
+              background: prepMode ? 'linear-gradient(135deg,var(--accent-pink, #ec4899),var(--bb-tint-be185d, #be185d))' : 'rgba(236,72,153,0.1)',
+              color: prepMode ? 'var(--text, #fff)' : 'var(--accent-pink, #ec4899)',
               minHeight: 30,
             }}
           >
@@ -8178,7 +8245,7 @@ export const BbAutoConstructor: React.FC = () => {
               cursor: 'pointer',
               border: '1px solid rgba(244,63,94,0.35)',
               background: 'rgba(244,63,94,0.08)',
-              color: '#fb7185',
+              color: 'var(--bb-tint-fb7185, #fb7185)',
               minHeight: 30,
               flexShrink: 0,
             }}
@@ -8258,7 +8325,7 @@ export const BbAutoConstructor: React.FC = () => {
                       lineHeight: 1.5,
                       background: 'rgba(96,165,250,0.07)',
                       border: '1px solid rgba(96,165,250,0.25)',
-                      color: '#fff',
+                      color: 'var(--text, #fff)',
                     }}
                   >
                     {line}
@@ -8385,7 +8452,7 @@ export const BbAutoConstructor: React.FC = () => {
               width: '100%',
               maxWidth: 400,
               borderRadius: 16,
-              background: '#18181b',
+              background: 'var(--surface, #18181b)',
               border: '1px solid rgba(255,255,255,0.12)',
               padding: 16,
               boxSizing: 'border-box',
@@ -8393,7 +8460,7 @@ export const BbAutoConstructor: React.FC = () => {
               outline: 'none',
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a', marginBottom: 10 }}>{namePrompt.title}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)', marginBottom: 10 }}>{namePrompt.title}</div>
             <input
               autoFocus
               value={namePrompt.value}
@@ -8407,7 +8474,7 @@ export const BbAutoConstructor: React.FC = () => {
                 borderRadius: 10,
                 border: '1px solid rgba(255,255,255,0.12)',
                 background: 'rgba(0,0,0,0.3)',
-                color: '#fff',
+                color: 'var(--text, #fff)',
                 fontSize: 16,
                 boxSizing: 'border-box',
                 marginBottom: 12,
@@ -8422,7 +8489,7 @@ export const BbAutoConstructor: React.FC = () => {
                   borderRadius: 10,
                   border: '1px solid rgba(255,255,255,0.1)',
                   background: 'transparent',
-                  color: '#fff',
+                  color: 'var(--text, #fff)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -8439,8 +8506,8 @@ export const BbAutoConstructor: React.FC = () => {
                   borderRadius: 10,
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                  color: '#000',
+                  background: 'linear-gradient(135deg,var(--accent, #00e68a),var(--bb-tint-00c853, #00c853))',
+                  color: 'var(--bb-tint-000, #000)',
                   fontWeight: 800,
                   fontSize: 12,
                   minHeight: 44,
@@ -8478,7 +8545,7 @@ export const BbAutoConstructor: React.FC = () => {
               width: '100%',
               maxWidth: 400,
               borderRadius: 16,
-              background: '#18181b',
+              background: 'var(--surface, #18181b)',
               border: '1px solid rgba(255,255,255,0.12)',
               padding: 16,
               boxSizing: 'border-box',
@@ -8486,8 +8553,8 @@ export const BbAutoConstructor: React.FC = () => {
               outline: 'none',
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#fb7185', marginBottom: 8 }}>🔄 Начать заново?</div>
-            <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 12 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--bb-tint-fb7185, #fb7185)', marginBottom: 8 }}>🔄 Начать заново?</div>
+            <div style={{ fontSize: 12, color: 'var(--text, #fff)', lineHeight: 1.5, marginBottom: 12 }}>
               Собранный план, все правки и contest prep будут сброшены. Параметры останутся на месте — можно собрать
               план заново с шага 1.
             </div>
@@ -8500,7 +8567,7 @@ export const BbAutoConstructor: React.FC = () => {
                   borderRadius: 10,
                   border: '1px solid rgba(255,255,255,0.1)',
                   background: 'transparent',
-                  color: '#fff',
+                  color: 'var(--text, #fff)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -8517,8 +8584,8 @@ export const BbAutoConstructor: React.FC = () => {
                   borderRadius: 10,
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,#f43f5e,#e11d48)',
-                  color: '#fff',
+                  background: 'linear-gradient(135deg,var(--bb-tint-f43f5e, #f43f5e),var(--danger-strong, #e11d48))',
+                  color: 'var(--text, #fff)',
                   fontWeight: 800,
                   fontSize: 12,
                   minHeight: 44,

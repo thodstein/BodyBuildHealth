@@ -44,7 +44,9 @@ async function run() {
   try {
     playwrightMod = await import('playwright');
   } catch {
-    console.error('[e2e:bb-auto] Пакет `playwright` не установлен. Установите: `npm i -D playwright && npx playwright install chromium`.');
+    console.error(
+      '[e2e:bb-auto] Пакет `playwright` не установлен. Установите: `npm i -D playwright && npx playwright install chromium`.',
+    );
     process.exit(1);
   }
 
@@ -65,8 +67,13 @@ async function run() {
   try {
     await waitForServer(BASE_URL);
     const browser = await playwrightMod.chromium.launch({ headless: true });
+    // D-07/Волна 5: мобильный viewport по умолчанию (390×844), как APK/телефон;
+    // при необходимости можно переопределить E2E_VIEWPORT=1440x900.
+    const [vwRaw, vhRaw] = (process.env.E2E_VIEWPORT || '390x844').split('x').map(Number);
+    const vw = Number.isFinite(vwRaw) && vwRaw > 0 ? vwRaw : 390;
+    const vh = Number.isFinite(vhRaw) && vhRaw > 0 ? vhRaw : 844;
     const context = await browser.newContext({
-      viewport: { width: 1015, height: 922 },
+      viewport: { width: vw, height: vh },
       serviceWorkers: 'block',
     });
     await context.route(
@@ -87,7 +94,10 @@ async function run() {
 
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.locator('#app').waitFor({ state: 'attached', timeout: 20000 });
-    await page.getByText(/Тренинг|Понятно|Принять|Продолжить|Гость/i).first().waitFor({ state: 'visible', timeout: 30000 });
+    await page
+      .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость/i)
+      .first()
+      .waitFor({ state: 'visible', timeout: 30000 });
     await dismissIntroIfPresent(page);
 
     await page.getByText('Тренинг', { exact: false }).first().click();
@@ -98,7 +108,9 @@ async function run() {
     if (await stepBadge.isVisible().catch(() => false)) {
       const overlap = await page.evaluate(() => {
         const step = document.querySelector('.tp-step');
-        const lang = Array.from(document.querySelectorAll('button')).find((b) => /^(RU|EN)$/i.test((b.textContent || '').trim()));
+        const lang = Array.from(document.querySelectorAll('button')).find((b) =>
+          /^(RU|EN)$/i.test((b.textContent || '').trim()),
+        );
         if (!step || !lang) return false;
         const a = step.getBoundingClientRect();
         const b = lang.getBoundingClientRect();
@@ -125,7 +137,10 @@ async function run() {
     const syncBar = page.locator('[data-bb="wearable-sync-bar"]').first();
     await syncBar.waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('[data-bb="wearable-import-toggle"]').first().click();
-    await page.locator('[data-bb="wearable-import-textarea"]').first().fill('date,hrv,rhr,sleep,steps\n2026-12-12,70,54,8.0,9100');
+    await page
+      .locator('[data-bb="wearable-import-textarea"]')
+      .first()
+      .fill('date,hrv,rhr,sleep,steps\n2026-12-12,70,54,8.0,9100');
     await page.locator('[data-bb="wearable-import-apply"]').first().click();
     await page.getByText('9100', { exact: false }).first().waitFor({ state: 'visible', timeout: 5000 });
 
@@ -148,9 +163,13 @@ async function run() {
     await browser.close();
 
     if (pageErrors.length || fatalConsole.length) {
-      throw new Error(`Errors detected: pageErrors=${JSON.stringify(pageErrors)}, console=${JSON.stringify(fatalConsole)}`);
+      throw new Error(
+        `Errors detected: pageErrors=${JSON.stringify(pageErrors)}, console=${JSON.stringify(fatalConsole)}`,
+      );
     }
-    console.log(`[e2e:bb-auto] OK (${hasDist ? 'vite preview' : 'vite dev'}): full BB-Auto flow passed with 0 page/React errors.`);
+    console.log(
+      `[e2e:bb-auto] OK (${hasDist ? 'vite preview' : 'vite dev'}): full BB-Auto flow passed with 0 page/React errors.`,
+    );
   } finally {
     if (server && server.pid) {
       if (process.platform === 'win32') {

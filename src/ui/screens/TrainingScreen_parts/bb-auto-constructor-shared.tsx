@@ -786,8 +786,8 @@ export const chipBtn = (label: string, on = false, danger = false): React.CSSPro
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '8px 11px', borderRadius: 12, cursor: 'pointer',
   minHeight: 36, fontSize: 11, fontWeight: on ? 800 : 600,
   background: on ? (danger ? 'rgba(239,68,68,0.18)' : 'rgba(236,72,153,0.18)') : 'rgba(255,255,255,0.04)',
-  border: on ? `1px solid ${danger ? '#ef4444' : '#ec4899'}66` : '1px solid rgba(255,255,255,0.1)',
-  color: on ? (danger ? '#f87171' : '#ec4899') : 'var(--text, #fff)',
+  border: on ? `1px solid ${danger ? 'var(--danger, #ef4444)' : 'var(--accent-pink, #ec4899)'}66` : '1px solid rgba(255,255,255,0.1)',
+  color: on ? (danger ? 'var(--danger, #f87171)' : 'var(--accent-pink, #ec4899)') : 'var(--text, #fff)',
 });
 
 /**

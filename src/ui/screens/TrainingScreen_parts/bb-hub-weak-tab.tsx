@@ -64,20 +64,20 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
   } = props;
   return (
           <div>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 6 }}>Отстающие — зоны роста (1–2)</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Отстающие — зоны роста (1–2)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {GRANULAR_OPTS.map((o: any) => (
-                <button key={o.id} onClick={() => toggleWeak(o.id)} aria-pressed={state.weakManual.includes(o.id)} data-bb="weak-zone" data-active={state.weakManual.includes(o.id) ? '1' : '0'} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid', borderColor: state.weakManual.includes(o.id) ? '#00e68a' : 'rgba(255,255,255,0.12)', background: state.weakManual.includes(o.id) ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)', color: state.weakManual.includes(o.id) ? '#00e68a' : '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{o.label}</button>
+                <button key={o.id} onClick={() => toggleWeak(o.id)} aria-pressed={state.weakManual.includes(o.id)} data-bb="weak-zone" data-active={state.weakManual.includes(o.id) ? '1' : '0'} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid', borderColor: state.weakManual.includes(o.id) ? 'var(--accent, #00e68a)' : 'rgba(255,255,255,0.12)', background: state.weakManual.includes(o.id) ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)', color: state.weakManual.includes(o.id) ? 'var(--accent, #00e68a)' : 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{o.label}</button>
               ))}
             </div>
-            <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>Авто-кандидаты: {report.weakCandidates.length ? report.weakCandidates.map((c: any) => `${MUSCLE_LABEL_RU[c.muscle] || c.muscle}${c.granular ? ` (${c.granular})` : ''} ${c.deltaPct == null ? 'выбрано вручную' : `${c.deltaPct}%`}`).join(' · ') : '— баланс (дневник/объём/замеры не выдали)'}</div>
-            <div style={{ fontSize: 10, color: '#fff', background: '#0a1629', border: '1px solid #1f3a5f', borderRadius: 8, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginBottom: 6 }}>Авто-кандидаты: {report.weakCandidates.length ? report.weakCandidates.map((c: any) => `${MUSCLE_LABEL_RU[c.muscle] || c.muscle}${c.granular ? ` (${c.granular})` : ''} ${c.deltaPct == null ? 'выбрано вручную' : `${c.deltaPct}%`}`).join(' · ') : '— баланс (дневник/объём/замеры не выдали)'}</div>
+            <div style={{ fontSize: 10, color: 'var(--text, #fff)', background: 'var(--bb-tint-0a1629, #0a1629)', border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)', borderRadius: 8, padding: '8px 10px' }}>
               Выбрано: {report.weakZonesGranular.join(', ') || '—'} → канонические: {report.weakMusclesCanonical.join(', ') || '—'} (×1.15 объём + бонус упражнения в ББ-авто)
             </div>
             {report.weakZonesGranular.length === 0 && lastWeakHeads.length > 0 && (
-              <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', fontSize: 10, color: '#fff', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', fontSize: 10, color: 'var(--text, #fff)', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span>Прошлый разбор: {lastWeakHeads.map(weakRu).join(', ')}</span>
-                <button onClick={() => setState((s) => ({ ...s, weakManual: lastWeakHeads.slice(0, 2) }))} data-bb="restore-weak" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.22)', color: '#00e68a', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Вернуть в работу</button>
+                <button onClick={() => setState((s) => ({ ...s, weakManual: lastWeakHeads.slice(0, 2) }))} data-bb="restore-weak" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.22)', color: 'var(--accent, #00e68a)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Вернуть в работу</button>
               </div>
             )}
             {report.weakZonesGranular.length > 0 && (
@@ -85,40 +85,40 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                 {report.weakZonesGranular.slice(0, 2).map((z: any) => {
                   const c = weakCauses[z];
                   if (!c) return null;
-                  const col = c.cause === 'recovery' ? '#ef4444' : c.cause === 'volume' ? '#f59e0b' : '#a78bfa';
+                  const col = c.cause === 'recovery' ? 'var(--danger, #ef4444)' : c.cause === 'volume' ? 'var(--warning, #f59e0b)' : 'var(--accent-purple, #a78bfa)';
                   const causeRuMap: Record<string, string> = { volume: 'объём', recovery: 'восстановление', technique: 'техника', strength: 'сила', mobility: 'подвижность', fatigue: 'усталость', activation: 'включение мышцы', genetics: 'особенности строения' };
                   const causeRu = causeRuMap[String(c.cause)] || String(c.cause);
                   return (
                     <div key={z} style={{ padding: '8px 10px', borderRadius: 8, background: `${col}0f`, border: `1px solid ${col}33`, fontSize: 10, lineHeight: 1.5 }}>
                       <b style={{ color: col }}>{weakRu(z)}: причина — {causeRu} ({Math.round(c.confidence * 100)}%)</b>
-                      <div style={{ color: '#fff' }}>{c.evidence.join(' · ') || '—'}</div>
+                      <div style={{ color: 'var(--text, #fff)' }}>{c.evidence.join(' · ') || '—'}</div>
                       {(() => {
                         let t: { deltaPct: number; sessions: number } | null = null;
                         try { t = (e1rmTrend as any)[z] || (e1rmTrend as any)[canonicalMuscle(z)] || null; } catch { /* noop */ }
                         if (!t || !Number.isFinite(t.deltaPct)) {
                           if (diarySessions.length > 0) {
-                            return <div style={{ color: '#fff' }}>Дневник e1RM: мало данных — нужны замеры 3+ нед назад для тренда</div>;
+                            return <div style={{ color: 'var(--text, #fff)' }}>Дневник e1RM: мало данных — нужны замеры 3+ нед назад для тренда</div>;
                           }
                           return null;
                         }
                         const arrow = t.deltaPct <= -5 ? '▼' : t.deltaPct <= 1 ? '►' : '▲';
-                        const tcol = t.deltaPct <= -5 ? '#ef4444' : t.deltaPct <= 1 ? '#f59e0b' : '#22c55e';
+                        const tcol = t.deltaPct <= -5 ? 'var(--danger, #ef4444)' : t.deltaPct <= 1 ? 'var(--warning, #f59e0b)' : 'var(--success, #22c55e)';
                         return <div style={{ color: tcol }}>Дневник e1RM (28д): {arrow} {t.deltaPct}% · {t.sessions} зам.</div>;
                       })()}
-                      <div style={{ color: '#fff' }}>Чинить: {c.fix}</div>
+                      <div style={{ color: 'var(--text, #fff)' }}>Чинить: {c.fix}</div>
                       {top3ByZone[z] && top3ByZone[z].length > 0 && (
                         <div style={{ marginTop: 4, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                           {top3ByZone[z].map((r: any, i: any) => (
-                            <span key={r.id} title={r.reason} style={{ padding: '2px 7px', borderRadius: 20, background: i === 0 ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)', border: `1px solid ${i === 0 ? 'rgba(0,230,138,0.25)' : 'rgba(255,255,255,0.08)'}`, color: i === 0 ? '#00e68a' : '#fff', fontWeight: 700 }}>#{i + 1} {r.name} · {r.reason}</span>
+                            <span key={r.id} title={r.reason} style={{ padding: '2px 7px', borderRadius: 20, background: i === 0 ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)', border: `1px solid ${i === 0 ? 'rgba(0,230,138,0.25)' : 'rgba(255,255,255,0.08)'}`, color: i === 0 ? 'var(--accent, #00e68a)' : 'var(--text, #fff)', fontWeight: 700 }}>#{i + 1} {r.name} · {r.reason}</span>
                           ))}
                         </div>
                       )}
                       {correctiveTopByZone[z] && correctiveTopByZone[z].length > 0 && (
                         <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.22)' }} data-bb="corrective-card" data-zone={z}>
-                          <b style={{ color: '#00e68a', fontSize: 11 }}>🛠 Коррекция по скринингам (доза + техника)</b>
-                          <span style={{ color: '#fff', fontSize: 10 }} data-bb="corrective-coverage"> · зона: {correctiveTopByZone[z].length} вариантов</span>
+                          <b style={{ color: 'var(--accent, #00e68a)', fontSize: 11 }}>🛠 Коррекция по скринингам (доза + техника)</b>
+                          <span style={{ color: 'var(--text, #fff)', fontSize: 10 }} data-bb="corrective-coverage"> · зона: {correctiveTopByZone[z].length} вариантов</span>
                           {(corrInPlanDropped[z] || 0) > 0 && (
-                            <div style={{ marginTop: 2, fontSize: 10, color: '#fff' }} data-bb="corrective-inplan-note">
+                            <div style={{ marginTop: 2, fontSize: 10, color: 'var(--text, #fff)' }} data-bb="corrective-inplan-note">
                               ⓘ Скрыто {corrInPlanDropped[z]}: упражнение уже есть в плане — показаны альтернативы
                             </div>
                           )}
@@ -140,12 +140,12 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                                     if (cur[z] === r.corr.id) delete cur[z]; else cur[z] = r.corr.id;
                                     return { ...s, prefCorr: cur };
                                   })}
-                                  style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 10, textAlign: 'left', cursor: 'pointer', background: isChosen ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)', border: `1px solid ${isChosen ? 'rgba(0,230,138,0.45)' : 'rgba(255,255,255,0.10)'}`, color: '#fff', fontSize: 11, fontWeight: 700 }}
+                                  style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 10, textAlign: 'left', cursor: 'pointer', background: isChosen ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)', border: `1px solid ${isChosen ? 'rgba(0,230,138,0.45)' : 'rgba(255,255,255,0.10)'}`, color: 'var(--text, #fff)', fontSize: 11, fontWeight: 700 }}
                                 >
                                   <span aria-hidden data-bb="corrective-star" style={{ minWidth: 28, minHeight: 28, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 14, background: isChosen ? 'rgba(0,230,138,0.25)' : 'transparent', border: `1px solid ${isChosen ? 'rgba(0,230,138,0.5)' : 'rgba(255,255,255,0.14)'}` }}>{isChosen ? '★' : '☆'}</span>
                                   <span style={{ flex: 1, minWidth: 0 }}>
                                     {r.corr.title}
-                                    <span style={{ display: 'block', fontSize: 10, fontWeight: 500, color: '#fff' }}>
+                                    <span style={{ display: 'block', fontSize: 10, fontWeight: 500, color: 'var(--text, #fff)' }}>
                                       {i === 0 ? 'идёт первой в план' : 'нажми — поставить первой'} · {r.why.join(' + ') || 'по зоне'}
                                     </span>
                                   </span>
@@ -153,7 +153,7 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                               );
                             })}
                           </div>
-                          <div style={{ marginTop: 4, fontSize: 10, color: '#fff' }} data-bb="corrective-pick-note">
+                          <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #fff)' }} data-bb="corrective-pick-note">
                             {/* «Выбрано» = выбрано И доступно в текущей выдаче. После вставки выбранного
                                 упражнения гейт K5 его прячет (оно уже в плане) — обещать «попадёт в
                                 инъекцию» было бы враньём, поэтому такое состояние честно гасится. */}
@@ -176,9 +176,9 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                             const hint = (() => { try { return correctiveWeightHint(r.corr.exerciseId, profileWorkMax, canonicalMuscle(z), { loadFactor: correctiveLoadFactor(r.corr.phase) }); } catch { return null; } })();
                             const phaseRu = r.corr.phase === 'strength' ? 'сила' : r.corr.phase === 'stability' ? 'стабильность' : 'техника';
                             return (
-                              <div key={r.corr.id} style={{ marginTop: 6, fontSize: 10, lineHeight: 1.5, color: '#fff' }} data-bb="corrective-row" data-corr={r.corr.id}>
-                                <b style={{ color: '#fff' }}>{r.corr.title}</b>
-                                <span style={{ color: '#fff' }} data-bb="corrective-badge"> · {phaseRu}{r.corr.level !== 'any' ? ` · ${r.corr.level === 'intermediate' ? 'любитель+' : 'профи'}` : ''}</span>
+                              <div key={r.corr.id} style={{ marginTop: 6, fontSize: 10, lineHeight: 1.5, color: 'var(--text, #fff)' }} data-bb="corrective-row" data-corr={r.corr.id}>
+                                <b style={{ color: 'var(--text, #fff)' }}>{r.corr.title}</b>
+                                <span style={{ color: 'var(--text, #fff)' }} data-bb="corrective-badge"> · {phaseRu}{r.corr.level !== 'any' ? ` · ${r.corr.level === 'intermediate' ? 'любитель+' : 'профи'}` : ''}</span>
                                 <div>Доза: {dose ? `${dose.sets}×${dose.repsMin}–${dose.repsMax} RIR${dose.rir} ${dose.tempo}` : `${r.corr.protocol.sets}×${r.corr.protocol.repsMin}–${r.corr.protocol.repsMax}`}{hint ? ` · ${hint.kg != null ? `≈${hint.kg} кг` : hint.bodyweight ? 'без кг' : 'вес по факту'}` : ''} · отдых {r.corr.protocol.restSec}с · {r.why.join(' + ') || 'по зоне'}</div>
                                 <div>Кью: {r.corr.cues.join(' · ')}</div>
                                 <div>Дальше: {r.corr.progression} · Ре-тест: {r.corr.retest} ({r.corr.source})</div>
@@ -195,7 +195,7 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                 })}
               </div>
             )}
-            <div style={{ fontSize: 10, color: '#fff', marginTop: 6, background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.18)', borderRadius: 8, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginTop: 6, background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.18)', borderRadius: 8, padding: '8px 10px' }}>
               Подсказка: две зоны одной мышцы (средняя + задняя дельты) — можно, плечи + зона — конфликт.
             </div>
             {/* ROUND-10: блок коррекции (волна) — тот же источник, что карточка/вставка (без нового ранжира) */}
@@ -205,10 +205,10 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                 const block = corrBlockLines.block;
                 return (
                   <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.22)', fontSize: 11, lineHeight: 1.5 }} data-bb="corr-block">
-                    <b style={{ color: '#00e68a' }}>📅 Блок коррекции (волна 4–8 нед)</b>
-                    <div style={{ color: '#fff' }} data-bb="corr-block-summary">{block.summary}</div>
+                    <b style={{ color: 'var(--accent, #00e68a)' }}>📅 Блок коррекции (волна 4–8 нед)</b>
+                    <div style={{ color: 'var(--text, #fff)' }} data-bb="corr-block-summary">{block.summary}</div>
                     {block.weeks.map((wk: any) => (
-                      <div key={wk.week} style={{ color: '#fff', fontSize: 10 }} data-bb="corr-block-week">
+                      <div key={wk.week} style={{ color: 'var(--text, #fff)', fontSize: 10 }} data-bb="corr-block-week">
                         Нед {wk.week} ({wk.focus}): {wk.items.map((i: any) => `${i.name} ${i.sets}×${i.repsMin}–${i.repsMax} RIR${i.rir}`).join('; ')}
                       </div>
                     ))}
@@ -217,23 +217,23 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
               } catch { return null; }
             })()}
             <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', fontSize: 11, lineHeight: 1.5 }} data-bb="lr-card">
-              <b style={{ color: '#fff' }}>↔ Лево/право по дневнику (унилатеральные — своей стороне, штанга — поровну)</b>
-              {lrVerdicts.length === 0 && <div style={{ color: '#fff', marginTop: 4 }}>Пока пусто — нужны унилатеральные сеты в дневнике (гантели, по одной стороне).</div>}
+              <b style={{ color: 'var(--text, #fff)' }}>↔ Лево/право по дневнику (унилатеральные — своей стороне, штанга — поровну)</b>
+              {lrVerdicts.length === 0 && <div style={{ color: 'var(--text, #fff)', marginTop: 4 }}>Пока пусто — нужны унилатеральные сеты в дневнике (гантели, по одной стороне).</div>}
               {lrVerdicts.slice(0, 4).map((v: any) => (
-                <div key={v.group} style={{ color: v.verdict === 'norm' ? '#22c55e' : v.verdict === 'watch' ? '#f59e0b' : '#ef4444', marginTop: 4 }}>
+                <div key={v.group} style={{ color: v.verdict === 'norm' ? 'var(--success, #22c55e)' : v.verdict === 'watch' ? 'var(--warning, #f59e0b)' : 'var(--danger, #ef4444)', marginTop: 4 }}>
                   {MUSCLE_LABEL_RU[v.group] || v.group}: Л {v.left} · П {v.right}{v.asymPct != null ? ` · перекос ${v.asymPct}%` : ''} — {v.text}
                 </div>
               ))}
-              <div style={{ color: '#fff', marginTop: 4, fontSize: 10, opacity: 0.9 }} data-bb="lr-disclaimer">Перекос/LSI — ориентир приоритета, не прогноз травмы (BJSM 2025: LSI не различает безопасный возврат)</div>
-              <div style={{ color: '#fff', marginTop: 4, fontSize: 10, opacity: 0.9 }} data-bb="lr-phase-note">⚠ {LR_PHASE_ASYM_NOTE}</div>
+              <div style={{ color: 'var(--text, #fff)', marginTop: 4, fontSize: 10, opacity: 0.9 }} data-bb="lr-disclaimer">Перекос/LSI — ориентир приоритета, не прогноз травмы (BJSM 2025: LSI не различает безопасный возврат)</div>
+              <div style={{ color: 'var(--text, #fff)', marginTop: 4, fontSize: 10, opacity: 0.9 }} data-bb="lr-phase-note">⚠ {LR_PHASE_ASYM_NOTE}</div>
             </div>
             {report.weakZonesGranular.length > 0 && (
-              <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', fontSize: 10, lineHeight: 1.5 }}>
+              <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'var(--bb-tint-0a1629, #0a1629)', border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)', fontSize: 10, lineHeight: 1.5 }}>
                 <b style={{ color: ACCENT }}>Покрытие головок планом:</b>
-                {!bbPlan && <div style={{ color: '#fff' }}>Нет плана ББ — собери в ББ-авто, покрытие появится здесь.</div>}
-                {bbPlan && headCoverage.length === 0 && <div style={{ color: '#fff' }}>—</div>}
+                {!bbPlan && <div style={{ color: 'var(--text, #fff)' }}>Нет плана ББ — собери в ББ-авто, покрытие появится здесь.</div>}
+                {bbPlan && headCoverage.length === 0 && <div style={{ color: 'var(--text, #fff)' }}>—</div>}
                 {headCoverage.map((hc: any) => (
-                  <div key={hc.head} style={{ color: hc.covered ? '#22c55e' : '#f59e0b', marginTop: 2 }}>
+                  <div key={hc.head} style={{ color: hc.covered ? 'var(--success, #22c55e)' : 'var(--warning, #f59e0b)', marginTop: 2 }}>
                     {hc.covered ? '✓' : '✗'} {hc.head}{hc.covered ? ` — ${hc.by.join(', ')}` : ' — нет упражнения в плане (см. топ-3 выше)'}
                   </div>
                 ))}
@@ -241,33 +241,33 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
             )}
             {/* Движения, не нагрузка: скорость/LVP/сухожилия/возврат — в своих хабах, здесь только ссылки */}
             <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', fontSize: 11, lineHeight: 1.5 }} data-bb="pro3-card">
-              <b style={{ color: '#fff' }}>🔗 Смежные хабы (без дублей)</b>
-              <div style={{ color: '#fff', marginTop: 4, fontSize: 10, lineHeight: 1.5 }}>
+              <b style={{ color: 'var(--text, #fff)' }}>🔗 Смежные хабы (без дублей)</b>
+              <div style={{ color: 'var(--text, #fff)', marginTop: 4, fontSize: 10, lineHeight: 1.5 }}>
                 Скорость/VBT — <b>⚡ Анализ силы → VBT</b> · Сухожилия/возврат/боль — <b>🦴 Суставы и ортопедия</b> · Нагрузка/сон/готовность — <b>⚡ Интеллект</b> · Объём MEV/MRV — <b>📐 Объём-хаб</b> · Видеоразбор траектории — <b>ТА/СМ-хаб</b>
               </div>
               {/* AUDIT: «готовность» больше не прячется — при отсутствии метрик это
                   видно, иначе «зелёный» выглядел измеренным результатом. */}
-              <div style={{ color: (readiness as any)?.level === 'red' ? '#ef4444' : (readiness as any)?.level === 'yellow' ? '#f59e0b' : '#22c55e', marginTop: 4 }} data-bb="readiness-line">
+              <div style={{ color: (readiness as any)?.level === 'red' ? 'var(--danger, #ef4444)' : (readiness as any)?.level === 'yellow' ? 'var(--warning, #f59e0b)' : 'var(--success, #22c55e)', marginTop: 4 }} data-bb="readiness-line">
                 {(readiness as any)?.noData ? '⚠ ' : ''}Готовность: {((readiness as any)?.level === 'red' ? 'красный' : (readiness as any)?.level === 'yellow' ? 'жёлтый' : 'зелёный')}{(readiness as any)?.advice ? ` — ${(readiness as any).advice}` : ''}
               </div>
               {mmcAdvice && (
-                <div style={{ color: '#fff', marginTop: 4 }} data-bb="mmc-line">
+                <div style={{ color: 'var(--text, #fff)', marginTop: 4 }} data-bb="mmc-line">
                   {mmcAdvice.focus === 'internal' ? '🧠 Внутренний' : '🎯 Внешний'} фокус: {mmcAdvice.cue} — {mmcAdvice.text}
                 </div>
               )}
               {lrDirection.length > 0 && (
                 <div style={{ marginTop: 4 }} data-bb="lr-direction">
                   {lrDirection.map((d: any) => (
-                    <div key={d.group} style={{ color: '#fff', marginTop: 2 }}>{d.text}</div>
+                    <div key={d.group} style={{ color: 'var(--text, #fff)', marginTop: 2 }}>{d.text}</div>
                   ))}
                 </div>
               )}
-              <button onClick={handleSpecIcs} data-bb="export-ics" style={{ width: '100%', minHeight: 48, marginTop: 6, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📅 Спец-блок (.ics)</button>
-              <button onClick={handleAnnualApply} data-bb="annual-apply" style={{ width: '100%', minHeight: 48, marginTop: 6, padding: '10px 14px', borderRadius: 10, background: 'rgba(0,230,138,0.10)', border: '1px solid rgba(0,230,138,0.30)', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>🗓 Спец-блок → в годовой план</button>
+              <button onClick={handleSpecIcs} data-bb="export-ics" style={{ width: '100%', minHeight: 48, marginTop: 6, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📅 Спец-блок (.ics)</button>
+              <button onClick={handleAnnualApply} data-bb="annual-apply" style={{ width: '100%', minHeight: 48, marginTop: 6, padding: '10px 14px', borderRadius: 10, background: 'rgba(0,230,138,0.10)', border: '1px solid rgba(0,230,138,0.30)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>🗓 Спец-блок → в годовой план</button>
             </div>
             {report.weakZonesGranular.length > 0 && (
               <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', fontSize: 11, lineHeight: 1.5 }} data-bb="stop-flags">
-                <b style={{ color: '#fff' }}>⛔ Стоп-флаги вставки (скрининг, не диагноз)</b>
+                <b style={{ color: 'var(--text, #fff)' }}>⛔ Стоп-флаги вставки (скрининг, не диагноз)</b>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                   {([
                     ['acutePain', 'Острая боль', 'в суставе/мышце'],
@@ -287,9 +287,9 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                       onClick={() => setState((s) => ({ ...s, [k]: !s[k] }))}
                       style={{
                         minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid',
-                        borderColor: state[k] ? '#ef4444' : 'rgba(255,255,255,0.12)',
+                        borderColor: state[k] ? 'var(--danger, #ef4444)' : 'rgba(255,255,255,0.12)',
                         background: state[k] ? 'rgba(239,68,68,0.14)' : 'rgba(255,255,255,0.04)',
-                        color: state[k] ? '#ef4444' : '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                        color: state[k] ? 'var(--danger, #ef4444)' : 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                       }}
                     >
                       {title}
@@ -297,17 +297,17 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                   ))}
                 </div>
                 {(redFlags as any).active && (
-                  <div style={{ marginTop: 6, color: '#fff' }} data-bb="stop-note">
+                  <div style={{ marginTop: 6, color: 'var(--text, #fff)' }} data-bb="stop-note">
                     {(redFlags as any).blocked ? '⛔ ' : '⚠ '}{(redFlags as any).text} — при сомнениях к врачу.
                   </div>
                 )}
-                <div style={{ fontSize: 10, color: '#fff', opacity: 0.85, marginTop: 4 }}>Полный суставной скрининг — <b>🦴 Суставы и ортопедия</b> (здесь только гейт вставки).</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }}>Полный суставной скрининг — <b>🦴 Суставы и ортопедия</b> (здесь только гейт вставки).</div>
               </div>
             )}
             {returnToPlan && (
               <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.20)', fontSize: 11, lineHeight: 1.5 }} data-bb="return-card">
-                <b style={{ color: '#fff' }}>🔄 Возврат в работу после стоп-флагов (ступени — только ручные)</b>
-                <div style={{ color: '#fff', marginTop: 4, fontSize: 10 }}>{returnToPlan.text}</div>
+                <b style={{ color: 'var(--text, #fff)' }}>🔄 Возврат в работу после стоп-флагов (ступени — только ручные)</b>
+                <div style={{ color: 'var(--text, #fff)', marginTop: 4, fontSize: 10 }}>{returnToPlan.text}</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                   {([['', 'Авто · ступень 1'], ['1', '1 · техника'], ['2', '2 · ×0.5 RIR+3'], ['3', '3 · полный']] as Array<[BBState['returnStage'], string]>).map(([v, label]) => (
                     <button
@@ -318,28 +318,28 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                       data-bb="return-stage"
                       data-active={(state.returnStage || '') === v ? '1' : '0'}
                       onClick={() => setState((s) => ({ ...s, returnStage: v }))}
-                      style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid', borderColor: (state.returnStage || '') === v ? '#f59e0b' : 'rgba(255,255,255,0.12)', background: (state.returnStage || '') === v ? 'rgba(245,158,11,0.14)' : 'rgba(255,255,255,0.04)', color: (state.returnStage || '') === v ? '#f59e0b' : '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                      style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid', borderColor: (state.returnStage || '') === v ? 'var(--warning, #f59e0b)' : 'rgba(255,255,255,0.12)', background: (state.returnStage || '') === v ? 'rgba(245,158,11,0.14)' : 'rgba(255,255,255,0.04)', color: (state.returnStage || '') === v ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
                     >{label}</button>
                   ))}
                 </div>
                 {returnActive && (
-                  <div style={{ color: '#fff', marginTop: 6, fontSize: 10 }} data-bb="return-active">
-                    Активная: <b style={{ color: '#f59e0b' }}>{returnActive.title}</b> · {returnActive.volume} · {returnActive.rir}
+                  <div style={{ color: 'var(--text, #fff)', marginTop: 6, fontSize: 10 }} data-bb="return-active">
+                    Активная: <b style={{ color: 'var(--warning, #f59e0b)' }}>{returnActive.title}</b> · {returnActive.volume} · {returnActive.rir}
                     {returnActive.action.volumeMult <= 0 ? ' — силовые коррекции не вставляются (только техника)' : ''}
                   </div>
                 )}
-                <div style={{ color: '#fff', marginTop: 4, fontSize: 10, opacity: 0.9 }}>
+                <div style={{ color: 'var(--text, #fff)', marginTop: 4, fontSize: 10, opacity: 0.9 }}>
                   Правило боли (ПММ): во время ≤5/10 и к утру — как до нагрузки. Боль вернулась — назад на ступень. Ступень уехает в ББ-авто кнопкой «→ В ББ-авто» и учитывается при 💉.
                 </div>
                 {returnCriteria && (
                   <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }} data-bb="return-criteria">
-                    <b style={{ color: '#fff', fontSize: 11 }}>
+                    <b style={{ color: 'var(--text, #fff)', fontSize: 11 }}>
                       ✅ Критерии выхода (измеримые) — {returnCriteria.metCount} из {returnCriteria.total}
                     </b>
                     {/* вводы: 0–10 для боли, чипы для скованности/плиометрики */}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                       {([['retPainLoad', 'Боль при нагрузке 0–10'], ['retPainMorning', 'Боль утром 0–10']] as Array<['retPainLoad' | 'retPainMorning', string]>).map(([key, label]) => (
-                        <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#fff', fontSize: 10 }}>
+                        <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--text, #fff)', fontSize: 10 }}>
                           {label}
                           <input
                             type="number" inputMode="numeric" min={0} max={10} step={1}
@@ -350,7 +350,7 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                               const n = raw === '' ? null : Math.max(0, Math.min(10, Math.round(Number(raw) || 0)));
                               setState((s) => ({ ...s, [key]: n }));
                             }}
-                            style={{ width: 60, minHeight: 44, padding: '6px 8px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 14 }}
+                            style={{ width: 60, minHeight: 44, padding: '6px 8px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.04)', color: 'var(--text, #fff)', fontSize: 14 }}
                           />
                         </label>
                       ))}
@@ -373,30 +373,30 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                     </div>
                     <div style={{ marginTop: 6 }}>
                       {returnCriteria.criteria.map((c: any) => (
-                        <div key={c.id} data-bb="return-criterion" data-state={c.state} style={{ color: c.state === 'not_met' ? '#ef4444' : c.state === 'met' ? '#22c55e' : '#fff', fontSize: 10, marginTop: 2 }}>
+                        <div key={c.id} data-bb="return-criterion" data-state={c.state} style={{ color: c.state === 'not_met' ? 'var(--danger, #ef4444)' : c.state === 'met' ? 'var(--success, #22c55e)' : 'var(--text, #fff)', fontSize: 10, marginTop: 2 }}>
                           {c.state === 'met' ? '✓' : c.state === 'not_met' ? '✗' : '—'} {c.label}: {c.state === 'no_data' ? 'нет данных' : c.rule}
                         </div>
                       ))}
                     </div>
-                    <div style={{ color: '#fff', marginTop: 6, fontSize: 10 }} data-bb="return-criteria-verdict">{returnCriteria.text}</div>
-                    <div style={{ color: '#fff', marginTop: 2, fontSize: 10, opacity: 0.9 }} data-bb="return-criteria-note">ⓘ {returnCriteria.note}</div>
+                    <div style={{ color: 'var(--text, #fff)', marginTop: 6, fontSize: 10 }} data-bb="return-criteria-verdict">{returnCriteria.text}</div>
+                    <div style={{ color: 'var(--text, #fff)', marginTop: 2, fontSize: 10, opacity: 0.9 }} data-bb="return-criteria-note">ⓘ {returnCriteria.note}</div>
                   </div>
                 )}
               </div>
             )}
             {report.weakZonesGranular.length > 0 && (
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <button onClick={handleInjectToPlan} data-bb="inject" style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#06281c', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>💉 Вставить коррекции в план</button>
-                {hasInjectPrev && <button onClick={handleRollbackInject} data-bb="rollback" style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>↩ Откатить вставку</button>}
+                <button onClick={handleInjectToPlan} data-bb="inject" style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,var(--accent, #00e68a),var(--bb-tint-00c853, #00c853))', color: 'var(--bb-tint-06281c, #06281c)', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>💉 Вставить коррекции в план</button>
+                {hasInjectPrev && <button onClick={handleRollbackInject} data-bb="rollback" style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>↩ Откатить вставку</button>}
               </div>
             )}
             {planHistory.length > 0 && (
-              <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', fontSize: 10, lineHeight: 1.5 }}>
+              <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'var(--bb-tint-0a1629, #0a1629)', border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)', fontSize: 10, lineHeight: 1.5 }}>
                 <b style={{ color: ACCENT }}>🕓 Журнал плана ({planHistory.length}):</b>
                 {planHistory.map((s: any, i: any) => (
                   <div key={`${s.date}-${i}`} style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
-                    <span style={{ color: '#fff' }}>{s.date} · {s.label || 'снимок'}</span>
-                    <button onClick={() => handleRestoreSnapshot(i)} data-bb="snapshot-restore" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Восстановить</button>
+                    <span style={{ color: 'var(--text, #fff)' }}>{s.date} · {s.label || 'снимок'}</span>
+                    <button onClick={() => handleRestoreSnapshot(i)} data-bb="snapshot-restore" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Восстановить</button>
                   </div>
                 ))}
               </div>

@@ -9,6 +9,8 @@
  *  - тяга троса между ног (pull-through) была NULL — не попадала в глут-пулы.
  * Соревновательные лифты/переноски остаются NULL — это дизайн (не ББ-упражнения).
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import { derivePattern, isCarryExercise, trueMuscleOf } from '../../movement-pattern';
@@ -28,6 +30,13 @@ describe('5.1 каталог: гигиена', () => {
       expect(e.substitutionGroup, e.id).toBeTruthy();
       expect(e.targetMuscle, e.id).toBeTruthy();
     }
+  });
+
+  it('исходник каталога не содержит дублей id (source-level ratchet, 2026-12-21)', () => {
+    const src = readFileSync(resolve(__dirname, '..', '..', '..', 'core', 'exercise-catalog.ts'), 'utf8');
+    const ids = [...src.matchAll(/^\s{4}id:\s*'([^']+)'/gm)].map((m) => m[1]);
+    const dups = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect(dups, `дубли id в исходнике: ${[...new Set(dups)].join(', ')}`).toEqual([]);
   });
 
   it('trueMuscleOf покрывает ≥529 записей (44 NULL — соревновательные/ПЛ/переноски, дизайн)', () => {
@@ -70,7 +79,14 @@ describe('5.1 каталог: «станов» не ловит «постано�
 describe('5.1 каталог: переноски и ходьбы', () => {
   it('«Ходьба с резиной» — не carry, ягодичная изоляция', () => {
     expect(isCarryExercise({ name: 'Ходьба с резиной (monster walks)' })).toBe(false);
-    expect(derivePattern({ name: 'Ходьба с резиной (monster walks)', group: 'legs', type: 'isolation', targetMuscle: 'Ягодицы (средняя)' })).toBe('isolation_glutes');
+    expect(
+      derivePattern({
+        name: 'Ходьба с резиной (monster walks)',
+        group: 'legs',
+        type: 'isolation',
+        targetMuscle: 'Ягодицы (средняя)',
+      }),
+    ).toBe('isolation_glutes');
     expect(trueMuscleOf(byId('band_walks'))).toBe('glutes');
   });
 
@@ -87,8 +103,22 @@ describe('5.1 каталог: переноски и ходьбы', () => {
   });
 
   it('derived-правило: отведение/разведение ног — isolation_glutes', () => {
-    expect(derivePattern({ name: 'Разведение ног в тренажёре', group: 'legs', type: 'isolation', targetMuscle: 'Ягодицы (средняя)' })).toBe('isolation_glutes');
-    expect(derivePattern({ name: 'Приведение бедра в тренажёре', group: 'legs', type: 'isolation', targetMuscle: 'Приводящие' })).toBe('adduction');
+    expect(
+      derivePattern({
+        name: 'Разведение ног в тренажёре',
+        group: 'legs',
+        type: 'isolation',
+        targetMuscle: 'Ягодицы (средняя)',
+      }),
+    ).toBe('isolation_glutes');
+    expect(
+      derivePattern({
+        name: 'Приведение бедра в тренажёре',
+        group: 'legs',
+        type: 'isolation',
+        targetMuscle: 'Приводящие',
+      }),
+    ).toBe('adduction');
   });
 });
 

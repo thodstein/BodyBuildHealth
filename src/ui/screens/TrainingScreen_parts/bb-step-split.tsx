@@ -133,7 +133,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           background: 'rgba(0,230,138,0.08)',
           border: '1px solid rgba(0,230,138,0.22)',
           fontSize: 12,
-          color: '#00e68a',
+          color: 'var(--accent, #00e68a)',
           fontWeight: 800,
         }}
       >
@@ -182,7 +182,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#c084fc' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--bb-tint-c084fc, #c084fc)' }}>
             🛠 Свой сплит ({savedCustom.length} сохр.)
           </span>
           <button
@@ -212,7 +212,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                       fontWeight: 700,
                       cursor: 'pointer',
                       background: active ? 'rgba(168,85,247,0.25)' : 'rgba(255,255,255,0.05)',
-                      border: active ? '1px solid #c084fc' : '1px solid rgba(255,255,255,0.12)',
+                      border: active ? '1px solid var(--bb-tint-c084fc, #c084fc)' : '1px solid rgba(255,255,255,0.12)',
                       color: 'var(--text, #fff)',
                     }}
                   >
@@ -237,7 +237,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                       cursor: 'pointer',
                       background: 'transparent',
                       border: '1px solid rgba(239,68,68,0.25)',
-                      color: '#f87171',
+                      color: 'var(--danger, #f87171)',
                     }}
                   >
                     ✕
@@ -336,7 +336,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
             background: 'rgba(245,158,11,0.10)',
             border: '1px solid rgba(245,158,11,0.3)',
             fontSize: 11,
-            color: '#fbbf24',
+            color: 'var(--warning, #fbbf24)',
             lineHeight: 1.45,
           }}
         >
@@ -368,7 +368,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
               background: 'rgba(236,72,153,0.08)',
               border: '1px solid rgba(236,72,153,0.25)',
               fontSize: 11,
-              color: '#f9a8d4',
+              color: 'var(--bb-tint-f9a8d4, #f9a8d4)',
               lineHeight: 1.45,
             }}
           >
@@ -409,7 +409,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
         }}
       >
         💡 Частота каждой группы — ключевой фактор роста. 2×/нед = оптимум для синтеза белка (Schoenfeld 2016, JSF
-        2019). Чипсы <span style={{ color: '#00e68a' }}>зелёные</span> = 2+×/нед (рекомендуемая частота),{' '}
+        2019). Чипсы <span style={{ color: 'var(--accent, #00e68a)' }}>зелёные</span> = 2+×/нед (рекомендуемая частота),{' '}
         <span style={{ color: 'var(--text, #fff)' }}>серые</span> = 1×/нед. Ориентир сессии — сколько упражнений/сетов
         сплит даёт в самом плотном дне при вашем уровне (реалистичный лимит, не цель).
       </div>
@@ -424,13 +424,13 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontWeight: 800, fontSize: 13, color: '#facc15' }}>
+            <span style={{ fontWeight: 800, fontSize: 13, color: 'var(--bb-tint-facc15, #facc15)' }}>
               🏆 Рекомендованный сплит: {bestSplit.pattern.name}
             </span>
             <span
               style={{
                 fontSize: 12,
-                color: '#facc15',
+                color: 'var(--bb-tint-facc15, #facc15)',
                 fontWeight: 700,
                 background: 'rgba(250,204,21,0.15)',
                 padding: '2px 10px',
@@ -456,7 +456,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
             </div>
           ))}
           {bestSplit.warnings.slice(0, 2).map((x, i) => (
-            <div key={i} style={{ fontSize: 11, color: '#f59e0b' }}>
+            <div key={i} style={{ fontSize: 11, color: 'var(--warning, #f59e0b)' }}>
               ⚠ {x}
             </div>
           ))}
@@ -472,7 +472,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 cursor: 'pointer',
                 background: 'rgba(250,204,21,0.15)',
                 border: '1px solid rgba(250,204,21,0.3)',
-                color: '#facc15',
+                color: 'var(--bb-tint-facc15, #facc15)',
               }}
             >
               ✅ Применить
@@ -490,7 +490,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 opacity: isBuilding ? 0.6 : 1,
                 background: 'rgba(0,230,138,0.15)',
                 border: '1px solid rgba(0,230,138,0.3)',
-                color: '#00e68a',
+                color: 'var(--accent, #00e68a)',
               }}
             >
               {isBuilding ? '⏳ Сборка…' : '⚡ Собрать план'}
@@ -581,7 +581,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 padding: '10px 12px',
                 borderRadius: 10,
                 border: sel
-                  ? '1px solid #00e68a'
+                  ? '1px solid var(--accent, #00e68a)'
                   : isSugSplit
                     ? '1px solid rgba(245,158,11,0.25)'
                     : '1px solid rgba(255,255,255,0.06)',
@@ -597,7 +597,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                   style={{
                     fontWeight: 700,
                     fontSize: 12,
-                    color: sel ? '#00e68a' : isSugSplit ? '#f59e0b' : 'var(--text, #fff)',
+                    color: sel ? 'var(--accent, #00e68a)' : isSugSplit ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)',
                   }}
                 >
                   {isSugSplit ? '★ ' : ''}
@@ -631,12 +631,12 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                   {r.sessionBudget.maxWorkingSets} сетов
                 </div>
               )}
-              {fits.length > 0 && <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 3 }}>⚠ {fits[0]}</div>}
+              {fits.length > 0 && <div style={{ fontSize: 10, color: 'var(--warning, #f59e0b)', marginTop: 3 }}>⚠ {fits[0]}</div>}
               {r.warnings.length > 0 && (
-                <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 3 }}>⚠ {r.warnings[0]}</div>
+                <div style={{ fontSize: 10, color: 'var(--warning, #f59e0b)', marginTop: 3 }}>⚠ {r.warnings[0]}</div>
               )}
               {isSugSplit && (
-                <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 2 }}>
+                <div style={{ fontSize: 10, color: 'var(--warning, #f59e0b)', marginTop: 2 }}>
                   ★ Совместим с целью «{goal}» + уровнем «{level}» — рекомендован, но можно выбрать любой
                 </div>
               )}
@@ -656,7 +656,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                       padding: '1px 6px',
                       borderRadius: 4,
                       background: f.freq >= 2 ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)',
-                      color: f.freq >= 2 ? '#00e68a' : 'var(--text, #fff)',
+                      color: f.freq >= 2 ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
                     }}
                   >
                     {TAG_LABELS_RU[f.tag] || f.tag} ~ {f.freq}×/нед
@@ -672,9 +672,9 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                   fontSize: 11,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  background: sel ? '#00e68a' : 'rgba(255,255,255,0.06)',
-                  color: sel ? '#000' : 'var(--text, #fff)',
-                  border: '1px solid ' + (sel ? '#00e68a' : 'rgba(255,255,255,0.1)'),
+                  background: sel ? 'var(--accent, #00e68a)' : 'rgba(255,255,255,0.06)',
+                  color: sel ? 'var(--bb-tint-000, #000)' : 'var(--text, #fff)',
+                  border: '1px solid ' + (sel ? 'var(--accent, #00e68a)' : 'rgba(255,255,255,0.1)'),
                   width: '100%',
                 }}
               >
@@ -684,14 +684,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           );
         })}
       </div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-        <button style={{ ...BTN, flex: 1, opacity: isBuilding ? 0.6 : 1 }} disabled={isBuilding} onClick={onBuild}>
-          {isBuilding ? '⏳ Сборка…' : `✅ Собрать план (${weeks} нед, фазовая периодизация)`}
-        </button>
-        <button style={BTN_GHOST} onClick={onBack}>
-          ← Назад
-        </button>
-      </div>
+      {/* D-04: дубль CTA удалён — навигация шага в sticky-баре конструктора. */}
     </div>
   );
 };

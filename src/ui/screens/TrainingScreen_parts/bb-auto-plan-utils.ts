@@ -8,6 +8,112 @@ import { bbExerciseExplanation } from '../../../engines/bb/bb-summary.engine';
 import { exerciseFeatureBadges, techniqueChainParts } from './bb-technique-display';
 import { muscleLabel } from './bb-labels';
 import { ruCount, RU_ERRORS, RU_WARNINGS } from '../../../engines/ru-plural';
+import { buildBBPlanEvidenceAppendix, buildBBPlanProvenanceLines } from '../../../engines/bb/bb-provenance';
+import { buildBBPlanExplanation } from '../../../engines/bb/bb-explanations.engine';
+
+/** M-02/D-06: текстовый блок провенанса и «Почему и источники» для экспорта/печати. */
+export function buildBBPlanExportAppendixText(plan: BBPlan): string {
+  const lines: string[] = [];
+  lines.push('ПРОВЕНАНС', ...buildBBPlanProvenanceLines(plan as any), '', ...buildBBPlanEvidenceAppendix(plan as any));
+  return lines.join('\n');
+}
+
+export interface BBXlsxSheet {
+  name: string;
+  rows: (string | number | null)[][];
+}
+
+/** D-06: данные листов XLSX для ББ-плана (План / Объём / Почему и источники / Провенанс). */
+export function buildBBPlanXlsxSheets(plan: BBPlan): BBXlsxSheet[] {
+  const planRows: (string | number | null)[][] = [
+    [
+      'Неделя',
+      'Фаза',
+      'День',
+      'Тег',
+      'Упражнение',
+      'Мышца',
+      'Роль',
+      'Сет',
+      'Повторы',
+      'Вес(кг)',
+      'RIR',
+      'Темп',
+      'Отдых(с)',
+      'Комментарий',
+    ],
+  ];
+  for (const wk of plan.weeks || []) {
+    for (let si = 0; si < (wk.sessions || []).length; si++) {
+      const s: any = wk.sessions[si];
+      for (const ex of s.exercises || []) {
+        if ((ex as any).warmupActivator) continue;
+        const ws = ex.workSets || [];
+        const expl = bbExerciseExplanation(ex);
+        const n = Math.max(ws.length, ex.sets || 0) || 1;
+        for (let i = 0; i < n; i++) {
+          const set: any = ws[i] || { reps: ex.repsRange?.[0] ?? 10, weight: 0, rir: ex.rir };
+          planRows.push([
+            wk.week ?? null,
+            String((wk as any).phase || ((wk as any).deload ? 'deload' : '')),
+            si + 1,
+            s.sessionTag || '',
+            ex.exerciseName || ex.name || '',
+            ex.muscle ? muscleLabel(ex.muscle) : '',
+            ex.role || '',
+            i + 1,
+            Number.isFinite(Number(set.reps)) ? Number(set.reps) : null,
+            Number.isFinite(Number(set.weight)) ? Number(set.weight) : null,
+            Number.isFinite(Number(set.rir)) ? Number(set.rir) : null,
+            set.tempo || ex.tempoSpec || '',
+            Number.isFinite(Number(set.restSeconds))
+              ? Number(set.restSeconds)
+              : Number.isFinite(Number(ex.restSeconds))
+                ? Number(ex.restSeconds)
+                : null,
+            [ex.comment || '', expl.why || '', expl.how || ''].filter(Boolean).join(' · '),
+          ]);
+        }
+      }
+    }
+  }
+  const volRows: (string | number | null)[][] = [
+    ['Неделя', 'Мышца', 'Прямые сеты', 'Эффективные сеты', 'Усталостно-взвешенные'],
+  ];
+  const weekly = (plan as any).weeklyVolume || {};
+  const weekKeys = Object.keys(weekly).sort((a, b) => Number(a) - Number(b));
+  if (weekKeys.length === 0) {
+    volRows.push(['нет данных', '', null, null, null]);
+  } else {
+    for (const w of weekKeys) {
+      const byMuscle = weekly[w] || {};
+      for (const m of Object.keys(byMuscle).sort()) {
+        const v: any = byMuscle[m] || {};
+        volRows.push([
+          Number(w),
+          muscleLabel(m),
+          Number(v.directSets) || 0,
+          Number(v.effectiveSets) || 0,
+          Number(v.fatigueWeightedSets) || 0,
+        ]);
+      }
+    }
+  }
+  const whyRows: (string | number | null)[][] = [['Уровень', 'Блок', 'Строка']];
+  for (const b of buildBBPlanExplanation(plan)) {
+    for (const line of b.linesRu) whyRows.push([b.level, b.titleRu, line]);
+    if (b.evidenceIds.length) whyRows.push([b.level, b.titleRu, `Доказательная база: ${b.evidenceIds.join(', ')}`]);
+  }
+  const provRows: (string | number | null)[][] = [['Параметр', 'Значение']];
+  for (const line of buildBBPlanProvenanceLines(plan as any)) provRows.push(['Провенанс', line]);
+  for (const line of plan.rationale || []) provRows.push(['Rationale', line]);
+  return [
+    { name: 'План', rows: planRows },
+    { name: 'Объём', rows: volRows },
+    { name: 'Почему и источники', rows: whyRows },
+    { name: 'Провенанс', rows: provRows },
+  ];
+}
 
 /** Сформировать UTF-8 BOM CSV строку с подробным расписанием сетов/темпа/ключей техники. */
 export function buildBBPlanCsvContent(plan: BBPlan): string {
@@ -86,6 +192,11 @@ export function buildBBPlanCsvContent(plan: BBPlan): string {
       }
     }
   }
+  // D-06: провенанс и «Почему и источники» — в конце CSV (одна ячейка на строку).
+  rows.push(csvCell('ПРОВЕНАНС'));
+  for (const line of buildBBPlanProvenanceLines(plan as any)) rows.push(csvCell(line));
+  rows.push(csvCell('ПОЧЕМУ И ИСТОЧНИКИ'));
+  for (const line of buildBBPlanEvidenceAppendix(plan as any)) rows.push(csvCell(line));
   return '\uFEFF' + rows.join('\r\n');
 }
 
@@ -94,7 +205,11 @@ export function buildBBQualityReportTxt(
   plan: BBPlan,
   opts: {
     reportText?: string;
-    qualityReport?: { score: number; riskLevel: string; issues?: Array<{ source: string; week?: number; message: string }> } | null;
+    qualityReport?: {
+      score: number;
+      riskLevel: string;
+      issues?: Array<{ source: string; week?: number; message: string }>;
+    } | null;
     safety: { score: number; riskLevel: string; recommendations?: string[] };
     recommendations: Array<{ priority: string; action: string }>;
   },

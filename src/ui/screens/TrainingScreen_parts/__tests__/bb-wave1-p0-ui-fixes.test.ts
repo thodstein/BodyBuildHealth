@@ -36,11 +36,12 @@ describe('Wave 1 P0 UI audit locks', () => {
   it('P0-8 & P0-10: bb-step-plan и bb-step-adjust не используют `|| 80`, RIR ограничен 0..5', () => {
     const stepPlan = readPart('bb-step-plan.tsx');
     const stepAdjust = readPart('bb-step-adjust.tsx');
-    expect(stepPlan).not.toContain('e.workSets[0]?.weight || 80');
-    expect(stepPlan).toContain('e.workSets[0]?.weight ?? 0');
-    expect(stepAdjust).not.toContain('e.workSets[0]?.weight || 80');
-    expect(stepAdjust).toContain('e.workSets[0]?.weight ?? 0');
-    expect(stepAdjust).toContain('min={0} max={5}');
+    expect(stepPlan).not.toMatch(/e\.workSets\??\.\[0\]\?\.weight \|\| 80/);
+    expect(stepPlan).toContain('e.workSets?.[0]?.weight ?? 0');
+    expect(stepAdjust).not.toMatch(/e\.workSets\??\.\[0\]\?\.weight \|\| 80/);
+    expect(stepAdjust).toContain('e.workSets?.[0]?.weight ?? 0');
+    expect(stepAdjust).not.toMatch(/e\.workSets\[0\]/);
+    expect(stepAdjust).toMatch(/min=\{0\}\s+max=\{5\}/);
     expect(stepAdjust).not.toContain('clampInlineNumber(e2.target.value, 0, 10,');
   });
 

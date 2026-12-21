@@ -78,6 +78,9 @@ export interface BBPlanValidationOptions {
    */
   maxWorkingSets?: number;
   maxExercises?: number;
+  /** P1-4 (2026-12-21): пользовательский бюджет времени сессии (мин). Если задан —
+   *  предупреждение `session_duration` считается от него, а не от жёстких 100 мин. */
+  maxSessionMinutes?: number;
 }
 
 /** Целевые эвристические лимиты сессии: natural 24/10, enhanced 40/15 (3+ лет).
@@ -265,11 +268,15 @@ function validateSession(
       }
     }
   }
-  if (effectiveTimeSec > 100 * 60) {
+  const durationLimitMin =
+    Number.isFinite(Number(options.maxSessionMinutes)) && Number(options.maxSessionMinutes) > 0
+      ? Number(options.maxSessionMinutes)
+      : 100;
+  if (effectiveTimeSec > durationLimitMin * 60) {
     issues.push({
       level: 'warning',
       code: 'session_duration',
-      message: `Расчётная длительность сессии около ${Math.round(effectiveTimeSec / 60)} мин.`,
+      message: `Расчётная длительность сессии около ${Math.round(effectiveTimeSec / 60)} мин (лимит ${durationLimitMin} мин).`,
       week,
       session: sessionIndex,
     });
@@ -481,6 +488,10 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
     ...options,
     patternId: (options as any).patternId || (options as any).splitId || (plan as any).pattern?.id,
     volumeGoal: (options as any).volumeGoal ?? (plan as any)?.volumeGoal ?? (plan as any)?.inputSnapshot?.volumeGoal,
+    maxSessionMinutes:
+      (options as any).maxSessionMinutes ??
+      (plan as any)?.maxSessionMinutes ??
+      (plan as any)?.inputSnapshot?.maxSessionMinutes,
   } as BBPlanValidationOptions;
   const issues: BBPlanValidationIssue[] = [];
   if (!plan.weeks.length) issues.push({ level: 'error', code: 'empty_plan', message: 'План не содержит недель.' });

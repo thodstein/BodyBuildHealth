@@ -52,8 +52,10 @@
 
 ## 2. План выполнения (4 волны)
 
-- [ ] **Волна 1** — Ядро расчётов, безопасность, травмы/синдромы, суперсеты и командировки (`bb-autocoach`, `bb-mobility`, `bb-builder`, `bb-fatigue`, `bb-validator`, `bb-quality-weekly`, `bb-plan-snapshot`, `bb-gym-profiles`).
-- [ ] **Волна 2** — Паритет `Programs/Cycles`, пересборка, калибровка MEV, кастомные сплиты, воркер и отчёты (`cycle-to-plan`, `bb-replan`, `bb-mev-calibration`, `bb-split-patterns`, `bb-selector`, `bb-build-async`, `bb-report`, `bb-quality-report`).
-- [ ] **Волна 3** — UI Шагов 1–7, проводка состояния, сохранения, экспорт, порталы, светлая тема и APK (`bb-step-weights`, `bb-plans-store`, `BbAutoConstructor`, `bb-step-plan`, `bb-step-ex-swap`, `bb-auto-injections`, `bb-step-split`, `training-ui`, `PlanExportCard`, `bb-step-params`, `bb-step-adjust`, `bb-auto-constructor-shared`).
-- [ ] **Волна 4** — Регрессионные сьюты по всем 29 дефектам (`bb-zero-defects-audit-2026-11.test.ts` + `bb-zero-defects-ui-2026-11.test.tsx`).
+- [x] **Волна 1** — Ядро расчётов, безопасность, травмы/синдромы, суперсеты и командировки (`bb-autocoach`, `bb-mobility`, `bb-builder`, `bb-fatigue`, `bb-validator`, `bb-quality-weekly`, `bb-plan-snapshot`, `bb-gym-profiles`).
+- [x] **Волна 2** — Паритет `Programs/Cycles`, пересборка, калибровка MEV, кастомные сплиты, воркер и отчёты (`cycle-to-plan`, `bb-replan`, `bb-mev-calibration`, `bb-split-patterns`, `bb-selector`, `bb-build-async`, `bb-report`, `bb-quality-report`).
+- [x] **Волна 3** — UI Шагов 1–7, проводка состояния, сохранения, экспорт, порталы, светлая тема и APK (`bb-step-weights`, `bb-plans-store`, `BbAutoConstructor`, `bb-step-plan`, `bb-step-ex-swap`, `bb-auto-injections`, `bb-step-split`, `training-ui`, `PlanExportCard`, `bb-step-params`, `bb-step-adjust`, `bb-auto-constructor-shared`).
+- [x] **Волна 4** — Регрессионные сьюты по всем 29 дефектам (`bb-zero-defects-audit-2026-11.test.ts` + `bb-zero-defects-ui-2026-11.test.tsx`).
 - [ ] **Финальная верификация** — полный зелёный прогон `src/engines/bb/__tests__`, всех UI-сьютов `bb-*`, `tsc --noEmit`, `verify:apk-design`, `vite build` и чистый `git status --short`.
+
+> **Синхронизация 2026-12-21:** волны 1–4 закрыты коммитом `a132cac85` (29 дефектов + регрессионные тесты `bb-zero-defects-audit-2026-11.test.ts` / `ui`); чекбоксы отмечены по факту наличия коммита и тестов.

@@ -186,17 +186,21 @@ describe('BB-подписи: печать/CSV/heatmap показывают мы�
   const ADJUST = readFileSync(resolve(__dirname, '..', 'bb-step-adjust.tsx'), 'utf8');
 
   it('экран heatmap подписывает строку через muscleLabel', () => {
-    const row = ADJUST.split('\n').find((l) => l.includes('hmMuscles.map('));
-    expect(row, 'строка heatmap не найдена').toBeTruthy();
-    expect(row).toContain('muscleLabel(m)');
+    const idx = ADJUST.indexOf('hmMuscles.map(');
+    expect(idx, 'строка heatmap не найдена').toBeGreaterThanOrEqual(0);
+    // Prettier может разнести JSX на несколько строк — проверяем блок вокруг map, а не одну строку.
+    expect(ADJUST.slice(idx, idx + 600)).toContain('muscleLabel(m)');
   });
 
   it('печать и CSV конструктора не печатают сырой ключ мышцы', () => {
-    // Печать «вся таблица» (ячейка мышцы) и CSV-колонка «Мышца».
+    // Печать «вся таблица» (ячейка мышцы) — в конструкторе; CSV/Excel-колонка «Мышца» —
+    // в едином каноническом билдере bb-auto-plan-utils (D-06: инлайн-CSV удалён).
+    const UTILS = readFileSync(resolve(__dirname, '..', 'bb-auto-plan-utils.ts'), 'utf8');
     expect(SRC).toMatch(/esc\(muscleLabel\(e\.muscle\)\)/);
-    expect(SRC).toMatch(/esc\(muscleLabel\(ex\.muscle\)\)/);
     expect(SRC).toMatch(/esc\(muscleLabel\(m\)\)/);
+    expect(UTILS).toMatch(/muscleLabel\(ex\.muscle\)/);
+    expect(UTILS).toMatch(/muscleLabel\(m\)/);
     expect(SRC).not.toMatch(/esc\(e\.muscle\)<\/td>/);
-    expect(SRC).not.toMatch(/esc\(ex\.muscle\)\s*,/);
+    expect(UTILS).not.toMatch(/ex\.muscle\s*,/);
   });
 });

@@ -31,7 +31,37 @@ jobs:
           npm run verify:apk-design
           npm run verify:apk-ci
       - name: Run BB-Auto PRO regression tests
-        run: npx vitest run src/engines/bb/__tests__/bb-pro-evolution.test.ts src/ui/screens/TrainingScreen_parts/__tests__/bb-pro-evolution-ui.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-wiring.test.ts
+        run: |
+          npx vitest run \
+            src/engines/bb/__tests__/bb-auto-audit-2026-10-p0.test.ts \
+            src/engines/bb/__tests__/bb-taper-pro3-e6.test.ts \
+            src/engines/bb/__tests__/bb-taper-pro3-e8.test.ts \
+            src/engines/bb/__tests__/bb-taper-pro3-e9.test.ts \
+            src/engines/bb/__tests__/bb-taper-pro3-e12b.test.ts \
+            src/engines/bb/__tests__/bb-zero-defects-audit-2026-11.test.ts \
+            src/engines/bb/__tests__/bb-critical-audit-2026-12.test.ts \
+            src/engines/bb/__tests__/bb-critical-audit-pass2-2026-12.test.ts \
+            src/engines/bb/__tests__/bb-audit-pass3-regressions.test.ts \
+            src/engines/bb/__tests__/bb-pro-evolution.test.ts \
+            src/engines/bb/__tests__/bb-methodology-wiring.test.ts \
+            src/engines/bb/__tests__/bb-ped-gates.test.ts \
+            src/engines/bb/__tests__/bb-parameter-propagation.test.ts \
+            src/engines/bb/__tests__/bb-program-passthrough.test.ts \
+            src/engines/bb/__tests__/bb-plan-matrix-coverage.test.ts \
+            src/engines/bb/__tests__/bb-catalog-consistency.test.ts \
+            src/engines/bb/__tests__/bb-deterministic-properties.test.ts \
+            src/engines/bb/__tests__/bb-deterministic-cycle-program.test.ts \
+            src/engines/bb/__tests__/bb-exercise-count-benchmark.test.ts \
+            src/engines/bb/__tests__/bb-bb-auto-evidence-provenance.test.ts \
+            src/engines/bb/__tests__/bb-standalone-workout.test.ts \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-pro-evolution-ui.test.tsx \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-wiring.test.ts \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-nav.test.ts \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-a11y-dialogs.test.ts \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-apk-controls.test.ts \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-zero-defects-ui-2026-11.test.tsx \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-wave-2026-12-21.test.tsx \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-interactive-2026-12-21.test.tsx
         env:
           NODE_OPTIONS: '--max-old-space-size=4096'
       - name: Run TA/Strong planner regression tests
@@ -47,7 +77,7 @@ jobs:
       - name: Run Playwright E2E smokes (BB-Auto, Nutrition, TA-Strong, Manual)
         run: |
           npx playwright install --with-deps chromium
-          npm run e2e:bb-auto
+          E2E_USE_DIST=1 npm run e2e:bb-auto
           npm run e2e:nutrition
           E2E_USE_DIST=1 npm run e2e:ta-planner
           E2E_USE_DIST=1 npm run e2e:manual

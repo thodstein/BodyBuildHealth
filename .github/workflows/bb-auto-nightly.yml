@@ -1,0 +1,40 @@
+name: BB-Auto Nightly Full Suite
+
+# Волна 5 (2026-12-21): полный ночной прогон ядра ББ-авто (330+ файлов),
+# который слишком тяжёл для PR-CI (OOM/время на Windows-раннере).
+on:
+  schedule:
+    - cron: '15 19 * * *' # 05:15 Asia/Vladivostok
+  workflow_dispatch:
+
+jobs:
+  bb-full-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run type-check
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+      - name: Full BB engine suite (single fork)
+        run: npm run test:bb
+        env:
+          NODE_OPTIONS: '--max-old-space-size=8192'
+      - name: Build
+        run: npm run build
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-key' }}
+      - name: BB-Auto e2e smoke (mobile 390x844)
+        run: |
+          npx playwright install --with-deps chromium
+          E2E_USE_DIST=1 npm run e2e:bb-auto
+      - name: BB-Auto visual QA (390x844 & 1440x900, dark/light/amoled)
+        run: npm run e2e:bb-auto:visual

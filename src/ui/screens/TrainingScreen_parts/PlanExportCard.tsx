@@ -6,7 +6,10 @@
  * показывает оценку качества и позволяет скопировать/распечатать.
  */
 import React, { useMemo, useState } from 'react';
-import { copyOrShareText, printHtmlApk } from '../../../core/apk-share';
+import { copyOrShareText, printHtmlApk, saveBlobApk } from '../../../core/apk-share';
+import { useLocale, pick } from '../../../data/interactions-labels';
+import { buildBBPlanEvidenceAppendix, buildBBPlanProvenanceLines } from '../../../engines/bb/bb-provenance';
+import { buildBBPlanXlsxSheets } from './bb-auto-plan-utils';
 import {
   validatePlanQuality,
   manualToQualityInput,
@@ -30,7 +33,7 @@ const CARD: React.CSSProperties = {
 };
 const BTN: React.CSSProperties = {
   padding: '10px 14px',
-  background: 'var(--accent-gradient, linear-gradient(135deg,#00e68a,#00c853))',
+  background: 'var(--accent-gradient, linear-gradient(135deg,var(--accent, #00e68a),var(--bb-tint-00c853, #00c853)))',
   color: 'var(--accent-contrast, #000)',
   border: 'none',
   borderRadius: 8,
@@ -82,47 +85,52 @@ function generateExportText(
   result: PlanQualityResult,
   profile: ProfileSummary | undefined,
   manualResult: ManualResult | null | undefined,
-  bbPlan: { weeks: { sessions: { exercises: { muscle: string; sets: number; name: string }[] }[] }[] } | null | undefined,
+  bbPlan:
+    { weeks: { sessions: { exercises: { muscle: string; sets: number; name: string }[] }[] }[] } | null | undefined,
   meta?: { splitName?: string; corrections?: string[]; weeks?: number },
+  locale: 'ru' | 'en' = 'ru',
 ): string {
+  const L = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const lines: string[] = [];
   const now = new Date();
   lines.push('═══════════════════════════════════════════');
-  lines.push('  ТРЕНИРОВОЧНЫЙ ПЛАН — ПРОФ-ЭКСПОРТ');
-  lines.push(`  Дата: ${now.toLocaleDateString('ru-RU')}`);
+  lines.push(`  ${L('ТРЕНИРОВОЧНЫЙ ПЛАН — ПРОФ-ЭКСПОРТ', 'TRAINING PLAN — PRO EXPORT')}`);
+  lines.push(`  ${L('Дата', 'Date')}: ${now.toLocaleDateString(locale === 'en' ? 'en-US' : 'ru-RU')}`);
   lines.push('═══════════════════════════════════════════');
   lines.push('');
 
   // Профиль
   if (profile) {
-    lines.push('── ПРОФИЛЬ ──');
-    if (profile.name) lines.push(`Имя: ${profile.name}`);
-    const levelLabel = LEVELS.find(l => l.value === profile.level)?.label || profile.level || '—';
-    const goalLabel = GOALS.find(g => g.value === profile.goal)?.label || profile.goal || '—';
-    lines.push(`Уровень: ${levelLabel}`);
-    lines.push(`Цель: ${goalLabel}`);
-    if (profile.daysPerWeek) lines.push(`Дней/нед: ${profile.daysPerWeek}`);
-    if (profile.bodyWeight) lines.push(`Вес тела: ${profile.bodyWeight} кг`);
+    lines.push(`── ${L('ПРОФИЛЬ', 'PROFILE')} ──`);
+    if (profile.name) lines.push(`${L('Имя', 'Name')}: ${profile.name}`);
+    const levelLabel = LEVELS.find((l) => l.value === profile.level)?.label || profile.level || '—';
+    const goalLabel = GOALS.find((g) => g.value === profile.goal)?.label || profile.goal || '—';
+    lines.push(`${L('Уровень', 'Level')}: ${levelLabel}`);
+    lines.push(`${L('Цель', 'Goal')}: ${goalLabel}`);
+    if (profile.daysPerWeek) lines.push(`${L('Дней/нед', 'Days/week')}: ${profile.daysPerWeek}`);
+    if (profile.bodyWeight) lines.push(`${L('Вес тела', 'Body weight')}: ${profile.bodyWeight} ${L('кг', 'kg')}`);
     if (profile.pmSquat || profile.pmBench || profile.pmDead) {
-      lines.push(`ПМ: присед ${profile.pmSquat || '—'} / жим ${profile.pmBench || '—'} / тяга ${profile.pmDead || '—'} кг`);
+      lines.push(
+        `ПМ: присед ${profile.pmSquat || '—'} / жим ${profile.pmBench || '—'} / тяга ${profile.pmDead || '—'} кг`,
+      );
     }
     if (profile.weakPoints && profile.weakPoints.length > 0) {
-      lines.push(`Слабые группы: ${profile.weakPoints.map(g => GROUP_RU[g] || g).join(', ')}`);
+      lines.push(`Слабые группы: ${profile.weakPoints.map((g) => GROUP_RU[g] || g).join(', ')}`);
     }
-    if (profile.onCourse) lines.push('PED-курс: да');
+    if (profile.onCourse) lines.push(L('PED-курс: да', 'PED course: yes'));
     lines.push('');
   }
 
   // План
-  const planName = meta?.splitName || (manualResult?.splitName) || 'Тренировочный план';
-  lines.push(`── ПЛАН: ${planName} ──`);
-  if (meta?.weeks) lines.push(`Длительность: ${meta.weeks} нед`);
+  const planName = meta?.splitName || manualResult?.splitName || L('Тренировочный план', 'Training plan');
+  lines.push(`── ${L('ПЛАН', 'PLAN')}: ${planName} ──`);
+  if (meta?.weeks) lines.push(`${L('Длительность', 'Duration')}: ${meta.weeks} ${L('нед', 'wk')}`);
   lines.push('');
 
   if (manualResult) {
     for (let di = 0; di < manualResult.days.length; di++) {
       const day = manualResult.days[di];
-      const dayLabel = day.groups.map(g => GROUP_RU[g] || g).join(' + ');
+      const dayLabel = day.groups.map((g) => GROUP_RU[g] || g).join(' + ');
       lines.push(`  День ${di + 1}: ${dayLabel}`);
       for (const ex of day.exercises) {
         const name = ex.name;
@@ -145,21 +153,24 @@ function generateExportText(
     for (let wi = 0; wi < bbPlan.weeks.length; wi++) {
       const wk: any = bbPlan.weeks[wi];
       const wkNum = wk.week ?? wi + 1;
-      const phaseLabel = wk.phase ? (BB_PHASE_LABEL_RU[wk.phase] || wk.phase) : '';
-      const wkFlags = [phaseLabel, wk.deload ? 'разгрузка' : ''].filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i).join(', ');
+      const phaseLabel = wk.phase ? BB_PHASE_LABEL_RU[wk.phase] || wk.phase : '';
+      const wkFlags = [phaseLabel, wk.deload ? 'разгрузка' : '']
+        .filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i)
+        .join(', ');
       lines.push(`── НЕДЕЛЯ ${wkNum}${wkFlags ? ` (${wkFlags})` : ''} ──`);
       for (let si = 0; si < (wk.sessions || []).length; si++) {
         const sess = wk.sessions[si];
         const tag = (sess as any).sessionTag || '';
         lines.push(`  Сессия ${si + 1}${tag ? ` (${tag})` : ''}:`);
-        for (const ex of (sess.exercises || [])) {
+        for (const ex of sess.exercises || []) {
           if ((ex as any).warmupActivator) continue;
           const ws = (ex as any).workSets;
           const weight = ws && ws.length > 0 ? ws[0].weight : 0;
           const reps = ws && ws.length > 0 ? ws[0].reps : 10;
           const rir = (ex as any).rir ?? 2;
-          const rest = (ws && ws.length > 0 && Number.isFinite(ws[0].restSeconds)) ? ws[0].restSeconds : (ex as any).restSeconds;
-          const tempo = (ws && ws.length > 0 && ws[0].tempo) ? ws[0].tempo : ((ex as any).tempoSpec || (ex as any).tempo);
+          const rest =
+            ws && ws.length > 0 && Number.isFinite(ws[0].restSeconds) ? ws[0].restSeconds : (ex as any).restSeconds;
+          const tempo = ws && ws.length > 0 && ws[0].tempo ? ws[0].tempo : (ex as any).tempoSpec || (ex as any).tempo;
           const supWith = (ex as any).supersetWith;
           const tech = ws?.find((s: any) => s?.technique)?.technique;
           const wStr = weight > 0 ? ` @ ${weight} кг` : '';
@@ -168,7 +179,9 @@ function generateExportText(
             rest ? `отдых ${rest}с` : '',
             supWith ? `суперсет с ${supWith}` : '',
             tech ? `техника ${tech}` : '',
-          ].filter(Boolean).join(', ');
+          ]
+            .filter(Boolean)
+            .join(', ');
           lines.push(`    ${ex.name}: ${ex.sets}×${reps} RIR${rir}${wStr}${metaStr ? ` (${metaStr})` : ''}`);
         }
         lines.push('');
@@ -177,22 +190,31 @@ function generateExportText(
   }
 
   // Качество
-  lines.push('── ОЦЕНКА КАЧЕСТВА ──');
-  lines.push(`Балл: ${result.score}/100 ${result.grade}`);
+  lines.push(`── ${L('ОЦЕНКА КАЧЕСТВА', 'QUALITY SCORE')} ──`);
+  lines.push(`${L('Балл', 'Score')}: ${result.score}/100 ${result.grade}`);
   const proAvg = (result as any).proAvg;
   const perWeek = (result as any).perWeek as Array<{ week: number; volume: number; pro: number }> | undefined;
   if (typeof proAvg === 'number') {
     lines.push(`PRO-техника (среднее): ${proAvg}/100 — отдельная шкала, в балл объёма не входит`);
   }
   if (perWeek && perWeek.length > 1) {
-    lines.push(`Понедельно (объём/PRO): ${perWeek.map(p => `н${p.week} ${p.volume}/${p.pro}`).join(' · ')}`);
+    lines.push(`Понедельно (объём/PRO): ${perWeek.map((p) => `н${p.week} ${p.volume}/${p.pro}`).join(' · ')}`);
   }
   lines.push('');
   lines.push('Сеты по группам:');
   for (const m of [...result.muscles].sort((a, b) => b.weeklySets - a.weeklySets)) {
-    const statusIcon = m.status === 'exceeding_mrv' ? '🔴' : m.status === 'approaching_mrv' ? '🟡' : m.status === 'below_mev' ? '⚠' : '🟢';
+    const statusIcon =
+      m.status === 'exceeding_mrv'
+        ? '🔴'
+        : m.status === 'approaching_mrv'
+          ? '🟡'
+          : m.status === 'below_mev'
+            ? '⚠'
+            : '🟢';
     const weakMark = m.weakPoint ? ' ★' : '';
-    lines.push(`  ${statusIcon} ${GROUP_RU[m.muscle] || m.muscle}: ${ruCount(m.weeklySets, RU_SETS)}/нед (${m.pctOfMav}% MAV)${weakMark}`);
+    lines.push(
+      `  ${statusIcon} ${GROUP_RU[m.muscle] || m.muscle}: ${ruCount(m.weeklySets, RU_SETS)}/нед (${m.pctOfMav}% MAV)${weakMark}`,
+    );
   }
   lines.push('');
   lines.push(`Толкай/Тяни: ${result.metadata.pushPullRatio}`);
@@ -200,11 +222,11 @@ function generateExportText(
   lines.push(`Покрытие слабых групп: ${result.metadata.weakPointCoverage}%`);
 
   // Проблемы
-  const criticals = result.issues.filter(i => i.severity === 'critical');
-  const warnings = result.issues.filter(i => i.severity === 'warning');
+  const criticals = result.issues.filter((i) => i.severity === 'critical');
+  const warnings = result.issues.filter((i) => i.severity === 'warning');
   if (criticals.length > 0 || warnings.length > 0) {
     lines.push('');
-    lines.push('── ПРОБЛЕМЫ ──');
+    lines.push(`── ${L('ПРОБЛЕМЫ', 'ISSUES')} ──`);
     for (const iss of criticals) lines.push(`  🔴 ${iss.message}`);
     for (const iss of warnings) lines.push(`  🟡 ${iss.message}`);
   }
@@ -212,7 +234,7 @@ function generateExportText(
   // Рекомендации
   if (result.recommendations.length > 0) {
     lines.push('');
-    lines.push('── РЕКОМЕНДАЦИИ ──');
+    lines.push(`── ${L('РЕКОМЕНДАЦИИ', 'RECOMMENDATIONS')} ──`);
     for (const r of result.recommendations) lines.push(`  • ${r}`);
   }
 
@@ -223,17 +245,34 @@ function generateExportText(
     for (const c of meta.corrections) lines.push(`  ${c}`);
   }
 
+  // M-02/D-06: провенанс и «Почему и источники» для ББ-плана (legacy без провенанса — честная пометка).
+  if (bbPlan && Array.isArray((bbPlan as any).weeks)) {
+    lines.push('');
+    lines.push(`── ${L('ПРОВЕНАНС', 'PROVENANCE')} ──`);
+    for (const l of buildBBPlanProvenanceLines(bbPlan as any)) lines.push(`  ${l}`);
+    lines.push('');
+    for (const l of buildBBPlanEvidenceAppendix(bbPlan as any)) lines.push(l);
+  }
+
   lines.push('');
   lines.push('═══════════════════════════════════════════');
-  lines.push('  Сгенерировано: Health Engine');
+  lines.push(`  ${L('Сгенерировано: Health Engine', 'Generated: Health Engine')}`);
   lines.push('═══════════════════════════════════════════');
 
   return lines.join('\n');
 }
 
 export const PlanExportCard: React.FC<PlanExportCardProps> = ({
-  manualResult, bbPlan, profile, level = 'intermediate', weakPoints = [], hasDeload = false, meta,
+  manualResult,
+  bbPlan,
+  profile,
+  level = 'intermediate',
+  weakPoints = [],
+  hasDeload = false,
+  meta,
 }) => {
+  const locale = useLocale();
+  const L = (ru: string, en: string) => pick(locale, ru, en);
   const [copied, setCopied] = useState(false);
 
   const qualityResult = useMemo((): PlanQualityResult => {
@@ -251,50 +290,84 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
       // BB-план: понедельная оценка (факт выдачи × параметры плана), две шкалы.
       // Ручной конструктор ниже — по-прежнему через validatePlanQuality.
       const avg = averageWeeklyScores(bbPlan as any);
-      const statusOf = (s: string) => s === 'over' ? 'exceeding_mrv' : s === 'high' ? 'approaching_mrv' : s === 'low' ? 'below_mev' : 'in_mav';
-      const muscles = avg.avgMuscles.map(m => ({
-        muscle: m.muscle, weeklySets: m.directSets, frequency: m.frequency,
-        mev: m.mev, mav: m.mav, mrv: m.mrv,
+      const statusOf = (s: string) =>
+        s === 'over' ? 'exceeding_mrv' : s === 'high' ? 'approaching_mrv' : s === 'low' ? 'below_mev' : 'in_mav';
+      const muscles = avg.avgMuscles.map((m) => ({
+        muscle: m.muscle,
+        weeklySets: m.directSets,
+        frequency: m.frequency,
+        mev: m.mev,
+        mav: m.mav,
+        mrv: m.mrv,
         pctOfMav: m.mav > 0 ? Math.round((m.effectiveSets / m.mav) * 100) : 0,
         status: statusOf(m.status) as PlanQualityResult['muscles'][number]['status'],
         weakPoint: weakPoints.includes(m.muscle),
       }));
-      const issues = avg.recurringVolumeIssues.map(i => ({
-        id: `${i.code}_${i.muscle || ''}_${i.week}`, severity: (i.severity === 'error' ? 'critical' : i.severity) as 'critical' | 'warning' | 'info',
-        category: 'volume' as const, message: i.message, muscle: i.muscle, detail: i.source,
+      const issues = avg.recurringVolumeIssues.map((i) => ({
+        id: `${i.code}_${i.muscle || ''}_${i.week}`,
+        severity: (i.severity === 'error' ? 'critical' : i.severity) as 'critical' | 'warning' | 'info',
+        category: 'volume' as const,
+        message: i.message,
+        muscle: i.muscle,
+        detail: i.source,
       }));
       const weeks = (bbPlan as any).weeks || [];
       const hasDeload = weeks.some((w: any) => w.deload || String(w.phase || '').toLowerCase() === 'deload');
-      const weakCovered = weakPoints.filter(wp => {
-        const row = avg.avgMuscles.find(m => m.muscle === wp);
+      const weakCovered = weakPoints.filter((wp) => {
+        const row = avg.avgMuscles.find((m) => m.muscle === wp);
         return row ? row.effectiveSets >= row.mev * 0.7 : true;
       });
       const totalSets = Math.round(avg.avgMuscles.reduce((a, m) => a + m.directSets, 0));
       const compat: PlanQualityResult = {
-        score: avg.avgVolume, grade: gradeFor(avg.avgVolume), issues, muscles,
-        summary: [`Среднее по ${avg.weeks} нед (рабочих ${avg.workingWeeks}): объём ${avg.avgVolume}, PRO ${avg.avgPro}`],
-        recommendations: avg.recurringVolumeIssues.filter(i => i.severity !== 'info').slice(0, 5).map(i => `${i.message} [${i.source}]`),
+        score: avg.avgVolume,
+        grade: gradeFor(avg.avgVolume),
+        issues,
+        muscles,
+        summary: [
+          `Среднее по ${avg.weeks} нед (рабочих ${avg.workingWeeks}): объём ${avg.avgVolume}, PRO ${avg.avgPro}`,
+        ],
+        recommendations: avg.recurringVolumeIssues
+          .filter((i) => i.severity !== 'info')
+          .slice(0, 5)
+          .map((i) => `${i.message} [${i.source}]`),
         metadata: {
-          totalExercises: muscles.length, totalSets, totalVolume: totalSets * 8, avgSetsPerDay: totalSets,
-          pushPullRatio: '—', hasDeload, weakPointCoverage: weakPoints.length ? Math.round((weakCovered.length / weakPoints.length) * 100) : 100,
+          totalExercises: muscles.length,
+          totalSets,
+          totalVolume: totalSets * 8,
+          avgSetsPerDay: totalSets,
+          pushPullRatio: '—',
+          hasDeload,
+          weakPointCoverage: weakPoints.length ? Math.round((weakCovered.length / weakPoints.length) * 100) : 100,
         },
       };
       return { ...compat, proAvg: avg.avgPro, perWeek: avg.perWeek } as PlanQualityResult;
     }
     return {
-      score: 0, grade: '—', issues: [], muscles: [],
-      summary: ['Нет плана для оценки'], recommendations: [],
-      metadata: { totalExercises: 0, totalSets: 0, totalVolume: 0, avgSetsPerDay: 0, pushPullRatio: '0:0', hasDeload: false, weakPointCoverage: 0 },
+      score: 0,
+      grade: '—',
+      issues: [],
+      muscles: [],
+      summary: ['Нет плана для оценки'],
+      recommendations: [],
+      metadata: {
+        totalExercises: 0,
+        totalSets: 0,
+        totalVolume: 0,
+        avgSetsPerDay: 0,
+        pushPullRatio: '0:0',
+        hasDeload: false,
+        weakPointCoverage: 0,
+      },
     };
   }, [manualResult, bbPlan, level, weakPoints, hasDeload, profile?.onCourse, profile?.injuries, meta?.weeks]);
 
   const exportText = useMemo(
-    () => generateExportText(qualityResult, profile, manualResult, bbPlan, meta),
-    [qualityResult, profile, manualResult, bbPlan, meta],
+    () => generateExportText(qualityResult, profile, manualResult, bbPlan, meta, locale),
+    [qualityResult, profile, manualResult, bbPlan, meta, locale],
   );
 
   const handleCopy = () => {
-    void copyOrShareText(exportText, 'Тренировочный план').then(outcome => {
+    void copyOrShareText(exportText, 'Тренировочный план').then((outcome) => {
       if (outcome !== 'failed') {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
@@ -311,27 +384,62 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
       .replace(/═/g, '━')
       .replace(/\n/g, '<br>');
     const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Тренировочный план</title>
-      <style>body{font-family:'SF Pro Display',-apple-system,sans-serif;background:#0a0a0a;color:#e5e5e5;padding:24px;font-size:13px;line-height:1.6;}
-      @media print{body{background:#fff;color:#000;padding:12px;font-size:11px;}}</style></head>
+      <style>body{font-family:'SF Pro Display',-apple-system,sans-serif;background:var(--bb-tint-0a0a0a, #0a0a0a);color:var(--bb-tint-e5e5e5, #e5e5e5);padding:24px;font-size:13px;line-height:1.6;}
+      @media print{body{background:var(--text, #fff);color:var(--bb-tint-000, #000);padding:12px;font-size:11px;}}</style></head>
       <body><pre style="white-space:pre-wrap;font-family:inherit;">${html}</pre></body></html>`;
-    void printHtmlApk(docHtml, 'bb-training-plan.html', exportText).then(res => {
+    void printHtmlApk(docHtml, 'bb-training-plan.html', exportText).then((res) => {
       if (res === 'failed') setExportMsg('⚠ Не удалось открыть печать/сохранить HTML');
-      else { setExportMsg('✅ HTML для печати/PDF готов'); setTimeout(() => setExportMsg(''), 2500); }
+      else {
+        setExportMsg('✅ HTML для печати/PDF готов');
+        setTimeout(() => setExportMsg(''), 2500);
+      }
     });
+  };
+
+  const handleXlsx = async () => {
+    if (!bbPlan || !Array.isArray((bbPlan as any).weeks)) {
+      setExportMsg('⚠ Нет ББ-плана для XLSX');
+      return;
+    }
+    try {
+      const XLSX = await import('xlsx');
+      const wb = XLSX.utils.book_new();
+      for (const sheet of buildBBPlanXlsxSheets(bbPlan as any)) {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet.rows), sheet.name.slice(0, 31));
+      }
+      const arr = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+      const blob = new Blob([arr], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const res = await saveBlobApk('bb-training-plan.xlsx', blob);
+      setExportMsg(res === 'failed' ? '⚠ Не удалось сохранить XLSX' : '📊 XLSX готов');
+      setTimeout(() => setExportMsg(''), 2800);
+    } catch {
+      setExportMsg('⚠ Не удалось собрать XLSX');
+    }
   };
 
   const handleSaveTxt = () => {
     void import('../../../core/apk-share').then(({ saveTextFileApk, shareOutcomeLabel }) =>
-      saveTextFileApk('bb-training-plan.txt', exportText, 'text/plain;charset=utf-8').then(res => {
-        setExportMsg(res === 'failed' ? '⚠ Не удалось сохранить файл' : `📄 bb-training-plan.txt (${shareOutcomeLabel(res)})`);
+      saveTextFileApk('bb-training-plan.txt', exportText, 'text/plain;charset=utf-8').then((res) => {
+        setExportMsg(
+          res === 'failed' ? '⚠ Не удалось сохранить файл' : `📄 bb-training-plan.txt (${shareOutcomeLabel(res)})`,
+        );
         setTimeout(() => setExportMsg(''), 2800);
-      })
+      }),
     );
   };
 
-  const scoreColor = qualityResult.score >= 85 ? '#22c55e' : qualityResult.score >= 65 ? '#eab308' : qualityResult.score >= 45 ? '#f97316' : '#ef4444';
-  const criticals = qualityResult.issues.filter(i => i.severity === 'critical');
-  const warnings = qualityResult.issues.filter(i => i.severity === 'warning');
+  const scoreColor =
+    qualityResult.score >= 85
+      ? 'var(--success, #22c55e)'
+      : qualityResult.score >= 65
+        ? 'var(--bb-tint-eab308, #eab308)'
+        : qualityResult.score >= 45
+          ? 'var(--bb-tint-f97316, #f97316)'
+          : 'var(--danger, #ef4444)';
+  const criticals = qualityResult.issues.filter((i) => i.severity === 'critical');
+  const warnings = qualityResult.issues.filter((i) => i.severity === 'warning');
 
   return (
     <div style={CARD}>
@@ -340,58 +448,92 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
       </div>
 
       {/* Quality score gauge */}
-      <div style={{
-        background: 'rgba(255,255,255,0.03)',
-        borderRadius: 10,
-        padding: 12,
-        marginBottom: 10,
-        border: `1px solid ${scoreColor}30`,
-      }}>
+      <div
+        style={{
+          background: 'rgba(255,255,255,0.03)',
+          borderRadius: 10,
+          padding: 12,
+          marginBottom: 10,
+          border: `1px solid ${scoreColor}30`,
+        }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <span style={{ fontSize: 14, fontWeight: 800, color: scoreColor }}>
-            {qualityResult.score}/100
-          </span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: scoreColor }}>
-            {qualityResult.grade}
-          </span>
+          <span style={{ fontSize: 14, fontWeight: 800, color: scoreColor }}>{qualityResult.score}/100</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: scoreColor }}>{qualityResult.grade}</span>
         </div>
         {(qualityResult as any).proAvg != null && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, fontSize: 11 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 6,
+              fontSize: 11,
+            }}
+          >
             <span style={{ color: DIM, opacity: 0.7 }}>PRO-техника (среднее, отдельная шкала)</span>
-            <span style={{ fontWeight: 800, color: '#60a5fa' }}>{(qualityResult as any).proAvg}/100</span>
+            <span style={{ fontWeight: 800, color: 'var(--info, #60a5fa)' }}>{(qualityResult as any).proAvg}/100</span>
           </div>
         )}
         {/* Progress bar */}
         <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-          <div style={{
-            height: '100%',
-            width: `${qualityResult.score}%`,
-            borderRadius: 3,
-            background: `linear-gradient(90deg, ${scoreColor}, ${scoreColor}99)`,
-            transition: 'width 0.5s ease',
-          }} />
+          <div
+            style={{
+              height: '100%',
+              width: `${qualityResult.score}%`,
+              borderRadius: 3,
+              background: `linear-gradient(90deg, ${scoreColor}, ${scoreColor}99)`,
+              transition: 'width 0.5s ease',
+            }}
+          />
         </div>
 
         {/* Quick stats */}
         <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 10, color: DIM, padding: '2px 6px', borderRadius: 4, background: 'rgba(255,255,255,0.04)' }}>
+          <span
+            style={{
+              fontSize: 10,
+              color: DIM,
+              padding: '2px 6px',
+              borderRadius: 4,
+              background: 'rgba(255,255,255,0.04)',
+            }}
+          >
             {ruCount(qualityResult.metadata.totalSets, RU_SETS)}/нед
           </span>
-          <span style={{ fontSize: 10, color: DIM, padding: '2px 6px', borderRadius: 4, background: 'rgba(255,255,255,0.04)' }}>
+          <span
+            style={{
+              fontSize: 10,
+              color: DIM,
+              padding: '2px 6px',
+              borderRadius: 4,
+              background: 'rgba(255,255,255,0.04)',
+            }}
+          >
             Т/Т: {qualityResult.metadata.pushPullRatio}
           </span>
-          <span style={{
-            fontSize: 10, padding: '2px 6px', borderRadius: 4,
-            background: qualityResult.metadata.hasDeload ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
-            color: qualityResult.metadata.hasDeload ? '#22c55e' : '#ef4444',
-          }}>
+          <span
+            style={{
+              fontSize: 10,
+              padding: '2px 6px',
+              borderRadius: 4,
+              background: qualityResult.metadata.hasDeload ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+              color: qualityResult.metadata.hasDeload ? 'var(--success, #22c55e)' : 'var(--danger, #ef4444)',
+            }}
+          >
             {qualityResult.metadata.hasDeload ? '✓ Разгрузка' : '✕ Нет разгрузки'}
           </span>
-          <span style={{
-            fontSize: 10, padding: '2px 6px', borderRadius: 4,
-            background: qualityResult.metadata.weakPointCoverage >= 80 ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
-            color: qualityResult.metadata.weakPointCoverage >= 80 ? '#22c55e' : '#ef4444',
-          }}>
+          <span
+            style={{
+              fontSize: 10,
+              padding: '2px 6px',
+              borderRadius: 4,
+              background:
+                qualityResult.metadata.weakPointCoverage >= 80 ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+              color:
+                qualityResult.metadata.weakPointCoverage >= 80 ? 'var(--success, #22c55e)' : 'var(--danger, #ef4444)',
+            }}
+          >
             Слабые: {qualityResult.metadata.weakPointCoverage}%
           </span>
         </div>
@@ -399,15 +541,27 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
 
       {/* Issues summary */}
       {(criticals.length > 0 || warnings.length > 0) && (
-        <div style={{ marginBottom: 10, padding: 8, borderRadius: 8, background: 'rgba(239,68,68,0.05)', border: '1px solid rgba(239,68,68,0.15)' }}>
+        <div
+          style={{
+            marginBottom: 10,
+            padding: 8,
+            borderRadius: 8,
+            background: 'rgba(239,68,68,0.05)',
+            border: '1px solid rgba(239,68,68,0.15)',
+          }}
+        >
           {criticals.length > 0 && (
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginBottom: 4 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--danger, #ef4444)', marginBottom: 4 }}>
               🔴 {criticals.length} критических:
-              {criticals.slice(0, 3).map((c, i) => <div key={i} style={{ fontSize: 10, fontWeight: 400, color: 'var(--text, #fff)', marginLeft: 12 }}>{c.message}</div>)}
+              {criticals.slice(0, 3).map((c, i) => (
+                <div key={i} style={{ fontSize: 10, fontWeight: 400, color: 'var(--text, #fff)', marginLeft: 12 }}>
+                  {c.message}
+                </div>
+              ))}
             </div>
           )}
           {warnings.length > 0 && (
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#eab308' }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--bb-tint-eab308, #eab308)' }}>
               🟡 {warnings.length} предупреждений
             </div>
           )}
@@ -419,23 +573,34 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
         {[...qualityResult.muscles]
           .sort((a, b) => b.weeklySets - a.weeklySets)
           .slice(0, 10)
-          .map(m => {
+          .map((m) => {
             const barPct = Math.min(100, m.pctOfMav);
-            const barColor = m.status === 'exceeding_mrv' ? '#ef4444'
-              : m.status === 'approaching_mrv' ? '#eab308'
-              : m.status === 'below_mev' ? '#f97316'
-              : '#22c55e';
+            const barColor =
+              m.status === 'exceeding_mrv'
+                ? 'var(--danger, #ef4444)'
+                : m.status === 'approaching_mrv'
+                  ? 'var(--bb-tint-eab308, #eab308)'
+                  : m.status === 'below_mev'
+                    ? 'var(--bb-tint-f97316, #f97316)'
+                    : 'var(--success, #22c55e)';
             return (
               <div key={m.muscle} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                 <span style={{ fontSize: 10, color: DIM, width: 70, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  {GROUP_RU[m.muscle] || m.muscle}{m.weakPoint ? ' ★' : ''}
+                  {GROUP_RU[m.muscle] || m.muscle}
+                  {m.weakPoint ? ' ★' : ''}
                 </span>
                 <div style={{ flex: 1, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.06)' }}>
-                  <div style={{ height: '100%', width: `${barPct}%`, borderRadius: 2, background: barColor, transition: 'width 0.3s' }} />
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${barPct}%`,
+                      borderRadius: 2,
+                      background: barColor,
+                      transition: 'width 0.3s',
+                    }}
+                  />
                 </div>
-                <span style={{ fontSize: 10, color: barColor, width: 40, textAlign: 'right' }}>
-                  {m.weeklySets}с
-                </span>
+                <span style={{ fontSize: 10, color: barColor, width: 40, textAlign: 'right' }}>{m.weeklySets}с</span>
               </div>
             );
           })}
@@ -444,13 +609,16 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
       {/* Action buttons */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button style={{ ...BTN, flex: 1 }} onClick={handleCopy}>
-          {copied ? '✓ Скопировано!' : '📋 Копировать план'}
+          {copied ? L('✓ Скопировано!', '✓ Copied!') : L('📋 Копировать план', '📋 Copy plan')}
         </button>
         <button style={BTN_GHOST} onClick={handleSaveTxt}>
-          📄 Файл (.txt)
+          {L('📄 Файл (.txt)', '📄 File (.txt)')}
         </button>
         <button style={BTN_GHOST} onClick={handlePrint}>
           🖨 PDF
+        </button>
+        <button style={BTN_GHOST} data-bb="export-xlsx" onClick={() => void handleXlsx()}>
+          📊 XLSX
         </button>
       </div>
       {exportMsg && <div style={{ fontSize: 10.5, color: 'var(--accent, #00e68a)', marginTop: 6 }}>{exportMsg}</div>}

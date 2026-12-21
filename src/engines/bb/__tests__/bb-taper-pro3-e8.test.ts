@@ -21,10 +21,18 @@ import {
 import { postShowRecoveryMarkers } from '../bb-prep-post-show-log.engine';
 
 const cfg = (over: Partial<BBContestPrepConfig> = {}): BBContestPrepConfig => ({
-  sex: 'male', category: 'mens_physique', weightKg: 80,
-  experienceLevel: 'intermediate', enhanced: false, prepCount: 0,
-  showDate: isoAddDays(isoToday(), 63), weeksOut: 2, trainingProtocol: 'bb',
-  carbLoadStrategy: 'moderate', waterStrategy: 'stable', sodiumStrategy: 'stable',
+  sex: 'male',
+  category: 'mens_physique',
+  weightKg: 80,
+  experienceLevel: 'intermediate',
+  enhanced: false,
+  prepCount: 0,
+  showDate: isoAddDays(isoToday(), 63),
+  weeksOut: 2,
+  trainingProtocol: 'bb',
+  carbLoadStrategy: 'moderate',
+  waterStrategy: 'stable',
+  sodiumStrategy: 'stable',
   ...over,
 });
 const baseNutrition = { kcal: 2600, proteinG: 170, fatG: 65, carbsG: 300, waterMl: 3000, sodiumMg: 2800 };
@@ -39,7 +47,10 @@ describe('PRO-3 Э8 — кривая восстановления', () => {
     expect(curve[11].kcal).toBe(post.kcal + 800);
     for (let i = 1; i < curve.length; i++) expect(curve[i].kcal).toBeGreaterThanOrEqual(curve[i - 1].kcal);
     // женский пол
-    const fPlan = buildBBContestPrepPlan(cfg({ sex: 'female', category: 'bikini', weightKg: 48, bodyFatPct: 16 }), { prepWeeks: 8, taperWeeks: 2 });
+    const fPlan = buildBBContestPrepPlan(cfg({ sex: 'female', category: 'bikini', weightKg: 48, bodyFatPct: 16 }), {
+      prepWeeks: 8,
+      taperWeeks: 2,
+    });
     for (const wk of postShowRecoveryDiet(fPlan)) expect(wk.kcal).toBeGreaterThanOrEqual(1400);
   });
 
@@ -72,20 +83,32 @@ describe('PRO-3 Э8 — кривая восстановления', () => {
     const def = buildBBContestPrepPlan(cfg(), { prepWeeks: 8, taperWeeks: 2 });
     expect(activePostShowCurve(def)[0].kcal).toBe(postShowRecoveryDiet(def)[0].kcal);
     // живые цели с opts.reverse по-прежнему приоритетнее плана
-    const t = nutritionTargetsForPrepDate(isoAddDays(def.showDate, 3), plan, baseNutrition, { postShowTrack: 'reverse' });
+    const t = nutritionTargetsForPrepDate(isoAddDays(def.showDate, 3), plan, baseNutrition, {
+      postShowTrack: 'reverse',
+    });
     expect(t.note).toMatch(/\(reverse\)/);
   });
 
   it('маркеры: гейт +10% (Buechel), +9% — не восстановлен', () => {
-    const ok = postShowRecoveryMarkers({ week: 4, dateIso: 'x', weightKg: 88.5, sleepH: 8, hunger1_5: 2, cycle: 'restored', strengthReturnPct: 97 }, 80);
+    const ok = postShowRecoveryMarkers(
+      { week: 4, dateIso: 'x', weightKg: 88.5, sleepH: 8, hunger1_5: 2, cycle: 'restored', strengthReturnPct: 97 },
+      80,
+    );
     expect(ok.weightRegained).toBe(true);
     expect(ok.allRecovered).toBe(true);
-    const nine = postShowRecoveryMarkers({ week: 4, dateIso: 'x', weightKg: 87.2, sleepH: 8, hunger1_5: 2, cycle: 'restored', strengthReturnPct: 97 }, 80);
+    const nine = postShowRecoveryMarkers(
+      { week: 4, dateIso: 'x', weightKg: 87.2, sleepH: 8, hunger1_5: 2, cycle: 'restored', strengthReturnPct: 97 },
+      80,
+    );
     expect(nine.weightRegained).toBe(false);
   });
 
   it('UI source-guard: рендер по треку, 10–15%, advisory', () => {
-    const sec = readFileSync(resolve(__dirname, '..', '..', '..', 'ui', 'screens', 'TrainingScreen_parts', 'bb-contest-prep-sections.tsx'), 'utf8');
+    const prepDir = resolve(__dirname, '..', '..', '..', 'ui', 'screens', 'TrainingScreen_parts');
+    const sec =
+      readFileSync(resolve(prepDir, 'bb-contest-prep-sections.tsx'), 'utf8') +
+      '\n' +
+      readFileSync(resolve(prepDir, 'bb-contest-prep-post-sections.tsx'), 'utf8');
     expect(sec).toContain('activePostShowCurve(prepPlan)');
     expect(sec).not.toMatch(/const curve = postShowRecoveryDiet\(prepPlan\);/);
     expect(sec).toMatch(/regain-цель \+10–15%/);

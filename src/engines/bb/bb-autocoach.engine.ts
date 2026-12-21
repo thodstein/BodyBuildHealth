@@ -32,7 +32,7 @@ export interface LoadStrategyPrescription {
   label: string;
 }
 
-export function prescribeLoad(
+function prescribeLoadCore(
   strategy: LoadStrategy,
   currentWeight: number,
   currentReps: number,
@@ -249,6 +249,65 @@ export function prescribeLoad(
     default:
       return { nextWeight: currentWeight, nextReps: currentReps, nextRIR: currentRIR, label: 'Продолжайте по плану' };
   }
+}
+
+/** Потолок веса по workMax: шаг пластины вниз, чтобы не превысить рабочий максимум. */
+function clampPrescriptionToWorkMax(
+  weight: number,
+  maxWeight: number,
+  exType?: string,
+  role?: 'primary' | 'accessory',
+  microPlates?: boolean,
+): number {
+  if (!Number.isFinite(weight) || weight <= 0) return weight;
+  if (!Number.isFinite(maxWeight) || maxWeight <= 0) return weight;
+  if (weight <= maxWeight + 1e-9) return weight;
+  const step = plateStepFor(exType, role, microPlates);
+  const safeStep = Number.isFinite(step) && step > 0 ? step : 2.5;
+  const down = Math.floor((maxWeight + 1e-9) / safeStep) * safeStep;
+  const cap = down > 0 ? down : maxWeight;
+  return Math.min(weight, Math.round(cap * 10) / 10);
+}
+
+/**
+ * Публичная обёртка prescribeLoad: считает стратегию и ГАРАНТИРУЕТ, что следующий вес
+ * не превышает переданный `maxWeight` (workMax) — M-05/P1-4 аудита 2026-12-21.
+ * Раньше параметр maxWeight объявлялся, но не читался: двойная прогрессия/линейная
+ * могли уводить вес выше рабочего максимума на W2+.
+ */
+export function prescribeLoad(
+  strategy: LoadStrategy,
+  currentWeight: number,
+  currentReps: number,
+  currentRIR: number,
+  maxWeight: number,
+  week: number,
+  totalWeeks: number,
+  phase: string,
+  exType?: string,
+  role?: 'primary' | 'accessory',
+  plannedRir?: number,
+  microPlates?: boolean,
+  phaseProgressOpts?: { phaseWeek?: number; phaseWeeksTotal?: number },
+): LoadStrategyPrescription {
+  const raw = prescribeLoadCore(
+    strategy,
+    currentWeight,
+    currentReps,
+    currentRIR,
+    maxWeight,
+    week,
+    totalWeeks,
+    phase,
+    exType,
+    role,
+    plannedRir,
+    microPlates,
+    phaseProgressOpts,
+  );
+  const clamped = clampPrescriptionToWorkMax(raw.nextWeight, maxWeight, exType, role, microPlates);
+  if (clamped === raw.nextWeight) return raw;
+  return { ...raw, nextWeight: clamped, label: `${raw.label} (потолок workMax)` };
 }
 
 /** Округление веса к доступной пластине (микрозагрузка). */

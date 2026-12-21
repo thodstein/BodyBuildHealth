@@ -68,8 +68,12 @@ export function replanSummary(replan: ReplanBBResult | null): string {
 }
 
 function isRestWeek(w: any): boolean {
-  return w?.deload === true || String(w?.phase || '').toLowerCase() === 'deload'
-    || (w as any)?.taper === true || (w as any)?.taperApplied === true;
+  return (
+    w?.deload === true ||
+    String(w?.phase || '').toLowerCase() === 'deload' ||
+    (w as any)?.taper === true ||
+    (w as any)?.taperApplied === true
+  );
 }
 
 /**
@@ -93,20 +97,24 @@ export function replanBBMesoFromFact(
   if (!snap || typeof snap !== 'object') return null;
 
   const ov: Partial<BBBuilderInput> = opts.overrides || {};
-  const patternId = String(ov.patternId || (plan as any).pattern?.id || (plan as any).patternId || snap.patternId || '');
+  const patternId = String(
+    ov.patternId || (plan as any).pattern?.id || (plan as any).patternId || snap.patternId || '',
+  );
   if (!patternId) return null;
-  const remaining = Number.isFinite(Number(ov.weeks)) && Number(ov.weeks) > 0
-    ? (Number(ov.weeks) > current - 1 ? Math.round(Number(ov.weeks)) - (current - 1) : Math.round(Number(ov.weeks)))
-    : total - current + 1;
+  const remaining =
+    Number.isFinite(Number(ov.weeks)) && Number(ov.weeks) > 0
+      ? Number(ov.weeks) > current - 1
+        ? Math.round(Number(ov.weeks)) - (current - 1)
+        : Math.round(Number(ov.weeks))
+      : total - current + 1;
   if (remaining < 1) return null;
   const customSplits = loadCustomSplitPatterns();
-  const resolvedCustomPattern = ov.customPattern
-    || snap.customPattern
-    || customSplits.find(p => p.id === patternId);
-  const isKnownSplitPattern = SPLIT_PATTERNS.some(p => p.id === patternId)
-    || customSplits.some(p => p.id === patternId)
-    || !!snap.customPattern
-    || !!ov.customPattern;
+  const resolvedCustomPattern = ov.customPattern || snap.customPattern || customSplits.find((p) => p.id === patternId);
+  const isKnownSplitPattern =
+    SPLIT_PATTERNS.some((p) => p.id === patternId) ||
+    customSplits.some((p) => p.id === patternId) ||
+    !!snap.customPattern ||
+    !!ov.customPattern;
 
   const frozen = plan.weeks.slice(0, current - 1);
   const previousPlan: BBPlan = { ...plan, weeks: frozen };
@@ -114,27 +122,33 @@ export function replanBBMesoFromFact(
   // пересчитываем e1RM → workMax, adherence и RIR-отклонение → адаптивный recoveryMultOverride.
   const baseStartIso = opts.planStartWeek || snap.planStartWeek;
   const frozenEndIso = baseStartIso ? addDaysIsoLocal(baseStartIso, (current - 1) * 7 - 1) : undefined;
-  const relevantSessions = (Array.isArray(sessions) ? sessions : []).filter(s => {
+  const relevantSessions = (Array.isArray(sessions) ? sessions : []).filter((s) => {
     if (!s || !Array.isArray(s.exercises)) return false;
     if (!baseStartIso || !frozenEndIso) return true;
     const d = String(s.date || '').slice(0, 10);
     return !d || (d >= baseStartIso && d <= frozenEndIso);
   });
-  const baseWorkMax: Record<string, number> = { ...((snap.workMax || (plan as any).workMax || {}) as Record<string, number>) };
+  const baseWorkMax: Record<string, number> = {
+    ...((snap.workMax || (plan as any).workMax || {}) as Record<string, number>),
+  };
   const factE1rmByMuscle: Record<string, number> = {};
   let loggedSets = 0;
   let actualRirSum = 0;
   let actualRirCount = 0;
   const smallDirectWorkMax = new Set(['biceps', 'triceps', 'calves', 'forearms', 'abs']);
-  const highRatioNonCompoundRe = /leg.?press|жим ногами|hack|гакк|smith|смит|развод|fly|мах|raise|сгибан|разгибан|curl|extension|кроссов|butterfly|пек.?дек/i;
+  const highRatioNonCompoundRe =
+    /leg.?press|жим ногами|hack|гакк|smith|смит|развод|fly|мах|raise|сгибан|разгибан|curl|extension|кроссов|butterfly|пек.?дек/i;
   for (const sess of relevantSessions) {
     for (const ex of sess.exercises || []) {
       const exId = String((ex as any).exerciseId || '');
       const exTitle = String((ex as any).name || (ex as any).exerciseName || exId);
       const catEntry = (EXERCISE_CATALOG as any[]).find(
-        (c: any) => (exId && c.id === exId) || (exTitle && String(c.name || '').toLowerCase() === exTitle.toLowerCase()),
+        (c: any) =>
+          (exId && c.id === exId) || (exTitle && String(c.name || '').toLowerCase() === exTitle.toLowerCase()),
       );
-      const m = normalizeBBMuscle((catEntry ? trueMuscleOf(catEntry) : null) || (ex as any).muscle || ex.muscleGroup || '');
+      const m = normalizeBBMuscle(
+        (catEntry ? trueMuscleOf(catEntry) : null) || (ex as any).muscle || ex.muscleGroup || '',
+      );
       const allowWorkMaxSample = !highRatioNonCompoundRe.test(exTitle) || smallDirectWorkMax.has(m);
       for (const st of ex.sets || []) {
         loggedSets += 1;
@@ -160,39 +174,46 @@ export function replanBBMesoFromFact(
   let updatedMaxCount = 0;
   for (const [m, e1rm] of Object.entries(factE1rmByMuscle)) {
     const prevWm = Number(baseWorkMax[m]) || 0;
-    if (e1rm > prevWm * 1.02 || (prevWm > 0 && e1rm < prevWm * 0.90)) {
-      const bounded = prevWm > 0
-        ? Math.max(prevWm * 0.85, Math.min(prevWm * 1.15, e1rm))
-        : e1rm;
+    if (e1rm > prevWm * 1.02 || (prevWm > 0 && e1rm < prevWm * 0.9)) {
+      const bounded = prevWm > 0 ? Math.max(prevWm * 0.85, Math.min(prevWm * 1.15, e1rm)) : e1rm;
       baseWorkMax[m] = Math.round(bounded * 10) / 10;
       updatedMaxCount += 1;
     }
   }
   const plannedFrozenSets = frozen.reduce(
-    (sum, wk) => sum + (wk.sessions || []).reduce(
-      (s2, sess) => s2 + (sess.exercises || []).filter((e: any) => !e.warmupActivator).reduce((s3, e) => s3 + (e.sets || 0), 0),
-      0,
-    ),
+    (sum, wk) =>
+      sum +
+      (wk.sessions || []).reduce(
+        (s2, sess) =>
+          s2 + (sess.exercises || []).filter((e: any) => !e.warmupActivator).reduce((s3, e) => s3 + (e.sets || 0), 0),
+        0,
+      ),
     0,
   );
   const adherence = plannedFrozenSets > 0 && relevantSessions.length > 0 ? loggedSets / plannedFrozenSets : null;
   // Не накапливаем штраф реплана поверх прошлого штрафа при повторных пересборках.
   const baseUserRecovery = Number.isFinite((snap as any).baseRecoveryMultOverride)
     ? (snap as any).baseRecoveryMultOverride
-    : (Number.isFinite(snap.recoveryMultOverride) ? snap.recoveryMultOverride : undefined);
+    : Number.isFinite(snap.recoveryMultOverride)
+      ? snap.recoveryMultOverride
+      : undefined;
   let factRecoveryMult: number | undefined = baseUserRecovery;
   let factScale = 1;
-  if (adherence != null && adherence < 0.70) {
+  if (adherence != null && adherence < 0.7) {
     factScale *= 0.9;
-    factRecoveryMult = Math.max(0.75, Math.round(((factRecoveryMult ?? 1) * 0.9) * 100) / 100);
-    factChanges.push(`📉 Факт adherence ${Math.round(adherence * 100)}% (<70%) — объём остатка смягчён (×${factRecoveryMult}).`);
+    factRecoveryMult = Math.max(0.75, Math.round((factRecoveryMult ?? 1) * 0.9 * 100) / 100);
+    factChanges.push(
+      `📉 Факт adherence ${Math.round(adherence * 100)}% (<70%) — объём остатка смягчён (×${factRecoveryMult}).`,
+    );
   }
   if (actualRirCount >= 6) {
     const avgActualRir = actualRirSum / actualRirCount;
     if (avgActualRir < 1.0) {
       factScale *= 0.92;
-      factRecoveryMult = Math.max(0.75, Math.round(((factRecoveryMult ?? 1) * 0.92) * 100) / 100);
-      factChanges.push(`🔥 Фактический средний RIR ${avgActualRir.toFixed(1)} (высокая усталость) — добавлен запас восстановления.`);
+      factRecoveryMult = Math.max(0.75, Math.round((factRecoveryMult ?? 1) * 0.92 * 100) / 100);
+      factChanges.push(
+        `🔥 Фактический средний RIR ${avgActualRir.toFixed(1)} (высокая усталость) — добавлен запас восстановления.`,
+      );
     }
   }
   if (updatedMaxCount > 0) {
@@ -200,9 +221,12 @@ export function replanBBMesoFromFact(
   }
   const ctx: any = (plan as any).buildContext || {};
   const mergedNewInjuries = Array.isArray(opts.newInjuries) && opts.newInjuries.length > 0 ? opts.newInjuries : [];
-  const effEquipment = Array.isArray(opts.gymEquipment) && opts.gymEquipment.length > 0
-    ? opts.gymEquipment
-    : (Array.isArray(snap.equipment) ? snap.equipment : []);
+  const effEquipment =
+    Array.isArray(opts.gymEquipment) && opts.gymEquipment.length > 0
+      ? opts.gymEquipment
+      : Array.isArray(snap.equipment)
+        ? snap.equipment
+        : [];
 
   const collapseInjMuscle = (raw: string): string => {
     const m = normalizeBBMuscle(raw || '');
@@ -216,15 +240,17 @@ export function replanBBMesoFromFact(
     const ov = opts.overrides || {};
     const ovWeak = Array.isArray(ov.weakPoints) ? ov.weakPoints : undefined;
     const ovFocus = typeof ov.focusGroup === 'string' ? ov.focusGroup : undefined;
-    const mergedInjuries = Array.isArray(ov.injuries) && ov.injuries.length > 0
-      ? [...mergedNewInjuries, ...ov.injuries]
-      : mergedNewInjuries;
-    const exclInj = new Set(mergedInjuries.filter((i: any) => i?.exclude !== false).map((i: any) => collapseInjMuscle(i.muscle || '')));
+    const mergedInjuries =
+      Array.isArray(ov.injuries) && ov.injuries.length > 0 ? [...mergedNewInjuries, ...ov.injuries] : mergedNewInjuries;
+    const exclInj = new Set(
+      mergedInjuries.filter((i: any) => i?.exclude !== false).map((i: any) => collapseInjMuscle(i.muscle || '')),
+    );
     const gradedInj = mergedInjuries.filter((i: any) => i?.exclude === false);
     const inPlaceEquip = Array.isArray(ov.equipment) && ov.equipment.length > 0 ? ov.equipment : effEquipment;
-    const inPlaceExclEx = Array.isArray(ov.excludedExercises) && ov.excludedExercises.length > 0
-      ? new Set(ov.excludedExercises.map((x) => String(x).toLowerCase()))
-      : null;
+    const inPlaceExclEx =
+      Array.isArray(ov.excludedExercises) && ov.excludedExercises.length > 0
+        ? new Set(ov.excludedExercises.map((x) => String(x).toLowerCase()))
+        : null;
 
     if (mergedInjuries.length > 0) {
       inPlaceChanges.push(`🩹 Учтены новые ограничения (${mergedInjuries.length}) с недели ${current}`);
@@ -243,9 +269,21 @@ export function replanBBMesoFromFact(
       if (!wObj) continue;
       const alreadyDeload = !!(wObj as any).deload || String((wObj as any).phase || '').toLowerCase() === 'deload';
       // Пересчитываем веса и объём оставшихся рабочих недель от нового workMax, factScale и overrides.
-      const ovGoalMult = !ov.goal || ov.goal === snap.goal ? 1 : ov.goal === 'cut' ? 0.85 : ov.goal === 'mass' ? 1.1 : 1;
-      const ovVolGoalMult = !ov.volumeGoal || ov.volumeGoal === snap.volumeGoal ? 1 : ov.volumeGoal === 'mev' ? 0.8 : ov.volumeGoal === 'mrv' ? 1.15 : 1;
-      const combScale = factScale * ovGoalMult * ovVolGoalMult * (Number.isFinite(ov.recoveryMultOverride) ? Math.max(0.6, Math.min(1.3, Number(ov.recoveryMultOverride))) : 1);
+      const ovGoalMult =
+        !ov.goal || ov.goal === snap.goal ? 1 : ov.goal === 'cut' ? 0.85 : ov.goal === 'mass' ? 1.1 : 1;
+      const ovVolGoalMult =
+        !ov.volumeGoal || ov.volumeGoal === snap.volumeGoal
+          ? 1
+          : ov.volumeGoal === 'mev'
+            ? 0.8
+            : ov.volumeGoal === 'mrv'
+              ? 1.15
+              : 1;
+      const combScale =
+        factScale *
+        ovGoalMult *
+        ovVolGoalMult *
+        (Number.isFinite(ov.recoveryMultOverride) ? Math.max(0.6, Math.min(1.3, Number(ov.recoveryMultOverride))) : 1);
       if (!alreadyDeload && (updatedMaxCount > 0 || Math.abs(combScale - 1) > 0.03)) {
         for (const s of wObj.sessions) {
           for (const e of s.exercises) {
@@ -283,7 +321,7 @@ export function replanBBMesoFromFact(
             if ((e.sets || 0) > 1) e.sets = Math.max(2, Math.round((e.sets || 2) * 0.6));
             e.rir = Math.min(5, (e.rir ?? 2) + 2);
             if (Array.isArray(e.workSets)) {
-              e.workSets = e.workSets.slice(0, e.sets).map(ws => ({
+              e.workSets = e.workSets.slice(0, e.sets).map((ws) => ({
                 ...ws,
                 rir: e.rir,
                 weight: ws.weight > 0 ? Math.max(2.5, Math.round(ws.weight * 0.8 * 2) / 2) : 0,
@@ -296,15 +334,20 @@ export function replanBBMesoFromFact(
       if (opts.missedDays && opts.missedDays > 0 && wObj.week === current && wObj.sessions.length > 1) {
         const dropCount = Math.min(opts.missedDays, wObj.sessions.length - 1);
         wObj.sessions = wObj.sessions.slice(0, wObj.sessions.length - dropCount);
-        inPlaceChanges.push(`📅 Неделя ${current}: сжата до ${wObj.sessions.length} тренировок (пропуск ${dropCount} дн.)`);
+        inPlaceChanges.push(
+          `📅 Неделя ${current}: сжата до ${wObj.sessions.length} тренировок (пропуск ${dropCount} дн.)`,
+        );
       }
       for (const s of wObj.sessions) {
         if (exclInj.size > 0 || inPlaceExclEx) {
           const removed = new Set<string>();
-          s.exercises = s.exercises.filter(e => {
+          s.exercises = s.exercises.filter((e) => {
             const exName = String(e.name || e.exerciseName || '');
             const isExclByInj = exclInj.size > 0 && exclInj.has(collapseInjMuscle(e.muscle || ''));
-            const isExclByList = inPlaceExclEx && (inPlaceExclEx.has(exName.toLowerCase()) || inPlaceExclEx.has(String((e as any).exerciseId || '').toLowerCase()));
+            const isExclByList =
+              inPlaceExclEx &&
+              (inPlaceExclEx.has(exName.toLowerCase()) ||
+                inPlaceExclEx.has(String((e as any).exerciseId || '').toLowerCase()));
             if (isExclByInj || isExclByList) {
               removed.add(e.name);
               return false;
@@ -331,7 +374,7 @@ export function replanBBMesoFromFact(
             if ((e.sets || 0) > 1) e.sets = Math.max(2, Math.round((e.sets || 2) * vPct));
             e.rir = Math.min(5, (e.rir ?? 2) + 1);
             if (Array.isArray(e.workSets)) {
-              e.workSets = e.workSets.slice(0, e.sets).map(ws => ({
+              e.workSets = e.workSets.slice(0, e.sets).map((ws) => ({
                 ...ws,
                 rir: e.rir,
                 weight: ws.weight > 0 ? Math.max(2.5, Math.round(ws.weight * wPct * 2) / 2) : 0,
@@ -350,12 +393,15 @@ export function replanBBMesoFromFact(
         workingPlan = adapted.plan;
         totalReplaced += adapted.replaced;
       }
-      inPlaceChanges.push(`✈️ Инвентарь [${applyEquip.join(', ')}] применён к неделям ${current}–${total} (заменено ${totalReplaced} упр.)`);
+      inPlaceChanges.push(
+        `✈️ Инвентарь [${applyEquip.join(', ')}] применён к неделям ${current}–${total} (заменено ${totalReplaced} упр.)`,
+      );
     }
     const mergedExclList = [...new Set([...exclInj, ...((plan as any).safetyConstraints?.excludedMuscles || [])])];
-    const effExclExercises = Array.isArray(ov.excludedExercises) && ov.excludedExercises.length > 0
-      ? ov.excludedExercises
-      : snap.excludedExercises;
+    const effExclExercises =
+      Array.isArray(ov.excludedExercises) && ov.excludedExercises.length > 0
+        ? ov.excludedExercises
+        : snap.excludedExercises;
     (workingPlan as any).safetyConstraints = {
       ...((workingPlan as any).safetyConstraints || {}),
       equipment: inPlaceEquip,
@@ -395,22 +441,27 @@ export function replanBBMesoFromFact(
     stampBBPlanFinalizeSignature(workingPlan);
     return {
       plan: workingPlan,
-      changes: inPlaceChanges.length > 0 ? inPlaceChanges : [`🔁 Остаток программы пересчитан: недели ${current}–${total}`],
+      changes:
+        inPlaceChanges.length > 0 ? inPlaceChanges : [`🔁 Остаток программы пересчитан: недели ${current}–${total}`],
       frozenWeeks: frozen.length,
       rebuiltWeeks: Math.max(1, total - frozen.length),
     };
   }
 
-  const pedDoses: Record<string, number> | undefined = (snap.pedDoses && typeof snap.pedDoses === 'object')
-    ? { ...snap.pedDoses }
-    : (plan as any).pedAdaptation?.pedDoses
-      ? { ...(plan as any).pedAdaptation.pedDoses }
-      : undefined;
+  const pedDoses: Record<string, number> | undefined =
+    snap.pedDoses && typeof snap.pedDoses === 'object'
+      ? { ...snap.pedDoses }
+      : (plan as any).pedAdaptation?.pedDoses
+        ? { ...(plan as any).pedAdaptation.pedDoses }
+        : undefined;
 
   const tailStartWeek = baseStartIso ? addDaysIsoLocal(baseStartIso, (current - 1) * 7) : undefined;
-  const rawSpecBlocks = Array.isArray(snap.specializationSchedule) && snap.specializationSchedule.length > 0
-    ? snap.specializationSchedule
-    : (Array.isArray((plan as any).specializationSchedule?.blocks) ? (plan as any).specializationSchedule.blocks : null);
+  const rawSpecBlocks =
+    Array.isArray(snap.specializationSchedule) && snap.specializationSchedule.length > 0
+      ? snap.specializationSchedule
+      : Array.isArray((plan as any).specializationSchedule?.blocks)
+        ? (plan as any).specializationSchedule.blocks
+        : null;
   const shiftedSpecSchedule = Array.isArray(rawSpecBlocks)
     ? rawSpecBlocks
         .map((b: any) => ({
@@ -432,19 +483,21 @@ export function replanBBMesoFromFact(
       ? Number(snap.rehabWeekStart)
       : undefined;
   const shiftedRehabStart = rawRehabStart != null ? Math.max(1, rawRehabStart - (current - 1)) : undefined;
-  const effCycleLen = Number.isFinite(Number(ov.cycleLength)) && Number(ov.cycleLength) > 0
-    ? Number(ov.cycleLength)
-    : Number.isFinite(Number(snap.cycleLength)) && Number(snap.cycleLength) > 0
-      ? Number(snap.cycleLength)
-      : 28;
+  const effCycleLen =
+    Number.isFinite(Number(ov.cycleLength)) && Number(ov.cycleLength) > 0
+      ? Number(ov.cycleLength)
+      : Number.isFinite(Number(snap.cycleLength)) && Number(snap.cycleLength) > 0
+        ? Number(snap.cycleLength)
+        : 28;
   const rawCycleDay = Number.isFinite(Number(ov.cycleDay))
     ? Number(ov.cycleDay)
     : Number.isFinite(Number(snap.cycleDay))
       ? Number(snap.cycleDay)
       : undefined;
-  const shiftedCycleDay = rawCycleDay != null
-    ? ((((Math.round(rawCycleDay) - 1 + (current - 1) * 7) % effCycleLen) + effCycleLen) % effCycleLen) + 1
-    : undefined;
+  const shiftedCycleDay =
+    rawCycleDay != null
+      ? ((((Math.round(rawCycleDay) - 1 + (current - 1) * 7) % effCycleLen) + effCycleLen) % effCycleLen) + 1
+      : undefined;
   const baseInput: BBBuilderInput = {
     patternId,
     customPattern: resolvedCustomPattern,
@@ -513,12 +566,16 @@ export function replanBBMesoFromFact(
     blastCruiseEnabled: snap.blastCruiseEnabled,
     blastWeeks: snap.blastWeeks,
     cruiseWeeks: snap.cruiseWeeks,
-    sex: (snap.sex || (plan as any).sex || ctx.sex
-      || (/^female_/i.test(String(patternId)) ? 'female' : undefined)) as BBBuilderInput['sex'],
+    sex: (snap.sex ||
+      (plan as any).sex ||
+      ctx.sex ||
+      (/^female_/i.test(String(patternId)) ? 'female' : undefined)) as BBBuilderInput['sex'],
     pedDoses,
     peds: Array.isArray(snap.peds)
       ? snap.peds
-      : (Array.isArray((plan as any).pedAdaptation?.activePEDs) ? (plan as any).pedAdaptation.activePEDs : undefined),
+      : Array.isArray((plan as any).pedAdaptation?.activePEDs)
+        ? (plan as any).pedAdaptation.activePEDs
+        : undefined,
     onCourse: typeof snap.onCourse === 'boolean' ? snap.onCourse : undefined,
     intensityTechnique: snap.intensityTechnique as BBBuilderInput['intensityTechnique'],
     autoRegResult: snap.autoRegResult,
@@ -526,7 +583,11 @@ export function replanBBMesoFromFact(
     volumeRamp: snap.volumeRamp as BBBuilderInput['volumeRamp'],
     age: Number.isFinite(snap.age) ? snap.age : undefined,
     cycleDay: shiftedCycleDay,
-    cycleLength: Number.isFinite(Number(ov.cycleLength)) ? Number(ov.cycleLength) : (Number.isFinite(snap.cycleLength) ? snap.cycleLength : undefined),
+    cycleLength: Number.isFinite(Number(ov.cycleLength))
+      ? Number(ov.cycleLength)
+      : Number.isFinite(snap.cycleLength)
+        ? snap.cycleLength
+        : undefined,
     painLevel: snap.painLevel,
     painLocation: snap.painLocation,
     soreness010: snap.soreness010,
@@ -572,7 +633,8 @@ export function replanBBMesoFromFact(
     wizardNotes.push(`✈️ Инвентарь обновлён: [${opts.gymEquipment.join(', ')}]`);
   }
   if (opts.skipWeek && tail[0]) {
-    const tailAlreadyDeload = !!(tail[0] as any).deload || String((tail[0] as any).phase || '').toLowerCase() === 'deload';
+    const tailAlreadyDeload =
+      !!(tail[0] as any).deload || String((tail[0] as any).phase || '').toLowerCase() === 'deload';
     if (!tailAlreadyDeload) {
       (tail[0] as any).deload = true;
       (tail[0] as any).phase = 'deload';
@@ -582,7 +644,7 @@ export function replanBBMesoFromFact(
           if ((e.sets || 0) > 1) e.sets = Math.max(2, Math.round((e.sets || 2) * 0.6));
           e.rir = Math.min(5, (e.rir ?? 2) + 2);
           if (Array.isArray(e.workSets)) {
-            e.workSets = e.workSets.slice(0, e.sets).map(ws => ({
+            e.workSets = e.workSets.slice(0, e.sets).map((ws) => ({
               ...ws,
               rir: e.rir,
               weight: ws.weight > 0 ? Math.max(2.5, Math.round(ws.weight * 0.8 * 2) / 2) : 0,
@@ -595,8 +657,45 @@ export function replanBBMesoFromFact(
   }
   if (opts.missedDays && opts.missedDays > 0 && tail[0] && tail[0].sessions.length > 1) {
     const dropCount = Math.min(opts.missedDays, tail[0].sessions.length - 1);
-    tail[0].sessions = tail[0].sessions.slice(0, tail[0].sessions.length - dropCount);
-    wizardNotes.push(`📅 Неделя ${current}: сжата до ${tail[0].sessions.length} тренировок (пропуск ${dropCount} дн.)`);
+    // P1-4: нельзя просто резать сессии с конца — можно потерять последнюю сессию
+    // мышцы целиком. Выбираем, какие дни убрать, минимально теряя покрытие primary-мышц.
+    const sessions = [...tail[0].sessions];
+    const primaryMusclesOf = (s: any): Set<string> => {
+      const set = new Set<string>();
+      for (const e of Array.isArray(s?.exercises) ? s.exercises : []) {
+        if (!e || e.warmupActivator || e.optional) continue;
+        if (e.role !== 'primary') continue;
+        if (e.muscle) set.add(String(e.muscle));
+      }
+      return set;
+    };
+    for (let d = 0; d < dropCount && sessions.length > 1; d++) {
+      let bestIdx = sessions.length - 1;
+      let bestScore = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < sessions.length; i++) {
+        const othersCovered = new Set<string>();
+        sessions.forEach((s, j) => {
+          if (j === i) return;
+          primaryMusclesOf(s).forEach((m) => othersCovered.add(m));
+        });
+        const own = primaryMusclesOf(sessions[i]);
+        let lost = 0;
+        own.forEach((m) => {
+          if (!othersCovered.has(m)) lost += 1;
+        });
+        // При равных потерях предпочитаем убрать более поздний день (стабильно/предсказуемо).
+        const score = lost * 1000 - i;
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+      sessions.splice(bestIdx, 1);
+    }
+    tail[0].sessions = sessions;
+    wizardNotes.push(
+      `📅 Неделя ${current}: сжата до ${tail[0].sessions.length} тренировок (пропуск ${dropCount} дн.; покрытие мышц сохранено по возможности)`,
+    );
   }
   const weeks = [...frozen, ...tail];
 

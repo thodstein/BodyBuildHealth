@@ -138,6 +138,8 @@ import { applyTradeoffToPlan } from './bb-tradeoff.engine';
 import { isMEVCalibrationComplete, loadMEVCalibration, personalLandmarksFor } from './bb-mev-calibration.engine';
 import { bodyCompVolumeFactor, bodyCompStrategyNote } from './bb-bodycomp.engine';
 import { cycleVolumeFactor } from './bb-cycle.engine';
+import { attachBBProvenance } from './bb-provenance';
+import { applyRomProfileToPlan } from './bb-rom-profile';
 
 /**
  * Вычислить ACWR из реальных sRPE-сессий пользователя (отдельная функция для cycle/program mode).
@@ -994,7 +996,11 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
   const peds = suppressPedCycle ? ([] as PED[]) : rawPeds;
   const pedDoses = suppressPedCycle ? undefined : rawPedDoses;
   const courseIntensity = suppressPedCycle ? undefined : rawCourseIntensity;
-  const volumeRegime: VolumeRegime = volumeRegimeOf({ peds, pedDoses, onCourse: suppressPedCycle ? false : input.onCourse });
+  const volumeRegime: VolumeRegime = volumeRegimeOf({
+    peds,
+    pedDoses,
+    onCourse: suppressPedCycle ? false : input.onCourse,
+  });
   const onCourse = volumeRegime === 'course';
   const mode = input.mode || 'adapt';
   const weakPoints = mode === 'faithful' ? [] : input.weakPoints || [];
@@ -1065,7 +1071,8 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
   });
   const nutritionMult = computeBBNutritionMultiplier(input);
   const labMult = input.labMrvMultiplier ?? 1.0;
-  const ageMultCycle = Number.isFinite(input.age) && (input.age as number) >= 40 ? mastersAdjust(input.age as number).mrvMultiplier : 1;
+  const ageMultCycle =
+    Number.isFinite(input.age) && (input.age as number) >= 40 ? mastersAdjust(input.age as number).mrvMultiplier : 1;
   const cycleDayMult = cycleVolumeFactor(input.cycleDay, input.cycleLength ?? 28, input.sex ?? 'male');
   const pedBaseMrvMult = isPctCycle
     ? 0.8
@@ -1073,7 +1080,7 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
       ? 1.0
       : isCruiseCycle
         ? Math.min(1.15, pedAdapt.combinedMrvMultiplier || 1.0)
-        : (pedAdapt.combinedMrvMultiplier || 1.0);
+        : pedAdapt.combinedMrvMultiplier || 1.0;
   const mrvMult = pedBaseMrvMult * recoveryMult * nutritionMult * labMult * ageMultCycle * cycleDayMult;
   // P0-5: лабораторная коррекция MRV — пробрасываем предупреждения в rationale (паритет с generic)
   const _labWarnings: string[] = (input as any).labWarnings || [];
@@ -1210,37 +1217,42 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
     const weekDate = addDaysISO(today, (w - 1) * 7);
     const weekExcluded = w === 1 ? excludedMuscles : getExcludedMuscles(injuries, weekDate);
     const weekGraded = w === 1 ? gradedInjuries : getGradedInjuries(injuries, weekDate);
-    const weekSynCycle = w === 1
-      ? { mobilityRestrictions: effCycleMob, syndromeBannedNeedles: cycleSynBanned, avoidAxialLoad: cycleSynAxial }
-      : resolveInjurySyndromeFilters(injuries, weekDate, input.mobilityRestrictions || []);
+    const weekSynCycle =
+      w === 1
+        ? { mobilityRestrictions: effCycleMob, syndromeBannedNeedles: cycleSynBanned, avoidAxialLoad: cycleSynAxial }
+        : resolveInjurySyndromeFilters(injuries, weekDate, input.mobilityRestrictions || []);
     const weekCycleMob = weekSynCycle.mobilityRestrictions;
     const weekAvoidAxialCycle = !!avoidAxialLoad || weekSynCycle.avoidAxialLoad;
-    const weekCycleBannedIds = weekSynCycle.syndromeBannedNeedles.length > 0
-      ? EXERCISE_CATALOG.filter((ex: any) => {
-          const hay = `${ex.id || ''} ${ex.name || ''} ${ex.movementPattern || ''}`.toLowerCase();
-          return weekSynCycle.syndromeBannedNeedles.some((n: string) => hay.includes(String(n).toLowerCase()));
-        }).flatMap((ex: any) => [ex.id, ex.name].filter(Boolean))
-      : [];
+    const weekCycleBannedIds =
+      weekSynCycle.syndromeBannedNeedles.length > 0
+        ? EXERCISE_CATALOG.filter((ex: any) => {
+            const hay = `${ex.id || ''} ${ex.name || ''} ${ex.movementPattern || ''}`.toLowerCase();
+            return weekSynCycle.syndromeBannedNeedles.some((n: string) => hay.includes(String(n).toLowerCase()));
+          }).flatMap((ex: any) => [ex.id, ex.name].filter(Boolean))
+        : [];
     const weekMergedExcl = weekCycleBannedIds.length > 0 ? [...excludedExercises, ...weekCycleBannedIds] : mergedExcl;
     const weekExclIdSet = weekCycleBannedIds.length > 0 ? new Set(weekMergedExcl) : exclIdSet;
-    const weekExclNameSet = weekCycleBannedIds.length > 0
-      ? new Set(weekMergedExcl.map((id) => EXERCISE_CATALOG.find((e) => e.id === id)?.name || id).filter(Boolean))
-      : exclNameSet;
-    const weekExclPartial = weekCycleBannedIds.length > 0
-      ? weekMergedExcl.map((id) => EXERCISE_CATALOG.find((e) => e.id === id)?.name || id).filter(Boolean)
-      : exclPartial;
-    const weekCycleSafety: CycleReplacementSafety = weekCycleBannedIds.length > 0 || w > 1
-      ? {
-          exclIds: weekExclIdSet,
-          exclNames: weekExclNameSet,
-          avoidAxialLoad: weekAvoidAxialCycle,
-          mobilityRestrictions: weekCycleMob,
-          equipment,
-        }
-      : cycleSafety;
+    const weekExclNameSet =
+      weekCycleBannedIds.length > 0
+        ? new Set(weekMergedExcl.map((id) => EXERCISE_CATALOG.find((e) => e.id === id)?.name || id).filter(Boolean))
+        : exclNameSet;
+    const weekExclPartial =
+      weekCycleBannedIds.length > 0
+        ? weekMergedExcl.map((id) => EXERCISE_CATALOG.find((e) => e.id === id)?.name || id).filter(Boolean)
+        : exclPartial;
+    const weekCycleSafety: CycleReplacementSafety =
+      weekCycleBannedIds.length > 0 || w > 1
+        ? {
+            exclIds: weekExclIdSet,
+            exclNames: weekExclNameSet,
+            avoidAxialLoad: weekAvoidAxialCycle,
+            mobilityRestrictions: weekCycleMob,
+            equipment,
+          }
+        : cycleSafety;
     const cycleLenCycle = input.cycleLength ?? 28;
     const dynCycleDayCycle = Number.isFinite(input.cycleDay)
-      ? (((Number(input.cycleDay) - 1 + (w - 1) * 7) % cycleLenCycle) + cycleLenCycle) % cycleLenCycle + 1
+      ? ((((Number(input.cycleDay) - 1 + (w - 1) * 7) % cycleLenCycle) + cycleLenCycle) % cycleLenCycle) + 1
       : input.cycleDay;
     const weekCycleDayMult = cycleVolumeFactor(dynCycleDayCycle, cycleLenCycle, input.sex ?? 'male');
     // L7: для каждой недели берём дословный набор дней из tpl.weeks[w-1], если есть.
@@ -1356,7 +1368,10 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
                 seenNames,
                 weekCycleSafety,
               );
-              if (rep && /гакк|смит|жим ногами|тренаж|поддержан|на лавке|chest.?supported/.test(rep.name.toLowerCase())) {
+              if (
+                rep &&
+                /гакк|смит|жим ногами|тренаж|поддержан|на лавке|chest.?supported/.test(rep.name.toLowerCase())
+              ) {
                 finalExName = rep.name;
                 refreshCat();
               }
@@ -1433,7 +1448,9 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
           const pedFactor =
             mode === 'adapt'
               ? peds.length > 0
-                ? (isPrimary ? mrvMult : Math.max(1.0, mrvMult * 0.8))
+                ? isPrimary
+                  ? mrvMult
+                  : Math.max(1.0, mrvMult * 0.8)
                 : envFactor
               : 1.0;
           // Единый фактор акцентов НЕДЕЛИ (блок специализации или баланс):
@@ -1461,7 +1478,8 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
                 })();
           // volumeGoal: MEV×0.7 / MAV×1.0 / MRV×1.15
           const setMult = specFactor * pedFactor * volGoalMult * goalMult * focusFactor * femaleGluteBoost;
-          const setBlocks = Array.isArray(exSpec.sets) && exSpec.sets.length > 0 ? exSpec.sets : [{ sets: 3, reps: 10, pct: 0.65 }];
+          const setBlocks =
+            Array.isArray(exSpec.sets) && exSpec.sets.length > 0 ? exSpec.sets : [{ sets: 3, reps: 10, pct: 0.65 }];
           const baseSets = setBlocks.reduce((sum: number, b: any) => sum + (Number(b?.sets) || 0), 0) || 3;
           let targetSets = Math.max(1, Math.round(baseSets * setMult));
           // Минимум 2 сета для любого упражнения (ББ-практика)
@@ -1787,19 +1805,20 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
 
   // Строгий A/B (adapt-only; faithful дословно — флаг игнится).
   if (mode === 'adapt' && input.abPatternRotation) stashAbAvoidForWeekSessions(finalPlan.weeks);
-  const cyclePedMethod = !suppressPedCycle && peds.length > 0
-    ? recommendPEDMethodology({
-        peds: peds as any,
-        pedDoses: pedDoses || {},
-        level,
-        goal: input.goal,
-        focus: input.trainingFocus,
-        targetMuscles: specRes?.active ? specRes.targets : [],
-        totalWeeks: totalWeeks,
-        phaseOverride: input.pedPhaseOverride || 'auto',
-        estradiolPgMl: input.estradiolPgMl,
-      })
-    : null;
+  const cyclePedMethod =
+    !suppressPedCycle && peds.length > 0
+      ? recommendPEDMethodology({
+          peds: peds as any,
+          pedDoses: pedDoses || {},
+          level,
+          goal: input.goal,
+          focus: input.trainingFocus,
+          targetMuscles: specRes?.active ? specRes.targets : [],
+          totalWeeks: totalWeeks,
+          phaseOverride: input.pedPhaseOverride || 'auto',
+          estradiolPgMl: input.estradiolPgMl,
+        })
+      : null;
   const lowE2CycleGuard = Number.isFinite(input.estradiolPgMl) && (input.estradiolPgMl as number) < 15;
   const cycleJointGuard = !!cyclePedMethod?.jointGuard || lowE2CycleGuard;
   const cycleSoloInsulin = !!cyclePedMethod?.insulinSafety?.soloWithoutAasGh;
@@ -1842,7 +1861,8 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
             if (!lm?.mrv) continue;
             let capMrv = Math.round((lm as any).mrv * mrvMult);
             if ((input as any).trainingVolumeMode === 'high') {
-              const boost = level === 'enhanced' && (input.trainingYears ?? 0) >= 6 ? 1.35 : level === 'enhanced' ? 1.3 : 1.25;
+              const boost =
+                level === 'enhanced' && (input.trainingYears ?? 0) >= 6 ? 1.35 : level === 'enhanced' ? 1.3 : 1.25;
               capMrv = Math.round(capMrv * boost);
             }
             if (input.sex === 'female') {
@@ -1978,7 +1998,8 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
       if (l?.mrv) {
         let capMrv = Math.round(l.mrv * mrvMult);
         if ((input as any).trainingVolumeMode === 'high') {
-          const boost = level === 'enhanced' && (input.trainingYears ?? 0) >= 6 ? 1.35 : level === 'enhanced' ? 1.3 : 1.25;
+          const boost =
+            level === 'enhanced' && (input.trainingYears ?? 0) >= 6 ? 1.35 : level === 'enhanced' ? 1.3 : 1.25;
           capMrv = Math.round(capMrv * boost);
         }
         expandCaps[m] = capMrv;
@@ -2112,7 +2133,8 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
         if (lm?.mrv) {
           let baseCap = Math.round(lm.mrv * mrvMult);
           if ((input as any).trainingVolumeMode === 'high') {
-            const boost = level === 'enhanced' && (input.trainingYears ?? 0) >= 6 ? 1.35 : level === 'enhanced' ? 1.3 : 1.25;
+            const boost =
+              level === 'enhanced' && (input.trainingYears ?? 0) >= 6 ? 1.35 : level === 'enhanced' ? 1.3 : 1.25;
             baseCap = Math.round(baseCap * boost);
           }
           if (input.sex === 'female') {
@@ -2411,6 +2433,10 @@ export interface ProgramToBBPlanOpts {
   cycleDay?: number;
   /** Длина менструального цикла (дней), дефолт 28. */
   cycleLength?: number;
+  /** M-07: лютеиновая модуляция объёма ×0.95 — только явный opt-in (по умолчанию ×1.0). */
+  cycleVolumeOptIn?: boolean;
+  /** M-09: профиль амплитуды (full — дефолт/no-op). */
+  romProfile?: import('./bb-rom-profile').BBRomProfile;
   /** Ручной оверрайд множителя восстановления (0.6-1.5) — паритет с generic-оверрайдами. */
   recoveryMultOverride?: number;
   /** Возраст (полных лет). Opt-in: 40+ → MRV×0.95/0.88/0.80 (паритет с generic). */
@@ -2610,8 +2636,11 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
   if (mode === 'adapt') {
     const _bcNote = bodyCompStrategyNote(opts.bodyFat, opts.targetBodyFat, opts.goal || 'mass');
     if (_bcNote) rationale.push(`🧬 ${_bcNote}`);
-    if (cycleVolumeFactor(opts.cycleDay, opts.cycleLength ?? 28, opts.sex ?? 'male') !== 1.0) {
-      rationale.push('🌸 Женский цикл: лютеиновая фаза — объём скорректирован (−5%).');
+    if (
+      opts.cycleVolumeOptIn === true &&
+      cycleVolumeFactor(opts.cycleDay, opts.cycleLength ?? 28, opts.sex ?? 'male') !== 1.0
+    ) {
+      rationale.push('🌸 Женский цикл: лютеиновая фаза — объём скорректирован (−5%) [эвристика, opt-in].');
     }
   }
   if ((opts as any).bfrMode) rationale.push(`🩸 BFR включен (памп-добивка 30-15-15-15)`);
@@ -2861,7 +2890,10 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
               usedInDay,
               progSafety,
             );
-            if (rep && /гакк|смит|жим ногами|тренаж|поддержан|на лавке|chest.?supported/i.test(rep.name.toLowerCase())) {
+            if (
+              rep &&
+              /гакк|смит|жим ногами|тренаж|поддержан|на лавке|chest.?supported/i.test(rep.name.toLowerCase())
+            ) {
               finalExName = rep.name;
               catEntry = EXERCISE_CATALOG.find((e) => e.name === finalExName) || catEntry;
               muscle = muscleGroupFromExName(finalExName, EXERCISE_CATALOG);
@@ -2941,9 +2973,10 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
           if (bodyCompFProgram !== 1.0) adjSets = Math.round(adjSets * bodyCompFProgram);
           const cycleLenProg = opts.cycleLength ?? 28;
           const dynCycleDayProg = Number.isFinite(opts.cycleDay)
-            ? (((Number(opts.cycleDay) - 1 + wIdx * 7) % cycleLenProg) + cycleLenProg) % cycleLenProg + 1
+            ? ((((Number(opts.cycleDay) - 1 + wIdx * 7) % cycleLenProg) + cycleLenProg) % cycleLenProg) + 1
             : opts.cycleDay;
-          const cycleFProgram = cycleVolumeFactor(dynCycleDayProg, cycleLenProg, opts.sex ?? 'male');
+          const cycleFProgram =
+            opts.cycleVolumeOptIn === true ? cycleVolumeFactor(dynCycleDayProg, cycleLenProg, opts.sex ?? 'male') : 1;
           if (cycleFProgram !== 1.0) adjSets = Math.round(adjSets * cycleFProgram);
           // Единый резолвер акцентов НЕДЕЛИ: focus ×1.3 / weak ×1.2 / non-target ×0.7 — без стэкинга.
           const isWeakMuscle = isSpecializationWeak(muscle, weekSpec);
@@ -4144,6 +4177,58 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
     refreshFrequency: true,
     refreshValidationRationale: true,
     refreshRotationRationale: true,
+  });
+  // M-09: опция профиля амплитуды (дефолт full — no-op).
+  applyRomProfileToPlan(finalized, opts.romProfile);
+  // M-02: провенанс программного пути (faithful/adapt) — детерминированный хеш от
+  // канонизированного подмножества входов + id программы; не зависит от времени.
+  attachBBProvenance(finalized as any, {
+    source: 'bb_auto_program',
+    mode,
+    programId: program.id,
+    inputSnapshot: {
+      programId: program.id,
+      programVersion: (program as any).version,
+      weeks: program.weeks?.length ?? 0,
+      daysPerWeek: program.daysPerWeek,
+      level,
+      goal: opts.goal,
+      workMax: opts.workMax,
+      equipment: opts.equipment,
+      favoriteExercises: opts.favoriteExercises,
+      excludedExercises: opts.excludedExercises,
+      injuries: opts.injuries,
+      bannedPatterns: opts.bannedPatterns,
+      mobilityRestrictions: opts.mobilityRestrictions,
+      peds: opts.peds,
+      pedDoses: opts.pedDoses,
+      onCourse: opts.onCourse,
+      pedPhase: opts.pedPhase,
+      sex: opts.sex,
+      age: opts.age,
+      cycleDay: opts.cycleDay,
+      cycleLength: opts.cycleLength,
+      cycleVolumeOptIn: opts.cycleVolumeOptIn === true ? true : undefined,
+      methodology: opts.methodology,
+      specialization: opts.specialization,
+      loadStrategy: opts.loadStrategy,
+      deloadType: opts.deloadType,
+      autoDeload: opts.autoDeload,
+      maxSessionMinutes: opts.maxSessionMinutes,
+      volumeGoal: opts.volumeGoal,
+      volumeRamp: opts.volumeRamp,
+      volumeWave: opts.volumeWave,
+      planStartWeek: opts.planStartWeek,
+      availablePlates: opts.availablePlates,
+      dupMode: opts.dupMode,
+      dupMuscles: opts.dupMuscles,
+      supersetMode: opts.supersetMode,
+      volumeScheme: opts.volumeScheme,
+      bfrMode: opts.bfrMode,
+      blastCruiseEnabled: opts.blastCruiseEnabled,
+      romProfile: opts.romProfile && opts.romProfile !== 'full' ? opts.romProfile : undefined,
+    },
+    decisionTraceOpts: { source: 'bb_auto_program', mode, programId: program.id },
   });
   return finalized;
 }

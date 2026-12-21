@@ -1,8 +1,6 @@
 /**
- * periodization/index.ts — Re-export движка фазовой периодизации.
- * Файлы остаются в UI-слое (phase-periodization.ts), чтобы не нарушать
- * существующие импорты program-types.ts. Этот модуль — единая точка входа
- * для всех движков/UI, которым нужен распределитель фаз.
+ * periodization/index.ts — единая точка входа движка фазовой периодизации.
+ * Канонический код — src/engines/periodization/phase-periodization.ts (без импорта UI).
  */
 export {
   PHASES,
@@ -25,4 +23,4 @@ export {
   type PhaseConfig,
   type ExerciseRole,
   type ManualWeek,
-} from '../../ui/screens/TrainingScreen_parts/phase-periodization';
+} from './phase-periodization';

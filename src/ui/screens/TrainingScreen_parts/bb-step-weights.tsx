@@ -199,7 +199,7 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
     <div>
       <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 4 }}>⚖️ Реальные веса по упражнениям</div>
       <div style={{ fontSize: 12, color: 'var(--text, #fff)', opacity: 0.85, marginBottom: 12, lineHeight: 1.5 }}>
-        Введите <b style={{ color: '#00e68a' }}>фактические рабочие веса</b> (кг) для упражнений плана, сгруппированных по группам мышц.
+        Введите <b style={{ color: 'var(--accent, #00e68a)' }}>фактические рабочие веса</b> (кг) для упражнений плана, сгруппированных по группам мышц.
         Движок пересчитает сеты и тоннаж от реальных значений вместо формульной экстраполяции от рабочего максимума по группе.
         Сохранённые веса применятся и при следующей пересборке.
       </div>
@@ -213,8 +213,8 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
         <button style={BTN_GHOST} onClick={() => { setWeightEntries(collectPlanExercises(builtPlan)); setWeightsApplied(0); setApplyMsg(null); }}>⟲ Сбросить</button>
         <button style={BTN_GHOST} onClick={() => { const anyCollapsed = groups.some(g => !!weightsCollapsed[g.muscle]); const next: Record<string, boolean> = {}; for (const g of groups) next[g.muscle] = !anyCollapsed; setWeightsCollapsed(next); }}>{groups.some(g => !!weightsCollapsed[g.muscle]) ? 'Развернуть все' : 'Свернуть все'}</button>
       </div>
-      {filled === 0 && <div style={{ fontSize: 11, color: '#fbbf24', marginBottom: 8 }}>Введите хотя бы один фактический вес, чтобы пересчитать нагрузку.</div>}
-      {applyMsg && <div style={{ fontSize: 11, color: '#fbbf24', marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)' }}>⚠ {applyMsg}</div>}
+      {filled === 0 && <div style={{ fontSize: 11, color: 'var(--warning, #fbbf24)', marginBottom: 8 }}>Введите хотя бы один фактический вес, чтобы пересчитать нагрузку.</div>}
+      {applyMsg && <div style={{ fontSize: 11, color: 'var(--warning, #fbbf24)', marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)' }}>⚠ {applyMsg}</div>}
       {entries.length === 0
         ? <div style={{ fontSize: 12, color: 'var(--text, #fff)', opacity: 0.7, padding: 20, textAlign: 'center' }}>План пуст — сначала соберите план.</div>
         : (
@@ -231,11 +231,11 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
                     style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 12px', cursor: 'pointer', border: 'none', background: 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(0,230,138,0.05))', color: 'var(--text, #fff)', fontWeight: 800, fontSize: 13, minHeight: 46 }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ width: 28, height: 28, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,230,138,0.18)', color: '#00e68a', fontSize: 14 }}>💪</span>
+                      <span style={{ width: 28, height: 28, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,230,138,0.18)', color: 'var(--accent, #00e68a)', fontSize: 14 }}>💪</span>
                       {muscleLabel(g.muscle)}
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600 }}>
-                      <span style={{ padding: '2px 8px', borderRadius: 12, background: gFilled === g.items.length ? 'rgba(34,197,94,0.2)' : gFilled > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.08)', color: gFilled === g.items.length ? '#4ade80' : gFilled > 0 ? '#fbbf24' : 'var(--text-dim, rgba(255,255,255,0.6))' }}>{gFilled}/{g.items.length}</span>
+                      <span style={{ padding: '2px 8px', borderRadius: 12, background: gFilled === g.items.length ? 'rgba(34,197,94,0.2)' : gFilled > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.08)', color: gFilled === g.items.length ? 'var(--success, #4ade80)' : gFilled > 0 ? 'var(--warning, #fbbf24)' : 'var(--text-dim, rgba(255,255,255,0.6))' }}>{gFilled}/{g.items.length}</span>
                       <span style={{ color: 'var(--text-dim, rgba(255,255,255,0.6))' }}>{collapsed ? '▸ показать' : '▾ скрыть'}</span>
                     </span>
                   </button>

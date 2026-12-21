@@ -26,6 +26,8 @@ import { calibratedLandmarksFor, loadMEVCalibration, type MEVCalibration } from 
 import { applyRehabToPlan, rehabNotes, tonnageProgression, overreachingCheck } from './bb-recovery.engine';
 import { applyPlateRoundingToPlan } from './bb-plates.engine';
 import { cycleVolumeFactor } from './bb-cycle.engine';
+import { attachBBProvenance } from './bb-provenance';
+import { applyRomProfileToPlan, type BBRomProfile } from './bb-rom-profile';
 import { mergeWearableIntoRecovery, wearableRecoveryFactor, type WearableDaily } from './bb-wearable.engine';
 import { bodyCompVolumeFactor } from './bb-bodycomp.engine';
 import { tempoFor, type TempoProfile } from './bb-tempo-rest';
@@ -116,7 +118,15 @@ function mastersMrvMult(age?: number): number {
 // Фазовая периодизация (distributePhases) — ЕДИНЫЙ источник RIR/фаз/deload для ББ-плана.
 // Импорт distributePhases/getPhaseVolumeMult из UI-модуля намеренный: это каноническая
 // реализация, которую использует и ручной конструктор (phase-periodization).
-import { distributePhases, PHASE_CONFIGS, PHASE_LABELS, getPhaseConfig, getPhaseVolumeMult, getVolumeWaveFactor, type BBPhase } from '../periodization';
+import {
+  distributePhases,
+  PHASE_CONFIGS,
+  PHASE_LABELS,
+  getPhaseConfig,
+  getPhaseVolumeMult,
+  getVolumeWaveFactor,
+  type BBPhase,
+} from '../periodization';
 import {
   orderSessionExercises,
   arrangeSupersetBlocks,
@@ -442,9 +452,11 @@ export interface BBBuilderInput {
   stressLevel?: number;
   /** Множитель эксцентрической нагрузки. 1.0 = норма, 1.1-1.2 = eccentric overload (Schoenfeld 2021). */
   eccentricMult?: number;
-  /** Профицит калорий (ккал/день). 250-500 = оптимальный рост (Helms 2014). */
+  /** Профицит калорий (ккал/день). Практический ориентир; конкретный «оптимальный»
+   *  профицит не валидирован в RT-популяции (Slater 2019, PMID 31482093) — эвристика. */
   calorieSurplus?: number;
-  /** Белок г/кг. 1.6-2.2 = оптимально (Helms 2022). <1.0 → снижение MRV. */
+  /** Белок г/кг. Ориентир 1.6–2.4 г/кг (Morton 2018 PMID 28698222; Naddafha 2026 PMID 43007655).
+   *  <1.0 → мягкое снижение MRV (эвристика движка, не медицинский порог). */
   proteinPerKg?: number;
   /** PRO: ограничения мобильности — фильтр упражнений по биомеханике.
    *  'shoulder' — ограниченная плечевая мобильность → исключить overhead press, behind neck.
@@ -533,10 +545,15 @@ export interface BBBuilderInput {
   /** P1: набор пластин для реалистичного округления весов (микрозагрузка per-gym).
    *  Если передан — все рабочие веса плана округляются к достижимым на этом наборе. */
   availablePlates?: number[];
-  /** P1: женский цикл — день цикла (1-based). В лютеиновую фазу для женщин — лёгкая
-   *  модуляция объёма (×0.95) вне prep. */
+  /** P1: женский цикл — день цикла (1-based). По умолчанию НЕ меняет объём
+   *  (M-07, 2026-12-21): влияние фазы цикла тривиально/неоднородно (McNulty 2020,
+   *  PMID 32661839). Лютеиновая модуляция ×0.95 включается только явным opt-in. */
   cycleDay?: number;
   cycleLength?: number;
+  /** M-07: осознанный opt-in на лютеиновую модуляцию объёма ×0.95 (эвристика, не автоматика). */
+  cycleVolumeOptIn?: boolean;
+  /** M-09: профиль амплитуды: full (дефолт) | lengthened_partial (опция, смешанные данные) | stretch_emphasis. */
+  romProfile?: import('./bb-rom-profile').BBRomProfile;
   /** P2 D: дневные данные носимого (he_wearable_daily). Перекрывают ручной HRV/сон в recovery. */
   wearable?: WearableDaily | null;
   /** P1: целевой % жира — уточняет агрессивность cut/recomp (далеко от цели → объём ближе к MEV). */
@@ -739,6 +756,17 @@ export function deriveExerciseSubgroup(muscle: string, name: string, backSubgrou
 }
 
 export interface BBPlan {
+  /** Детерминированный ID плана (M-02): `bb-<inputSnapshotHash[0..16]>`. */
+  id?: string;
+  /** M-02: провенанс (источник/режим/версия/хеш входа/ID). */
+  provenance?: import('./bb-provenance').BBPlanProvenance;
+  /** M-02: трассировка ключевых решений с id реестра доказательности. */
+  decisionTrace?: import('./bb-provenance').BBDecisionTraceItem[];
+  /** M-09: профиль амплитуды, если включён (full не записывается). */
+  romProfile?: BBRomProfile;
+  /** D-03: режим плана ('standalone' для разовой тренировки) и её фокус. */
+  mode?: string;
+  standaloneFocus?: string;
   pattern: SplitPattern;
   weeks: BBWeek[];
   rotationMuscleVolume: Record<string, number>; // MAV×ротация на мышцу
@@ -749,7 +777,9 @@ export interface BBPlan {
   level?: string;
   /** Volume-landmarks (MEV/MAV/MRV) по пиковой неделе — единый источник, как в PL/ручном. */
   volumeLandmarks?: VolumeLandmarkRow[];
-  /** Частота тренировок каждой мышцы в неделю (1×/2×/3×) — ключевой фактор гипертрофии. */
+  /** Частота тренировок каждой мышцы в неделю (1×/2×/3×). При равном недельном объёме
+   *  значимо не различается по гипертрофии (Schoenfeld 2019, PMID 30558493) — это способ
+   *  распределить объём и утомление, а не отдельный «ключевой фактор». */
   muscleFrequency?: Record<string, number>;
   volumeTargets?: Record<string, BBVolumeTarget>;
   rotationReport?: BBRotationReport;
@@ -2322,10 +2352,7 @@ function exercisePoolKey(muscle: string, role: string, opts: BuildExercisePoolOp
   );
 }
 
-function isBodyweightCapable(
-  ex: any,
-  cap?: BBBuilderInput['bodyweightCapability'],
-): boolean {
+function isBodyweightCapable(ex: any, cap?: BBBuilderInput['bodyweightCapability']): boolean {
   if (/подтяг|pull.?up|chin.?up/i.test(ex.name || '')) {
     const canPullUp =
       cap &&
@@ -2351,7 +2378,9 @@ function isBodyweightCapable(
 function expandExcludedMusclesSet(raw: Iterable<string>): Set<string> {
   const out = new Set<string>();
   for (const item of raw) {
-    const k = String(item || '').toLowerCase().trim();
+    const k = String(item || '')
+      .toLowerCase()
+      .trim();
     if (!k) continue;
     out.add(k);
     if (k === 'shoulders') {
@@ -2580,7 +2609,9 @@ function buildExercisePoolUncached(muscle: string, role: string, opts: BuildExer
   });
   // ━━━ joint-guard: не ломает тяж/памп, только штрафует axial/high-stress в пуле ━━━
   // Гард работает на уровне отбора, а не характера дня (тяж остаётся тяж, но с машиной).
-  const _jgRawGH = parseDose((opts.pedDoses as any)?.['GH'] ?? (opts.pedDoses as any)?.['HGH'] ?? (opts.pedDoses as any)?.['gh']);
+  const _jgRawGH = parseDose(
+    (opts.pedDoses as any)?.['GH'] ?? (opts.pedDoses as any)?.['HGH'] ?? (opts.pedDoses as any)?.['gh'],
+  );
   const _jgEqAAS = opts.pedDoses ? computeAASEquivDose(opts.pedDoses as any) : 0;
   const _jgHasGH = _jgRawGH > 0;
   const _jgHasAAS = _jgEqAAS > 0;
@@ -4169,8 +4200,9 @@ function buildSession(
       !pl.exDatas.some((d) => ((d as any).substitutionVolumePct ?? 1) !== 1) &&
       !pl.exDatas.some((d) => (d as any).warmupActivator);
     let packedSets: number[] | null = null;
-  const packCaps = packingEligible && pl.exDatas.length > 0 ? pl.exDatas.map((d) => packingCapFor(d as any, pl.muscle)) : [];
-  if (packingEligible && pl.exDatas.length > 0) {
+    const packCaps =
+      packingEligible && pl.exDatas.length > 0 ? pl.exDatas.map((d) => packingCapFor(d as any, pl.muscle)) : [];
+    if (packingEligible && pl.exDatas.length > 0) {
       // Аудит 2026-09 (реализм сессии): бюджет мышцы уменьшился (per-muscle
       // session cap), поэтому минимум 3 сета/упражнение у enhanced мог делать
       // заливку невозможной (3×N > объём). Минимум адаптивный: не выше, чем
@@ -4242,7 +4274,9 @@ function buildSession(
     const exMin = hitMode ? 1 : level === 'enhanced' && (trainingYears ?? 0) >= 3 ? 3 : 2;
     const roleDist =
       packedSets && packedSets.length === pl.exDatas.length && !hitMode
-        ? packedSets.map((v, idx) => Math.max(Math.min(exMin, packCaps[idx]?.cap ?? exMin), Math.min(packCaps[idx]?.cap ?? 99, v)))
+        ? packedSets.map((v, idx) =>
+            Math.max(Math.min(exMin, packCaps[idx]?.cap ?? exMin), Math.min(packCaps[idx]?.cap ?? 99, v)),
+          )
         : distributeSetsByRole(pl.sets, pl.exDatas.length, roleCaps).map((v) => Math.max(exMin, v));
     for (let ei = 0; ei < pl.exDatas.length; ei++) {
       const exData = pl.exDatas[ei];
@@ -4695,7 +4729,11 @@ export function sanitizePedDosesForInput(input: {
     activeSet.has('insulin') ||
     activeSet.has('ins') ||
     [...activeSet].some((p) => /^ins[_-]|novorapid|humalog|lantus/.test(p));
-  const hasMgf = activeSet.has('mgf') || activeSet.has('peg-mgf') || activeSet.has('peg_mgf') || [...activeSet].some((p) => /mgf/.test(p));
+  const hasMgf =
+    activeSet.has('mgf') ||
+    activeSet.has('peg-mgf') ||
+    activeSet.has('peg_mgf') ||
+    [...activeSet].some((p) => /mgf/.test(p));
   const hasIgf = activeSet.has('igf1') || activeSet.has('igf') || [...activeSet].some((p) => /igf/.test(p));
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(raw)) {
@@ -4722,7 +4760,9 @@ export function sanitizePedDosesForInput(input: {
     }
     if (
       (kl === 'aas' ||
-        /test|tren|deca|nandro|bold|prim|drost|stan|oxan|anavar|winstrol|dbol|dianabol|adrol|tbol|turin|sdrol|superdrol|halo|provir|sustanon|equipoise|^eq$|ment|trest|dhb|methan|anadrol|masteron|trena|sarm|ostarine|lgd|rad140|yk11|mk2866|s4|s23/.test(kl)) &&
+        /test|tren|deca|nandro|bold|prim|drost|stan|oxan|anavar|winstrol|dbol|dianabol|adrol|tbol|turin|sdrol|superdrol|halo|provir|sustanon|equipoise|^eq$|ment|trest|dhb|methan|anadrol|masteron|trena|sarm|ostarine|lgd|rad140|yk11|mk2866|s4|s23/.test(
+          kl,
+        )) &&
       hasAas
     ) {
       out[k] = v;
@@ -4956,7 +4996,8 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   // через T-eq агрегат (ключи tren/deca без 'AAS' тоже считаются).
   const suppressPedForDc = suppressPed || isCruisePhase;
   const dcDoseAAS = suppressPedForDc ? 0 : computeAASEquivDose(input.pedDoses);
-  const dcGatePass = !suppressPedForDc && !!input.dcMode && (level === 'advanced' || level === 'enhanced') && dcDoseAAS >= 750;
+  const dcGatePass =
+    !suppressPedForDc && !!input.dcMode && (level === 'advanced' || level === 'enhanced') && dcDoseAAS >= 750;
   const dcGateNote =
     input.dcMode && !dcGatePass
       ? `💀 DC-лайт выкл: ${isCruisePhase || isPctPhase ? `на фазе ${isPctPhase ? 'ПКТ' : 'Круиз'} отказные протоколы отключены` : `нужен AAS ≥750 + advanced/enhanced (сейчас: AAS ${dcDoseAAS}мг, уровень ${level})`}.`
@@ -5006,8 +5047,8 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     pedDoses: suppressPed ? undefined : input.pedDoses,
     onCourse: suppressPed
       ? false
-      : input.onCourse ??
-        (input.peds == null && input.pedDoses == null && pedAdapt?.activePEDs?.length ? true : undefined),
+      : (input.onCourse ??
+        (input.peds == null && input.pedDoses == null && pedAdapt?.activePEDs?.length ? true : undefined)),
   });
   const volumeRegime: VolumeRegime = suppressPed ? 'natural' : rawVolumeRegime;
   if ((volumeRegime === 'natural' && input.onCourse === false) || suppressPed) pedAdapt = undefined;
@@ -5144,7 +5185,9 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   const volumeTargets: Record<string, BBVolumeTarget> = {};
   // Recovery/nutrition — единый источник из bb-volume.engine (fix F1 + P1-11: без двойного
   // умножения wearableRecoveryFactor — mergeWearableIntoRecovery уже влил HRV и сон).
-  const baseCycleVolFactor = cycleVolumeFactor(input.cycleDay, input.cycleLength, input.sex);
+  // M-07: лютеиновая модуляция объёма — только явный opt-in (по умолчанию ×1.0).
+  const baseCycleVolFactor =
+    input.cycleVolumeOptIn === true ? cycleVolumeFactor(input.cycleDay, input.cycleLength, input.sex) : 1;
   const recoveryMult =
     computeBBRecoveryMultiplier({
       bodyFat: input.bodyFat,
@@ -5159,7 +5202,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     calorieSurplus: input.calorieSurplus,
     proteinPerKg: input.proteinPerKg,
   });
-  const cycVolFactor = cycleVolumeFactor(input.cycleDay, input.cycleLength, input.sex);
+  const cycVolFactor = baseCycleVolFactor;
   // Общая цепочка модификаторов целевого объёма (уровень/стаж/PED/lab/meso) —
   // применяется к ЛЮБОМУ варианту целевого объёма (спец-блок или баланс).
   const applyRotationModifiers = (m: string, v: number, spec?: SpecializationResolution): number => {
@@ -5393,14 +5436,19 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
         recoveryMult,
         nutritionMult,
         recoveryOverride: recoveryMultOverride,
-        armBoost: ['biceps', 'triceps'].includes(m) ? 'pro' : 'none',
+        highVolume: input.trainingVolumeMode === 'high',
+        level,
         trainingYears: input.trainingYears,
+        isPPL: /ppl/i.test(pattern.id || ''),
+        legFreqMult: ['quads', 'hamstrings', 'glutes'].includes(m) ? Math.max(1, (muscleSessionCount[m] || 1) / 2) : 1,
+        armBoost: ['biceps', 'triceps'].includes(m) ? 'pro' : 'none',
         specFactor: specializationMrvFactor(m, specRes),
         blast: effBlastCruise,
       });
       const femProAdj = input.sex === 'female' ? femaleAdjust() : null;
       const mrvProFem = femProAdj ? Math.round(mrvPro * femProAdj.mrvMultiplier) : mrvPro;
-      mrvByMuscle[m] = planAgeMult < 1 ? Math.max(4, Math.round(mrvProFem * planAgeMult)) : mrvProFem;
+      const mrvProCycle = cycVolFactor < 1 ? Math.max(4, Math.round(mrvProFem * cycVolFactor)) : mrvProFem;
+      mrvByMuscle[m] = planAgeMult < 1 ? Math.max(4, Math.round(mrvProCycle * planAgeMult)) : mrvProCycle;
     }
   }
   // Спина: канон владельца 60/нед на курсе — ЦЕЛЬ, не потолок формулы.
@@ -5584,7 +5632,10 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     // (phase-periodization) и использовалась только ручным конструктором; BB-путь
     // её не звал никогда. Дефолт выкл → недельные множители байт-в-байт.
     if (!isDeloadWeek && input.volumeWave === true) {
-      const wave = getVolumeWaveFactor(phaseWeek, (phase === 'resensitization' || phase === 'metabolite' ? 'accumulation' : phase) as BBPhase);
+      const wave = getVolumeWaveFactor(
+        phaseWeek,
+        (phase === 'resensitization' || phase === 'metabolite' ? 'accumulation' : phase) as BBPhase,
+      );
       if (Number.isFinite(wave) && wave > 0) baseWeekVolumeMult = baseWeekVolumeMult * wave;
     }
     // Blast/Cruise: 8н blast ×1.15 / 4н cruise ×0.85 (повторяется), только на курсе.
@@ -5605,7 +5656,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     const weekTradeoff = tradeoffForWeek(specSchedule, w);
     const weekRotation = rotationMapByKey.get(weekSpec.targets.join('|')) || muscleVolumeRotation;
     const weekCycleRel =
-      input.sex === 'female' && Number.isFinite(input.cycleDay) && w > 1
+      input.cycleVolumeOptIn === true && input.sex === 'female' && Number.isFinite(input.cycleDay) && w > 1
         ? cycleVolumeFactor((input.cycleDay as number) + (w - 1) * 7, input.cycleLength, input.sex) /
           (baseCycleVolFactor || 1)
         : 1;
@@ -5896,7 +5947,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
           if (raw !== wm && mg !== wm) return false;
           if (e.exerciseType !== 'isolation' && e.type !== 'isolation') return false;
           if (isBBJunk(e) || isInappropriateBB(e)) return false;
-          if (isPoolPolicyBlocked(e, { level, allowStrengthLifts: input.allowStrengthLifts, bannedPatterns: input.bannedPatterns })) return false;
+          if (
+            isPoolPolicyBlocked(e, {
+              level,
+              allowStrengthLifts: input.allowStrengthLifts,
+              bannedPatterns: input.bannedPatterns,
+            })
+          )
+            return false;
           if (!isBodyweightCapable(e, input.bodyweightCapability)) return false;
           if (!equipmentAllows(eqList, e.equipment)) return false;
           if (
@@ -6023,7 +6081,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
           if (raw !== pm && mg !== pm) return false;
           if (e.exerciseType !== 'isolation' && e.type !== 'isolation') return false;
           if (isBBJunk(e) || isInappropriateBB(e)) return false;
-          if (isPoolPolicyBlocked(e, { level, allowStrengthLifts: input.allowStrengthLifts, bannedPatterns: input.bannedPatterns })) return false;
+          if (
+            isPoolPolicyBlocked(e, {
+              level,
+              allowStrengthLifts: input.allowStrengthLifts,
+              bannedPatterns: input.bannedPatterns,
+            })
+          )
+            return false;
           if (!isBodyweightCapable(e, input.bodyweightCapability)) return false;
           if (!equipmentAllows(eqList, e.equipment)) return false;
           if (
@@ -6328,10 +6393,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
             ? curEx.workSets[0].weight
             : prescr.nextWeight;
         const rawScaledTop = Math.round(topAnchor * 10) / 10;
+        // P1-4: эксцентрический оверлоад реально умножает вес на W2+ (раньше обе ветки
+        // тернарника были одинаковы — no-op), но не выводит за workMax.
         let scaledTop =
-          input.eccentricMult && input.eccentricMult > 1 && curEx.role === 'primary' && maxW > 0
-            ? Math.min(maxW, rawScaledTop)
+          input.eccentricMult && input.eccentricMult > 1 && curEx.role === 'primary'
+            ? Math.round(rawScaledTop * input.eccentricMult * 10) / 10
             : rawScaledTop;
+        // Потолок workMax для любого ненулевого рабочего веса (не только изоляций).
+        if (maxW > 0 && scaledTop > maxW) scaledTop = Math.round(maxW * 10) / 10;
         if (
           curExType === 'isolation' &&
           maxW > 0 &&
@@ -6347,12 +6416,22 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
           else if (prevWs.weight > 0) ws.weight = scaledTop;
           ws.reps = si === 0 ? baseMin : si === curEx.workSets.length - 1 ? baseMax : si % 2 === 1 ? baseMax : baseMin;
         }
-        if (Array.isArray(curEx.warmupSets) && curEx.warmupSets.length > 0 && prevOldTop > 0 && scaledTop > 0 && scaledTop !== prevOldTop) {
+        if (
+          Array.isArray(curEx.warmupSets) &&
+          curEx.warmupSets.length > 0 &&
+          prevOldTop > 0 &&
+          scaledTop > 0 &&
+          scaledTop !== prevOldTop
+        ) {
           const wuRatio = scaledTop / prevOldTop;
           curEx.warmupSets = curEx.warmupSets.map((ws: any) => ({
             ...ws,
-            ...(Number.isFinite(Number(ws?.load)) ? { load: Math.max(0, Math.round(Number(ws.load) * wuRatio * 2) / 2) } : {}),
-            ...(Number.isFinite(Number(ws?.weight)) ? { weight: Math.max(0, Math.round(Number(ws.weight) * wuRatio * 2) / 2) } : {}),
+            ...(Number.isFinite(Number(ws?.load))
+              ? { load: Math.max(0, Math.round(Number(ws.load) * wuRatio * 2) / 2) }
+              : {}),
+            ...(Number.isFinite(Number(ws?.weight))
+              ? { weight: Math.max(0, Math.round(Number(ws.weight) * wuRatio * 2) / 2) }
+              : {}),
           }));
         }
         if (curEx.repsRange && curEx.repsRange.length === 2) {
@@ -6896,7 +6975,12 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       // выключалась на пустом месте.
       const schemeActive = (effVolumeScheme || 'standard') !== 'standard';
       const wPhaseArm = String((w as any).phase || '').toLowerCase();
-      const skipArmGuarantee = schemeActive || wPhaseArm === 'deload' || !!(w as any).deload || !!(w as any).taper || !!(w as any).taperApplied;
+      const skipArmGuarantee =
+        schemeActive ||
+        wPhaseArm === 'deload' ||
+        !!(w as any).deload ||
+        !!(w as any).taper ||
+        !!(w as any).taperApplied;
       const wExclArm = expandExcludedMusclesSet((w as any).excludedMuscles ?? [...permanentlyExcludedMuscles]);
       const dayMusclePlans = skipArmGuarantee ? [] : dedupeMuscles(s.sessionTag, wExclArm);
       const dayArmMuscles = new Set(dayMusclePlans.filter((mp) => ARM_MUSCLES_SET.has(mp.group)).map((mp) => mp.group));
@@ -6911,7 +6995,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
             if (mg !== m) return false;
             if (e.exerciseType !== 'isolation' && e.type !== 'isolation') return false;
             if (isBBJunk(e) || isInappropriateBB(e)) return false;
-            if (isPoolPolicyBlocked(e, { level, allowStrengthLifts: input.allowStrengthLifts, bannedPatterns: input.bannedPatterns })) return false;
+            if (
+              isPoolPolicyBlocked(e, {
+                level,
+                allowStrengthLifts: input.allowStrengthLifts,
+                bannedPatterns: input.bannedPatterns,
+              })
+            )
+              return false;
             if (!isBodyweightCapable(e, input.bodyweightCapability)) return false;
             if (!equipmentAllows(eqList, e.equipment)) return false;
             return isCandidateAllowed(e, {
@@ -7043,7 +7134,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
         if (isDeltHead && bbShoulderHeadOf({ muscle: 'shoulders', name: e.name }) !== m) return false;
         if (e.exerciseType !== 'isolation' && e.type !== 'isolation') return false;
         if (isBBJunk(e) || isInappropriateBB(e)) return false;
-        if (isPoolPolicyBlocked(e, { level, allowStrengthLifts: input.allowStrengthLifts, bannedPatterns: input.bannedPatterns })) return false;
+        if (
+          isPoolPolicyBlocked(e, {
+            level,
+            allowStrengthLifts: input.allowStrengthLifts,
+            bannedPatterns: input.bannedPatterns,
+          })
+        )
+          return false;
         if (!isBodyweightCapable(e, input.bodyweightCapability)) return false;
         if (!equipmentAllows(eqList, e.equipment)) return false;
         return isCandidateAllowed(e, {
@@ -7310,7 +7408,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
             if (mg !== tm) return false;
             if (e.exerciseType !== 'isolation' && e.type !== 'isolation') return false;
             if (isBBJunk(e) || isInappropriateBB(e)) return false;
-            if (isPoolPolicyBlocked(e, { level, allowStrengthLifts: input.allowStrengthLifts, bannedPatterns: input.bannedPatterns })) return false;
+            if (
+              isPoolPolicyBlocked(e, {
+                level,
+                allowStrengthLifts: input.allowStrengthLifts,
+                bannedPatterns: input.bannedPatterns,
+              })
+            )
+              return false;
             if (!isBodyweightCapable(e, input.bodyweightCapability)) return false;
             if (!equipmentAllows(eqList, e.equipment)) return false;
             if (best.exercises.some((x: any) => (x.exerciseName || x.name) === (e.name || e.id))) return false;
@@ -7410,7 +7515,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
               if (c.exerciseType === 'isolation' || (c as any).type === 'isolation') return false;
               if (c.type !== 'compound' && (c as any).exerciseType !== 'compound') return false;
               if (isBBJunk(c) || isInappropriateBB(c)) return false;
-              if (isPoolPolicyBlocked(c, { level, allowStrengthLifts: input.allowStrengthLifts, bannedPatterns: input.bannedPatterns })) return false;
+              if (
+                isPoolPolicyBlocked(c, {
+                  level,
+                  allowStrengthLifts: input.allowStrengthLifts,
+                  bannedPatterns: input.bannedPatterns,
+                })
+              )
+                return false;
               if (!isBodyweightCapable(c, input.bodyweightCapability)) return false;
               if (!equipmentAllows(eqList, c.equipment)) return false;
               if (excludedMuscles.has(cm) || wkExclDc.has(cm)) return false;
@@ -7595,7 +7707,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     dupMode: input.dupMode,
     dupMuscles: input.dupMuscles && input.dupMuscles.length ? [...input.dupMuscles] : undefined,
     trainingYears: input.trainingYears,
-    courseIntensity: suppressPed ? undefined : (input.courseIntensity || pedAdapt?.courseIntensity),
+    courseIntensity: suppressPed ? undefined : input.courseIntensity || pedAdapt?.courseIntensity,
     bfrMode: input.bfrMode,
     blastCruiseEnabled: input.blastCruiseEnabled,
     blastWeeks: input.blastWeeks,
@@ -7618,7 +7730,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       dupMode: input.dupMode,
       dupMuscles: input.dupMuscles && input.dupMuscles.length ? [...input.dupMuscles] : undefined,
       trainingYears: input.trainingYears,
-      courseIntensity: suppressPed ? undefined : (input.courseIntensity || pedAdapt?.courseIntensity),
+      courseIntensity: suppressPed ? undefined : input.courseIntensity || pedAdapt?.courseIntensity,
       fewerCompound: input.fewerCompound,
       rotationMode: input.rotationMode,
       intensityLevel: input.intensityLevel,
@@ -7663,6 +7775,8 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       age: input.age,
       cycleDay: input.cycleDay,
       cycleLength: input.cycleLength,
+      cycleVolumeOptIn: input.cycleVolumeOptIn === true ? true : undefined,
+      romProfile: input.romProfile && input.romProfile !== 'full' ? input.romProfile : undefined,
       painLevel: input.painLevel,
       painLocation: input.painLocation,
       soreness010: input.soreness010,
@@ -8066,7 +8180,8 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   if (weakPoints.length > 0) {
     for (const week of finalized.weeks) {
       const wAnyWk: any = week;
-      if (week.phase === 'deload' || wAnyWk.deload || wAnyWk.isDeloadLike || wAnyWk.taper || wAnyWk.taperApplied) continue;
+      if (week.phase === 'deload' || wAnyWk.deload || wAnyWk.isDeloadLike || wAnyWk.taper || wAnyWk.taperApplied)
+        continue;
       const wExclWeak = expandExcludedMusclesSet(wAnyWk.excludedMuscles || []);
       for (const sess of week.sessions) {
         const sessMuscles = new Set(sess.exercises.map((e) => collapseKey(e.muscle)));
@@ -8089,7 +8204,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
             if (!tm || collapseKey(tm) !== cw) return false;
             if (usedNames.has(ex.name)) return false;
             if (isBBJunk(ex) || isInappropriateBB(ex)) return false;
-            if (isPoolPolicyBlocked(ex, { level, allowStrengthLifts: input.allowStrengthLifts, bannedPatterns: input.bannedPatterns })) return false;
+            if (
+              isPoolPolicyBlocked(ex, {
+                level,
+                allowStrengthLifts: input.allowStrengthLifts,
+                bannedPatterns: input.bannedPatterns,
+              })
+            )
+              return false;
             if (!isBodyweightCapable(ex, input.bodyweightCapability)) return false;
             return isCandidateAllowed(ex, {
               level,
@@ -8248,7 +8370,11 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       for (const pw of finalized.weeks) {
         const pm = (pw as any).rampMult as number | undefined;
         if (pm == null) continue;
-        const pc = cycleVolumeFactor((input.cycleDay as number) + ((pw.week || 1) - 1) * 7, input.cycleLength, input.sex);
+        const pc = cycleVolumeFactor(
+          (input.cycleDay as number) + ((pw.week || 1) - 1) * 7,
+          input.cycleLength,
+          input.sex,
+        );
         if (pm * pc > bestScore) {
           bestScore = pm * pc;
           peakCycleFactor = pc;
@@ -8371,7 +8497,9 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   // мышцу в те недели, где она помечена excludedMuscles.
   for (const w of finalized.weeks as any[]) {
     const wExcl =
-      Array.isArray(w.excludedMuscles) && w.excludedMuscles.length > 0 ? expandExcludedMusclesSet(w.excludedMuscles) : null;
+      Array.isArray(w.excludedMuscles) && w.excludedMuscles.length > 0
+        ? expandExcludedMusclesSet(w.excludedMuscles)
+        : null;
     if (!wExcl) continue;
     for (const s of w.sessions || []) {
       const removed = new Set<string>();
@@ -8469,7 +8597,9 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   const hitPreserveHigherRir = (effAutoReg?.rirShift ?? 0) > 0 || (vbtReg?.rirShift ?? 0) > 0;
   // Позднее закрепление методологий (HIT / SMH / Myo-rep match) ставим ДО финальной реконсиляции целей,
   // чтобы target_volume_deficit не опирался на старые объёмы до срезки HIT/Myo-rep.
-  applyLateMethodologyEnforcement(finalized, effMethodology, input.tempoProfile, { preserveHigherRir: hitPreserveHigherRir });
+  applyLateMethodologyEnforcement(finalized, effMethodology, input.tempoProfile, {
+    preserveHigherRir: hitPreserveHigherRir,
+  });
   syncBBPlanSetShape(finalized);
   pushSchemeTrimNotes(finalized);
   reconcileVolumeTargets(finalized, { maxWorkingSets: sessLimits.maxWorkingSets });
@@ -8489,7 +8619,9 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     }
   }
   // После DUP повторно закрепляем темп/RIR только для SMH/Myo (или HIT без затирания DUP-лёгких дней).
-  applyLateMethodologyEnforcement(finalized, effMethodology, input.tempoProfile, { preserveHigherRir: hitPreserveHigherRir });
+  applyLateMethodologyEnforcement(finalized, effMethodology, input.tempoProfile, {
+    preserveHigherRir: hitPreserveHigherRir,
+  });
   // P1-1: финальное округление весов по доступным блинам ПОСЛЕ всех весовых проходов
   // (rehab/схемы/BFR/pre_exhaust/DUP); гриф 20 кг применяется только к штанговым упражнениям.
   if (input.availablePlates && input.availablePlates.length > 0) {
@@ -8533,9 +8665,37 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     refreshValidationRationale: true,
     refreshRotationRationale: true,
   });
+  // M-09: опция профиля амплитуды (дефолт full — no-op байт-в-байт).
+  applyRomProfileToPlan(finalized, input.romProfile);
+  // P1-4: финальный инвариант «рабочий вес ≤ workMax мышцы» после ВСЕХ проходов
+  // (включая добор упражнений/ротацию и эксцентрику). Страховка от обхода клампов
+  // поздними генераторами упражнений.
+  for (const week of finalized.weeks) {
+    for (const s of week.sessions) {
+      for (const ex of s.exercises) {
+        const cap = workMax[ex.muscle] || defaultWorkMax(ex.muscle);
+        if (!Number.isFinite(cap) || cap <= 0) continue;
+        for (const ws of ex.workSets || []) {
+          if (Number.isFinite(ws.weight) && ws.weight > cap) ws.weight = Math.round(cap * 10) / 10;
+        }
+      }
+    }
+  }
   // Поздние проходы изменили план после финализатора — подпись должна
   // соответствовать ИТОГОВОМУ плану, иначе первый UI-revalidate не no-op.
   stampBBPlanFinalizeSignature(finalized);
+  // M-02: детерминированный провенанс/трасса/id — в самом конце, чтобы описывать
+  // финальный план. Хеш считается по нормализованному inputSnapshot (без времени/RNG).
+  attachBBProvenance(finalized as any, {
+    source: 'bb_auto_generic',
+    mode: input.customPattern ? 'custom_split' : 'generic_split',
+    inputSnapshot: (finalized as any).inputSnapshot,
+    extra: { patternId: pattern.id, weeks: safeWeeks },
+    decisionTraceOpts: {
+      source: 'bb_auto_generic',
+      mode: input.customPattern ? 'custom_split' : 'generic_split',
+    },
+  });
   return finalized;
 }
 

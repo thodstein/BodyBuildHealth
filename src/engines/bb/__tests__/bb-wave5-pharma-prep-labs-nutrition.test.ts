@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { deriveBBPedFromPharma } from '../bb-course-sync';
-import { adaptForPEDs, assessFemalePedSafety, computeAASEquivDose, AAS_SUBSTANCE_TEQ } from '../bb-ped-adaptation.engine';
+import {
+  adaptForPEDs,
+  assessFemalePedSafety,
+  computeAASEquivDose,
+  AAS_SUBSTANCE_TEQ,
+} from '../bb-ped-adaptation.engine';
 import { pedClassesOf } from '../bb-ped-profile';
 import { jointGuardActive } from '../bb-joint-guard.engine';
 import { computeBBWeeklyBudget } from '../bb-volume.engine';
@@ -72,7 +77,9 @@ describe('Wave 5 — Pharma Auto-Sync, Female PED Safety, Contest Prep, Labs & N
       phase: 'course',
       onCourse: true,
       age: 16,
-      substances: [{ id: 'test_enan', name: 'Test E', category: 'aas', route: 'injectable', weeklyDose: 500, unit: 'mg' }],
+      substances: [
+        { id: 'test_enan', name: 'Test E', category: 'aas', route: 'injectable', weeklyDose: 500, unit: 'mg' },
+      ],
     });
     expect(minor.hasActiveCourse).toBe(false);
     expect(minor.peds).toEqual([]);
@@ -87,7 +94,7 @@ describe('Wave 5 — Pharma Auto-Sync, Female PED Safety, Contest Prep, Labs & N
 
     const adapt = adaptForPEDs(['AAS'], { chest: 20 }, { test_enan: 500, tren_acet: 200 });
     expect(adapt.perPED[0].dose).toBe(1000);
-    expect(adapt.rationale.some(r => /harm-reduction|не медназначение/i.test(r))).toBe(true);
+    expect(adapt.rationale.some((r) => /harm-reduction|не медназначение/i.test(r))).toBe(true);
 
     const female = assessFemalePedSafety({ sex: 'female', peds: ['AAS'], pedDoses: { tren_acet: 100 } });
     expect(female.virilizationRisk).toBe('high');
@@ -96,13 +103,25 @@ describe('Wave 5 — Pharma Auto-Sync, Female PED Safety, Contest Prep, Labs & N
 
     // No direct injection instructions in MGF rationale
     const plan = buildBBPlan({
-      patternId: 'upper_lower_4', level: 'advanced', goal: 'mass', weeks: 2,
+      patternId: 'upper_lower_4',
+      level: 'advanced',
+      goal: 'mass',
+      weeks: 2,
       workMax: { chest: 100, back: 110, quads: 140, hamstrings: 90, shoulders: 60, biceps: 45, triceps: 50 },
-      peds: ['MGF'], pedDoses: { MGF: 200 }, weakPoints: ['chest'],
+      peds: ['MGF'],
+      pedDoses: { MGF: 200 },
+      weakPoints: ['chest'],
     } as any);
-    const methPlan = applyPEDMethodologyToPlan(plan as any, {
-      peds: ['MGF'], pedDoses: { MGF: 200 }, level: 'advanced', goal: 'mass', totalWeeks: 2,
-    } as any);
+    const methPlan = applyPEDMethodologyToPlan(
+      plan as any,
+      {
+        peds: ['MGF'],
+        pedDoses: { MGF: 200 },
+        level: 'advanced',
+        goal: 'mass',
+        totalWeeks: 2,
+      } as any,
+    );
     expect((methPlan.rationale || []).join(' ')).not.toMatch(/колите/i);
   });
 
@@ -111,7 +130,7 @@ describe('Wave 5 — Pharma Auto-Sync, Female PED Safety, Contest Prep, Labs & N
     expect(jointGuardActive({ hasGH: false, hasAAS: true, estradiolPgMl: 11 })).toBe(true);
     expect(jointGuardActive({ hasGH: false, hasAAS: false, estradiolPgMl: 35 })).toBe(false);
 
-    const trtBudget = computeBBWeeklyBudget({ peds: ['AAS'], pedDoses: { AAS: 125 }, doseAwareMrv: 1.10 });
+    const trtBudget = computeBBWeeklyBudget({ peds: ['AAS'], pedDoses: { AAS: 125 }, doseAwareMrv: 1.1 });
     const femaleBudget = computeBBWeeklyBudget({ peds: ['AAS'], pedDoses: { anavar: 70 }, sex: 'female' });
     expect(trtBudget).toBeLessThan(150);
     expect(femaleBudget).toBeLessThan(180);
@@ -119,33 +138,63 @@ describe('Wave 5 — Pharma Auto-Sync, Female PED Safety, Contest Prep, Labs & N
 
   it('buildBBPlan gates Blast/Cruise off for naturals and applies RIR +1 on cruise weeks and PCT', () => {
     const natPlan = buildBBPlan({
-      patternId: 'upper_lower_4', level: 'intermediate', goal: 'mass', weeks: 4,
+      patternId: 'upper_lower_4',
+      level: 'intermediate',
+      goal: 'mass',
+      weeks: 4,
       workMax: { chest: 100, back: 110, quads: 140, hamstrings: 90, shoulders: 60, biceps: 45, triceps: 50 },
-      blastCruiseEnabled: true, blastWeeks: 2, cruiseWeeks: 2,
+      blastCruiseEnabled: true,
+      blastWeeks: 2,
+      cruiseWeeks: 2,
     } as any);
-    expect((natPlan.rationale || []).some(r => /Blast\/Cruise/.test(r))).toBe(false);
+    expect((natPlan.rationale || []).some((r) => /Blast\/Cruise/.test(r))).toBe(false);
 
     const bcPlan = buildBBPlan({
-      patternId: 'upper_lower_4', level: 'enhanced', trainingYears: 4, goal: 'mass', weeks: 4,
-      peds: ['AAS'], pedDoses: { AAS: 500 }, onCourse: true,
+      patternId: 'upper_lower_4',
+      level: 'enhanced',
+      trainingYears: 4,
+      goal: 'mass',
+      weeks: 4,
+      peds: ['AAS'],
+      pedDoses: { AAS: 500 },
+      onCourse: true,
       workMax: { chest: 100, back: 110, quads: 140, hamstrings: 90, shoulders: 60, biceps: 45, triceps: 50 },
-      blastCruiseEnabled: true, blastWeeks: 2, cruiseWeeks: 2,
+      blastCruiseEnabled: true,
+      blastWeeks: 2,
+      cruiseWeeks: 2,
     } as any);
     expect((bcPlan.weeks[2] as any).cruiseWeek).toBe(true);
 
     const pctPlan = buildBBPlan({
-      patternId: 'upper_lower_4', level: 'enhanced', trainingYears: 4, goal: 'mass', weeks: 2,
-      peds: ['AAS'], pedDoses: { AAS: 500 }, pedPhase: 'pct', intensityTechnique: 'rest_pause',
+      patternId: 'upper_lower_4',
+      level: 'enhanced',
+      trainingYears: 4,
+      goal: 'mass',
+      weeks: 2,
+      peds: ['AAS'],
+      pedDoses: { AAS: 500 },
+      pedPhase: 'pct',
+      intensityTechnique: 'rest_pause',
       workMax: { chest: 100, back: 110, quads: 140, hamstrings: 90, shoulders: 60, biceps: 45, triceps: 50 },
     } as any);
-    expect((pctPlan.rationale || []).some(r => /Фаза ПКТ/.test(r))).toBe(true);
+    expect((pctPlan.rationale || []).some((r) => /Фаза ПКТ/.test(r))).toBe(true);
   });
 
   it('Contest prep fixes: female water floor >=1.5L, wake timeline, prepWeightAdvice cut %, stageWeightKg post-show, 12w post-show log, DST taper', () => {
     const fCfg: BBContestPrepConfig = {
-      sex: 'female', category: 'bikini', weightKg: 55, experienceLevel: 'intermediate', enhanced: false, prepCount: 1,
-      showDate: '2026-12-20', weeksOut: 2, trainingProtocol: 'bb',
-      carbLoadStrategy: 'moderate', waterStrategy: 'tapered', sodiumStrategy: 'tapered', confirmedManipulation: true,
+      sex: 'female',
+      category: 'bikini',
+      weightKg: 55,
+      experienceLevel: 'intermediate',
+      enhanced: false,
+      prepCount: 1,
+      showDate: '2027-06-20',
+      weeksOut: 2,
+      trainingProtocol: 'bb',
+      carbLoadStrategy: 'moderate',
+      waterStrategy: 'tapered',
+      sodiumStrategy: 'tapered',
+      confirmedManipulation: true,
       schedule: { wake: '06:30', stage: '12:00' },
     };
     const pw = buildPeakWeek(fCfg);
@@ -154,7 +203,10 @@ describe('Wave 5 — Pharma Auto-Sync, Female PED Safety, Contest Prep, Labs & N
     const tl = buildShowTimeline(fCfg);
     expect(tl[0].time).toBe('06:30');
 
-    const plan = buildBBContestPrepPlan({ ...fCfg, sex: 'male', category: 'mens_physique', weightKg: 90 }, { prepWeeks: 8, taperWeeks: 2 });
+    const plan = buildBBContestPrepPlan(
+      { ...fCfg, sex: 'male', category: 'mens_physique', weightKg: 90 },
+      { prepWeeks: 8, taperWeeks: 2 },
+    );
     const advice = prepWeightAdvice(
       [
         { date: '2026-10-01', weight: 86 },
@@ -178,27 +230,86 @@ describe('Wave 5 — Pharma Auto-Sync, Female PED Safety, Contest Prep, Labs & N
     // Post-show log supports weeks 1..12
     expect(isPostShowWeekEntry({ week: 12, dateIso: '2026-12-30' })).toBe(true);
     savePostShowEntry('w5_test_plan', { week: 10, dateIso: '2026-12-25', weightKg: 82 });
-    expect(getPostShowLog('w5_test_plan').some(e => e.week === 10)).toBe(true);
+    expect(getPostShowLog('w5_test_plan').some((e) => e.week === 10)).toBe(true);
 
     // planTwoShowSequence extends workSets when overreach increases sets
     const fakeBb = {
-      weeks: [{
-        week: 1, phase: 'accumulation',
-        sessions: [{ exercises: [{ muscle: 'chest', sets: 3, workSets: [{ reps: 10, rir: 2, weight: 80 }, { reps: 10, rir: 2, weight: 80 }, { reps: 10, rir: 2, weight: 80 }] }] }],
-      }, { week: 2, phase: 'peaking', sessions: [{ exercises: [{ muscle: 'chest', sets: 3, workSets: [{ reps: 10, rir: 2, weight: 80 }] }] }] }],
+      weeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              exercises: [
+                {
+                  muscle: 'chest',
+                  sets: 3,
+                  workSets: [
+                    { reps: 10, rir: 2, weight: 80 },
+                    { reps: 10, rir: 2, weight: 80 },
+                    { reps: 10, rir: 2, weight: 80 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          week: 2,
+          phase: 'peaking',
+          sessions: [{ exercises: [{ muscle: 'chest', sets: 3, workSets: [{ reps: 10, rir: 2, weight: 80 }] }] }],
+        },
+      ],
     } as any;
     const seq = planTwoShowSequence(fakeBb, [{ weekNumber: 2 }]);
-    const ex0 = (seq.plan.weeks[0].sessions[0].exercises[0] as any);
+    const ex0 = seq.plan.weeks[0].sessions[0].exercises[0] as any;
     expect(ex0.workSets.length).toBe(ex0.sets);
 
     // Prep cycle labMrvMultiplier & short inter-show gap
-    const vpNorm = prepVolumePlan({ category: 'mens_physique', sex: 'male', accentMuscles: [], minimalMuscles: [], weeks: 10, taperWeeks: 2, showDate: '2026-12-20', level: 'intermediate', enhanced: false, weightKg: 80, experienceLevel: 'intermediate' }, 7);
-    const vpLab = prepVolumePlan({ category: 'mens_physique', sex: 'male', accentMuscles: [], minimalMuscles: [], weeks: 10, taperWeeks: 2, showDate: '2026-12-20', level: 'intermediate', enhanced: false, weightKg: 80, experienceLevel: 'intermediate', labMrvMultiplier: 0.8 }, 7);
+    const vpNorm = prepVolumePlan(
+      {
+        category: 'mens_physique',
+        sex: 'male',
+        accentMuscles: [],
+        minimalMuscles: [],
+        weeks: 10,
+        taperWeeks: 2,
+        showDate: '2027-06-20',
+        level: 'intermediate',
+        enhanced: false,
+        weightKg: 80,
+        experienceLevel: 'intermediate',
+      },
+      7,
+    );
+    const vpLab = prepVolumePlan(
+      {
+        category: 'mens_physique',
+        sex: 'male',
+        accentMuscles: [],
+        minimalMuscles: [],
+        weeks: 10,
+        taperWeeks: 2,
+        showDate: '2027-06-20',
+        level: 'intermediate',
+        enhanced: false,
+        weightKg: 80,
+        experienceLevel: 'intermediate',
+        labMrvMultiplier: 0.8,
+      },
+      7,
+    );
     expect(vpLab.scaledTargetSetsPerMusclePerWeek[1]).toBeLessThan(vpNorm.scaledTargetSetsPerMusclePerWeek[1]);
 
     const season = buildPrepSeason({
-      category: 'mens_physique', sex: 'male', accentMuscles: [], minimalMuscles: [],
-      level: 'intermediate', enhanced: false, weightKg: 80, experienceLevel: 'intermediate',
+      category: 'mens_physique',
+      sex: 'male',
+      accentMuscles: [],
+      minimalMuscles: [],
+      level: 'intermediate',
+      enhanced: false,
+      weightKg: 80,
+      experienceLevel: 'intermediate',
       competitions: [
         { id: 'c1', name: 'Show 1', date: '2027-06-01', priority: 'B' },
         { id: 'c2', name: 'Show 2', date: '2027-06-15', priority: 'A' },
@@ -225,13 +336,21 @@ describe('Wave 5 — Pharma Auto-Sync, Female PED Safety, Contest Prep, Labs & N
     expect(adj.warnings.length).toBeGreaterThanOrEqual(4);
 
     const autoRes = applyBBNutritionToTargets({
-      protein: 180, fats: 70, carbs: 80, todayDow: 1,
+      protein: 180,
+      fats: 70,
+      carbs: 80,
+      todayDow: 1,
       bbNote: { trainDays: [1, 3, 5], insulinIU: 15, insulinCarbsG: 150 },
     });
     expect(autoRes.carbs).toBe(150);
 
     const lockedRes = applyBBNutritionToTargets({
-      protein: 180, fats: 70, carbs: 80, kcal: 1670, todayDow: 1, locked: true,
+      protein: 180,
+      fats: 70,
+      carbs: 80,
+      kcal: 1670,
+      todayDow: 1,
+      locked: true,
       bbNote: { trainDays: [1, 3, 5], insulinIU: 15, insulinCarbsG: 150, kcal: 2800 },
     });
     expect(lockedRes.carbs).toBe(80);

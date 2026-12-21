@@ -117,11 +117,11 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
     <div style={{ position:'fixed', inset:0, zIndex:250, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.85)', paddingBottom:'env(safe-area-inset-bottom, 0px)' }}
       onClick={onClose}>
       <div onClick={e => e.stopPropagation()} ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Замена упражнения: ${exSwapModal.currentName}`} tabIndex={-1} style={{ width:'88%', maxWidth:400, maxHeight:'78vh', borderRadius:16, background:'var(--card-bg, #18181b)', color:'var(--text, #fff)', border:'1px solid var(--border, rgba(255,255,255,0.1))', overflow:'hidden', outline:'none' }}>
-        <div style={{ height:3, background:'linear-gradient(90deg,#00e68a,#00c853)' }} />
+        <div style={{ height:3, background:'linear-gradient(90deg,var(--accent, #00e68a),var(--bb-tint-00c853, #00c853))' }} />
         <div style={{ padding:'14px 16px', maxHeight:'calc(78vh - 3px)', overflowY:'auto' }}>
           <div style={{ fontSize:14, fontWeight:700, color:'var(--accent, #00e68a)', marginBottom:10 }}>🔄 Замена: {exSwapModal.currentName}</div>
           {injSet.has(swapNormMuscle) && (
-            <div style={{ fontSize:10, color:'#fbbf24', marginBottom:8, padding:'5px 8px', borderRadius:8, background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.3)' }}>
+            <div style={{ fontSize:10, color:'var(--warning, #fbbf24)', marginBottom:8, padding:'5px 8px', borderRadius:8, background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.3)' }}>
               ⚠ Группа в активной травме — оставлены только безопасные варианты.
             </div>
           )}

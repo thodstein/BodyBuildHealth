@@ -37,9 +37,9 @@ import {
   type BbPoseView,
 } from '../../../engines/bb/bb-pose-metrics.engine';
 
-const ACCENT = '#00e68a';
-const WARN = '#f59e0b';
-const ERR = '#f87171';
+const ACCENT = 'var(--accent, #00e68a)';
+const WARN = 'var(--warning, #f59e0b)';
+const ERR = 'var(--danger, #f87171)';
 
 const btn = (bg: string, border: string, color: string): React.CSSProperties => ({
   minHeight: 44, padding: '10px 14px', borderRadius: 12, background: bg,
@@ -245,7 +245,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
   return (
     <div data-bb="pose-capture" style={{ marginTop: 8, padding: '10px', borderRadius: 10, background: 'rgba(56,189,248,0.05)', border: '1px solid rgba(56,189,248,0.18)' }}>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🎥 Видео-разбор позы (OHS)</div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)' }}>🎥 Видео-разбор позы (OHS)</div>
         <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
           {(['front', 'side'] as BbPoseView[]).map((v) => (
             <button
@@ -257,7 +257,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
               style={{
                 ...btn(view === v ? 'rgba(0,230,138,0.16)' : 'rgba(255,255,255,0.05)',
                   view === v ? 'rgba(0,230,138,0.4)' : 'rgba(255,255,255,0.14)',
-                  view === v ? ACCENT : '#fff'),
+                  view === v ? ACCENT : 'var(--text, #fff)'),
                 minHeight: 40, padding: '8px 10px', fontSize: 11,
               }}
             >{v === 'front' ? 'Спереди' : 'Сбоку'}</button>
@@ -265,13 +265,13 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
         </div>
       </div>
 
-      <div style={{ fontSize: 10, color: '#94a3b8', lineHeight: 1.45, marginBottom: 6 }} data-bb="pose-view-note">
+      <div style={{ fontSize: 10, color: 'var(--text-soft, #94a3b8)', lineHeight: 1.45, marginBottom: 6 }} data-bb="pose-view-note">
         {BB_POSE_VIEW_NOTE[view]} {BB_POSE_2D_NOTE}
       </div>
 
       {/* Второй ракурс не теряется: его итог виден и открывается одной кнопкой. */}
       {other?.summary && (
-        <div data-bb="pose-other-view" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>
+        <div data-bb="pose-other-view" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 10, color: 'var(--text-soft, #94a3b8)', marginBottom: 6 }}>
           <span>
             {other.view === 'front' ? 'Спереди' : 'Сбоку'}: разобрано · {other.summary.framesPosed} из {other.summary.framesTotal} кадров · качество: {BB_POSE_QUALITY_RU[other.summary.quality]}
             {other.applied ? ' · перенесено в скрининг' : ''}
@@ -280,18 +280,18 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
             type="button"
             data-bb="pose-other-open"
             onClick={() => onView(other.view)}
-            style={{ ...btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', '#fff'), minHeight: 36, padding: '6px 8px', fontSize: 10 }}
+            style={{ ...btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', 'var(--text, #fff)'), minHeight: 36, padding: '6px 8px', fontSize: 10 }}
           >Открыть</button>
         </div>
       )}
 
-      <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45, marginBottom: 6 }}>
+      <div style={{ fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.45, marginBottom: 6 }}>
         <b>{guide.title}.</b> {guide.cam} · {guide.dist} · {guide.height}
       </div>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
         {/* АПК: системная камера телефона — надёжный путь в WebView */}
-        <label data-bb="pose-camera" aria-label={isNative ? 'Снять видео на камеру телефона' : 'Снять видео на камеру'} style={{ ...btn('linear-gradient(135deg,#0ea5e9,#0284c7)', 'rgba(56,189,248,0.4)', '#fff'), flex: '1 1 170px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+        <label data-bb="pose-camera" aria-label={isNative ? 'Снять видео на камеру телефона' : 'Снять видео на камеру'} style={{ ...btn('linear-gradient(135deg,var(--bb-tint-0ea5e9, #0ea5e9),var(--bb-tint-0284c7, #0284c7))', 'rgba(56,189,248,0.4)', 'var(--text, #fff)'), flex: '1 1 170px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
           📷 Снять видео
           <input
             type="file"
@@ -303,7 +303,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
             onChange={(e) => { handleFile(e.target.files?.[0] ?? null); e.target.value = ''; }}
           />
         </label>
-        <label data-bb="pose-gallery" aria-label="Выбрать видео из галереи" style={{ ...btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', '#fff'), flex: '0 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <label data-bb="pose-gallery" aria-label="Выбрать видео из галереи" style={{ ...btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', 'var(--text, #fff)'), flex: '0 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           🎬 Из галереи
           <input
             type="file"
@@ -317,12 +317,12 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
         {canLive && !isNative && (
           live
             ? <button type="button" data-bb="pose-stop" onClick={stopLiveAndAnalyze} style={btn('rgba(239,68,68,0.12)', 'rgba(239,68,68,0.3)', ERR)}>⏹ Стоп и разобрать ({livePosed})</button>
-            : <button type="button" data-bb="pose-live" onClick={startLive} disabled={busy} style={btn('rgba(56,189,248,0.15)', 'rgba(56,189,248,0.3)', '#38bdf8')}>📹 Живая камера</button>
+            : <button type="button" data-bb="pose-live" onClick={startLive} disabled={busy} style={btn('rgba(56,189,248,0.15)', 'rgba(56,189,248,0.3)', 'var(--info, #38bdf8)')}>📹 Живая камера</button>
         )}
       </div>
 
       {isNative && (
-        <div style={{ marginTop: 4, fontSize: 10, color: '#fff', opacity: 0.85, lineHeight: 1.4 }}>
+        <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, lineHeight: 1.4 }}>
           АПК: откроется системная камера телефона. Снимите 5 повторов в полный рост — видео покажется на весь экран, разбор появится ниже.
         </div>
       )}
@@ -330,18 +330,18 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
       {/* Видео (в карточке — компактно; полный экран — кнопкой) */}
       {source && (
         <div style={{ marginTop: 6 }} data-bb="pose-video-wrap">
-          <video ref={videoRef} src={source.url} data-bb="pose-video" playsInline muted controls style={{ width: '100%', maxHeight: 220, borderRadius: 8, background: '#000' }} />
+          <video ref={videoRef} src={source.url} data-bb="pose-video" playsInline muted controls style={{ width: '100%', maxHeight: 220, borderRadius: 8, background: 'var(--bb-tint-000, #000)' }} />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
             <button type="button" data-bb="pose-analyze" onClick={runAnalysis} disabled={busy} style={btn('rgba(0,230,138,0.14)', 'rgba(0,230,138,0.35)', ACCENT)}>
               {busy ? `🔍 Разбор… ${progress}%` : '🔍 Разобрать видео'}
             </button>
-            <button type="button" data-bb="pose-stage-open" onClick={() => setStage('file')} style={btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', '#fff')}>⛶ На весь экран</button>
+            <button type="button" data-bb="pose-stage-open" onClick={() => setStage('file')} style={btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', 'var(--text, #fff)')}>⛶ На весь экран</button>
           </div>
         </div>
       )}
 
       {busy && (
-        <div role="status" data-bb="pose-progress" style={{ marginTop: 6, fontSize: 11, color: '#38bdf8' }}>
+        <div role="status" data-bb="pose-progress" style={{ marginTop: 6, fontSize: 11, color: 'var(--info, #38bdf8)' }}>
           ⏳ {BB_POSE_STATUS_RU.busy} {progress}%
         </div>
       )}
@@ -356,17 +356,17 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
           <div style={{ fontSize: 11, fontWeight: 800, color }}>
             📊 {view === 'front' ? 'Фронтально' : 'Сбоку'} · качество: {BB_POSE_QUALITY_RU[result!.quality]}
           </div>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 11, color: '#fff', lineHeight: 1.5 }}>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 11, color: 'var(--text, #fff)', lineHeight: 1.5 }}>
             {lines.map((l, i) => <li key={i}>{l}</li>)}
           </ul>
-          <div style={{ fontSize: 9.5, color: '#94a3b8', marginTop: 4, lineHeight: 1.45 }}>{BB_POSE_APPLY_NOTE}</div>
+          <div style={{ fontSize: 9.5, color: 'var(--text-soft, #94a3b8)', marginTop: 4, lineHeight: 1.45 }}>{BB_POSE_APPLY_NOTE}</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
             <button
               type="button"
               data-bb="pose-apply"
               onClick={onApply}
               disabled={!canApply || applied}
-              style={btn(applied ? 'rgba(255,255,255,0.04)' : 'rgba(0,230,138,0.14)', 'rgba(0,230,138,0.35)', applied ? '#94a3b8' : ACCENT)}
+              style={btn(applied ? 'rgba(255,255,255,0.04)' : 'rgba(0,230,138,0.14)', 'rgba(0,230,138,0.35)', applied ? 'var(--text-soft, #94a3b8)' : ACCENT)}
             >{applied ? '✓ Перенесено в скрининг' : '→ В скрининг'}</button>
             <button
               type="button"
@@ -378,9 +378,9 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
                   flash('📋 Скопировано');
                 } catch { flash('Не удалось скопировать'); }
               }}
-              style={btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.12)', '#fff')}
+              style={btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.12)', 'var(--text, #fff)')}
             >📋 Копировать</button>
-            {shareMsg && <span role="status" style={{ fontSize: 10, color: '#fff', alignSelf: 'center' }}>{shareMsg}</span>}
+            {shareMsg && <span role="status" style={{ fontSize: 10, color: 'var(--text, #fff)', alignSelf: 'center' }}>{shareMsg}</span>}
           </div>
         </div>
       )}
@@ -388,12 +388,12 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
       {/* Полноэкранное видео (портал в body) */}
       {stage && typeof document !== 'undefined' && ReactDOM.createPortal(
         <div data-bb="pose-stage" role="dialog" aria-modal="true" aria-label="Видео разбора позы"
-          style={{ position: 'fixed', inset: 0, zIndex: 9999, background: '#000', display: 'flex', flexDirection: 'column' }}>
+          style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'var(--bb-tint-000, #000)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', paddingTop: 'max(12px, env(safe-area-inset-top))', background: 'linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0))' }}>
-            <div style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {stage === 'live' ? `📹 Камера — кадров с позой: ${livePosed}` : `🎬 ${source?.name || 'Видео приседа'}`}
             </div>
-            <button type="button" data-bb="pose-stage-close" aria-label="Закрыть видео" onClick={closeStage} style={btn('rgba(255,255,255,0.1)', 'rgba(255,255,255,0.2)', '#fff')}>✕</button>
+            <button type="button" data-bb="pose-stage-close" aria-label="Закрыть видео" onClick={closeStage} style={btn('rgba(255,255,255,0.1)', 'rgba(255,255,255,0.2)', 'var(--text, #fff)')}>✕</button>
           </div>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <video
@@ -402,19 +402,19 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
               playsInline
               muted
               controls={stage === 'file'}
-              style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
+              style={{ width: '100%', height: '100%', objectFit: 'contain', background: 'var(--bb-tint-000, #000)' }}
             />
           </div>
           <div style={{ padding: 12, paddingBottom: 'max(16px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 8, background: 'linear-gradient(0deg, rgba(0,0,0,0.92), rgba(0,0,0,0))' }}>
             {stage === 'live' && (
-              <button type="button" data-bb="pose-stage-stop" onClick={stopLiveAndAnalyze} style={btn('rgba(239,68,68,0.2)', 'rgba(239,68,68,0.4)', '#fff')}>⏹ Стоп и разобрать</button>
+              <button type="button" data-bb="pose-stage-stop" onClick={stopLiveAndAnalyze} style={btn('rgba(239,68,68,0.2)', 'rgba(239,68,68,0.4)', 'var(--text, #fff)')}>⏹ Стоп и разобрать</button>
             )}
             {stage === 'file' && (
-              <button type="button" data-bb="pose-stage-analyze" onClick={runAnalysis} disabled={busy} style={btn('rgba(0,230,138,0.2)', 'rgba(0,230,138,0.45)', '#fff')}>
+              <button type="button" data-bb="pose-stage-analyze" onClick={runAnalysis} disabled={busy} style={btn('rgba(0,230,138,0.2)', 'rgba(0,230,138,0.45)', 'var(--text, #fff)')}>
                 {busy ? `⏳ Разбор… ${progress}%` : '🔍 Разобрать видео'}
               </button>
             )}
-            <div style={{ fontSize: 10, color: '#fff', textAlign: 'center', lineHeight: 1.4 }}>{guide.cam} · {guide.dist}</div>
+            <div style={{ fontSize: 10, color: 'var(--text, #fff)', textAlign: 'center', lineHeight: 1.4 }}>{guide.cam} · {guide.dist}</div>
           </div>
         </div>,
         document.body,

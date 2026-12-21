@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import {
-  buildBBPlan,
-  type BBBuilderInput,
-} from '../bb-builder.engine';
+import { buildBBPlan, type BBBuilderInput } from '../bb-builder.engine';
 import { applyTaperToFinalWeeks, isDeloadLikeWeek, detectGarbageVolume } from '../bb-autocoach.engine';
-import { applyDiaryVolumeCorrection, autoUpdateWeakPoints, applyRegressedMuscleRelief } from '../bb-progression-feedback.engine';
+import {
+  applyDiaryVolumeCorrection,
+  autoUpdateWeakPoints,
+  applyRegressedMuscleRelief,
+} from '../bb-progression-feedback.engine';
 import { validateBBPlan } from '../bb-validator.engine';
 import { buildBBPlanFact, bbPlanFactSummary, bbStrengthBadge } from '../bb-plan-fact.engine';
 import { extractMesocycleProgression } from '../bb-mesocycle-progression.engine';
@@ -24,29 +25,52 @@ import { join } from 'node:path';
  */
 
 const WM = {
-  chest: 100, back: 120, shoulders: 60, quads: 140, hamstrings: 110,
-  glutes: 120, biceps: 50, triceps: 55, calves: 80, traps: 70, forearms: 40,
-  delt_front: 45, delt_mid: 45, delt_rear: 40, abs: 50, lower_back: 90,
-  adductors: 60, neck: 40,
+  chest: 100,
+  back: 120,
+  shoulders: 60,
+  quads: 140,
+  hamstrings: 110,
+  glutes: 120,
+  biceps: 50,
+  triceps: 55,
+  calves: 80,
+  traps: 70,
+  forearms: 40,
+  delt_front: 45,
+  delt_mid: 45,
+  delt_rear: 40,
+  abs: 50,
+  lower_back: 90,
+  adductors: 60,
+  neck: 40,
 };
 
-const base = (over: Partial<BBBuilderInput> = {}): BBBuilderInput => ({
-  patternId: 'ppl_6',
-  level: 'intermediate',
-  trainingYears: 4,
-  goal: 'mass',
-  weeks: 12,
-  workMax: WM,
-  weakPoints: [],
-  volumeGoal: 'mav',
-  ...over,
-} as BBBuilderInput);
+const base = (over: Partial<BBBuilderInput> = {}): BBBuilderInput =>
+  ({
+    patternId: 'ppl_6',
+    level: 'intermediate',
+    trainingYears: 4,
+    goal: 'mass',
+    weeks: 12,
+    workMax: WM,
+    weakPoints: [],
+    volumeGoal: 'mav',
+    ...over,
+  }) as BBBuilderInput;
 
 const setsOf = (w: any): number =>
   (w.sessions || []).flatMap((s: any) => s.exercises || []).reduce((a: number, e: any) => a + (e.sets || 0), 0);
 
-beforeEach(() => { try { localStorage.clear(); } catch { /* noop */ } });
-afterEach(() => { vi.restoreAllMocks(); });
+beforeEach(() => {
+  try {
+    localStorage.clear();
+  } catch {
+    /* noop */
+  }
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /* ─────────────────── P0-1: taper-гарды в финализаторе ─────────────────── */
 
@@ -91,7 +115,10 @@ describe('P0-1: taper-недели защищены от объем-добавл
     const entryComments = tapered[0].sessions.flatMap((s: any) => s.exercises).map((e: any) => String(e.comment || ''));
     expect(entryComments.every((c: string) => !/объём ×1[.,]0/.test(c))).toBe(true);
     // Множители реальных reducer-недель честно описаны.
-    const taperComments = realTapers.flatMap((w: any) => w.sessions).flatMap((s: any) => s.exercises).map((e: any) => String(e.comment || ''));
+    const taperComments = realTapers
+      .flatMap((w: any) => w.sessions)
+      .flatMap((s: any) => s.exercises)
+      .map((e: any) => String(e.comment || ''));
     expect(taperComments.some((c: string) => /объём ×0[.,]75/.test(c))).toBe(true);
     expect(taperComments.some((c: string) => /объём ×0[.,]5/.test(c))).toBe(true);
   });
@@ -149,7 +176,11 @@ describe('P0-3: packingV2 действительно распределяет с
     const total = (p: any) => p.weeks.reduce((a: number, w: any) => a + setsOf(w), 0);
     const drift = Math.abs(total(on) - total(off)) / total(off);
     expect(drift).toBeLessThanOrEqual(0.01);
-    const exCount = (p: any) => p.weeks[0].sessions.reduce((a: number, s: any) => a + s.exercises.filter((e: any) => !(e as any).warmupActivator).length, 0);
+    const exCount = (p: any) =>
+      p.weeks[0].sessions.reduce(
+        (a: number, s: any) => a + s.exercises.filter((e: any) => !(e as any).warmupActivator).length,
+        0,
+      );
     expect(exCount(on)).toBeGreaterThanOrEqual(exCount(off) - 2);
     const v = validateBBPlan(on, { level: 'intermediate' } as any);
     expect(v.issues.filter((i: any) => i.level === 'error')).toHaveLength(0);
@@ -166,49 +197,86 @@ describe('P0-3: packingV2 действительно распределяет с
 
 describe('P0-4: правило «мышца вне тега сессии» снова работает', () => {
   it('Push-сессия со спиной → мусор (раньше IIFE всегда возвращал true)', () => {
-    const weeks: any[] = [{
-      week: 1, phase: 'accumulation',
-      sessions: [{
-        sessionTag: 'Push',
-        exercises: [
-          { name: 'Жим штанги лёжа', muscle: 'chest', sets: 4, workSets: [], role: 'primary' },
-          { name: 'Подтягивания', muscle: 'back', sets: 4, workSets: [], role: 'accessory' },
+    const weeks: any[] = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        sessions: [
+          {
+            sessionTag: 'Push',
+            exercises: [
+              { name: 'Жим штанги лёжа', muscle: 'chest', sets: 4, workSets: [], role: 'primary' },
+              { name: 'Подтягивания', muscle: 'back', sets: 4, workSets: [], role: 'accessory' },
+            ],
+          },
         ],
-      }],
-    }];
+      },
+    ];
     const garbage = detectGarbageVolume(weeks, []);
     expect(garbage.some((g: any) => g.muscle === 'back')).toBe(true);
     expect(garbage[0].reason).toMatch(/не входит в тег сессии/);
   });
 
   it('Legs-сессия с грудью → мусор; симметрично Push/Pull', () => {
-    const mk = (tag: string, muscle: string): any[] => [{
-      week: 1, phase: 'accumulation',
-      sessions: [{ sessionTag: tag, exercises: [{ name: 'X', muscle, sets: 3, workSets: [], role: 'accessory' }] }],
-    }];
+    const mk = (tag: string, muscle: string): any[] => [
+      {
+        week: 1,
+        phase: 'accumulation',
+        sessions: [{ sessionTag: tag, exercises: [{ name: 'X', muscle, sets: 3, workSets: [], role: 'accessory' }] }],
+      },
+    ];
     expect(detectGarbageVolume(mk('Legs', 'chest'), []).length).toBe(1);
     expect(detectGarbageVolume(mk('Legs', 'back'), []).length).toBe(1);
     expect(detectGarbageVolume(mk('Pull', 'chest'), []).length).toBe(1);
   });
 
   it('свои мышцы в своём теге — не мусор', () => {
-    const weeks: any[] = [{
-      week: 1, phase: 'accumulation',
-      sessions: [
-        { sessionTag: 'Push', exercises: [{ name: 'Жим', muscle: 'chest', sets: 4, workSets: [], role: 'primary' }, { name: 'Мах', muscle: 'shoulders', sets: 3, workSets: [], role: 'accessory' }] },
-        { sessionTag: 'Pull', exercises: [{ name: 'Тяга', muscle: 'back', sets: 4, workSets: [], role: 'primary' }, { name: 'Сгиб', muscle: 'biceps', sets: 3, workSets: [], role: 'accessory' }] },
-        { sessionTag: 'Legs', exercises: [{ name: 'Присед', muscle: 'quads', sets: 4, workSets: [], role: 'primary' }] },
-        { sessionTag: 'Upper', exercises: [{ name: 'Всё подряд', muscle: 'forearms', sets: 3, workSets: [], role: 'accessory' }] },
-      ],
-    }];
+    const weeks: any[] = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        sessions: [
+          {
+            sessionTag: 'Push',
+            exercises: [
+              { name: 'Жим', muscle: 'chest', sets: 4, workSets: [], role: 'primary' },
+              { name: 'Мах', muscle: 'shoulders', sets: 3, workSets: [], role: 'accessory' },
+            ],
+          },
+          {
+            sessionTag: 'Pull',
+            exercises: [
+              { name: 'Тяга', muscle: 'back', sets: 4, workSets: [], role: 'primary' },
+              { name: 'Сгиб', muscle: 'biceps', sets: 3, workSets: [], role: 'accessory' },
+            ],
+          },
+          {
+            sessionTag: 'Legs',
+            exercises: [{ name: 'Присед', muscle: 'quads', sets: 4, workSets: [], role: 'primary' }],
+          },
+          {
+            sessionTag: 'Upper',
+            exercises: [{ name: 'Всё подряд', muscle: 'forearms', sets: 3, workSets: [], role: 'accessory' }],
+          },
+        ],
+      },
+    ];
     expect(detectGarbageVolume(weeks, [])).toHaveLength(0);
   });
 
   it('слабая мышца вне тега — НЕ мусор (специализация важнее гигиены)', () => {
-    const weeks: any[] = [{
-      week: 1, phase: 'accumulation',
-      sessions: [{ sessionTag: 'Push', exercises: [{ name: 'Подтягивания', muscle: 'back', sets: 4, workSets: [], role: 'accessory' }] }],
-    }];
+    const weeks: any[] = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        sessions: [
+          {
+            sessionTag: 'Push',
+            exercises: [{ name: 'Подтягивания', muscle: 'back', sets: 4, workSets: [], role: 'accessory' }],
+          },
+        ],
+      },
+    ];
     expect(detectGarbageVolume(weeks, ['back'])).toHaveLength(0);
   });
 });
@@ -325,12 +393,14 @@ describe('PRO-GAP3/4: падение e1RM даёт разгрузку, а не �
     expect(chestAfter).toBeLessThan(chestBefore);
     expect(backAfter).toBe(backBefore);
     // RIR +1 у разгружаемых упражнений.
-    const rirs = out.weeks[0].sessions.flatMap((s: any) => s.exercises)
+    const rirs = out.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
       .filter((e: any) => e.muscle === 'chest' && !(e as any).warmupActivator)
       .map((e: any) => e.rir ?? 0);
     expect(rirs.length).toBeGreaterThan(0);
     // Пол 2 сета — не режем в одиночный сет.
-    const sets = out.weeks[0].sessions.flatMap((s: any) => s.exercises)
+    const sets = out.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
       .filter((e: any) => e.muscle === 'chest' && !(e as any).warmupActivator)
       .map((e: any) => e.sets || 0);
     expect(Math.min(...sets)).toBeGreaterThanOrEqual(2);
@@ -348,9 +418,12 @@ describe('PRO-GAP3/4: падение e1RM даёт разгрузку, а не �
     try {
       const sessions = declining();
       localStorage.setItem('he_workout_log_v2', JSON.stringify(sessions));
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     const plan: any = buildBBPlan(base({ weeks: 8 }));
-    const chestComments = plan.weeks.flatMap((w: any) => w.sessions)
+    const chestComments = plan.weeks
+      .flatMap((w: any) => w.sessions)
       .flatMap((s: any) => s.exercises)
       .filter((e: any) => e.muscle === 'chest')
       .map((e: any) => String(e.comment || ''));
@@ -362,9 +435,11 @@ describe('PRO-GAP3/4: падение e1RM даёт разгрузку, а не �
 /* ─────────────────── PRO-GAP6: возраст (masters/teen) ─────────────────── */
 
 describe('PRO-GAP6: возраст в билдере (opt-in, без age — байт-в-байт)', () => {
-  const vol = (p: any): number => p.weeks[0].sessions
-    .flatMap((s: any) => s.exercises).filter((e: any) => !(e as any).warmupActivator)
-    .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+  const vol = (p: any): number =>
+    p.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => !(e as any).warmupActivator)
+      .reduce((a: number, e: any) => a + (e.sets || 0), 0);
 
   it('без age — поведение прежнее', () => {
     const a = buildBBPlan(base());
@@ -384,7 +459,10 @@ describe('PRO-GAP6: возраст в билдере (opt-in, без age — б�
     for (const age of [25, 45, 55, 65]) {
       const p = buildBBPlan(base({ age } as Partial<BBBuilderInput>));
       const v = validateBBPlan(p, { level: 'intermediate' } as any);
-      expect(v.issues.filter((i: any) => i.level === 'error'), `age=${age}`).toHaveLength(0);
+      expect(
+        v.issues.filter((i: any) => i.level === 'error'),
+        `age=${age}`,
+      ).toHaveLength(0);
     }
   });
 });
@@ -422,7 +500,10 @@ describe('PRO-GAP1: пост-делодный скачок объёма устр
     // неделя не подскакивает относительно делодной больше чем на разумный шаг.
     let deloadIdx = -1;
     for (let i = 1; i < vol.length; i++) {
-      if (plan.weeks[i].phase === 'deload' || (plan.weeks[i] as any).deload) { deloadIdx = i; break; }
+      if (plan.weeks[i].phase === 'deload' || (plan.weeks[i] as any).deload) {
+        deloadIdx = i;
+        break;
+      }
     }
     expect(deloadIdx, 'в 12-нед плане deloadFreq=4 должен быть делод').toBeGreaterThan(0);
     if (deloadIdx + 1 < vol.length) {
@@ -472,10 +553,19 @@ describe('PRO-GAP1: пост-делодный скачок объёма устр
 
   it('blast/cruise сохраняет свою волну (rate-limiter не трогает множитель режима)', () => {
     // Wave 5: Blast/Cruise разрешён только на курсе (не для натуралов).
-    const plan: any = buildBBPlan(base({
-      level: 'enhanced', peds: ['AAS'], pedDoses: { AAS: 500 }, onCourse: true,
-      weeks: 12, deloadFreq: 8, blastCruiseEnabled: true, blastWeeks: 8, cruiseWeeks: 4,
-    }));
+    const plan: any = buildBBPlan(
+      base({
+        level: 'enhanced',
+        peds: ['AAS'],
+        pedDoses: { AAS: 500 },
+        onCourse: true,
+        weeks: 12,
+        deloadFreq: 8,
+        blastCruiseEnabled: true,
+        blastWeeks: 8,
+        cruiseWeeks: 4,
+      }),
+    );
     expect(plan.rationale.join(' ')).toMatch(/blast|cruise|Blast/i);
     const vol = setsByWeek(plan);
     expect(Math.min(...vol)).toBeGreaterThan(0);
@@ -486,7 +576,9 @@ describe('PRO-GAP1: пост-делодный скачок объёма устр
 
 describe('PRO-GAP8: личная калибровка MEV доходит до гардов финализатора', () => {
   const calWithUserMev = (cb: any): any => ({
-    id: 'cal1', level: 'intermediate', startedAt: '2026-09-01T00:00:00.000Z',
+    id: 'cal1',
+    level: 'intermediate',
+    startedAt: '2026-09-01T00:00:00.000Z',
     startSetsByMuscle: { chest: 4 },
     weeks: [],
     resolvedAt: '2026-10-01T00:00:00.000Z',
@@ -504,10 +596,16 @@ describe('PRO-GAP8: личная калибровка MEV доходит до г
     // userMev=18 против популяционного 8 — план обязан стать объёмнее по груди.
     const off: any = buildBBPlan(base({ weeks: 8 }));
     const on: any = buildBBPlan(base({ weeks: 8, mevCalibration: calWithUserMev(18) }));
-    const chest = (p: any) => p.weeks.reduce((a: number, w: any) => a + w.sessions
-      .flatMap((s: any) => s.exercises)
-      .filter((e: any) => e.muscle === 'chest' && !(e as any).warmupActivator)
-      .reduce((b: number, e: any) => b + (e.sets || 0), 0), 0);
+    const chest = (p: any) =>
+      p.weeks.reduce(
+        (a: number, w: any) =>
+          a +
+          w.sessions
+            .flatMap((s: any) => s.exercises)
+            .filter((e: any) => e.muscle === 'chest' && !(e as any).warmupActivator)
+            .reduce((b: number, e: any) => b + (e.sets || 0), 0),
+        0,
+      );
     expect(chest(on)).toBeGreaterThan(chest(off));
     // План остаётся валидным (MRV-кап поднят в такт личному ландмарку).
     expect(on.rationale.join(' ')).toBeTruthy();
@@ -568,23 +666,62 @@ describe('PRO-GAP10: кумулятивная дельта объёма межд
 
 describe('PRO-GAP9: план vs факт по СИЛЕ (predicted e1RM)', () => {
   // План: workSets с весами (источник predicted e1RM).
-  const mkPlan = (): any[] => [{
-    week: 1, phase: 'accumulation',
-    sessions: [{
-      sessionTag: 'Push',
-      exercises: [
-        { name: 'Жим штанги лёжа', exerciseName: 'Жим штанги лёжа', muscle: 'chest', sets: 3, workSets: [{ weight: 100, reps: 5, rir: 2 }, { weight: 100, reps: 5, rir: 2 }, { weight: 100, reps: 5, rir: 2 }] },
-        { name: 'Подтягивания', exerciseName: 'Подтягивания', muscle: 'back', sets: 3, workSets: [{ weight: 0, reps: 8, rir: 2 }] },
+  const mkPlan = (): any[] => [
+    {
+      week: 1,
+      phase: 'accumulation',
+      sessions: [
+        {
+          sessionTag: 'Push',
+          exercises: [
+            {
+              name: 'Жим штанги лёжа',
+              exerciseName: 'Жим штанги лёжа',
+              muscle: 'chest',
+              sets: 3,
+              workSets: [
+                { weight: 100, reps: 5, rir: 2 },
+                { weight: 100, reps: 5, rir: 2 },
+                { weight: 100, reps: 5, rir: 2 },
+              ],
+            },
+            {
+              name: 'Подтягивания',
+              exerciseName: 'Подтягивания',
+              muscle: 'back',
+              sets: 3,
+              workSets: [{ weight: 0, reps: 8, rir: 2 }],
+            },
+          ],
+        },
       ],
-    }],
-  }, {
-    week: 2, phase: 'accumulation',
-    sessions: [{ sessionTag: 'Push', exercises: [
-      { name: 'Жим штанги лёжа', exerciseName: 'Жим штанги лёжа', muscle: 'chest', sets: 3, workSets: [{ weight: 105, reps: 5, rir: 2 }, { weight: 105, reps: 5, rir: 2 }, { weight: 105, reps: 5, rir: 2 }] },
-    ] }],
-  }];
+    },
+    {
+      week: 2,
+      phase: 'accumulation',
+      sessions: [
+        {
+          sessionTag: 'Push',
+          exercises: [
+            {
+              name: 'Жим штанги лёжа',
+              exerciseName: 'Жим штанги лёжа',
+              muscle: 'chest',
+              sets: 3,
+              workSets: [
+                { weight: 105, reps: 5, rir: 2 },
+                { weight: 105, reps: 5, rir: 2 },
+                { weight: 105, reps: 5, rir: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ];
   const day = (date: string, name: string, muscleGroup: string, weightKg: number, reps: number): any => ({
-    date, exercises: [{ exerciseName: name, muscleGroup, sets: [{ weightKg, reps, rir: 2 }] }],
+    date,
+    exercises: [{ exerciseName: name, muscleGroup, sets: [{ weightKg, reps, rir: 2 }] }],
   });
 
   it('без факта — strength есть, но actualE1rm=null и deltaPct=null (не выдуманный ноль)', () => {
@@ -599,17 +736,29 @@ describe('PRO-GAP9: план vs факт по СИЛЕ (predicted e1RM)', () => 
   it('факт сильнее плана → положительная дельта; слабее → отрицательная', () => {
     const plan = mkPlan();
     // Факт: 112.5 кг × 5 (e1RM ≈ 125) против плана 105×5 (e1RM ≈ 116.7) → +7%
-    const strong = buildBBPlanFact({ weeks: plan } as any, [day('2026-01-07', 'Жим штанги лёжа', 'chest', 112.5, 5)], '2026-01-05');
+    const strong = buildBBPlanFact(
+      { weeks: plan } as any,
+      [day('2026-01-07', 'Жим штанги лёжа', 'chest', 112.5, 5)],
+      '2026-01-05',
+    );
     expect(strong.strength!.byMuscle.chest.actualE1rm).toBeGreaterThan(strong.strength!.byMuscle.chest.plannedE1rm);
     expect(strong.strength!.byMuscle.chest.deltaPct!).toBeGreaterThan(0);
     expect(strong.strength!.overallDeltaPct!).toBeGreaterThan(0);
     // Факт слабее плана → дельта отрицательная.
-    const weak = buildBBPlanFact({ weeks: plan } as any, [day('2026-01-07', 'Жим штанги лёжа', 'chest', 90, 5)], '2026-01-05');
+    const weak = buildBBPlanFact(
+      { weeks: plan } as any,
+      [day('2026-01-07', 'Жим штанги лёжа', 'chest', 90, 5)],
+      '2026-01-05',
+    );
     expect(weak.strength!.byMuscle.chest.deltaPct!).toBeLessThan(0);
   });
 
   it('summary несёт силу второй половиной строки', () => {
-    const f = buildBBPlanFact({ weeks: mkPlan() } as any, [day('2026-01-07', 'Жим штанги лёжа', 'chest', 112.5, 5)], '2026-01-05');
+    const f = buildBBPlanFact(
+      { weeks: mkPlan() } as any,
+      [day('2026-01-07', 'Жим штанги лёжа', 'chest', 112.5, 5)],
+      '2026-01-05',
+    );
     const s = bbPlanFactSummary(f);
     expect(s).toMatch(/сила/);
     expect(s).toMatch(/сетов/);
@@ -623,15 +772,28 @@ describe('PRO-GAP9: план vs факт по СИЛЕ (predicted e1RM)', () => 
   });
 
   it('план без весов (bodyweight-only) → strength undefined, не ноль', () => {
-    const plan: any[] = [{ week: 1, phase: 'accumulation', sessions: [{ sessionTag: 'Push', exercises: [
-      { name: 'Отжимания', muscle: 'chest', sets: 3, workSets: [{ weight: 0, reps: 15, rir: 2 }] },
-    ] }] }];
+    const plan: any[] = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        sessions: [
+          {
+            sessionTag: 'Push',
+            exercises: [{ name: 'Отжимания', muscle: 'chest', sets: 3, workSets: [{ weight: 0, reps: 15, rir: 2 }] }],
+          },
+        ],
+      },
+    ];
     const f = buildBBPlanFact({ weeks: plan } as any, [day('2026-01-07', 'Отжимания', 'chest', 0, 15)], '2026-01-05');
     expect(f.strength).toBeUndefined();
   });
 
   it('битый дневник не роняет расчёт', () => {
-    const f = buildBBPlanFact({ weeks: mkPlan() } as any, [null, {}, { date: 'bad', exercises: [{}] }] as any, '2026-01-05');
+    const f = buildBBPlanFact(
+      { weeks: mkPlan() } as any,
+      [null, {}, { date: 'bad', exercises: [{}] }] as any,
+      '2026-01-05',
+    );
     expect(f.strength).toBeDefined();
     expect(f.strength!.byMuscle.chest.actualE1rm).toBeNull();
   });
@@ -672,17 +834,29 @@ describe('PRO-GAP7: пересбор остатка мезоцикла от фа
     const plan: any = buildBBPlan(base({ weeks: 12 }));
     // Поднимем пиковые веса в прожитых неделях, чтобы «факт» был выше плана.
     const frozen = plan.weeks.slice(0, 4);
-    for (const w of frozen) for (const s of w.sessions) for (const e of s.exercises) {
-      if ((e as any).warmupActivator) continue;
-      (e as any).workSets = ((e as any).workSets || []).map((ws: any) => ({ ...ws, weight: Math.round((ws.weight || 0) * 1.1 * 10) / 10 }));
-    }
+    for (const w of frozen)
+      for (const s of w.sessions)
+        for (const e of s.exercises) {
+          if ((e as any).warmupActivator) continue;
+          (e as any).workSets = ((e as any).workSets || []).map((ws: any) => ({
+            ...ws,
+            weight: Math.round((ws.weight || 0) * 1.1 * 10) / 10,
+          }));
+        }
     const r = replanBBMesoFromFact(plan, [], { currentWeek: 5 });
     expect(r).not.toBeNull();
     // Пересобранный остаток ≥ базового пересбора по сетам (continuity даёт объём).
     const plain: any = buildBBPlan(base({ weeks: 8 }));
-    const tailSets = (p: any) => p.weeks.reduce((a: number, w: any) => a + w.sessions
-      .flatMap((s: any) => s.exercises).filter((e: any) => !(e as any).warmupActivator)
-      .reduce((b: number, e: any) => b + (e.sets || 0), 0), 0);
+    const tailSets = (p: any) =>
+      p.weeks.reduce(
+        (a: number, w: any) =>
+          a +
+          w.sessions
+            .flatMap((s: any) => s.exercises)
+            .filter((e: any) => !(e as any).warmupActivator)
+            .reduce((b: number, e: any) => b + (e.sets || 0), 0),
+        0,
+      );
     expect(tailSets(r!.plan)).toBeGreaterThan(0);
     expect(tailSets(plain)).toBeGreaterThan(0);
     expect(r!.changes.join(' ')).toMatch(/пересобран/);
@@ -712,9 +886,11 @@ describe('PRO-GAP7: пересбор остатка мезоцикла от фа
 /* ─────────────────── PRO-GAP5: боль/крепатура дают численный эффект ─────────────────── */
 
 describe('PRO-GAP5: боль и крепатура снижают объём (а не только текст)', () => {
-  const setsOf = (p: any): number => p.weeks[0].sessions
-    .flatMap((s: any) => s.exercises).filter((e: any) => !(e as any).warmupActivator)
-    .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+  const setsOf = (p: any): number =>
+    p.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => !(e as any).warmupActivator)
+      .reduce((a: number, e: any) => a + (e.sets || 0), 0);
 
   it('без входов — поведение байт-в-байт (никакой разгрузки)', () => {
     const off = buildBBPlan(base({ weeks: 8 }));
@@ -737,9 +913,11 @@ describe('PRO-GAP5: боль и крепатура снижают объём (а
   it('локация сужает разгрузку: колено бьёт по квадрицепсу, а не по всему плану', () => {
     const clean = buildBBPlan(base({ weeks: 8, patternId: 'ppl_6' }));
     const knee = buildBBPlan(base({ weeks: 8, patternId: 'ppl_6', painLevel: 'red', painLocation: 'patellar' }));
-    const muscleSets = (p: any, m: string) => p.weeks[0].sessions
-      .flatMap((s: any) => s.exercises).filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
-      .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+    const muscleSets = (p: any, m: string) =>
+      p.weeks[0].sessions
+        .flatMap((s: any) => s.exercises)
+        .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
+        .reduce((a: number, e: any) => a + (e.sets || 0), 0);
     expect(muscleSets(knee, 'quads')).toBeLessThan(muscleSets(clean, 'quads'));
     // Спина (не затронута локацией) — без изменений.
     expect(muscleSets(knee, 'back')).toBe(muscleSets(clean, 'back'));
@@ -755,7 +933,8 @@ describe('PRO-GAP5: боль и крепатура снижают объём (а
 
   it('RIR поднят у разгружаемых упражнений (восстановление, не «терпеть»)', () => {
     const red = buildBBPlan(base({ weeks: 8, painLevel: 'red', painLocation: 'elbow' }));
-    const rirs = red.weeks[0].sessions.flatMap((s: any) => s.exercises)
+    const rirs = red.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
       .filter((e: any) => ['triceps', 'biceps', 'forearms'].includes(e.muscle) && !(e as any).warmupActivator)
       .map((e: any) => e.rir ?? 0);
     expect(Math.max(...rirs)).toBeGreaterThanOrEqual(3);
@@ -763,7 +942,8 @@ describe('PRO-GAP5: боль и крепатура снижают объём (а
 
   it('пол 2 сета: разгрузка не уводит в одиночный сет', () => {
     const red = buildBBPlan(base({ weeks: 8, painLevel: 'red' }));
-    const all = red.weeks[0].sessions.flatMap((s: any) => s.exercises)
+    const all = red.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
       .filter((e: any) => !(e as any).warmupActivator && (e.sets || 0) > 1)
       .map((e: any) => e.sets || 0);
     expect(Math.min(...all)).toBeGreaterThanOrEqual(2);
@@ -787,10 +967,13 @@ describe('G8-tail: cycle/program пустили mevCalibration в финализ
 /* ─────────────────── G1-полный: Israetel-волна (opt-in) + замер траектории ─────────────────── */
 
 describe('G1-полный: недельная траектория объёма', () => {
-  const setsFor = (p: any, m: string): number[] => p.weeks.map((w: any) => w.sessions
-    .flatMap((s: any) => s.exercises)
-    .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
-    .reduce((a: number, e: any) => a + (e.sets || 0), 0));
+  const setsFor = (p: any, m: string): number[] =>
+    p.weeks.map((w: any) =>
+      w.sessions
+        .flatMap((s: any) => s.exercises)
+        .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
+        .reduce((a: number, e: any) => a + (e.sets || 0), 0),
+    );
 
   it('по умолчанию поведение байт-в-байт (флаг выключен)', () => {
     const off = buildBBPlan(base({ weeks: 12 }));
@@ -809,10 +992,12 @@ describe('G1-полный: недельная траектория объёма'
 
   it('волна даёт разное число сетов по неделям (не плоский plateau)', () => {
     const on = buildBBPlan(base({ weeks: 12, volumeWave: true } as Partial<BBBuilderInput>));
-    const weekly = on.weeks.map((w: any) => w.sessions
-      .flatMap((s: any) => s.exercises)
-      .filter((e: any) => !(e as any).warmupActivator)
-      .reduce((a: number, e: any) => a + (e.sets || 0), 0));
+    const weekly = on.weeks.map((w: any) =>
+      w.sessions
+        .flatMap((s: any) => s.exercises)
+        .filter((e: any) => !(e as any).warmupActivator)
+        .reduce((a: number, e: any) => a + (e.sets || 0), 0),
+    );
     const working = weekly.filter((_, i) => on.weeks[i].phase !== 'deload');
     // Разброс обязателен: волна 1.0/1.15/0.75/1.05 физически разносит недели.
     expect(Math.max(...working) - Math.min(...working), 'недели совпали — волны нет').toBeGreaterThan(0);
@@ -820,9 +1005,10 @@ describe('G1-полный: недельная траектория объёма'
 
   it('source-guard: getVolumeWaveFactor реально вызывается в билдере (был мёртв)', () => {
     const src = readFileSync(join(__dirname, '..', 'bb-builder.engine.ts'), 'utf8');
-    expect(src).toContain('const wave = getVolumeWaveFactor(phaseWeek,');
+    // Формат вызова может быть многострочным после prettier — проверяем смысл, не одну строку.
+    expect(src).toMatch(/const wave = getVolumeWaveFactor\(\s*phaseWeek,/);
     // Импорт добавлен — иначе был бы мёртвый экспорт.
-    expect(src).toMatch(/getVolumeWaveFactor, type BBPhase \} from '\.\.\/periodization'/);
+    expect(src).toMatch(/getVolumeWaveFactor,[\s\S]{0,80}from '\.\.\/periodization'/);
   });
 
   it('ЗАМЕР (baseline для следующей кампании): финалайзер раздувает до MRV уже на W1', () => {
@@ -841,10 +1027,13 @@ describe('G1-полный: недельная траектория объёма'
 /* ─────────────────── G1: сценарий входа в мезоцикл (standard/preloaded/flat) ─────────────────── */
 
 describe('G1: пользовательский выбор входа в мезоцикл', () => {
-  const weekly = (p: any): number[] => p.weeks.map((w: any) => w.sessions
-    .flatMap((s: any) => s.exercises)
-    .filter((e: any) => !(e as any).warmupActivator)
-    .reduce((a: number, e: any) => a + (e.sets || 0), 0));
+  const weekly = (p: any): number[] =>
+    p.weeks.map((w: any) =>
+      w.sessions
+        .flatMap((s: any) => s.exercises)
+        .filter((e: any) => !(e as any).warmupActivator)
+        .reduce((a: number, e: any) => a + (e.sets || 0), 0),
+    );
 
   it('по умолчанию поведение байт-в-байт (undefined === standard)', () => {
     const a = buildBBPlan(base({ weeks: 12 }));
@@ -857,10 +1046,13 @@ describe('G1: пользовательский выбор входа в мезо
   it('preloaded реально поднимает ранние недели (не no-op)', () => {
     const std = buildBBPlan(base({ weeks: 12 }));
     const pre = buildBBPlan(base({ weeks: 12, volumeRamp: 'preloaded' } as Partial<BBBuilderInput>));
-    const chest = (p: any) => p.weeks.map((w: any) => w.sessions
-      .flatMap((s: any) => s.exercises)
-      .filter((e: any) => e.muscle === 'chest' && !(e as any).warmupActivator)
-      .reduce((a: number, e: any) => a + (e.sets || 0), 0));
+    const chest = (p: any) =>
+      p.weeks.map((w: any) =>
+        w.sessions
+          .flatMap((s: any) => s.exercises)
+          .filter((e: any) => e.muscle === 'chest' && !(e as any).warmupActivator)
+          .reduce((a: number, e: any) => a + (e.sets || 0), 0),
+      );
     // Замер: standard W1-W3 = 18, preloaded = 20 (старт на цели, не 0.85×цель).
     expect(chest(pre)[0]).toBeGreaterThan(chest(std)[0]);
     // Выбор доезжает до снапшота (воспроизводимость).
@@ -893,14 +1085,18 @@ describe('G1: пользовательский выбор входа в мезо
   it('честная граница: мышцы на минимумах не двигаются выбором', () => {
     const std = buildBBPlan(base({ weeks: 12 }));
     const pre = buildBBPlan(base({ weeks: 12, volumeRamp: 'preloaded' } as Partial<BBBuilderInput>));
-    const biceps = (p: any) => p.weeks.map((w: any) => w.sessions
-      .flatMap((s: any) => s.exercises)
-      .filter((e: any) => e.muscle === 'biceps' && !(e as any).warmupActivator)
-      .reduce((a: number, e: any) => a + (e.sets || 0), 0));
+    const biceps = (p: any) =>
+      p.weeks.map((w: any) =>
+        w.sessions
+          .flatMap((s: any) => s.exercises)
+          .filter((e: any) => e.muscle === 'biceps' && !(e as any).warmupActivator)
+          .reduce((a: number, e: any) => a + (e.sets || 0), 0),
+      );
     // Замер (поправка к исходной гипотезе): выбор входа всё равно слегка двигает
     // бицепс через перераспределение бюджета сессии (standard W3=14, preloaded W3=16).
     // Но держит его у минимума: не 20 и не 8, а 14–16 при MRV 22.
-    const s = biceps(std), pr = biceps(pre);
+    const s = biceps(std),
+      pr = biceps(pre);
     expect(Math.min(...s)).toBeGreaterThanOrEqual(4);
     expect(Math.min(...pr)).toBeGreaterThanOrEqual(4);
     expect(Math.max(...s)).toBeLessThanOrEqual(18);
@@ -909,7 +1105,9 @@ describe('G1: пользовательский выбор входа в мезо
 
   it('source-guard: volumeRamp проброшен и в снапшот, и в top-level', () => {
     const src = readFileSync(join(__dirname, '..', 'bb-builder.engine.ts'), 'utf8');
-    expect(src).toContain("volumeRamp: input.volumeRamp && input.volumeRamp !== 'standard' ? input.volumeRamp : undefined,");
+    expect(src).toContain(
+      "volumeRamp: input.volumeRamp && input.volumeRamp !== 'standard' ? input.volumeRamp : undefined,",
+    );
     // Формула рампа читает режим.
     expect(src).toContain("const rampMode = input.volumeRamp || 'standard';");
     expect(src).toContain("const rampStart = rampMode === 'preloaded' ? 1.0 : 0.85;");
@@ -924,9 +1122,11 @@ describe('G1: пользовательский выбор входа в мезо
 /* ---------- G1-усиление: ramп становится жёстким (а не пожеланием) ---------- */
 
 describe('G1-усиление: недельный потолок ramпа реально режет', () => {
-  const weekly = (p: any, m: string) => p.weeks[0].sessions.flatMap((s: any) => s.exercises)
-    .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
-    .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+  const weekly = (p: any, m: string) =>
+    p.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
+      .reduce((a: number, e: any) => a + (e.sets || 0), 0);
 
   it('ramп режет якорные мышцы, но НЕ трогает PPL-контракт сплита', () => {
     // Шаг 7 плана (замер «было→стало» на ppl_6, intermediate, 12 нед):
@@ -987,16 +1187,22 @@ describe('G1-усиление: недельный потолок ramпа реа�
     for (const m of ['back', 'chest', 'quads']) {
       const anchor = Number((a as any).volumeTargets?.[m]?.targetSets) || 0;
       if (!anchor) continue;
-      const w1 = a.weeks[0].sessions.flatMap((s: any) => s.exercises)
+      const w1 = a.weeks[0].sessions
+        .flatMap((s: any) => s.exercises)
         .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
         .reduce((x: number, e: any) => x + (e.sets || 0), 0);
       expect(w1, `${m}: W1 ${w1} против якоря ${anchor}`).toBeLessThan(anchor);
       expect(w1, `${m}: падение >15%`).toBeGreaterThanOrEqual(Math.floor(anchor * 0.85) - 1);
     }
     // Хвост плана выходит на якорь (ramп — именно РАЗГОН, не плоское снижение).
-    const peakBack = Math.max(...a.weeks.map((w: any) => w.sessions.flatMap((s: any) => s.exercises)
-      .filter((e: any) => e.muscle === 'back' && !(e as any).warmupActivator)
-      .reduce((x: number, e: any) => x + (e.sets || 0), 0)));
+    const peakBack = Math.max(
+      ...a.weeks.map((w: any) =>
+        w.sessions
+          .flatMap((s: any) => s.exercises)
+          .filter((e: any) => e.muscle === 'back' && !(e as any).warmupActivator)
+          .reduce((x: number, e: any) => x + (e.sets || 0), 0),
+      ),
+    );
     expect(peakBack).toBeGreaterThan(weekly(a, 'back'));
   });
 });
@@ -1004,16 +1210,40 @@ describe('G1-усиление: недельный потолок ramпа реа�
 /* ---------- Частотная семантика якорей: 2 сессии = ×2 недели ---------- */
 
 describe('Частотная семантика якорей (подтверждение замерами)', () => {
-  const probe = (patternId: string): any => buildBBPlan({
-    patternId, level: 'enhanced', trainingYears: 8, goal: 'mass',
-    weeks: 8, workMax: { chest: 100, back: 120, shoulders: 60, quads: 140, hamstrings: 110, glutes: 120, biceps: 50, triceps: 55, calves: 80, traps: 70, forearms: 40 },
-    weakPoints: [], peds: ['AAS'], pedDoses: { AAS: 750 }, courseIntensity: 'heavy', volumeGoal: 'mav',
-  } as any);
-  const weekly = (p: any, m: string) => p.weeks[0].sessions.flatMap((s: any) => s.exercises)
-    .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
-    .reduce((a: number, e: any) => a + (e.sets || 0), 0);
-  const freq = (p: any, m: string) => p.weeks[0].sessions.filter((s: any) =>
-    s.exercises.some((e: any) => e.muscle === m && !(e as any).warmupActivator)).length;
+  const probe = (patternId: string): any =>
+    buildBBPlan({
+      patternId,
+      level: 'enhanced',
+      trainingYears: 8,
+      goal: 'mass',
+      weeks: 8,
+      workMax: {
+        chest: 100,
+        back: 120,
+        shoulders: 60,
+        quads: 140,
+        hamstrings: 110,
+        glutes: 120,
+        biceps: 50,
+        triceps: 55,
+        calves: 80,
+        traps: 70,
+        forearms: 40,
+      },
+      weakPoints: [],
+      peds: ['AAS'],
+      pedDoses: { AAS: 750 },
+      courseIntensity: 'heavy',
+      volumeGoal: 'mav',
+    } as any);
+  const weekly = (p: any, m: string) =>
+    p.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
+      .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+  const freq = (p: any, m: string) =>
+    p.weeks[0].sessions.filter((s: any) => s.exercises.some((e: any) => e.muscle === m && !(e as any).warmupActivator))
+      .length;
 
   it('ppl_6 (2 тяги): цель спины 60/нед; bro_5 (1 тяга): ~30 — якорь частотно-зависим', () => {
     const ppl = probe('ppl_6');
@@ -1026,9 +1256,12 @@ describe('Частотная семантика якорей (подтвержд
     // ramп «Вход в мезоцикл» был пожеланием. Пиковая РАБОЧАЯ неделя выходит
     // на ~93% якоря (56): ramp растёт (54→55→56), а хвост плана и так снижен
     // фазами/тейпером — это в рамках инварианта «peak ≥ 90% цели».
-    const pplBack = ppl.weeks.map((w: any) => w.sessions.flatMap((s: any) => s.exercises)
-      .filter((e: any) => e.muscle === 'back' && !(e as any).warmupActivator)
-      .reduce((a: number, e: any) => a + (e.sets || 0), 0));
+    const pplBack = ppl.weeks.map((w: any) =>
+      w.sessions
+        .flatMap((s: any) => s.exercises)
+        .filter((e: any) => e.muscle === 'back' && !(e as any).warmupActivator)
+        .reduce((a: number, e: any) => a + (e.sets || 0), 0),
+    );
     const peakBack = Math.max(...pplBack);
     expect(peakBack, 'пик ниже 90% якоря').toBeGreaterThanOrEqual(54);
     expect(peakBack).toBeLessThanOrEqual(60);
@@ -1047,7 +1280,8 @@ describe('Частотная семантика якорей (подтвержд
     // Было: гард `legsSets > 0` глушил проход при 3 сетах от финишёра.
     // Стало: порог целевой (6), проход добирает низ.
     expect(legs, `ноги почти нулевые: ${legs}`).toBeGreaterThanOrEqual(3);
-    const cov = pp.weeks[0].sessions.flatMap((s: any) => s.exercises)
+    const cov = pp.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
       .filter((e: any) => String(e.comment || '').includes('Ноги-покрытие'));
     expect(cov.length, 'покрывающий блок ног не добавлен').toBeGreaterThanOrEqual(1);
   });
@@ -1058,12 +1292,18 @@ describe('Частотная семантика якорей (подтвержд
     expect(src).toContain('const GLUTE_COVERAGE_TARGET = 4;');
     // Гард идемпотентности с 2026-11 — по всем трём группам (квадры/хамсы,
     // ягодицы, икры): иначе нулевые glutes/calves считались покрытыми.
-    expect(src).toContain('if (legsSets >= LEGS_COVERAGE_TARGET && glutesSets >= GLUTE_COVERAGE_TARGET && calvesSets >= CALF_COVERAGE_TARGET) continue;');
+    // Гард может быть оформлен в одну строку или блоком `{ continue; }` — важен смысл условия.
+    const guardRe =
+      /if \(legsSets >= LEGS_COVERAGE_TARGET && glutesSets >= GLUTE_COVERAGE_TARGET && calvesSets >= CALF_COVERAGE_TARGET\)\s*(?:\{\s*)?continue;/;
+    expect(src).toMatch(guardRe);
     // Старый гард существования не должен вернуться в КОД (в комментарии он
-    // остаётся как объяснение — поэтому ищем только исполняемую строку).
+    // остаётся как объяснение — поэтому ищем только исполняемые строки).
     const codeLines = src.split(/\r?\n/).filter((l: string) => !l.trim().startsWith('//') && !l.trim().startsWith('*'));
-    expect(codeLines.some((l: string) => l.includes('if (legsSets > 0) continue;')), 'вернулся старый гард').toBe(false);
-    expect(codeLines.some((l: string) => l.includes('if (legsSets >= LEGS_COVERAGE_TARGET && glutesSets >= GLUTE_COVERAGE_TARGET && calvesSets >= CALF_COVERAGE_TARGET) continue;'))).toBe(true);
+    expect(
+      codeLines.some((l: string) => l.includes('if (legsSets > 0) continue;')),
+      'вернулся старый гард',
+    ).toBe(false);
+    expect(codeLines.join('\n')).toMatch(guardRe);
   });
 });
 
@@ -1071,23 +1311,55 @@ describe('Частотная семантика якорей (подтвержд
 
 describe('Рампа «Вход в мезоцикл» выживает revalidate («Коррекция»)', () => {
   const mrvOf = (p: any) => p.pedAdaptation?.combinedMrvMultiplier;
-  const optsFor = (p: any) => ({
-    reorder: false, phaseSafety: true, level: 'enhanced', trainingYears: 8,
-    volumeGoal: 'mav', specializationSchedule: p.specializationSchedule,
-    priorityMuscles: p.priorityMuscles, mrvMultiplier: p.mrvMultiplier,
-    ensureMinimumVolume: true, controlledRotation: false,
-    maxWorkingSets: p.maxWorkingSets, maxExercises: p.maxExercises,
-    gradedMuscles: p.gradedMuscles, onCourse: true, doseAwareMrv: mrvOf(p),
-  } as any);
-  const w1 = (p: any, m: string) => p.weeks[0].sessions.flatMap((s: any) => s.exercises)
-    .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
-    .reduce((a: number, e: any) => a + (e.sets || 0), 0);
-  const built = () => buildBBPlan({
-    patternId: 'ppl_6', level: 'enhanced', trainingYears: 8, goal: 'mass', weeks: 12,
-    workMax: { chest: 100, back: 120, shoulders: 60, quads: 140, hamstrings: 110, glutes: 120, biceps: 50, triceps: 55, calves: 80, traps: 70, forearms: 40 },
-    weakPoints: [], peds: ['AAS'] as any, pedDoses: { AAS: 750 } as any,
-    courseIntensity: 'heavy', volumeGoal: 'mav',
-  } as any) as any;
+  const optsFor = (p: any) =>
+    ({
+      reorder: false,
+      phaseSafety: true,
+      level: 'enhanced',
+      trainingYears: 8,
+      volumeGoal: 'mav',
+      specializationSchedule: p.specializationSchedule,
+      priorityMuscles: p.priorityMuscles,
+      mrvMultiplier: p.mrvMultiplier,
+      ensureMinimumVolume: true,
+      controlledRotation: false,
+      maxWorkingSets: p.maxWorkingSets,
+      maxExercises: p.maxExercises,
+      gradedMuscles: p.gradedMuscles,
+      onCourse: true,
+      doseAwareMrv: mrvOf(p),
+    }) as any;
+  const w1 = (p: any, m: string) =>
+    p.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => e.muscle === m && !(e as any).warmupActivator)
+      .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+  const built = () =>
+    buildBBPlan({
+      patternId: 'ppl_6',
+      level: 'enhanced',
+      trainingYears: 8,
+      goal: 'mass',
+      weeks: 12,
+      workMax: {
+        chest: 100,
+        back: 120,
+        shoulders: 60,
+        quads: 140,
+        hamstrings: 110,
+        glutes: 120,
+        biceps: 50,
+        triceps: 55,
+        calves: 80,
+        traps: 70,
+        forearms: 40,
+      },
+      weakPoints: [],
+      peds: ['AAS'] as any,
+      pedDoses: { AAS: 750 } as any,
+      courseIntensity: 'heavy',
+      volumeGoal: 'mav',
+    } as any) as any;
 
   it('повторная финализация НЕ раздувает ранние недели к анкерной цели', () => {
     // Было (до шага 7): revalidate возвращал неделю к anchor — замер
@@ -1128,16 +1400,52 @@ describe('Рампа «Вход в мезоцикл» выживает revalidat
   });
 
   it('UI-путь «Коррекция» паритетен сборке: prioritizeBack + переустановка рампа', () => {
-    const ui = readFileSync(join(__dirname, '..', '..', '..', 'ui', 'screens', 'TrainingScreen_parts', 'BbAutoConstructor.tsx'), 'utf8');
+    const ui = readFileSync(
+      join(__dirname, '..', '..', '..', 'ui', 'screens', 'TrainingScreen_parts', 'BbAutoConstructor.tsx'),
+      'utf8',
+    );
     expect(ui).toContain('prioritizeBackSessions(out, {');
     expect(ui).toContain('enforceRampWeeklyCap(week.sessions, caps);');
   });
 
   it('планы без капов (cycle/program/hand-made) проход не трогает', () => {
     const handmade: any = {
-      pattern: { id: 'x', name: 'X', rotationDays: 7, sessionsPerRotation: 1, schedule: [], level: [], description: '' },
-      rationale: [], rotationMuscleVolume: {}, mrvByMuscle: {},
-      weeks: [{ week: 1, phase: 'accumulation', sessions: [{ day: 1, sessionTag: 'Push', exercises: [{ muscle: 'chest', name: 'Жим', role: 'primary', character: 'тяж', sets: 5, repsRange: [6, 8], rir: 2, workSets: Array.from({ length: 5 }, () => ({ reps: 8, rir: 2, weight: 80 })) }] }] }],
+      pattern: {
+        id: 'x',
+        name: 'X',
+        rotationDays: 7,
+        sessionsPerRotation: 1,
+        schedule: [],
+        level: [],
+        description: '',
+      },
+      rationale: [],
+      rotationMuscleVolume: {},
+      mrvByMuscle: {},
+      weeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              sessionTag: 'Push',
+              exercises: [
+                {
+                  muscle: 'chest',
+                  name: 'Жим',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 5,
+                  repsRange: [6, 8],
+                  rir: 2,
+                  workSets: Array.from({ length: 5 }, () => ({ reps: 8, rir: 2, weight: 80 })),
+                },
+              ],
+            },
+          ],
+        },
+      ],
     };
     const out = finalizeBBPlan(handmade, { reorder: false, level: 'intermediate' });
     expect(out.weeks[0].sessions[0].exercises[0].sets).toBeGreaterThanOrEqual(2);

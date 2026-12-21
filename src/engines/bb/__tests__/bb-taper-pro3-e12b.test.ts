@@ -16,10 +16,18 @@ import {
 } from '../bb-contest-prep.engine';
 
 const cfg = (over: Partial<BBContestPrepConfig> = {}): BBContestPrepConfig => ({
-  sex: 'male', category: 'mens_physique', weightKg: 80,
-  experienceLevel: 'intermediate', enhanced: false, prepCount: 0,
-  showDate: isoAddDays(isoToday(), 10 * 7), weeksOut: 2, trainingProtocol: 'bb',
-  carbLoadStrategy: 'moderate', waterStrategy: 'stable', sodiumStrategy: 'stable',
+  sex: 'male',
+  category: 'mens_physique',
+  weightKg: 80,
+  experienceLevel: 'intermediate',
+  enhanced: false,
+  prepCount: 0,
+  showDate: isoAddDays(isoToday(), 10 * 7),
+  weeksOut: 2,
+  trainingProtocol: 'bb',
+  carbLoadStrategy: 'moderate',
+  waterStrategy: 'stable',
+  sodiumStrategy: 'stable',
   ...over,
 });
 
@@ -36,12 +44,15 @@ describe('PRO-3 Э12 — estimatePrepCalories (пол + кап дефицита)
   it('кап дефицита ≤30% поддержания (защита от старых конфигов с темпом >1%/нед)', () => {
     const maint = Math.round(80 * 31);
     const fast = estimatePrepCalories(80, 1.5, undefined, 'male');
-    expect(fast).toBe(maint - Math.round(maint * 0.30)); // 2480 − 744 = 1736
+    expect(fast).toBe(maint - Math.round(maint * 0.3)); // 2480 − 744 = 1736
     expect(fast).toBeGreaterThan(1500);
   });
 
   it('план женской атлетки несёт пол 1400 уже в currentCalories', () => {
-    const plan = buildBBContestPrepPlan(cfg({ sex: 'female', category: 'bikini', weightKg: 48, bodyFatPct: 16 }), { prepWeeks: 8, taperWeeks: 2 });
+    const plan = buildBBContestPrepPlan(cfg({ sex: 'female', category: 'bikini', weightKg: 48, bodyFatPct: 16 }), {
+      prepWeeks: 8,
+      taperWeeks: 2,
+    });
     expect(plan.preparation.currentCalories).toBeGreaterThanOrEqual(1400);
   });
 });
@@ -51,7 +62,10 @@ describe('PRO-3 Э12 — оживление/удаление экспортов'
   const sync = readFileSync(resolve(__dirname, '..', 'bb-contest-prep-sync.ts'), 'utf8');
   const DIR = resolve(__dirname, '..', '..', '..', 'ui', 'screens');
   const bb = readFileSync(resolve(DIR, 'TrainingScreen_parts', 'BbAutoConstructor.tsx'), 'utf8');
-  const sec = readFileSync(resolve(DIR, 'TrainingScreen_parts', 'bb-contest-prep-sections.tsx'), 'utf8');
+  const sec =
+    readFileSync(resolve(DIR, 'TrainingScreen_parts', 'bb-contest-prep-sections.tsx'), 'utf8') +
+    '\n' +
+    readFileSync(resolve(DIR, 'TrainingScreen_parts', 'bb-contest-prep-post-sections.tsx'), 'utf8');
   const tab = readFileSync(resolve(DIR, 'NutritionScreen_parts', 'IndividualPlan', 'PeakWeekTab.tsx'), 'utf8');
 
   it('удалённые экспорты больше не существуют', () => {
