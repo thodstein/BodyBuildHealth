@@ -262,6 +262,7 @@ export function resolveExerciseMeta(ex: {
 
 export const REPORT_BLOCKS = [
   { id: 'totals', label: 'Общее' },
+  { id: 'heatmap', label: 'Тепловая карта' },
   { id: 'insights', label: 'Выводы' },
   { id: 'compare', label: 'Сравнение' },
   { id: 'volume', label: 'Объём' },

@@ -56,6 +56,7 @@ import {
   type WorkoutSummary,
 } from '../../../engines/workout-summary.engine';
 import { normalizeExerciseName } from '../../../engines/set-intensity.engine';
+import { ActivityHeatmap } from './ActivityHeatmap';
 
 const ACCENT = '#00e68a';
 /** Зоны повторов: подписи и цвета одни на весь отчёт (итог, недели, движение). */
@@ -114,6 +115,7 @@ const fmtDate = (iso: string) => {
 /** Блоки «Итога» плеера по умолчанию: вся глубина отчёта, без дублей на экране. */
 export const PLAYER_REPORT_BLOCKS: ReportBlockId[] = [
   'totals',
+  'heatmap',
   'compare',
   'insights',
   'muscles',
@@ -514,6 +516,8 @@ export const WorkoutSummaryBody: React.FC<{
   weekPlanVsActual?: WeekPlanVsActual | null;
   /** Какая это неделя: «03.11–09.11». Показываем, за что именно считан план. */
   weekPlanLabel?: string;
+  /** История для тепловой карты 12 недель (база периода + выбранные тренировки). */
+  heatmapWorkouts?: WorkoutLog[];
 }> = ({
   summary,
   blocks,
@@ -525,6 +529,7 @@ export const WorkoutSummaryBody: React.FC<{
   plan,
   weekPlanVsActual,
   weekPlanLabel,
+  heatmapWorkouts,
 }) => {
   const units = getProfileUnits();
   const unitLabel = weightUnitLabel(units);
@@ -776,6 +781,17 @@ export const WorkoutSummaryBody: React.FC<{
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ── ТЕПЛОВАЯ КАРТА (12 НЕД) ── */}
+      {has('heatmap') && Array.isArray(heatmapWorkouts) && heatmapWorkouts.length > 0 && (
+        <div style={CARD} data-report-block="heatmap">
+          <ActivityHeatmap
+            workouts={heatmapWorkouts}
+            units={units}
+            style={{ marginBottom: 0, padding: 0, border: 'none', background: 'transparent' }}
+          />
         </div>
       )}
 
@@ -2505,6 +2521,26 @@ export const WorkoutSummaryReport: React.FC<{
     }
   };
   const summary = React.useMemo(() => buildWorkoutSummary(workouts, baselineWorkouts), [workouts, baselineWorkouts]);
+  // Тепловая карта показывает последние 12 недель по всей доступной истории:
+  // база периода + выбранные тренировки, без дублей по id.
+  const heatmapWorkouts = React.useMemo<WorkoutLog[]>(() => {
+    const out: WorkoutLog[] = [];
+    const seen = new Set<string>();
+    const push = (list: WorkoutLog[] | undefined) => {
+      for (const w of Array.isArray(list) ? list : []) {
+        if (!w || typeof w !== 'object') continue;
+        const id = String((w as { id?: unknown }).id ?? '');
+        if (id) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+        }
+        out.push(w);
+      }
+    };
+    push(baselineWorkouts);
+    push(workouts);
+    return out;
+  }, [baselineWorkouts, workouts]);
   const details = React.useMemo(
     () => (selected.includes('sets') ? buildSetDetails(workouts) : []),
     [workouts, selected],
@@ -2640,6 +2676,7 @@ export const WorkoutSummaryReport: React.FC<{
         plan={plan}
         weekPlanVsActual={weekPlanVsActual}
         weekPlanLabel={weekPlanLabel}
+        heatmapWorkouts={heatmapWorkouts}
       />
     </div>
   );
