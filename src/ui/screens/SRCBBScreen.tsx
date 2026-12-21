@@ -59,6 +59,8 @@ import { PedInputPanel, PedAdaptationCard } from './TrainingScreen_parts/PedCour
 
 import { PLCompetitionTab } from './SRCBBScreen_parts/PLCompetitionTab';
 import { PLPlanView } from './SRCBBScreen_parts/PLPlanView';
+import { PLSynthesisCard } from './SRCBBScreen_parts/PLSynthesisCard';
+import { checkPLTemplateConstraints } from '../../engines/lms/pl-synth.engine';
 import { parsePLAutoRegCfg, plAutoRegPayload, type PLAutoRegCfg } from './SRCBBScreen_parts/pl-autoreg-cfg';
 import {
   PLTaperProvider,
@@ -612,6 +614,15 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const [periodizationMode, setPeriodizationMode] = useState<'linear' | 'dup'>(() => {
     return _plSaved?.plPeriodizationMode === 'dup' ? 'dup' : 'linear';
   });
+  // Режим ПЛ-авто: обычный (все настройки/сравнение) или быстрый (один экран синтеза).
+  const [plBuildMode, setPlBuildMode] = useState<'standard' | 'fast'>(() =>
+    _plSaved?.plBuildMode === 'fast' ? 'fast' : 'standard',
+  );
+  // P1-8: фоновые коррекции из профиля (слабые группы, готовность/восстановление)
+  // применяются к плану только по явному согласию пользователя.
+  const [profileContextConsent, setProfileContextConsent] = useState<boolean>(() =>
+    Boolean((_plSaved as Record<string, unknown> | null)?.plProfileContextConsent),
+  );
   useEffect(() => {
     if (!builtSrc) return;
     setSrcWeek((current) => Math.max(1, Math.min(builtSrc.weeks.length, current)));
@@ -688,6 +699,8 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           plPmAutoRegMode: pmAutoRegMode,
           plPmAutoRegApplied: pmAutoRegApplied,
           plPeriodizationMode: periodizationMode,
+          plBuildMode,
+          plProfileContextConsent: profileContextConsent,
         }),
       );
     } catch {
@@ -743,6 +756,8 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     pmAutoRegMode,
     pmAutoRegApplied,
     periodizationMode,
+    plBuildMode,
+    profileContextConsent,
   ]);
   // 🏁 Единый реестр стартов (слияние Фазы 2): канон — he_pl_macro.competitions,
   // plMeetList — надстройка ПЛ (федерация/ПМ/стратегия). Гидрация при монтировании
@@ -1033,7 +1048,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
 
   // ПЛ-авто работает ТОЛЬКО с силовыми циклами (бодибилдинг-циклы имеют свой экран track='bb')
   const plCycles = useMemo(
-    () => LMS_CYCLES.filter((c) => normalizeCycleDirection(c.meta.direction) !== 'bodybuilding'),
+    () =>
+      LMS_CYCLES.filter(
+        (c) => normalizeCycleDirection(c.meta.direction) !== 'bodybuilding' && c.meta.direction !== 'armwrestling',
+      ),
     [],
   );
   // ── Фильтры каталога: автор / тип(период) / уровень. [] = все (по умолчанию) ──
@@ -1043,11 +1061,14 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const authorOptions = useMemo(() => {
     const map = new Map<string, number>();
     for (const c of plCycles) {
-      const tags = c.meta.tags ?? ['lms'];
-      const key = tags.find((t) => t !== 'bodybuilding' && t !== 'hypertrophy') ?? 'lms';
+      const tags = c.meta.tags ?? [];
+      // Циклы без тегов не приписываем автору «LMS» (данные неполные — честно
+      // показываем «Автор не указан», см. P2-2 отчёта 2026-12-21).
+      const key = tags.find((t) => t !== 'bodybuilding' && t !== 'hypertrophy') ?? 'unattributed';
       map.set(key, (map.get(key) ?? 0) + 1);
     }
     const AUTHOR_LABELS: Record<string, string> = {
+      unattributed: 'Автор не указан',
       lms: 'LMS',
       surovetsky: 'Суровецкий',
       sheiko: 'Шейко',
@@ -1082,8 +1103,8 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const filteredPlCycles = useMemo(() => {
     return plCycles.filter((c) => {
       if (filterAuthors.length > 0) {
-        const tags = c.meta.tags ?? ['lms'];
-        const author = tags.find((t) => t !== 'bodybuilding' && t !== 'hypertrophy') ?? 'lms';
+        const tags = c.meta.tags ?? [];
+        const author = tags.find((t) => t !== 'bodybuilding' && t !== 'hypertrophy') ?? 'unattributed';
         if (!filterAuthors.includes(author)) return false;
       }
       if (filterTypes.length > 0 && !filterTypes.includes(c.meta.period)) return false;
@@ -1135,6 +1156,26 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       const fit = fitCycleToWeeks(tpl, safeWeeks, { minCycleFloor: 1 });
       if (fit.weeks === safeWeeks) tplForBuild = fit.cycle;
     }
+    // P0-3: «дней в неделю» — жёсткое ограничение, а не только подсказка скоринга.
+    if (Number.isFinite(days) && days > 0 && tplForBuild.meta.sessionsPerWeek > days) {
+      setMethodNote(
+        `⚠ Цикл «${tplForBuild.meta.title}» требует ${tplForBuild.meta.sessionsPerWeek} дн/нед, а выбрано ${days}. Увеличьте дни или выберите цикл с ≤${days} дн/нед (или синтез из реальных блоков).`,
+      );
+      return;
+    }
+    const constraintCheck = checkPLTemplateConstraints(tplForBuild, {
+      equipment: (linked.profile?.settings as Record<string, any> | undefined)?.equipment as string[] | undefined,
+      blockedPatterns: orthopedicBlockedPatterns,
+    });
+    if (!constraintCheck.ok || constraintCheck.substitutions.length > 0) {
+      setMethodNote(
+        `⚠ Цикл «${tplForBuild.meta.title}» не проходит ограничения: ${
+          constraintCheck.reasons[0] ??
+          `нужна замена по каталогу (${constraintCheck.substitutions.map((s) => `${s.from}→${s.to}`).join('; ')})`
+        }. Путь A не меняет упражнения без согласия — используйте синтез из реальных блоков или измените оборудование/ограничения.`,
+      );
+      return;
+    }
     const pmMap: Record<string, number> = {
       ...exercisePMs,
       Присед: pmSquat,
@@ -1142,7 +1183,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       'Жим лёжа': pmBench,
       'Становая тяга': pmDead,
     };
-    const rec = getRecoveryMetrics(linked);
+    // P1-8: фоновые коррекции профиля (восстановление/готовность и слабые группы)
+    // применяются только по явному согласию `profileContextConsent`.
+    const rec = profileContextConsent ? getRecoveryMetrics(linked) : {};
     // P0-4: в план попадает только ПОДТВЕРЖДЁННАЯ авторегуляция (кнопка «Применить»
     // на карточке авторегуляции), а не предпросмотр режима «Авто».
     const effAutoReg = autoRegOverride === undefined ? autoRegCfg : autoRegOverride;
@@ -1157,9 +1200,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       requireSourceChangeConsent: true,
       volumeGoal: (linked.profile?.settings as Record<string, any> | undefined)?.volumeGoal || 'mav',
       focusLift: (linked.profile?.settings as Record<string, any> | undefined)?.focusLift,
-      currentReadiness: linked.readiness?.recovery,
+      currentReadiness: profileContextConsent ? linked.readiness?.recovery : undefined,
       equipment: (linked.profile?.settings as Record<string, any> | undefined)?.equipment,
-      weakPoints: weakPoints,
+      weakPoints: profileContextConsent ? weakPoints : [],
       plWeakPoints: plWeakPoints,
       weakGroupDayMap,
       plWeakPointDayMap,
@@ -1222,11 +1265,16 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     if (unsupported) {
       throw new Error(`Фаза «${unsupported.phase}» не содержит доступного СРЦ-цикла для PL-плана`);
     }
-    const rec = getRecoveryMetrics(linked);
+    const rec = profileContextConsent ? getRecoveryMetrics(linked) : {};
     const outputs = macro.blocks
       .map((block) => {
         const cycle = getCycleById(block.cycleId!);
         if (!cycle) return null;
+        if (Number.isFinite(days) && days > 0 && cycle.meta.sessionsPerWeek > days) {
+          throw new Error(
+            `Цикл «${cycle.meta.title}» требует ${cycle.meta.sessionsPerWeek} дн/нед, а выбрано ${days} — уменьшение дней без согласия не подменяет раскладку.`,
+          );
+        }
         const sourceWeeks = originalCycleWeeks(cycle);
         if (sourceWeeks !== block.weeks && !sourceChangeConsent) {
           throw new Error(
@@ -1239,6 +1287,18 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         if (sourceChangeConsent && block.weeks < sourceWeeks) {
           const fit = fitCycleToWeeks(cycle, block.weeks, { minCycleFloor: 1 });
           if (fit.weeks === block.weeks) blockTpl = fit.cycle;
+        }
+        const macroConstraint = checkPLTemplateConstraints(blockTpl, {
+          equipment: (linked.profile?.settings as Record<string, any> | undefined)?.equipment as string[] | undefined,
+          blockedPatterns: orthopedicBlockedPatterns,
+        });
+        if (!macroConstraint.ok || macroConstraint.substitutions.length > 0) {
+          throw new Error(
+            `Цикл «${cycle.meta.title}» не проходит ограничения: ${
+              macroConstraint.reasons[0] ??
+              `нужна замена по каталогу (${macroConstraint.substitutions.map((s) => `${s.from}→${s.to}`).join('; ')})`
+            }`,
+          );
         }
         const output = buildLMSPlan({
           template: blockTpl,
@@ -1258,9 +1318,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           autoReg: plAutoRegPayload(autoRegCfg),
           volumeGoal: (linked.profile?.settings as Record<string, any> | undefined)?.volumeGoal || 'mav',
           focusLift: (linked.profile?.settings as Record<string, any> | undefined)?.focusLift,
-          currentReadiness: linked.readiness?.recovery,
+          currentReadiness: profileContextConsent ? linked.readiness?.recovery : undefined,
           equipment: (linked.profile?.settings as Record<string, any> | undefined)?.equipment,
-          weakPoints,
+          weakPoints: profileContextConsent ? weakPoints : [],
           plWeakPoints,
           weakGroupDayMap,
           plWeakPointDayMap,
@@ -2385,6 +2445,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       }
     } else if (p.kind === 'weakpoints') {
       setWeakPoints(p.data?.groups || []);
+      if ((p.data?.groups || []).length > 0) setProfileContextConsent(true);
       if (Array.isArray(p.data?.orthopedic?.blockedPatterns))
         setOrthopedicBlockedPatterns(p.data.orthopedic.blockedPatterns);
       if (p.data?.diagnosticExerciseMap) setDiagnosticExerciseMap(p.data.diagnosticExerciseMap);
@@ -2900,6 +2961,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     setDiaryAutoRegApplied(false);
     setSourceChangeConsent(false);
     setAcwrConsent(false);
+    setProfileContextConsent(false);
     setAutoRegMode('off');
     setPmAutoRegMode('off');
     setPmAutoRegApplied(false);
@@ -2961,9 +3023,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           : { mode: pmAutoRegMode, diaryMultiplier: pmDiary?.multiplier },
       volumeGoal: (linked.profile?.settings as Record<string, any> | undefined)?.volumeGoal || 'mav',
       focusLift: (linked.profile?.settings as Record<string, any> | undefined)?.focusLift,
-      currentReadiness: linked.readiness?.recovery,
+      currentReadiness: profileContextConsent ? linked.readiness?.recovery : undefined,
       equipment: (linked.profile?.settings as Record<string, any> | undefined)?.equipment,
-      weakPoints,
+      weakPoints: profileContextConsent ? weakPoints : [],
       plWeakPoints,
       weakGroupDayMap,
       plWeakPointDayMap,
@@ -2978,7 +3040,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       limiterDayMap,
       autoReg: plAutoRegPayload(autoRegCfg),
       periodization: periodizationMode,
-      recovery: getRecoveryMetrics(linked),
+      recovery: profileContextConsent ? getRecoveryMetrics(linked) : {},
     }),
     [
       exercisePMs,
@@ -3012,6 +3074,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       limiterExerciseMap,
       limiterProtocolMap,
       limiterDayMap,
+      profileContextConsent,
     ],
   );
 
@@ -3272,6 +3335,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 ['MS-MSMK', 'МС — МСМК'],
                 ['II-MS', 'II разряд — МС'],
                 ['intermediate', 'Средний'],
+                ['KMS-MSMK', 'КМС — МСМК'],
               ].map(([id, label]) => ({ id, label }))}
             />
             <PopupSelect
@@ -3294,7 +3358,6 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 ['powerlifting', 'Троеборье'],
                 ['bench', 'Жим лёжа'],
                 ['deadlift_bench', 'Тяга + Жим'],
-                ['armwrestling', 'Армрестлинг'],
               ].map(([id, label]) => ({ id, label }))}
             />
             <PopupNumber label="Дней в неделю" value={days} min={2} max={7} suffix="" onChange={(v) => setDays(v)} />
@@ -3512,6 +3575,29 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     </span>
                   </label>
                 )}
+                <label
+                  data-pl="profile-context-consent"
+                  style={{
+                    marginTop: 6,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
+                    fontSize: 10,
+                    color: '#f59e0b',
+                    minHeight: 44,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={profileContextConsent}
+                    onChange={(e) => setProfileContextConsent(e.target.checked)}
+                  />
+                  <span>
+                    Разрешить фоновые коррекции из профиля: слабые группы, готовность/восстановление (без согласия —
+                    только авторская раскладка)
+                  </span>
+                </label>
               </div>
             );
           })()}
@@ -3743,7 +3829,47 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       {mainTab === 'pl' && subView === 'plan' && (
         <div style={{ minWidth: 0, maxWidth: '100%' }}>
           {renderMacroEditBanner()}
-          {plSeasonMode !== 'season' && best && (
+          <PLSynthesisCard
+            level={level}
+            goal={goal}
+            dir={dir}
+            days={days}
+            bw={bw}
+            pmMap={{
+              ...exercisePMs,
+              Присед: pmSquat,
+              'Жим лежа': pmBench,
+              'Жим лёжа': pmBench,
+              'Становая тяга': pmDead,
+            }}
+            fallbackPm={80}
+            defaultWeeks={Number.isFinite(cycleWeeks) && cycleWeeks > 0 ? cycleWeeks : 8}
+            equipment={
+              ((linked.profile?.settings as Record<string, any> | undefined)?.equipment as string[] | undefined) ??
+              undefined
+            }
+            blockedPatterns={orthopedicBlockedPatterns}
+            meets={meetList.map((m) => ({ id: m.id, name: m.name, weeksToStart: m.weeksToStart }))}
+            mode={plBuildMode}
+            onModeChange={setPlBuildMode}
+            sex={(linked.profile?.settings as Record<string, any> | undefined)?.personal?.sex}
+            bodyWeight={(linked.profile?.settings as Record<string, any> | undefined)?.personal?.weight ?? bw}
+            federation={taperFed}
+            gear={taperGear}
+            onApply={(out) => {
+              setBuiltSrc(out);
+              setSrcWeek(1);
+              setSrcEdits({});
+              setSrcAdditions({});
+              setEditMode(false);
+              setPickerDay(null);
+              setPlSeasonMode('single');
+              setMethodNote(
+                `✅ Применён синтезированный план (${out.synthProvenance?.mode === 'compose' ? 'композиция блоков' : 'дневной синтез'}): ${out.weeks.length} нед. Провенанс — в карточке синтеза и «Как собран план».`,
+              );
+            }}
+          />
+          {plSeasonMode !== 'season' && plBuildMode !== 'fast' && best && (
             <ExpandableCard
               title={`🏆 Рекомендован: ${best.cycle.meta.title}`}
               icon="🏆"
@@ -3784,7 +3910,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               }
             />
           )}
-          {plSeasonMode !== 'season' && (
+          {plSeasonMode !== 'season' && plBuildMode !== 'fast' && (
             <>
               <div style={H}>📂 Каталог силовых циклов ({filteredPlCycles.length})</div>
               <div
@@ -4045,6 +4171,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               const ru = PL_TOOL_GROUP_RU;
               const added = plans.map((p) => `${ru[p.muscle] ?? p.muscle} ${p.frequency}×`).join(', ');
               setWeakPoints((prev) => Array.from(new Set([...prev, ...plans.map((p) => p.muscle)])));
+              setProfileContextConsent(true);
               setMethodNote(`📊 Частота применена: ${added} — группы помечены слабыми, пересоберите план.`);
             }}
           />

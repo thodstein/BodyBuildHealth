@@ -241,6 +241,8 @@ export interface LMSBuildOutput {
   plVolumeLandmarks?: PLVolumeLandmark[];
   /** Источник и способ подгонки каждого сегмента сезона. */
   seasonProvenance?: LMSSeasonProvenance[];
+  /** Провенанс второго пути (синтез из реальных блоков/дней), если план собран им. */
+  synthProvenance?: import('./pl-synth-types').PLSynthProvenance;
   /**
    * Честный флаг «план НЕ собран» (аудит P2): сборка сезона заблокирована
    * согласием/пустым сезоном — weeks пуст, template НЕ подставной чужой цикл.
@@ -2162,9 +2164,11 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
     input.autoReg
       ? `🧠 Авторегуляция: топ-сет×${arTopMult}, объём×${arVolMult}, RIR+${arRirShift}${input.autoReg.deload ? ', deload' : ''}.`
       : '',
-    input.periodization === 'dup'
+    input.periodization === 'dup' && !faithful
       ? '🔄 DUP: ежедневное варьирование зон (гипертрофия/сила/пик) вместо линейной прогрессии.'
-      : '',
+      : input.periodization === 'dup' && faithful
+        ? 'ℹ DUP не применяется к дословной раскладке источника (faithful): веса/подходы/RIR сохранены.'
+        : '',
     pmAutoNote,
     ...weakNotes,
   ]

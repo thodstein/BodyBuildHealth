@@ -10102,7 +10102,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             border: '1px solid rgba(255,255,255,0.08)',
                           }}
                         >
-                          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', fontWeight: 700 }}>{label}</div>
+                          <div
+                            style={{ fontSize: 9, color: 'var(--text-dim, rgba(255,255,255,0.6))', fontWeight: 700 }}
+                          >
+                            {label}
+                          </div>
                           <div
                             style={{ fontSize: 13, color: '#fff', fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}
                           >
@@ -10119,7 +10123,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45, marginBottom: 8 }}>
                       Записанные подходы сохранятся в дневник, незаполненные останутся в плане.
                     </div>
-                    <div style={{ fontSize: 10, fontWeight: 800, color: 'rgba(255,255,255,0.7)', marginBottom: 4 }}>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        color: 'var(--text-dim, rgba(255,255,255,0.7))',
+                        marginBottom: 4,
+                      }}
+                    >
                       Оценка тяжести тренировки (sRPE)
                     </div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
@@ -10157,7 +10168,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         display: 'block',
                         fontSize: 10,
                         fontWeight: 800,
-                        color: 'rgba(255,255,255,0.7)',
+                        color: 'var(--text-dim, rgba(255,255,255,0.7))',
                         marginBottom: 4,
                       }}
                     >

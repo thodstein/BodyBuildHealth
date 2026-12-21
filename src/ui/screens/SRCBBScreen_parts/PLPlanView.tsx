@@ -329,8 +329,6 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
     best,
     pmAutoRegMode,
     setPmAutoRegMode,
-    periodizationMode,
-    setPeriodizationMode,
     pmDiary,
     plWeakPoints,
     linked,
@@ -597,6 +595,54 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   </BbFoldCard>
                 );
               })()}
+              {displaySrc.synthProvenance && (
+                <BbFoldCard icon="🧬" accent="#22d3ee" title="Из чего собран синтезированный план">
+                  {(() => {
+                    const sp = displaySrc.synthProvenance!;
+                    return (
+                      <>
+                        <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                          {sp.mode === 'compose'
+                            ? 'Композиция реальных блоков каталога'
+                            : 'Дневной синтез из реального цикла (отбор дней/замены по каталогу)'}
+                          {sp.meetWeek ? ` · старт: нед ${sp.meetWeek}${sp.postMeet ? ' + пост' : ''}` : ''}
+                        </div>
+                        {sp.blocks.map((b) => (
+                          <div key={`${b.blockId}-${b.startWeek}`} style={{ fontSize: 10, color: '#fff' }}>
+                            • нед {b.startWeek}–{b.endWeek}: {b.cycleTitle} ({b.cycleId}) — {b.reason}
+                          </div>
+                        ))}
+                        {sp.substitutions.length > 0 && (
+                          <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>
+                            Замены по каталогу: {sp.substitutions.map((s) => `${s.from}→${s.to}`).join('; ')}
+                          </div>
+                        )}
+                        {sp.weeks.length > 0 && (
+                          <details style={{ marginTop: 4 }}>
+                            <summary style={{ cursor: 'pointer', fontSize: 10, color: '#fff' }}>
+                              Провенанс по неделям ({sp.weeks.length})
+                            </summary>
+                            {sp.weeks.map((w) => (
+                              <div key={w.week} style={{ fontSize: 9.5, color: '#fff', opacity: 0.9 }}>
+                                нед {w.week}: {w.kind}
+                                {w.sourceCycleId ? ` · ${w.sourceCycleId}#${(w.sourceWeekIndex ?? 0) + 1}` : ''}
+                                {w.omittedDayIndexes?.length
+                                  ? ` · опущены дни ${w.omittedDayIndexes.map((d) => d + 1).join(',')}`
+                                  : ''}
+                              </div>
+                            ))}
+                          </details>
+                        )}
+                        {sp.warnings.slice(0, 5).map((w, i) => (
+                          <div key={i} style={{ fontSize: 10, color: '#f59e0b', marginTop: 2 }}>
+                            {w}
+                          </div>
+                        ))}
+                      </>
+                    );
+                  })()}
+                </BbFoldCard>
+              )}
               {autoRegMode === 'off' &&
                 best &&
                 modeMismatchWarning(
@@ -904,7 +950,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   onClick={async () => {
                     const title = displaySrc.template.meta.title;
                     const url = plTelegramAppUrl(selectedCycleId);
-                    const digest = plShareDigest({ title, weeks: W, pmSquat, pmBench, pmDead });
+                    const digest = plShareDigest({
+                      title,
+                      weeks: W,
+                      pmSquat,
+                      pmBench,
+                      pmDead,
+                      synthProvenance: displaySrc.synthProvenance,
+                    });
                     const result = await openPLShare(url, { title: `ПЛ: ${title}`, text: digest, url });
                     onNote(
                       result === 'shared'
@@ -1282,78 +1335,26 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   </div>
                 );
               })()}
-              {/* Режим периодизации: linear vs DUP */}
-              {(() => {
-                const pzColor = periodizationMode === 'dup' ? '#22d3ee' : '#71717a';
-                const pzBtn = (m: 'linear' | 'dup', label: string) => (
-                  <button
-                    onClick={() => setPeriodizationMode(m)}
-                    style={{
-                      padding: '5px 10px',
-                      borderRadius: 6,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: 'none',
-                      background: periodizationMode === m ? pzColor : 'rgba(255,255,255,0.08)',
-                      color: periodizationMode === m ? '#000' : '#fff',
-                    }}
-                  >
-                    {label}
-                  </button>
-                );
-                return (
-                  <div
-                    style={{
-                      marginTop: 8,
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      background: periodizationMode === 'linear' ? 'rgba(255,255,255,0.02)' : 'rgba(34,211,238,0.06)',
-                      border:
-                        '1px solid ' +
-                        (periodizationMode === 'linear' ? 'rgba(255,255,255,0.06)' : 'rgba(34,211,238,0.25)'),
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 4,
-                      }}
-                    >
-                      <div>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: periodizationMode === 'linear' ? '#fff' : pzColor,
-                          }}
-                        >
-                          {periodizationMode === 'linear' ? 'Периодизация: линейная' : '🔄 Периодизация: DUP'}
-                        </span>
-                        <span style={{ marginLeft: 6, fontSize: 10, color: '#fff' }}>ежедневное варьирование зон</span>
-                      </div>
-                      <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: pzColor, marginRight: 4 }}>
-                          Периодизация:
-                        </span>
-                        {pzBtn('linear', 'ЛИНЕЙНАЯ')}
-                        {pzBtn('dup', 'DUP')}
-                      </div>
-                    </div>
-                    {periodizationMode === 'dup' && (
-                      <div style={{ marginTop: 6, fontSize: 11, color: '#fff' }}>
-                        <div>
-                          DUP (Daily Undulating Periodization): каждый день недели — своя зона (гипертрофия/сила/пик). В
-                          дословных авторских СРЦ-циклах исходные проценты защищены (оригинал не ломается).
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
+              {/* Честность DUP: основной UI собирает авторские циклы в faithful-режиме,
+                  поэтому DUP не меняет веса/подходы/RIR. Не показываем мёртвый тумблер. */}
+              <div
+                data-pl="periodization-note"
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.02)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                  Периодизация: линейная раскладка источника
+                </div>
+                <div style={{ marginTop: 4, fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                  DUP (ежедневное варьирование зон) не применяется к дословным авторским СРЦ-циклам: исходные проценты,
+                  повторы и подходы защищены (faithful). В движке DUP остаётся только для не-faithful сборок.
+                </div>
+              </div>
               {/* Exercise picker popup */}
               {pickerDay && (
                 <div
@@ -3820,6 +3821,38 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           { label: 'Сессий', value: String(exportSrc.cycleMetrics.sessions) },
                         ]
                       : undefined;
+                  if (summary && expScope === 'full' && exportSrc.synthProvenance) {
+                    const sp = exportSrc.synthProvenance;
+                    summary.push(
+                      {
+                        label: 'Синтез',
+                        value: sp.mode === 'compose' ? 'композиция реальных блоков' : 'дневной синтез реального цикла',
+                      },
+                      {
+                        label: 'Блоки синтеза',
+                        value: sp.blocks
+                          .map((b) => `${b.cycleTitle} (${b.cycleId})`)
+                          .join('; ')
+                          .slice(0, 240),
+                      },
+                      {
+                        label: 'Провенанс недель',
+                        value: sp.weeks
+                          .map((w) => `н${w.week}:${w.kind}${w.sourceCycleId ? `@${w.sourceCycleId}` : ''}`)
+                          .join(' | ')
+                          .slice(0, 500),
+                      },
+                    );
+                    if (sp.substitutions.length > 0) {
+                      summary.push({
+                        label: 'Замены по каталогу',
+                        value: sp.substitutions
+                          .map((s) => `${s.from}→${s.to}`)
+                          .join('; ')
+                          .slice(0, 300),
+                      });
+                    }
+                  }
                   const doExport = async () => {
                     if (!ready) return;
                     const sel: LMSBuildOutput['weeks'] =
@@ -3847,7 +3880,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     } else {
                       const opened = printPLHtml(buildPLPrintHtml(title, scopeLabel, sel, { summary }), {
                         title,
-                        text: plShareDigest({ title, weeks: sel, pmSquat, pmBench, pmDead }),
+                        text: plShareDigest({
+                          title,
+                          weeks: sel,
+                          pmSquat,
+                          pmBench,
+                          pmDead,
+                          synthProvenance: exportSrc.synthProvenance,
+                        }),
                       });
                       onNote(
                         opened

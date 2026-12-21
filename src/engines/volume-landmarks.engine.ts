@@ -113,8 +113,24 @@ export const VOLUME_LANDMARKS_DB: Record<TrainingLevel, Record<string, MuscleVol
 export function normLevel(level: string): TrainingLevel {
   const l = (level || '').toLowerCase();
   if (l === 'beginner' || l === 'novice' || l === 'новичок' || l === 'untrained') return 'beginner';
-  if (l === 'intermediate' || l === 'средний') return 'intermediate';
-  if (l === 'advanced' || l === 'продвинутый' || l === 'elite' || l === 'world_class') return 'advanced';
+  if (l === 'intermediate' || l === 'средний' || l === 'ii-kms') return 'intermediate';
+  // ПЛ-разряды (lms-cycle-index): KMS-MS/II-MS/KMS-MSMK/MS-MSMK — тот же advanced,
+  // что и vrLevelKey/rirLevelKey в lms-builder.engine.ts. Раньше эти метки падали
+  // в intermediate, и getPLVolumeLandmarks показывал не те MEV/MAV/MRV.
+  if (
+    l === 'advanced' ||
+    l === 'продвинутый' ||
+    l === 'elite' ||
+    l === 'world_class' ||
+    l === 'kms-ms' ||
+    l === 'ii-ms' ||
+    l === 'kms-msmk' ||
+    l === 'ms-msmk' ||
+    l === 'кмс-мс' ||
+    l === 'мс-мсмк' ||
+    l === 'кмс-мсмк'
+  )
+    return 'advanced';
   if (l === 'enhanced' || l === 'элита' || l === 'мсмк' || l === 'ped') return 'enhanced';
   return 'intermediate';
 }

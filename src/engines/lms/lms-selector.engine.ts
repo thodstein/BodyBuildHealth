@@ -21,13 +21,13 @@ import { periodLabelRu, directionLabelRu } from '../../data/lms-cycles/period-la
  *  mass/mixed — легаси-синонимы (ББ-масса и смешанный); конвертируются в ПЛ-логику.
  */
 export type UserGoal = 'strength' | 'mass' | 'endurance' | 'peak' | 'mixed' | 'speed';
-export type UserLevel = 'novice' | 'II-KMS' | 'KMS-MS' | 'MS-MSMK' | 'II-MS' | 'intermediate';
+export type UserLevel = 'novice' | 'II-KMS' | 'KMS-MS' | 'MS-MSMK' | 'II-MS' | 'KMS-MSMK' | 'intermediate';
 
 export interface LMSSelectorInput {
-  goal: UserGoal;            // силовая / массонабор / выносливость / пик / смешанный
-  level: UserLevel;          // уровень спортсмена
-  bodyWeight?: number;       // кг
-  daysPerWeek?: number;      // доступных тренировочных дней
+  goal: UserGoal; // силовая / массонабор / выносливость / пик / смешанный
+  level: UserLevel; // уровень спортсмена
+  bodyWeight?: number; // кг
+  daysPerWeek?: number; // доступных тренировочных дней
   direction?: 'powerlifting' | 'bench' | 'deadlift_bench' | 'armwrestling' | 'bodybuilding';
   mode?: 'natural' | 'on_course' | 'pct';
 }
@@ -109,10 +109,14 @@ export function rankCycles(input: LMSSelectorInput): LMSRankedCycle[] {
       rationale.push(`направление «${directionLabelRu(m.direction)}» совпадает`);
     } else if (input.direction && requestedDirection === cycleDirection) {
       score += 12;
-      rationale.push(`направление «${directionLabelRu(m.direction)}» совместимо с «${directionLabelRu(input.direction)}»`);
+      rationale.push(
+        `направление «${directionLabelRu(m.direction)}» совместимо с «${directionLabelRu(input.direction)}»`,
+      );
     } else if (input.direction) {
       score -= 15;
-      warnings.push(`направление «${directionLabelRu(m.direction)}» отличается от запрошенного «${directionLabelRu(input.direction)}»`);
+      warnings.push(
+        `направление «${directionLabelRu(m.direction)}» отличается от запрошенного «${directionLabelRu(input.direction)}»`,
+      );
     } else {
       score += 5;
     }
@@ -120,33 +124,60 @@ export function rankCycles(input: LMSSelectorInput): LMSRankedCycle[] {
     // уровень (близость)
     const cycleLevelRank = plLevelRank(m.level);
     const levelDelta = Math.abs(cycleLevelRank - userLevelRank);
-    if (levelDelta === 0) { score += 30; rationale.push(`уровень «${m.level}» точное совпадение`); }
-    else if (levelDelta === 1) { score += 15; rationale.push(`уровень «${m.level}» близок`); }
-    else if (levelDelta === 2) { score -= 5; warnings.push(`уровень «${m.level}» заметно отличается`); }
-    else { score -= 20; warnings.push(`уровень «${m.level}» не подходит (Δ=${levelDelta})`); }
+    if (levelDelta === 0) {
+      score += 30;
+      rationale.push(`уровень «${m.level}» точное совпадение`);
+    } else if (levelDelta === 1) {
+      score += 15;
+      rationale.push(`уровень «${m.level}» близок`);
+    } else if (levelDelta === 2) {
+      score -= 5;
+      warnings.push(`уровень «${m.level}» заметно отличается`);
+    } else {
+      score -= 20;
+      warnings.push(`уровень «${m.level}» не подходит (Δ=${levelDelta})`);
+    }
 
     // вес тела
     if (m.minBodyWeight != null && input.bodyWeight != null) {
-      if (input.bodyWeight >= m.minBodyWeight) { score += 10; rationale.push(`вес ${input.bodyWeight}кг ≥ минимума ${m.minBodyWeight}кг`); }
-      else { score -= 15; warnings.push(`вес ${input.bodyWeight}кг ниже минимума ${m.minBodyWeight}кг`); }
+      if (input.bodyWeight >= m.minBodyWeight) {
+        score += 10;
+        rationale.push(`вес ${input.bodyWeight}кг ≥ минимума ${m.minBodyWeight}кг`);
+      } else {
+        score -= 15;
+        warnings.push(`вес ${input.bodyWeight}кг ниже минимума ${m.minBodyWeight}кг`);
+      }
     }
 
     // тренировочные дни
     if (input.daysPerWeek != null && m.sessionsPerWeek > 0) {
-      if (m.sessionsPerWeek <= input.daysPerWeek) { score += 15; rationale.push(`нужно ${m.sessionsPerWeek} дн/нед, доступно ${input.daysPerWeek}`); }
-      else { score -= 20; warnings.push(`нужно ${m.sessionsPerWeek} дн/нед, доступно только ${input.daysPerWeek}`); }
+      if (m.sessionsPerWeek <= input.daysPerWeek) {
+        score += 15;
+        rationale.push(`нужно ${m.sessionsPerWeek} дн/нед, доступно ${input.daysPerWeek}`);
+      } else {
+        score -= 20;
+        warnings.push(`нужно ${m.sessionsPerWeek} дн/нед, доступно только ${input.daysPerWeek}`);
+      }
     }
 
     // режим: ПКТ — предпочитаем менее объёмные/интенсивные
     if (input.mode === 'pct' && (m.period === 'endurance' || m.period === 'strength')) {
-      score += 5; rationale.push('подходит для ПКТ (умеренная прогрессия)');
+      score += 5;
+      rationale.push('подходит для ПКТ (умеренная прогрессия)');
     }
     // P2-9: mode mismatch penalty — natural user shouldn't get on_course cycle (too aggressive),
     // on_course user shouldn't get natural cycle (too conservative), PCT user shouldn't get
     // peak cycles (too intense for recovery). Previously no penalty → wrong cycles recommended.
     const modeWarning = modeMismatchWarning(input, cycle);
     if (modeWarning) {
-      const penalty = input.mode === 'pct' ? 20 : input.mode === 'natural' && (m.level === 'KMS-MSMK' || m.level === 'MS-MSMK') ? 10 : input.mode === 'natural' ? 15 : 10;
+      const penalty =
+        input.mode === 'pct'
+          ? 20
+          : input.mode === 'natural' && (m.level === 'KMS-MSMK' || m.level === 'MS-MSMK')
+            ? 10
+            : input.mode === 'natural'
+              ? 15
+              : 10;
       score -= penalty;
       warnings.push(modeWarning);
     }
@@ -161,8 +192,8 @@ export function explainSelection(r: LMSRankedCycle): string {
   const m = r.cycle.meta;
   const lines = [
     `«${m.title}» — скоринг ${r.score}`,
-    ...r.rationale.map(x => '✓ ' + x),
-    ...r.warnings.map(x => '! ' + x),
+    ...r.rationale.map((x) => '✓ ' + x),
+    ...r.warnings.map((x) => '! ' + x),
   ];
   return lines.join('\n');
 }
