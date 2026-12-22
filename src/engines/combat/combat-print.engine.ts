@@ -18,6 +18,7 @@ import { formatCombatWarmup } from './combat-warmup.engine';
 import { formatCombatFightSimLine } from './combat-fight-sim.engine';
 import { HIGH_IMPACT_IDS } from './combat-selection';
 import { buildCombatReport } from './combat-finalize.engine';
+import { combatExplanationSummary } from './combat-explanations';
 import { saveCsvApk, saveTextFileApk, printHtmlApk } from '../../core/apk-share';
 
 const CB_RU_GOAL: Record<string, string> = {
@@ -237,7 +238,35 @@ export function buildCombatPrintHtml(plan: CombatPlan): string {
     .join('');
   const gantt = `<div style="display:flex;height:14px;border-radius:6px;overflow:hidden;border:0.5px solid #e5e7eb;margin:8px 0 4px">${ganttSegs}</div><div style="display:flex;justify-content:space-between;font-size:8px;color:#6b7280"><span>Нед 1</span><span>Нед ${plan.weeks}</span></div>`;
   const hash = `cb-${plan.discipline}-${plan.weeks}w-${plan.patternId}-${plan.weeksData.map((w) => w.phase[0]).join('')}`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} ${plan.weeks}нед ${escHtml(plan.patternId)}</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}h2{margin:0}h3{margin:12px 0 6px}table th{background:#f3f4f6} @media print{body{padding:8px}}</style></head><body><h2>Единоборства: ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(CB_RU_GOAL[plan.goal] || plan.goal)} · ${escHtml(CB_RU_LEVEL[plan.level] || plan.level)} · ${plan.weeks}нед · ${escHtml(plan.patternId)}</h2>${gantt}<p>Модель ${escHtml(CB_RU_MODEL[(plan.inputSnapshot as any)?.periodizationModel] || (plan.inputSnapshot as any)?.periodizationModel || 'ATR 5/3/2')} · DUP ${escHtml(CB_RU_DUP[(plan.inputSnapshot as any)?.dupMode] || (plan.inputSnapshot as any)?.dupMode || 'выкл')} · ${(plan.inputSnapshot as any)?.fightDate ? `бой ${(plan.inputSnapshot as any).fightDate} тапер ${(plan.inputSnapshot as any)?.taperWeeks || 1}нед` : ''}</p>${sparr}${impact}${lowImpact}${wcut}${meal}${fight}${fstyle}${axial}${weeks}${cond}<h3>Обоснование</h3><ul>${rationale}</ul>${errs ? `<h3>Ошибки (сборка заблокирована)</h3><ul>${errs}</ul>` : ''}${warns ? `<h3>Предупреждения</h3><ul>${warns}</ul>` : ''}<div style="margin-top:12px;padding:8px 10px;background:#f3f4f6;border-radius:6px;font-size:10px;color:#6b7280">hash: ${escHtml(hash)} · #combat-plan · Ctrl+P → PDF</div></body></html>`;
+  // C-P2-4: происхождение программы и сводка «Почему так» в печати (additive).
+  const src = plan.source;
+  const sourceParts: string[] = [];
+  if (src) {
+    const templateName = typeof src.templateName === 'string' ? src.templateName.trim() : '';
+    const templateId = typeof src.templateId === 'string' ? src.templateId.trim() : '';
+    const author = typeof src.author === 'string' ? src.author.trim() : '';
+    const kindLabel =
+      src.kind === 'ready_template' ? 'готовая программа' : src.kind === 'data' ? 'генерация по данным' : '';
+    const modeLabel =
+      src.mode === 'faithful' ? 'точно по шаблону' : src.mode === 'adapted' ? 'адаптировано под атлета' : '';
+    const notes = Array.isArray(src.notes)
+      ? src.notes.map((n) => (typeof n === 'string' ? n.trim() : '')).filter(Boolean)
+      : [];
+    if (templateName) sourceParts.push(`<b>Шаблон:</b> ${escHtml(templateName)}`);
+    if (templateId) sourceParts.push(`id: ${escHtml(templateId)}`);
+    if (author) sourceParts.push(`автор: ${escHtml(author)}`);
+    if (kindLabel) sourceParts.push(`вид: ${escHtml(kindLabel)}`);
+    if (modeLabel) sourceParts.push(`режим: ${escHtml(modeLabel)}`);
+    if (notes.length) sourceParts.push(`заметки: ${escHtml(notes.join('; '))}`);
+  }
+  const sourceBlock = sourceParts.length
+    ? `<h3>Источник программы</h3><p style="font-size:11px;line-height:1.45;">${sourceParts.join(' · ')}</p>`
+    : '';
+  const whySummary = combatExplanationSummary(plan);
+  const whyBlock = whySummary
+    ? `<h3>Почему так (пояснения)</h3><pre style="white-space:pre-wrap;font-size:10px;line-height:1.45;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:8px;margin:6px 0;">${escHtml(whySummary)}</pre>`
+    : '';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} ${plan.weeks}нед ${escHtml(plan.patternId)}</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}h2{margin:0}h3{margin:12px 0 6px}table th{background:#f3f4f6} @media print{body{padding:8px}}</style></head><body><h2>Единоборства: ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(CB_RU_GOAL[plan.goal] || plan.goal)} · ${escHtml(CB_RU_LEVEL[plan.level] || plan.level)} · ${plan.weeks}нед · ${escHtml(plan.patternId)}</h2>${gantt}<p>Модель ${escHtml(CB_RU_MODEL[(plan.inputSnapshot as any)?.periodizationModel] || (plan.inputSnapshot as any)?.periodizationModel || 'ATR 5/3/2')} · DUP ${escHtml(CB_RU_DUP[(plan.inputSnapshot as any)?.dupMode] || (plan.inputSnapshot as any)?.dupMode || 'выкл')} · ${(plan.inputSnapshot as any)?.fightDate ? `бой ${(plan.inputSnapshot as any).fightDate} тапер ${(plan.inputSnapshot as any)?.taperWeeks || 1}нед` : ''}</p>${sparr}${impact}${lowImpact}${wcut}${meal}${fight}${fstyle}${axial}${sourceBlock}${weeks}${cond}<h3>Обоснование</h3><ul>${rationale}</ul>${errs ? `<h3>Ошибки (сборка заблокирована)</h3><ul>${errs}</ul>` : ''}${warns ? `<h3>Предупреждения</h3><ul>${warns}</ul>` : ''}${whyBlock}<div style="margin-top:12px;padding:8px 10px;background:#f3f4f6;border-radius:6px;font-size:10px;color:#6b7280">hash: ${escHtml(hash)} · #combat-plan · Ctrl+P → PDF</div></body></html>`;
 }
 
 /**
@@ -330,7 +359,37 @@ export function buildCombatCsv(plan: CombatPlan): string {
       ),
     ),
   );
-  return [header, ...rows].join('\n');
+  const extraRows: string[] = [];
+  // C-P2-4: источник программы и сводка «Почему так» — отдельными секциями после таблицы.
+  if (plan.source) {
+    const src = plan.source;
+    const templateName = typeof src.templateName === 'string' ? src.templateName.trim() : '';
+    const templateId = typeof src.templateId === 'string' ? src.templateId.trim() : '';
+    const author = typeof src.author === 'string' ? src.author.trim() : '';
+    const kind = typeof src.kind === 'string' ? src.kind.trim() : '';
+    const mode = typeof src.mode === 'string' ? src.mode.trim() : '';
+    const notes = Array.isArray(src.notes)
+      ? src.notes.map((n) => (typeof n === 'string' ? n.trim() : '')).filter(Boolean)
+      : [];
+    const parts = [
+      templateName ? `Шаблон: ${templateName}` : '',
+      templateId ? `id: ${templateId}` : '',
+      author ? `автор: ${author}` : '',
+      kind === 'ready_template' ? 'вид: готовая программа' : kind === 'data' ? 'вид: генерация по данным' : '',
+      mode === 'faithful' ? 'режим: точно по шаблону' : mode === 'adapted' ? 'режим: адаптировано под атлета' : '',
+      notes.length ? `заметки: ${notes.join('; ')}` : '',
+    ].filter(Boolean);
+    if (parts.length) extraRows.push(['# Источник программы', parts.join(' · ')].map(escCsv).join(','));
+  }
+  const whySummary = combatExplanationSummary(plan);
+  if (whySummary) {
+    extraRows.push(['# Почему так (пояснения)', ''].map(escCsv).join(','));
+    for (const line of whySummary.split('\n')) {
+      const clean = line.replace(/\r$/, '');
+      if (clean.trim()) extraRows.push(['', clean].map(escCsv).join(','));
+    }
+  }
+  return [header, ...rows, ...extraRows].join('\n');
 }
 
 /** CSV через единый АПК-слой: native — Documents+Share, web — прежний blob. */

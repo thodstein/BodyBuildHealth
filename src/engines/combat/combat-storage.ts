@@ -2,6 +2,8 @@
  * combat-storage.ts — сохранение планов единоборств (изолированно).
  */
 import type { CombatPlan } from './combat.types';
+import { combatExplanationSummary } from './combat-explanations';
+import { MINOR_PED_ERROR, validateCombatPlan } from './combat-builder.engine';
 
 const KEY = 'he_combat_plan_v1';
 const LIST_KEY = 'he_combat_plans_v1';
@@ -12,14 +14,40 @@ const ARCHIVE_CAP = 10;
 // Связанные ключи плана (чистятся вместе с планом по planId)
 const PAYLOAD_KEYS = ['he_combat_nutrition_payload', 'he_combat_cardio_payload'];
 
-/** P7: проверка формы плана (битый стор отбраковывается, а не пропускается). id не требуем — legacy без id мигрируется. */
+/** P7: проверка формы плана (битый стор отбраковывается, а не пропускается). id не требуем — legacy без id мигрируется.
+ *  P2: проверяем вложенность, которую реально читает UI/движок (неделя → сессия →
+ *  упражнение), иначе `{sessions:[{}]}` или мусор в exercises проходил импорт. */
 export function isCombatPlanShape(raw: any): boolean {
-  if (!raw || typeof raw !== 'object') return false;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
   if (!Array.isArray(raw.weeksData) || raw.weeksData.length === 0) return false;
   for (const w of raw.weeksData) {
-    if (typeof w?.week !== 'number' || !Array.isArray(w?.sessions)) return false;
+    if (!w || typeof w !== 'object' || Array.isArray(w)) return false;
+    if (typeof w.week !== 'number' || !Number.isFinite(w.week)) return false;
+    if (!Array.isArray(w.sessions)) return false;
+    for (const s of w.sessions) {
+      if (!s || typeof s !== 'object' || Array.isArray(s)) return false;
+      if (!Array.isArray(s.exercises)) return false;
+      for (const e of s.exercises) {
+        if (!e || typeof e !== 'object' || Array.isArray(e)) return false;
+        if (typeof e.id !== 'string' || !e.id.trim()) return false;
+        if (typeof e.sets !== 'number' || !Number.isFinite(e.sets)) return false;
+        if (!Array.isArray(e.workSets)) return false;
+      }
+    }
   }
   return true;
+}
+
+/** P2: сырой PED-контекст в снимке (peds или ключи pedDoses) — для минорного гейта. */
+function hasRawCombatPedContext(snap: any): boolean {
+  if (!snap || typeof snap !== 'object' || Array.isArray(snap)) return false;
+  if (Array.isArray(snap.peds) && snap.peds.some((p: any) => typeof p === 'string' && p.trim().length > 0)) {
+    return true;
+  }
+  if (snap.pedDoses && typeof snap.pedDoses === 'object' && !Array.isArray(snap.pedDoses)) {
+    if (Object.keys(snap.pedDoses).some((k) => String(k).trim().length > 0)) return true;
+  }
+  return false;
 }
 
 function writeWithQuotaFallback(list: CombatPlan[]): boolean {
@@ -239,4 +267,164 @@ export function removeCombatPlan(id: string): void {
       }
     }
   } catch {}
+}
+
+// ─── C-P1-6 / C-P2-4: JSON-бэкап одного плана (детерминированный, без timestamp) ──
+
+export const COMBAT_PLAN_BACKUP_SCHEMA = 'combat-plan-backup-v1';
+
+export interface CombatPlanJsonOptions {
+  pretty?: boolean;
+  /** Включать текстовую сводку пояснений (по умолчанию true). */
+  includeExplanations?: boolean;
+}
+
+export type CombatPlanJsonParseResult = { ok: true; plan: CombatPlan } | { ok: false; error: string };
+
+const BACKUP_DISCIPLINES = new Set(['boxing', 'mma', 'wrestling', 'kickboxing', 'general']);
+
+/** Глубокая JSON-санитизация: undefined/function/символы отбрасываются,
+ *  NaN/Infinity → null (в JSON нет NaN). Циклы → null. План не мутируется. */
+function sanitizeJsonValue(value: unknown, seen: WeakSet<object>): unknown {
+  if (value === null) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' || typeof value === 'boolean') return value;
+  if (value === undefined || typeof value === 'function' || typeof value === 'symbol') return undefined;
+  if (typeof value === 'bigint') return String(value);
+  if (Array.isArray(value)) {
+    return value.map((v) => {
+      const s = sanitizeJsonValue(v, seen);
+      return s === undefined ? null : s;
+    });
+  }
+  if (typeof value === 'object') {
+    if (seen.has(value as object)) return null;
+    seen.add(value as object);
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      const s = sanitizeJsonValue(v, seen);
+      if (s !== undefined) out[k] = s;
+    }
+    seen.delete(value as object);
+    return out;
+  }
+  return undefined;
+}
+
+/**
+ * Детерминированный JSON одного плана: `{ schema, plan, source, explanationSummary? }`.
+ * Без Date.now/createdAt — одинаковый план даёт одинаковую строку. `plan` проходит
+ * JSON-санитизацию (нет undefined/NaN), поэтому `parseCombatPlanJson` возвращает
+ * эквивалентный план (после migrateCombatPlan).
+ */
+export function buildCombatPlanJson(plan: CombatPlan, opts: CombatPlanJsonOptions = {}): string {
+  const safePlan = sanitizeJsonValue(plan, new WeakSet<object>());
+  const planObj = safePlan && typeof safePlan === 'object' && !Array.isArray(safePlan) ? (safePlan as any) : null;
+  const payload: Record<string, unknown> = {
+    schema: COMBAT_PLAN_BACKUP_SCHEMA,
+    plan: planObj,
+    source: planObj ? (planObj.source ?? null) : null,
+  };
+  if (opts.includeExplanations !== false) {
+    try {
+      const summary = combatExplanationSummary(plan);
+      if (typeof summary === 'string' && summary.length) payload.explanationSummary = summary;
+    } catch {
+      /* пояснения — не блокер экспорта */
+    }
+  }
+  return JSON.stringify(payload, null, opts.pretty ? 2 : undefined);
+}
+
+/**
+ * Разбор JSON-бэкапа плана (raw plan или wrapper с `plan`). Ничего не пишет
+ * в localStorage. Валидирует форму (`isCombatPlanShape`) + базовые
+ * дисциплину/длину, затем прогоняет `migrateCombatPlan`.
+ */
+export function parseCombatPlanJson(text: string): CombatPlanJsonParseResult {
+  if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'Пустой JSON плана' };
+  let parsed: any;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: 'Некорректный JSON плана' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: 'JSON плана должен быть объектом' };
+  }
+  let rawPlan: any;
+  let wrapperSource: any = null;
+  const hasWrapperPlan = !!parsed.plan && typeof parsed.plan === 'object' && !Array.isArray(parsed.plan);
+  if (parsed.schema !== undefined && parsed.schema !== COMBAT_PLAN_BACKUP_SCHEMA) {
+    return { ok: false, error: `Неизвестная схема бэкапа: ${String(parsed.schema)}` };
+  }
+  if (hasWrapperPlan) {
+    rawPlan = parsed.plan;
+    wrapperSource = parsed.source ?? null;
+  } else {
+    rawPlan = parsed;
+  }
+  if (!isCombatPlanShape(rawPlan)) {
+    return { ok: false, error: 'Некорректная структура плана (weeksData)' };
+  }
+  let plan: CombatPlan;
+  try {
+    plan = migrateCombatPlan(rawPlan);
+  } catch {
+    return { ok: false, error: 'Не удалось мигрировать план' };
+  }
+  if (!BACKUP_DISCIPLINES.has(String(plan.discipline))) {
+    return { ok: false, error: `Неизвестная дисциплина плана: ${String(plan.discipline)}` };
+  }
+  const weeks = Number(plan.weeks);
+  if (!Number.isInteger(weeks) || weeks < 1 || weeks > 52) {
+    return { ok: false, error: `Некорректная длина плана (weeks): ${String(plan.weeks)}` };
+  }
+  if (plan.weeksData.length !== weeks) {
+    return { ok: false, error: `Число недель в weeksData (${plan.weeksData.length}) ≠ plan.weeks (${weeks})` };
+  }
+  if (plan.source == null && wrapperSource && typeof wrapperSource === 'object' && !Array.isArray(wrapperSource)) {
+    plan.source = wrapperSource as CombatPlan['source'];
+  }
+  // P2: импорт не доверяет сохранённому `validation` (его можно подделать в
+  // JSON): пересчитываем по факту плана, включая минорный PED-гейт.
+  const snap: any = plan.inputSnapshot;
+  const ageRaw = Number(snap?.age);
+  if (Number.isFinite(ageRaw) && ageRaw > 0 && ageRaw < 18 && hasRawCombatPedContext(snap)) {
+    return { ok: false, error: `План не прошёл проверки безопасности: ${MINOR_PED_ERROR}` };
+  }
+  let validation: { ok: boolean; warnings: string[]; errors: string[] };
+  try {
+    validation = validateCombatPlan(plan);
+  } catch {
+    return { ok: false, error: 'Не удалось проверить план' };
+  }
+  if (!validation.ok) {
+    return {
+      ok: false,
+      error: 'План не прошёл проверки безопасности: ' + validation.errors.slice(0, 2).join('; '),
+    };
+  }
+  plan.validation = validation;
+  return { ok: true, plan };
+}
+
+/**
+ * Импорт JSON-бэкапа: parse → saveCombatPlan(plan, { archive: false }). Ручной
+ * импорт не засоряет архив коллизий id; результат — как у parseCombatPlanJson.
+ */
+export function importCombatPlanJson(text: string): CombatPlanJsonParseResult {
+  const parsed = parseCombatPlanJson(text);
+  if (!parsed.ok) return parsed;
+  saveCombatPlan(parsed.plan, { archive: false });
+  try {
+    const raw = localStorage.getItem(KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (!saved || saved.id !== parsed.plan.id) {
+      return { ok: false, error: 'Не удалось сохранить план в локальное хранилище' };
+    }
+  } catch {
+    return { ok: false, error: 'Не удалось проверить сохранение плана' };
+  }
+  return parsed;
 }

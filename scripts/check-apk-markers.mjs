@@ -445,6 +445,10 @@ for (const f of [
   'cb-ready-library.tsx',
   'cb-ped-context.tsx',
   'cb-why-panel.tsx',
+  'cb-ped-picker.tsx',
+  'cb-advanced-controls.tsx',
+  'cb-presets.tsx',
+  'cb-fight-journal-card.tsx',
 ]) {
   const p = COMBAT_SRC + f;
   const native = readFileSync(p, 'utf8')

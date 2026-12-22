@@ -16,10 +16,10 @@ function parseDose(v: any): number {
 }
 function curveAAS(mg: number): number {
   if (mg <= 0) return 1.0;
-  if (mg < 300) return 1.0 + (mg / 300) * 0.10;
-  if (mg < 700) return 1.10 + ((mg - 300) / 400) * 0.10;
-  if (mg < 1500) return 1.20 + ((mg - 700) / 800) * 0.10;
-  if (mg < 3000) return 1.30 + ((mg - 1500) / 1500) * 0.05;
+  if (mg < 300) return 1.0 + (mg / 300) * 0.1;
+  if (mg < 700) return 1.1 + ((mg - 300) / 400) * 0.1;
+  if (mg < 1500) return 1.2 + ((mg - 700) / 800) * 0.1;
+  if (mg < 3000) return 1.3 + ((mg - 1500) / 1500) * 0.05;
   return 1.35;
 }
 function curveGH(iu: number): number {
@@ -39,63 +39,144 @@ export function adaptForPEDsCombat(
   pedDoses: PedDoses | undefined,
   courseIntensity?: string,
   discipline?: string,
-  goal?: string
+  goal?: string,
 ): { mrvMult: number; details: string } {
   const doses = pedDoses || {};
-  const resolvedPeds = (peds || []).map(p => {
-    try { const c = resolvePedAlias(canonPedId(p)); return c || p.toLowerCase(); } catch { return p.toLowerCase(); }
+  const resolvedPeds = (peds || []).map((p) => {
+    try {
+      const c = resolvePedAlias(canonPedId(p));
+      return c || p.toLowerCase();
+    } catch {
+      return p.toLowerCase();
+    }
   });
-  const has = (k: string) => resolvedPeds.some(p => p.includes(k.toLowerCase())) || (peds||[]).some(p=> p.toLowerCase().includes(k.toLowerCase()));
+  const has = (k: string) =>
+    resolvedPeds.some((p) => p.includes(k.toLowerCase())) ||
+    (peds || []).some((p) => p.toLowerCase().includes(k.toLowerCase()));
   // doses keys тоже каноникализуем для aasTeq проверки
-  const doseKeysCanon = Object.keys(doses).map(k=> { try { return resolvePedAlias(canonPedId(k)) || k.toLowerCase(); } catch { return k.toLowerCase(); } });
-  const hasDose = (k: string) => doseKeysCanon.some(dk=> dk.includes(k.toLowerCase()));
-  const aasTeq = has('tren') || hasDose('tren') ? 2.5 : (has('nand')||has('deca')||hasDose('nand')||hasDose('deca')) ? 1.3 : (has('bold')||has('eq')||hasDose('bold')||hasDose('bold_undec')) ? 1.1 : 1.0;
+  const doseKeysCanon = Object.keys(doses).map((k) => {
+    try {
+      return resolvePedAlias(canonPedId(k)) || k.toLowerCase();
+    } catch {
+      return k.toLowerCase();
+    }
+  });
+  const hasDose = (k: string) => doseKeysCanon.some((dk) => dk.includes(k.toLowerCase()));
+  const aasTeq =
+    has('tren') || hasDose('tren')
+      ? 2.5
+      : has('nand') || has('deca') || hasDose('nand') || hasDose('deca')
+        ? 1.3
+        : has('bold') || has('eq') || hasDose('bold') || hasDose('bold_undec')
+          ? 1.1
+          : 1.0;
   let aasDose = 0;
-  const aasKeys = ['aas','test','tren','deca','nand','bold','eq','primo','mast','drol','anavar','winstrol','oxan','stan','bold_undec','tren_acet','tren_enan','deca','npp','drostanolone'];
-  for (const [k,v] of Object.entries(doses)) {
+  const aasKeys = [
+    'aas',
+    'test',
+    'tren',
+    'deca',
+    'nand',
+    'bold',
+    'eq',
+    'primo',
+    'mast',
+    'drol',
+    'anavar',
+    'winstrol',
+    'oxan',
+    'stan',
+    'bold_undec',
+    'tren_acet',
+    'tren_enan',
+    'deca',
+    'npp',
+    'drostanolone',
+  ];
+  for (const [k, v] of Object.entries(doses)) {
     let lk: string;
-    try { lk = resolvePedAlias(canonPedId(k)) || String(k).toLowerCase(); } catch { lk = String(k).toLowerCase(); }
-    if (aasKeys.some(x=> lk.includes(x))) aasDose += parseDose(v);
-    else if (['test','sustanon','enanthate','cypionate','propionate'].some(x=> lk.includes(x))) aasDose += parseDose(v);
+    try {
+      lk = resolvePedAlias(canonPedId(k)) || String(k).toLowerCase();
+    } catch {
+      lk = String(k).toLowerCase();
+    }
+    if (aasKeys.some((x) => lk.includes(x))) aasDose += parseDose(v);
+    else if (['test', 'sustanon', 'enanthate', 'cypionate', 'propionate'].some((x) => lk.includes(x)))
+      aasDose += parseDose(v);
   }
-  if (aasDose===0) aasDose = parseDose((doses as any)['mg'] ?? doses['aas'] ?? doses['AAS'] ?? 0);
+  if (aasDose === 0) aasDose = parseDose((doses as any)['mg'] ?? doses['aas'] ?? doses['AAS'] ?? 0);
   const ghDose = parseDose((doses as any)['gh'] ?? (doses as any)['hgh'] ?? 0);
   const insDose = parseDose((doses as any)['insulin'] ?? (doses as any)['ins'] ?? 0);
   const mgfDose = parseDose((doses as any)['mgf'] ?? 0);
   const igfDose = parseDose((doses as any)['igf1'] ?? (doses as any)['igf'] ?? 0);
 
+  const hasAasClass =
+    has('aas') ||
+    has('tren') ||
+    has('deca') ||
+    has('nand') ||
+    has('test') ||
+    has('sust') ||
+    has('enanthate') ||
+    has('cyp') ||
+    has('primo') ||
+    has('mast') ||
+    has('bold') ||
+    has('eq') ||
+    aasDose > 0;
+  const hasGh = has('gh') || ghDose > 0;
+  const hasInsulin = has('insulin') || insDose > 0;
+  const hasMgf = has('mgf') || mgfDose > 0;
+  const hasIgf = has('igf') || igfDose > 0;
+
   let mult = 1.0;
   const parts: string[] = [];
-  if (has('aas') || has('tren') || has('deca') || has('nand') || has('test') || has('sust') || has('enanthate') || has('cyp') || has('primo') || has('mast') || has('bold') || has('eq') || aasDose > 0) {
-    const eff = Math.round(aasDose * aasTeq);
-    const m = curveAAS(eff || (has('tren')||has('aas') ? 500 : 0));
-    mult *= m;
-    parts.push(`AAS ${aasDose||500}mg${aasTeq!==1?` ×tEq${aasTeq}→${eff}mg`:''} → ×${m.toFixed(2)}`);
+  if (hasAasClass) {
+    if (aasDose > 0) {
+      const eff = Math.round(aasDose * aasTeq);
+      const m = curveAAS(eff);
+      mult *= m;
+      parts.push(`AAS ${aasDose}mg${aasTeq !== 1 ? ` ×tEq${aasTeq}→${eff}mg` : ''} → ×${m.toFixed(2)}`);
+    } else {
+      // Класс без дозы: не выдумываем мг и не даём надбавку объёма.
+      parts.push('AAS (доза не указана) → ×1.00');
+    }
   }
-  if (has('gh') || ghDose > 0) {
-    const m = curveGH(ghDose || 4);
-    mult *= m;
-    parts.push(`GH ${ghDose||4}IU → ×${m.toFixed(2)}`);
+  if (hasGh) {
+    if (ghDose > 0) {
+      const m = curveGH(ghDose);
+      mult *= m;
+      parts.push(`GH ${ghDose}IU → ×${m.toFixed(2)}`);
+    } else {
+      parts.push('GH (доза не указана) → ×1.00');
+    }
   }
-  if (has('insulin') || insDose > 0) {
-    const m = curveInsulin(insDose || 10);
-    mult *= m;
-    parts.push(`Ins ${insDose||10}IU → ×${m.toFixed(2)}`);
+  if (hasInsulin) {
+    if (insDose > 0) {
+      const m = curveInsulin(insDose);
+      mult *= m;
+      parts.push(`Ins ${insDose}IU → ×${m.toFixed(2)}`);
+    } else {
+      parts.push('Ins (доза не указана) → ×1.00');
+    }
   }
-  if (has('mgf') || mgfDose > 0) mult *= 1.02;
-  if (has('igf') || igfDose > 0) mult *= 1.02;
-  // GH+IGF синергия — лёгкий буст 2% но с diminishing 0.90 (как в tz-spec)
-  if ((has('gh') || ghDose > 0) && (has('igf') || igfDose > 0)) mult *= 1.01;
+  if (mgfDose > 0) mult *= 1.02;
+  else if (hasMgf) parts.push('MGF (доза не указана) → ×1.00');
+  if (igfDose > 0) mult *= 1.02;
+  else if (hasIgf) parts.push('IGF-1 (доза не указана) → ×1.00');
+  // GH+IGF синергия — лёгкий буст 2% но с diminishing 0.90 (как в tz-spec);
+  // только при реальных дозах обоих (класс без дозы не даёт синергии).
+  if (ghDose > 0 && igfDose > 0) mult *= 1.01;
 
   if (courseIntensity === 'heavy') mult *= 1.03;
   else if (courseIntensity === 'mild') mult *= 0.97;
 
-  const count = [has('aas')||aasDose>0, has('gh')||ghDose>0, has('insulin')||insDose>0, has('mgf'), has('igf')].filter(Boolean).length;
+  const count = [hasAasClass, hasGh, hasInsulin, hasMgf, hasIgf].filter(Boolean).length;
   mult = applyPedDiminishing(mult, count, goal === 'weight_cut');
 
   // cap по дисциплине: борьба выигрывает от массы чуть больше
   let cap = 1.35;
-  const d = (discipline||'').toLowerCase();
+  const d = (discipline || '').toLowerCase();
   if (d.includes('wrest')) cap = 1.45;
   else if (d.includes('mma')) cap = 1.38;
   else if (d.includes('box')) cap = 1.32;

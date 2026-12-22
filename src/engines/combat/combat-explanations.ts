@@ -10,6 +10,15 @@
  */
 import type { CombatExercise, CombatInput, CombatPlan } from './combat.types';
 import { COMBAT_PATTERNS } from './combat-split-patterns';
+import { getCombatStyleVariant } from './combat-discipline-variants';
+import { getCombatExerciseInfo } from './combat-exercise-library';
+import { findCombatReadyProgram } from './combat-ready-programs';
+import {
+  DELOAD_TYPE_RULES,
+  PROGRESSION_STRATEGY_RULES,
+  type CombatDeloadRule,
+  type CombatProgressionRule,
+} from './combat-volume-strategy';
 
 export interface CombatExplanationItem {
   id: string;
@@ -109,6 +118,106 @@ const STYLE_LABEL: Record<string, string> = {
   grappler: 'Борец',
   hybrid: 'Гибрид',
 };
+const VOLUME_GOAL_LABEL: Record<string, string> = { mev: 'MEV', mav: 'MAV', mrv: 'MRV' };
+const VOLUME_RAMP_LABEL: Record<string, string> = { off: 'выкл', linear: 'линейная', step: 'ступенчатая' };
+const VOLUME_WAVE_LABEL: Record<string, string> = { off: 'выкл', weekly: 'недельная', biweekly: 'двухнедельная' };
+const PROGRESSION_LABEL: Record<string, string> = {
+  standard: 'стандартная',
+  double: 'двойная',
+  wave: 'волновая',
+  block: 'блочная',
+};
+const DELOAD_LABEL: Record<string, string> = {
+  standard: 'стандартная',
+  pump: 'памп',
+  neural: 'нейральная',
+  full_rest: 'полный отдых',
+  mini: 'мини-разгрузка',
+};
+const PED_PHASE_LABEL: Record<string, string> = {
+  on: 'на курсе',
+  cruise: 'круиз/поддержание',
+  pct: 'ПКТ',
+  off: 'вне курса',
+};
+
+function volumeGoalEffect(goal: string): string {
+  switch (goal) {
+    case 'mev':
+      return 'Цель объёма MEV: нижняя граница рабочего объёма (ориентир движка, не медицинская норма) — минимальный эффективный объём.';
+    case 'mav':
+      return 'Цель объёма MAV: рабочая середина между MEV и MRV — базовый ориентир недельного объёма.';
+    case 'mrv':
+      return 'Цель объёма MRV: верхняя граница восстановимого объёма (ориентир движка, не медицинская норма) — максимальный объём с контролем усталости.';
+    default:
+      return 'Цель объёма задаёт базу недельного объёма (MEV/MAV/MRV — планировочные ориентиры движка).';
+  }
+}
+
+function volumeRampEffect(ramp: string): string {
+  switch (ramp) {
+    case 'off':
+      return 'Рампа объёма выключена — объём недель без планового нарастания.';
+    case 'linear':
+      return 'Линейная рампа: объём недель плавно растёт к целевой базе (MEV/MAV/MRV).';
+    case 'step':
+      return 'Ступенчатая рампа: объём недель растёт ступенями (правило планировщика).';
+    default:
+      return 'Рампа объёма задаёт способ выхода на целевую базу недельного объёма.';
+  }
+}
+
+function volumeWaveEffect(wave: string): string {
+  switch (wave) {
+    case 'off':
+      return 'Волна объёма выключена — без недельного или двухнедельного колебания объёма.';
+    case 'weekly':
+      return 'Недельная волна: объём чередуется по неделям — нечётные рабочие недели ×0.9, чётные ×1.0 вокруг целевой базы.';
+    case 'biweekly':
+      return 'Двухнедельная волна: объём чередуется двухнедельными блоками — недели 1–2 блока ×0.9, недели 3–4 ×1.0, далее блоками по 2 недели, вокруг целевой базы.';
+    default:
+      return 'Волна объёма задаёт периодичность колебания недельного объёма.';
+  }
+}
+
+function progressionEffect(strategy: string): string {
+  const rule = (PROGRESSION_STRATEGY_RULES as Record<string, CombatProgressionRule | undefined>)[strategy];
+  if (rule) return rule.note;
+  return 'Стратегия прогрессии задаёт правило повышения нагрузки от недели к неделе.';
+}
+
+const DELOAD_DESCRIPTION: Record<string, string> = {
+  pump: 'Памп-разгрузка: кровоток/техника без тяжёлой нагрузки.',
+  neural: 'Нейральная разгрузка: разгрузка ЦНС без потери интенсивности.',
+  full_rest: 'Полный отдых: восстановительная неделя с минимальной структурой (не ноль).',
+  mini: 'Мини-разгрузка: короткая разгрузка внутри недели.',
+};
+
+function deloadEffect(type: string): string {
+  const rule = (DELOAD_TYPE_RULES as Record<string, CombatDeloadRule | undefined>)[type];
+  if (!rule) return 'Тип разгрузки задаёт планировочный пресет недели восстановления.';
+  if (rule.setsMult === 1 && rule.rirFloor == null && rule.weightMult === 1) {
+    return `Стандартная разгрузка движка: сеты ×${rule.setsMult}, вес ×${rule.weightMult} — объём как в базовой сборке, без дополнительного среза.`;
+  }
+  const rir = rule.rirFloor != null ? `, RIR ≥${rule.rirFloor}` : '';
+  const desc = DELOAD_DESCRIPTION[type] || 'Разгрузочная неделя.';
+  return `${desc} Пресет движка: сеты ×${rule.setsMult}${rir}, вес ×${rule.weightMult} — объём и нагрузка снижены; минимум структуры сохраняется (не ноль).`;
+}
+
+function pedPhaseEffect(phase: string): string {
+  switch (phase) {
+    case 'on':
+      return 'Фаза «на курсе»: PED-адаптер повышает ориентир объёма в пределах дисциплинарного капа; дозы и схемы планировщик не назначает.';
+    case 'cruise':
+      return 'Фаза «круиз/поддержание»: PED-контекст учитывается в ориентире объёма в пределах дисциплинарного капа; дозы и схемы не назначаются.';
+    case 'pct':
+      return 'Фаза ПКТ: PED-надбавка объёма не применяется; планировщик не назначает ПКТ, дозы и схемы.';
+    case 'off':
+      return 'Вне курса: PED-надбавка объёма не применяется; восстановление и здоровье — к врачу.';
+    default:
+      return 'Фаза ПЕД задаёт контекст объёма без дозировок и схем.';
+  }
+}
 const GROUP_WHY: Record<string, string> = {
   neck: 'Шея — специфический акцент единоборств (изометрия/динамика по уровню).',
   traps: 'Трапеции/верх спины — поддержка шеи и клинча.',
@@ -243,7 +352,136 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
     item('model', 'Периодизация', MODEL_LABEL[model] || String(model), modelEffect(String(model)), 'фазы недель'),
   ];
 
+  // C-P1-3/C-P1-5: вариант стиля/правил дисциплины.
+  if (input.styleVariant) {
+    const rawVariant = String(input.styleVariant);
+    const variant = getCombatStyleVariant(rawVariant);
+    if (variant) {
+      basics.push(
+        item(
+          'styleVariant',
+          'Вариант стиля',
+          variant.label,
+          `${variant.rationale}${variant.caveat ? ` Оговорка: ${variant.caveat}` : ''}`,
+          'вариант стиля · доказательства: ' + variant.evidence,
+        ),
+      );
+    } else {
+      basics.push(
+        item(
+          'styleVariant',
+          'Вариант стиля',
+          rawVariant,
+          'Вариант стиля не распознан планировщиком — применяются общие правила дисциплины.',
+          'честная граница',
+          false,
+        ),
+      );
+    }
+  }
+
+  // C-P1-1: происхождение из готовой программы (вход или provenance плана).
+  const sourceInput = input.sourceTemplate;
+  const planSource = plan.source;
+  if (sourceInput || planSource) {
+    const templateId = s(sourceInput?.id) || s(planSource?.templateId);
+    const ready = templateId ? findCombatReadyProgram(templateId) : null;
+    const templateName = s(planSource?.templateName) || ready?.name || templateId || 'шаблон';
+    const author = s(planSource?.author) || ready?.author || '';
+    const mode = sourceInput?.mode || planSource?.mode;
+    const noteList = [...(sourceInput?.notes || []), ...(planSource?.notes || [])]
+      .map((n) => s(n))
+      .filter((n, i, arr) => !!n && arr.indexOf(n) === i);
+    const valueParts = [templateId && templateName !== templateId ? `${templateName} (${templateId})` : templateName];
+    if (author) valueParts.push(`автор: ${author}`);
+    if (mode === 'faithful') valueParts.push('режим: точно по шаблону');
+    else if (mode === 'adapted') valueParts.push('режим: адаптировано под атлета');
+    if (noteList.length) valueParts.push(`заметки: ${noteList.join('; ')}`);
+    const modeEffect =
+      mode === 'faithful'
+        ? ' без изменения параметров шаблона'
+        : mode === 'adapted'
+          ? ' с адаптацией параметров под атлета'
+          : '';
+    basics.push(
+      item(
+        'sourceTemplate',
+        'Источник программы',
+        valueParts.join(' · '),
+        `План собран из готовой программы${modeEffect}; движок применяет гейты безопасности и считает недельный объём.`,
+        'combat-ready-programs',
+      ),
+    );
+  }
+
+  // C-P1-4: объёмная стратегия и лимит времени сессии.
+  if (input.volumeGoal) {
+    const key = String(input.volumeGoal);
+    basics.push(
+      item('volumeGoal', 'Цель объёма', VOLUME_GOAL_LABEL[key] || key, volumeGoalEffect(key), 'combat-volume'),
+    );
+  }
+  if (input.volumeRamp) {
+    const key = String(input.volumeRamp);
+    basics.push(
+      item('volumeRamp', 'Рампа объёма', VOLUME_RAMP_LABEL[key] || key, volumeRampEffect(key), 'combat-volume'),
+    );
+  }
+  if (input.volumeWave) {
+    const key = String(input.volumeWave);
+    basics.push(
+      item('volumeWave', 'Волна объёма', VOLUME_WAVE_LABEL[key] || key, volumeWaveEffect(key), 'combat-volume'),
+    );
+  }
+  const maxSessionMinutes = num(input.maxSessionMinutes);
+  if (maxSessionMinutes != null && maxSessionMinutes > 0) {
+    basics.push(
+      item(
+        'maxSessionMinutes',
+        'Лимит сессии',
+        `${maxSessionMinutes} мин`,
+        'Длительность сессии ограничена лимитом: движок сокращает или подбирает число упражнений и кондиционных блоков под доступное время.',
+        'лимит длительности',
+      ),
+    );
+  }
+  // C-P2-1: стратегия прогрессии.
+  if (input.progressionStrategy) {
+    const key = String(input.progressionStrategy);
+    basics.push(
+      item(
+        'progressionStrategy',
+        'Стратегия прогрессии',
+        PROGRESSION_LABEL[key] || key,
+        progressionEffect(key),
+        'combat-progression',
+      ),
+    );
+  }
+
   const load: CombatExplanationItem[] = [];
+  // C-P2-1: тип разгрузочной недели.
+  if (input.deloadType) {
+    const key = String(input.deloadType);
+    load.push(item('deloadType', 'Тип разгрузки', DELOAD_LABEL[key] || key, deloadEffect(key), 'combat-progression'));
+  }
+  // C-P1-6: пер-недельный режим поездки/отеля.
+  if (Array.isArray(input.travelWeeks) && input.travelWeeks.length) {
+    const travelWeeks = Array.from(
+      new Set(input.travelWeeks.map((v) => Number(v)).filter((v) => Number.isInteger(v) && v > 0)),
+    ).sort((a, b) => a - b);
+    if (travelWeeks.length) {
+      load.push(
+        item(
+          'travelWeeks',
+          'Недели поездки',
+          `нед ${travelWeeks.join(', ')}`,
+          'В эти недели действует режим отеля/поездки: пул упражнений поездки и объём ×0.9 (правило движка) — только для перечисленных недель.',
+          'combat-female-travel',
+        ),
+      );
+    }
+  }
   if (input.fightStyle) {
     load.push(
       item(
@@ -536,6 +774,34 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
   }
 
   const athlete: CombatExplanationItem[] = [];
+  // C-P1-6: персональная калибровка MEV/MAV/MRV (личный ориентир, не норма).
+  if (input.mevCalibration && typeof input.mevCalibration === 'object') {
+    const validGroups = Object.entries(input.mevCalibration)
+      .filter(([group, v]: [string, any]) => {
+        if (!s(group) || !v || typeof v !== 'object') return false;
+        return (
+          num(v.mev) != null &&
+          num(v.mav) != null &&
+          num(v.mrv) != null &&
+          Number(v.mev) >= 0 &&
+          Number(v.mav) >= 0 &&
+          Number(v.mrv) >= 0
+        );
+      })
+      .map(([group]) => s(group));
+    if (validGroups.length) {
+      const preview = validGroups.slice(0, 4).join(', ') + (validGroups.length > 4 ? '…' : '');
+      athlete.push(
+        item(
+          'mevCalibration',
+          'Калибровка объёма (MEV/MAV/MRV)',
+          `групп: ${validGroups.length} (${preview})`,
+          'Персональная калибровка границ объёма по группам — личный планировочный ориентир, не норматив: меняет только суммарный недельный бюджет (сумму ориентиров по группам), а групповые проверки MEV/MRV в финализаторе (шея/хват/кор/плио) по-прежнему идут по базовым ориентирам уровня.',
+          'combat-volume',
+        ),
+      );
+    }
+  }
   if (num(input.bodyweight) != null && Number(input.bodyweight) > 30) {
     athlete.push(
       item(
@@ -672,13 +938,17 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
 
   const pedItems: CombatExplanationItem[] = [];
   const pedsActive = hasPeds(input) || level === 'enhanced' || !!input.courseIntensity;
+  const pedPhaseKey = input.pedPhase ? String(input.pedPhase) : '';
+  const pedBonusDisabled = pedPhaseKey === 'pct' || pedPhaseKey === 'off';
   if (hasPeds(input)) {
     pedItems.push(
       item(
         'peds',
         'Вещества из профиля',
         (input.peds || []).join(', '),
-        'PED-адаптер повышает ориентир недельного объёма в пределах дисциплинарного капа (масса в единоборствах не всегда плюс); дозы не назначаются.',
+        pedBonusDisabled
+          ? 'PED-адаптер не повышает ориентир объёма в текущей фазе (ПКТ/вне курса); дозы и схемы не назначаются.'
+          : 'PED-адаптер повышает ориентир недельного объёма в пределах дисциплинарного капа (масса в единоборствах не всегда плюс); дозы не назначаются.',
         'combat-ped-adaptation',
       ),
     );
@@ -689,7 +959,9 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
         'courseIntensity',
         'Интенсивность курса',
         input.courseIntensity,
-        'Мягкая/тяжёлая поправка ориентира объёма (±3% к множителю адаптера); «авто» — без надбавки интенсивности.',
+        pedBonusDisabled
+          ? 'Интенсивность курса сохранена в снимке, но при фазе ПКТ/вне курса PED-надбавка объёма не применяется.'
+          : 'Мягкая/тяжёлая поправка ориентира объёма (±3% к множителю адаптера); «авто» — без надбавки интенсивности.',
         'combat-ped-adaptation',
       ),
     );
@@ -703,6 +975,20 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
         'Выбран уровень «На курсе», но список веществ пуст — PED-надбавка объёма не применяется, используются только капы уровня.',
         'честная граница',
         false,
+      ),
+    );
+  }
+  // C-P1-2: фаза ПЕД-контекста (образовательная поправка, без доз/схем).
+  if (input.pedPhase) {
+    const key = String(input.pedPhase);
+    pedItems.push(
+      item(
+        'pedPhase',
+        'Фаза ПЕД-контекста',
+        PED_PHASE_LABEL[key] || key,
+        pedPhaseEffect(key),
+        'combat-ped-adaptation',
+        key === 'on' || key === 'cruise',
       ),
     );
   }
@@ -849,7 +1135,8 @@ export function combatExerciseWhy(ex: CombatExercise, plan: CombatPlan, weekNumb
 
   const roleText = ex.role === 'primary' ? 'основное (базовое) движение сессии' : 'аксессуар под задачу сессии';
   const groupText = GROUP_WHY[ex.group] || `Группа: ${ex.group || '—'}.`;
-  lines.push({ label: 'Зачем', text: `${roleText}. ${groupText}` });
+  const library = getCombatExerciseInfo(ex.id, ex.name);
+  lines.push({ label: 'Зачем', text: `${roleText}. ${groupText} ${library.why}` });
   const doseText =
     ex.holdSeconds != null
       ? `${ex.sets} × ${ex.holdSeconds}с (холд), RIR ${ex.rir}`
@@ -874,6 +1161,16 @@ export function combatExerciseWhy(ex: CombatExercise, plan: CombatPlan, weekNumb
     text: `Фаза недели: ${phaseLabel}. Диапазон повторов и RIR задан фазой и целью; вес — от рабочего максимума, массы тела или коэффициента снаряда.`,
   });
   if (ex.technique) lines.push({ label: 'Техника', text: ex.technique });
+  const libTechnique = s(ex.technique);
+  lines.push({ label: 'Мышцы', text: library.muscles.join(', ') });
+  if (library.how && library.how !== libTechnique) {
+    lines.push({ label: 'Биомеханика', text: library.how });
+  }
+  lines.push({ label: 'Риски', text: library.risks.join('; ') });
+  lines.push({
+    label: 'Доказательность',
+    text: `${library.evidence}${library.caveat ? ` · ${library.caveat}` : ''}`,
+  });
   if (ex.comment) lines.push({ label: 'Статус', text: ex.comment });
   lines.push({
     label: 'Прогрессия',

@@ -12,7 +12,10 @@ import {
   cbRuInterference,
   cbTechniqueFor,
   combatInSeasonRationaleLine,
+  combatPedContext,
   combatWeeklySetBudget,
+  enforceCombatSessionDuration,
+  MINOR_PED_ERROR,
 } from './combat-builder.engine';
 import { IN_SEASON_SET_SHARE } from './combat-periodization.engine';
 import { admitCombatExercise, HIGH_IMPACT_IDS } from './combat-selection';
@@ -70,7 +73,19 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
   const warnings = [...(plan.validation?.warnings || [])];
   const errors = [...(plan.validation?.errors || [])];
 
-  const onCourse = Array.isArray(plan.inputSnapshot?.peds) && plan.inputSnapshot!.peds!.length > 0;
+  const pedCtx = combatPedContext(plan.inputSnapshot as any);
+  const onCourse = pedCtx.activePeds.length > 0;
+  // C-P1-2: минорный гейт — сырой PED-контекст недоступен <18 (блок плана,
+  // независимо от подавления фазы pct/off).
+  if (
+    typeof plan.inputSnapshot?.age === 'number' &&
+    Number.isFinite(plan.inputSnapshot.age) &&
+    plan.inputSnapshot.age < 18 &&
+    pedCtx.rawPeds.length > 0 &&
+    !errors.includes(MINOR_PED_ERROR)
+  ) {
+    errors.push(MINOR_PED_ERROR);
+  }
   const lim = sessionLimitsForCombat(plan.level, onCourse);
   for (const wk of plan.weeksData) {
     for (const sess of wk.sessions) {
@@ -378,7 +393,7 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
   // Заметка идёт в rationale, а не в warnings: это не дефект плана.
   const testEvery = Number(plan.inputSnapshot?.testWeekEvery);
   if (Number.isFinite(testEvery) && testEvery > 0) {
-    const inj = injectCombatTestWeek(plan, testEvery);
+    const inj = injectCombatTestWeek(plan, testEvery, Number(plan.inputSnapshot?.testWeekOffset) || 0);
     for (const note of inj.notes) if (!plan.rationale.includes(note)) plan.rationale.push(note);
   }
 
@@ -468,6 +483,26 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
     for (const condSession of week || []) {
       const fightSim = buildCombatFightSim(plan.inputSnapshot, condSession);
       if (fightSim) condSession.fightSim = fightSim;
+    }
+  }
+
+  // C-P1-4: лимит длительности сессии — после prehab/тестовой недели/чек-ина,
+  // до финальных агрегатов; тест-сессия не режется (это протокол замера).
+  {
+    const maxLimitRaw = Number(plan.inputSnapshot?.maxSessionMinutes);
+    const maxLimit = Number.isFinite(maxLimitRaw) && maxLimitRaw > 0 ? maxLimitRaw : null;
+    if (maxLimit != null) {
+      for (const wk of plan.weeksData || []) {
+        for (const sess of wk.sessions || []) {
+          if ((sess.exercises || []).some((e) => e.provenanceSource === 'combat-test-week')) continue;
+          const res = enforceCombatSessionDuration(sess, maxLimit);
+          if (res.shortfall) {
+            warnings.push(
+              `Нед ${wk.week} ${sess.sessionTag}: длительность ${res.duration} мин > лимита ${maxLimit} мин (минимум 2 сета/упр)`,
+            );
+          }
+        }
+      }
     }
   }
 

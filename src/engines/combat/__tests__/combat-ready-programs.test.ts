@@ -3,6 +3,7 @@ import {
   COMBAT_READY_PROGRAMS,
   applyCombatReadyProgram,
   compareCombatReadyPrograms,
+  diffCombatReadyProgram,
   findCombatReadyProgram,
   listCombatReadyPrograms,
   validateCombatReadyPrograms,
@@ -27,6 +28,28 @@ describe('combat-ready-programs · библиотека готовых прог�
       expect(p.schedulePreview).toContain('отдых');
       expect(p.trainingDays.length).toBe(p.daysPerWeek);
       expect(p.sourceNote).toContain('Авторская школа');
+      expect(p.sourceNote).toContain('недельный предпросмотр');
+    }
+  });
+
+  it('C-P1-1: weeksPreview — честный скелет 1..weeks (фаза + теги тренировочных слотов, без undefined)', () => {
+    for (const p of COMBAT_READY_PROGRAMS) {
+      expect(p.weeksPreview.length).toBe(p.weeks);
+      expect(p.weeksPreview.map((w) => w.week)).toEqual(Array.from({ length: p.weeks }, (_, i) => i + 1));
+      const pattern = COMBAT_PATTERNS.find((x) => x.id === p.patternId)!;
+      const trainingSlots = pattern.schedule.filter((d) => d.kind === 'тренировка');
+      for (const wp of p.weeksPreview) {
+        expect(wp.phase).toBeTruthy();
+        expect(wp.phaseLabel).toBeTruthy();
+        expect(wp.sessions.length).toBe(trainingSlots.length);
+        expect(wp.sessions.length).toBe(p.daysPerWeek);
+        wp.sessions.forEach((s, i) => {
+          expect(s.tag).toBe(trainingSlots[i].sessionTag);
+          expect(s.label).toBeTruthy();
+          expect(['тяж', 'памп', 'лёг']).toContain(s.character);
+          expect(`${s.tag} ${s.label} ${s.character}`).not.toMatch(/undefined|null|NaN/i);
+        });
+      }
     }
   });
 
@@ -63,7 +86,7 @@ describe('combat-ready-programs · библиотека готовых прог�
     expect(compareCombatReadyPrograms('нет-1', 'нет-2')).toBeNull();
   });
 
-  it('faithful возвращает параметры шаблона без изменений', () => {
+  it('faithful возвращает параметры шаблона без изменений + sourceTemplate', () => {
     const p = COMBAT_READY_PROGRAMS[0];
     const r = applyCombatReadyProgram(p.id, { daysPerWeek: 2, level: 'beginner' }, 'faithful');
     expect(r).toBeTruthy();
@@ -76,8 +99,11 @@ describe('combat-ready-programs · библиотека готовых прог�
       daysPerWeek: p.daysPerWeek,
       periodizationModel: p.periodizationModel,
       patternId: p.patternId,
+      sourceTemplate: { id: p.id, mode: 'faithful', notes: r!.notes },
     });
     expect(r!.notes[0]).toContain('без изменений');
+    expect(r!.patch.sourceTemplate.notes).toEqual(r!.notes);
+    expect(r!.patch.sourceTemplate.notes).not.toBe(r!.notes);
   });
 
   it('adapted меняет дни/уровень/недели/цель и объясняет каждое изменение', () => {
@@ -153,5 +179,57 @@ describe('combat-ready-programs · библиотека готовых прог�
   it('поиск игнорирует пробелы по краям запроса', () => {
     expect(listCombatReadyPrograms({ query: '  бокс  ' }).length).toBeGreaterThan(0);
     expect(listCombatReadyPrograms({ query: ' бокс ' }).length).toBe(listCombatReadyPrograms({ query: 'бокс' }).length);
+  });
+
+  it('C-P1-1: adapted кладёт sourceTemplate со снимком обновлённых заметок', () => {
+    const p = findCombatReadyProgram('cb-box-champion-10')!;
+    const r = applyCombatReadyProgram(p.id, { daysPerWeek: 2, level: 'beginner', weeks: 4, goal: 'maintenance' });
+    expect(r).toBeTruthy();
+    expect(r!.patch.sourceTemplate).toEqual({ id: p.id, mode: 'adapted', notes: r!.notes });
+    expect(r!.patch.sourceTemplate.notes).toEqual(r!.notes);
+    expect(r!.patch.sourceTemplate.notes).not.toBe(r!.notes);
+    expect(r!.patch.sourceTemplate.notes.join('\n')).toContain('Дней в неделю');
+    expect(r!.patch.sourceTemplate.notes.join('\n')).toContain('Уровень адаптирован');
+  });
+
+  it('C-P1-1: diffCombatReadyProgram — без изменений все строки changed=false, с адаптацией — changed=true', () => {
+    const unchanged = findCombatReadyProgram('cb-box-base-8')!;
+    const same = diffCombatReadyProgram(unchanged.id, {
+      goal: unchanged.goal,
+      level: unchanged.level,
+      weeks: unchanged.weeks,
+      daysPerWeek: unchanged.daysPerWeek,
+    });
+    expect(same).toBeTruthy();
+    expect(same!.map((r) => r.label)).toEqual([
+      'Дисциплина',
+      'Цель',
+      'Уровень',
+      'Недель',
+      'Дней в неделю',
+      'Сплит',
+      'Периодизация',
+      'Заметки',
+    ]);
+    expect(same!.every((r) => r.changed === false)).toBe(true);
+    expect(same!.find((r) => r.label === 'Заметки')!.adapted).toBe('—');
+
+    const changed = diffCombatReadyProgram('cb-box-champion-10', {
+      goal: 'maintenance',
+      level: 'beginner',
+      weeks: 4,
+      daysPerWeek: 2,
+    });
+    expect(changed).toBeTruthy();
+    const byLabel = Object.fromEntries(changed!.map((r) => [r.label, r]));
+    expect(byLabel['Цель'].changed).toBe(true);
+    expect(byLabel['Уровень'].changed).toBe(true);
+    expect(byLabel['Недель'].changed).toBe(true);
+    expect(byLabel['Дней в неделю'].changed).toBe(true);
+    expect(byLabel['Сплит'].changed).toBe(true);
+    expect(byLabel['Заметки'].changed).toBe(true);
+    expect(byLabel['Заметки'].adapted).toContain('Цель адаптирована');
+    expect(byLabel['Дисциплина'].changed).toBe(false);
+    expect(diffCombatReadyProgram('нет-программы')).toBeNull();
   });
 });

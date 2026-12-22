@@ -8,6 +8,7 @@ import {
 } from '../combat-explanations';
 import { buildCombatPlan } from '../combat-builder.engine';
 import { finalizeCombatPlan } from '../combat-finalize.engine';
+import { DELOAD_TYPE_RULES, PROGRESSION_STRATEGY_RULES } from '../combat-volume-strategy';
 import type { CombatInput, CombatPlan } from '../combat.types';
 
 const base = (over: Partial<CombatInput> = {}): CombatPlan =>
@@ -255,5 +256,58 @@ describe('combat-explanations · «Почему так» по снимку пл�
     const withWm = flat(base({ workMax: { chest: 80 } })).find((i) => i.id === 'workMax');
     expect(withWm).toBeTruthy();
     expect(withWm!.value).toContain('групп: 1');
+  });
+
+  it('прогрессия и разгрузка: объяснения совпадают с правилами движка и билдера', () => {
+    for (const s of ['standard', 'double', 'wave', 'block'] as const) {
+      const item = flat(base({ progressionStrategy: s })).find((i) => i.id === 'progressionStrategy');
+      expect(item, `нет строки прогрессии ${s}`).toBeTruthy();
+      expect(item!.effect, s).toBe(PROGRESSION_STRATEGY_RULES[s].note);
+    }
+    const standard = flat(base({ progressionStrategy: 'standard' })).find((i) => i.id === 'progressionStrategy')!;
+    expect(standard.effect).toMatch(/\+2%\/2 нед/);
+    expect(standard.effect).toMatch(/дневник/i);
+
+    for (const t of ['standard', 'pump', 'neural', 'full_rest', 'mini'] as const) {
+      const rule = DELOAD_TYPE_RULES[t];
+      const item = flat(base({ deloadType: t })).find((i) => i.id === 'deloadType');
+      expect(item, `нет строки разгрузки ${t}`).toBeTruthy();
+      expect(item!.effect, t).toContain(`сеты ×${rule.setsMult}`);
+      expect(item!.effect, t).toContain(`вес ×${rule.weightMult}`);
+      if (rule.rirFloor != null) expect(item!.effect, t).toContain(`RIR ≥${rule.rirFloor}`);
+      if (t === 'standard') expect(item!.effect).toMatch(/базовой сборке|стандартн/i);
+    }
+    const mini = flat(base({ deloadType: 'mini' })).find((i) => i.id === 'deloadType')!;
+    expect(mini.effect).toContain('×0.8');
+    expect(mini.effect).toContain('RIR ≥3');
+    expect(mini.effect).not.toContain('без полного делода');
+    const fullRest = flat(base({ deloadType: 'full_rest' })).find((i) => i.id === 'deloadType')!;
+    expect(fullRest.effect).toContain('×0.35');
+    expect(fullRest.effect).toContain('RIR ≥4');
+    expect(fullRest.effect).toContain('×0.6');
+    expect(fullRest.effect).toMatch(/минимальн.*структур/i);
+    expect(fullRest.effect).toMatch(/не ноль/i);
+  });
+
+  it('волна объёма: weekly — недельное чередование, biweekly — двухнедельные блоки', () => {
+    const weekly = flat(base({ volumeWave: 'weekly' })).find((i) => i.id === 'volumeWave')!;
+    expect(weekly.effect).toContain('чередуется по неделям');
+    expect(weekly.effect).toMatch(/нечётн/i);
+    const biweekly = flat(base({ volumeWave: 'biweekly' })).find((i) => i.id === 'volumeWave')!;
+    expect(biweekly.effect).toMatch(/двухнедельн/i);
+    expect(biweekly.effect).toMatch(/блок/i);
+    expect(biweekly.effect).toMatch(/недели 1–2/);
+    expect(biweekly.effect).not.toBe(weekly.effect);
+  });
+
+  it('калибровка MEV: только суммарный бюджет; групповые проверки — по базе; не норматив', () => {
+    const eff = flat(base({ mevCalibration: { legs: { mev: 8, mav: 16, mrv: 24 } } })).find(
+      (i) => i.id === 'mevCalibration',
+    )!.effect;
+    expect(eff).toMatch(/сумм/i);
+    expect(eff).toMatch(/бюджет/i);
+    expect(eff).toMatch(/финализатор/i);
+    expect(eff).toMatch(/базов/i);
+    expect(eff).toMatch(/не норматив|не медицинск/i);
   });
 });

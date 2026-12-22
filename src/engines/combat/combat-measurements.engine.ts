@@ -12,6 +12,7 @@ import type { SparringLoad } from './combat-sparring.engine';
 import { loadCardioLog, estimateCardioEntryKcal, type CardioLogEntry } from '../lms/cardio-diary.engine';
 import { localIsoDate } from '../../core/local-date';
 import { ruCount } from '../ru-plural';
+import { variantTestIds } from './combat-discipline-variants';
 
 // ─── 8.1 Журнал веса ───────────────────────────────────────────────────────
 
@@ -877,7 +878,15 @@ export const COMBAT_TESTS_KEY = 'he_combat_tests_v1';
 export const COMBAT_TESTS_CAP = 200;
 
 export type CombatTestId =
-  'pushup' | 'pullup' | 'squat_bw' | 'standing_long_jump' | 'med_ball_throw' | 'plank' | 'shuttle_4x10';
+  | 'pushup'
+  | 'pullup'
+  | 'squat_bw'
+  | 'standing_long_jump'
+  | 'med_ball_throw'
+  | 'plank'
+  | 'shuttle_4x10'
+  | 'field_sjft'
+  | 'field_tkd_kick';
 
 export interface CombatTestDef {
   id: CombatTestId;
@@ -887,6 +896,8 @@ export interface CombatTestDef {
   direction: 'up' | 'down';
   /** отбраковка мусора: [минимум, максимум] правдоподобного значения. */
   plausible: [number, number];
+  /** C-P1-5: честная оговорка дисциплина-специфичного теста (не норматив). */
+  caveat?: string;
 }
 
 export const COMBAT_TEST_BATTERY: CombatTestDef[] = [
@@ -899,13 +910,50 @@ export const COMBAT_TEST_BATTERY: CombatTestDef[] = [
   { id: 'shuttle_4x10', label: 'Челночный 4×10 м', unit: 'с', direction: 'down', plausible: [10, 90] },
 ];
 
-export const COMBAT_TEST_BY_ID: Record<CombatTestId, CombatTestDef> = COMBAT_TEST_BATTERY.reduce(
+/**
+ * C-P1-5: дисциплина-специфичные полевые тесты. Они НЕ входят в базовую
+ * `COMBAT_TEST_BATTERY` (7 тестов) и подключаются планом только при выбранном
+ * `styleVariant`; оговорки источников — часть определения, а не украшение.
+ */
+export const COMBAT_VARIANT_TEST_BATTERY: CombatTestDef[] = [
+  {
+    id: 'field_sjft',
+    label: 'SJFT (полевой тест борьбы/дзюдо)',
+    unit: 'раз',
+    direction: 'up',
+    plausible: [0, 200],
+    caveat: 'Нормативы SJFT опубликованы для дзюдо (мужчины, S57); для других дисциплин — ориентир, не норма.',
+  },
+  {
+    id: 'field_tkd_kick',
+    label: 'TKD-кик-тест (10с/30с)',
+    unit: 'раз',
+    direction: 'up',
+    plausible: [0, 200],
+    caveat: 'Тест описан для тхэквондо (S58); для кикбоксинга/муай-тай — ориентир, данных мало.',
+  },
+];
+
+export const COMBAT_TEST_BY_ID: Record<CombatTestId, CombatTestDef> = [
+  ...COMBAT_TEST_BATTERY,
+  ...COMBAT_VARIANT_TEST_BATTERY,
+].reduce(
   (a, t) => {
     a[t.id] = t;
     return a;
   },
   {} as Record<CombatTestId, CombatTestDef>,
 );
+
+/** Оговорки дисциплина-специфичных тестов для styleVariant (пусто — варианта нет). */
+export function variantTestCaveat(styleVariant?: string | null): string {
+  const out: string[] = [];
+  for (const id of variantTestIds(styleVariant)) {
+    const caveat = COMBAT_TEST_BY_ID[id as CombatTestId]?.caveat;
+    if (caveat && !out.includes(caveat)) out.push(caveat);
+  }
+  return out.join(' ');
+}
 
 /** Оговорка, которая печатается на карточке. Не украшение, а смысл блока. */
 export const TEST_BATTERY_CAVEAT =

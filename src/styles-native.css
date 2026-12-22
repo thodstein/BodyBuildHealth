@@ -15049,3 +15049,122 @@ html.app-native .combat-planview .cb-ex-why-body {
     transform: none !important;
   }
 }
+/* --- 125. COMBAT P1/P2 CONTROLS (2026-12-22) --- */
+html.app-native .combat-constructor .cb-ped-picker {
+  gap: 10px !important;
+  padding: 12px 14px !important;
+  border-radius: 14px !important;
+}
+html.app-native .combat-constructor .cb-ped-warning {
+  border-radius: 10px !important;
+  padding: 8px 10px !important;
+  line-height: 1.5 !important;
+}
+html.app-native .combat-constructor .cb-ped-classes,
+html.app-native .combat-constructor .cb-ped-phase {
+  gap: 7px !important;
+  flex-wrap: wrap !important;
+}
+html.app-native .combat-constructor .cb-ped-dose-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+  min-height: 44px !important;
+}
+html.app-native .combat-constructor .cb-ped-dose-input {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  font-size: 16px !important;
+  width: 120px !important;
+}
+html.app-native .combat-constructor .cb-ped-disclaimer {
+  line-height: 1.45 !important;
+}
+html.app-native .combat-constructor .cb-advanced-card {
+  gap: 10px !important;
+  padding: 12px 14px !important;
+  border-radius: 14px !important;
+}
+html.app-native .combat-constructor .cb-advanced-group {
+  gap: 6px !important;
+}
+html.app-native .combat-constructor .cb-advanced-chips {
+  gap: 7px !important;
+  flex-wrap: wrap !important;
+}
+html.app-native .combat-constructor .cb-advanced-actions {
+  display: flex !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+html.app-native .combat-constructor .cb-advanced-btn {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  padding: 10px 12px !important;
+  font-size: 12px !important;
+  white-space: normal !important;
+}
+html.app-native .combat-constructor .cb-advanced-msg {
+  line-height: 1.45 !important;
+  overflow-wrap: anywhere !important;
+}
+html.app-native .combat-constructor .cb-travel-weeks {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
+}
+html.app-native .combat-constructor .cb-travel-chips {
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+}
+html.app-native .combat-constructor .cb-presets-card {
+  gap: 10px !important;
+}
+html.app-native .combat-constructor .cb-preset-group {
+  gap: 6px !important;
+}
+html.app-native .combat-constructor .cb-preset-list {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+  gap: 8px !important;
+}
+html.app-native .combat-constructor .cb-preset-btn {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+  white-space: normal !important;
+  text-align: left !important;
+}
+html.app-native .combat-constructor .cb-preset-label {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 1.3 !important;
+}
+html.app-native .combat-constructor .cb-preset-desc {
+  font-size: 10.5px !important;
+  line-height: 1.4 !important;
+  opacity: 0.86 !important;
+}
+html.app-native .combat-constructor .cb-preset-note {
+  font-size: 10.5px !important;
+  line-height: 1.45 !important;
+  opacity: 0.9 !important;
+}
+html.app-native .combat-constructor .cb-ready-weeks-preview {
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  font-size: 11px !important;
+  line-height: 1.45 !important;
+}
+@media (max-width: 380px) {
+  html.app-native .combat-constructor .cb-preset-list {
+    grid-template-columns: 1fr !important;
+  }
+  html.app-native .combat-constructor .cb-ped-dose-input {
+    width: 100% !important;
+  }
+}

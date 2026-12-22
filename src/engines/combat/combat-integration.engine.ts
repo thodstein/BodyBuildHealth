@@ -346,6 +346,9 @@ export function combatPlanToUserProgram(plan: CombatPlan, opts: CombatProgramIde
       createdAt: now,
       updatedAt: now,
       source: 'from_build',
+      // C-P2-4: provenance плана (готовая программа/данные) — аддитивно, не ломая
+      // ProgramSource у ручной программы (UI/хранилище ожидают строку).
+      combatSource: plan.source ?? null,
       tags: ['combat', plan.discipline],
       notes: (plan.rationale || []).slice(0, 3).join(' · '),
     },

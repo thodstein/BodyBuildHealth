@@ -19,6 +19,7 @@ import { combatFightSimMetaValue } from './combat-fight-sim.engine';
 import { combatSetLines } from './combat-print.engine';
 import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
 import { buildMealSchedule, type MealSchedule } from './combat-meal-schedule';
+import { combatExplanationSummary } from './combat-explanations';
 import { saveBlobApk, saveTextFileApk } from '../../core/apk-share';
 
 const CB_RU_GOAL_X: Record<string, string> = {
@@ -73,6 +74,30 @@ function combatMealSchedule(plan: CombatPlan): MealSchedule | null {
   if (nut.kcal == null || nut.proteinG == null || nut.carbsG == null) return null;
   const fatG = Math.round((nut.kcal - nut.proteinG * 4 - nut.carbsG * 4) / 9);
   return buildMealSchedule({ kcal: nut.kcal, proteinG: nut.proteinG, carbsG: nut.carbsG, fatG });
+}
+
+/** C-P2-4: строки источника программы для HTML-XLSX и бинарного листа «Мета». */
+function combatSourceParts(plan: CombatPlan): string[] {
+  const src = plan.source;
+  if (!src) return [];
+  const out: string[] = [];
+  const templateName = typeof src.templateName === 'string' ? src.templateName.trim() : '';
+  const templateId = typeof src.templateId === 'string' ? src.templateId.trim() : '';
+  const author = typeof src.author === 'string' ? src.author.trim() : '';
+  const kind = typeof src.kind === 'string' ? src.kind.trim() : '';
+  const mode = typeof src.mode === 'string' ? src.mode.trim() : '';
+  const notes = Array.isArray(src.notes)
+    ? src.notes.map((n) => (typeof n === 'string' ? n.trim() : '')).filter(Boolean)
+    : [];
+  if (templateName) out.push(`Шаблон: ${templateName}`);
+  if (templateId) out.push(`id: ${templateId}`);
+  if (author) out.push(`автор: ${author}`);
+  if (kind === 'ready_template') out.push('вид: готовая программа');
+  else if (kind === 'data') out.push('вид: генерация по данным');
+  if (mode === 'faithful') out.push('режим: точно по шаблону');
+  else if (mode === 'adapted') out.push('режим: адаптировано под атлета');
+  if (notes.length) out.push(`заметки: ${notes.join('; ')}`);
+  return out;
 }
 
 /** PRO-7: блок «Раскладка КБЖУ» (шапка + 4 приёма) для HTML-XLSX. */
@@ -184,8 +209,16 @@ export function buildCombatXlsxHtml(plan: CombatPlan): string {
     ? `<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;margin:8px 0;font-size:11px;"><tr style="background:#1f1f23;color:#fff;"><th>Параметр</th><th>Значение</th></tr>${metaRows}</table>`
     : '';
   const mealTable = buildMealScheduleHtmlX(plan);
+  const sourceParts = combatSourceParts(plan);
+  const sourceHtml = sourceParts.length
+    ? `<h3 style="margin:8px 0 4px;">Источник программы</h3><p style="font-size:11px;">${escCell(sourceParts.join(' · '))}</p>`
+    : '';
+  const whySummary = combatExplanationSummary(plan);
+  const whyHtml = whySummary
+    ? `<h3 style="margin:8px 0 4px;">Почему так (пояснения)</h3><pre style="white-space:pre-wrap;font-size:10px;line-height:1.45;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:8px;">${escCell(whySummary)}</pre>`
+    : '';
   const hash = `cb-${plan.discipline}-${plan.weeks}w-${plan.patternId}`;
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;padding:12px;color:#111} h2{margin:0} h3{margin:8px 0 4px} table th{background:#1f1f23;color:#fff} @media print{body{padding:8px}}</style></head><body><h2>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(CB_RU_GOAL_X[plan.goal] || plan.goal)} · ${escHtml(CB_RU_LEVEL_X[plan.level] || plan.level)} · ${plan.weeks}нед · ${escHtml(plan.patternId)}</h2><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px;">${header}${ganttRow}</table><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;margin:6px 0;font-size:11px;"><tr style="background:#1f1f23;color:#fff;"><th>Heatmap</th>${plan.weeksData.map((w) => `<th>Н${w.week}</th>`).join('')}</tr>${heatRows}</table>${metaTable}${mealTable}${weeksHtml}<div style="margin-top:12px;font-size:10px;color:#6b7280;">hash: ${escHtml(hash)} · #combat-xlsx · Excel HTML</div></body></html>`;
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;padding:12px;color:#111} h2{margin:0} h3{margin:8px 0 4px} table th{background:#1f1f23;color:#fff} @media print{body{padding:8px}}</style></head><body><h2>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(CB_RU_GOAL_X[plan.goal] || plan.goal)} · ${escHtml(CB_RU_LEVEL_X[plan.level] || plan.level)} · ${plan.weeks}нед · ${escHtml(plan.patternId)}</h2><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px;">${header}${ganttRow}</table><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;margin:6px 0;font-size:11px;"><tr style="background:#1f1f23;color:#fff;"><th>Heatmap</th>${plan.weeksData.map((w) => `<th>Н${w.week}</th>`).join('')}</tr>${heatRows}</table>${sourceHtml}${metaTable}${mealTable}${weeksHtml}${whyHtml}<div style="margin-top:12px;font-size:10px;color:#6b7280;">hash: ${escHtml(hash)} · #combat-xlsx · Excel HTML</div></body></html>`;
 }
 
 export function buildCombatXlsxBuffer(plan: CombatPlan): Uint8Array {
@@ -334,6 +367,16 @@ export function buildCombatXlsxBuffer(plan: CombatPlan): Uint8Array {
           `${slot.title} (${slot.time})`,
           `${slot.kcal} ккал · Б ${slot.proteinG} · Ж ${slot.fatG} · У ${slot.carbsG}`,
         ]);
+      }
+    }
+    const sourceParts = combatSourceParts(plan);
+    if (sourceParts.length) meta.push(['Источник программы', sourceParts.join(' · ')]);
+    const whySummary = combatExplanationSummary(plan);
+    if (whySummary) {
+      meta.push(['Почему так (пояснения)', '']);
+      for (const line of whySummary.split('\n')) {
+        const clean = line.replace(/\r$/, '');
+        if (clean.trim()) meta.push(['', clean]);
       }
     }
     meta.push(['Hash', `cb-${plan.discipline}-${plan.weeks}w-${plan.patternId}`]);

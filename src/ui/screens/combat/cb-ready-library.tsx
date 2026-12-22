@@ -604,6 +604,19 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                   <div>
                     <b>Фазы:</b> {p.phases.map((ph) => `${ph.label} ${ph.weeks} — ${ph.focus}`).join(' · ')}
                   </div>
+                  {Array.isArray(p.weeksPreview) && p.weeksPreview.length > 0 && (
+                    <div className="cb-ready-weeks-preview" data-cb="ready-weeks-preview">
+                      <b>Недели:</b>
+                      <div style={{ display: 'grid', gap: 2, marginTop: 4 }}>
+                        {p.weeksPreview.map((wp) => (
+                          <div key={wp.week} style={{ fontSize: 11, lineHeight: 1.4 }}>
+                            <b>Н{wp.week}</b> · {wp.phaseLabel} ·{' '}
+                            {(wp.sessions || []).map((s) => s.label || s.tag).join(' / ')}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <b>Дни:</b> {p.trainingDays.join(', ')}
                   </div>

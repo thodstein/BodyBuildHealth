@@ -38,8 +38,13 @@ import {
   loadCombatPlans,
   removeCombatPlan,
   migrateAllCombatStorage,
+  buildCombatPlanJson,
+  importCombatPlanJson,
 } from '../../../engines/combat/combat-storage';
+import { replanCombatRemainder } from '../../../engines/combat/combat-replan';
+import { styleVariantsForDiscipline, getCombatStyleVariant } from '../../../engines/combat/combat-discipline-variants';
 import { loadCombatVariants, type CombatVariant } from '../../../engines/combat/combat-variants';
+import { sanitizeCombatMevCalibration } from '../../../engines/combat/combat-mev-calibration';
 import {
   applyCombatMesocycle,
   combatMesocycleHash,
@@ -64,7 +69,11 @@ import { parseHoldSeconds } from '../../../engines/combat/combat-core.engine';
 import { AnnualCard } from './combat-annual-card';
 import { CbCampIntelCard } from './cb-camp-intel';
 import { CbGymInventory, loadCombatInventory } from './cb-gym-inventory';
-import { normalizeCombatInventory } from '../../../engines/combat/combat-inventory';
+import {
+  normalizeCombatInventory,
+  saveCombatInventory,
+  type CombatInventory,
+} from '../../../engines/combat/combat-inventory';
 import {
   clearCombatImpactBudget,
   readCombatImpactBudget,
@@ -195,6 +204,9 @@ import { CombatPlanView, CbQualityMap, CbMesoCard, CbDiaryCard } from './CombatP
 import { publishCombatSession, type CombatSessionRequest } from './combat-start-session';
 import { CbReadyLibrary, type CbReadyLibraryContext, type ReadyProgramPatch } from './cb-ready-library';
 import { CbPedContextCard } from './cb-ped-context';
+import { CbPedPicker } from './cb-ped-picker';
+import { CbTravelWeeks, CbVolumeAdvancedCard } from './cb-advanced-controls';
+import { CbPresetsCard } from './cb-presets';
 
 type Step = WizardStep;
 /** Подписи шагов — в формате ББ-авто: номер + текст, эмодзи у шага выдачи. */
@@ -266,6 +278,23 @@ const COURSE_RU: Record<string, string> = {
   moderate: 'Средняя',
   heavy: 'Тяжёлая',
 };
+const VOLUME_GOAL_RU: Record<string, string> = { mev: 'MEV', mav: 'MAV', mrv: 'MRV' };
+const VOLUME_RAMP_RU: Record<string, string> = { off: 'выкл', linear: 'линейная', step: 'ступенчатая' };
+const VOLUME_WAVE_RU: Record<string, string> = { off: 'выкл', weekly: 'недельная', biweekly: '2-нед' };
+const PROGRESSION_RU: Record<string, string> = {
+  standard: 'Стандарт',
+  double: 'Двойная',
+  wave: 'Волновая',
+  block: 'Блочная',
+};
+const DELOAD_RU: Record<string, string> = {
+  standard: 'Стандарт',
+  pump: 'Пампинг',
+  neural: 'Нервная',
+  full_rest: 'Полный отдых',
+  mini: 'Мини',
+};
+const PED_PHASE_RU: Record<string, string> = { on: 'На курсе', cruise: 'Круиз', pct: 'ПКТ', off: 'Вне курса' };
 
 const rangeStyle: React.CSSProperties = {
   width: '100%',
@@ -608,6 +637,32 @@ export const CombatConstructor: React.FC = () => {
     setLutealPhase,
     courseIntensity,
     setCourseIntensity,
+    styleVariant,
+    setStyleVariant,
+    volumeGoal,
+    setVolumeGoal,
+    volumeRamp,
+    setVolumeRamp,
+    volumeWave,
+    setVolumeWave,
+    maxSessionMinutes,
+    setMaxSessionMinutes,
+    progressionStrategy,
+    setProgressionStrategy,
+    deloadType,
+    setDeloadType,
+    pedClasses,
+    setPedClasses,
+    pedDoses,
+    setPedDoses,
+    pedPhase,
+    setPedPhase,
+    mevCalibration,
+    setMevCalibration,
+    travelWeeks,
+    setTravelWeeks,
+    sourceTemplate,
+    setSourceTemplate,
     outsideMetrics,
   } = useCombatWizard();
   usePlannerStepScroll('combat', [step]);
@@ -636,6 +691,8 @@ export const CombatConstructor: React.FC = () => {
   const [cycFilter, setCycFilter] = React.useState<string>('all');
   /** Э4.1: менеджер сохранённых планов (тик — перечитать список после удаления). */
   const [plansTick, setPlansTick] = React.useState(0);
+  /** C-P2-4: текст JSON-плана для импорта (вставляется вручную). */
+  const [jsonImportText, setJsonImportText] = React.useState('');
   const savedPlansList = React.useMemo(() => {
     try {
       return loadCombatPlans();
@@ -851,11 +908,63 @@ export const CombatConstructor: React.FC = () => {
     setWorkMaxByExercise(h.workMaxByExercise);
   };
 
+  /** C-P1/P2: восстановление новых опций плана в состояние визарда — один путь
+   *  для загрузки/undo/годового блока; старые планы очищают stale-состояние. */
+  const hydrateP1P2FromPlan = (p: CombatPlan | null | undefined) => {
+    const snap: any = p?.inputSnapshot || {};
+    const snapDisc = snap.discipline ?? discipline;
+    const snapStyle = snap.styleVariant;
+    setStyleVariant(
+      snapStyle && getCombatStyleVariant(snapStyle)?.parent === snapDisc ? (snapStyle as any) : undefined,
+    );
+    setVolumeGoal((snap.volumeGoal ?? undefined) as any);
+    setVolumeRamp((snap.volumeRamp ?? 'off') as any);
+    setVolumeWave((snap.volumeWave ?? 'off') as any);
+    const maxMin = Number(snap.maxSessionMinutes);
+    setMaxSessionMinutes(Number.isFinite(maxMin) && maxMin > 0 ? maxMin : null);
+    setProgressionStrategy((snap.progressionStrategy ?? 'standard') as any);
+    setDeloadType((snap.deloadType ?? 'standard') as any);
+    setPedPhase((snap.pedPhase ?? 'on') as any);
+    const pickerClasses = ['aas', 'gh', 'insulin', 'mgf', 'igf1'];
+    const snapPeds = Array.isArray(snap.peds) ? snap.peds : [];
+    const nextPedClasses = pickerClasses.filter((c) => snapPeds.some((x: any) => String(x).toLowerCase() === c));
+    const snapDoses = snap.pedDoses && typeof snap.pedDoses === 'object' ? snap.pedDoses : {};
+    const nextPedDoses: Record<string, number> = {};
+    for (const c of nextPedClasses) {
+      const d = Number(snapDoses[c]);
+      if (Number.isFinite(d) && d > 0) nextPedDoses[c] = d;
+    }
+    setPedClasses(nextPedClasses);
+    setPedDoses(nextPedDoses);
+    const calRaw = snap.mevCalibration;
+    let nextCal: any = null;
+    if (calRaw && typeof calRaw === 'object' && !Array.isArray(calRaw)) {
+      try {
+        const clean = sanitizeCombatMevCalibration(calRaw);
+        nextCal = Object.keys(clean).length ? clean : null;
+      } catch {
+        nextCal = null;
+      }
+    }
+    setMevCalibration(nextCal);
+    const totalWeeks = Math.max(2, Math.min(12, Math.round(Number(snap.weeks) || weeks || 6)));
+    const twRaw = Array.isArray(snap.travelWeeks) ? snap.travelWeeks : [];
+    const twSet = new Set<number>();
+    for (const v of twRaw) {
+      const n = Number(v);
+      if (Number.isInteger(n) && n >= 1 && n <= totalWeeks) twSet.add(n);
+    }
+    setTravelWeeks([...twSet].sort((a, b) => a - b));
+    const tpl = snap.sourceTemplate;
+    setSourceTemplate(tpl && typeof tpl === 'object' && tpl.id ? (tpl as any) : null);
+  };
+
   /** Э4.1 + G1: загрузка сохранённого плана в редактор — один путь для кнопки
    *  «📂 Загрузить» и возврата из зоны выполнения (`combat_plan`). */
   const loadCombatPlanIntoEditor = (p: CombatPlan, note = '📂 План загружен — правьте и сохраняйте') => {
     setPlan(p);
     hydrateTestPersistenceFromPlan(p);
+    hydrateP1P2FromPlan(p);
     // PRO-7: режим «без прыжков» — часть входа плана.
     setLowImpactMode((p as any)?.inputSnapshot?.lowImpactMode === true);
     // G14: структурный бой — часть входа; иначе пересборка молча снимет режим.
@@ -1070,6 +1179,10 @@ export const CombatConstructor: React.FC = () => {
     const effectiveWorkMaxByExercise =
       overrides?.workMaxByExercise ??
       (Object.keys(workMaxByExercise).length ? workMaxByExercise : persistedTest.workMaxByExercise);
+    // C-P1-2: в движок идут только классы с реальной дозой; без дозы класс не влияет.
+    const activePedClasses = pedClasses.filter((c) => Number(pedDoses[c]) > 0);
+    const activePedDoses: Record<string, number> = {};
+    for (const c of activePedClasses) activePedDoses[c] = Number(pedDoses[c]);
     let input: CombatInput = {
       discipline,
       goal,
@@ -1130,6 +1243,20 @@ export const CombatConstructor: React.FC = () => {
       cyclePhase: cyclePhase || undefined,
       courseIntensity: courseIntensity !== 'auto' ? courseIntensity : undefined,
       ...extra,
+      ...(sourceTemplate ? { sourceTemplate } : {}),
+      ...(styleVariant ? { styleVariant } : {}),
+      ...(volumeGoal !== undefined ? { volumeGoal } : {}),
+      ...(volumeRamp !== 'off' ? { volumeRamp } : {}),
+      ...(volumeWave !== 'off' ? { volumeWave } : {}),
+      ...(maxSessionMinutes && maxSessionMinutes > 0 ? { maxSessionMinutes } : {}),
+      ...(progressionStrategy !== 'standard' ? { progressionStrategy } : {}),
+      ...(deloadType !== 'standard' ? { deloadType } : {}),
+      ...(pedPhase !== 'on' ? { pedPhase } : {}),
+      // C-P1-2: активный пикер ПЕД перекрывает профильные peds/pedDoses (extra):
+      // только классы с дозой; без классов — профиль как раньше.
+      ...(pedClasses.length ? { peds: activePedClasses, pedDoses: activePedDoses } : {}),
+      ...(mevCalibration && Object.keys(mevCalibration).length ? { mevCalibration } : {}),
+      ...(travelWeeks.length ? { travelWeeks } : {}),
       ...(overrides?.inputs || {}),
     } as any;
     try {
@@ -1397,6 +1524,7 @@ export const CombatConstructor: React.FC = () => {
       const rest = h.slice(0, -1);
       setPlan(prev);
       hydrateTestPersistenceFromPlan(prev);
+      hydrateP1P2FromPlan(prev);
       try {
         saveCombatPlan(prev, { archive: false });
       } catch {}
@@ -1899,15 +2027,87 @@ export const CombatConstructor: React.FC = () => {
     setMsg(m);
     setTimeout(() => setMsg(''), 2200);
   };
+  /** C-P1-2: доза класса ПЕД-контекста — пользовательские данные для объёма (0/пусто удаляет ключ). */
+  const handlePedDose = (id: string, value: number) => {
+    setPedDoses((prev) => {
+      const next = { ...prev };
+      if (Number.isFinite(value) && value > 0) next[id] = value;
+      else delete next[id];
+      return next;
+    });
+  };
+  /** C-P2-5: пресеты оборудования/плит/методик → существующие сеттеры визарда. */
+  const applyEquipmentPreset = (eq: string[]) => {
+    setEquipment(eq);
+    doMsg('⚡ Пресет оборудования применён');
+  };
+  const applyPlatePreset = (inv: CombatInventory) => {
+    const saved = saveCombatInventory(inv);
+    setGymInventory(saved ?? inv);
+    doMsg('⚡ Пресет плит/инвентаря применён');
+  };
+  const applyMethodPresetPatch = (patch: Partial<CombatInput>) => {
+    if (patch.methodology !== undefined) setMethodology(patch.methodology as any);
+    if (patch.dupMode !== undefined) setDupMode(patch.dupMode as any);
+    if (patch.intensityTech !== undefined) setIntensityTech(patch.intensityTech as any);
+    if (patch.periodizationModel !== undefined) setPeriodizationModel(patch.periodizationModel as any);
+    if (patch.conditioningMode !== undefined) setConditioningMode(patch.conditioningMode as any);
+    if (patch.volumeGoal !== undefined) setVolumeGoal(patch.volumeGoal);
+    if (patch.volumeRamp !== undefined) setVolumeRamp(patch.volumeRamp);
+    if (patch.volumeWave !== undefined) setVolumeWave(patch.volumeWave);
+    if ('maxSessionMinutes' in patch) setMaxSessionMinutes(patch.maxSessionMinutes ?? null);
+    if (patch.progressionStrategy !== undefined) setProgressionStrategy(patch.progressionStrategy);
+    if (patch.deloadType !== undefined) setDeloadType(patch.deloadType);
+    doMsg('⚡ Пресет методики применён');
+  };
+  /** C-P1-6: пересборка остатка цикла с текущей недели (прожитые недели не трогаем). */
+  const handleReplanRemainder = () => {
+    if (!plan) return;
+    if (plan.weeks < 2) {
+      doMsg('⚠ В плане меньше 2 недель — пересобирать остаток нечего');
+      return;
+    }
+    const startRaw = plan.inputSnapshot?.startDate || undefined;
+    let fromWeek = 2;
+    if (startRaw) {
+      // UTC-дни из ISO (без DST-сдвига локального времени).
+      const isoUtc = (s: string): number | null => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+        if (!m) return null;
+        const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        return Number.isFinite(t) ? t : null;
+      };
+      const startMs = isoUtc(startRaw);
+      const todayMs = isoUtc(localIsoDate());
+      if (startMs != null && todayMs != null) {
+        const days = Math.floor((todayMs - startMs) / 86400000);
+        fromWeek = Math.max(2, Math.min(plan.weeks, Math.floor(days / 7) + 2));
+      }
+    }
+    const res = replanCombatRemainder(plan, {
+      fromWeek,
+      startDate: plan.inputSnapshot?.startDate || undefined,
+    });
+    if (!res.ok) {
+      doMsg('⚠ ' + res.error);
+      return;
+    }
+    setPlan(res.plan);
+    saveCombatPlan(res.plan);
+    setStep('plan');
+    doMsg(`♻ Остаток пересобран с недели ${fromWeek} (текущая неделя сохранена)`);
+  };
   /** Синхронизация визарда патчем готовой программы — тот же набор сеттеров, что у цикла. */
   const syncReadyPatch = (patch: ReadyProgramPatch) => {
     setDiscipline(patch.discipline);
+    if (!styleVariantsForDiscipline(patch.discipline).some((x) => x.id === styleVariant)) setStyleVariant(undefined);
     setGoal(patch.goal);
     setLevel(patch.level);
     setWeeks(patch.weeks);
     setDays(patch.daysPerWeek);
     setPeriodizationModel(patch.periodizationModel as any);
     setPatternId(patch.patternId);
+    setSourceTemplate(patch.sourceTemplate ?? null);
     setSeasonMode('off');
     setInSeasonSessions(2);
   };
@@ -1932,6 +2132,22 @@ export const CombatConstructor: React.FC = () => {
         ...patch,
         seasonMode: undefined,
         inSeasonSessions: undefined,
+        // C-P1/P2: one-click сборка по программе faithful — чистим stale-поля
+        // визарда (объём/лимит/прогрессия/делод/PED/калибровка/поездки), чтобы
+        // скрытое состояние не протекало в шаблон. PED-контекст профиля тоже не
+        // применяется: шаблон faithful собирается без чужих веществ.
+        styleVariant: undefined,
+        travelWeeks: undefined,
+        volumeGoal: undefined,
+        volumeRamp: undefined,
+        volumeWave: undefined,
+        maxSessionMinutes: undefined,
+        progressionStrategy: undefined,
+        deloadType: undefined,
+        mevCalibration: undefined,
+        pedPhase: undefined,
+        peds: undefined,
+        pedDoses: undefined,
         ...(patch.goal !== 'weight_cut' ? { weightCutKg: 0, weightCutProtocol: null } : {}),
       } as Partial<CombatInput>,
     });
@@ -2187,6 +2403,78 @@ export const CombatConstructor: React.FC = () => {
       value: COURSE_RU[courseIntensity] || String(courseIntensity),
       effect: 'PED-надбавка объёма: ±3% (лёгкая/тяжёлая)',
     },
+    ...(styleVariant
+      ? [
+          {
+            label: 'Вариант стиля',
+            value: getCombatStyleVariant(styleVariant)?.label || String(styleVariant),
+            effect: 'планировочный акцент правил дисциплины',
+          },
+        ]
+      : []),
+    ...(volumeGoal !== undefined || volumeRamp !== 'off' || volumeWave !== 'off'
+      ? [
+          {
+            label: 'Объём',
+            value: [
+              volumeGoal ? VOLUME_GOAL_RU[volumeGoal] || volumeGoal : 'Авто',
+              volumeRamp !== 'off' ? `рампа: ${VOLUME_RAMP_RU[volumeRamp] || volumeRamp}` : '',
+              volumeWave !== 'off' ? `волна: ${VOLUME_WAVE_RU[volumeWave] || volumeWave}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            effect: 'планировочные пресеты объёма (не медицинская норма)',
+          },
+        ]
+      : []),
+    ...(maxSessionMinutes && maxSessionMinutes > 0
+      ? [{ label: 'Лимит сессии', value: `${maxSessionMinutes} мин`, effect: 'потолок длительности сессии' }]
+      : []),
+    ...(progressionStrategy !== 'standard'
+      ? [
+          {
+            label: 'Прогрессия',
+            value: PROGRESSION_RU[progressionStrategy] || progressionStrategy,
+            effect: 'планировочный пресет прогрессии веса',
+          },
+        ]
+      : []),
+    ...(deloadType !== 'standard'
+      ? [
+          {
+            label: 'Разгрузка',
+            value: DELOAD_RU[deloadType] || deloadType,
+            effect: 'планировочный пресет разгрузочной недели',
+          },
+        ]
+      : []),
+    ...(pedPhase !== 'on'
+      ? [
+          {
+            label: 'Фаза ПЕД-контекста',
+            value: PED_PHASE_RU[pedPhase] || pedPhase,
+            effect: 'контекст объёма (без схем/доз)',
+          },
+        ]
+      : []),
+    ...(mevCalibration && Object.keys(mevCalibration).length
+      ? [
+          {
+            label: 'Калибровка MEV/MAV/MRV',
+            value: `${Object.keys(mevCalibration).length} групп`,
+            effect: 'личная калибровка по прошлым планам, не норма',
+          },
+        ]
+      : []),
+    ...(travelWeeks.length
+      ? [
+          {
+            label: 'Недели поездки/отеля',
+            value: [...travelWeeks].sort((a, b) => a - b).join(', '),
+            effect: 'пул отеля и объём ×0.9 в выбранные недели',
+          },
+        ]
+      : []),
   ];
   const readyContext: CbReadyLibraryContext = {
     goal,
@@ -2403,7 +2691,11 @@ export const CombatConstructor: React.FC = () => {
               <CombatPopupSelect
                 label="Дисциплина"
                 value={discipline}
-                onChange={(v) => setDiscipline(v as any)}
+                onChange={(v) => {
+                  const d = v as any;
+                  setDiscipline(d);
+                  if (!styleVariantsForDiscipline(d).some((x) => x.id === styleVariant)) setStyleVariant(undefined);
+                }}
                 options={[
                   { id: 'boxing', label: '🥊 Бокс', desc: 'шея / кор / ротация' },
                   { id: 'mma', label: '🥋 ММА', desc: 'шея / хват / тяга' },
@@ -2548,6 +2840,27 @@ export const CombatConstructor: React.FC = () => {
               </div>
             </div>
           )}
+          {workMode === 'pro' && (
+            <CbSec title="⚙ Объём, прогрессия и разгрузка" defaultOpen summary="Планировочные пресеты">
+              <CbVolumeAdvancedCard
+                volumeGoal={volumeGoal}
+                setVolumeGoal={setVolumeGoal}
+                volumeRamp={volumeRamp}
+                setVolumeRamp={setVolumeRamp}
+                volumeWave={volumeWave}
+                setVolumeWave={setVolumeWave}
+                maxSessionMinutes={maxSessionMinutes}
+                setMaxSessionMinutes={setMaxSessionMinutes}
+                progressionStrategy={progressionStrategy}
+                setProgressionStrategy={setProgressionStrategy}
+                deloadType={deloadType}
+                setDeloadType={setDeloadType}
+                level={level}
+                calibration={mevCalibration}
+                onChangeCalibration={setMevCalibration}
+              />
+            </CbSec>
+          )}
           <CbSec
             title="🎯 Дисциплина и цель"
             defaultOpen
@@ -2558,7 +2871,11 @@ export const CombatConstructor: React.FC = () => {
                 <CombatPopupSelect
                   label="Дисциплина"
                   value={discipline}
-                  onChange={(v) => setDiscipline(v as any)}
+                  onChange={(v) => {
+                    const d = v as any;
+                    setDiscipline(d);
+                    if (!styleVariantsForDiscipline(d).some((x) => x.id === styleVariant)) setStyleVariant(undefined);
+                  }}
                   options={[
                     { id: 'boxing', label: '🥊 Бокс', desc: 'шея / кор / ротация' },
                     { id: 'mma', label: '🥋 ММА', desc: 'шея / хват / тяга' },
@@ -2580,6 +2897,21 @@ export const CombatConstructor: React.FC = () => {
                   ]}
                 />
               </div>
+              {styleVariantsForDiscipline(discipline).length > 0 && (
+                <Field label="Вариант стиля" hint="Планировочный акцент правил дисциплины; не медицинская норма">
+                  <div role="group" aria-label="Вариант стиля" style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                    {styleVariantsForDiscipline(discipline).map((v) => (
+                      <ChipToggle
+                        key={v.id}
+                        active={styleVariant === v.id}
+                        onClick={() => setStyleVariant(styleVariant === v.id ? undefined : v.id)}
+                      >
+                        {v.short}
+                      </ChipToggle>
+                    ))}
+                  </div>
+                </Field>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <CombatPopupSelect
                   label="Уровень"
@@ -2764,6 +3096,14 @@ export const CombatConstructor: React.FC = () => {
             </SectionCard>
           </CbSec>
 
+          <CbSec title="⚡ Пресеты" summary="Оборудование · плиты · методики">
+            <CbPresetsCard
+              onApplyEquipment={applyEquipmentPreset}
+              onApplyPlate={applyPlatePreset}
+              onApplyMethod={applyMethodPresetPatch}
+            />
+          </CbSec>
+
           {renderNavRow(null, 'athlete')}
         </div>
       )}
@@ -2874,7 +3214,11 @@ export const CombatConstructor: React.FC = () => {
               })()}
               <Field
                 label="Интенсивность курса (PED)"
-                hint="учитывается в PED-надбавке объёма; авто — без надбавки интенсивности"
+                hint={
+                  pedPhase === 'pct' || pedPhase === 'off'
+                    ? 'фаза ПКТ/вне курса — интенсивность курса не применяется'
+                    : 'учитывается в PED-надбавке объёма; авто — без надбавки интенсивности'
+                }
               >
                 <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
                   {(
@@ -2885,13 +3229,28 @@ export const CombatConstructor: React.FC = () => {
                       ['heavy', 'Тяжёлая'],
                     ] as const
                   ).map(([id, label]) => (
-                    <ChipToggle key={id} active={courseIntensity === id} onClick={() => setCourseIntensity(id as any)}>
+                    <ChipToggle
+                      key={id}
+                      active={courseIntensity === id}
+                      disabled={pedPhase === 'pct' || pedPhase === 'off'}
+                      onClick={() => setCourseIntensity(id as any)}
+                    >
                       {label}
                     </ChipToggle>
                   ))}
                 </div>
               </Field>
               <CbPedContextCard />
+              <CbPedPicker
+                classes={pedClasses}
+                doses={pedDoses}
+                phase={pedPhase}
+                age={age}
+                sex={sex}
+                onChangeClasses={setPedClasses}
+                onChangeDose={handlePedDose}
+                onChangePhase={setPedPhase}
+              />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <CombatPopupNumber
                   label="Экстензия шеи"
@@ -2947,6 +3306,9 @@ export const CombatConstructor: React.FC = () => {
                 label="✈️ Отель / дорога"
                 desc="только свой вес, объём ×0.9, верх ограничен"
               />
+              {(travelMode === 'hotel' || travelWeeks.length > 0) && (
+                <CbTravelWeeks weeks={weeks} value={travelWeeks} onChange={setTravelWeeks} />
+              )}
               {sex === 'female' && (
                 <CbSwitch
                   checked={lutealPhase}
@@ -4220,6 +4582,12 @@ export const CombatConstructor: React.FC = () => {
           onBuildPlans={handleBuildAnnualPlans}
           onPrintBlock={handlePrintAnnualBlock}
           onLoadBlock={handleLoadAnnualBlock}
+          onReplanRemainder={handleReplanRemainder}
+          onAnnualRefresh={() => {
+            try {
+              setAnnual(loadAnnualCB());
+            } catch {}
+          }}
           annual={annual}
           annualWeeks={annualWeeks}
           setAnnualWeeks={setAnnualWeeks}
@@ -4681,7 +5049,63 @@ export const CombatConstructor: React.FC = () => {
                 >
                   📅 План .ics
                 </button>
+                <button
+                  type="button"
+                  data-cb="plan-json"
+                  onClick={async () => {
+                    if (!plan) return;
+                    const json = buildCombatPlanJson(plan);
+                    try {
+                      const outcome = await saveTextFileApk('combat-plan.json', json, 'application/json');
+                      if (outcome !== 'failed') {
+                        doMsg(shareOutcomeLabel(outcome));
+                        return;
+                      }
+                    } catch {
+                      /* fallback ниже */
+                    }
+                    try {
+                      const outcome = await copyOrShareText(json, 'JSON плана');
+                      doMsg(shareOutcomeLabel(outcome));
+                    } catch {
+                      doMsg('⚠ Не удалось сохранить JSON');
+                    }
+                  }}
+                  style={{ ...BTN, minHeight: 44, ...(isCombatPlanBlocked(plan) ? { opacity: 0.4 } : {}) }}
+                  disabled={isCombatPlanBlocked(plan)}
+                  title={isCombatPlanBlocked(plan) ? 'Сначала исправьте ошибки' : undefined}
+                >
+                  🧾 JSON плана
+                </button>
               </div>
+              <Divider />
+              <GroupHeading icon="📥" text="Импорт JSON плана" desc="Вставьте JSON плана — он загрузится в редактор" />
+              <textarea
+                data-cb="plan-json-input"
+                aria-label="JSON плана для импорта"
+                placeholder="Вставьте JSON плана…"
+                value={jsonImportText}
+                onChange={(e) => setJsonImportText(e.target.value)}
+                style={{ ...INPUT, minHeight: 80, fontSize: 16, padding: '10px 12px', resize: 'vertical' }}
+              />
+              <button
+                type="button"
+                data-cb="plan-json-import"
+                onClick={() => {
+                  const text = jsonImportText;
+                  const res = importCombatPlanJson(text);
+                  if (!res.ok) {
+                    doMsg('⚠ ' + res.error);
+                    return;
+                  }
+                  loadCombatPlanIntoEditor(res.plan, '📥 План из JSON загружен');
+                  setPlansTick((t) => t + 1);
+                  setJsonImportText('');
+                }}
+                style={{ ...BTN_PRIMARY, minHeight: 44, width: '100%', marginTop: 8 }}
+              >
+                📥 Импортировать JSON
+              </button>
               <div
                 style={{
                   fontSize: 11,

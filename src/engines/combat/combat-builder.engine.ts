@@ -105,6 +105,16 @@ import { isExcludeInjuryCB } from './combat-selection';
 import { combatDiaryGroupFor } from './combat-diary.engine';
 import { computeRecoveryMultiplier, computeNutritionMultiplier } from '../recovery-budget.engine';
 import { COMBAT_LANDMARKS } from './combat-volume';
+import {
+  volumeGoalBase,
+  weekVolumeScale,
+  effectiveWeekBudget,
+  deloadTypeRules,
+  progressionStrategyRule,
+  validCalibrationGroups,
+} from './combat-volume-strategy';
+import { variantRationale, variantConditioningBias, getCombatStyleVariant } from './combat-discipline-variants';
+import { getCombatCycle } from './combat-cycle-library';
 import { inCombatGroup } from './combat-groups';
 import {
   vbtRecommendationCombat,
@@ -126,6 +136,7 @@ import type {
   CombatExercise,
   CombatSet,
   CombatPhase,
+  CombatPedPhase,
 } from './combat.types';
 
 const POOL_BY_TAG: Record<string, string[]> = {
@@ -266,6 +277,17 @@ function clampWeeks(w: number): number {
 }
 function clampDays(d: number): number {
   return Math.max(2, Math.min(4, Math.round(Number(d) || 3)));
+}
+
+/** Нормализованные недели поездки: целые >=1, уникальные, по возрастанию. */
+function normalizedTravelWeeks(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const set = new Set<number>();
+  for (const v of raw) {
+    const n = Number(v);
+    if (Number.isInteger(n) && n >= 1) set.add(n);
+  }
+  return [...set].sort((a, b) => a - b);
 }
 
 const CB_EX_META: Record<string, { name: string; group: string; pattern: string }> = {
@@ -1109,6 +1131,157 @@ function neckIsoRepsFor(id: string, level: string, w: number, phase?: string): s
   return undefined;
 }
 
+export const MINOR_PED_ERROR = 'PED-контекст недоступен для возраста <18 — обратитесь к врачу';
+
+export interface CombatPedContext {
+  peds: string[] | undefined;
+  pedDoses: Record<string, number> | undefined;
+  courseIntensity: 'mild' | 'moderate' | 'heavy' | undefined;
+  phase: CombatPedPhase | null;
+  /** true для pct/off: PED-надбавка объёма не применяется. */
+  suppressed: boolean;
+  /** Эффективные вещества (после учёта фазы). */
+  activePeds: string[];
+  /** Сырые вещества из peds и положительных ключей pedDoses — до подавления фазой
+   *  (для гейтов возраста/предупреждений и классов в rationale). */
+  rawPeds: string[];
+}
+
+/**
+ * C-P1-2: эффективные PED-аргументы для адаптера объёма и гейтов.
+ *  - pct/off → вещества/дозы/интенсивность отключены (PED-надбавка не применяется);
+ *  - cruise → вещества/дозы остаются, courseIntensity снят;
+ *  - on/undefined → текущее поведение без изменений.
+ */
+export function combatPedContext(input: Partial<CombatInput> | null | undefined): CombatPedContext {
+  const rawPeds: string[] = [];
+  const pushRaw = (s: string) => {
+    const t = s.trim();
+    if (t && !rawPeds.includes(t)) rawPeds.push(t);
+  };
+  if (Array.isArray(input?.peds)) {
+    for (const p of input!.peds as unknown[]) if (typeof p === 'string') pushRaw(p);
+  }
+  const rawDoses =
+    input?.pedDoses && typeof input.pedDoses === 'object' ? (input.pedDoses as Record<string, unknown>) : null;
+  if (rawDoses) {
+    for (const [k, v] of Object.entries(rawDoses)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) pushRaw(k);
+    }
+  }
+  const phase = (input?.pedPhase as CombatPedPhase | undefined) || null;
+  const doses = (input?.pedDoses as Record<string, number> | undefined) ?? undefined;
+  if (phase === 'pct' || phase === 'off') {
+    return {
+      peds: undefined,
+      pedDoses: undefined,
+      courseIntensity: undefined,
+      phase,
+      suppressed: true,
+      activePeds: [],
+      rawPeds,
+    };
+  }
+  if (phase === 'cruise') {
+    return {
+      peds: input?.peds,
+      pedDoses: doses,
+      courseIntensity: undefined,
+      phase,
+      suppressed: false,
+      activePeds: rawPeds,
+      rawPeds,
+    };
+  }
+  return {
+    peds: input?.peds,
+    pedDoses: doses,
+    courseIntensity: input?.courseIntensity,
+    phase,
+    suppressed: false,
+    activePeds: rawPeds,
+    rawPeds,
+  };
+}
+
+/** Классы веществ для строки PED-контекста (без доз/мг). */
+function pedClassLabels(peds: string[] | undefined, doses?: Record<string, number> | null): string {
+  const tokens = [
+    ...(peds || []).map((p) => String(p).toLowerCase()),
+    ...Object.keys(doses || {}).map((k) => k.toLowerCase()),
+  ];
+  const has = (keys: string[]) => tokens.some((t) => keys.some((k) => t.includes(k)));
+  const classes: string[] = [];
+  if (
+    has([
+      'aas',
+      'test',
+      'tren',
+      'deca',
+      'nand',
+      'bold',
+      'eq',
+      'primo',
+      'mast',
+      'drol',
+      'anavar',
+      'winstrol',
+      'oxan',
+      'stan',
+      'npp',
+      'sustanon',
+      'enanthate',
+      'cypionate',
+      'propionate',
+      'drostanolone',
+    ])
+  )
+    classes.push('ААС');
+  if (tokens.some((t) => t === 'gh' || t === 'hgh' || t.includes('growth'))) classes.push('ГР');
+  if (tokens.some((t) => t === 'ins' || t.includes('insulin'))) classes.push('инсулин');
+  if (has(['mgf'])) classes.push('MGF');
+  if (has(['igf'])) classes.push('IGF-1');
+  return classes.length ? classes.join('/') : 'без веществ';
+}
+
+/**
+ * C-P1-4: срез сетов сессии под лимит длительности (мин). Аксессуары первыми,
+ * затем по убыванию сетов; пол — MIN_SETS_PER_EXERCISE (2) на упражнение.
+ * Мутирует сессию; возвращает факт длительности и shortfall (не влезли в лимит).
+ */
+export function enforceCombatSessionDuration(
+  sess: CombatSession,
+  limitMin: number,
+): { duration: number; shortfall: boolean } {
+  let duration = recomputeSessionDuration(sess);
+  if (!(Number.isFinite(limitMin) && limitMin > 0) || duration <= limitMin) {
+    return { duration, shortfall: false };
+  }
+  const order = [...(sess.exercises || [])].sort((a, b) => {
+    if (a.role !== b.role) return a.role === 'accessory' ? -1 : 1;
+    return b.sets - a.sets;
+  });
+  let guard = 0;
+  while (duration > limitMin && guard++ < MAX_TRIM_ITERATIONS) {
+    let changed = false;
+    for (const ex of order) {
+      if (ex.sets > MIN_SETS_PER_EXERCISE) {
+        ex.sets -= 1;
+        ex.workSets = (ex.workSets || []).slice(0, ex.sets);
+        while (ex.workSets.length < ex.sets) {
+          ex.workSets.push({ reps: 5, rir: 2, weight: ex.weight } as any);
+        }
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) break;
+    duration = recomputeSessionDuration(sess);
+  }
+  return { duration, shortfall: duration > limitMin };
+}
+
 /**
  * G11-review: недельный бюджет сетов — ОДИН расчёт на сборку и финализатор.
  * Финализатор пересчитывает бюджет по снимку, чтобы неделя «в сезоне» держала
@@ -1147,18 +1320,28 @@ export function combatWeeklySetBudget(input: CombatInput): number {
         : input.acwr?.zone === 'undertrained'
           ? 1.1
           : 1;
+  const pedCtx = combatPedContext(input);
   const ped = adaptForPEDsCombat(
-    input.peds,
-    input.pedDoses as any,
-    input.courseIntensity,
+    pedCtx.peds,
+    pedCtx.pedDoses as any,
+    pedCtx.courseIntensity,
     discipline as any,
     goal as any,
   );
-  // база — сумма MAV по уровню (вместо магического 112)
-  const lm = (COMBAT_LANDMARKS as any)[level] as Record<string, { mav: number }> | undefined;
-  const baseMav = lm ? Object.values(lm).reduce((s, v) => s + (v.mav || 0), 0) : 64;
-  // + небольшой запас для core/ротации (max 5)
-  const base = Math.round((baseMav + 4) * ped.mrvMult);
+  // C-P1-4/P1-6: цель объёма/личная калибровка включают базу по метрике (mev/mav/mrv);
+  // без них — прежняя формула MAV+4 байт-в-байт.
+  const calGroups = validCalibrationGroups(level, input.mevCalibration);
+  const useGoalBase = !!input.volumeGoal || calGroups.length > 0;
+  let base: number;
+  if (useGoalBase) {
+    base = Math.round(volumeGoalBase(level, input.volumeGoal || 'mav', input.mevCalibration) * ped.mrvMult);
+  } else {
+    // база — сумма MAV по уровню (вместо магического 112)
+    const lm = (COMBAT_LANDMARKS as any)[level] as Record<string, { mav: number }> | undefined;
+    const baseMav = lm ? Object.values(lm).reduce((s, v) => s + (v.mav || 0), 0) : 64;
+    // + небольшой запас для core/ротации (max 5)
+    base = Math.round((baseMav + 4) * ped.mrvMult);
+  }
   // P1-33: NaN-гард — NaN от профиля отключал enforcement бюджета молча
   const labRaw = Number(input.labMrvMultiplier);
   const lab = Number.isFinite(labRaw) && labRaw > 0 ? Math.max(0.5, Math.min(1.5, labRaw)) : 1;
@@ -1311,6 +1494,37 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
           : 1;
   const weeklyBudget = combatWeeklySetBudget(input);
 
+  // C-P1-2: эффективный PED-контекст (pct/off отключают надбавку; cruise снимает интенсивность).
+  const pedCtx = combatPedContext(input);
+  const pedInfo = adaptForPEDsCombat(
+    pedCtx.peds,
+    pedCtx.pedDoses as any,
+    pedCtx.courseIntensity,
+    discipline as any,
+    goal as any,
+  );
+  const hasRawPeds = pedCtx.rawPeds.length > 0;
+  const hasEffectivePeds = pedCtx.activePeds.length > 0;
+  const pedLineNeeded = hasRawPeds || hasEffectivePeds || !!input.pedPhase;
+  // C-P1-5: вариант стиля валиден только для своей дисциплины; чужой/неизвестный
+  // игнорируется (не влияет на кондицию/rationale/id) и даёт честный warning.
+  const styleVariantInfo = input.styleVariant ? getCombatStyleVariant(input.styleVariant) : null;
+  const styleVariantValid = !!styleVariantInfo && styleVariantInfo.parent === discipline;
+  const styleVariantRejected = !!input.styleVariant && !styleVariantValid;
+  // C-P1-5: вариант стиля — при conditioningMode='auto' кондиция берёт модальность варианта.
+  const variantBias =
+    input.conditioningMode === 'auto' && styleVariantValid ? variantConditioningBias(input.styleVariant) : null;
+  const effectiveCondMode = variantBias || input.conditioningMode;
+  // C-P1-4: лимит длительности сессии (мин).
+  const maxSessionLimitRaw = Number(input.maxSessionMinutes);
+  const maxSessionLimit = Number.isFinite(maxSessionLimitRaw) && maxSessionLimitRaw > 0 ? maxSessionLimitRaw : null;
+  // C-P1-6: недели поездки/отеля (1-based).
+  const travelWeeksNorm = normalizedTravelWeeks(input.travelWeeks);
+  const travelWeekSet = new Set(travelWeeksNorm);
+  // C-P1-1: источник — готовая программа.
+  const sourceTpl = input.sourceTemplate?.id ? getCombatCycle(String(input.sourceTemplate.id)) : null;
+  const calGroups = validCalibrationGroups(level, input.mevCalibration);
+
   const periodModelEarly = input.periodizationModel || (goal === 'camp' ? 'camp_8' : weeks >= 9 ? 'atr_10' : 'linear');
   const taperCfg = input.fightDate
     ? ({
@@ -1396,6 +1610,61 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     `Дисциплина: ${CB_RU_DISC[discipline] || discipline} · стиль ${CB_RU_STYLE[input.fightStyle as string] || input.fightStyle || 'гибрид'} · цель ${CB_RU_GOAL[goal] || goal} · ${weeks} нед · ${pattern.name} · модель ${CB_RU_MODEL[periodModelEarly] || periodModelEarly}`,
   );
   rationale.push(styleNarrative(input.fightStyle as any, discipline as any));
+  const variantLine = styleVariantValid ? variantRationale(input.styleVariant) : null;
+  if (variantLine) rationale.push(variantLine);
+  if (input.sourceTemplate?.id) {
+    const modeRu = input.sourceTemplate.mode === 'faithful' ? 'точно по шаблону' : 'адаптировано';
+    const srcName = sourceTpl?.name || String(input.sourceTemplate.id);
+    const srcAuthor = sourceTpl?.author ? ` (${sourceTpl.author})` : '';
+    const srcNotes = Array.isArray(input.sourceTemplate.notes)
+      ? input.sourceTemplate.notes.filter((n) => typeof n === 'string' && n.trim().length > 0).join('; ')
+      : '';
+    rationale.push(
+      `Источник: готовая программа «${srcName}»${srcAuthor} · режим ${modeRu}${srcNotes ? ` · ${srcNotes}` : ''}`,
+    );
+  }
+  const rampSet = input.volumeRamp && input.volumeRamp !== 'off' ? input.volumeRamp : null;
+  const waveSet = input.volumeWave && input.volumeWave !== 'off' ? input.volumeWave : null;
+  if (input.volumeGoal || rampSet || waveSet) {
+    const parts = [`цель ${String(input.volumeGoal || 'mav').toUpperCase()}`];
+    if (rampSet) parts.push(`рампа ${rampSet}`);
+    if (waveSet) parts.push(`волна ${waveSet}`);
+    const tail =
+      rampSet || waveSet
+        ? ' — недельный бюджет масштабируется по неделям (правило планировщика)'
+        : ' — база бюджета по цели объёма (правило планировщика)';
+    rationale.push(`Объём: ${parts.join(' · ')}${tail}`);
+  }
+  if (calGroups.length > 0) {
+    rationale.push(`MEV-калибровка (личная, не норматив): групп ${calGroups.length}`);
+  }
+  if (input.progressionStrategy && input.progressionStrategy !== 'standard') {
+    rationale.push(
+      `Прогрессия (${input.progressionStrategy}): ${progressionStrategyRule(input.progressionStrategy).note}`,
+    );
+  }
+  if (maxSessionLimit != null) {
+    rationale.push(
+      `Лимит сессии: ≤${maxSessionLimit} мин — сеты аксессуаров режутся первыми (мин ${MIN_SETS_PER_EXERCISE} сета/упр)`,
+    );
+  }
+  if (travelWeeksNorm.length > 0) {
+    rationale.push(
+      `Отель-недели: ${travelWeeksNorm.join(', ')} — только свой вес, объём ×${travelVolumeMult('hotel')} в эти недели`,
+    );
+  }
+  if (pedLineNeeded) {
+    const classes = pedCtx.suppressed
+      ? pedClassLabels(pedCtx.rawPeds, input.pedDoses)
+      : pedClassLabels(pedCtx.activePeds, pedCtx.pedDoses);
+    const phaseText = pedCtx.phase || (hasEffectivePeds ? 'on' : 'не указана');
+    const tail = pedCtx.suppressed
+      ? 'PED-надбавка объёма не применяется; образовательная поправка, не назначение'
+      : 'в пределах дисциплинарного капа; образовательная поправка, не назначение';
+    rationale.push(
+      `PED-контекст: классы ${classes} · фаза ${phaseText} · множитель объёма ×${pedInfo.mrvMult.toFixed(2)} (${tail})`,
+    );
+  }
   // Э5.4: профиль энергосистем по длительности поединка (честные источники движка)
   if (typeof input.fightMinutes === 'number' && Number.isFinite(input.fightMinutes) && input.fightMinutes > 0) {
     try {
@@ -1475,8 +1744,8 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       `Тапер-сплит fight week: зал ×${splitEx.sc} · кондиция ×${splitEx.cond} · hard spar ×${splitEx.sparringHard} (интенсивность 90–95%, частота та же) · рекомендовано ${recTw}нед от объёма ${daysPerWeek + outsideSessions}×/нед`,
     );
   }
-  if ((input as any).conditioningMode !== 'off')
-    rationale.push(...buildConditioningRationale(goal, outsideSessions, weeks, input.conditioningMode));
+  if (effectiveCondMode !== 'off')
+    rationale.push(...buildConditioningRationale(goal, outsideSessions, weeks, effectiveCondMode));
   // P6: MCV-критерий перехода ATR — EWMA-тренд скорости по штанговым лифтам (баллистика не калибрована — скип)
   if (Array.isArray(input.vbtHistory) && (input.vbtHistory as unknown[]).length >= 6) {
     try {
@@ -1514,6 +1783,29 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   const hasEquipmentWeightGrid =
     (Array.isArray(input.equipment) && input.equipment.length > 0) ||
     hasCombatWeightData(normalizeCombatInventory(input.equipmentInventory));
+  // C-P1-4: shortfall-предупреждения лимита длительности сессии (добавляются в warnings после петли).
+  const sessionLimitWarnings: string[] = [];
+  // C-P2-1: состояние стратегий прогрессии wave/block (детерминированно, по id упражнения).
+  const waveBaseWeights = new Map<string, number>();
+  const blockProgressionState = new Map<string, { lastPhase: string; base: number; steps: number }>();
+  const progressionStrategy = input.progressionStrategy || 'standard';
+  const bumpCombatWeight = (id: string, base: number, progMult: number, w: number): number => {
+    const eqClass = cbEquipmentOf(id);
+    const stepGear = eqClass === 'dumbbell' || eqClass === 'kettlebell' || eqClass === 'machine' || eqClass === 'cable';
+    const candidate = roundWeightCB(base * progMult, base < 20);
+    let snapped = snapCombatWeightToEquipment(id, candidate, input.equipment, input.equipmentInventory);
+    if (stepGear && hasEquipmentWeightGrid && !(snapped > base)) {
+      const rawSnapped = snapCombatWeightToEquipment(id, base * progMult, input.equipment, input.equipmentInventory);
+      if (rawSnapped > base) snapped = rawSnapped;
+    }
+    if (snapped > base) return snapped;
+    if (stepGear) {
+      const blockedWeeks = progressionBlockedByStep.get(id) || [];
+      if (!blockedWeeks.includes(w)) blockedWeeks.push(w);
+      progressionBlockedByStep.set(id, blockedWeeks);
+    }
+    return base;
+  };
   for (let w = 1; w <= weeks; w++) {
     // G10: форс-делод на триггерной неделе; после неё — сдвиг фаз ATR на неделю
     // от БАЗОВОГО канона, но без второго делода и без потери реализации:
@@ -1569,8 +1861,8 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     } else if (periodModel === 'atr_10' && phase === 'accumulation') phase = 'accumulation';
     // conjugate оставляет 'conjugate'
     const condSessionsWeek =
-      (input as any).conditioningMode !== 'off'
-        ? conditioningSessionsForWeek(w, phase as any, goal, outsideSessions, input.conditioningMode)
+      effectiveCondMode !== 'off'
+        ? conditioningSessionsForWeek(w, phase as any, goal, outsideSessions, effectiveCondMode)
         : [];
     const sessions: CombatSession[] = [];
     let conjLogged = false;
@@ -1588,12 +1880,18 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       const isLegOrPlyo = tag === 'lower_power' || tag === 'full_power' || tag === 'full_conditioning';
       const effectiveCharacter = conflict && isLegOrPlyo && character === 'тяж' ? 'памп' : character;
       const poolIds = POOL_BY_TAG[tag] || POOL_BY_TAG.full_power;
-      let pool = filterPool(poolIds, input);
+      // C-P1-6: неделя поездки — пул только «свой вес» (клон входа, без мутации input).
+      const travelWeek = (input as any).travelMode === 'hotel' || travelWeekSet.has(w);
+      const poolInput: CombatInput =
+        travelWeek && (input as any).travelMode !== 'hotel'
+          ? ({ ...input, travelMode: 'hotel' } as CombatInput)
+          : input;
+      let pool = filterPool(poolIds, poolInput);
       /** Минимальный размер сессии (база + 1) — это НЕ роль упражнения. */
       const minSessionSize = effectiveCharacter === 'тяж' ? 3 : 2;
       const total = 5;
       // P1-6: кап упражнения — единый источник (было 6 при лимите 4/5)
-      const perExCap = sessionLimitsForCombat(level, Array.isArray(input.peds) && input.peds.length > 0).perExerciseCap;
+      const perExCap = sessionLimitsForCombat(level, hasEffectivePeds).perExerciseCap;
       const favSet = new Set((input.favoriteExercises || []).map((s) => s.toLowerCase()));
       let chosen = selectDiverseCB(pool, tag, total, favSet);
       if (tag === 'full_conditioning' && !chosen.some((id) => id.includes('neck'))) {
@@ -1832,33 +2130,62 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             factApplied = true;
           }
         } else if (weight > 0 && !deload && !taper && goal !== 'weight_cut') {
-          const progMult = Math.min(1.06, 1 + 0.02 * Math.floor((w - 1) / 2));
-          if (progMult > 1) {
-            const eqClass = cbEquipmentOf(id);
-            const stepGear =
-              eqClass === 'dumbbell' || eqClass === 'kettlebell' || eqClass === 'machine' || eqClass === 'cable';
-            const candidate = roundWeightCB(weight * progMult, weight < 20);
-            let snapped = snapCombatWeightToEquipment(id, candidate, input.equipment, input.equipmentInventory);
-            // 2.5-округление (штанговый шаг) съедает +2%/+4% у шага 2 кг/стойки:
-            // проверяем неокруглённый кандидат по реальной сетке снаряда, прежде чем
-            // объявлять прогрессию упёршейся в шаг.
-            if (stepGear && hasEquipmentWeightGrid && !(snapped > weight)) {
-              const rawSnapped = snapCombatWeightToEquipment(
-                id,
-                weight * progMult,
-                input.equipment,
-                input.equipmentInventory,
-              );
-              if (rawSnapped > weight) snapped = rawSnapped;
+          if (progressionStrategy === 'standard') {
+            const progMult = Math.min(1.06, 1 + 0.02 * Math.floor((w - 1) / 2));
+            if (progMult > 1) {
+              const eqClass = cbEquipmentOf(id);
+              const stepGear =
+                eqClass === 'dumbbell' || eqClass === 'kettlebell' || eqClass === 'machine' || eqClass === 'cable';
+              const candidate = roundWeightCB(weight * progMult, weight < 20);
+              let snapped = snapCombatWeightToEquipment(id, candidate, input.equipment, input.equipmentInventory);
+              // 2.5-округление (штанговый шаг) съедает +2%/+4% у шага 2 кг/стойки:
+              // проверяем неокруглённый кандидат по реальной сетке снаряда, прежде чем
+              // объявлять прогрессию упёршейся в шаг.
+              if (stepGear && hasEquipmentWeightGrid && !(snapped > weight)) {
+                const rawSnapped = snapCombatWeightToEquipment(
+                  id,
+                  weight * progMult,
+                  input.equipment,
+                  input.equipmentInventory,
+                );
+                if (rawSnapped > weight) snapped = rawSnapped;
+              }
+              if (snapped > weight) {
+                weight = snapped;
+              } else if (stepGear) {
+                const blockedWeeks = progressionBlockedByStep.get(id) || [];
+                if (!blockedWeeks.includes(w)) blockedWeeks.push(w);
+                progressionBlockedByStep.set(id, blockedWeeks);
+              }
             }
-            if (snapped > weight) {
-              weight = snapped;
-            } else if (stepGear) {
-              const blockedWeeks = progressionBlockedByStep.get(id) || [];
-              if (!blockedWeeks.includes(w)) blockedWeeks.push(w);
-              progressionBlockedByStep.set(id, blockedWeeks);
+          } else if (progressionStrategy === 'wave') {
+            // C-P2-1: волна — база по упражнению; чётные рабочие недели +1 шаг, нечётные база.
+            let base = waveBaseWeights.get(id);
+            if (base == null) {
+              base = weight;
+              waveBaseWeights.set(id, base);
+            }
+            if (base > 0) {
+              weight = w % 2 === 0 ? bumpCombatWeight(id, base, 1.02, w) : base;
+            }
+          } else if (progressionStrategy === 'block') {
+            // C-P2-1: блок — вес постоянен внутри фазового блока; +1 шаг на смене фазы
+            // относительно предыдущей не-делод/не-тапер недели (кап +6%).
+            const phaseKey = String(phase);
+            let st = blockProgressionState.get(id);
+            if (!st) {
+              st = { lastPhase: phaseKey, base: weight, steps: 0 };
+              blockProgressionState.set(id, st);
+            } else if (st.lastPhase !== phaseKey) {
+              st.steps = Math.min(3, st.steps + 1);
+              st.lastPhase = phaseKey;
+            }
+            if (st.base > 0) {
+              const progMult = st.steps > 0 ? Math.min(1.06, 1 + 0.02 * st.steps) : 1;
+              weight = progMult > 1 ? bumpCombatWeight(id, st.base, progMult, w) : st.base;
             }
           }
+          // 'double': календарная надбавка не применяется — только факт дневника (ветка factTop выше).
         }
         // Э1.4: дневниковая авторегуляция — просадка группы e1RM >5% снижает вес и повышает RIR
         if (weight > 0 && !deload && !taper) {
@@ -2266,6 +2593,17 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     if (!deload && !taper) applyHrvRirBump(sessions, hrvRirAdd);
     // P1: длительность — по факту сетов/отдыха и после автодобавок ядра/шеи.
     for (const sess of sessions) recomputeSessionDuration(sess);
+    // C-P1-4: лимит длительности сессии — сеты аксессуаров режутся первыми (пол 2 сета/упр).
+    if (maxSessionLimit != null) {
+      for (const sess of sessions) {
+        const res = enforceCombatSessionDuration(sess, maxSessionLimit);
+        if (res.shortfall) {
+          sessionLimitWarnings.push(
+            `Нед ${w} ${sess.sessionTag}: длительность ${res.duration} мин > лимита ${maxSessionLimit} мин (минимум ${MIN_SETS_PER_EXERCISE} сета/упр)`,
+          );
+        }
+      }
+    }
     const totalSets = sessions.reduce((s, sess) => s + sess.exercises.reduce((a, e) => a + e.sets, 0), 0);
     const totalTonnage = sessions.reduce(
       (s, sess) => s + sess.exercises.reduce((a, e) => a + e.workSets.reduce((x, ws) => x + ws.weight * ws.reps, 0), 0),
@@ -2298,9 +2636,9 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
 
   // conditioning (отдельно от зала, не ломает сессии)
   let conditioningPlan: any = null;
-  if (input.conditioningMode !== 'off') {
+  if (effectiveCondMode !== 'off') {
     const sessionsPerWeek = weeksData.map((wk) =>
-      conditioningSessionsForWeek(wk.week, wk.phase as any, goal, outsideSessions, input.conditioningMode),
+      conditioningSessionsForWeek(wk.week, wk.phase as any, goal, outsideSessions, effectiveCondMode),
     );
     conditioningPlan = { weeks, sessions: sessionsPerWeek };
     // PRO-4: выбранный режим может отсутствовать в фазе — говорим это, а не молчим
@@ -2309,7 +2647,7 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         goal,
         weeksData.map((wk) => wk.phase as any),
         outsideSessions,
-        input.conditioningMode,
+        effectiveCondMode,
       ),
     );
   }
@@ -2332,6 +2670,90 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // их смысл и источник не терялись в инлайне.
   const warnings: string[] = [];
   const errors: string[] = [];
+  warnings.push(...sessionLimitWarnings);
+  // C-P1-2: женщина + PED-контекст — только наблюдение врача/анализы, без схем.
+  if (input.sex === 'female' && hasRawPeds) {
+    warnings.push('Женщина + PED-контекст: только наблюдение врача и контроль анализов, схемы/дозы не назначаются');
+  }
+  // C-P1-2: минорный гейт — PED-контекст недоступен <18 (сырые вещества/дозы,
+  // даже если фаза pct/off подавляет надбавку объёма).
+  if (typeof input.age === 'number' && Number.isFinite(input.age) && input.age < 18 && hasRawPeds) {
+    if (!errors.includes(MINOR_PED_ERROR)) errors.push(MINOR_PED_ERROR);
+  }
+  if (styleVariantRejected) {
+    warnings.push(
+      `Вариант стиля ${styleVariantInfo?.label || String(input.styleVariant)} не относится к дисциплине ${CB_RU_DISC[discipline] || discipline} — проигнорирован`,
+    );
+  }
+
+  // C-P2-1: тип делода — сеты/RIR/вес на делод-неделях (не после боя и не тапер).
+  if (input.deloadType && input.deloadType !== 'standard') {
+    const dRule = deloadTypeRules(input.deloadType);
+    let appliedDeloadWeeks = 0;
+    for (const wk of weeksData) {
+      if (!wk.deload || wk.postFight || wk.taper) continue;
+      appliedDeloadWeeks++;
+      const before = wk.totalSets || 0;
+      const target = Math.round(before * dRule.setsMult);
+      const res = trimWeekToSets(wk, target);
+      if (res.shortfall > 0) {
+        warnings.push(
+          `Нед ${wk.week}: делод-тип ${input.deloadType} срезал ${before}→${res.achieved} сетов (цель ${target}, минимум структуры)`,
+        );
+      }
+      if (dRule.rirFloor != null) {
+        for (const sess of wk.sessions) {
+          for (const ex of sess.exercises) {
+            const nextRir = Math.min(5, Math.max(Number(ex.rir) || 0, dRule.rirFloor));
+            ex.rir = nextRir;
+            ex.workSets = (ex.workSets || []).map((ws) => ({ ...ws, rir: nextRir }));
+          }
+        }
+      }
+      if (dRule.weightMult !== 1) {
+        const roundHalf = (v: number) => Math.round(v / 0.5) * 0.5;
+        for (const sess of wk.sessions) {
+          for (const ex of sess.exercises) {
+            if (!(Number(ex.weight) > 0)) continue;
+            const nw = Math.max(0.5, roundHalf(Number(ex.weight) * dRule.weightMult));
+            if (!Number.isFinite(nw)) continue;
+            ex.weight = nw;
+            ex.workSets = (ex.workSets || []).map((ws) => ({ ...ws, weight: nw }));
+            if (Array.isArray(ex.warmupSets) && ex.warmupSets.length) {
+              ex.warmupSets = ex.warmupSets.map((ws) => ({
+                ...ws,
+                weight: Number(ws.weight) > 0 ? Math.max(0.5, roundHalf(Number(ws.weight) * dRule.weightMult)) : 0,
+              }));
+            }
+          }
+        }
+      }
+      recomputeWeekAggregates(wk);
+      for (const sess of wk.sessions) recomputeSessionDuration(sess);
+    }
+    if (appliedDeloadWeeks > 0) {
+      rationale.push(
+        `Делод-тип ${input.deloadType}: сеты ×${dRule.setsMult}${dRule.rirFloor != null ? `, RIR ≥${dRule.rirFloor}` : ''}, вес ×${dRule.weightMult} — ${dRule.note}`,
+      );
+    }
+  }
+
+  // C-P1-4: единый расчёт недельного бюджета с рампой/волной/отелем — один канон
+  // для trim-цикла и предупреждений о недоборе (иначе warning сравнивал бы с базой).
+  const scaledWeekBudgetFor = (wk: CombatWeek): { weekBudget: number; scaled: boolean } => {
+    const weekScale =
+      wk.inSeason || wk.postFight
+        ? 1
+        : weekVolumeScale(wk.week, weeks, wk.phase, !!wk.deload, !!wk.taper, input.volumeRamp, input.volumeWave);
+    let weekBudget = effectiveWeekBudget(weeklyBudget, weekScale);
+    let scaled = weekScale !== 1;
+    if (input.travelMode !== 'hotel' && travelWeekSet.has(wk.week)) {
+      weekBudget = Math.round(weekBudget * travelVolumeMult('hotel'));
+      scaled = true;
+    }
+    return { weekBudget, scaled };
+  };
+
   for (const wk of weeksData) {
     // G11: неделя в сезоне — объём ≤40% недельного бюджета. Срез идёт ДО
     // бюджет-трима, иначе enforcement/его warning спорили бы с целью сезона.
@@ -2346,11 +2768,14 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       }
     }
     const condForWk =
-      (input as any).conditioningMode !== 'off'
-        ? conditioningSessionsForWeek(wk.week, wk.phase as any, goal, outsideSessions, input.conditioningMode)
+      effectiveCondMode !== 'off'
+        ? conditioningSessionsForWeek(wk.week, wk.phase as any, goal, outsideSessions, effectiveCondMode)
         : [];
     const condCost = conditioningSetCost(condForWk as any);
-    const effectiveBudget = effectiveWeeklySetBudget(weeklyBudget, condCost);
+    // C-P1-4: недельный бюджет масштабируется рампой/волной (делод/тапер/сезон — 1);
+    // недели поездки (при глобальном travelMode!=='hotel') дополнительно ×0.9.
+    const { weekBudget } = scaledWeekBudgetFor(wk);
+    const effectiveBudget = effectiveWeeklySetBudget(weekBudget, condCost);
     let total = wk.totalSets || 0;
     if (total > effectiveBudget) {
       // собираем все упражнения недели, сортируем: accessory first, затем по убыванию sets
@@ -2565,14 +2990,14 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   {
     const hardSpar = (input.sparringLoad as any)?.hardSparSessions || 0;
     let maxHiit = hardSpar;
-    if ((input as any).conditioningMode !== 'off') {
+    if (effectiveCondMode !== 'off') {
       for (const wk of weeksData) {
         const cond = conditioningSessionsForWeek(
           wk.week,
           wk.phase as any,
           goal,
           outsideSessions,
-          input.conditioningMode,
+          effectiveCondMode,
         ).filter((c) => c.modality === 'lactic' || (c.modality === 'alactic' && (c.rpe || 0) >= 8)).length;
         if (hardSpar + cond > maxHiit) maxHiit = hardSpar + cond;
       }
@@ -2605,14 +3030,15 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     // бюджетный warning тут не совет, а шум.
     if (wk.inSeason || wk.postFight) continue;
     const condForWk =
-      (input as any).conditioningMode !== 'off'
-        ? conditioningSessionsForWeek(wk.week, wk.phase as any, goal, outsideSessions, input.conditioningMode)
+      effectiveCondMode !== 'off'
+        ? conditioningSessionsForWeek(wk.week, wk.phase as any, goal, outsideSessions, effectiveCondMode)
         : [];
     const condCost = conditioningSetCost(condForWk as any);
-    const effectiveBudget = effectiveWeeklySetBudget(weeklyBudget, condCost);
+    const { weekBudget, scaled } = scaledWeekBudgetFor(wk);
+    const effectiveBudget = effectiveWeeklySetBudget(weekBudget, condCost);
     if ((wk.totalSets || 0) > effectiveBudget) {
       warnings.push(
-        `Нед ${wk.week}: ${wk.totalSets} сетов > бюджета ${effectiveBudget} (зал ${weeklyBudget} - кондиц ${condCost}).`,
+        `Нед ${wk.week}: ${wk.totalSets} сетов > бюджета ${effectiveBudget} (цель недели ${effectiveBudget}; зал ${weeklyBudget}${scaled ? ' × масштаб недели' : ''} - кондиц ${condCost}).`,
       );
       break;
     }
@@ -2866,6 +3292,18 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     rationale,
     inputSnapshot: snap,
   } as any;
+  // C-P1-1: происхождение плана — готовая программа (шаблон ищем в библиотеке циклов;
+  // если не нашли — всё равно фиксируем id/режим, чтобы UI не терял источник).
+  if (input.sourceTemplate?.id) {
+    plan.source = {
+      kind: 'ready_template',
+      templateId: String(input.sourceTemplate.id),
+      templateName: sourceTpl?.name,
+      author: sourceTpl?.author,
+      mode: input.sourceTemplate.mode,
+      notes: input.sourceTemplate.notes,
+    };
+  }
   return plan;
 }
 
@@ -2962,6 +3400,18 @@ function canonicalVbtInputs(input: any): {
  * В `savedAt` отдельно пишется факт времени сохранения.
  */
 export function combatPlanId(input: any): string {
+  const rawMaxSession = Number(input?.maxSessionMinutes);
+  const maxSessionMinutesKey = Number.isFinite(rawMaxSession) && rawMaxSession > 0 ? rawMaxSession : null;
+  const calRaw = input?.mevCalibration;
+  const hasCal = !!calRaw && typeof calRaw === 'object' && !Array.isArray(calRaw) && Object.keys(calRaw).length > 0;
+  const travelKey = normalizedTravelWeeks(input?.travelWeeks);
+  const srcTpl = input?.sourceTemplate?.id
+    ? {
+        id: input.sourceTemplate.id,
+        mode: input.sourceTemplate.mode ?? null,
+        notes: input.sourceTemplate.notes ?? null,
+      }
+    : null;
   const stable = {
     discipline: input?.discipline,
     goal: input?.goal,
@@ -3072,7 +3522,27 @@ export function combatPlanId(input: any): string {
     // G2/G10: новые опции входят в id только при явном значении — старые планы
     // (без тестовой недели/авто-делода) сохраняют прежний id байт-в-байт.
     ...(Number(input?.testWeekEvery) > 0 ? { testWeekEvery: Number(input.testWeekEvery) } : {}),
+    ...(Number(input?.testWeekOffset) > 0 ? { testWeekOffset: Number(input.testWeekOffset) } : {}),
     ...(Number(input?.autoDeloadWeek) > 0 ? { autoDeloadWeek: Number(input.autoDeloadWeek) } : {}),
+    // C-P1/P2: новые опциональные входы — ключи только при явном не-дефолтном
+    // значении; старые планы без них сохраняют id байт-в-байт.
+    // C-P1-5: вариант стиля входит в id только если относится к дисциплине —
+    // чужой/неизвестный игнорируется сборкой и не плодит новый id.
+    ...(input?.styleVariant && getCombatStyleVariant(input.styleVariant)?.parent === input?.discipline
+      ? { styleVariant: input.styleVariant }
+      : {}),
+    ...(input?.volumeGoal ? { volumeGoal: input.volumeGoal } : {}),
+    ...(input?.volumeRamp && input.volumeRamp !== 'off' ? { volumeRamp: input.volumeRamp } : {}),
+    ...(input?.volumeWave && input.volumeWave !== 'off' ? { volumeWave: input.volumeWave } : {}),
+    ...(maxSessionMinutesKey != null ? { maxSessionMinutes: maxSessionMinutesKey } : {}),
+    ...(input?.progressionStrategy && input.progressionStrategy !== 'standard'
+      ? { progressionStrategy: input.progressionStrategy }
+      : {}),
+    ...(input?.deloadType && input.deloadType !== 'standard' ? { deloadType: input.deloadType } : {}),
+    ...(input?.pedPhase && input.pedPhase !== 'on' ? { pedPhase: input.pedPhase } : {}),
+    ...(srcTpl ? { sourceTemplate: canonicalInputValue(srcTpl) } : {}),
+    ...(hasCal ? { mevCalibration: canonicalInputValue(calRaw) } : {}),
+    ...(travelKey.length ? { travelWeeks: travelKey } : {}),
   };
   return `cb_${fnv1a(JSON.stringify(stable))}`;
 }
@@ -3083,6 +3553,21 @@ export function validateCombatPlan(plan: CombatPlan): { ok: boolean; warnings: s
   if (!plan) return { ok: true, warnings: [], errors: [] };
   const errors: string[] = [];
   const warnings: string[] = [];
+  // C-P1-2: минорный гейт — сырой PED-контекст недоступен <18 (блок плана,
+  // независимо от подавления фазы pct/off).
+  {
+    const snapInput = plan.inputSnapshot as CombatInput | undefined;
+    const pedCtx = combatPedContext(snapInput);
+    if (
+      typeof snapInput?.age === 'number' &&
+      Number.isFinite(snapInput.age) &&
+      snapInput.age < 18 &&
+      pedCtx.rawPeds.length > 0 &&
+      !errors.includes(MINOR_PED_ERROR)
+    ) {
+      errors.push(MINOR_PED_ERROR);
+    }
+  }
   const weeks = plan.weeksData || [];
   if (weeks.length !== plan.weeks) errors.push(`Число недель ${weeks.length} ≠ заявлено ${plan.weeks}`);
   for (const wk of weeks) {

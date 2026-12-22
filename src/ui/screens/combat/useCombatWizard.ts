@@ -4,9 +4,15 @@
  * CombatConstructor остаётся тонким оркестратором шагов.
  */
 import { useState, useMemo, useEffect } from 'react';
-import type { CombatInput, CombatPlan } from '../../../engines/combat/combat.types';
+import type {
+  CombatInput,
+  CombatPlan,
+  CombatMevCalibration,
+  CombatSourceTemplate,
+} from '../../../engines/combat/combat.types';
 import type { OutsideLoad } from '../../../engines/outside-load.engine';
 import { defaultOutsideLoadFor, computeOutsideMetrics } from '../../../engines/outside-load.engine';
+import { loadCombatMevCalibration } from '../../../engines/combat/combat-mev-calibration';
 import { localIsoDate } from '../../../core/local-date';
 import {
   combatACWR,
@@ -165,6 +171,33 @@ export function useCombatWizard() {
   const [lutealPhase, setLutealPhase] = useState(false);
   /** P1-29: интенсивность курса для PED-адаптации (auto = без надбавки интенсивности). */
   const [courseIntensity, setCourseIntensity] = useState<'auto' | 'mild' | 'moderate' | 'heavy'>('auto');
+  /** C-P1-5: вариант стиля/правил дисциплины (undefined — базовые правила). */
+  const [styleVariant, setStyleVariant] = useState<CombatInput['styleVariant']>(undefined);
+  /** C-P1-4: объёмная цель; undefined — авто/MAV-база движка. */
+  const [volumeGoal, setVolumeGoal] = useState<CombatInput['volumeGoal'] | undefined>(undefined);
+  const [volumeRamp, setVolumeRamp] = useState<'off' | 'linear' | 'step'>('off');
+  const [volumeWave, setVolumeWave] = useState<'off' | 'weekly' | 'biweekly'>('off');
+  /** C-P1-4: лимит длительности сессии (мин); null — без лимита. */
+  const [maxSessionMinutes, setMaxSessionMinutes] = useState<number | null>(null);
+  /** C-P2-1: стратегия прогрессии и тип разгрузки — планировочные пресеты. */
+  const [progressionStrategy, setProgressionStrategy] = useState<'standard' | 'double' | 'wave' | 'block'>('standard');
+  const [deloadType, setDeloadType] = useState<'standard' | 'pump' | 'neural' | 'full_rest' | 'mini'>('standard');
+  /** C-P1-2: ПЕД-контекст — классы/дозы (пользовательские данные для объёма) и фаза. */
+  const [pedClasses, setPedClasses] = useState<string[]>([]);
+  const [pedDoses, setPedDoses] = useState<Record<string, number>>({});
+  const [pedPhase, setPedPhase] = useState<'on' | 'cruise' | 'pct' | 'off'>('on');
+  /** C-P1-6: личная калибровка MEV/MAV/MRV по прошлым планам (не норма). */
+  const [mevCalibration, setMevCalibration] = useState<CombatMevCalibration | null>(() => {
+    try {
+      return loadCombatMevCalibration();
+    } catch {
+      return null;
+    }
+  });
+  /** C-P1-6: недели поездки/отеля (1-based); пусто — правило travelMode на весь план. */
+  const [travelWeeks, setTravelWeeks] = useState<number[]>([]);
+  /** C-P1-1: происхождение из готовой программы (id/режим/заметки) — входит в input/id. */
+  const [sourceTemplate, setSourceTemplate] = useState<CombatSourceTemplate | null>(null);
 
   // P1-13: в режиме спарринга метрики считаются от спарринга (раньше показывали
   // outside, а план строился от sparringLoad — «показано ≠ план»)
@@ -381,6 +414,32 @@ export function useCombatWizard() {
     setLutealPhase,
     courseIntensity,
     setCourseIntensity,
+    styleVariant,
+    setStyleVariant,
+    volumeGoal,
+    setVolumeGoal,
+    volumeRamp,
+    setVolumeRamp,
+    volumeWave,
+    setVolumeWave,
+    maxSessionMinutes,
+    setMaxSessionMinutes,
+    progressionStrategy,
+    setProgressionStrategy,
+    deloadType,
+    setDeloadType,
+    pedClasses,
+    setPedClasses,
+    pedDoses,
+    setPedDoses,
+    pedPhase,
+    setPedPhase,
+    mevCalibration,
+    setMevCalibration,
+    travelWeeks,
+    setTravelWeeks,
+    sourceTemplate,
+    setSourceTemplate,
     outsideMetrics,
   };
 }

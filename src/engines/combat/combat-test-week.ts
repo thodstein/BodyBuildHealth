@@ -68,13 +68,19 @@ function isTestSession(sess: CombatSession): boolean {
   return sess?.sessionTag === COMBAT_TEST_SESSION_TAG;
 }
 
-/** Номера тестовых недель (N, 2N, 3N …) в пределах плана. 0/undefined → []. */
-export function planCombatTestWeeks(totalWeeks: number, every?: number | null): number[] {
+/** Номера тестовых недель: w=1..total, где (w + offset) % step === 0.
+ *  offset=0 — прежняя каденция (N, 2N, 3N …); offset сдвигает её для
+ *  пересобранного остатка (сохранение исходной каденции полного плана). */
+export function planCombatTestWeeks(totalWeeks: number, every?: number | null, offset = 0): number[] {
   const total = Math.max(0, Math.round(Number(totalWeeks) || 0));
   const step = Math.max(0, Math.round(Number(every) || 0));
   if (step <= 0) return [];
+  const rawOff = Math.round(Number(offset) || 0);
+  const off = ((rawOff % step) + step) % step;
   const out: number[] = [];
-  for (let w = step; w <= total; w += step) out.push(w);
+  for (let w = 1; w <= total; w++) {
+    if ((w + off) % step === 0) out.push(w);
+  }
   return out;
 }
 
@@ -213,10 +219,10 @@ function lastWorkingWeekBeforeTaper(
  * `inputSnapshot.testWeekEvery > 0`, поэтому планы без опции не меняются.
  * Идемпотентна: если тестовая сессия уже есть, план не трогается.
  */
-export function injectCombatTestWeek(plan: CombatPlan, every?: number | null): CombatTestWeekResult {
+export function injectCombatTestWeek(plan: CombatPlan, every?: number | null, offset = 0): CombatTestWeekResult {
   const result: CombatTestWeekResult = { plan, applied: 0, notes: [] };
   if (!plan?.weeksData?.length) return result;
-  const targets = planCombatTestWeeks(plan.weeksData.length, every);
+  const targets = planCombatTestWeeks(plan.weeksData.length, every, offset);
   if (targets.length === 0) return result;
   // Один тестовый блок на план: повторная финализация не дублирует сессию.
   if (plan.weeksData.some((w) => (w.sessions || []).some(isTestSession))) return result;

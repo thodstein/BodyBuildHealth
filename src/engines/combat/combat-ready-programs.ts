@@ -9,7 +9,7 @@
 import { COMBAT_CYCLE_LIBRARY, getCombatCycle, type CombatCycleTemplate } from './combat-cycle-library';
 import { COMBAT_PATTERNS, recommendCombatPattern } from './combat-split-patterns';
 import { phaseForCombatWeekATR, type CombatPeriodizationModel } from './combat-periodization.engine';
-import type { CombatInput } from './combat.types';
+import type { CombatInput, CombatSourceTemplate } from './combat.types';
 
 /** RU-подписи фаз — те же строки, что в CombatUI.PHASE_RU (без импорта UI в движок). */
 const PHASE_LABEL: Record<string, string> = {
@@ -37,6 +37,22 @@ export interface CombatReadyPhase {
   focus: string;
 }
 
+/** C-P1-1: честный недельный скелет шаблона — фаза + теги тренировочных
+ *  слотов сплита. Без упражнений/весов: это не сгенерированный план, а
+ *  предпросмотр структуры, которую движок соберёт 1-в-1. */
+export interface CombatReadyWeekPreviewSession {
+  tag: string;
+  label: string;
+  character: string;
+}
+
+export interface CombatReadyWeekPreview {
+  week: number;
+  phase: string;
+  phaseLabel: string;
+  sessions: CombatReadyWeekPreviewSession[];
+}
+
 export interface CombatReadyProgram {
   id: string;
   name: string;
@@ -60,6 +76,8 @@ export interface CombatReadyProgram {
   trainingDays: string[];
   /** Реальная раскладка фаз из phaseForCombatWeekATR — не выдумка. */
   phases: CombatReadyPhase[];
+  /** C-P1-1: недельный скелет (неделя → фаза → теги тренировочных слотов сплита). */
+  weeksPreview: CombatReadyWeekPreview[];
   tags: string[];
   whoFor: string;
   equipmentNote: string;
@@ -88,18 +106,29 @@ export interface CombatReadyAdaptationAthlete {
   equipmentInventory?: unknown;
 }
 
+export interface CombatReadyAdaptationPatch {
+  discipline: CombatReadyDiscipline;
+  goal: CombatReadyGoal;
+  level: CombatReadyLevel;
+  weeks: number;
+  daysPerWeek: number;
+  periodizationModel: NonNullable<CombatInput['periodizationModel']>;
+  patternId: string;
+  /** C-P1-1: происхождение из готовой программы (id/режим/снимок заметок). */
+  sourceTemplate: CombatSourceTemplate;
+}
+
 export interface CombatReadyAdaptationResult {
   mode: 'faithful' | 'adapted';
-  patch: {
-    discipline: CombatReadyDiscipline;
-    goal: CombatReadyGoal;
-    level: CombatReadyLevel;
-    weeks: number;
-    daysPerWeek: number;
-    periodizationModel: NonNullable<CombatInput['periodizationModel']>;
-    patternId: string;
-  };
+  patch: CombatReadyAdaptationPatch;
   notes: string[];
+}
+
+export interface CombatReadyDiffRow {
+  label: string;
+  template: string;
+  adapted: string;
+  changed: boolean;
 }
 
 export const READY_DISC_LABEL: Record<CombatReadyDiscipline, string> = {
@@ -193,6 +222,40 @@ function phaseGroups(tpl: CombatCycleTemplate): CombatReadyPhase[] {
   return phases;
 }
 
+function buildWeeksPreview(
+  tpl: CombatCycleTemplate,
+  pattern: (typeof COMBAT_PATTERNS)[number] | undefined,
+  model: CombatPeriodizationModel,
+): CombatReadyWeekPreview[] {
+  const schedule = pattern?.schedule || [];
+  const out: CombatReadyWeekPreview[] = [];
+  for (let w = 1; w <= tpl.weeks; w++) {
+    let ph: string;
+    try {
+      ph = phaseForCombatWeekATR(w, tpl.weeks, tpl.goal, model);
+    } catch {
+      ph = 'linear';
+    }
+    const sessions: CombatReadyWeekPreviewSession[] = [];
+    for (const d of schedule) {
+      if (d.kind !== 'тренировка') continue;
+      const tag = sanitized(d.sessionTag, '');
+      sessions.push({
+        tag,
+        label: SESSION_LABEL[tag] || sanitized(tag, 'Тренировка'),
+        character: sanitized(d.character || '', 'тяж'),
+      });
+    }
+    out.push({
+      week: w,
+      phase: sanitized(ph, 'linear'),
+      phaseLabel: PHASE_LABEL[ph] || sanitized(ph, 'linear'),
+      sessions,
+    });
+  }
+  return out;
+}
+
 function buildProgram(tpl: CombatCycleTemplate): CombatReadyProgram {
   const pattern = COMBAT_PATTERNS.find((p) => p.id === tpl.patternId);
   const patternName = sanitized(pattern?.name, tpl.patternId);
@@ -238,11 +301,12 @@ function buildProgram(tpl: CombatCycleTemplate): CombatReadyProgram {
     schedulePreview,
     trainingDays,
     phases: phaseGroups(tpl),
+    weeksPreview: buildWeeksPreview(tpl, pattern, model),
     tags,
     whoFor: `${levelLabel} · ${disciplineLabel} · ${tpl.daysPerWeek} зала/нед · ${tpl.weeks} нед`,
     equipmentNote:
       'Инвентарь не фиксирован шаблоном: движок подбирает пул упражнений по гейту оборудования и инвентарю из шага «Атлет».',
-    sourceNote: `Авторская школа: ${sanitized(tpl.author, 'не указана')} · структура параметров, сборка движком 1-в-1`,
+    sourceNote: `Авторская школа: ${sanitized(tpl.author, 'не указана')} · структура параметров, сборка движком 1-в-1 · недельный предпросмотр: фазы и теги сессий шаблона без выдуманных упражнений`,
   };
 }
 
@@ -308,7 +372,7 @@ export function applyCombatReadyProgram(
 ): CombatReadyAdaptationResult | null {
   const tpl = getCombatCycle(programId);
   if (!tpl) return null;
-  const base = {
+  const base: Omit<CombatReadyAdaptationPatch, 'sourceTemplate'> = {
     discipline: tpl.discipline,
     goal: tpl.goal,
     level: tpl.level,
@@ -318,7 +382,12 @@ export function applyCombatReadyProgram(
     patternId: tpl.patternId,
   };
   if (mode === 'faithful') {
-    return { mode, patch: base, notes: ['Параметры шаблона без изменений — сборка движком 1-в-1'] };
+    const notes = ['Параметры шаблона без изменений — сборка движком 1-в-1'];
+    return {
+      mode,
+      patch: { ...base, sourceTemplate: { id: programId, mode, notes: [...notes] } },
+      notes,
+    };
   }
   const notes: string[] = [];
   const patch = { ...base };
@@ -393,7 +462,85 @@ export function applyCombatReadyProgram(
   if (a.equipmentInventory) notes.push('Инвентарь зала передан в движок: шаг веса снарядов будет учтён');
   if (!notes.length) notes.push('Совпадение с параметрами шаблона — изменений под атлета нет');
 
-  return { mode, patch, notes };
+  return {
+    mode,
+    patch: { ...patch, sourceTemplate: { id: programId, mode, notes: [...notes] } },
+    notes,
+  };
+}
+
+const FAITHFUL_DEFAULT_NOTE = 'Параметры шаблона без изменений — сборка движком 1-в-1';
+const ADAPTED_NO_CHANGE_NOTE = 'Совпадение с параметрами шаблона — изменений под атлета нет';
+
+function adaptationNotes(notes: string[]): string {
+  const meaningful = notes.filter((n) => n !== FAITHFUL_DEFAULT_NOTE && n !== ADAPTED_NO_CHANGE_NOTE);
+  return meaningful.length ? meaningful.join(' · ') : '—';
+}
+
+/**
+ * C-P1-1: честное сравнение «шаблон 1-в-1» vs «адаптация под атлета» по
+ * параметрам патча и заметкам. Служебные строки режима («без изменений»)
+ * не считаются адаптацией — иначе неизменённый шаблон выглядел бы изменённым.
+ */
+export function diffCombatReadyProgram(
+  programId: string,
+  athlete: CombatReadyAdaptationAthlete = {},
+): CombatReadyDiffRow[] | null {
+  const faithful = applyCombatReadyProgram(programId, athlete, 'faithful');
+  const adapted = applyCombatReadyProgram(programId, athlete, 'adapted');
+  if (!faithful || !adapted) return null;
+  const patternName = (id: string) => COMBAT_PATTERNS.find((p) => p.id === id)?.name || id;
+  const rows: CombatReadyDiffRow[] = [
+    {
+      label: 'Дисциплина',
+      template: READY_DISC_LABEL[faithful.patch.discipline] || faithful.patch.discipline,
+      adapted: READY_DISC_LABEL[adapted.patch.discipline] || adapted.patch.discipline,
+      changed: faithful.patch.discipline !== adapted.patch.discipline,
+    },
+    {
+      label: 'Цель',
+      template: READY_GOAL_LABEL[faithful.patch.goal] || faithful.patch.goal,
+      adapted: READY_GOAL_LABEL[adapted.patch.goal] || adapted.patch.goal,
+      changed: faithful.patch.goal !== adapted.patch.goal,
+    },
+    {
+      label: 'Уровень',
+      template: READY_LEVEL_LABEL[faithful.patch.level] || faithful.patch.level,
+      adapted: READY_LEVEL_LABEL[adapted.patch.level] || adapted.patch.level,
+      changed: faithful.patch.level !== adapted.patch.level,
+    },
+    {
+      label: 'Недель',
+      template: String(faithful.patch.weeks),
+      adapted: String(adapted.patch.weeks),
+      changed: faithful.patch.weeks !== adapted.patch.weeks,
+    },
+    {
+      label: 'Дней в неделю',
+      template: `${faithful.patch.daysPerWeek}×`,
+      adapted: `${adapted.patch.daysPerWeek}×`,
+      changed: faithful.patch.daysPerWeek !== adapted.patch.daysPerWeek,
+    },
+    {
+      label: 'Сплит',
+      template: `${patternName(faithful.patch.patternId)} (${faithful.patch.patternId})`,
+      adapted: `${patternName(adapted.patch.patternId)} (${adapted.patch.patternId})`,
+      changed: faithful.patch.patternId !== adapted.patch.patternId,
+    },
+    {
+      label: 'Периодизация',
+      template: MODEL_LABEL[faithful.patch.periodizationModel] || faithful.patch.periodizationModel,
+      adapted: MODEL_LABEL[adapted.patch.periodizationModel] || adapted.patch.periodizationModel,
+      changed: faithful.patch.periodizationModel !== adapted.patch.periodizationModel,
+    },
+    {
+      label: 'Заметки',
+      template: adaptationNotes(faithful.notes),
+      adapted: adaptationNotes(adapted.notes),
+      changed: adaptationNotes(faithful.notes) !== adaptationNotes(adapted.notes),
+    },
+  ];
+  return rows;
 }
 
 export function validateCombatReadyPrograms(): string[] {
@@ -420,6 +567,36 @@ export function validateCombatReadyPrograms(): string[] {
     }
     if (p.weeks < 2 || p.weeks > 12) errs.push(`${p.id}: недели вне 2–12`);
     if (![2, 3, 4].includes(p.daysPerWeek)) errs.push(`${p.id}: дни ${p.daysPerWeek}`);
+    if (!Array.isArray(p.weeksPreview) || p.weeksPreview.length !== p.weeks) {
+      errs.push(`${p.id}: weeksPreview не покрывает 1..${p.weeks}`);
+    } else {
+      for (let i = 0; i < p.weeksPreview.length; i++) {
+        const wp = p.weeksPreview[i];
+        if (!wp || wp.week !== i + 1) {
+          errs.push(`${p.id}: weeksPreview неделя ${i + 1} отсутствует/не по порядку`);
+          continue;
+        }
+        if (!wp.phase || !wp.phaseLabel) errs.push(`${p.id}: неделя ${wp.week} без фазы`);
+        if (!Array.isArray(wp.sessions) || wp.sessions.length === 0) {
+          errs.push(`${p.id}: неделя ${wp.week} без тренировочных слотов`);
+        } else {
+          for (const s of wp.sessions) {
+            if (!s || !s.tag || !s.label || !s.character) {
+              errs.push(`${p.id}: неделя ${wp.week} слот с пустыми полями`);
+              continue;
+            }
+            for (const field of ['tag', 'label', 'character'] as const) {
+              if (/undefined|null|NaN|\[object Object\]/i.test(String(s[field] || '')))
+                errs.push(`${p.id}: неделя ${wp.week} слот.${field} содержит мусор`);
+            }
+          }
+        }
+        for (const field of ['phase', 'phaseLabel'] as const) {
+          if (/undefined|null|NaN|\[object Object\]/i.test(String(wp[field] || '')))
+            errs.push(`${p.id}: неделя ${wp.week} ${field} содержит мусор`);
+        }
+      }
+    }
   }
   return errs;
 }

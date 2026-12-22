@@ -10,6 +10,61 @@ export type CombatPhase =
   'accumulation' | 'transmutation' | 'realization' | 'gpp' | 'power' | 'taper' | 'deload' | 'conjugate';
 export type CombatFightStyle = 'striker' | 'grappler' | 'hybrid';
 
+/** C-P1-5: дисциплина-специфичный стиль/вариант (соревновательная практика). */
+export type CombatStyleVariant =
+  | 'kickboxing_full'
+  | 'kickboxing_light'
+  | 'kickboxing_point'
+  | 'muay_thai'
+  | 'wrestling_freestyle'
+  | 'wrestling_greco'
+  | 'bjj_gi'
+  | 'bjj_nogi';
+
+/** C-P1-4: объёмная цель/рампа/волна — планировочные правила, не медицинские нормы. */
+export type CombatVolumeGoal = 'mev' | 'mav' | 'mrv';
+export type CombatVolumeRamp = 'off' | 'linear' | 'step';
+export type CombatVolumeWave = 'off' | 'weekly' | 'biweekly';
+
+/** C-P2-1: стратегия прогрессии и тип разгрузки (планировочные пресеты). */
+export type CombatProgressionStrategy = 'standard' | 'double' | 'wave' | 'block';
+export type CombatDeloadType = 'standard' | 'pump' | 'neural' | 'full_rest' | 'mini';
+
+/** C-P1-2: фаза ПЕД-контекста (только образовательная поправка объёма, без схем/доз). */
+export type CombatPedPhase = 'on' | 'cruise' | 'pct' | 'off';
+
+/** C-P1-1: происхождение плана — готовая программа или ручная генерация. */
+export interface CombatSourceTemplate {
+  id: string;
+  mode: 'faithful' | 'adapted';
+  notes?: string[];
+}
+
+export interface CombatPlanSource {
+  kind: 'ready_template' | 'data';
+  templateId?: string;
+  templateName?: string;
+  author?: string;
+  mode?: 'faithful' | 'adapted';
+  notes?: string[];
+}
+
+/** C-P1-6: персональная калибровка ориентиров объёма по группам (не норматив). */
+export interface CombatMevCalibration {
+  [group: string]: { mev: number; mav: number; mrv: number };
+}
+
+/** C-P2-6: запись журнала боёв/соревнований для напоминаний и синхронизации с годом. */
+export interface CombatFightJournalEntry {
+  id: string;
+  date: string;
+  name: string;
+  discipline?: string;
+  result?: string;
+  weightKg?: number;
+  notes?: string;
+}
+
 export interface CombatInput {
   discipline: CombatDiscipline;
   goal: CombatGoal;
@@ -84,6 +139,9 @@ export interface CombatInput {
   /** G2: тестовая неделя каждые N недель (0/undefined — выключено, старые планы
    *  остаются байт-в-байт: инъекция и разметка %1RM не запускаются). */
   testWeekEvery?: number;
+  /** C-P1-6: сдвиг каденции тестовых недель для пересобранного остатка
+   *  ((week + offset) % testWeekEvery === 0); 0/undefined — прежняя каденция. */
+  testWeekOffset?: number;
   workMax?: Record<string, number> | null; // групповой (chest/back/quads etc)
   workMaxByExercise?: Record<string, number> | null; // точный
   startDate?: string | null; // для годового
@@ -135,6 +193,25 @@ export interface CombatInput {
   rtpIncomplete?: boolean;
   /** Э5.4: длительность поединка (мин) — профиль энергосистем в rationale/интелидже. */
   fightMinutes?: number | null;
+  /** C-P1-5: вариант стиля/правил дисциплины (кикбоксинг full/light/point, муай-тай, борьба вольная/греко, БЖЖ gi/no-gi). */
+  styleVariant?: CombatStyleVariant | null;
+  /** C-P1-4: объёмная стратегия. undefined — прежнее поведение (MAV-база + 4). */
+  volumeGoal?: CombatVolumeGoal;
+  volumeRamp?: CombatVolumeRamp;
+  volumeWave?: CombatVolumeWave;
+  /** C-P1-4: лимит длительности одной сессии (мин). undefined — без лимита. */
+  maxSessionMinutes?: number | null;
+  /** C-P2-1: стратегия прогрессии и тип разгрузочной недели. undefined — прежнее поведение. */
+  progressionStrategy?: CombatProgressionStrategy;
+  deloadType?: CombatDeloadType;
+  /** C-P1-2: фаза ПЕД-контекста; pct/off отключают PED-надбавку объёма. */
+  pedPhase?: CombatPedPhase;
+  /** C-P1-1: происхождение из готовой программы (входит в id плана). */
+  sourceTemplate?: CombatSourceTemplate;
+  /** C-P1-6: персональная калибровка MEV/MAV/MRV (входит в id плана). */
+  mevCalibration?: CombatMevCalibration | null;
+  /** C-P1-6: недели в режиме отеля/поездки (1-based); undefined — весь план по travelMode. */
+  travelWeeks?: number[] | null;
 }
 
 export interface CombatSet {
@@ -247,6 +324,8 @@ export interface CombatPlan {
   rationale: string[];
   report?: any;
   inputSnapshot?: CombatInput;
+  /** C-P1-1: происхождение плана (шаблон/режим/заметки) — для UI, печати, JSON. */
+  source?: CombatPlanSource;
   /** G3: чек-ин готовности уже применён — повторная финализация не режет план
    *  второй раз и не дублирует строку rationale. */
   readinessApplied?: boolean;

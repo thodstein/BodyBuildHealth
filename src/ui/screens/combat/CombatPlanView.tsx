@@ -31,6 +31,7 @@ import { CbVariants } from './cb-variants';
 import type { CombatVariant } from '../../../engines/combat/combat-variants';
 import { CbCampMeasurementsCard } from './cb-camp-measurements';
 import { CbFightWeekCard } from './cb-fight-week';
+import { CbFightJournalCard } from './cb-fight-journal-card';
 import { CbPlanFactCard } from './cb-plan-fact';
 import { CbWhyPanel, CbExerciseWhy } from './cb-why-panel';
 import {
@@ -79,7 +80,9 @@ import {
   printCombatSessionPlan,
 } from '../../../engines/combat/combat-print.engine';
 import { downloadCombatXlsx } from '../../../engines/combat/combat-xlsx.engine';
-import { copyOrShareText, shareOutcomeLabel } from '../../../core/apk-share';
+import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { buildCombatPlanJson } from '../../../engines/combat/combat-storage';
+import { combatExplanationSummary } from '../../../engines/combat/combat-explanations';
 import { weightCutNutritionForWeek } from '../../../engines/combat/combat-weight-cut.engine';
 import { buildMealSchedule } from '../../../engines/combat/combat-meal-schedule';
 import { weekGroupSets, inCombatGroup } from '../../../engines/combat/combat-groups';
@@ -134,6 +137,10 @@ type Props = {
   onBuildPlans?: () => void;
   onPrintBlock?: (block: any) => void;
   onLoadBlock?: (block: any) => void;
+  /** C-P1-6: пересборка остатка цикла — прошедшие недели сохраняются. */
+  onReplanRemainder?: () => void;
+  /** C-P2-6: после синхронизации журнала боёв с годовым планом — обновить год в UI. */
+  onAnnualRefresh?: () => void;
 };
 
 /* Карта качества шея/хват/core по неделям — переиспользуется в шаге «Качество» */
@@ -297,6 +304,12 @@ const CONDITIONING_REF: Record<string, { color: string; text: string }> = {
   aerobic: { color: '#0ea5e9', text: 'Aerobic 40′ Zone2' },
 };
 
+/** C-P1-1: подпись режима готовой программы в блоке источника. */
+const CB_SOURCE_MODE_RU: Record<string, string> = {
+  faithful: 'точно по шаблону',
+  adapted: 'адаптировано под атлета',
+};
+
 /* Дневник: e1RM-тренды групп из реального лога (были видны только движку) */
 export const CbDiaryCard: React.FC<{ trends: DiaryTrendCB[] | null }> = ({ trends }) => {
   if (!trends || !trends.length) return null;
@@ -370,6 +383,8 @@ export const CombatPlanView: React.FC<Props> = ({
   onBuildPlans,
   onPrintBlock,
   onLoadBlock,
+  onReplanRemainder,
+  onAnnualRefresh,
 }) => {
   const [expandedWeek, setExpandedWeek] = React.useState<number | null>(0);
   const [openSess, setOpenSess] = React.useState<Record<string, boolean>>({});
@@ -440,6 +455,15 @@ export const CombatPlanView: React.FC<Props> = ({
   const condModalityLabel = condModalities.map((m) => CONDITIONING_RU[m] ?? m).join(' / ');
   const blockedTitle = blocked ? 'Сначала исправьте ошибки' : undefined;
   const blockedDim = blocked ? ({ opacity: 0.4 } as const) : {};
+  // C-P1-6: пересборка остатка — только когда есть колбэк, план не заблокирован и недель ≥ 2.
+  const replanDisabled = !onReplanRemainder || blocked || shown.weeks < 2;
+  const replanTitle = !onReplanRemainder
+    ? 'Пересборка остатка недоступна на этом экране'
+    : blocked
+      ? blockedTitle
+      : shown.weeks < 2
+        ? 'Нужно минимум 2 недели'
+        : 'Прожитые и текущая недели сохраняются; пересборка — со следующей недели';
 
   // Авто-входы для скринингов (8.4/8.8). Раньше карточка считала их по null и
   // всегда показывала «нет данных» — блоки LEA и теплового протокола были мертвы.
@@ -713,6 +737,50 @@ export const CombatPlanView: React.FC<Props> = ({
               </InfoBanner>
             </SectionCard>
           )}
+          {shown.source && (
+            <div
+              data-cb="plan-source"
+              className="cb-plan-source"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                fontSize: 11,
+                color: '#fff',
+                background: 'rgba(168,85,247,0.07)',
+                padding: '8px 10px',
+                borderRadius: 10,
+                border: '0.5px solid rgba(168,85,247,0.22)',
+                lineHeight: 1.45,
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#d8b4fe' }}>Источник программы</div>
+              <div style={{ fontWeight: 700 }}>
+                {shown.source.kind === 'ready_template' || shown.source.templateName || shown.source.templateId
+                  ? shown.source.templateName || shown.source.templateId || 'Готовая программа'
+                  : 'Генерация по данным'}
+              </div>
+              {shown.source.author && (
+                <div style={{ color: TEXT_3 }}>
+                  Автор: <span style={{ color: '#fff' }}>{shown.source.author}</span>
+                </div>
+              )}
+              {shown.source.mode && CB_SOURCE_MODE_RU[shown.source.mode] && (
+                <div style={{ color: TEXT_3 }}>
+                  Режим: <span style={{ color: '#fff' }}>{CB_SOURCE_MODE_RU[shown.source.mode]}</span>
+                </div>
+              )}
+              {shown.source.notes?.length ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {shown.source.notes.map((n, i) => (
+                    <div key={i} style={{ color: TEXT_3 }}>
+                      • {n}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          )}
           {shown.rationale?.length ? (
             <div
               style={{
@@ -926,6 +994,7 @@ export const CombatPlanView: React.FC<Props> = ({
         ffmKg={autoFfm}
       />
       <CbFightWeekCard plan={shown} />
+      <CbFightJournalCard plan={shown} onSynced={onAnnualRefresh} />
 
       {diaryLoad != null && (
         <InfoBanner tone={diaryLoad > 30 ? 'warn' : 'info'}>
@@ -1823,6 +1892,26 @@ export const CombatPlanView: React.FC<Props> = ({
               бумагу)
             </div>
           )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <button
+              type="button"
+              data-cb="replan-remainder"
+              onClick={() => onReplanRemainder?.()}
+              disabled={replanDisabled}
+              title={replanTitle}
+              style={{
+                ...BTN,
+                minHeight: 44,
+                opacity: replanDisabled ? 0.4 : 1,
+                cursor: replanDisabled ? 'default' : 'pointer',
+              }}
+            >
+              ♻ Пересобрать остаток
+            </button>
+            <span style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
+              Прожитые и текущая недели сохраняются; пересборка — со следующей недели
+            </span>
+          </div>
           <GroupHeading icon="⎙" text="Копировать и печать" desc="Быстрый обмен" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px,1fr))', gap: 8 }}>
             <button
@@ -1835,6 +1924,19 @@ export const CombatPlanView: React.FC<Props> = ({
               title={blockedTitle}
             >
               ⎙ Копировать
+            </button>
+            <button
+              type="button"
+              data-cb="copy-why"
+              onClick={async () => {
+                const outcome = await copyOrShareText(combatExplanationSummary(shown), 'Объяснения плана');
+                doMsg(shareOutcomeLabel(outcome));
+              }}
+              style={{ ...BTN, ...blockedDim }}
+              disabled={blocked}
+              title={blockedTitle}
+            >
+              🧠 Объяснения
             </button>
             <button
               onClick={async () => {
@@ -1903,6 +2005,26 @@ export const CombatPlanView: React.FC<Props> = ({
               title={blockedTitle}
             >
               📅 План .ics
+            </button>
+            <button
+              type="button"
+              data-cb="plan-json"
+              onClick={async () => {
+                const json = buildCombatPlanJson(shown);
+                const outcome = await saveTextFileApk('combat-plan.json', json, 'application/json;charset=utf-8');
+                if (outcome === 'failed') {
+                  // Файл не сохранён — отдаём JSON текстом через АПК-слой, а не теряем бэкап
+                  const fallback = await copyOrShareText(json, 'JSON плана');
+                  doMsg(`JSON не сохранён — ${shareOutcomeLabel(fallback)}`);
+                  return;
+                }
+                doMsg(`JSON: ${shareOutcomeLabel(outcome)}`);
+              }}
+              style={{ ...BTN, ...blockedDim }}
+              disabled={blocked}
+              title={blockedTitle}
+            >
+              🧾 JSON
             </button>
           </div>
           <div
