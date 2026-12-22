@@ -10,6 +10,7 @@ import { ArmLiveLogCard } from '../arm-live-log-card';
 import { ArmGripCard } from '../ArmGripCard';
 import { buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../../engines/arm/arm-finalize.engine';
+import { downloadArmXlsx } from '../../../../engines/arm/arm-xlsx-export';
 
 vi.mock('../../../../engines/arm/arm-xlsx-export', () => ({
   downloadArmXlsx: vi.fn(async () => 'xlsx'),
@@ -78,6 +79,30 @@ describe('ArmPlanViewerV2 v3 integration', () => {
     fireEvent.click(screen.getAllByRole('tab').find((t) => t.textContent === 'Экспорт')!);
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить XLSX' }));
     await waitFor(() => expect(container.textContent).toContain('XLSX сохранён'));
+    expect(vi.mocked(downloadArmXlsx)).toHaveBeenCalled();
+  });
+
+  it('XLSX export reports HTML fallback and failure outcomes honestly', async () => {
+    vi.mocked(downloadArmXlsx).mockResolvedValueOnce('xls');
+    let view = render(<ArmPlanViewerV2 plan={makePlan()} />);
+    fireEvent.click(screen.getAllByRole('tab').find((t) => t.textContent === 'Экспорт')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить XLSX' }));
+    await waitFor(() => expect(view.container.textContent).toContain('XLS (HTML-фолбэк) сохранён'));
+    view.unmount();
+
+    vi.mocked(downloadArmXlsx).mockResolvedValueOnce(false);
+    view = render(<ArmPlanViewerV2 plan={makePlan()} />);
+    fireEvent.click(screen.getAllByRole('tab').find((t) => t.textContent === 'Экспорт')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить XLSX' }));
+    await waitFor(() => expect(view.container.textContent).toContain('XLSX не удалось сохранить'));
+    view.unmount();
+
+    vi.mocked(downloadArmXlsx).mockRejectedValueOnce(new Error('boom'));
+    view = render(<ArmPlanViewerV2 plan={makePlan()} />);
+    fireEvent.click(screen.getAllByRole('tab').find((t) => t.textContent === 'Экспорт')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить XLSX' }));
+    await waitFor(() => expect(view.container.textContent).toContain('Ошибка экспорта: boom'));
+    view.unmount();
   });
 
   it('blocked plan disables export buttons and shows reasons', () => {
@@ -97,6 +122,8 @@ describe('ARM hub/live wiring guards', () => {
     const player = readFileSync(resolve(dir, '../SRCBBScreen_parts/SessionPlayer.tsx'), 'utf8');
     expect(player).toContain("track === 'arm'");
     expect(player).toContain('ArmLiveLogCard');
+    expect(player).toContain('absorbArmLiveLogIntoSession(sess, { dayLabel: day?.label');
+    expect(player).toContain('if (saved) dropAbsorbedArmLiveSessions(armMerge.absorbedIds)');
     const zone = readFileSync(resolve(dir, 'ExecutionZone.tsx'), 'utf8');
     expect(zone).toContain('track={plRuntime?.track}');
   });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { finalizeArmPlan } from '../arm-finalize.engine';
 import { evaluateArmClosedLoop, applyArmClosedLoopDecision } from '../arm-closed-loop.engine';
@@ -394,7 +394,7 @@ describe('ARM live-log (SessionPlayer companion)', () => {
     s = addExerciseToSession(s, { id: 'ex1', name: 'Тяга', pattern: 'arm', muscleGroup: 'back_pressure' });
     const logged = logSet(s, 0, { setNumber: 1, weightKg: 40, reps: 8, rpe: 8, rir: 2, notes: '' });
     expect(logged.success).toBe(true);
-    const fin = finishSessionWithSave(logged.session, 'SessionPlayer note', 45);
+    const fin = finishSessionWithSave(logged.session, 'ARM · strength — День', 45);
     expect(fin.saved).toBe(true);
     const res = saveArmLiveLogToDiary({
       weekNumber: 1,
@@ -409,7 +409,7 @@ describe('ARM live-log (SessionPlayer companion)', () => {
     expect(same.length).toBe(1);
     const stored = loadSessions().find((x) => x.sessionId === fin.session.sessionId)!;
     expect(stored.durationMin).toBe(45);
-    expect(stored.notes).toBe('SessionPlayer note');
+    expect(stored.notes).toBe('ARM · strength — День');
     expect(stored.exercises.flatMap((e) => e.sets).length).toBe(2);
     localStorage.clear();
   });
@@ -431,7 +431,7 @@ describe('ARM live-log (SessionPlayer companion)', () => {
     s = addExerciseToSession(s, { id: 'ex1', name: 'Тяга', pattern: 'arm', muscleGroup: 'back_pressure' });
     const logged = logSet(s, 0, { setNumber: 1, weightKg: 40, reps: 8, rpe: 8, rir: 2, notes: '' });
     expect(logged.success).toBe(true);
-    const merged = absorbArmLiveLogIntoSession(logged.session);
+    const merged = absorbArmLiveLogIntoSession(logged.session, { dayLabel: 'День' });
     expect(merged.absorbedIds).toEqual([live.sessionId]);
     const mergedEx = merged.session.exercises.find((e: any) => e.exerciseName === 'Тяга');
     expect(mergedEx.sets.length).toBe(2);
@@ -441,6 +441,121 @@ describe('ARM live-log (SessionPlayer companion)', () => {
     const sessions = loadHubDiarySessions().filter((x) => x.date === today);
     expect(sessions.length).toBe(1);
     expect(sessions[0].exercises.find((e) => e.exerciseName === 'Тяга')?.sets.length).toBe(2);
+    localStorage.clear();
+  });
+
+  it('recomputes PR flags sequentially when absorbing cross-session sets', () => {
+    localStorage.clear();
+    localStorage.setItem('he_arm_consent_v1', '1');
+    const live = saveArmLiveLogToDiary({
+      weekNumber: 1,
+      focus: 'ARM · strength',
+      dateIso: '2027-02-14',
+      dayLabel: 'День',
+      exercises: [
+        {
+          exerciseName: 'Тяга',
+          sets: [
+            { weightKg: 50, reps: 5, rir: 2 },
+            { weightKg: 55, reps: 5, rir: 1 },
+          ],
+        },
+      ],
+    });
+    expect(live.saved).toBe(true);
+    let s = startSession('ARM · strength', 1);
+    s = { ...s, date: '2027-02-14', startTime: '10:00' };
+    s = addExerciseToSession(s, { id: 'ex1', name: 'Тяга', pattern: 'arm', muscleGroup: 'back_pressure' });
+    let logged = logSet(s, 0, { setNumber: 1, weightKg: 60, reps: 5, rpe: 8, rir: 2, notes: '' });
+    logged = logSet(logged.session, 0, { setNumber: 2, weightKg: 65, reps: 5, rpe: 9, rir: 1, notes: '' });
+    expect(logged.success).toBe(true);
+    const merged = absorbArmLiveLogIntoSession(logged.session, { dayLabel: 'День' });
+    expect(merged.absorbedIds).toEqual([live.sessionId]);
+    const ex = merged.session.exercises.find((e: any) => e.exerciseName === 'Тяга');
+    const flags = ex.sets.map((st: any) => st.isPR === true);
+    // 60×5 первый — не PR; 65×5 — PR; 50×5 и 55×5 из live-лога ниже 65×5 — не PR.
+    expect(flags).toEqual([false, true, false, false]);
+    expect(merged.session.prCount).toBe(1);
+    localStorage.clear();
+  });
+
+  it('keeps same-day ARM plans with different day labels separate and absorbs only matching day', () => {
+    localStorage.clear();
+    localStorage.setItem('he_arm_consent_v1', '1');
+    const a = saveArmLiveLogToDiary({
+      weekNumber: 1,
+      focus: 'ARM · strength',
+      dateIso: '2027-02-15',
+      dayLabel: 'День A',
+      exercises: [{ exerciseName: 'Тяга', sets: [{ weightKg: 50, reps: 5, rir: 2 }] }],
+    });
+    const b = saveArmLiveLogToDiary({
+      weekNumber: 1,
+      focus: 'ARM · strength',
+      dateIso: '2027-02-15',
+      dayLabel: 'День B',
+      exercises: [{ exerciseName: 'Пронация', sets: [{ weightKg: 20, reps: 8, rir: 2 }] }],
+    });
+    expect(a.sessionId).not.toBe(b.sessionId);
+    expect(loadSessions().filter((s) => s.sessionId.startsWith('armlive_')).length).toBe(2);
+    let p = startSession('ARM · strength', 1);
+    p = { ...p, date: '2027-02-15', startTime: '09:00' };
+    p = addExerciseToSession(p, { id: 'ex1', name: 'Пронация', pattern: 'arm', muscleGroup: 'pronators' });
+    const logged = logSet(p, 0, { setNumber: 1, weightKg: 22, reps: 8, rpe: 8, rir: 2, notes: '' });
+    const merged = absorbArmLiveLogIntoSession(logged.session, { dayLabel: 'День B' });
+    expect(merged.absorbedIds).toEqual([b.sessionId]);
+    dropAbsorbedArmLiveSessions(merged.absorbedIds);
+    expect(loadSessions().some((s) => s.sessionId === a.sessionId)).toBe(true);
+    expect(loadSessions().some((s) => s.sessionId === b.sessionId)).toBe(false);
+    localStorage.clear();
+  });
+
+  it('absorbs live-log across midnight by week/day key (±1 day)', () => {
+    localStorage.clear();
+    localStorage.setItem('he_arm_consent_v1', '1');
+    const live = saveArmLiveLogToDiary({
+      weekNumber: 1,
+      focus: 'ARM · strength',
+      dateIso: '2027-02-21',
+      dayLabel: 'День A',
+      exercises: [{ exerciseName: 'Тяга', sets: [{ weightKg: 50, reps: 5, rir: 2 }] }],
+    });
+    expect(live.saved).toBe(true);
+    let p = startSession('ARM · strength', 1);
+    p = { ...p, date: '2027-02-20', startTime: '23:30' };
+    p = addExerciseToSession(p, { id: 'ex1', name: 'Тяга', pattern: 'arm', muscleGroup: 'back_pressure' });
+    const logged = logSet(p, 0, { setNumber: 1, weightKg: 40, reps: 8, rpe: 8, rir: 2, notes: '' });
+    const merged = absorbArmLiveLogIntoSession(logged.session, { dayLabel: 'День A' });
+    expect(merged.absorbedIds).toEqual([live.sessionId]);
+    localStorage.clear();
+  });
+
+  it('reports failed absorbed-session cleanup when storage write fails', () => {
+    localStorage.clear();
+    localStorage.setItem('he_arm_consent_v1', '1');
+    const live = saveArmLiveLogToDiary({
+      weekNumber: 1,
+      focus: 'ARM · strength',
+      dateIso: '2027-02-22',
+      dayLabel: 'День A',
+      exercises: [{ exerciseName: 'Тяга', sets: [{ weightKg: 50, reps: 5, rir: 2 }] }],
+    });
+    expect(live.saved).toBe(true);
+    const store = window.localStorage;
+    const original = store.setItem.bind(store);
+    const spy = vi.spyOn(store, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_workout_log_v2') throw new Error('quota');
+      original(key, value);
+    });
+    let res: { removed: string[]; failed: string[] };
+    try {
+      res = dropAbsorbedArmLiveSessions([live.sessionId]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(res.failed).toEqual([live.sessionId]);
+    expect(res.removed).toEqual([]);
+    expect(loadSessions().some((s) => s.sessionId === live.sessionId)).toBe(true);
     localStorage.clear();
   });
 

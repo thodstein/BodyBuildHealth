@@ -18,7 +18,9 @@ import {
   recomputeExerciseTotals,
   recomputeSessionTotals,
   deleteSession,
+  isWarmupWorkoutSet,
 } from '../workout-logger.engine';
+import { epley1RM } from '../e1rm';
 
 export const ARM_LIVE_PAIN_KEY = 'he_arm_live_pain_v1';
 export const ARM_LIVE_PAIN_CAP = 60;
@@ -167,29 +169,90 @@ function liveLogSlug(s: unknown): string {
  * сохранение дозаписывает подходы в ту же сессию, а не плодит дубли.
  * Подходы с весом 0 (собственный вес / изометрия с холдом) сохраняются как bodyweight.
  */
+function isoDayDistance(a: string, b: string): number {
+  if (!isIsoDate(a) || !isIsoDate(b)) return Infinity;
+  const parse = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.abs(parse(a) - parse(b)) / 86400000;
+}
+
+/** Метаданные из детерминированного id live-лог сессии: `armlive_<date>_w<week>_<dayKey>`. */
+function liveLogSessionMeta(sessionId: unknown): { date: string; week: number; dayKey: string } | null {
+  const m = /^armlive_(\d{4}-\d{2}-\d{2})_w(\d+)_(.+)$/.exec(String(sessionId || ''));
+  if (!m) return null;
+  return { date: m[1], week: Math.max(1, Number(m[2]) || 1), dayKey: m[3] };
+}
+
 /**
- * Поглощает ранее сохранённые live-лог сессии того же дня/фокуса в сессию
+ * Последовательный пересчёт `isPR` для упражнения (то же правило, что в `logSet`):
+ * первый рабочий сет не PR; каждый следующий — PR только если e1RM строго выше
+ * максимума предыдущих рабочих сетов (разминочные/bodyweight не участвуют).
+ */
+function recomputeExercisePrFlags(ex: any): void {
+  if (!ex || typeof ex !== 'object') return;
+  const sets = (Array.isArray(ex.sets) ? ex.sets : [])
+    .slice()
+    .sort((a: any, b: any) => Number(a?.setNumber) - Number(b?.setNumber));
+  let maxE1RM = 0;
+  for (const st of sets) {
+    if (!st || typeof st !== 'object') continue;
+    const w = Number(st.weightKg) || 0;
+    const r = Number(st.reps) || 0;
+    if (isWarmupWorkoutSet(st) || st.bodyweight === true || w <= 0 || r <= 0) {
+      st.isPR = false;
+      continue;
+    }
+    const e1 = epley1RM(w, r);
+    st.isPR = maxE1RM > 0 && e1 > maxE1RM;
+    if (e1 > maxE1RM) maxE1RM = e1;
+  }
+  ex.sets = sets;
+}
+
+/**
+ * Поглощает ранее сохранённые live-лог сессии того же дня/недели в сессию
  * SessionPlayer перед её завершением — чтобы один день не давал две тренировки
  * в дневнике (обратный порядок: live-лог сохранён раньше плеера).
+ * Ключ матчинга: неделя + день плана (`armDayKey`/суффикс sessionId) + дата (±1 день,
+ * чтобы переход через полночь не оставлял дубль). `focus` — только фаза, поэтому
+ * по нему одному разные дни недели не смешиваются.
  * Возвращает новый объект сессии и id поглощённых записей (их нужно удалить после
  * успешного сохранения через `dropAbsorbedArmLiveSessions`).
  */
-export function absorbArmLiveLogIntoSession(session: any): { session: any; absorbedIds: string[] } {
+export function absorbArmLiveLogIntoSession(
+  session: any,
+  opts: { dayLabel?: string } = {},
+): { session: any; absorbedIds: string[] } {
   try {
     if (!session || typeof session !== 'object') return { session, absorbedIds: [] };
-    const date = String(session.date || '');
-    const focus = String(session.focus || '');
-    const pending = loadSessions().filter(
-      (s: any) =>
-        typeof s?.sessionId === 'string' &&
-        s.sessionId.startsWith('armlive_') &&
-        s.sessionId !== session.sessionId &&
-        String(s.date || '') === date &&
-        String(s.focus || '') === focus,
-    );
+    const sessionDate = String(session.date || '');
+    const sessionWeek = Math.round(Number(session.weekNumber) || 0);
+    const sessionDayKey = opts.dayLabel ? liveLogSlug(opts.dayLabel) : '';
+    const pending = loadSessions().filter((s: any) => {
+      if (typeof s?.sessionId !== 'string' || !s.sessionId.startsWith('armlive_')) return false;
+      if (s.sessionId === session.sessionId) return false;
+      const meta = liveLogSessionMeta(s.sessionId);
+      const sDayKey = String(s.armDayKey || meta?.dayKey || '');
+      const sWeek = Math.round(Number(s.armWeek ?? meta?.week ?? 0) || 0);
+      if (
+        sessionDate &&
+        String(s.date || '') !== sessionDate &&
+        isoDayDistance(String(s.date || ''), sessionDate) > 1
+      ) {
+        return false;
+      }
+      if (sessionWeek > 0 && sWeek > 0 && sWeek !== sessionWeek) return false;
+      if (sessionDayKey) return sDayKey === sessionDayKey;
+      // Без dayLabel (legacy-вызов): только точная дата и фокус — без склейки дней.
+      return String(s.date || '') === sessionDate && String(s.focus || '') === String(session.focus || '');
+    });
     if (!pending.length) return { session, absorbedIds: [] };
     const merged: any = JSON.parse(JSON.stringify(session));
     merged.exercises = Array.isArray(merged.exercises) ? merged.exercises : [];
+    if (sessionDayKey) merged.armDayKey = sessionDayKey;
+    if (sessionWeek > 0) merged.armWeek = sessionWeek;
     const absorbedIds: string[] = [];
     for (const p of pending) {
       let hasAny = false;
@@ -221,6 +284,7 @@ export function absorbArmLiveLogIntoSession(session: any): { session: any; absor
           hasAny = true;
         }
         target.sets = target.sets.slice().sort((a: any, b: any) => Number(a.setNumber) - Number(b.setNumber));
+        recomputeExercisePrFlags(target);
         const idx = merged.exercises.indexOf(target);
         merged.exercises[idx] = recomputeExerciseTotals(target);
       }
@@ -233,15 +297,29 @@ export function absorbArmLiveLogIntoSession(session: any): { session: any; absor
   }
 }
 
-/** Удалить поглощённые live-лог сессии после успешного сохранения объединённой. */
-export function dropAbsorbedArmLiveSessions(ids: string[]): void {
-  for (const id of Array.isArray(ids) ? ids : []) {
+/**
+ * Удалить поглощённые live-лог сессии после успешного сохранения объединённой.
+ * Проверяет фактическое исчезновение записей (сбой записи Storage не должен
+ * молча оставлять дубль дневника); возвращает removed/failed для честного отчёта.
+ */
+export function dropAbsorbedArmLiveSessions(ids: string[]): { removed: string[]; failed: string[] } {
+  const list = Array.isArray(ids) ? ids.filter((id) => typeof id === 'string' && id) : [];
+  for (const id of list) {
     try {
-      if (id) deleteSession(id);
+      deleteSession(id);
     } catch {
-      /* noop: не теряем основную сессию из-за сбоя очистки */
+      /* проверим фактическое состояние ниже */
     }
   }
+  let remaining = new Set<string>();
+  try {
+    remaining = new Set(loadSessions().map((s) => s.sessionId));
+  } catch {
+    remaining = new Set<string>();
+  }
+  const removed = list.filter((id) => !remaining.has(id));
+  const failed = list.filter((id) => remaining.has(id));
+  return { removed, failed };
 }
 
 export function saveArmLiveLogToDiary(input: ArmLiveLogInput): ArmLiveLogResult {
@@ -249,7 +327,8 @@ export function saveArmLiveLogToDiary(input: ArmLiveLogInput): ArmLiveLogResult 
   const exercises = Array.isArray(input?.exercises) ? input.exercises : [];
   const today = typeof input?.dateIso === 'string' && isIsoDate(input.dateIso) ? input.dateIso : localIsoDate();
   const weekNumber = Math.max(1, Math.round(Number(input?.weekNumber) || 1));
-  const dayKey = liveLogSlug(input?.dayLabel || input?.focus || 'arm') || 'arm';
+  const dayLabel = String(input?.dayLabel || '').trim();
+  const dayKey = liveLogSlug(dayLabel || input?.focus || 'arm') || 'arm';
   const sessionId = `armlive_${today}_w${weekNumber}_${dayKey}`;
   const focusLabel = String(input?.focus || 'ARM');
   let session: any;
@@ -258,9 +337,27 @@ export function saveArmLiveLogToDiary(input: ArmLiveLogInput): ArmLiveLogResult 
     const sessions = loadSessions();
     existingSession =
       sessions.find((s) => s.sessionId === sessionId) ||
-      // Если в этот же день уже сохранена ARM-тренировка из SessionPlayer с тем же
-      // фокусом — дозаписываем подходы в неё, а не создаём дубль дневника.
-      sessions.find((s) => s.date === today && String(s.focus || '') === focusLabel) ||
+      // Та же live-лог сессия (день/неделя), в т.ч. начатая до полуночи (±1 день).
+      sessions.find((s) => {
+        if (typeof s?.sessionId !== 'string' || !s.sessionId.startsWith('armlive_')) return false;
+        const meta = liveLogSessionMeta(s.sessionId);
+        const sDayKey = String((s as any).armDayKey || meta?.dayKey || '');
+        const sWeek = Math.round(Number((s as any).armWeek ?? meta?.week ?? 0) || 0);
+        return sDayKey === dayKey && sWeek === weekNumber && isoDayDistance(String(s.date || ''), today) <= 1;
+      }) ||
+      // Завершённая ARM-тренировка из SessionPlayer: только тот же день плана
+      // (по метке/notes), неделя и дата ±1 день — фаза в focus не различает дни.
+      sessions.find((s) => {
+        if (typeof s?.sessionId !== 'string' || s.sessionId.startsWith('armlive_')) return false;
+        if (String(s.focus || '') !== focusLabel) return false;
+        const sWeek = Math.round(Number((s as any).weekNumber) || 0);
+        if (sWeek > 0 && sWeek !== weekNumber) return false;
+        if (isoDayDistance(String(s.date || ''), today) > 1) return false;
+        if (dayLabel) {
+          return String((s as any).armDayKey || '') === dayKey || String((s as any).notes || '').includes(dayLabel);
+        }
+        return String(s.date || '') === today;
+      }) ||
       null;
     if (existingSession) session = JSON.parse(JSON.stringify(existingSession));
   } catch {
@@ -272,6 +369,8 @@ export function saveArmLiveLogToDiary(input: ArmLiveLogInput): ArmLiveLogResult 
     session.sessionId = existingSession.sessionId;
   }
   if (!existingSession) session.sessionId = sessionId;
+  (session as any).armDayKey = dayKey;
+  (session as any).armWeek = weekNumber;
   let setsLogged = 0;
   let skippedSets = 0;
   for (const ex of exercises) {

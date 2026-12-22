@@ -1978,7 +1978,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     // ARM: если live-лог уже сохранил подходы за этот день/фокус — вливаем их в сессию плеера,
     // чтобы дневник не получил две тренировки; поглощённые live-записи удаляем после сохранения.
     const armMerge =
-      track === 'arm' ? absorbArmLiveLogIntoSession(sess) : { session: sess, absorbedIds: [] as string[] };
+      track === 'arm'
+        ? absorbArmLiveLogIntoSession(sess, { dayLabel: day?.label || '' })
+        : { session: sess, absorbedIds: [] as string[] };
     const { session: finished, saved, empty } = finishSessionWithSave(armMerge.session, noteText, effectiveSessionDur);
     if (saved) dropAbsorbedArmLiveSessions(armMerge.absorbedIds);
     if (empty) {

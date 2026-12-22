@@ -753,8 +753,8 @@ export function deleteSession(sessionId: string): boolean {
   const sessions = loadSessions();
   const next = sessions.filter((s) => s.sessionId !== sessionId);
   if (next.length === sessions.length) return false;
-  saveSessions(next);
-  return true;
+  const wrote = saveSessions(next);
+  return wrote && loadSessions().every((s) => s.sessionId !== sessionId);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
