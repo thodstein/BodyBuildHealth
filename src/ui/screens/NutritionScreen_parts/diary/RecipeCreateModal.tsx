@@ -45,7 +45,7 @@ const inputStyle: React.CSSProperties = {
 };
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 9,
+  fontSize: 10,
   fontWeight: 700,
   color: 'rgba(255,255,255,0.6)',
   marginBottom: 4,
@@ -243,7 +243,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
             <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>
               {initialRecipe ? 'Изменить рецепт' : 'Создать рецепт'}
             </div>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)' }}>
               {initialRecipe ? 'Изменения сохранятся в Кухню и в планировщик' : 'Сохранится в Кухню и в планировщик'}
             </div>
           </div>
@@ -326,7 +326,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
                   aria-label="Время готовки"
                   style={{ ...inputStyle, width: 64, padding: '8px 6px', textAlign: 'center' }}
                 />
-                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>мин</span>
+                <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>мин</span>
               </div>
             </div>
           </div>
@@ -353,7 +353,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
                   {macro(m.l, m.v, m.s)}
                   <div
                     style={{
-                      fontSize: 7,
+                      fontSize: 10,
                       fontWeight: 700,
                       color: 'rgba(255,255,255,0.45)',
                       marginTop: 4,
@@ -370,7 +370,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
 
           <div>
             <div style={labelStyle}>Ингредиенты и их КБЖУ</div>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginBottom: 6, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginBottom: 6, lineHeight: 1.4 }}>
               КБЖУ — на указанный вес продукта. Пустые поля подставятся из базы, если продукт там есть; итог рецепта
               соберётся из состава.
             </div>

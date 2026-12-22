@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { FOOD_DB, calcBBQualityScore } from '../../../core/nutrition-database';
+import { getProfile, hasStoredProfile } from '../../../core/profile-manager';
+import { fiberTargetG } from '../../../core/fiber-target';
+import { loadCustomTargets } from '../../../engines/meal-custom-food';
+import { readPlanTargets } from './IndividualPlan/plan-targets-bridge';
 import { ModernHero, ModernPill, modernCardBg } from './nutrition-modern-kit';
 import { NUTRI_ADVISOR_FAQ } from './NutriAdvisor';
 import {
@@ -46,7 +50,25 @@ export const NutritionReference: React.FC = () => {
   const toggle = (k: string) => setOpenSections(prev => { const s = new Set(prev); if (s.has(k)) s.delete(k); else s.add(k); return s; });
   const [search, setSearch] = useState('');
   const [goal, setGoal] = useState<GoalFilter>('all');
-  const [weight, setWeight] = useState('80');
+  const [weight, setWeight] = useState(() => {
+    try {
+      if (hasStoredProfile()) {
+        const s: any = getProfile()?.settings;
+        const w = Number(s?.personal?.weight ?? s?.weight);
+        if (Number.isFinite(w) && w >= 40 && w <= 180) return String(Math.round(w));
+      }
+    } catch {}
+    return '80';
+  });
+
+  const activeKcal = useMemo(() => {
+    try {
+      return Number(readPlanTargets()?.kcal || loadCustomTargets()?.kcal) || 0;
+    } catch {
+      return 0;
+    }
+  }, []);
+  const fiberNorm = activeKcal > 0 ? fiberTargetG(activeKcal) : 25;
 
   const counts = useMemo(() => ({
     rules: NUTRITION_RULES.length,
@@ -135,7 +157,7 @@ export const NutritionReference: React.FC = () => {
           <div>🥩 Белок: <b>{protLow}–{protHigh} г/сут</b> (1.6–2.2 г/кг)</div>
           <div>🍽 На приём: <b>{perMealLow}–{perMealHigh} г</b> (0.4–0.55 г/кг ×4+)</div>
           <div>💧 Вода: <b>{waterLow}–{waterHigh} л/сут</b> (30–40 мл/кг + 0.5–1 л/ч тренировки)</div>
-          <div>🌾 Клетчатка: <b>≥25 г/сут</b> (ориентир 14 г/1000 ккал)</div>
+          <div>🌾 Клетчатка: <b>≥{fiberNorm} г/сут</b> (ориентир 14 г/1000 ккал{activeKcal > 0 ? `, от цели ${Math.round(activeKcal)} ккал` : ''})</div>
           <div>💊 Креатин: <b>3–5 г/день</b> (моногидрат, с едой)</div>
         </div>
         <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Формулы из правил выше (ISSN 2017; EFSA). На дефиците — верхний край белка.</div>

@@ -1,5 +1,27 @@
 import { FOOD_DB, type FoodItem } from '../core/nutrition-database';
 import { fiberPer100 } from '../core/nutrition-micros';
+import { RU_DELI_FOODS } from '../data/ru-deli-foods';
+import { FIBER_FOODS } from '../data/fiber-foods';
+import { RU_RETAIL_FOODS, ruRetailToFoodItem } from '../data/ru-retail-foods';
+import { RU_CAFE_FOODS } from '../data/ru-cafe-foods';
+import { searchLocalFoods } from './food-search.engine';
+
+let _ruExtraCatalog: FoodItem[] | null = null;
+function getRuExtraCatalog(): FoodItem[] {
+  if (_ruExtraCatalog) return _ruExtraCatalog;
+  const seen = new Set(FOOD_DB.map((f) => f.id));
+  const out: FoodItem[] = [];
+  for (const item of [...RU_DELI_FOODS, ...FIBER_FOODS, ...RU_RETAIL_FOODS.map(ruRetailToFoodItem), ...RU_CAFE_FOODS]) {
+    if (!item?.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  _ruExtraCatalog = out;
+  return out;
+}
+
+const RF_BRAND_HINT_RE =
+  /вкусвилл|пят[её]рочк|перекр[её]ст|магнит|лент[аы]|самокат|ашан|лавк[аи]|ozon|озон|wildberries|вайлдбер|bombbar|бомббар|chikalab|чикалаб|snaq|снак|exponenta|экспонент|epica|эпика|teos|теос|савушкин|простоквашин|домик в деревне|valio|валио|актибио|чудо|петелинк|индилайт|мираторг|махеев|barilla|барилла|makfa|макфа|додо|dodo|додстер|ростикс|rostics|kfc|кфс|вкусно и точка|биг хит|биг спешиал|теремок|крошка картошка|cofix|кофикс|шоколадниц|тануки|якитори|псиллиум|отруби|ветчин[аы]|сардельк/i;
 
 export interface ParsedMeal {
   date: string;
@@ -527,12 +549,23 @@ function scanFoods(foods: FoodItem[], words: string[], maxDist: number): FoodIte
 export function findFood(name: string, extraCatalog?: FoodItem[]): FoodItem | undefined {
   const query = normalizeFoodText(name);
   if (!query) return undefined;
+  const words = query.split(/\s+/).filter(word => word.length > 2);
+
+  // Шаг А: явные бренды РФ / сети / кафе / псиллиум / ветчина — приоритетно ищем в RF-каталогах,
+  // чтобы «Батончик Bombbar» / «Йогурт Epica» / «Додстер Додо» не подменялись обобщённой позицией из FOOD_DB.
+  if (RF_BRAND_HINT_RE.test(name)) {
+    const ruCatalog = getRuExtraCatalog();
+    const ruMatch = searchLocalFoods(ruCatalog, name, 1)[0];
+    if (ruMatch && ruMatch.score <= 5) return ruMatch.item;
+    const ruScan = scanFoods(ruCatalog, words, 1);
+    if (ruScan) return ruScan;
+  }
+
   const directId = matchRussianFood(name);
   if (directId) {
     const byId = FOOD_DB.find(food => food.id === directId);
     if (byId) return byId;
   }
-  const words = query.split(/\s+/).filter(word => word.length > 2);
   const dbResult = scanFoods(FOOD_DB, words, 1);
   if (dbResult) return dbResult;
   // Второй проход — только если точный/1-ошибочный ничего не нашёл. Поэтому
@@ -541,6 +574,14 @@ export function findFood(name: string, extraCatalog?: FoodItem[]): FoodItem | un
     const relaxed = scanFoods(FOOD_DB, words, 2);
     if (relaxed) return relaxed;
   }
+
+  // Шаг C: RF-супермаркеты, кафе, гастрономия и клетчатка — фолбэк перед внешним USDA.
+  const ruCatalog = getRuExtraCatalog();
+  const ruFallback = scanFoods(ruCatalog, words, 1);
+  if (ruFallback) return ruFallback;
+  const ruLocal = searchLocalFoods(ruCatalog, name, 1)[0];
+  if (ruLocal && ruLocal.score <= 4) return ruLocal.item;
+
   // Fallback: search extra catalog (USDA_FOODS, etc.)
   if (extraCatalog && extraCatalog.length > 0) {
     return extraCatalog

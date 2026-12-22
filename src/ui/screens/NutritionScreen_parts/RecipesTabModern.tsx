@@ -366,7 +366,7 @@ export const RecipesTabModern: React.FC = () => {
               Рецепты BB-PP
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: 700,
                   padding: '3px 7px',
                   borderRadius: 999,
@@ -557,9 +557,9 @@ export const RecipesTabModern: React.FC = () => {
                         >
                           💚 {us}
                         </span>
-                        {favorite && <span style={{ fontSize: 9, color: '#fbbf24' }}>★</span>}
+                        {favorite && <span style={{ fontSize: 10, color: '#fbbf24' }}>★</span>}
                       </div>
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
                         {r.kcal} ккал · Б{r.protein} Ж{r.fat} У{r.carbs}
                       </div>
                       {r.ingredients?.length > 0 && (
@@ -776,7 +776,7 @@ export const RecipesTabModern: React.FC = () => {
             `⭐ Избранное${favoriteRecipes.length ? ` (${favoriteRecipes.length})` : ''}`,
             '#fbbf24',
           )}
-          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.42)', lineHeight: 1.35 }}>
+          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.42)', lineHeight: 1.35 }}>
             ☆ на карточке — в избранное. Тот же список виден в дневнике и в планировщике.
           </span>
         </div>
@@ -846,7 +846,7 @@ export const RecipesTabModern: React.FC = () => {
             {showAdvanced ? '▲ Скрыть' : '⚙️ Фильтр по БЖУ'}
           </button>
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>{filteredSorted.length} рецептов</span>
+            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>{filteredSorted.length} рецептов</span>
             <div
               style={{
                 display: 'flex',
@@ -1429,7 +1429,7 @@ export const RecipesTabModern: React.FC = () => {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: 9,
+                          fontSize: 10,
                           fontWeight: 800,
                           color: uc,
                         }}
@@ -1722,7 +1722,7 @@ export const RecipesTabModern: React.FC = () => {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              fontSize: 9,
+                              fontSize: 10,
                               fontWeight: 800,
                               flexShrink: 0,
                             }}
@@ -1808,7 +1808,7 @@ export const RecipesTabModern: React.FC = () => {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
               Добавить «{planPicker.name.slice(0, 20)}…» в список для плана
             </div>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>Пометка приёма в списке:</div>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>Пометка приёма в списке:</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               {['Завтрак', 'Обед', 'Ужин', 'Перекус'].map((m) => (
                 <button

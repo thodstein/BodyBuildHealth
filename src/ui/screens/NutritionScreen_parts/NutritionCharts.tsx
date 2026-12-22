@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { localIsoDate } from '../../../core/local-date';
-import { findFoodById } from '../../../core/nutrition-database';
+import { type FoodItem } from '../../../core/nutrition-database';
+import { getProfile } from '../../../core/profile-manager';
+import { getUsefulnessCatalogFoods } from '../../../engines/product-usefulness.engine';
 import { computeEwmaWeightTrend, estimateAdaptiveTdee } from './IndividualPlan/planner-adaptive-tdee.engine';
 import { readDiaryV2 } from './diary-storage-v2';
 import { Line } from 'react-chartjs-2';
@@ -119,11 +121,15 @@ export const NutritionCharts: React.FC<{
     try {
       window.addEventListener('he-weight-updated', bump);
       window.addEventListener('he-diary-updated', bump);
+      window.addEventListener('he-water-updated', bump);
+      window.addEventListener('storage', bump);
     } catch {}
     return () => {
       try {
         window.removeEventListener('he-weight-updated', bump);
         window.removeEventListener('he-diary-updated', bump);
+        window.removeEventListener('he-water-updated', bump);
+        window.removeEventListener('storage', bump);
       } catch {}
     };
   }, []);
@@ -260,12 +266,20 @@ export const NutritionCharts: React.FC<{
         .filter((w) => w?.date && Number.isFinite(w.weight) && w.weight > 0)
         .map((w) => ({ date: w.date, weightKg: w.weight }));
       if (intakeDays.length < 4 && weightPts.length < 2) return null;
+      const profSettings: any = getProfile()?.settings;
+      const rawGoal = String(
+        profSettings?.goals?.primaryGoal ??
+          profSettings?.lifestyle?.goal ??
+          profSettings?.training?.primaryGoal ??
+          profSettings?.goal ??
+          'maintenance',
+      );
       return estimateAdaptiveTdee({
         weightLog: weightPts,
         intakeDays,
         expectedTargetKcal: targets?.kcal || 2500,
         formulaPriorTdee: targets?.kcal || 2500,
-        goal: 'maintenance',
+        goal: rawGoal,
         windowDays: Math.min(28, range),
       });
     } catch {
@@ -274,6 +288,14 @@ export const NutritionCharts: React.FC<{
   }, [diaryMap, weightLog, targets?.kcal, range]);
 
   const extrasSummary = useMemo(() => {
+    const catalogById = new Map<string, FoodItem>();
+    const catalogByName = new Map<string, FoodItem>();
+    for (const f of getUsefulnessCatalogFoods()) {
+      if (f.id && !catalogById.has(f.id)) catalogById.set(f.id, f);
+      const n = f.name?.trim().toLowerCase();
+      if (n && !catalogByName.has(n)) catalogByName.set(n, f);
+    }
+
     let fiberSum = 0;
     let naSum = 0;
     let kSum = 0;
@@ -289,19 +311,29 @@ export const NutritionCharts: React.FC<{
         .flat()
         .forEach((m: any) => {
           hasAny = true;
-          const grams = Number(m?.qty) || Number(m?.amount) || 100;
-          const db = m?.foodId || m?.id ? findFoodById(m.foodId || m.id) : undefined;
+          const rawQty = Number(m?.qty) || Number(m?.amount);
+          const grams = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 100;
+          const rawId = m?.foodId || m?.id;
+          const nameLower = typeof m?.name === 'string' ? m.name.trim().toLowerCase() : '';
+          const db =
+            (rawId ? catalogById.get(String(rawId)) : undefined) ||
+            (nameLower ? catalogByName.get(nameLower) : undefined);
           const micros = m?.micros || {};
           const dbMicros = (db?.micros || {}) as Record<string, number>;
-          dayFiber += Number(m?.fiber) || Number(micros.fiber_g) || (db?.fiber ? (db.fiber * grams) / 100 : 0);
-          dayNa +=
-            Number(micros.sodium_mg) ||
-            Number(micros.Na) ||
-            ((Number(dbMicros.Na ?? dbMicros.sodium_mg) || 0) * grams) / 100;
-          dayK +=
-            Number(micros.potassium_mg) ||
-            Number(micros.K) ||
-            ((Number(dbMicros.K ?? dbMicros.potassium_mg) || 0) * grams) / 100;
+          const mFib = Number(micros.fiber_g);
+          const topFib = Number(m?.fiber);
+          dayFiber +=
+            Number.isFinite(mFib) && mFib > 0
+              ? mFib
+              : Number.isFinite(topFib) && topFib > 0
+                ? topFib
+                : db?.fiber
+                  ? (db.fiber * grams) / 100
+                  : 0;
+          const dbNa = Number(dbMicros.Na ?? dbMicros.sodium_mg ?? db?.electrolytes_100g?.sodium_mg) || 0;
+          const dbK = Number(dbMicros.K ?? dbMicros.potassium_mg ?? db?.electrolytes_100g?.potassium_mg) || 0;
+          dayNa += Number(micros.sodium_mg) || Number(micros.Na) || (dbNa * grams) / 100;
+          dayK += Number(micros.potassium_mg) || Number(micros.K) || (dbK * grams) / 100;
         });
       if (hasAny) {
         fiberSum += dayFiber;
@@ -314,9 +346,19 @@ export const NutritionCharts: React.FC<{
     try {
       const dateSet = new Set(realDailyData.map((d: any) => d._dateStr));
       const wRaw = JSON.parse(localStorage.getItem('he_water_log') || '[]');
-      const rows = Array.isArray(wRaw) ? wRaw.filter((r: any) => dateSet.has(r?.date) && Number(r?.amountMl) > 0) : [];
-      if (rows.length > 0) {
-        waterAvgMl = Math.round(rows.reduce((s: number, r: any) => s + Number(r.amountMl), 0) / rows.length);
+      const waterVals: number[] = [];
+      if (Array.isArray(wRaw)) {
+        for (const r of wRaw) {
+          if (dateSet.has(r?.date) && Number(r?.amountMl) > 0) waterVals.push(Number(r.amountMl));
+        }
+      } else if (wRaw && typeof wRaw === 'object') {
+        for (const [dt, val] of Object.entries(wRaw as Record<string, unknown>)) {
+          const ml = Number(val);
+          if (dateSet.has(dt) && Number.isFinite(ml) && ml > 0) waterVals.push(ml);
+        }
+      }
+      if (waterVals.length > 0) {
+        waterAvgMl = Math.round(waterVals.reduce((s, v) => s + v, 0) / waterVals.length);
       }
     } catch {}
     return {
