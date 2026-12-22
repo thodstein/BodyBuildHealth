@@ -227,7 +227,13 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               </button>
             )}
             <button
-              style={{ ...BTN_GHOST, borderColor: 'var(--success, #22c55e)', color: 'var(--success, #22c55e)', fontSize: 11, padding: '4px 10px' }}
+              style={{
+                ...BTN_GHOST,
+                borderColor: 'var(--success, #22c55e)',
+                color: 'var(--success, #22c55e)',
+                fontSize: 11,
+                padding: '4px 10px',
+              }}
               onClick={handleSendToExecution}
               aria-label="Начать тренировку с этим планом"
             >
@@ -1341,7 +1347,12 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                           fontWeight: 700,
                           minWidth: 20,
                           textAlign: 'center',
-                          color: x.rir <= 1 ? 'var(--danger, #ef4444)' : x.rir <= 2 ? 'var(--warning, #f59e0b)' : 'var(--success, #22c55e)',
+                          color:
+                            x.rir <= 1
+                              ? 'var(--danger, #ef4444)'
+                              : x.rir <= 2
+                                ? 'var(--warning, #f59e0b)'
+                                : 'var(--success, #22c55e)',
                         }}
                       >
                         RIR{x.rir.toFixed(0)}
@@ -1506,8 +1517,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   style={{
                     width: '100%',
                     display: 'flex',
+                    flexWrap: 'wrap',
                     justifyContent: 'space-between',
-                    alignItems: 'center',
+                    alignItems: 'flex-start',
                     padding: '14px 16px',
                     background: `linear-gradient(135deg, ${dayColor}18, rgba(255,255,255,0.02))`,
                     gap: 12,
@@ -1525,7 +1537,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                     }
                     aria-expanded={!isDayCollapsed}
                     style={{
-                      flex: 1,
+                      flex: '1 1 220px',
                       minWidth: 0,
                       display: 'flex',
                       alignItems: 'center',
@@ -1557,7 +1569,15 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                         {si + 1}
                       </span>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #fff)', lineHeight: 1.2 }}>
+                        <div
+                          style={{
+                            fontSize: 15,
+                            fontWeight: 800,
+                            color: 'var(--text, #fff)',
+                            lineHeight: 1.2,
+                            overflowWrap: 'break-word',
+                          }}
+                        >
                           День {si + 1} · {sessionTagLabel(s.sessionTag)}
                         </div>
                         <div
@@ -1568,7 +1588,10 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                             marginTop: 2,
                             display: 'flex',
                             gap: 8,
+                            rowGap: 4,
                             flexWrap: 'wrap',
+                            alignItems: 'center',
+                            lineHeight: 1.35,
                           }}
                         >
                           <span
@@ -1579,11 +1602,12 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                               color: dayColor,
                               border: `1px solid ${dayColor}35`,
                               fontWeight: 700,
+                              whiteSpace: 'nowrap',
                             }}
                           >
                             {PHASE_LABELS[currentPhase]}
                           </span>
-                          <span>
+                          <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>
                             {s.character} · {dayExCount} упр · {ruCount(daySets, RU_SETS)} · ⏱ ~{dayMinutes} мин · TUT{' '}
                             {Math.round(dayCost.tutSeconds)}с
                             {maxSessionMinutes > 0 && dayMinutes > maxSessionMinutes
@@ -1626,6 +1650,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                         borderColor: 'rgba(168,85,247,0.4)',
                         color: 'var(--bb-tint-c084fc, #c084fc)',
                         flexShrink: 0,
+                        marginLeft: 'auto',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       ⚡ Уложить в время (суперсеты)
@@ -1745,7 +1771,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                               ? 'accumulation'
                               : currentPhase) as any,
                           );
-                        const roleColor = e.role === 'primary' ? 'var(--accent, #00e68a)' : 'var(--accent-purple, #a855f7)';
+                        const roleColor =
+                          e.role === 'primary' ? 'var(--accent, #00e68a)' : 'var(--accent-purple, #a855f7)';
                         const isCompound = isCompoundEx(e);
                         const _cat = EXERCISE_CATALOG.find((c) => c.name === (e.exerciseName || e.name));
                         const techniqueBase =
@@ -1868,9 +1895,13 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       fontWeight: 700,
                                       padding: '2px 7px',
                                       borderRadius: 5,
-                                      background: (isCompound ? 'var(--accent, #00e68a)' : 'var(--warning, #f59e0b)') + '20',
+                                      background:
+                                        (isCompound ? 'var(--accent, #00e68a)' : 'var(--warning, #f59e0b)') + '20',
                                       color: isCompound ? 'var(--accent, #00e68a)' : 'var(--warning, #f59e0b)',
-                                      border: '0.5px solid ' + (isCompound ? 'var(--accent, #00e68a)' : 'var(--warning, #f59e0b)') + '30',
+                                      border:
+                                        '0.5px solid ' +
+                                        (isCompound ? 'var(--accent, #00e68a)' : 'var(--warning, #f59e0b)') +
+                                        '30',
                                     }}
                                   >
                                     {isCompound ? 'База' : 'Изо'}
@@ -2223,7 +2254,11 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                     gap: 6,
                                   }}
                                 >
-                                  <Chip label="Подходы" value={edit.sets + '×' + edit.reps} color="var(--success, #22c55e)" />
+                                  <Chip
+                                    label="Подходы"
+                                    value={edit.sets + '×' + edit.reps}
+                                    color="var(--success, #22c55e)"
+                                  />
                                   <Chip label="RIR" value={String(e.rir)} color="var(--warning, #f59e0b)" />
                                   <Chip
                                     label="Вес"
@@ -2237,7 +2272,11 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       color="var(--text-soft, #94a3b8)"
                                     />
                                   )}
-                                  <Chip label="Группа" value={muscleLabel(e.muscle)} color="var(--text-soft, #94a3b8)" />
+                                  <Chip
+                                    label="Группа"
+                                    value={muscleLabel(e.muscle)}
+                                    color="var(--text-soft, #94a3b8)"
+                                  />
                                 </div>
 
                                 {/* Разбивка по подходам (включая дроп-цепочки финального сета) */}
@@ -2312,7 +2351,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       lineHeight: 1.45,
                                     }}
                                   >
-                                    <b style={{ color: 'var(--success, #22c55e)' }}>📈 Как прогрессировать:</b> {e.progressionRule}
+                                    <b style={{ color: 'var(--success, #22c55e)' }}>📈 Как прогрессировать:</b>{' '}
+                                    {e.progressionRule}
                                   </div>
                                 )}
 
@@ -2336,7 +2376,13 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                   >
                                     <span>📖 Детали: инструкция · биомеханика · разминка · почему</span>
                                     {e.workSets?.[0]?.tempo && (
-                                      <span style={{ fontSize: 10, color: 'var(--accent-purple, #a855f7)', fontWeight: 700 }}>
+                                      <span
+                                        style={{
+                                          fontSize: 10,
+                                          color: 'var(--accent-purple, #a855f7)',
+                                          fontWeight: 700,
+                                        }}
+                                      >
                                         ⏱ {e.workSets?.[0]?.tempo}
                                       </span>
                                     )}
@@ -2411,7 +2457,13 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                               borderTop: '1px solid var(--border, rgba(255,255,255,0.06))',
                                             }}
                                           >
-                                            <div style={{ fontWeight: 700, color: 'var(--info, #60a5fa)', marginBottom: 3 }}>
+                                            <div
+                                              style={{
+                                                fontWeight: 700,
+                                                color: 'var(--info, #60a5fa)',
+                                                marginBottom: 3,
+                                              }}
+                                            >
                                               🧬 Биомеханика и техника — {prof.pattern}
                                             </div>
                                             {prof.mmc && (
@@ -2470,7 +2522,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             borderTop: '1px solid var(--border, rgba(255,255,255,0.06))',
                                           }}
                                         >
-                                          <div style={{ fontWeight: 700, color: 'var(--info, #60a5fa)', marginBottom: 3 }}>
+                                          <div
+                                            style={{ fontWeight: 700, color: 'var(--info, #60a5fa)', marginBottom: 3 }}
+                                          >
                                             🔥 Разминка ({ruCount(warmups.length, RU_APPROACHES)})
                                           </div>
                                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -2505,7 +2559,13 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                               borderTop: '1px solid var(--border, rgba(255,255,255,0.06))',
                                             }}
                                           >
-                                            <div style={{ fontWeight: 700, color: 'var(--info, #60a5fa)', marginBottom: 2 }}>
+                                            <div
+                                              style={{
+                                                fontWeight: 700,
+                                                color: 'var(--info, #60a5fa)',
+                                                marginBottom: 2,
+                                              }}
+                                            >
                                               🧠 Почему именно это упражнение?
                                             </div>
                                             <div>

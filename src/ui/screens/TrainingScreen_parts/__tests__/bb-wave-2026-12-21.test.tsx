@@ -270,3 +270,16 @@ describe('D-06: экспорт 2.0 (CSV/XLSX-данные)', () => {
     expect(card).toContain('saveBlobApk');
   });
 });
+
+describe('Шаг 4: шапка дня на 390px без вертикального текста (2026-12-22)', () => {
+  it('шапка дня переносит вторичную кнопку на новую строку, бейдж фазы и кнопка не ломаются по буквам', () => {
+    const planStep = read('bb-step-plan.tsx');
+    // Заголовок дня: flex-wrap + левый блок с basis, иначе длинная кнопка «Уложить в время»
+    // сжимает «День N · Верх» и мета-строку в вертикальные столбцы на узком экране.
+    expect(planStep).toMatch(/width: '100%',\s*display: 'flex',\s*flexWrap: 'wrap',/);
+    expect(planStep).toMatch(/flex: '1 1 220px'/);
+    expect(planStep).toMatch(/whiteSpace: 'nowrap'/);
+    expect(planStep).toMatch(/overflowWrap: 'break-word'/);
+    expect(planStep).toContain("marginLeft: 'auto'");
+  });
+});
