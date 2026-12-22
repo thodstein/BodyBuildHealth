@@ -10,7 +10,7 @@ import {
 } from '../../../../data/ru-retail-foods';
 import { RU_CAFE_FOODS } from '../../../../data/ru-cafe-foods';
 import { FIBER_FOODS } from '../../../../data/fiber-foods';
-import { CAT_MAP_EMOJI } from '../../../../core/nutrition-utils';
+import { addToCart, CAT_MAP_EMOJI } from '../../../../core/nutrition-utils';
 import { type FoodItemLike } from '../types';
 import { BarcodeScanner } from '../../../components/BarcodeScanner';
 import {
@@ -634,6 +634,28 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     'all' | 'dairy' | 'protein' | 'grain' | 'supplement' | 'fast_food' | 'veg_fruit' | 'other'
   >('all');
   const [browseHighProtein, setBrowseHighProtein] = useState(false);
+  const [browseBarcodeOnly, setBrowseBarcodeOnly] = useState(false);
+  const [favStores, setFavStores] = useState<RuRetailStoreId[]>(() => {
+    try {
+      const raw = localStorage.getItem('he_fav_rf_stores_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((s) => s in RU_RETAIL_STORES) : [];
+    } catch {
+      return [];
+    }
+  });
+  const toggleFavStore = (sid: RuRetailStoreId) => {
+    setFavStores((prev) => {
+      const next = prev.includes(sid) ? prev.filter((x) => x !== sid) : [sid, ...prev];
+      try {
+        localStorage.setItem('he_fav_rf_stores_v1', JSON.stringify(next));
+      } catch {
+        /* localStorage optional */
+      }
+      return next;
+    });
+  };
+  const [cartNotice, setCartNotice] = useState<string | null>(null);
   const [sharedCatalogResults, setSharedCatalogResults] = useState<any[]>([]);
 
   useEffect(() => {
@@ -932,8 +954,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
 
   const browsedStoreItems = useMemo(() => {
     if (!browseStore) return [];
-    return searchRuRetailFoods('', browseStore, 60, browseCat, browseHighProtein);
-  }, [browseStore, browseCat, browseHighProtein]);
+    return searchRuRetailFoods('', browseStore, 60, browseCat, browseHighProtein, browseBarcodeOnly);
+  }, [browseStore, browseCat, browseHighProtein, browseBarcodeOnly]);
 
   // Дубли между источниками: «Творог 5%» есть и в базе, и в интернете — не
   // показываем одну и ту же позицию дважды (в интернете прячем совпадения по имени).
@@ -3281,9 +3303,13 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 aria-label="Выбор магазина или маркетплейса"
                 style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(66px, 1fr))', gap: 6 }}
               >
-                {(Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[]).map((sid) => {
+                {(() => {
+                  const allIds = Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[];
+                  return [...favStores.filter((id) => allIds.includes(id)), ...allIds.filter((id) => !favStores.includes(id))];
+                })().map((sid) => {
                   const st = RU_RETAIL_STORES[sid];
                   const active = browseStore === sid;
+                  const pinned = favStores.includes(sid);
                   return (
                     <button
                       key={sid}
@@ -3295,12 +3321,17 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         setBrowseStore(active ? null : sid);
                         setBrowseCat('all');
                         setBrowseHighProtein(false);
+                        setBrowseBarcodeOnly(false);
                       }}
                       style={{
                         minHeight: 44,
                         padding: '6px 4px',
                         borderRadius: 10,
-                        border: active ? `1px solid ${st.color}88` : '1px solid rgba(255,255,255,0.07)',
+                        border: active
+                          ? `1px solid ${st.color}88`
+                          : pinned
+                            ? '1px solid rgba(250,204,21,0.45)'
+                            : '1px solid rgba(255,255,255,0.07)',
                         background: active ? `${st.color}1e` : 'rgba(255,255,255,0.03)',
                         color: active ? st.color : 'rgba(255,255,255,0.85)',
                         fontSize: 10,
@@ -3313,16 +3344,45 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         gap: 2,
                       }}
                     >
-                      <span style={{ fontSize: 14 }}>{st.emoji}</span>
+                      <span style={{ fontSize: 14 }}>
+                        {pinned ? '★' : ''}
+                        {st.emoji}
+                      </span>
                       <span>{st.shortLabel}</span>
                     </button>
                   );
                 })}
               </div>
 
+              {cartNotice && (
+                <div style={{ marginTop: 8, fontSize: 11, color: '#00e68a', fontWeight: 700 }}>{cartNotice}</div>
+              )}
+
               {browseStore && (
                 <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      aria-pressed={favStores.includes(browseStore)}
+                      onClick={() => toggleFavStore(browseStore)}
+                      style={{
+                        minHeight: 44,
+                        padding: '6px 10px',
+                        borderRadius: 10,
+                        border: favStores.includes(browseStore)
+                          ? '1px solid rgba(250,204,21,0.6)'
+                          : '1px solid rgba(255,255,255,0.1)',
+                        background: favStores.includes(browseStore)
+                          ? 'rgba(250,204,21,0.16)'
+                          : 'rgba(255,255,255,0.03)',
+                        color: favStores.includes(browseStore) ? '#fde047' : 'rgba(255,255,255,0.82)',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {favStores.includes(browseStore) ? '★ Закреплён' : '☆ Закрепить'}
+                    </button>
                     {(
                       [
                         ['all', 'Все'],
@@ -3377,6 +3437,26 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                     >
                       💪 ВБ (≥15г)
                     </button>
+                    <button
+                      type="button"
+                      aria-pressed={browseBarcodeOnly}
+                      onClick={() => setBrowseBarcodeOnly((v) => !v)}
+                      style={{
+                        minHeight: 44,
+                        padding: '6px 10px',
+                        borderRadius: 10,
+                        border: browseBarcodeOnly
+                          ? '1px solid rgba(168,85,247,0.6)'
+                          : '1px solid rgba(255,255,255,0.08)',
+                        background: browseBarcodeOnly ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.03)',
+                        color: browseBarcodeOnly ? '#d8b4fe' : 'rgba(255,255,255,0.75)',
+                        fontSize: 11,
+                        fontWeight: browseBarcodeOnly ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🔖 Со штрихкодом
+                    </button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
                     {browsedStoreItems.map((item) => {
@@ -3421,6 +3501,32 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                               <span style={{ color: '#fbbf24' }}>Ж {item.fat}</span>
                               <span style={{ color: '#fb923c' }}>У {item.carbs}</span>
                             </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const ok = addToCart({
+                                name: item.name,
+                                kcal: item.kcal,
+                                amount: 100,
+                                category: item.category || 'other',
+                                protein: item.protein,
+                                fat: item.fat,
+                                carbs: item.carbs,
+                              });
+                              setCartNotice(ok ? `🛒 В корзине: ${item.name}` : '⚠ Не удалось добавить в корзину');
+                              window.setTimeout(() => setCartNotice(null), 2200);
+                            }}
+                            aria-label={`В корзину ${item.name}`}
+                            style={{
+                              ...addBtnStyle,
+                              background: 'rgba(251,191,36,0.12)',
+                              border: '1px solid rgba(251,191,36,0.28)',
+                              color: '#fbbf24',
+                              fontSize: 14,
+                            }}
+                          >
+                            🛒
                           </button>
                           <button
                             type="button"

@@ -46,7 +46,10 @@ const SINGLE_OCR_DIGIT: Record<string, number> = {
 
 function numeric(raw: string | undefined): number {
   if (!raw) return 0;
-  const compact = raw.replace(/\s+/g, '');
+  const trimmed = raw.trim();
+  // «< 0,5 г», «менее 0,1 г», «следы» — трактуем честно как 0, не ломая соседние колонки.
+  if (/^(?:<|менее|до|следы|traces?)/i.test(trimmed)) return 0;
+  const compact = trimmed.replace(/\s+/g, '');
   const repaired = repairOcrNumericToken(compact);
   const value = Number.parseFloat(repaired.replace(ZERO_CONFUSION, '0').replace(',', '.'));
   if (Number.isFinite(value)) return value;

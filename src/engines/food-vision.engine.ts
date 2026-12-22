@@ -558,7 +558,8 @@ export async function recognizeFoodPhoto(
       return failure(`Эндпоинт вернул не JSON (HTTP ${response.status})`, [], 'bad_response');
     }
     if (!body.ok) {
-      return failure(body.error || `Ошибка AI-распознавания (${body.code})`, [], body.code);
+      const errBody = body as { error?: string; code?: string };
+      return failure(errBody.error || `Ошибка AI-распознавания (${errBody.code || 'unknown'})`, [], errBody.code);
     }
     const mapped = mapVisionPayload(body.purpose, body.payload);
     const result: FoodVisionClientResult = {

@@ -303,8 +303,14 @@ const CART_RF_PRESETS = [
   'Магнит',
   'Лента',
   'Чижик',
+  'Дикси',
+  "О'КЕЙ",
+  'Глобус',
+  'Spar',
   'Ашан',
   'METRO',
+  'Ермолино',
+  'КуулКлевер',
   'Яндекс Лавка',
   'Самокат',
   'К&Б',
@@ -1562,6 +1568,7 @@ const CatalogTab: React.FC = () => {
   const [catSort, setCatSort] = React.useState<'default' | 'kcal' | 'protein' | 'fiber' | 'quality' | 'gi'>('default');
   const [showExclusive, setShowExclusive] = React.useState(false);
   const [catExpanded, setCatExpanded] = React.useState<string | null>(null);
+  const [compareIds, setCompareIds] = React.useState<string[]>([]);
   const [catNotice, setCatNotice] = React.useState<{ text: string; ok: boolean } | null>(null);
   const [onlineForceSeq, setOnlineForceSeq] = React.useState(0);
   const [favIds, setFavIds] = React.useState<Set<string>>(() => {
@@ -2017,7 +2024,7 @@ const CatalogTab: React.FC = () => {
           </div>
         </div>
         {(catFilter !== 'all' || catStore !== 'all' || catDiet !== 'all') && !showExclusive && (
-          <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <div
               style={{
                 fontSize: 10,
@@ -2032,10 +2039,120 @@ const CatalogTab: React.FC = () => {
               🔍 {catStore !== 'all' ? `${RU_RETAIL_STORES[catStore].label} · ` : ''}{CATEGORY_LABELS[catFilter] || (catFilter === 'all' ? 'Каталог' : catFilter)} — {filtered.length} из{' '}
               {allFoods.length}
             </div>
-            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{showExclusive ? 'Exclusive' : ''}</span>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              {filtered.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const batch = filtered.slice(0, 5);
+                    let added = 0;
+                    for (const item of batch) {
+                      const qty = servingQtyGrams(item) || 100;
+                      const ratio = qty / 100;
+                      if (
+                        addToCart({
+                          name: item.name,
+                          kcal: Math.round((Number(item.kcal) || 0) * ratio),
+                          amount: qty,
+                          category: item.category || 'other',
+                          protein: Math.round((Number(item.protein) || 0) * ratio * 10) / 10,
+                          fat: Math.round((Number(item.fat) || 0) * ratio * 10) / 10,
+                          carbs: Math.round((Number(item.carbs) || 0) * ratio * 10) / 10,
+                        })
+                      ) {
+                        added += 1;
+                      }
+                    }
+                    setCatNotice({
+                      text: added > 0 ? `🛒 Добавлено в корзину (топ-${added}): ${added} шт.` : '⚠ Не удалось добавить',
+                      ok: added > 0,
+                    });
+                  }}
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 12px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(251,191,36,0.35)',
+                    background: 'rgba(251,191,36,0.12)',
+                    color: '#fbbf24',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🛒 В корзину (топ-5)
+                </button>
+              )}
+              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{showExclusive ? 'Exclusive' : ''}</span>
+            </div>
           </div>
         )}
       </div>
+      {compareIds.length > 0 && (() => {
+        const pair = compareIds
+          .map((id) => allFoods.find((x: any) => String(x.id || x.name) === id))
+          .filter(Boolean);
+        if (pair.length === 0) return null;
+        return (
+          <div
+            className="nutrition-cat-compare"
+            style={{
+              ...modernCardBg,
+              padding: 12,
+              border: '1px solid rgba(96,165,250,0.3)',
+              marginBottom: 10,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#93c5fd' }}>
+                ⚖ Сравнение ({pair.length}/2)
+              </span>
+              <button
+                type="button"
+                onClick={() => setCompareIds([])}
+                style={{
+                  minHeight: 44,
+                  padding: '4px 10px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: 'rgba(255,255,255,0.8)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                ✕ Очистить
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: pair.length > 1 ? '1fr 1fr' : '1fr', gap: 8 }}>
+              {pair.map((p: any) => {
+                const pPer100 = p.kcal > 0 ? Math.round(((Number(p.protein) || 0) / p.kcal) * 1000) / 10 : 0;
+                return (
+                  <div
+                    key={String(p.id || p.name)}
+                    style={{
+                      background: '#202023',
+                      borderRadius: 12,
+                      padding: 10,
+                      border: '1px solid rgba(255,255,255,0.06)',
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{p.name}</div>
+                    <div style={{ fontSize: 11, color: '#00e68a', fontWeight: 800 }}>{p.kcal} ккал / 100 г</div>
+                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', marginTop: 3 }}>
+                      Б {p.protein} • Ж {p.fat} • У {p.carbs} • Кл. {p.fiber || 0} г
+                    </div>
+                    <div style={{ fontSize: 10, color: '#93c5fd', marginTop: 2, fontWeight: 700 }}>
+                      Белок / 100 ккал: {pPer100} г
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 8 }}>
         {filtered.map((f) => {
           const isExpanded = catExpanded === f.id;
@@ -2227,6 +2344,38 @@ const CatalogTab: React.FC = () => {
                   }}
                 >
                   ＋ В дневник
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Сравнить ${f.name}`}
+                  aria-pressed={compareIds.includes(String(f.id || f.name))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const key = String(f.id || f.name);
+                    setCompareIds((prev) =>
+                      prev.includes(key) ? prev.filter((id) => id !== key) : [...prev.slice(-1), key],
+                    );
+                  }}
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    padding: '8px',
+                    borderRadius: 12,
+                    border: compareIds.includes(String(f.id || f.name))
+                      ? '1px solid rgba(96,165,250,0.6)'
+                      : '1px solid rgba(255,255,255,0.1)',
+                    background: compareIds.includes(String(f.id || f.name))
+                      ? 'rgba(96,165,250,0.18)'
+                      : 'rgba(255,255,255,0.04)',
+                    color: compareIds.includes(String(f.id || f.name)) ? '#93c5fd' : 'rgba(255,255,255,0.75)',
+                    cursor: 'pointer',
+                    fontSize: 14,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  ⚖
                 </button>
                 <button
                   type="button"
@@ -2936,6 +3085,7 @@ const RestaurantTab: React.FC = () => {
   const [search, setSearch] = React.useState('');
   const [highProteinOnly, setHighProteinOnly] = React.useState(false);
   const [under500Only, setUnder500Only] = React.useState(false);
+  const [cuttingOnly, setCuttingOnly] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<'default' | 'protein' | 'kcal' | 'quality'>('default');
   const [portions, setPortions] = React.useState<Record<string, number>>({});
   const restaurantDishes = useMemo(() => {
@@ -2980,6 +3130,13 @@ const RestaurantTab: React.FC = () => {
     if (under500Only) {
       list = list.filter((f) => f.kcal * (servingG(f) / 100) <= 500);
     }
+    if (cuttingOnly) {
+      list = list.filter((f) => {
+        const portionKcal = f.kcal * (servingG(f) / 100);
+        const pPer100Kcal = f.kcal > 0 ? (f.protein / f.kcal) * 100 : 0;
+        return portionKcal <= 500 && pPer100Kcal >= 7;
+      });
+    }
     if (sortBy === 'protein') {
       list = [...list].sort((a, b) => b.protein * (servingG(b) / 100) - a.protein * (servingG(a) / 100));
     } else if (sortBy === 'kcal') {
@@ -2988,7 +3145,7 @@ const RestaurantTab: React.FC = () => {
       list = [...list].sort((a, b) => (b.bb_quality_score || 0) - (a.bb_quality_score || 0));
     }
     return list;
-  }, [g, cafeChain, search, restaurantDishes, highProteinOnly, under500Only, sortBy]);
+  }, [g, cafeChain, search, restaurantDishes, highProteinOnly, under500Only, cuttingOnly, sortBy]);
   const selectedIds = useMemo(() => Object.keys(portions), [portions]);
   const addRestaurantDishToDiary = (food: any, portion: number | undefined) => {
     try {
@@ -3340,6 +3497,24 @@ const RestaurantTab: React.FC = () => {
             }}
           >
             🔥 ≤500 ккал/порц.
+          </button>
+          <button
+            type="button"
+            aria-pressed={cuttingOnly}
+            onClick={() => setCuttingOnly((v) => !v)}
+            style={{
+              minHeight: 44,
+              padding: '6px 12px',
+              borderRadius: 10,
+              border: cuttingOnly ? '1px solid rgba(96,165,250,0.55)' : '1px solid rgba(255,255,255,0.08)',
+              background: cuttingOnly ? 'rgba(96,165,250,0.16)' : '#202023',
+              color: cuttingOnly ? '#93c5fd' : 'rgba(255,255,255,0.78)',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            💪 На сушку
           </button>
         </div>
         <div role="radiogroup" aria-label="Сортировка блюд" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>

@@ -14,6 +14,7 @@
 import type { FoodItem } from '../core/nutrition-database';
 import { normalizeFoodQuery, searchLocalFoods } from '../engines/food-search.engine';
 import { EXTRA_RU_RETAIL_SEEDS } from './ru-retail-foods-extra';
+import { CHAINS2_RU_RETAIL_SEEDS } from './ru-retail-foods-chains2';
 
 export type RuRetailStoreId =
   | 'vkusvill'
@@ -28,6 +29,12 @@ export type RuRetailStoreId =
   | 'metro'
   | 'kb'
   | 'fixprice'
+  | 'dixy'
+  | 'okey'
+  | 'globus'
+  | 'spar'
+  | 'ermolino'
+  | 'coolclever'
   | 'ozon'
   | 'wb';
 
@@ -53,6 +60,12 @@ export const RU_RETAIL_STORES: Record<RuRetailStoreId, RuRetailStoreMeta> = {
   metro: { id: 'metro', label: 'METRO', shortLabel: 'METRO', emoji: '🔷', color: '#0284c7', kind: 'supermarket' },
   kb: { id: 'kb', label: 'Красное&Белое', shortLabel: 'К&Б', emoji: '🟥', color: '#be123c', kind: 'supermarket' },
   fixprice: { id: 'fixprice', label: 'Fix Price', shortLabel: 'Fix Price', emoji: '💚', color: '#16a34a', kind: 'supermarket' },
+  dixy: { id: 'dixy', label: 'Дикси', shortLabel: 'Дикси', emoji: '🟠', color: '#f97316', kind: 'supermarket' },
+  okey: { id: 'okey', label: "О'КЕЙ", shortLabel: "О'КЕЙ", emoji: '🔵', color: '#0ea5e9', kind: 'supermarket' },
+  globus: { id: 'globus', label: 'Глобус', shortLabel: 'Глобус', emoji: '🌐', color: '#ea580c', kind: 'supermarket' },
+  spar: { id: 'spar', label: 'Spar / Eurospar', shortLabel: 'Spar', emoji: '🌲', color: '#15803d', kind: 'supermarket' },
+  ermolino: { id: 'ermolino', label: 'Ермолино', shortLabel: 'Ермолино', emoji: '🥟', color: '#d97706', kind: 'supermarket' },
+  coolclever: { id: 'coolclever', label: 'КуулКлевер', shortLabel: 'МясновЪ', emoji: '🍀', color: '#10b981', kind: 'supermarket' },
   ozon: { id: 'ozon', label: 'Ozon / Fresh', shortLabel: 'Ozon', emoji: '🟦', color: '#3b82f6', kind: 'marketplace' },
   wb: { id: 'wb', label: 'Wildberries', shortLabel: 'WB', emoji: '🟣', color: '#a855f7', kind: 'marketplace' },
 };
@@ -97,6 +110,12 @@ const STORE_NAMES: Record<RuRetailStoreId, string> = {
   metro: 'метро metro chef aro rioba',
   kb: 'кб красное и белое kb',
   fixprice: 'фикс прайс fix price fixprice',
+  dixy: 'дикси dixy первым делом хуторок',
+  okey: 'окей okey то что надо',
+  globus: 'глобус globus ваш выбор',
+  spar: 'спар eurospar евроспар spar',
+  ermolino: 'ермолино ermolino',
+  coolclever: 'куулклевер мяснов мясновъ отдохни coolclever',
   ozon: 'озон ozon fresh',
   wb: 'вайлдберриз вб wildberries wb',
 };
@@ -168,7 +187,7 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_exponenta_highpro', 'Кисломолочный напиток Exponenta High-Pro', 'Exponenta', 'dairy', 60, 12.0, 0.0, 2.5, 0, '250 г', ['vkusvill', 'perekrestok', 'lenta', 'samokat', 'ozon', 'magnit'], 'liquid', ['экспонента хай про высокобелковый'], '4810168049218'],
   ['ru_activbio_natural', 'Биойогурт АктиБио (Активиа) натуральный без сахара', 'АктиБио', 'dairy', 74, 4.5, 3.5, 6.2, 0, '150 г', MASS_RETAIL, 'as_is', ['активия актибио натуральный'], '4600605032770'],
   ['ru_alexandrov_syrok', 'Сырок творожный А.Ростагрокомплекс (Б.Ю. Александров) 5% в молочном шоколаде', 'Ростагрокомплекс', 'dairy', 330, 8.5, 16.5, 36.8, 0, '50 г', ALL_SUPERMARKETS, 'as_is', ['александров сырок б ю александров']],
-  ['ru_nemoloko_oat_32', 'Напиток овсяный Nemoloko классический 3.2%', 'Nemoloko', 'dairy', 60, 1.0, 3.2, 6.5, 0.5, '1000 мл', ALL_SUPERMARKETS, 'liquid', ['немолоко овсяное молоко']],
+  ['ru_nemoloko_oat_32', 'Напиток овсяный Nemoloko классический 3.2%', 'Nemoloko', 'dairy', 60, 1.0, 3.2, 6.5, 0.5, '1000 мл', ALL_SUPERMARKETS, 'liquid', ['немолоко овсяное молоко'], '0654412526094'],
   ['ru_alpro_almond', 'Напиток миндальный Alpro без сахара', 'Alpro', 'dairy', 13, 0.4, 1.1, 0.0, 0.3, '1000 мл', ['perekrestok', 'lenta', 'samokat', 'ozon', 'wb'], 'liquid', ['альпро миндальное молоко'], '5411188139904'],
 
   // ── 2. СЫРЫ И МАСЛО РФ (18 SKU) ───────────────────────────────────────────
@@ -345,7 +364,7 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_dobry_cola_zero', 'Добрый Кола Без Сахара', 'Добрый', 'other', 0, 0, 0, 0, 0, '330 мл', MASS_RETAIL, 'liquid', ['кола зеро без сахара добрый'], '4610011501777'],
   ['ru_chernogolovka_zero', 'Кола Черноголовка Без Сахара Zero', 'Черноголовка', 'other', 1, 0, 0, 0.1, 0, '330 мл', MASS_RETAIL, 'liquid', ['черноголовка кола zero']],
   ['ru_adrenaline_zero', 'Энергетик Adrenaline Rush Zero Sugar', 'Adrenaline Rush', 'other', 2, 0, 0, 0.3, 0, '449 мл', ALL_SUPERMARKETS, 'liquid', ['адреналин зеро без сахара']],
-  ['ru_monster_ultra', 'Энергетик Monster Energy Ultra (белый, без сахара)', 'Monster', 'other', 3, 0, 0, 0.7, 0, '449 мл', ['pyaterochka', 'magnit', 'perekrestok', 'lenta', 'ozon', 'wb'], 'liquid', ['монстер ультра без сахара']],
+  ['ru_monster_ultra', 'Энергетик Monster Energy Ultra (белый, без сахара)', 'Monster', 'other', 3, 0, 0, 0.7, 0, '449 мл', ['pyaterochka', 'magnit', 'perekrestok', 'lenta', 'ozon', 'wb'], 'liquid', ['монстер ультра без сахара'], '0070846198308'],
   ['ru_frutonyanya_puree', 'Пюре фруктовое ФрутоНяня яблоко-груша (пауч)', 'ФрутоНяня', 'veg_fruit', 48, 0.4, 0.1, 11.4, 1.2, '90 г', ALL_SUPERMARKETS, 'as_is', ['фрутоняня пауч пюре']],
   ['ru_agusha_tvorozhok', 'Творожок Агуша классический 4.5%', 'Агуша', 'dairy', 93, 7.6, 4.5, 5.5, 0, '100 г', MASS_RETAIL, 'as_is', ['агуша классический творожок']],
   ['ru_corny_big', 'Батончик мюсли Corny Big шоколад-банан', 'Corny', 'fast_food', 418, 5.8, 12.6, 67.5, 4.2, '1 шт (50 г)', ALL_SUPERMARKETS.concat(['wb']), 'as_is', ['корни мюсли батончик'], '4011800565510'],
@@ -428,7 +447,11 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_matcha_powder', 'Чай Матча зелёная порошок (Ozon / WB)', 'Ozon / WB', 'other', 280, 25.0, 3.0, 38.0, 30.0, '2 г', MP_BOTH.concat(['lavka']), 'powder', ['матча зеленый чай']],
 ];
 
-export const RU_RETAIL_FOODS: RuRetailFoodItem[] = [...RAW_SEEDS, ...EXTRA_RU_RETAIL_SEEDS].map(makeSku);
+export const RU_RETAIL_FOODS: RuRetailFoodItem[] = [
+  ...RAW_SEEDS,
+  ...EXTRA_RU_RETAIL_SEEDS,
+  ...CHAINS2_RU_RETAIL_SEEDS,
+].map(makeSku);
 
 export function findRuRetailByBarcode(barcode: string): RuRetailFoodItem | null {
   const clean = (barcode || '').replace(/\D/g, '').trim();
@@ -467,6 +490,7 @@ export function searchRuRetailFoods(
   limit = 24,
   categoryFilter: FoodItem['category'] | 'all' = 'all',
   highProteinOnly = false,
+  barcodeOnly = false,
 ): RuRetailFoodItem[] {
   const pool =
     storeFilter === 'all'
@@ -474,7 +498,8 @@ export function searchRuRetailFoods(
       : RU_RETAIL_FOODS.filter((it) => it.stores.includes(storeFilter));
   const byCategory =
     categoryFilter === 'all' ? pool : pool.filter((it) => it.category === categoryFilter);
-  const filtered = highProteinOnly ? byCategory.filter((it) => it.protein >= 15) : byCategory;
+  const byProtein = highProteinOnly ? byCategory.filter((it) => it.protein >= 15) : byCategory;
+  const filtered = barcodeOnly ? byProtein.filter((it) => Boolean(it.barcode)) : byProtein;
 
   const qNorm = normalizeFoodQuery(query);
   if (qNorm.length < 2) {

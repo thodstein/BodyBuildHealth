@@ -84,6 +84,12 @@ const RETAIL_SOURCE_LABELS: Record<string, string> = {
   metro: 'METRO',
   kb: 'Красное&Белое',
   fixprice: 'Fix Price',
+  dixy: 'Дикси',
+  okey: "О'КЕЙ",
+  globus: 'Глобус',
+  spar: 'Spar / Eurospar',
+  ermolino: 'Ермолино',
+  coolclever: 'КуулКлевер',
   ozon: 'Ozon / Fresh',
   wb: 'Wildberries',
 };
@@ -143,33 +149,8 @@ export async function lookupBarcode(
     return { barcode, hit: { product, source: 'custom', incomplete: !isNutritionComplete(product) }, steps };
   }
 
-  // 2. Open Food Facts (кэш → сеть). Движок сам кладёт найденное в кэш —
-  //    повторное сохранение здесь дало бы лишнюю запись в IndexedDB.
-  step('Проверяем кэш и Open Food Facts…');
-  const off = await searchByBarcode(barcode);
-  if (off) {
-    return { barcode, hit: { product: off, source: 'off', incomplete: !isNutritionComplete(off) }, steps };
-  }
-
-  // 3. Общая база сканирований.
-  step('Ищем в общей базе сканирований…');
-  const shared = await searchSharedBarcode(barcode);
-  if (shared) {
-    try {
-      await saveToCache(shared);
-    } catch {
-      /* кэш не обязателен */
-    }
-    return { barcode, hit: { product: shared, source: 'shared', incomplete: !isNutritionComplete(shared) }, steps };
-  }
-
-  // 4. Каталоги сетей (живой поиск + встроенный офлайн-каталог РФ).
-  step('Проверяем каталоги магазинов…');
-  const retail = await searchRetailProductByBarcode(barcode);
-  if (retail) {
-    const product = retailToOFFProduct(retail, barcode);
-    return { barcode, hit: { product, source: 'retail', incomplete: !isNutritionComplete(product) }, steps };
-  }
+  // 2. Встроенный офлайн-каталог сетей РФ (0 мс, работает без интернета в магазине).
+  step('Проверяем офлайн-базу магазинов РФ…');
   const localRetail = findRuRetailByBarcode(barcode);
   if (localRetail) {
     const product = retailToOFFProduct(
@@ -186,6 +167,34 @@ export async function lookupBarcode(
       },
       barcode,
     );
+    return { barcode, hit: { product, source: 'retail', incomplete: !isNutritionComplete(product) }, steps };
+  }
+
+  // 3. Open Food Facts (кэш → сеть). Движок сам кладёт найденное в кэш —
+  //    повторное сохранение здесь дало бы лишнюю запись в IndexedDB.
+  step('Проверяем кэш и Open Food Facts…');
+  const off = await searchByBarcode(barcode);
+  if (off) {
+    return { barcode, hit: { product: off, source: 'off', incomplete: !isNutritionComplete(off) }, steps };
+  }
+
+  // 4. Общая база сканирований.
+  step('Ищем в общей базе сканирований…');
+  const shared = await searchSharedBarcode(barcode);
+  if (shared) {
+    try {
+      await saveToCache(shared);
+    } catch {
+      /* кэш не обязателен */
+    }
+    return { barcode, hit: { product: shared, source: 'shared', incomplete: !isNutritionComplete(shared) }, steps };
+  }
+
+  // 5. Живой поиск по каталогам сетей (если нет локально и нет в OFF/общей базе).
+  step('Проверяем каталоги магазинов…');
+  const retail = await searchRetailProductByBarcode(barcode);
+  if (retail) {
+    const product = retailToOFFProduct(retail, barcode);
     return { barcode, hit: { product, source: 'retail', incomplete: !isNutritionComplete(product) }, steps };
   }
 
