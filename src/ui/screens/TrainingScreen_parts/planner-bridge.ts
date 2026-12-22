@@ -153,7 +153,7 @@ export interface PriPayload {
   volumeSets?: number;
 }
 export type TempoApplyMode = 'all' | 'compound' | 'isolation' | 'skip_deload';
-export interface TempoPayload { eccentric: number; bottomPause?: number; concentric: number; topPause?: number; label?: string; mode?: TempoApplyMode }
+export interface TempoPayload { eccentric: number; bottomPause?: number; concentric: number; topPause?: number; label?: string; mode?: TempoApplyMode; explosive?: boolean }
 /** Откат последнего применения темпа (данные не нужны — читается снимок he_tempo_prev_v1). */
 export interface TempoRollbackPayload { [key: string]: unknown }
 export interface RirPayload { rirShift: number; label?: string }
