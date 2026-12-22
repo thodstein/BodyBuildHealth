@@ -11,6 +11,7 @@
  */
 import { localIsoDate } from '../../../core/local-date';
 import { ruCount, RU_CORRECTIONS } from '../../../engines/ru-plural';
+import { getProfile } from '../../../core/profile-manager';
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   diagnoseArmWeakDetailed,
@@ -464,8 +465,9 @@ function loadDiagnosticsState(): ArmDiagState {
   }
   if (hasStored) return base;
   const seeded = seedArmFieldsFromMeasurements(armDiagMeasurementsView(base));
-  const axle = base.axleImpl !== 'apollon' ? seeded.saxonKg || base.axleKg : seeded.axleKg || base.axleKg;
-  return { ...base, axleKg: axle };
+  const { saxonKg, axleKg: seededAxle, ...restSeeded } = seeded;
+  const axle = base.axleImpl !== 'apollon' ? saxonKg || base.axleKg : seededAxle || base.axleKg;
+  return { ...base, ...restSeeded, axleKg: axle };
 }
 
 /** Русские подписи вердикта болевого монитора (data-verdict остаётся машинным). */
@@ -489,6 +491,31 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [tab, setTab] = useState<HubTab>('grip');
   const [toast, setToast] = useState<string>('');
   const [forceHistoryTick, setForceHistoryTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setForceHistoryTick((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'he_profile_v2' || e.key === 'he_workout_log_v2') bump();
+    };
+    window.addEventListener('profile-updated', bump);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('profile-updated', bump);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+  useEffect(() => {
+    try {
+      const p = getProfile() as any;
+      const bw = Number(p?.bodyweight ?? p?.weightKg ?? p?.settings?.bodyweight);
+      const sx = p?.sex ?? p?.settings?.sex;
+      setState((prev) => {
+        const nextBw = !prev.bwKg && Number.isFinite(bw) && bw > 0 ? String(bw) : prev.bwKg;
+        const nextSex = (!prev.sex && (sx === 'male' || sx === 'female') ? sx : prev.sex);
+        if (nextBw === prev.bwKg && nextSex === prev.sex) return prev;
+        return { ...prev, bwKg: nextBw, sex: nextSex };
+      });
+    } catch { /* ignore */ }
+  }, []);
   const [humerusTick, setHumerusTick] = useState(0);
   const [humerusAxisOkState, setHumerusAxisOkState] = useState<boolean | null>(null);
   const [healthEpoch, setHealthEpoch] = useState(0);
@@ -1193,13 +1220,17 @@ export const ArmDiagnosticsHub: React.FC = () => {
   );
 
   const angles = useMemo(
-    () =>
-      estimateArmAngles({
-        elbowDeg: parseFloat(state.elbowDeg) || 110,
-        forearmDeg: parseFloat(state.forearmDeg) || 90,
-        wristDeg: parseFloat(state.wristDeg) || 10,
+    () => {
+      const e = parseFloat(state.elbowDeg);
+      const fr = parseFloat(state.forearmDeg);
+      const wr = parseFloat(state.wristDeg);
+      return estimateArmAngles({
+        elbowDeg: Number.isFinite(e) ? e : 110,
+        forearmDeg: Number.isFinite(fr) ? fr : 90,
+        wristDeg: Number.isFinite(wr) ? wr : 10,
         direction: state.direction,
-      }),
+      });
+    },
     [state.elbowDeg, state.forearmDeg, state.wristDeg, state.direction],
   );
 
@@ -1353,10 +1384,12 @@ export const ArmDiagnosticsHub: React.FC = () => {
   }, [forceHistoryTick, consent]);
 
   // Tendon sets + table ratio now from derived estimates (not hardcoded 2/4)
-  // tendon/table из реального builtPlan (he_arm_last_plan) — факт, иначе честный null
+  // tendon/table из реального builtPlan (he_arm_plan_saved || he_arm_last_plan) — факт, иначе честный null
   const derivedTendon = useMemo(() => {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_arm_last_plan') : null;
+      const raw = typeof localStorage !== 'undefined'
+        ? localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan')
+        : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         const weeks: any[] = parsed?.plan?.weeks || parsed?.weeks || [];
@@ -1383,7 +1416,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
 
   const derivedTable = useMemo(() => {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_arm_last_plan') : null;
+      const raw = typeof localStorage !== 'undefined'
+        ? localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan')
+        : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         const weeks: any[] = parsed?.plan?.weeks || parsed?.weeks || [];
@@ -1446,9 +1481,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
         // подключён» — humerus/balance-предупреждения были пустыми.
         actualPlan: armPlan,
         angles: {
-          elbowDeg: parseFloat(state.elbowDeg) || 110,
-          wristDeg: parseFloat(state.wristDeg) || 10,
-          forearmDeg: parseFloat(state.forearmDeg) || 90,
+          elbowDeg: Number.isFinite(parseFloat(state.elbowDeg)) ? parseFloat(state.elbowDeg) : 110,
+          wristDeg: Number.isFinite(parseFloat(state.wristDeg)) ? parseFloat(state.wristDeg) : 10,
+          forearmDeg: Number.isFinite(parseFloat(state.forearmDeg)) ? parseFloat(state.forearmDeg) : 90,
         },
         hasVideo: hasArmPoseSummaryCore(poseSummary),
         hasVbt: !!(state.vbtWeight && state.vbtVel),
@@ -2561,7 +2596,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       points: state.weakPoints.map((wp) => {
         const card = ((diag as any).biomechCards || []).find((c: any) => c.weakPoint === wp);
         const cause = (armCausesP0 as any)[wp];
-        const top = ((armTop3P0 as any)[wp] || []).map((t: any) => ({ id: t.id, score: t.score }));
+        const top = (orderedTopFor(wp) || []).map((t: any) => ({ id: t.id, score: t.score }));
         const topId = top.length ? String(top[0].id) : null;
         // E1: доза v2 теми же флагами, что инъекция (tendon авто + волна из corrWave)
         const tendonOv = (() => {
@@ -3205,7 +3240,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       });
     }
     setForceHistoryTick((x) => x + 1);
-    setToast(`✓ Сохранено ${dynamicTrials.filter((t: any) => !t.hand).length} проб в историю (avg/max/min график)`);
+    setToast(`✓ Сохранено ${ruCount(dynamicTrials.filter((t: any) => !t.hand).length, ['проба', 'пробы', 'проб'])} в историю (avg/max/min график)`);
     setTimeout(() => setToast(''), 2500);
   };
 
@@ -3393,7 +3428,12 @@ export const ArmDiagnosticsHub: React.FC = () => {
   };
 
   const onResetDynamic = () => {
-    const s = { fingerKg: '', fingerMs: '', hammerKg: '', hammerMs: '', hookKg: '', hookMs: '', cupKg: '', cupMs: '' };
+    const s = {
+      fingerKg: '', fingerMs: '', fingerT05Ms: '',
+      hammerKg: '', hammerMs: '', hammerT05Ms: '',
+      hookKg: '', hookMs: '', hookT05Ms: '',
+      cupKg: '', cupMs: '', cupT05Ms: '',
+    };
     setState((prev) => ({ ...prev, ...s }));
   };
   const onMobToProfile = () => {
@@ -3724,7 +3764,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
           defaultOpen={false}
           summary={
             recommendations.items.length > 0
-              ? `${recommendations.items.length} пунктов${
+              ? `${ruCount(recommendations.items.length, ['пункт', 'пункта', 'пунктов'])}${
                   recommendations.items[0]?.severity === 'stop'
                     ? ' · есть стоп'
                     : recommendations.items[0]?.severity === 'warn'

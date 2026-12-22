@@ -355,7 +355,7 @@ const HubPopupSelect: React.FC<{ label: string; value: string; options: Array<{ 
               {options.map(o => {
                 const active = o.id === value;
                 return (
-                  <button key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 16px', minHeight: 60, borderRadius: 14, cursor: 'pointer', textAlign: 'left', background: active ? 'rgba(59,130,246,0.16)' : '#0a1629', border: active ? '1px solid #3b82f6' : '1px solid transparent', color: '#fff', fontSize: 16, fontWeight: active ? 700 : 500 }}>
+                  <button type="button" key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 16px', minHeight: 60, borderRadius: 14, cursor: 'pointer', textAlign: 'left', background: active ? 'rgba(59,130,246,0.16)' : '#0a1629', border: active ? '1px solid #3b82f6' : '1px solid transparent', color: '#fff', fontSize: 16, fontWeight: active ? 700 : 500 }}>
                     <span style={{ width: 22, height: 22, borderRadius: 11, border: '2px solid', borderColor: active ? '#3b82f6' : 'rgba(255,255,255,0.30)', background: active ? '#3b82f6' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{active ? '✓' : ''}</span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.label}</span>
@@ -366,7 +366,7 @@ const HubPopupSelect: React.FC<{ label: string; value: string; options: Array<{ 
               })}
             </div>
             <div style={{ padding: '12px 16px' }}>
-              <button onClick={() => setOpen(false)} style={{ width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', fontSize: 17, fontWeight: 800, cursor: 'pointer', fontFamily: HUB_SF, boxShadow: '0 6px 20px rgba(245,158,11,0.30)' }}>Готово</button>
+              <button type="button" onClick={() => setOpen(false)} style={{ width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', fontSize: 17, fontWeight: 800, cursor: 'pointer', fontFamily: HUB_SF, boxShadow: '0 6px 20px rgba(245,158,11,0.30)' }}>Готово</button>
             </div>
           </div>
         </div>
@@ -567,13 +567,16 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
   const swayDiag = useMemo(() => swayCm != null ? diagnoseCarrySway(swayCm) : null, [swayCm]);
 
   const vbtLoss = useMemo(() => {
-    // пробуем yoke, затем stone, затем log — первый валидный
-    const pairs: Array<[string, string]> = [[state.vbtYokeBest, state.vbtYokeLast], [state.vbtStoneBest, state.vbtStoneLast], [state.vbtLogBest, state.vbtLogLast]];
-    for (const [b, l] of pairs) {
+    // пробуем yoke (15%), затем stone (15%), затем log (10%) — первый валидный
+    const pairs: Array<[string, string, number, 'yoke_walk' | 'atlas_stone' | 'log_press']> = [
+      [state.vbtYokeBest, state.vbtYokeLast, 15, 'yoke_walk'],
+      [state.vbtStoneBest, state.vbtStoneLast, 15, 'atlas_stone'],
+      [state.vbtLogBest, state.vbtLogLast, 10, 'log_press'],
+    ];
+    for (const [b, l, threshold, lift] of pairs) {
       const best = parseFloat(b), last = parseFloat(l);
-      if (Number.isFinite(best) && Number.isFinite(last) && best) {
-        // для стронга порог 15% (carry/stone), 10% для log — берём 15 как базовый для SM
-        const r = diagnoseVelocityLossSS(best, last, 15 as any, undefined, 'yoke_walk');
+      if (Number.isFinite(best) && Number.isFinite(last) && best > 0) {
+        const r = diagnoseVelocityLossSS(best, last, threshold as any, undefined, lift);
         if (r) return r;
       }
     }
@@ -679,8 +682,15 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     if (!Number.isFinite(sW) || !sW) return null;
     const diam = parseFloat(state.diameterCm);
     const h = parseFloat(state.platformHeightCm);
-    return stoneMoment({ loadKg: sW, diameterCm: Number.isFinite(diam) ? diam : 40, torsoAngleDeg: 45, heightCm: Number.isFinite(h) ? h : 140, athleteHeightCm: bwKg != null && state.anthroHeight ? parseFloat(state.anthroHeight) : 178 });
-  }, [state.stoneKg, state.diameterCm, state.platformHeightCm, state.anthroHeight, bwKg]);
+    const athleteH = state.anthroHeight ? parseFloat(state.anthroHeight) : NaN;
+    return stoneMoment({
+      loadKg: sW,
+      diameterCm: Number.isFinite(diam) ? diam : 40,
+      torsoAngleDeg: 45,
+      heightCm: Number.isFinite(h) ? h : 140,
+      athleteHeightCm: Number.isFinite(athleteH) && athleteH > 0 ? athleteH : 178,
+    });
+  }, [state.stoneKg, state.diameterCm, state.platformHeightCm, state.anthroHeight]);
   const workMaxForSim = useMemo(() => ({
     yokeWalk: parseFloat(state.yokeKg) || 0,
     farmersWalk: parseFloat(state.farmersKg) || 0,
@@ -751,7 +761,13 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     try {
       const raw = localStorage.getItem('he_profile_v2');
       const p = raw ? JSON.parse(raw) : null;
-      return (p?.training?.mobilityRestrictions || p?.health?.mobilityRestrictions || []) as string[];
+      return (
+        p?.settings?.training?.mobilityRestrictions ||
+        p?.settings?.health?.mobilityRestrictions ||
+        p?.training?.mobilityRestrictions ||
+        p?.health?.mobilityRestrictions ||
+        []
+      ) as string[];
     } catch { return [] as string[]; }
   }, [profileTick]);
   // D2: фильтры подбора коррекции (уровень/зал/усталость + mobility профиля) — пусто = без фильтров
@@ -808,15 +824,18 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planNonce]);
   const smAudit = useMemo(() => { try { return auditSMPlan(smPlan); } catch { return null; } }, [smPlan]);
-  // доза карточек (top-1 каждой фазы) → протоколы инъекции
+  // доза карточек (⭐ выбранное упражнение или top-1 каждой фазы) → протоколы инъекции
   const smCorrProtocols = useMemo(() => {
     const out: Record<string, { sets: number; reps: number; pct: number }> = {};
     for (const wp of smWeakPoints as string[]) {
-      const p = ((smCorrTops as any)[wp] || [])[0]?.protocolAdj;
+      const list = ((smCorrTops as any)[wp] || []) as any[];
+      const prefId = smPrefCorr[wp];
+      const pick = (prefId && list.find((c) => c.id === prefId)) || list[0];
+      const p = pick?.protocolAdj;
       if (p) out[wp] = { sets: p.sets, reps: p.reps, pct: p.pct };
     }
     return out;
-  }, [smWeakPoints, smCorrTops]);
+  }, [smWeakPoints, smCorrTops, smPrefCorr]);
   // Фаза → чип-пара (группа/opt id) для «разобрать» из аудита
   const smOptByPhase = useMemo(() => {
     const m: Record<string, { group: 'pressWeak' | 'carryWeak' | 'loadWeak' | 'gripWeak'; id: string }> = {};
@@ -1111,11 +1130,14 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
           { id: 'farmers_walk_heavy', format: 'medley_distance', weight: parseFloat(state.farmersKg) || 120, distanceM: 40, timeCapS: 75, turn: !!state.turnNeeded },
         ],
       };
-    } else if (effectiveContest && state.turnNeeded) {
-      effectiveContest = { ...effectiveContest, events: effectiveContest.events.map((e: any) => ['yoke_walk','farmers_walk_heavy','frame_carry'].includes(e.id) ? { ...e, turn: true } : e) };
-    } else if (effectiveContest && state.platformHeightCm) {
-      const h = parseFloat(state.platformHeightCm);
-      if (Number.isFinite(h)) effectiveContest = { ...effectiveContest, events: effectiveContest.events.map((e: any) => ['atlas_stone_load','atlas_stone_over_bar','sandbag_over_bar'].includes(e.id) ? { ...e, heightCm: h } : e) };
+    } else if (effectiveContest) {
+      if (state.turnNeeded) {
+        effectiveContest = { ...effectiveContest, events: effectiveContest.events.map((e: any) => ['yoke_walk','farmers_walk_heavy','frame_carry'].includes(e.id) ? { ...e, turn: true } : e) };
+      }
+      if (state.platformHeightCm) {
+        const h = parseFloat(state.platformHeightCm);
+        if (Number.isFinite(h)) effectiveContest = { ...effectiveContest, events: effectiveContest.events.map((e: any) => ['atlas_stone_load','atlas_stone_over_bar','sandbag_over_bar'].includes(e.id) ? { ...e, heightCm: h } : e) };
+      }
     }
     // VBT history for builder (per-lift)
     const velocityHistory: Record<string, number[]> = {};
@@ -1253,6 +1275,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
       // saveSMProgress возвращает false при переполнении хранилища — прежний
       // `catch` был недостижим (функция не бросала) и «✓ сохранено» врало.
       const ok = saveSMProgress(appendSMProgress(hist, entry as never));
+      if (ok) setSmDataNonce((n) => n + 1);
       setToast(ok ? '✓ Прогресс сохранён (лимит 60)' : '⚠ Прогресс НЕ сохранён — хранилище переполнено');
       setTimeout(() => setToast(''), ok ? 2000 : 3000);
     } catch {
@@ -1269,6 +1292,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
         fatGripMm: parseInt(state.fatGripMm) || 50,
       });
       saveSMGripProfile(p);
+      setSmDataNonce((n) => n + 1);
       setToast(`✓ Профиль хвата: щипок ${p.pinchSec} сек / сдавливание ${p.crushSec} сек / опора ${p.supportSec} сек`);
       setTimeout(() => setToast(''), 2500);
     } catch { /* noop */ }
@@ -1281,6 +1305,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
       const hist = raw ? JSON.parse(raw) : [];
       const next = appendOHSSnapshot(hist, { date: today, score: ohs.totalScore, failed: ohs.failed, level: ohs.level });
       localStorage.setItem(SM_OHS_HIST_KEY, JSON.stringify(next));
+      setSmDataNonce((n) => n + 1);
       const tr = ohsScoreTrend(next);
       setToast(`✓ Снапшот приседа (OHS) ${ohs.totalScore}/6${tr && tr.n >= 2 ? ` · тренд ${tr.delta >= 0 ? '+' : ''}${tr.delta}` : ''}`);
       setTimeout(() => setToast(''), 2500);
@@ -1349,6 +1374,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
       const today = localIsoDate();
       const next = appendSMGripSnapshot(hist, { date: today, left: l, right: r, diffPct: d.diffPct, metric: 'kg' });
       localStorage.setItem(key, JSON.stringify(next));
+      setSmDataNonce((n) => n + 1);
       const tr = smGripTrend(next);
       setToast(`✓ Снапшот хвата ${d.diffPct}%${tr && tr.n >= 2 ? ` · тренд ${tr.deltaPp} п.п.` : ''}`);
       setTimeout(() => setToast(''), 2500);
@@ -1367,9 +1393,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
 
   const handleSaveAnnual = () => {
     if (!smSpec) { setToast('Нет спец-блока'); setTimeout(() => setToast(''), 2000); return; }
-    const weeks = buildSMAnnualOverlay(smSpec, { startWeek: parseInt(state.annualStartWeek) || 1 });
+    const rawStart = parseInt(state.annualStartWeek, 10);
+    const startWeek = Number.isFinite(rawStart) ? Math.max(1, Math.min(52, rawStart)) : 1;
+    const weeks = buildSMAnnualOverlay(smSpec, { startWeek });
     if (!weeks) return;
-    const ok = saveSMAnnualOverlay(weeks, parseInt(state.annualStartWeek) || 1);
+    const ok = saveSMAnnualOverlay(weeks, startWeek);
     // Wave-0 Э0.4 (честность): loadSMAnnualOverlay() читает годовой сборщик
     // (buildAnnualFromSSCycles, mode strongman/hybrid) — фокус-недели применяются, если попадают
     // в собранный год. Отдельно отличаем неудачную запись от успешной.
@@ -1392,7 +1420,6 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     try { parsed = JSON.parse(raw); } catch { setSmInjectMsg('План в хранилище битый — пересобери'); setTimeout(() => setSmInjectMsg(''), 2500); return; }
     const plan = parsed?.weeksData ? parsed : parsed?.plan?.weeksData ? parsed.plan : null;
     if (!plan) { setSmInjectMsg('План не распознан — пересобери'); setTimeout(() => setSmInjectMsg(''), 2500); return; }
-    try { sessionStorage.setItem(SM_INJECT_PREV_KEY, JSON.stringify(snapshotSMPlanForInject(plan))); } catch { /* noop */ }
     const weekIdxs = (plan.weeksData || []).map((_: any, i: number) => i).filter((i: number) => !(plan.weeksData[i] as any)?.deload);
     const unilateralBoost: Record<string, string> = {};
     try {
@@ -1405,6 +1432,12 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     try {
       res = injectSMWeakPoints(plan, smWeakPoints as any, { weekIdxs, preferredCorr: smPrefCorr, protocols: smCorrProtocols, ...(Object.keys(unilateralBoost).length ? { unilateralBoost } : {}) });
     } catch { setSmInjectMsg('Инъекция упала — проверь план'); setTimeout(() => setSmInjectMsg(''), 2500); return; }
+    if (!res.injected) {
+      setSmInjectMsg(`⊘ Не вставлено${res.skippedBudget ? ` · бюджет ${res.skippedBudget}` : ''}${res.skippedDup ? ` · дубли ${res.skippedDup}` : ''}`);
+      setTimeout(() => setSmInjectMsg(''), 3500);
+      return;
+    }
+    try { sessionStorage.setItem(SM_INJECT_PREV_KEY, JSON.stringify(snapshotSMPlanForInject(plan))); } catch { /* noop */ }
     try {
       const out = parsed?.plan?.weeksData ? { ...parsed, plan: res.plan } : res.plan;
       localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(out));
@@ -1633,12 +1666,12 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
           </div>
           <div style={{ textAlign: 'center' }}>
             <div style={{ width: 52, height: 52, borderRadius: 26, background: `conic-gradient(${sColor} ${score}%, rgba(255,255,255,0.06) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${sColor}`, fontWeight: 900, color: '#fff', fontSize: 14 }}>{score}</div>
-            <div style={{ fontSize: 9, color: sColor, fontWeight: 700, marginTop: 2 }}>{level==='ok'?'ОК':level==='warn'?'WARN':'CRITICAL'} · v{scoring.verification}</div>
+            <div style={{ fontSize: 10, color: sColor, fontWeight: 700, marginTop: 2 }}>{level==='ok'?'ОК':level==='warn'?'WARN':'CRITICAL'} · v{scoring.verification}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, marginBottom: 8 }}>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: '#0a1629', border: '1px solid #1f3a5f', color: '#fff' }}>ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? (acwr.zone === 'dangerous' ? '🔴' : acwr.zone === 'caution' ? '🟠' : '🟢') : ''}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: '#0a1629', border: '1px solid #1f3a5f', color: '#fff' }}>{weakPoints.length ? `${weakPoints.length} слабые` : 'баланс'}</span>
+          <span style={{ padding: '2px 8px', borderRadius: 20, background: '#0a1629', border: '1px solid #1f3a5f', color: '#fff' }}>{weakPoints.length ? ruCount(weakPoints.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: ohs.level === 'ok' ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)', border: '1px solid #1f3a5f', color: ohs.level === 'ok' ? '#22c55e' : '#ef4444' }}>OHS {ohs.totalScore}/6</span>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: gripFails > 0 ? 'rgba(245,158,11,0.12)' : 'rgba(34,197,94,0.12)', border: '1px solid #1f3a5f', color: gripFails > 0 ? '#f59e0b' : '#22c55e' }}>{gripFails > 0 ? `grip ${gripFails}/3` : 'grip OK'}</span>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: '#0a1629', border: '1px solid #1f3a5f', color: swayDiag ? (swayDiag.severity === 'ok' ? '#22c55e' : '#ef4444') : '#fff' }}>{swayDiag ? `sway ${swayDiag.swayCm} см` : 'sway —'}</span>
@@ -1677,7 +1710,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
         </details>
         {toast && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e', fontSize: 13 }}>{toast}</div>}
         <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-          <button onClick={applyMobilityToProfile} style={{ padding: '12px 16px', minHeight:48, borderRadius: 14, background: 'rgba(34,197,94,0.14)', border: '1px solid rgba(34,197,94,0.22)', color: '#22c55e', fontSize: 13, fontWeight:700, cursor: 'pointer' }}>→ Мобильность в профиль</button>
+          <button type="button" onClick={applyMobilityToProfile} style={{ padding: '12px 16px', minHeight:48, borderRadius: 14, background: 'rgba(34,197,94,0.14)', border: '1px solid rgba(34,197,94,0.22)', color: '#22c55e', fontSize: 13, fontWeight:700, cursor: 'pointer' }}>→ Мобильность в профиль</button>
         </div>
       </div>
 
@@ -1685,11 +1718,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
         <div style={{ fontSize:15, fontWeight:800, color:'#fff', marginBottom:6, paddingLeft:12, borderLeft:'3px solid #3b82f6', lineHeight:1.35 }}>🧭 Выбор движения и слабые фазы</div>
         <div data-sm="top-nav" role="tablist" aria-label="Разделы диагностики" style={{ position: 'static', display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           {TAB_DEFS.map(t => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} aria-pressed={tab === t.id} data-sm={`top-tab-${t.id}`} onClick={() => setTab(t.id)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? '#3b82f6' : '#1f3a5f', background: tab === t.id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: tab === t.id ? '#3b82f6' : '#fff', cursor: 'pointer', fontSize: 12, fontWeight: tab === t.id ? 600 : 700 }}>
+            <button type="button" key={t.id} role="tab" aria-selected={tab === t.id} aria-pressed={tab === t.id} data-sm={`top-tab-${t.id}`} onClick={() => setTab(t.id)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? '#3b82f6' : '#1f3a5f', background: tab === t.id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: tab === t.id ? '#3b82f6' : '#fff', cursor: 'pointer', fontSize: 12, fontWeight: tab === t.id ? 600 : 700 }}>
               {t.icon} {t.label}
             </button>
           ))}
-          <button data-sm="top-apply" onClick={applyToConstructor} aria-label="Применить в Стронг-конструктор" style={{ minHeight: 44, marginLeft: 'auto', padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer', boxShadow: '0 4px 14px rgba(59,130,246,0.3)' }}>→ Применить в Стронг</button>
+          <button type="button" data-sm="top-apply" onClick={applyToConstructor} aria-label="Применить в Стронг-конструктор" style={{ minHeight: 44, marginLeft: 'auto', padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer', boxShadow: '0 4px 14px rgba(59,130,246,0.3)' }}>→ Применить в Стронг</button>
         </div>
 
         {tab==='press' && (
@@ -1704,7 +1737,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             {smSectionHeader('🎯 Слабые фазы (4)', '#3b82f6')}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
               {PRESS_OPTS.map(o=>{ const on = state.pressWeak.includes(o.id); return (
-                <button key={o.id} onClick={()=>toggle('pressWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
+                <button type="button" key={o.id} onClick={()=>toggle('pressWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
                   <span style={{ width:22, height:22, borderRadius:11, border:'2px solid', borderColor: on ? '#93c5fd' : 'rgba(255,255,255,0.30)', background: on ? '#3b82f6' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>{on ? '✓' : ''}</span>
                   <span>{o.label}</span>
                 </button> );})}
@@ -1785,7 +1818,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             {smSectionHeader('🎯 Слабые фазы (5)', '#3b82f6')}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
               {CARRY_OPTS.map(o=>{ const on = state.carryWeak.includes(o.id); return (
-                <button key={o.id} onClick={()=>toggle('carryWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
+                <button type="button" key={o.id} onClick={()=>toggle('carryWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
                   <span style={{ width:22, height:22, borderRadius:11, border:'2px solid', borderColor: on ? '#93c5fd' : 'rgba(255,255,255,0.30)', background: on ? '#3b82f6' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>{on ? '✓' : ''}</span>
                   <span>{o.label}</span>
                 </button> );})}
@@ -1860,7 +1893,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             {smSectionHeader('🎯 Слабые фазы (3)', '#3b82f6')}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
               {LOAD_OPTS.map(o=>{ const on = state.loadWeak.includes(o.id); return (
-                <button key={o.id} onClick={()=>toggle('loadWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
+                <button type="button" key={o.id} onClick={()=>toggle('loadWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
                   <span style={{ width:22, height:22, borderRadius:11, border:'2px solid', borderColor: on ? '#93c5fd' : 'rgba(255,255,255,0.30)', background: on ? '#3b82f6' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>{on ? '✓' : ''}</span>
                   <span>{o.label}</span>
                 </button> );})}
@@ -1925,14 +1958,14 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               <HubPopupSelect label="Толстый гриф · FatGrip, мм" value={state.fatGripMm} onChange={v=>setState(s=>({...s, fatGripMm:v}))} options={[{ id:'38', label:'38', desc:'стандарт' }, { id:'50', label:'50', desc:'аксель' }, { id:'60', label:'60', desc:'толстый' }]} />
             </div>
             <div style={{ display:'flex', gap:6, marginTop:6 }}>
-              <button onClick={handleSaveGripProfile} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💾 Профиль хвата</button>
+              <button type="button" onClick={handleSaveGripProfile} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💾 Профиль хвата</button>
               <span style={{ fontSize:12, color:'#fff', alignSelf:'center' }}>Опора/щипок/сдавливание — раздельно</span>
             </div>
             {holdDiag && <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>{holdDiag.verdict} · {holdDiag.details.join(' · ')}</div>}
             {smSectionHeader('🎯 Слабые фазы (4)', '#3b82f6')}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
               {GRIP_OPTS.map(o=>{ const on = state.gripWeak.includes(o.id); return (
-                <button key={o.id} onClick={()=>toggle('gripWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
+                <button type="button" key={o.id} onClick={()=>toggle('gripWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
                   <span style={{ width:22, height:22, borderRadius:11, border:'2px solid', borderColor: on ? '#93c5fd' : 'rgba(255,255,255,0.30)', background: on ? '#3b82f6' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>{on ? '✓' : ''}</span>
                   <span>{o.label}</span>
                 </button> );})}
@@ -1990,11 +2023,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               {ohs.failed >= 2 && (
                 <div data-sm="corr-mobility" style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.18)' }}>
                   <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>🛠️ OHS {ohs.failed}/6 → сначала мобильность (щадящие дозы −5%): {(smWeakPoints as string[]).filter((wp) => (smCauseByPhase as Record<string, string>)[wp] === 'mobility').join(', ') || 'yoke_pickup, stone_lap, log_clean'} · пауза-присед / фронт-присед с паузой / перекат + RDL</div>
-                  <button onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
+                  <button type="button" onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
                 </div>
               )}
               <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button onClick={handleSaveOHSSnap} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📸 Снапшот приседа (OHS)</button>
+                <button type="button" onClick={handleSaveOHSSnap} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📸 Снапшот приседа (OHS)</button>
                 <span style={{ fontSize:12, color:'#fff' }}>{smOhsTrend && smOhsTrend.n >= 2 ? `тренд ${smOhsTrend.delta >= 0 ? '+' : ''}${smOhsTrend.delta} за ${smOhsTrend.n} зам.` : `история ${smOhsHist.length}/10`}</span>
               </div>
               <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>⚖️ Пол атлета: {athleteSexLabel(athleteSex)}{athleteSex ? ' — нормы камня/йока по полу' : ' — укажи пол во вкладке Видео или в профиле'}</div>
@@ -2023,9 +2056,9 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             </div>
             <div style={{ display:'flex', gap:6, marginBottom:6, alignItems:'center', flexWrap:'wrap' }}>
               <span style={{ fontSize:13, color:'#fff' }}>Подъём пятки 2.5 см (heel-raise)</span>
-              <button onClick={()=>setState(s=>({...s, heelRetest:'better'}))} aria-pressed={state.heelRetest==='better'} style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.heelRetest==='better'?'#3b82f6':'#1f3a5f', background: state.heelRetest==='better'?'rgba(59,130,246,0.14)':'#0a1629', color: '#fff', fontSize:13, fontWeight:700 }}>Лучше</button>
-              <button onClick={()=>setState(s=>({...s, heelRetest:'same'}))} aria-pressed={state.heelRetest==='same'} style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.heelRetest==='same'?'#3b82f6':'#1f3a5f', background: state.heelRetest==='same'?'rgba(59,130,246,0.14)':'#0a1629', color: '#fff', fontSize:13, fontWeight:700 }}>Без изм</button>
-              <button onClick={()=>setState(s=>({...s, heelRetest:''}))} aria-label="Сбросить тест пятки" style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid #1f3a5f', background:'#0a1629', color:'#fff', fontSize:13, fontWeight:700 }}>Сброс</button>
+              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:'better'}))} aria-pressed={state.heelRetest==='better'} style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.heelRetest==='better'?'#3b82f6':'#1f3a5f', background: state.heelRetest==='better'?'rgba(59,130,246,0.14)':'#0a1629', color: '#fff', fontSize:13, fontWeight:700 }}>Лучше</button>
+              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:'same'}))} aria-pressed={state.heelRetest==='same'} style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.heelRetest==='same'?'#3b82f6':'#1f3a5f', background: state.heelRetest==='same'?'rgba(59,130,246,0.14)':'#0a1629', color: '#fff', fontSize:13, fontWeight:700 }}>Без изм</button>
+              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:''}))} aria-label="Сбросить тест пятки" style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid #1f3a5f', background:'#0a1629', color:'#fff', fontSize:13, fontWeight:700 }}>Сброс</button>
             </div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6 }}>
               <HubNum label="Левая макс" unit="кг" value={state.leftMax} onChange={v=>setState(s=>({...s, leftMax:v}))} placeholder="100" step={2.5} />
@@ -2035,11 +2068,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               <div style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background: asymmetry.isCrit?'rgba(239,68,68,0.08)': asymmetry.isAsym?'rgba(245,158,11,0.08)':'rgba(34,197,94,0.08)', border:`1px solid ${asymmetry.isCrit?'rgba(239,68,68,0.2)': asymmetry.isAsym?'rgba(245,158,11,0.2)':'rgba(34,197,94,0.2)'}` }}>
                 <div style={{ fontSize:14, fontWeight:800, color: asymmetry.isCrit?'#ef4444': asymmetry.isAsym?'#f59e0b':'#22c55e' }}>Асимметрия {asymmetry.diff}% {asymmetry.isCrit?'КРИТ ≥12%': asymmetry.isAsym?'ВНИМАНИЕ ≥7%':'— норма <7%'} {asymmetry.isAsym? `→ слабее ${asymmetry.weaker === 'left' ? 'слева' : 'справа'}`:''}</div>
                 <div style={{ fontSize:12, color:'#fff' }}>Пороги 7/12% — предиктор distal biceps tear (Heazlewood). {gripAsymDiag ? gripAsymDiag.text : ''}</div>
-                <button onClick={handleSaveGripSnap} style={{ marginTop:8, padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📸 Снапшот хвата (лев/прав)</button>
+                <button type="button" onClick={handleSaveGripSnap} style={{ marginTop:8, padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📸 Снапшот хвата (лев/прав)</button>
                 {asymmetry.isAsym && (
                   <div data-sm="corr-split" style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.22)' }}>
                     <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>🛠️ Слабее {asymmetry.weaker === 'left' ? 'слева' : 'справа'} → односторонняя добивка +1 сет (15–25%): farmers_grip → вис + молоток · grip_support → pinch block + axle hold</div>
-                    <button onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
+                    <button type="button" onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
                   </div>
                 )}
               </div>
@@ -2072,7 +2105,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             {smMetricTops.length > 0 && (
               <div data-sm="corr-video" style={{ marginTop:6, padding:'12px 14px', borderRadius:14, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.22)' }}>
                 <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>🛠️ Замер → коррекция: {smMetricTops.map((t) => `${t.tag} → ${t.name} ${t.dose}`).join(' · ')}</div>
-                <button onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
+                <button type="button" onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
               </div>
             )}
             <div style={{ marginTop:6, padding:'12px 12px', borderRadius:14, background:'rgba(59,130,246,0.07)', border:'1px solid rgba(59,130,246,0.16)', fontSize:12, color:'#fff' }}>VBT зоны: yoke {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}-{VBT_SS_THRESHOLDS.yoke_walk.stopMin} · farmers {VBT_SS_THRESHOLDS.farmers_walk_heavy.optimalMin}/{VBT_SS_THRESHOLDS.farmers_walk_heavy.stopMin} · stone {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} · log {VBT_SS_THRESHOLDS.log_press.optimalMin}/{VBT_SS_THRESHOLDS.log_press.stopMin} м/с</div>
@@ -2101,8 +2134,8 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
                 <HubPopupSelect label="Снаряд (углы)" value={state.poseLift} onChange={v=>setState(s=>({...s, poseLift:v}))} options={[{ id:'yoke_walk', label:'Йок (Yoke)' }, { id:'farmers_walk', label:'Фермер (Farmers)' }, { id:'log_press', label:'Лог (Log)' }]} />
                 <HubPopupSelect label="Пол" value={state.poseSex} onChange={v=>setState(s=>({...s, poseSex:v as '' | 'male' | 'female'}))} options={[{ id:'', label:'Не указан' }, { id:'male', label:'Мужской' }, { id:'female', label:'Женский' }]} />
                 <div style={{ display:'flex', alignItems:'flex-end', gap:6, flexWrap:'wrap' }}>
-                  <button onClick={handlePoseParse} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>🦿 Разобрать углы</button>
-                  <button onClick={handleAutoAngles} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>📐 Авто-углы (ROM)</button>
+                  <button type="button" onClick={handlePoseParse} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>🦿 Разобрать углы</button>
+                  <button type="button" onClick={handleAutoAngles} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>📐 Авто-углы (ROM)</button>
                 </div>
               </div>
               <textarea value={state.poseCsv} onChange={e=>setState(s=>({...s, poseCsv:e.target.value}))} placeholder={'время,таз,колено,голеностоп,плечо\n0.00,24,8,90,170\n0.03,20,25,88,172'} style={{ width:'100%', height:64, marginTop:6, background:'#0a1629', color:'#fff', border:'1px solid #1f3a5f', borderRadius:14, padding:'12px 16px', fontSize:13, fontFamily:'monospace' }} />
@@ -2121,7 +2154,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
                 <HubNum label="Скорость 90%" unit="м/с" value={state.lvp90} onChange={v=>setState(s=>({...s, lvp90:v}))} placeholder="1.10" step={0.05} />
               </div>
               <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button onClick={handleLvpFit} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(10,132,255,0.35), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📈 Fit LVP</button>
+                <button type="button" onClick={handleLvpFit} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(10,132,255,0.35), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📈 Fit LVP</button>
                 <span style={{ fontSize:12, color:'#fff' }}>{state.lvpResult || (smLvpStored ? `сохранён r² ${smLvpStored.r2}${smLvpStored.valid ? ' ✓' : ' ⚠'}` : 'рампа 50/65/75/90 → r²≥0.85')}</span>
               </div>
               </div>
@@ -2137,7 +2170,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
                 <HubNum label="Вес тела" unit="кг" value={state.progBw} onChange={v=>setState(s=>({...s, progBw:v}))} placeholder="105" step={1} />
               </div>
               <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button onClick={handleSaveProgress} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💾 Снапшот прогресса</button>
+                <button type="button" onClick={handleSaveProgress} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💾 Снапшот прогресса</button>
                 <span style={{ fontSize:12, color:'#fff' }}>{smTrend ? `n=${smTrend.n} Δscore ${smTrend.scoreDelta} · best ${smTrend.bestScore} (${smTrend.bestDate})` : `история ${smProgressHist.length}/60`}</span>
               </div>
               </div>
@@ -2156,16 +2189,16 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               <div style={{ fontSize:12, fontWeight:800, color:'#fff', marginBottom:6 }}>🎚️ Подбор: уровень · зал · усталость{(state.corrLevel || state.corrEquipment.length || state.corrFatigue) ? '' : ' · без фильтров'}</div>
               <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:6 }}>
                 {SM_CORR_LEVELS.map((l) => (
-                  <button key={l.id} data-sm="corr-filter-level" data-active={state.corrLevel === l.id ? 'true' : 'false'} aria-pressed={state.corrLevel === l.id} onClick={() => setState((s) => ({ ...s, corrLevel: s.corrLevel === l.id ? '' : l.id }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrLevel === l.id ? '#3b82f6' : '#1f3a5f', background: state.corrLevel === l.id ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>{l.label}</button>
+                  <button type="button" key={l.id} data-sm="corr-filter-level" data-active={state.corrLevel === l.id ? 'true' : 'false'} aria-pressed={state.corrLevel === l.id} onClick={() => setState((s) => ({ ...s, corrLevel: s.corrLevel === l.id ? '' : l.id }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrLevel === l.id ? '#3b82f6' : '#1f3a5f', background: state.corrLevel === l.id ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>{l.label}</button>
                 ))}
               </div>
               <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:6 }}>
                 {SM_CORR_EQUIP.map((e) => (
-                  <button key={e.id} data-sm="corr-filter-equip" data-active={state.corrEquipment.includes(e.id) ? 'true' : 'false'} aria-pressed={state.corrEquipment.includes(e.id)} onClick={() => setState((s) => ({ ...s, corrEquipment: s.corrEquipment.includes(e.id) ? s.corrEquipment.filter((x) => x !== e.id) : [...s.corrEquipment, e.id] }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrEquipment.includes(e.id) ? '#3b82f6' : '#1f3a5f', background: state.corrEquipment.includes(e.id) ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>{e.label}</button>
+                  <button type="button" key={e.id} data-sm="corr-filter-equip" data-active={state.corrEquipment.includes(e.id) ? 'true' : 'false'} aria-pressed={state.corrEquipment.includes(e.id)} onClick={() => setState((s) => ({ ...s, corrEquipment: s.corrEquipment.includes(e.id) ? s.corrEquipment.filter((x) => x !== e.id) : [...s.corrEquipment, e.id] }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrEquipment.includes(e.id) ? '#3b82f6' : '#1f3a5f', background: state.corrEquipment.includes(e.id) ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>{e.label}</button>
                 ))}
               </div>
               <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                <button data-sm="corr-filter-fatigue" data-active={state.corrFatigue ? 'true' : 'false'} aria-pressed={state.corrFatigue} onClick={() => setState((s) => ({ ...s, corrFatigue: !s.corrFatigue }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrFatigue ? '#3b82f6' : '#1f3a5f', background: state.corrFatigue ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>😮‍💨 Щадящий при усталости</button>
+                <button type="button" data-sm="corr-filter-fatigue" data-active={state.corrFatigue ? 'true' : 'false'} aria-pressed={state.corrFatigue} onClick={() => setState((s) => ({ ...s, corrFatigue: !s.corrFatigue }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrFatigue ? '#3b82f6' : '#1f3a5f', background: state.corrFatigue ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>😮‍💨 Щадящий при усталости</button>
               </div>
             </div>
             {smErrTags.tags.length > 0 && (
@@ -2192,7 +2225,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
                   {tops.map((c) => (
                     <div key={c.id} data-sm="corr-row" style={{ marginTop:8, padding:'10px 12px', borderRadius:12, background:'#0a1629', border:'1px solid #1f3a5f' }}>
                       <div style={{ fontSize:13, fontWeight:800, color:'#fff', display:'flex', alignItems:'center', gap:8 }}>
-                        <button data-sm="corr-star" data-active={smPrefCorr[wp as string] === c.id ? 'true' : 'false'} onClick={() => setSmPrefCorr((prev) => {
+                        <button type="button" data-sm="corr-star" data-active={smPrefCorr[wp as string] === c.id ? 'true' : 'false'} onClick={() => setSmPrefCorr((prev) => {
                           const next = { ...prev };
                           if (next[wp as string] === c.id) delete next[wp as string];
                           else next[wp as string] = c.id;
@@ -2236,7 +2269,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               </div>
             )}
             {smWeakPoints.length > 0 && (
-              <button data-sm="corr-apply" onClick={applyToConstructor} style={{ width:'100%', padding:'16px 20px', minHeight:56, borderRadius:16, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:16, cursor:'pointer', boxShadow:'0 8px 24px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💉 Коррекцию в Стронг ({smCorrSession.length} упр.{Object.keys(smPrefCorr).length ? ` · ⭐ ${Object.keys(smPrefCorr).length}` : ''})</button>
+              <button type="button" data-sm="corr-apply" onClick={applyToConstructor} style={{ width:'100%', padding:'16px 20px', minHeight:56, borderRadius:16, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:16, cursor:'pointer', boxShadow:'0 8px 24px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💉 Коррекцию в Стронг ({smCorrSession.length} упр.{Object.keys(smPrefCorr).length ? ` · ⭐ ${Object.keys(smPrefCorr).length}` : ''})</button>
             )}
           </div>
         )}
@@ -2257,11 +2290,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               </div>
             )}
             {smAudit.hasPlan && smAudit.worstPhase && (
-              <button data-sm="sm-worst" onClick={selectSmWorstPhase} style={{ marginTop:6, minHeight:44, padding:'8px 12px', borderRadius:10, background:'rgba(59,130,246,0.14)', border:'1px solid #1f3a5f', color:'#60a5fa', fontSize:12, fontWeight:800, cursor:'pointer' }}>🎯 Худшая фаза: {SM_WEAKPOINT_LABELS[smAudit.worstPhase]} ({ruCount(smAudit.byPhase[smAudit.worstPhase].sets, RU_SETS)}) → разобрать</button>
+              <button type="button" data-sm="sm-worst" onClick={selectSmWorstPhase} style={{ marginTop:6, minHeight:44, padding:'8px 12px', borderRadius:10, background:'rgba(59,130,246,0.14)', border:'1px solid #1f3a5f', color:'#60a5fa', fontSize:12, fontWeight:800, cursor:'pointer' }}>🎯 Худшая фаза: {SM_WEAKPOINT_LABELS[smAudit.worstPhase]} ({ruCount(smAudit.byPhase[smAudit.worstPhase].sets, RU_SETS)}) → разобрать</button>
             )}
             <div style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap' }}>
-              <button data-sm="sm-inject" onClick={handleInjectSM} style={{ flex:'1 1 180px', minHeight:48, padding:'10px 14px', borderRadius:12, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:13, cursor:'pointer' }}>💉 Вставить коррекции в план ({smWeakPoints.length})</button>
-              {hasInjectPrev && <button data-sm="sm-rollback" onClick={handleRollbackSM} style={{ minHeight:48, padding:'10px 14px', borderRadius:12, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontWeight:800, fontSize:13, cursor:'pointer' }}>↩ Откат</button>}
+              <button type="button" data-sm="sm-inject" onClick={handleInjectSM} style={{ flex:'1 1 180px', minHeight:48, padding:'10px 14px', borderRadius:12, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:13, cursor:'pointer' }}>💉 Вставить коррекции в план ({smWeakPoints.length})</button>
+              {hasInjectPrev && <button type="button" data-sm="sm-rollback" onClick={handleRollbackSM} style={{ minHeight:48, padding:'10px 14px', borderRadius:12, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontWeight:800, fontSize:13, cursor:'pointer' }}>↩ Откат</button>}
             </div>
             {smInjectMsg && <div data-sm="sm-inject-msg" style={{ marginTop:6, fontSize:12, color: smInjectMsg.startsWith('✓') || smInjectMsg.startsWith('↩') ? '#22c55e' : '#f59e0b' }}>{smInjectMsg}</div>}
           </div>
@@ -2338,13 +2371,13 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
         </div>
         {/* Нижняя панель действий — 1-в-1 с ТА-хабом: flex-ряд БЕЗ своего фона, «Применить» flex:1 + ghost-экспорт */}
         <div data-sm="action-bar" style={{ display:'flex', gap:8, marginTop:6, flexWrap:'wrap', alignItems:'stretch' }}>
-          <button data-sm="apply-bottom" onClick={applyToConstructor} style={{ flex:1, minWidth:0, minHeight:48, padding:'10px 14px', borderRadius:10, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:13, cursor:'pointer' }}>→ Применить в Стронг-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
-          <button data-sm="export-html" onClick={handleExport} aria-label="Выгрузка отчёта (HTML)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📄 Выгрузка (HTML)</button>
-          <button data-sm="print" onClick={handlePrint} aria-label="Печать сводки" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>🖨 Печать</button>
-          <button data-sm="export-csv" onClick={handleExportCsv} aria-label="Выгрузить таблицу (CSV)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📥 Выгрузка (CSV)</button>
-          <button data-sm="export-ics" onClick={handleExportIcs} aria-label="Календарь спец-блока (ICS)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📅 Календарь (ICS)</button>
-          <button data-sm="export-annual" onClick={handleSaveAnnual} aria-label="Отправить в годовой план" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>🗓 В годовой план</button>
-          <button data-sm="export-backup" onClick={handleSMBackup} aria-label="Скачать резервную копию" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📦 Резервная копия</button>
+          <button type="button" data-sm="apply-bottom" onClick={applyToConstructor} style={{ flex:1, minWidth:0, minHeight:48, padding:'10px 14px', borderRadius:10, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:13, cursor:'pointer' }}>→ Применить в Стронг-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
+          <button type="button" data-sm="export-html" onClick={handleExport} aria-label="Выгрузка отчёта (HTML)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📄 Выгрузка (HTML)</button>
+          <button type="button" data-sm="print" onClick={handlePrint} aria-label="Печать сводки" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>🖨 Печать</button>
+          <button type="button" data-sm="export-csv" onClick={handleExportCsv} aria-label="Выгрузить таблицу (CSV)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📥 Выгрузка (CSV)</button>
+          <button type="button" data-sm="export-ics" onClick={handleExportIcs} aria-label="Календарь спец-блока (ICS)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📅 Календарь (ICS)</button>
+          <button type="button" data-sm="export-annual" onClick={handleSaveAnnual} aria-label="Отправить в годовой план" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>🗓 В годовой план</button>
+          <button type="button" data-sm="export-backup" onClick={handleSMBackup} aria-label="Скачать резервную копию" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📦 Резервная копия</button>
           {/* Wave-0 Э0.4: восстановление из файла — без него «бэкап» был односторонним */}
           <label data-sm="export-restore" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}>
             ♻️ Восстановить

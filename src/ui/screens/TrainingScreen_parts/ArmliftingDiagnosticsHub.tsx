@@ -608,8 +608,9 @@ function loadState(): LiftState {
   }
   if (hasOwnStored) return base;
   const seeded = seedArmFieldsFromMeasurements(armliftMeasurementsView(base));
-  const axle = base.axleImpl !== 'apollon' ? seeded.saxonKg || base.axleKg : seeded.axleKg || base.axleKg;
-  return { ...base, axleKg: axle };
+  const { saxonKg, axleKg: seededAxle, ...restSeeded } = seeded;
+  const axle = base.axleImpl !== 'apollon' ? saxonKg || base.axleKg : seededAxle || base.axleKg;
+  return { ...base, ...restSeeded, axleKg: axle };
 }
 
 const f = (s: string): number | undefined => {
@@ -1034,7 +1035,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         /** PRO-6 M4: кривая в скоринг причины (без пары — null, как раньше). */
         holdCurve: holdCurve ? { curve: holdCurve.curve, ratio: holdCurve.ratio, note: holdCurve.note } : null,
       }),
-    [diag, asymForDiag, logStats, acwr, state.cocLevel, state.silverSec, state.silverGripper, holdCurve],
+    [diag, asymForDiag, logStats, acwr, state.cocLevel, state.silverSec, state.silverGripper, state.pinchL, state.pinchR, holdCurve],
   );
   const extRatio = flexExtRatio(
     diag.flexHoldSec ? parseFloat(diag.flexHoldSec) : null,
@@ -1127,10 +1128,10 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
   );
   const specBlock = useMemo(
     () =>
-      buildArmliftSpecBlock(diagnosis.weakLink, diag.implement, corrections, diag.specWeeks, {
+      buildArmliftSpecBlock(diagnosis.weakLink, diag.implement, correctionsOrdered, diag.specWeeks, {
         fatigueFirst: cause.cause === 'fatigue' || cause.cause === 'pain',
       }),
-    [diagnosis.weakLink, diag.implement, corrections, diag.specWeeks, cause.cause],
+    [diagnosis.weakLink, diag.implement, correctionsOrdered, diag.specWeeks, cause.cause],
   );
   /** D10 E1: уровни тестов + итог по слабейшему. */
   const levels = useMemo(() => {
@@ -1214,11 +1215,6 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     const bw = f(state.bwKg);
     if (bw == null) return null;
     return armliftClassFor(bw, state.sex).label;
-  }, [state.bwKg, state.sex]);
-  const weightClassLine = useMemo(() => {
-    const bw = f(state.bwKg);
-    if (bw == null) return null;
-    return armliftClassLine(bw, state.sex);
   }, [state.bwKg, state.sex]);
   /** Лесенка last-man-standing — эвристика приложения (шаг 2.5/5 кг); формат события см. в подписи. */
   const lmsForWeakest = useMemo(() => {
@@ -1347,8 +1343,10 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       /* noop */
     }
     const bw = parseFloat(state.bwKg);
-    const rtBest = f(state.rtL) ?? f(state.rtR) ?? f(state.rtKg);
-    const hubBest = f(state.hubL) ?? f(state.hubR) ?? f(state.hubKg);
+    const rtCandidates = [f(state.rtL), f(state.rtR), f(state.rtKg)].filter((v): v is number => v != null);
+    const rtBest = rtCandidates.length ? Math.max(...rtCandidates) : undefined;
+    const hubCandidates = [f(state.hubL), f(state.hubR), f(state.hubKg)].filter((v): v is number => v != null);
+    const hubBest = hubCandidates.length ? Math.max(...hubCandidates) : undefined;
     /** PRO-6 M9: движение в мост — отдельным объектом под spread, чтобы не трогать
      *  тип shared `planner-bridge` (приёмник лишнее игнорит, старые поля целы). */
     const movementBridge: Record<string, unknown> = {};
@@ -1541,11 +1539,13 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
   const handleSaveAnnual = () => {
     if (!requireConsent()) return;
     try {
+      const rawStart = parseInt(state.annualStartWeek, 10);
+      const startWeek = Number.isFinite(rawStart) ? Math.max(1, Math.min(52, rawStart)) : 1;
       const weeks = buildArmliftAnnualOverlay(specBlock, {
-        startWeek: parseInt(state.annualStartWeek) || 1,
+        startWeek,
         focus: [diagnosis.weakLink],
       });
-      if (!weeks || !saveArmliftAnnualOverlay(weeks, parseInt(state.annualStartWeek) || 1)) {
+      if (!weeks || !saveArmliftAnnualOverlay(weeks, startWeek)) {
         setToast('⚠ Спец-блок пуст — нечего класть в год');
         setTimeout(() => setToast(''), 2500);
         return;
@@ -1554,7 +1554,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       // не читает ни один прод-потребитель (годовой план свой) — фича была no-op.
       // Теперь честно: снапшот сохранён для переноса (ручной/внешний перенос).
       setToast(
-        `✓ Годовой overlay: ${weeks.length} нед сохранено снапшотом (старт Н${parseInt(state.annualStartWeek) || 1}) — перенесите вручную в годовой план`,
+        `✓ Годовой overlay: ${weeks.length} нед сохранено снапшотом (старт Н${startWeek}) — перенесите вручную в годовой план`,
       );
       setTimeout(() => setToast(''), 2500);
     } catch {
@@ -1849,6 +1849,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               )}
               {liftWorst && (liftAudit.byLink[liftWorst]?.sets ?? 0) === 0 && (
                 <button
+                  type="button"
                   data-arm="lift-audit-go"
                   onClick={() => setTab('corr')}
                   style={{
@@ -1870,6 +1871,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               {/* Паритет с ТА `data-wl="worst"`: связка закрыта, но слабейшая — разбираем её (не дубль «дыры») */}
               {liftWorst && (liftAudit.byLink[liftWorst]?.sets ?? 0) > 0 && (
                 <button
+                  type="button"
                   data-arm="lift-worst"
                   onClick={selectWorstLink}
                   style={{
@@ -2889,7 +2891,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               )}
               <AdCta>
                 <AdBtn variant="amber" block hero onClick={() => setTab('corr')}>
-                  → К коррекции ({corrections[0]?.title})
+                  → К коррекции ({correctionsOrdered[0]?.title})
                 </AdBtn>
               </AdCta>
             </AdSec>
@@ -2928,6 +2930,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                       }}
                     >
                       <button
+                        type="button"
                         data-arm="lift-corr-star"
                         data-active={sel ? 'true' : 'false'}
                         aria-pressed={sel}

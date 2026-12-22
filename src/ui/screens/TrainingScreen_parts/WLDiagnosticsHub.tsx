@@ -291,6 +291,20 @@ export const WLDiagnosticsHub: React.FC = () => {
   // Ранее сохранённые треки (loadBarTracking) всё ещё читаются для PCI/тренда.
   // Нонс перечитывания плана ТА из хранилища (инъекция/откат меняют его мимо мемов)
   const [planNonce, setPlanNonce] = useState(0);
+  useEffect(() => {
+    const bump = () => setPlanNonce((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'he_profile_v2' || e.key === 'he_strength_sport_plan_v1') bump();
+    };
+    window.addEventListener('profile-updated', bump);
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('he-strength-sport-plan-saved', bump);
+    return () => {
+      window.removeEventListener('profile-updated', bump);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('he-strength-sport-plan-saved', bump);
+    };
+  }, []);
   // E6: флаг снапшота до инъекции (откат)
   const [hasInjectPrev, setHasInjectPrev] = useState<boolean>(() => {
     try { return hasTAPlanPrev(); } catch { return false; }
@@ -1065,7 +1079,7 @@ export const WLDiagnosticsHub: React.FC = () => {
           const d = planData ? simulateTACorrection(planData, { weakPoint: wp, corrId: c.id, sets: c.protocol.sets, reps: c.protocol.reps }) : null;
           return (
           <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-            <button onClick={() => togglePreferredCorr(wp, c.id)} aria-pressed={pref === c.id} style={{ minWidth: 24, height: 24, borderRadius: 6, cursor: 'pointer', border: '1px solid rgba(59,130,246,0.3)', background: pref === c.id ? '#3b82f6' : 'transparent', color: pref === c.id ? '#fff' : '#60a5fa', fontSize: 11, fontWeight: 800 }}>{pref === c.id ? '⭐' : '☆'}</button>
+            <button type="button" onClick={() => togglePreferredCorr(wp, c.id)} aria-pressed={pref === c.id} style={{ minWidth: 44, minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid rgba(59,130,246,0.3)', background: pref === c.id ? '#3b82f6' : 'transparent', color: pref === c.id ? '#fff' : '#60a5fa', fontSize: 11, fontWeight: 800 }}>{pref === c.id ? '⭐' : '☆'}</button>
             <div style={{ flex: 1, fontSize: 10, color: '#fff' }}>{c.name} <span style={{ color: '#60a5fa', fontWeight: 700 }}>{c.protocol.sets}×{c.protocol.reps} @{c.protocol.pct}%</span>{d ? <span style={{ color: '#fff' }}> · Δ {d.summary}</span> : null}</div>
           </div>
           );
@@ -1122,7 +1136,6 @@ export const WLDiagnosticsHub: React.FC = () => {
       setTimeout(() => setToast(''), 2500);
       return;
     }
-    try { snapshotTAPlanForInject(); } catch { /* noop */ }
     const protocols: Record<string, { sets?: number; reps?: number; pct?: number }> = {};
     for (const wp of zones) {
       try {
@@ -1166,10 +1179,10 @@ export const WLDiagnosticsHub: React.FC = () => {
     if (!r.injected) {
       setToast(`⊘ Не вставлено (бюджет-скип: ${r.skippedBudget}, дубли: ${r.skippedDup})`);
       setTimeout(() => setToast(''), 3000);
-      setHasInjectPrev(true);
       setState(s => ({ ...s, lastInjectNotes: r.notes || [] }));
       return;
     }
+    try { snapshotTAPlanForInject(); } catch { /* noop */ }
     try {
       r.plan.rationale = [...(r.plan.rationale || []), ...(specPreview ? specPreview.rationale : [])];
       const raw = localStorage.getItem('he_strength_sport_plan_v1');
@@ -1372,6 +1385,9 @@ export const WLDiagnosticsHub: React.FC = () => {
       p.health.mobilityRestrictions = uniq;
       p.training = p.training || {};
       (p.training as any).mobilityRestrictions = uniq;
+      p.settings = p.settings || {};
+      p.settings.training = p.settings.training || {};
+      p.settings.training.mobilityRestrictions = uniq;
       localStorage.setItem('he_profile_v2', JSON.stringify(p));
       try { window.dispatchEvent(new CustomEvent('profile-updated')); } catch {}
       setToast(`✓ Мобильность ${uniq.join(', ') || 'OK'} → профиль (учтётся в ТА-плане)`);
@@ -1396,7 +1412,14 @@ export const WLDiagnosticsHub: React.FC = () => {
           return { weakPoint: wp, label: b.label, joint: b.joint, angleRange: `${b.angleRangeDeg[0]}-${b.angleRangeDeg[1]}°`, weakMuscles: b.weakMuscles.join(', '), reason: b.biomechanicalReason };
         } catch { return null; }
       }).filter(Boolean);
-      base.corrections = weakPoints.flatMap(wp => { try { return top3For(wp).map(c => { const lib = correctiveById(c.id); return { weakPoint: wp, corrId: c.id, name: c.name, protocol: `${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}%`, ...(lib ? { cue: lib.cues[0] || '', source: lib.source } : {}) }; }); } catch { return []; } });
+      base.corrections = weakPoints.flatMap(wp => {
+        try {
+          const pref = (state.preferredCorr || {})[wp];
+          const top = top3For(wp);
+          const ordered = pref ? [...top.filter(c => c.id === pref), ...top.filter(c => c.id !== pref)] : top;
+          return ordered.map(c => { const lib = correctiveById(c.id); return { weakPoint: wp, corrId: c.id, name: c.name, protocol: `${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}%`, ...(lib ? { cue: lib.cues[0] || '', source: lib.source } : {}) }; });
+        } catch { return []; }
+      });
       try {
         const causeMap: Record<string, string> = {};
         for (const wp of weakPoints) { try { causeMap[wp] = causeFor(wp)?.cause ?? ''; } catch { causeMap[wp] = ''; } }
@@ -1554,12 +1577,12 @@ export const WLDiagnosticsHub: React.FC = () => {
           </div>
           <div style={{ textAlign: 'center' }}>
             <div style={{ width: 52, height: 52, borderRadius: 26, background: `conic-gradient(${sColor} ${score}%, rgba(255,255,255,0.06) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${sColor}`, fontWeight: 900, color: '#fff', fontSize: 14 }}>{score}</div>
-            <div style={{ fontSize: 9, color: sColor, fontWeight: 700, marginTop: 2 }}>{level === 'ok' ? 'ОК' : level === 'warn' ? 'WARN' : 'CRITICAL'} · v{scoring.verification}</div>
+            <div style={{ fontSize: 10, color: sColor, fontWeight: 700, marginTop: 2 }}>{level === 'ok' ? 'ОК' : level === 'warn' ? 'WARN' : 'CRITICAL'} · v{scoring.verification}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, marginBottom: 8 }}>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? (acwr.zone === 'dangerous' ? '🔴' : acwr.zone === 'caution' ? '🟠' : '🟢') : ''}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>{weakPoints.length ? `${weakPoints.length} слабые фазы` : 'баланс'}</span>
+          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>{weakPoints.length ? ruCount(weakPoints.length, ['слабая фаза', 'слабые фазы', 'слабых фаз']) : 'баланс'}</span>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>{state.barPath ? BAR_PATH_LABELS[state.barPath as BarPathDeviation] : 'bar path —'}</span>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: vbtZone ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: vbtZone ? '#22c55e' : '#fff' }}>{vbtZone ? `VBT ${vbtZone}` : 'VBT —'}</span>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: ohs.level === 'ok' ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)', border: '1px solid rgba(255,255,255,0.06)', color: ohs.level === 'ok' ? '#22c55e' : '#ef4444' }}>OHS {ohs.totalScore}/6</span>
@@ -1578,11 +1601,11 @@ export const WLDiagnosticsHub: React.FC = () => {
       <div style={{ ...CARD, padding: 10, margin: '6px 0' }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           {TAB_DEFS.map(t => (
-            <button key={t.id} data-wl="tab" onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? '#3b82f6' : '#1f3a5f', background: tab === t.id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: tab === t.id ? '#3b82f6' : '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+            <button type="button" key={t.id} data-wl="tab" onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? '#3b82f6' : '#1f3a5f', background: tab === t.id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: tab === t.id ? '#3b82f6' : '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
               {t.icon} {t.label}
             </button>
           ))}
-          <button data-wl="apply" onClick={applyToConstructor} style={{ minHeight: 44, marginLeft: 'auto', padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>→ Применить в ТА-конструктор</button>
+          <button type="button" data-wl="apply" onClick={applyToConstructor} style={{ minHeight: 44, marginLeft: 'auto', padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>→ Применить в ТА-конструктор</button>
         </div>
 
         {tab === 'snatch' && (
@@ -1590,7 +1613,7 @@ export const WLDiagnosticsHub: React.FC = () => {
             <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Рывок — 5 фаз (числовые углы + биомеханика)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {(['snatch_off_floor', 'snatch_mid', 'snatch_pull_under', 'snatch_catch', 'snatch_overhead'] as WLWeakPoint[]).map(wp => (
-                <button key={wp} data-wl="weak" onClick={() => toggleWeak('snatch', wp)} aria-pressed={state.snatchWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.snatchWeak.includes(wp) ? '#3b82f6' : '#1f3a5f', background: state.snatchWeak.includes(wp) ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.snatchWeak.includes(wp) ? '#3b82f6' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
+                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('snatch', wp)} aria-pressed={state.snatchWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.snatchWeak.includes(wp) ? '#3b82f6' : '#1f3a5f', background: state.snatchWeak.includes(wp) ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.snatchWeak.includes(wp) ? '#3b82f6' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
               ))}
             </div>
             {state.snatchWeak.map(wp => {
@@ -1633,12 +1656,21 @@ export const WLDiagnosticsHub: React.FC = () => {
                   return (
                     <div data-wl="corrective-snatch" style={{ fontSize: 10, color: '#fff', marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)' }}>
                       🛠️ Петля → ошибка: {t.tags.map(tag => TA_ERROR_TAG_RU[tag]).join(' · ')} → гасится: {uniq.join(' · ')}
-                      <button onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
+                      <button type="button" onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
                     </div>
                   );
                 } catch { return null; }
               })()}
-              {barMetrics && <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Метрика: xLoop {videoQuality.flag === 'rough' ? '≈' : ''}{barMetrics.xLoop}см yMax {barMetrics.yMax}см vmax {barMetrics.vMax} м/с {TA_PEAK_VELOCITY_ZONES.snatch ? `· зона ${taZoneForVelocity(barMetrics.vMax, 'snatch')}` : ''}</div>}
+              {barMetrics && (() => {
+                const liftKey = ((state.barLift as string) || 'snatch') as keyof typeof TA_PEAK_VELOCITY_ZONES;
+                const hasZone = Boolean(TA_PEAK_VELOCITY_ZONES[liftKey] ?? TA_PEAK_VELOCITY_ZONES.snatch);
+                return (
+                  <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
+                    Метрика: xLoop {videoQuality.flag === 'rough' ? '≈' : ''}{barMetrics.xLoop}см yMax {barMetrics.yMax}см vmax {barMetrics.vMax} м/с{' '}
+                    {hasZone ? `· зона ${taZoneForVelocity(barMetrics.vMax, liftKey as any)}` : ''}
+                  </div>
+                );
+              })()}
               {ymaxNote && <div data-wl="ymax-norm" data-wl-zone={ymaxZone} style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>{ymaxZone === 'ok' ? '📏' : '⚠️'} {ymaxNote}</div>}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
                 <label style={{ fontSize: 10, color: '#fff' }}>Уход, мс<br /><input data-wl="turnover" value={state.turnoverMs} onChange={e => setState(s => ({ ...s, turnoverMs: e.target.value }))} placeholder="420" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
@@ -1648,7 +1680,7 @@ export const WLDiagnosticsHub: React.FC = () => {
               {turnoverNote && <div data-wl="turnover-note" style={{ fontSize: 10, color: turnoverNote.overpull ? '#f59e0b' : '#22c55e', marginTop: 4 }}>🌀 {turnoverNote.text}</div>}
               {pullBalanceNote && <div data-wl="pull-balance" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>⚖️ {pullBalanceNote}</div>}
               <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
-                <button data-wl="power-snap" onClick={takePowerSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.2)', color: '#f59e0b', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>⚡ Снимок мощности</button>
+                <button type="button" data-wl="power-snap" onClick={takePowerSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.2)', color: '#f59e0b', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>⚡ Снимок мощности</button>
                 {powerTrend ? <span data-wl="power-trend" style={{ fontSize: 10, color: '#fff' }}>{powerTrend.text}</span> : <span style={{ fontSize: 10, color: '#fff' }}>2+ замера покажут динамику Вт</span>}
               </div>
               {profileSex === 'female' && <div style={{ fontSize: 10, color: '#f9a8d4', marginTop: 4 }}>♀ Норма фазы по уровню ({femaleLevelOf(taLevel)}): финал-ускорение {femalePhaseNorm(femaleLevelOf(taLevel)).finalAccS.join('–')}с · таз {femalePhaseNorm(femaleLevelOf(taLevel)).hipAmortDeg.join('–')}° (Slobozhanskyi 2025)</div>}
@@ -1668,7 +1700,7 @@ export const WLDiagnosticsHub: React.FC = () => {
             <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Взятие — 3 фазы + ISPP (предиктор 81%)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {(['clean_off_floor', 'clean_mid', 'clean_catch'] as WLWeakPoint[]).map(wp => (
-                <button key={wp} data-wl="weak" onClick={() => toggleWeak('clean', wp)} aria-pressed={state.cleanWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.cleanWeak.includes(wp) ? '#22c55e' : '#1f3a5f', background: state.cleanWeak.includes(wp) ? 'rgba(34,197,94,0.14)' : '#0a1629', color: state.cleanWeak.includes(wp) ? '#22c55e' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
+                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('clean', wp)} aria-pressed={state.cleanWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.cleanWeak.includes(wp) ? '#22c55e' : '#1f3a5f', background: state.cleanWeak.includes(wp) ? 'rgba(34,197,94,0.14)' : '#0a1629', color: state.cleanWeak.includes(wp) ? '#22c55e' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
               ))}
             </div>
             {state.cleanWeak.map(wp => {
@@ -1694,7 +1726,7 @@ export const WLDiagnosticsHub: React.FC = () => {
               <div data-wl="pull-phase" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)' }}>
                 <div style={{ fontSize: 10, color: '#fff' }}>🔬 Тяга: слабее {pullPhase.weakestSubPhase === 'first' ? 'первая (изометрия)' : pullPhase.weakestSubPhase === 'second' ? 'вторая (скорость)' : 'передача (transition)'} — {pullPhase.text}</div>
                 {pullPhase.linkWeak && (
-                  <button data-wl="pull-phase-open" onClick={() => {
+                  <button type="button" data-wl="pull-phase-open" onClick={() => {
                     const grp = hubTabForPhase(pullPhase.linkWeak as WLWeakPoint) as 'snatch' | 'clean' | 'jerk' | 'aux';
                     setTab(grp);
                     toggleWeak(grp, pullPhase.linkWeak as WLWeakPoint);
@@ -1715,7 +1747,7 @@ export const WLDiagnosticsHub: React.FC = () => {
                 <label style={{ fontSize: 11, color: '#fff' }}>Импульс Н·с (0–200)<br /><input data-wl="impulse" value={state.imtpImpulse} onChange={e => setState(s => ({ ...s, imtpImpulse: e.target.value }))} placeholder="650" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
                 <label style={{ fontSize: 11, color: '#fff' }}>IPST кг (transition)<br /><input data-wl="ipst" value={state.ipstKg} onChange={e => setState(s => ({ ...s, ipstKg: e.target.value }))} placeholder="200" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
               </div>
-              <button data-wl="imtp-dip" onClick={() => setState(s => ({ ...s, imtpCountermove: !s.imtpCountermove }))} aria-pressed={state.imtpCountermove} aria-label="Был dip перед тягой"
+              <button type="button" data-wl="imtp-dip" onClick={() => setState(s => ({ ...s, imtpCountermove: !s.imtpCountermove }))} aria-pressed={state.imtpCountermove} aria-label="Был dip перед тягой"
                 style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, width: '100%', marginTop: 6, padding: '8px 10px', borderRadius: 12, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontWeight: 700, background: state.imtpCountermove ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.04)', border: state.imtpCountermove ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.1)', color: '#fff' }}>
                 <span aria-hidden style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 900, background: state.imtpCountermove ? '#ef4444' : 'rgba(255,255,255,0.1)', color: '#fff' }}>{state.imtpCountermove ? '✓' : ''}</span>
                 <span style={{ lineHeight: 1.25 }}>Был dip/пружина перед тягой (инвалидирует тест)</span>
@@ -1743,7 +1775,7 @@ export const WLDiagnosticsHub: React.FC = () => {
             <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Толчок — 3 фазы (dip 8-12см критичен)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {(['jerk_dip', 'jerk_drive', 'jerk_lockout'] as WLWeakPoint[]).map(wp => (
-                <button key={wp} data-wl="weak" onClick={() => toggleWeak('jerk', wp)} aria-pressed={state.jerkWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.jerkWeak.includes(wp) ? '#a855f7' : '#1f3a5f', background: state.jerkWeak.includes(wp) ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.jerkWeak.includes(wp) ? '#a855f7' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
+                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('jerk', wp)} aria-pressed={state.jerkWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.jerkWeak.includes(wp) ? '#a855f7' : '#1f3a5f', background: state.jerkWeak.includes(wp) ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.jerkWeak.includes(wp) ? '#a855f7' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
               ))}
             </div>
             {state.jerkWeak.map(wp => {
@@ -1761,14 +1793,14 @@ export const WLDiagnosticsHub: React.FC = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
                 <label style={{ fontSize: 11, color: '#fff' }}>Увод назад в catch, см<br /><input data-wl="jerk-drive" value={state.jerkCatchBackCm} onChange={e => setState(s => ({ ...s, jerkCatchBackCm: e.target.value }))} placeholder="5" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'end' }}>
-                  <button data-wl="jerk-drive" onClick={() => setState(s => ({ ...s, jerkDipFast: !s.jerkDipFast }))} aria-pressed={state.jerkDipFast} aria-label="Быстрое сгибание коленей в dip" style={{ minHeight: 44, padding: '10px 12px', borderRadius: 999, border: '1px solid', borderColor: state.jerkDipFast ? '#ef4444' : '#1f3a5f', background: state.jerkDipFast ? 'rgba(239,68,68,0.12)' : '#0a1629', color: state.jerkDipFast ? '#ef4444' : '#fff', fontSize: 10, cursor: 'pointer' }}>{state.jerkDipFast ? '✓ ' : ''}Быстрый dip</button>
-                  <button data-wl="jerk-drive" onClick={() => setState(s => ({ ...s, jerkHipFast: !s.jerkHipFast }))} aria-pressed={state.jerkHipFast} aria-label="Взрывное разгибание таза в drive" style={{ minHeight: 44, padding: '10px 12px', borderRadius: 999, border: '1px solid', borderColor: state.jerkHipFast ? '#22c55e' : '#1f3a5f', background: state.jerkHipFast ? 'rgba(34,197,94,0.12)' : '#0a1629', color: state.jerkHipFast ? '#22c55e' : '#fff', fontSize: 10, cursor: 'pointer' }}>{state.jerkHipFast ? '✓ ' : ''}Взрыв таза</button>
+                  <button type="button" data-wl="jerk-drive" onClick={() => setState(s => ({ ...s, jerkDipFast: !s.jerkDipFast }))} aria-pressed={state.jerkDipFast} aria-label="Быстрое сгибание коленей в dip" style={{ minHeight: 44, padding: '10px 12px', borderRadius: 999, border: '1px solid', borderColor: state.jerkDipFast ? '#ef4444' : '#1f3a5f', background: state.jerkDipFast ? 'rgba(239,68,68,0.12)' : '#0a1629', color: state.jerkDipFast ? '#ef4444' : '#fff', fontSize: 10, cursor: 'pointer' }}>{state.jerkDipFast ? '✓ ' : ''}Быстрый dip</button>
+                  <button type="button" data-wl="jerk-drive" onClick={() => setState(s => ({ ...s, jerkHipFast: !s.jerkHipFast }))} aria-pressed={state.jerkHipFast} aria-label="Взрывное разгибание таза в drive" style={{ minHeight: 44, padding: '10px 12px', borderRadius: 999, border: '1px solid', borderColor: state.jerkHipFast ? '#22c55e' : '#1f3a5f', background: state.jerkHipFast ? 'rgba(34,197,94,0.12)' : '#0a1629', color: state.jerkHipFast ? '#22c55e' : '#fff', fontSize: 10, cursor: 'pointer' }}>{state.jerkHipFast ? '✓ ' : ''}Взрыв таза</button>
                 </div>
               </div>
               {jerkDriveNote && <div data-wl="jerk-drive-note" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>🦵 {jerkDriveNote} (Nagao 2026)</div>}
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                 {([['jerkValgus', 'Вальгус колена в dip'], ['jerkRotation', 'Ротация колена внутрь'], ['deepDip', 'Глубокий/проваленный dip']] as const).map(([key, label]) => (
-                  <button key={key} data-wl="jerk-acl" onClick={() => setState(s => ({ ...s, [key]: !(s as any)[key] } as any))} aria-pressed={(state as any)[key]} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: (state as any)[key] ? '#ef4444' : '#1f3a5f', background: (state as any)[key] ? 'rgba(239,68,68,0.12)' : '#0a1629', color: (state as any)[key] ? '#ef4444' : '#fff', fontSize: 11, cursor: 'pointer' }}>{(state as any)[key] ? '✓ ' : ''}{label}</button>
+                  <button type="button" key={key} data-wl="jerk-acl" onClick={() => setState(s => ({ ...s, [key]: !(s as any)[key] } as any))} aria-pressed={(state as any)[key]} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: (state as any)[key] ? '#ef4444' : '#1f3a5f', background: (state as any)[key] ? 'rgba(239,68,68,0.12)' : '#0a1629', color: (state as any)[key] ? '#ef4444' : '#fff', fontSize: 11, cursor: 'pointer' }}>{(state as any)[key] ? '✓ ' : ''}{label}</button>
                 ))}
               </div>
               {aclGuard && <div data-wl="jerk-acl-note" style={{ fontSize: 10, color: aclGuard.level === 'stop' ? '#ef4444' : '#f59e0b', marginTop: 4 }}>{aclGuard.text}</div>}
@@ -1781,7 +1813,7 @@ export const WLDiagnosticsHub: React.FC = () => {
             <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>База — присед/тяги/жим (5 фаз, разбор как в двоеборье)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {(['squat_bottom', 'squat_mid', 'pull_start', 'pull_lockout', 'press_start'] as WLWeakPoint[]).map(wp => (
-                <button key={wp} data-wl="weak" onClick={() => toggleWeak('aux', wp)} aria-pressed={state.auxWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.auxWeak.includes(wp) ? '#f59e0b' : '#1f3a5f', background: state.auxWeak.includes(wp) ? 'rgba(245,158,11,0.14)' : '#0a1629', color: state.auxWeak.includes(wp) ? '#f59e0b' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
+                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('aux', wp)} aria-pressed={state.auxWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.auxWeak.includes(wp) ? '#f59e0b' : '#1f3a5f', background: state.auxWeak.includes(wp) ? 'rgba(245,158,11,0.14)' : '#0a1629', color: state.auxWeak.includes(wp) ? '#f59e0b' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
               ))}
             </div>
             {state.auxWeak.map(wp => {
@@ -1819,7 +1851,7 @@ export const WLDiagnosticsHub: React.FC = () => {
               <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>FvR2 — прогноз {state.fvrLift === 'clean' ? 'взятия (оценка)' : 'рывка ±1.5кг'} (Sandau)</div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                 {(['snatch', 'clean'] as const).map(lf => (
-                  <button key={lf} onClick={() => setState(s => ({ ...s, fvrLift: lf }))} aria-pressed={state.fvrLift === lf} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.fvrLift === lf ? '#3b82f6' : '#1f3a5f', background: state.fvrLift === lf ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.fvrLift === lf ? '#3b82f6' : '#fff', fontSize: 10 }}>{lf === 'snatch' ? 'Рывковая тяга' : 'Толчковая тяга'}</button>
+                  <button type="button" key={lf} onClick={() => setState(s => ({ ...s, fvrLift: lf }))} aria-pressed={state.fvrLift === lf} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.fvrLift === lf ? '#3b82f6' : '#1f3a5f', background: state.fvrLift === lf ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.fvrLift === lf ? '#3b82f6' : '#fff', fontSize: 10 }}>{lf === 'snatch' ? 'Рывковая тяга' : 'Толчковая тяга'}</button>
                 ))}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
@@ -1844,7 +1876,7 @@ export const WLDiagnosticsHub: React.FC = () => {
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                 {(['conservative', 'balanced', 'aggressive'] as const).map(st => (
-                  <button key={st} onClick={() => setState(s => ({ ...s, taStrategy: st }))} aria-pressed={attemptArgs.strat === st} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: attemptArgs.strat === st ? '#3b82f6' : '#1f3a5f', background: attemptArgs.strat === st ? 'rgba(59,130,246,0.14)' : '#0a1629', color: attemptArgs.strat === st ? '#3b82f6' : '#fff', fontSize: 10 }}>{st === 'conservative' ? 'Осторожно' : st === 'balanced' ? 'Баланс' : 'Риск'}</button>
+                  <button type="button" key={st} onClick={() => setState(s => ({ ...s, taStrategy: st }))} aria-pressed={attemptArgs.strat === st} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: attemptArgs.strat === st ? '#3b82f6' : '#1f3a5f', background: attemptArgs.strat === st ? 'rgba(59,130,246,0.14)' : '#0a1629', color: attemptArgs.strat === st ? '#3b82f6' : '#fff', fontSize: 10 }}>{st === 'conservative' ? 'Осторожно' : st === 'balanced' ? 'Баланс' : 'Риск'}</button>
                 ))}
               </div>
               {snatchAttempts && <div style={{ fontSize: 11, color: '#22c55e', marginTop: 6 }}>Рывок: {snatchAttempts.attempts[0]} / {snatchAttempts.attempts[1]} / {snatchAttempts.attempts[2]} (±{snatchAttempts.bandKg}){snatchAttempts.readinessCut ? ' (−2.5 readiness)' : ''}</div>}
@@ -1881,10 +1913,24 @@ export const WLDiagnosticsHub: React.FC = () => {
                 <label style={{ fontSize:10, color:'#fff' }}>90% м/с (штанга)<br/><input value={state.lvp90} onChange={e=> setState(s=>({...s, lvp90:e.target.value}))} placeholder="1.55" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
               </div>
               <div style={{ display:'flex', gap:6, marginTop:8 }}>
-                <button data-wl="lvp-cal" onClick={()=> {
+                <button type="button" data-wl="lvp-cal" onClick={()=> {
                   const pts = [{pct:0.5, velocity:parseFloat(state.lvp50)}, {pct:0.65, velocity:parseFloat(state.lvp65)}, {pct:0.80, velocity:parseFloat(state.lvp75)}, {pct:0.90, velocity:parseFloat(state.lvp90)}].filter(p=> Number.isFinite(p.velocity) && p.velocity>0) as any;
                   const res = calibrateLVP(state.lvpLift, pts);
-                  if (res) { saveLVPProfile(res); try { const bwNow = state.progBw ? parseFloat(state.progBw) : (profileWeightKg ?? null); localStorage.setItem('he_ta_lvp_calib_meta_v1', JSON.stringify({ date: localIsoDate(), bw: Number.isFinite(bwNow as number) ? bwNow : null })); } catch {} setState(s=>({...s, lvpResult: `r² ${res.r2} ${res.valid?'✅':'⚠️'} slope ${res.slope} → e1RM 80кг@${res.slope? (80/res.r2).toFixed(0):'—'} | ${velocityTypeForLift(state.lvpLift)}` })); setToast(`✦ LVP ${state.lvpLift} r² ${res.r2} ${res.valid?'✅':'⚠️'}`); setTimeout(()=>setToast(''),2000); }
+                  if (res) {
+                    saveLVPProfile(res);
+                    try {
+                      const bwNow = state.progBw ? parseFloat(state.progBw) : (profileWeightKg ?? null);
+                      localStorage.setItem('he_ta_lvp_calib_meta_v1', JSON.stringify({ date: localIsoDate(), bw: Number.isFinite(bwNow as number) ? bwNow : null }));
+                    } catch {}
+                    const mvtVal = individualMVT(res)?.mvt;
+                    const est = state.vbtWeight && state.vbtVel
+                      ? predict1RMFromProfile(res, parseFloat(state.vbtWeight), parseFloat(state.vbtVel))
+                      : null;
+                    const estTxt = est ? `e1RM≈${est.e1rmKg}кг` : `MVT ${mvtVal ?? '—'} м/с`;
+                    setState(s => ({ ...s, lvpResult: `r² ${res.r2} ${res.valid ? '✅' : '⚠️'} slope ${res.slope} → ${estTxt} | ${velocityTypeForLift(state.lvpLift)}` }));
+                    setToast(`✦ LVP ${state.lvpLift} r² ${res.r2} ${res.valid ? '✅' : '⚠️'}`);
+                    setTimeout(() => setToast(''), 2000);
+                  }
                   else { setState(s=>({...s, lvpResult: 'Ошибка: нужно ≥3 точки, spread ≥0.2, slope<0' })); }
                 }} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg,#a855f7,#3b82f6)', color: '#fff', border: 'none', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>Калибровать LVP</button>
                 <span style={{ fontSize:10, color:'#fff', alignSelf:'center' }}>{state.lvpResult}</span>
@@ -1904,12 +1950,12 @@ export const WLDiagnosticsHub: React.FC = () => {
               )}
               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                 {(['mean', 'peak'] as const).map(m => (
-                  <button key={m} data-wl="vel-metric" onClick={() => setState(s => ({ ...s, velMetric: s.velMetric === m ? '' : m }))} aria-pressed={state.velMetric === m} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.velMetric === m ? '#a855f7' : '#1f3a5f', background: state.velMetric === m ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.velMetric === m ? '#a855f7' : '#fff', fontSize: 10 }}>{m === 'mean' ? 'Средняя (mean)' : 'Пиковая (peak)'}</button>
+                  <button type="button" key={m} data-wl="vel-metric" onClick={() => setState(s => ({ ...s, velMetric: s.velMetric === m ? '' : m }))} aria-pressed={state.velMetric === m} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.velMetric === m ? '#a855f7' : '#1f3a5f', background: state.velMetric === m ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.velMetric === m ? '#a855f7' : '#fff', fontSize: 10 }}>{m === 'mean' ? 'Средняя (mean)' : 'Пиковая (peak)'}</button>
                 ))}
               </div>
               {velFlag && <div data-wl="vel-metric-flag" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>⚠️ {velFlag}</div>}
               {ballisticNote && <div data-wl="lvp-ballistic" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🏀 {ballisticNote}</div>}
-              <div style={{ fontSize:9, color:'#fff', marginTop:4 }}>Population → individual приоритет: `velocityForSS` сначала ищет `he_lv_profile_ss_v1` (Wood 2026 individual). {velocityTypeForLift(state.lvpLift)==='peak'?'peak':'mpv'} badge.</div>
+              <div style={{ fontSize: 10, color:'#fff', marginTop:4 }}>Population → individual приоритет: `velocityForSS` сначала ищет `he_lv_profile_ss_v1` (Wood 2026 individual). {velocityTypeForLift(state.lvpLift)==='peak'?'peak':'mpv'} badge.</div>
               {lvpSpark && <div style={{ marginTop: 6 }}><svg width="120" height="36" role="img" aria-label={`LVP ${ruCount(lvpSpark.n, RU_POINTS)}`}><polyline points={lvpSpark.pts} fill="none" stroke="#a78bfa" strokeWidth="2" /></svg></div>}
             </div>
            </div>
@@ -1931,10 +1977,10 @@ export const WLDiagnosticsHub: React.FC = () => {
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                 {([['left', 'Сбоку ←'], ['front', 'Спереди'], ['right', 'Сбоку →']] as const).map(([id, label]) => (
-                  <button key={id} data-wl="video-side" onClick={() => setState(s => ({ ...s, videoSide: s.videoSide === id ? '' : id }))} aria-pressed={state.videoSide === id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.videoSide === id ? '#3b82f6' : '#1f3a5f', background: state.videoSide === id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.videoSide === id ? '#3b82f6' : '#fff', fontSize: 12, cursor: 'pointer' }}>{label}</button>
+                  <button type="button" key={id} data-wl="video-side" onClick={() => setState(s => ({ ...s, videoSide: s.videoSide === id ? '' : id }))} aria-pressed={state.videoSide === id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.videoSide === id ? '#3b82f6' : '#1f3a5f', background: state.videoSide === id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.videoSide === id ? '#3b82f6' : '#fff', fontSize: 12, cursor: 'pointer' }}>{label}</button>
                 ))}
                 {([['enode', 'Enode'], ['phone', 'Телефон']] as const).map(([id, label]) => (
-                  <button key={id} data-wl="video-device" onClick={() => setState(s => ({ ...s, videoDevice: s.videoDevice === id ? '' : id }))} aria-pressed={state.videoDevice === id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.videoDevice === id ? '#a855f7' : '#1f3a5f', background: state.videoDevice === id ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.videoDevice === id ? '#a855f7' : '#fff', fontSize: 12, cursor: 'pointer' }}>{label}</button>
+                  <button type="button" key={id} data-wl="video-device" onClick={() => setState(s => ({ ...s, videoDevice: s.videoDevice === id ? '' : id }))} aria-pressed={state.videoDevice === id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.videoDevice === id ? '#a855f7' : '#1f3a5f', background: state.videoDevice === id ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.videoDevice === id ? '#a855f7' : '#fff', fontSize: 12, cursor: 'pointer' }}>{label}</button>
                 ))}
               </div>
               <div data-wl="video-quality" style={{ fontSize: 10, color: videoQuality.flag === 'ok' ? '#22c55e' : videoQuality.flag === 'rough' ? '#f59e0b' : '#fff', marginTop: 6 }}>
@@ -1980,7 +2026,7 @@ export const WLDiagnosticsHub: React.FC = () => {
                   <div data-wl="corrective-video" style={{ fontSize: 10, color: '#fff', marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)' }}>
                     {sev} Замер → ошибка: {allTags.map(tag => TA_ERROR_TAG_RU[tag]).join(' · ')} → гасится: {uniq.join(' · ')}
                     <div style={{ marginTop: 2, opacity: 0.85 }}>{src.join(' · ')}</div>
-                    <button onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
+                    <button type="button" onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
                   </div>
                 );
               } catch { return null; }
@@ -2013,7 +2059,7 @@ export const WLDiagnosticsHub: React.FC = () => {
                 { id: 'arms', label: 'Руки над стопой', on: state.ohsArmsOverMidfoot, set: (v: boolean) => setState(s => ({ ...s, ohsArmsOverMidfoot: v })) },
                 { id: 'lumbar', label: 'Нейтраль поясницы', on: state.ohsLumbarNeutral, set: (v: boolean) => setState(s => ({ ...s, ohsLumbarNeutral: v })) },
               ] as const).map(o => (
-                <button key={o.id} data-wl="ohs-card" onClick={() => o.set(!o.on)} aria-pressed={o.on} aria-label={`OHS: ${o.label}`}
+                <button type="button" key={o.id} data-wl="ohs-card" onClick={() => o.set(!o.on)} aria-pressed={o.on} aria-label={`OHS: ${o.label}`}
                   style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '8px 10px', borderRadius: 12, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontWeight: 700, background: o.on ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)', border: o.on ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(255,255,255,0.1)', color: '#fff' }}>
                   <span aria-hidden style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 900, background: o.on ? '#22c55e' : 'rgba(255,255,255,0.1)', color: '#fff' }}>{o.on ? '✓' : ''}</span>
                   <span style={{ lineHeight: 1.25 }}>{o.label}</span>
@@ -2033,7 +2079,7 @@ export const WLDiagnosticsHub: React.FC = () => {
             </div>
             {/* V4-C: история OHS */}
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
-              <button data-wl="ohs-snap" onClick={takeOhsSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(34,197,94,0.10)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок OHS ({ohs.totalScore}/6)</button>
+              <button type="button" data-wl="ohs-snap" onClick={takeOhsSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(34,197,94,0.10)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок OHS ({ohs.totalScore}/6)</button>
               {ohsTrend && <span style={{ fontSize: 10, color: '#fff' }}>Тренд ({ohsTrend.n}): {ohsTrend.delta > 0 ? '+' : ''}{ohsTrend.delta} {ohsTrend.delta >= 0 ? '✓' : '⚠️'}</span>}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
@@ -2044,9 +2090,9 @@ export const WLDiagnosticsHub: React.FC = () => {
             {ktw.text && <div data-wl="ktw" style={{ fontSize: 10, color: ktw.isAsym ? '#f59e0b' : '#22c55e', marginBottom: 8 }}>🦶 {ktw.text} (1см ≈3.6°; гонио-катофф &lt;18.5°)</div>}
             <div style={{ display: 'flex', gap: 6, marginBottom: 8, alignItems: 'center' }}>
               <span style={{ fontSize: 11, color: '#fff' }}>Heel-raise retest 2.5см</span>
-              <button onClick={() => setState(s => ({ ...s, heelRetest: 'better' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'better' ? '#22c55e' : '#1f3a5f', background: state.heelRetest === 'better' ? 'rgba(34,197,94,0.14)' : '#0a1629', color: state.heelRetest === 'better' ? '#22c55e' : '#fff', fontSize: 11 }}>Лучше</button>
-              <button onClick={() => setState(s => ({ ...s, heelRetest: 'same' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'same' ? '#f59e0b' : '#1f3a5f', background: state.heelRetest === 'same' ? 'rgba(245,158,11,0.14)' : '#0a1629', color: state.heelRetest === 'same' ? '#f59e0b' : '#fff', fontSize: 11 }}>Без изменений</button>
-              <button onClick={() => setState(s => ({ ...s, heelRetest: '' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid #1f3a5f', background: '#0a1629', color: '#fff', fontSize: 11 }}>Сброс</button>
+              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: 'better' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'better' ? '#22c55e' : '#1f3a5f', background: state.heelRetest === 'better' ? 'rgba(34,197,94,0.14)' : '#0a1629', color: state.heelRetest === 'better' ? '#22c55e' : '#fff', fontSize: 11 }}>Лучше</button>
+              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: 'same' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'same' ? '#f59e0b' : '#1f3a5f', background: state.heelRetest === 'same' ? 'rgba(245,158,11,0.14)' : '#0a1629', color: state.heelRetest === 'same' ? '#f59e0b' : '#fff', fontSize: 11 }}>Без изменений</button>
+              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: '' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid #1f3a5f', background: '#0a1629', color: '#fff', fontSize: 11 }}>Сброс</button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <label style={{ fontSize: 11, color: '#fff' }}>Левая макс кг<br /><input value={state.leftMax} onChange={e => setState(s => ({ ...s, leftMax: e.target.value }))} placeholder="100" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
@@ -2079,7 +2125,7 @@ export const WLDiagnosticsHub: React.FC = () => {
                   <div data-wl="corrective-mobility" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)', fontSize: 10, color: '#fff' }}>
                     {mob.length > 0 && <div>🛠️ Причина — мобильность: {mob.map(wp => WL_WEAKPOINT_LABELS[wp] || wp).join(' · ')} → в Коррекции подобраны щадящие дозы (−5%)</div>}
                     {mtNames.length > 0 && <div style={{ marginTop: mob.length ? 4 : 0 }}>🦶 {mt.text} → гасится: {mtNames.join(' · ')}</div>}
-                    <button onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
+                    <button type="button" onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
                   </div>
                 );
               } catch { return null; }
@@ -2095,7 +2141,7 @@ export const WLDiagnosticsHub: React.FC = () => {
               {anthro
                 ? <div style={{ marginTop: 6 }}><div style={{ fontSize: 10, color: '#a78bfa' }}>Размах {anthro.diffCm > 0 ? '+' : ''}{anthro.diffCm}см → {anthro.gripAdvice}</div><div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{anthro.startAdvice}</div></div>
                 : <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>Введи рост + размах — посчитаем хват (Everett: широкий хват = риск промаха назад).</div>}
-              <button data-wl="anthro-profile" onClick={applyAnthroToProfile} style={{ marginTop: 6, width: '100%', minHeight: 44, padding: '6px 12px', borderRadius: 8, background: 'rgba(167,139,250,0.10)', border: '1px solid rgba(167,139,250,0.2)', color: '#a78bfa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Размах/плечи в профиль</button>
+              <button type="button" data-wl="anthro-profile" onClick={applyAnthroToProfile} style={{ marginTop: 6, width: '100%', minHeight: 44, padding: '6px 12px', borderRadius: 8, background: 'rgba(167,139,250,0.10)', border: '1px solid rgba(167,139,250,0.2)', color: '#a78bfa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Размах/плечи в профиль</button>
             </div>
             {/* E11: split-jerk ножницы L/R */}
             <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
@@ -2114,14 +2160,14 @@ export const WLDiagnosticsHub: React.FC = () => {
                   return (
                     <div data-wl="corrective-split" style={{ fontSize: 10, color: '#fff', marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)' }}>
                       🛠️ Ножницы {jerkAsym.diffPct}% (≥7%) — асимметрия: {names.join(' · ')}
-                      <button onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
+                      <button type="button" onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
                     </div>
                   );
                 } catch { return null; }
               })()}
-              <button data-wl="jerk-snap" onClick={takeJerkSnapshot} style={{ marginTop: 6, width: '100%', minHeight: 44, padding: '6px 12px', borderRadius: 8, background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.2)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок ножниц</button>
+              <button type="button" data-wl="jerk-snap" onClick={takeJerkSnapshot} style={{ marginTop: 6, width: '100%', minHeight: 44, padding: '6px 12px', borderRadius: 8, background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.2)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок ножниц</button>
             </div>
-            <button data-wl="ohs-profile" onClick={applyMobilityToProfile} style={{ marginTop: 8, width: '100%', minHeight: 48, padding: '8px 12px', borderRadius: 8, background: ohs.failed > 0 ? 'rgba(59,130,246,0.14)' : 'rgba(34,197,94,0.10)', border: `1px solid ${ohs.failed > 0 ? 'rgba(59,130,246,0.22)' : 'rgba(34,197,94,0.18)'}`, color: ohs.failed > 0 ? '#60a5fa' : '#22c55e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Применить OHS в профиль {ohs.failed ? `(${ohs.failed}/6 → ${ohs.primaryDriver || 'ограничения'})` : '(OK)'}</button>
+            <button type="button" data-wl="ohs-profile" onClick={applyMobilityToProfile} style={{ marginTop: 8, width: '100%', minHeight: 48, padding: '8px 12px', borderRadius: 8, background: ohs.failed > 0 ? 'rgba(59,130,246,0.14)' : 'rgba(34,197,94,0.10)', border: `1px solid ${ohs.failed > 0 ? 'rgba(59,130,246,0.22)' : 'rgba(34,197,94,0.18)'}`, color: ohs.failed > 0 ? '#60a5fa' : '#22c55e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Применить OHS в профиль {ohs.failed ? `(${ohs.failed}/6 → ${ohs.primaryDriver || 'ограничения'})` : '(OK)'}</button>
             <div style={{ marginTop: 8 }} data-wl="ortho-screen">
               <OrthoScreenCard compact />
             </div>
@@ -2174,13 +2220,13 @@ export const WLDiagnosticsHub: React.FC = () => {
                     return (
                       <div key={c.id} data-wl="corrective-pick" style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, background: 'rgba(59,130,246,0.06)', border: `1px solid ${isPref ? 'rgba(59,130,246,0.5)' : 'rgba(59,130,246,0.14)'}` }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <button onClick={() => togglePreferredCorr(wp, c.id)} aria-pressed={isPref} aria-label={`Выбрать ${c.nameRu}`} style={{ minWidth: 32, minHeight: 32, borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(59,130,246,0.3)', background: isPref ? '#3b82f6' : 'transparent', color: isPref ? '#fff' : '#60a5fa', fontSize: 13, fontWeight: 800 }}>{isPref ? '⭐' : '☆'}</button>
+                          <button type="button" onClick={() => togglePreferredCorr(wp, c.id)} aria-pressed={isPref} aria-label={`Выбрать ${c.nameRu}`} style={{ minWidth: 44, minHeight: 44, borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(59,130,246,0.3)', background: isPref ? '#3b82f6' : 'transparent', color: isPref ? '#fff' : '#60a5fa', fontSize: 13, fontWeight: 800 }}>{isPref ? '⭐' : '☆'}</button>
                           <div style={{ flex: 1, fontSize: 11, fontWeight: 700, color: '#fff' }}>{c.nameRu} <span style={{ color: '#60a5fa' }}>{c.protocolAdj.sets}×{c.protocolAdj.reps} @{c.protocolAdj.pct}%{kg ? ` (≈${kg} кг)` : ''} · RIR{c.protocolAdj.rir} · отдых {c.protocolAdj.restSeconds}с</span></div>
                         </div>
                         <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>🎯 {c.cues[0] || ''}{c.cues[1] ? ` · ${c.cues[1]}` : ''}</div>
                         {howNot && <div style={{ fontSize: 10, color: '#fca5a5', marginTop: 2 }}>⛔ {howNot}</div>}
                         <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>📈 {c.progression} · 📉 {c.regression}</div>
-                        <div style={{ fontSize: 9, color: '#fff', marginTop: 2, opacity: 0.85 }}>{c.matchReason} · {c.source}{d ? ` · Δ ${d.summary}` : ''}</div>
+                        <div style={{ fontSize: 10, color: '#fff', marginTop: 2, opacity: 0.85 }}>{c.matchReason} · {c.source}{d ? ` · Δ ${d.summary}` : ''}</div>
                       </div>
                     );
                   })}
@@ -2203,7 +2249,7 @@ export const WLDiagnosticsHub: React.FC = () => {
                           return (
                             <div key={cx.id} data-wl="corrective-complex" style={{ marginTop: 4, padding: '6px 8px', borderRadius: 8, background: 'rgba(168,85,247,0.07)', border: `1px solid ${isCxPref ? 'rgba(168,85,247,0.5)' : 'rgba(168,85,247,0.2)'}`, fontSize: 10, color: '#fff' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <button onClick={() => togglePreferredComplex(wp, cx.id)} aria-pressed={isCxPref} aria-label={`Вставить комплекс ${cx.nameRu}`} style={{ minWidth: 32, minHeight: 32, borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(168,85,247,0.4)', background: isCxPref ? '#a855f7' : 'transparent', color: '#fff', fontSize: 13, fontWeight: 800 }}>{isCxPref ? '⭐' : '☆'}</button>
+                                <button type="button" onClick={() => togglePreferredComplex(wp, cx.id)} aria-pressed={isCxPref} aria-label={`Вставить комплекс ${cx.nameRu}`} style={{ minWidth: 44, minHeight: 44, borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(168,85,247,0.4)', background: isCxPref ? '#a855f7' : 'transparent', color: '#fff', fontSize: 13, fontWeight: 800 }}>{isCxPref ? '⭐' : '☆'}</button>
                                 <div style={{ flex: 1 }}>🔗 Комплекс: {cx.nameRu} ({cx.parts.join(' + ')}) — {cx.protocol.sets}×{cx.protocol.reps} @{cx.protocol.pct}%{cxKg ? ` (≈${cxKg} кг)` : ''} · {cx.cue}</div>
                               </div>
                             </div>
@@ -2235,7 +2281,7 @@ export const WLDiagnosticsHub: React.FC = () => {
                   {steps.map(s => <div key={s.order} style={{ fontSize: 10, color: '#fff', marginTop: 3 }}>{s.order}. {s.nameRu} — {s.protocol.sets}×{s.protocol.reps} @{s.protocol.pct}% · {s.cue}</div>)}
                   {block.length > 0 && <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>📅 Волна {block.length} нед: {block.map(w => `Н${w.week} ${w.focus.split(' — ')[0]}`).join(' → ')}</div>}
                   {waveMixNote && <div data-wl="wave-mix" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🔀 {waveMixNote}</div>}
-                  <button data-wl="inject" onClick={handleInjectToPlan} style={{ width: '100%', marginTop: 8, minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>💉 Вставить коррекции в план (⭐ — первыми)</button>
+                  <button type="button" data-wl="inject" onClick={handleInjectToPlan} style={{ width: '100%', marginTop: 8, minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>💉 Вставить коррекции в план (⭐ — первыми)</button>
                 </div>
               );
             })()}
@@ -2277,7 +2323,7 @@ export const WLDiagnosticsHub: React.FC = () => {
             </div>
           )}
           {planAudit.hasPlan && planAudit.worstPhase && (
-            <button data-wl="worst" onClick={selectWorstPhase} style={{ minHeight: 44, marginTop: 6, padding: '6px 12px', borderRadius: 8, background: 'rgba(59,130,246,0.14)', border: '1px solid #1f3a5f', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+            <button type="button" data-wl="worst" onClick={selectWorstPhase} style={{ minHeight: 44, marginTop: 6, padding: '6px 12px', borderRadius: 8, background: 'rgba(59,130,246,0.14)', border: '1px solid #1f3a5f', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
               🎯 Худшая фаза: {WL_WEAKPOINT_LABELS[planAudit.worstPhase] || planAudit.worstPhase} ({ruCount(planAudit.byPhase[planAudit.worstPhase].sets, RU_SETS)}) → разобрать
             </button>
           )}
@@ -2289,19 +2335,19 @@ export const WLDiagnosticsHub: React.FC = () => {
             <div style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>📅 Спец-блок {specPreview.totalWeeks} нед: {specPreview.weeks.map(w => `Н${w.week} ${Object.values(w.targetSets)[0]}×5`).join(' · ')}</div>
             <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{specPreview.rationale[0]}</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              <button data-wl="inject" onClick={handleInjectToPlan} style={{ flex: 1, minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>💉 Вставить коррекции в план ({specPreview.weakPoints.length} фазы × все нед)</button>
-              <button data-wl="ics" onClick={handleExportIcs} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📅 ICS</button>
+              <button type="button" data-wl="inject" onClick={handleInjectToPlan} style={{ flex: 1, minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>💉 Вставить коррекции в план ({ruCount(specPreview.weakPoints.length, ['фаза', 'фазы', 'фаз'])} × все нед)</button>
+              <button type="button" data-wl="ics" onClick={handleExportIcs} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📅 ICS</button>
               <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#fff' }}>с нед<input data-wl="num" value={state.annualStartWeek} onChange={e => setState(s => ({ ...s, annualStartWeek: e.target.value }))} placeholder="1" style={{ width: 40, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#fff' }}>по<input data-wl="num" value={state.annualEndWeek} onChange={e => setState(s => ({ ...s, annualEndWeek: e.target.value }))} placeholder="—" style={{ width: 40, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <button data-wl="annual" onClick={handleAnnualSync} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🗓 В годовой синк</button>
-              {hasInjectPrev && <button data-wl="rollback" onClick={handleRollbackInject} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Откат</button>}
+              <button type="button" data-wl="annual" onClick={handleAnnualSync} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🗓 В годовой синк</button>
+              {hasInjectPrev && <button type="button" data-wl="rollback" onClick={handleRollbackInject} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Откат</button>}
             </div>
           </div>
         )}
         {/* V3: прогресс двоеборья + Sinclair */}
         <div style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 8 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>📈 Прогресс двоеборья + Sinclair (IWF 2021–2024)</div>
-          <div style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>Коэффициенты олимпийского цикла 2021–2024 — при смене цикла сверь на iwf.sport</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>📈 Прогресс двоеборья + Sinclair (IWF {progCycleEff})</div>
+          <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>Коэффициенты олимпийского цикла {progCycleEff} — при смене цикла сверь на iwf.sport</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
             <label style={{ fontSize: 11, color: '#fff' }}>Вес кг<br /><input value={state.progBw} onChange={e => setState(s => ({ ...s, progBw: e.target.value }))} placeholder={profileWeightKg ? String(profileWeightKg) : '80'} style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
             <label style={{ fontSize: 11, color: '#fff' }}>Рывок кг<br /><input value={state.progSnatch} onChange={e => setState(s => ({ ...s, progSnatch: e.target.value }))} placeholder="100" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
@@ -2310,24 +2356,24 @@ export const WLDiagnosticsHub: React.FC = () => {
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
             {(['male', 'female'] as const).map(sx => (
-              <button key={sx} onClick={() => setState(s => ({ ...s, progSex: sx }))} aria-pressed={progSexEff === sx} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: progSexEff === sx ? '#3b82f6' : '#1f3a5f', background: progSexEff === sx ? 'rgba(59,130,246,0.14)' : '#0a1629', color: progSexEff === sx ? '#3b82f6' : '#fff', fontSize: 10 }}>{sx === 'male' ? 'Муж' : 'Жен'}</button>
+              <button type="button" key={sx} onClick={() => setState(s => ({ ...s, progSex: sx }))} aria-pressed={progSexEff === sx} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: progSexEff === sx ? '#3b82f6' : '#1f3a5f', background: progSexEff === sx ? 'rgba(59,130,246,0.14)' : '#0a1629', color: progSexEff === sx ? '#3b82f6' : '#fff', fontSize: 10 }}>{sx === 'male' ? 'Муж' : 'Жен'}</button>
             ))}
             {(['2025-2028', '2021-2024'] as const).map(cy => (
-              <button key={cy} onClick={() => setState(s => ({ ...s, progCycle: cy }))} aria-pressed={progCycleEff === cy} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: progCycleEff === cy ? '#a855f7' : '#1f3a5f', background: progCycleEff === cy ? 'rgba(168,85,247,0.14)' : '#0a1629', color: progCycleEff === cy ? '#a855f7' : '#fff', fontSize: 10 }}>{cy}</button>
+              <button type="button" key={cy} onClick={() => setState(s => ({ ...s, progCycle: cy }))} aria-pressed={progCycleEff === cy} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: progCycleEff === cy ? '#a855f7' : '#1f3a5f', background: progCycleEff === cy ? 'rgba(168,85,247,0.14)' : '#0a1629', color: progCycleEff === cy ? '#a855f7' : '#fff', fontSize: 10 }}>{cy}</button>
             ))}
-            <button data-wl="prog-snap" onClick={takeProgSnapshot} style={{ marginLeft: 'auto', minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid #1f3a5f', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок</button>
+            <button type="button" data-wl="prog-snap" onClick={takeProgSnapshot} style={{ marginLeft: 'auto', minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid #1f3a5f', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок</button>
           </div>
           {progCalc && <div style={{ fontSize: 11, color: '#22c55e', marginTop: 6 }}>{progSexEff === 'female' ? '♀' : '♂'} Сумма {progCalc.total}кг · коэфф {progCalc.coeff?.toFixed(4)} · Sinclair {progCalc.sinclair} ({progCalc.cycle}){progCalc.q != null ? ` · Q-points ${progCalc.q}` : ''}{progCalc.qm != null ? ` · Q-masters ${progCalc.qm}` : ''}</div>}
           {progTrend && <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Тренд ({progTrend.n} зам.): сумма {progTrend.totalDelta > 0 ? '+' : ''}{progTrend.totalDelta}кг · вес {progTrend.bwDelta > 0 ? '+' : ''}{progTrend.bwDelta}кг{progTrend.sinclairDelta != null ? ` · Sinclair ${progTrend.sinclairDelta > 0 ? '+' : ''}${progTrend.sinclairDelta}` : ''}{progTrend.bestSinclair != null ? ` · лучший ${progTrend.bestSinclair} (${progTrend.bestDate})` : ''}{progTrend.qDelta != null ? ` · Q ${progTrend.qDelta > 0 ? '+' : ''}${progTrend.qDelta}` : ''}{progTrend.bestQ != null ? ` · лучший Q ${progTrend.bestQ} (${progTrend.bestQDate})` : ''}</div>}
           {ageScaleNote && <div data-wl="age-scale" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>🎂 {ageScaleNote.note}</div>}
           <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
-            <button data-wl="phase-snap" onClick={takePhaseSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(168,85,247,0.12)', border: '1px solid rgba(168,85,247,0.25)', color: '#a78bfa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>🗂 Фазы: снимок ({weakPoints.length || 0})</button>
+            <button type="button" data-wl="phase-snap" onClick={takePhaseSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(168,85,247,0.12)', border: '1px solid rgba(168,85,247,0.25)', color: '#a78bfa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>🗂 Фазы: снимок ({weakPoints.length || 0})</button>
             {phaseTrend ? <span data-wl="phase-trend" style={{ fontSize: 10, color: '#fff' }}>{phaseTrend.text} · пересними через 4–6 нед</span> : <span style={{ fontSize: 10, color: '#fff' }}>Re-screen фаз: 2+ снимка покажут «ушло/висит»</span>}
           </div>
         </div>
         {weakPoints.length > 0 && (
           <div data-wl="bridge-preview" style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.18)' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e' }}>📦 Что уедет в конструктор ({weakPoints.length} фазы · {specPreview?.totalWeeks ?? 0} нед спец-блока)</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e' }}>📦 Что уедет в конструктор ({ruCount(weakPoints.length, ['фаза', 'фазы', 'фаз'])} · {specPreview?.totalWeeks ?? 0} нед спец-блока)</div>
             {weakPoints.map((wp) => {
               const pref = (state.preferredCorr || {})[wp];
               const top = top3For(wp);
@@ -2351,10 +2397,10 @@ export const WLDiagnosticsHub: React.FC = () => {
           </div>
         )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button data-wl="apply-bottom" onClick={applyToConstructor} style={{ flex: 1, minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>→ Применить в ТА-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
-          <button data-wl="export-html" onClick={handleExport} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 HTML</button>
-          <button data-wl="print" onClick={handlePrint} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 Печать</button>
-          <button data-wl="export-csv" onClick={handleExportCsv} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📊 CSV</button>
+          <button type="button" data-wl="apply-bottom" onClick={applyToConstructor} style={{ flex: 1, minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>→ Применить в ТА-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
+          <button type="button" data-wl="export-html" onClick={handleExport} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 HTML</button>
+          <button type="button" data-wl="print" onClick={handlePrint} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 Печать</button>
+          <button type="button" data-wl="export-csv" onClick={handleExportCsv} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📊 CSV</button>
         </div>
       </div>
     </div>
