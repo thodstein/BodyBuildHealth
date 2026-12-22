@@ -22,6 +22,7 @@ import { RU_DELI_FOODS } from '../../data/ru-deli-foods';
 import {
   RU_RETAIL_FOODS,
   RU_RETAIL_STORES,
+  findRuRetailByBarcode,
   type RuRetailStoreId,
 } from '../../data/ru-retail-foods';
 import {
@@ -1558,7 +1559,7 @@ const CatalogTab: React.FC = () => {
   const [catStore, setCatStore] = React.useState<RuRetailStoreId | 'all'>('all');
   const [catTargetMeal, setCatTargetMeal] = React.useState<string>(() => mealForNow());
   const [catDiet, setCatDiet] = React.useState<'all' | 'high_protein' | 'low_gi' | 'high_fiber' | 'lactose_free'>('all');
-  const [catSort, setCatSort] = React.useState<'default' | 'kcal' | 'protein' | 'quality' | 'gi'>('default');
+  const [catSort, setCatSort] = React.useState<'default' | 'kcal' | 'protein' | 'fiber' | 'quality' | 'gi'>('default');
   const [showExclusive, setShowExclusive] = React.useState(false);
   const [catExpanded, setCatExpanded] = React.useState<string | null>(null);
   const [catNotice, setCatNotice] = React.useState<{ text: string; ok: boolean } | null>(null);
@@ -1742,11 +1743,22 @@ const CatalogTab: React.FC = () => {
     else if (catDiet === 'low_gi') result = result.filter((f: any) => (Number(f.gi) || 0) > 0 && Number(f.gi) <= 45);
     else if (catDiet === 'high_fiber') result = result.filter((f: any) => (Number(f.fiber) || 0) >= 4);
     else if (catDiet === 'lactose_free')
-      result = result.filter(
-        (f: any) => f.isDairyFree || !Array.isArray(f.allergens) || !f.allergens.includes('dairy'),
-      );
+      result = result.filter((f: any) => {
+        if (f.isDairyFree) return true;
+        if (Array.isArray(f.allergens) && f.allergens.includes('dairy')) return false;
+        const label = `${f.name || ''} ${f.brand || ''}`.toLowerCase();
+        if (/(alpro|planto|nemoloko|овсян|миндал|соев|кокос|безлактоз|без лактоз)/i.test(label)) return true;
+        return f.category !== 'dairy';
+      });
     if (q) {
-      if (q.length >= 2) {
+      const digitsOnly = q.replace(/\D/g, '');
+      const barcodeHit =
+        digitsOnly.length >= 8 && /^\d+$/.test(q.replace(/[\s-]+/g, ''))
+          ? findRuRetailByBarcode(digitsOnly)
+          : null;
+      if (barcodeHit) {
+        result = [barcodeHit];
+      } else if (q.length >= 2) {
         result = searchLocalFoods(result, catSearch, 120).map((m) => m.item);
       } else {
         const norm = (s: string) => (s || '').toLowerCase().replace(/ё/g, 'е');
@@ -1757,6 +1769,7 @@ const CatalogTab: React.FC = () => {
     }
     if (catSort === 'kcal') result = [...result].sort((a: any, b: any) => (a.kcal || 0) - (b.kcal || 0));
     else if (catSort === 'protein') result = [...result].sort((a: any, b: any) => (b.protein || 0) - (a.protein || 0));
+    else if (catSort === 'fiber') result = [...result].sort((a: any, b: any) => (b.fiber || 0) - (a.fiber || 0));
     else if (catSort === 'quality')
       result = [...result].sort((a: any, b: any) => (b.bb_quality_score || 0) - (a.bb_quality_score || 0));
     else if (catSort === 'gi') result = [...result].sort((a: any, b: any) => (a.gi || 999) - (b.gi || 999));
@@ -1987,6 +2000,7 @@ const CatalogTab: React.FC = () => {
             {[
               { id: 'default', l: 'По умолчанию' },
               { id: 'protein', l: 'Белок ↓' },
+              { id: 'fiber', l: 'Клетчатка ↓' },
               { id: 'kcal', l: 'Ккал ↑' },
               { id: 'quality', l: 'BB-оценка ↓' },
               { id: 'gi', l: 'ГИ ↑' },

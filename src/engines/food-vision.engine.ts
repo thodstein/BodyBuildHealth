@@ -184,19 +184,31 @@ export function mapFoodPayloadToMeals(payload: FoodVisionFoodPayload): {
     if (!food) {
       if (item.estimate) {
         const estimate = item.estimate;
+        const rawP = Number(estimate.proteinPer100g) || 0;
+        const rawF = Number(estimate.fatPer100g) || 0;
+        const rawC = Number(estimate.carbsPer100g) || 0;
+        const rawKcal = Number(estimate.kcalPer100g) || 0;
+        const p = round1(Math.max(0, Math.min(100, rawP)));
+        const f = round1(Math.max(0, Math.min(100, rawF)));
+        const c = round1(Math.max(0, Math.min(100, rawC)));
+        const computedKcal = Math.round(p * 4 + f * 9 + c * 4);
+        const clampedKcal = Math.round(Math.max(0, Math.min(950, rawKcal > 0 ? rawKcal : computedKcal)));
+        const wasClamped = rawP > 100 || rawF > 100 || rawC > 100 || rawKcal > 950 || rawP < 0 || rawF < 0 || rawC < 0 || rawKcal < 0;
         pushUnique(
           warnings,
-          `«${item.name}» нет в локальной базе — КБЖУ оценены ИИ (низкая точность), проверьте перед сохранением.`,
+          wasClamped
+            ? `«${item.name}»: оценка ИИ содержала физически невозможные значения и была ограничена — проверьте КБЖУ вручную.`
+            : `«${item.name}» нет в локальной базе — КБЖУ оценены ИИ (низкая точность), проверьте перед сохранением.`,
         );
         items.push({
           name: item.name,
           qty: `${grams} г`,
           qtyGrams: grams,
           // estimate уже «на 100 г» — формат очереди совпадает, пересчёт не нужен.
-          kcal: Math.round(estimate.kcalPer100g),
-          p: round1(estimate.proteinPer100g),
-          f: round1(estimate.fatPer100g),
-          c: round1(estimate.carbsPer100g),
+          kcal: clampedKcal,
+          p,
+          f,
+          c,
           category: item.category || 'other',
           confidence: round1(Math.min(0.3, confidence || 0.3)),
         });
@@ -218,7 +230,7 @@ export function mapFoodPayloadToMeals(payload: FoodVisionFoodPayload): {
       p: food.protein,
       f: food.fat,
       c: food.carbs,
-      micros: fillMissingMicros(food.name, grams),
+      micros: fillMissingMicros(food.name, grams, {}, food),
       foodId: food.id,
       category: food.category,
       confidence: round1(warning ? Math.min(0.5, confidence) : confidence),

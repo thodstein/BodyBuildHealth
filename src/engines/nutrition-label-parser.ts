@@ -209,9 +209,18 @@ function findCalories(text: string, basis: NutritionLabelBasis): { kcal: number;
 type MacroKey = 'p' | 'f' | 'c';
 
 const MACRO_PATTERNS: Record<MacroKey, RegExp[]> = {
-  p: [new RegExp(`(?:белк[а-яё]*|протеин[а-яё]*|proteins?)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'), new RegExp(`(?:^|\\s)б\\s*[:\\-–—]\\s*${LABEL_NUMBER}`, 'i')],
-  f: [new RegExp(`(?:жир[а-яё]*|fats?)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'), new RegExp(`(?:^|\\s)ж\\s*[:\\-–—]\\s*${LABEL_NUMBER}`, 'i')],
-  c: [new RegExp(`(?:углевод[а-яё]*|carbohydrates?|carbs?)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'), new RegExp(`(?:^|\\s)у\\s*[:\\-–—]\\s*${LABEL_NUMBER}`, 'i')],
+  p: [
+    new RegExp(`(?:белк[а-яё]*|протеин[а-яё]*|proteins?)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'),
+    new RegExp(`(?:^|\\s)б\\s*[:\\-–—]?\\s*${LABEL_NUMBER}(?=\\s*(?:г|g|[,;/]|\\s+ж|\\s*$))`, 'i'),
+  ],
+  f: [
+    new RegExp(`(?:жир[а-яё]*|fats?)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'),
+    new RegExp(`(?:^|\\s)ж\\s*[:\\-–—]?\\s*${LABEL_NUMBER}(?=\\s*(?:г|g|[,;/]|\\s+у|\\s*$))`, 'i'),
+  ],
+  c: [
+    new RegExp(`(?:углевод[а-яё]*|carbohydrates?|carbs?)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'),
+    new RegExp(`(?:^|\\s)у\\s*[:\\-–—]?\\s*${LABEL_NUMBER}(?=\\s*(?:г|g|[,;/]|\\s*$))`, 'i'),
+  ],
 };
 
 // Подпись без значения («Белки, г»), за которой число стоит на следующей
@@ -269,7 +278,34 @@ function parseMacros(lines: string[]): Record<MacroKey, number> {
 }
 
 function findFiber(text: string): number {
-  const match = text.match(new RegExp(`(?:пищевые\\s+волокна|клетчатк[а-яё]*|fiber)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'));
+  const match = text.match(
+    new RegExp(
+      `(?:пищевые\\s+волокна|клетчатк[а-яё]*|dietary\\s+fib(?:er|re)|fib(?:er|re)|волокн[а-яё]*)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`,
+      'i',
+    ),
+  );
+  return match ? numeric(match[1]) : 0;
+}
+
+function findSaltGrams(text: string): number {
+  const match = text.match(new RegExp(`(?:соль|salt)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'));
+  return match ? numeric(match[1]) : 0;
+}
+
+function findSugarGrams(text: string): number {
+  const match = text.match(
+    new RegExp(`(?:в\\s*т\\.?\\s*ч\\.?\\s*сахар[а-яё]*|сахар[а-яё]*|sugars?)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`, 'i'),
+  );
+  return match ? numeric(match[1]) : 0;
+}
+
+function findSatFatGrams(text: string): number {
+  const match = text.match(
+    new RegExp(
+      `(?:насыщенн[а-яё]*\\s+жирн[а-яё]*\\s+кислот[а-яё]*|насыщенн[а-яё]*\\s+жир[а-яё]*|saturated\\s+fat)\\s*(?:,?\\s*(?:г|g))?\\s*[:\\-–—]?\\s*${LABEL_NUMBER}`,
+      'i',
+    ),
+  );
   return match ? numeric(match[1]) : 0;
 }
 
@@ -293,6 +329,9 @@ export function parseNutritionLabel(text: string): ParsedNutritionLabel | null {
   const calories = findCalories(normalized, basis);
   const macros = parseMacros(lines);
   let fiber = findFiber(normalized);
+  const saltRaw = findSaltGrams(normalized);
+  const sugarRaw = findSugarGrams(normalized);
+  const satFatRaw = findSatFatGrams(normalized);
 
   let kcal = calories.kcal;
   let protein = macros.p;
@@ -332,6 +371,17 @@ export function parseNutritionLabel(text: string): ParsedNutritionLabel | null {
     }
   }
   if (fiber > 0) micros.fiber_g = round1(fiber);
+  // На российских/европейских этикетках (ТР ТС 022/2011) пишут «Соль», а не «Натрий».
+  // Пересчёт: 1 г NaCl ≈ 393 мг Na.
+  if (saltRaw > 0 && micros.sodium_mg === undefined) {
+    micros.sodium_mg = Math.round(saltRaw * factor * 393);
+  }
+  if (sugarRaw > 0 && micros.sugar_g === undefined) {
+    micros.sugar_g = round1(sugarRaw * factor);
+  }
+  if (satFatRaw > 0 && micros.sat_fat_g === undefined) {
+    micros.sat_fat_g = round1(satFatRaw * factor);
+  }
 
   const macroKcal = protein * 4 + fat * 9 + carbs * 4;
   if (kcal > 0 && macroKcal > 0 && (macroKcal < kcal * 0.55 || macroKcal > kcal * 1.45)) {
@@ -366,13 +416,13 @@ function hasNoNutritionValues(kcal: number, protein: number, fat: number, carbs:
 }
 
 const CATEGORY_KEYWORDS: Array<[CustomFoodEntry['category'], RegExp]> = [
-  ['protein', /(мясо|куриц|индейк|говяд|свинин|рыб|лосос|тунец|яйц|творог|протеин|фарш|колбас|сосиск)/i],
-  ['dairy', /(молок|кефир|йогурт|сыр|сливк|масло\s+сливочн|ряженк|сметан)/i],
-  ['carb', /(хлеб|батон|макарон|паст|рис|греч|овсян|хлопь|круп|мука|сахар|шоколад|печень|конфет)/i],
-  ['fat', /(орех|семеч|масло|авокадо|оливк)/i],
-  ['veg_fruit', /(овощ|фрукт|яблок|банан|ягод|помидор|огур|капуст|морков|салат)/i],
-  ['grain', /(зерн|отруб|киноа|булгур|перлов|пшен)/i],
-  ['supplement', /(витамин|добавк|bcaa|креатин|протеин\s+порош)/i],
+  ['supplement', /(витамин|добавк|bcaa|креатин|протеин\s*(?:порош|сывороточ|изолят|казеин)?|батончик\s+протеин|bombbar|chikalab|proteinrex|fitkit|fitness\s*shock)/i],
+  ['protein', /(мясо|куриц|индейк|говяд|свинин|рыб|лосос|форел|тунец|яйц|фарш|колбас|сосиск|ветчин|пастром|кревет|кальмар|джерки|тофу|шаурм|шаверм)/i],
+  ['dairy', /(молок|кефир|йогурт|творог|творож|сыр(?!о)|сырник|сливк|масло\s+сливочн|ряженк|сметан|скир|skyr|айран|тан)/i],
+  ['carb', /(хлеб|батон|лаваш|пита|макарон|паст|рис|лапш|пельмен|вареник|мука|сахар|шоколад|печень|конфет|зефир|пастил|онигири|сэндвич)/i],
+  ['fat', /(орех|семеч|масло|авокадо|оливк|хумус|урбеч|паста\s+арахис)/i],
+  ['veg_fruit', /(овощ|фрукт|яблок|банан|ягод|помидор|огур|капуст|морков|салат|финик|кураг|чернослив)/i],
+  ['grain', /(зерн|отруб|киноа|булгур|перлов|пшен|греч|овсян|хлопь|круп|гранол|мюсли|псиллиум|хлебц)/i],
 ];
 
 export function detectLabelCategory(name: string): CustomFoodEntry['category'] {

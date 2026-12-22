@@ -604,7 +604,7 @@ function numberFrom(text: string | undefined, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
-function foodMicrosPer100(food?: FoodItem): NutritionMicros {
+export function foodMicrosPer100(food?: FoodItem): NutritionMicros {
   const source = food?.micros || {};
   const map: Record<string, string> = { Ca: 'calcium_mg', Fe: 'iron_mg', Mg: 'magnesium_mg', P: 'phosphorus_mg', K: 'potassium_mg', Na: 'sodium_mg', Zn: 'zinc_mg', Se: 'selenium_mcg', VitA: 'vitamin_a_mcg', VitC: 'vitamin_c_mg', VitD: 'vitamin_d_mcg', VitE: 'vitamin_e_mg', VitK: 'vitamin_k_mcg', VitB12: 'vitamin_b12_mcg' };
   const out = Object.entries(map).reduce<NutritionMicros>((acc, [from, to]) => {
@@ -619,7 +619,12 @@ function foodMicrosPer100(food?: FoodItem): NutritionMicros {
   return out;
 }
 
-export function fillMissingMicros(name: string, grams: number, existing: NutritionMicros = {}): NutritionMicros {
+export function fillMissingMicros(
+  name: string,
+  grams: number,
+  existing: NutritionMicros = {},
+  resolvedFood?: FoodItem,
+): NutritionMicros {
   const out: NutritionMicros = { ...existing };
   // Клетчатка живёт под двумя ключами: `Fiber` в micros FOOD_DB и `fiber_g` —
   // канон дневника. Переносим в канон и убираем дубль, иначе агрегат дня
@@ -629,7 +634,7 @@ export function fillMissingMicros(name: string, grams: number, existing: Nutriti
     if (!(Number((out as any).fiber_g) > 0)) (out as any).fiber_g = legacyFiber;
     delete (out as any).Fiber;
   }
-  const food = findFood(name);
+  const food = resolvedFood || findFood(name);
   if (!food || !Number.isFinite(grams) || grams <= 0) return out;
   const factor = grams / 100;
   return Object.entries(foodMicrosPer100(food)).reduce<NutritionMicros>((acc, [key, value]) => {
