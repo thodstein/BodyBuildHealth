@@ -352,12 +352,24 @@ describe('доцикл: живое обновление + быстрый сет 
       'utf8',
     );
     const dash = readFileSync('src/ui/screens/DashboardScreen.native.tsx', 'utf8');
+    const app = readFileSync('src/App.tsx', 'utf8');
     const sync = readFileSync('src/ui/native/widget-sync.ts', 'utf8');
     expect(java).toContain('TARGET_TRAINING_QUICK');
     expect(prov).toContain('TARGET_TRAINING_QUICK');
     expect(sync).toContain("actionTarget: 'training_quick'");
     expect(dash).toContain("target === 'training_quick'");
     expect(dash).toContain("new Event('he-workout-quick-set')");
+    // Холодный старт: событие через 700 мс терялось до подписки плеера.
+    // Намерение пишется в sessionStorage до навигации и потребляется плеером;
+    // событие-будильник шлётся, только если намерение ещё не забрано.
+    for (const src of [app, dash]) {
+      expect(src).toContain('markPendingQuickSet()');
+      expect(src).toContain('hasPendingQuickSet()');
+    }
+    expect(dash.indexOf('markPendingQuickSet()')).toBeLessThan(dash.indexOf("new Event('he-workout-quick-set')"));
+    expect(app.indexOf('markPendingQuickSet()')).toBeLessThan(app.indexOf("new Event('he-workout-quick-set')"));
+    const player = readFileSync('src/ui/screens/SRCBBScreen_parts/SessionPlayer.tsx', 'utf8');
+    expect(player).toContain('consumePendingQuickSet()');
   });
 
   it('виджеты переведены на живой хук (не на разовое чтение)', () => {

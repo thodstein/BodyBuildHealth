@@ -134,7 +134,7 @@
             android:contentDescription="Записать подход: Жим лёжа"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="＋"
+            android:text="✓"
             android:textColor="#C9F73A"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -202,7 +202,7 @@
             android:contentDescription="Записать подход: Тяга штанги в наклоне"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="＋"
+            android:text="✓"
             android:textColor="#C9F73A"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -270,7 +270,7 @@
             android:contentDescription="Записать подход: Разведения гантелей"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="＋"
+            android:text="✓"
             android:textColor="#C9F73A"
             android:textSize="13sp"
             android:textStyle="bold" />

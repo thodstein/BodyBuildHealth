@@ -116,6 +116,7 @@ import {
 import { getVolumeLandmarks, checkVolumeStatus, MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import { ruCount, RU_APPROACHES, RU_EXERCISES, RU_SETS } from '../../../engines/ru-plural';
 import { writePlanDaySelection, todayPlanDate } from '../../../core/plan-day-selection';
+import { consumePendingQuickSet } from '../../../core/widget-quick-set';
 import { applyPendingPlanReplaceIfIdle, requestPlanExerciseReplace } from '../../../core/plan-exercise-replace';
 import { getProfileUnits, weightUnitLabel } from '../../../core/profile-units';
 import {
@@ -556,6 +557,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   const logOneRef = useRef<(ei: number, si: number) => boolean>(() => false);
   // «+ Сет» из виджета, пришедший до старта сессии: undefined — ожидания нет.
   const pendingQuickRef = useRef<Event | null | undefined>(undefined);
+  // Авто-продолжение живой сессии (he:auto-resume-live) уже запланировано:
+  // отложенный «+ Сет» не должен стартовать основную часть вторым вызовом.
+  const autoResumePendingRef = useRef(false);
   // Завершение из виджета, пока плеер открыт: завершить сессию целиком умеет только плеер
   // (длительность, sRPE, RIR-калибровка, заминка), поэтому виджет только просит его.
   const finishRef = useRef<() => boolean>(() => false);
@@ -1891,10 +1895,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       hasActive = false;
     }
     if (!hasActive) return;
+    autoResumePendingRef.current = true;
     const t = window.setTimeout(() => {
+      autoResumePendingRef.current = false;
       startMainRef.current();
     }, 0);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      autoResumePendingRef.current = false;
+    };
   }, []);
 
   const finish = (): boolean => {
@@ -3670,8 +3679,28 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   };
 
   // ── Быстрый сет из дока/виджета («+ Сет» без прокрутки к подходу) ──
+  // Записать первый незаписанный рабочий подход; false — свободных нет или
+  // движок отказал (лимит веса/нулевой вес).
+  const logNextUnlogged = React.useCallback((): boolean => {
+    if (!day || !Array.isArray(day.exercises)) return false;
+    for (let ei = 0; ei < day.exercises.length; ei++) {
+      // Активатор разминки в рабочие подходы не пишется — «+ Сет» идёт дальше.
+      if (day.exercises[ei].warmupActivator) continue;
+      for (let si = 0; si < day.exercises[ei].targetSets.length; si++) {
+        if (!loggedSet[keyFor(ei, si)]) {
+          return logOne(ei, si);
+        }
+      }
+    }
+    return false;
+  }, [day, loggedSet, logOne]);
+
   React.useEffect(() => {
     const onQuickSet = (ev?: Event) => {
+      // Тап «+ Сет» с виджета кладёт намерение в sessionStorage (см.
+      // widget-quick-set): событие-будильник забирает его, чтобы отложенный
+      // эффект ниже не записал второй подход. Внутренний пульт флаг не ставит.
+      consumePendingQuickSet();
       if (!day || !Array.isArray(day.exercises)) return;
       if (phase !== 'main') {
         // «＋ Сет» с нативного виджета может прийти в фазу ready (сессия ещё не
@@ -3684,26 +3713,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         }
         return;
       }
-      for (let ei = 0; ei < day.exercises.length; ei++) {
-        // Активатор разминки в рабочие подходы не пишется — «+ Сет» идёт дальше.
-        if (day.exercises[ei].warmupActivator) continue;
-        for (let si = 0; si < day.exercises[ei].targetSets.length; si++) {
-          if (!loggedSet[keyFor(ei, si)]) {
-            // Пульту отвечаем только при реальной записи: отказ движка (лимит веса,
-            // нулевой вес) раньше считался успехом и виджет показывал фантомный сет.
-            const ok = logOne(ei, si);
-            (ev as CustomEvent | undefined)?.detail?.handled?.(ok);
-            return;
-          }
-        }
-      }
-      // Свободных подходов не осталось — отвечаем явным отказом, иначе виджет
-      // считает, что запрос не дошёл, и открывает сессию повторно.
-      (ev as CustomEvent | undefined)?.detail?.handled?.(false);
+      // Пульту отвечаем только при реальной записи: отказ движка (лимит веса,
+      // нулевой вес) раньше считался успехом и виджет показывал фантомный сет.
+      const ok = logNextUnlogged();
+      (ev as CustomEvent | undefined)?.detail?.handled?.(ok);
     };
     window.addEventListener('he-workout-quick-set', onQuickSet as EventListener);
     return () => window.removeEventListener('he-workout-quick-set', onQuickSet as EventListener);
-  }, [phase, day, loggedSet, logOne]);
+  }, [phase, day, loggedSet, logNextUnlogged]);
 
   // «Готово»/закрытие карточки: плеер не размонтируется (прячется display:none),
   // поэтому итог прошлой тренировки надо сбросить самим — иначе следующее
@@ -3795,20 +3812,32 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     const ev = pendingQuickRef.current;
     pendingQuickRef.current = undefined;
     if (!day || !Array.isArray(day.exercises)) return;
-    for (let ei = 0; ei < day.exercises.length; ei++) {
-      // Активатор разминки пропускаем: его подходы не входят в рабочий объём.
-      if (day.exercises[ei].warmupActivator) continue;
-      const sets = day.exercises[ei]?.targetSets || [];
-      for (let si = 0; si < sets.length; si++) {
-        if (!loggedSet[keyFor(ei, si)]) {
-          const ok = logOne(ei, si);
-          (ev as CustomEvent | undefined)?.detail?.handled?.(ok);
-          return;
+    const ok = logNextUnlogged();
+    (ev as CustomEvent | undefined)?.detail?.handled?.(ok);
+  }, [phase, session, day, loggedSet, logNextUnlogged]);
+
+  // «+ Сет» с виджета «Тренировка» на холодном старте: событие-будильник через
+  // 700 мс прилетает до подписки и теряется, поэтому намерение лежит в
+  // sessionStorage (widget-quick-set) и потребляется здесь, когда плеер реально
+  // смонтирован и фаза известна. В ready — стартуем основную часть и доводим
+  // подход через pendingQuickRef; в main — пишем сразу.
+  React.useEffect(() => {
+    if (phase !== 'ready' && phase !== 'main') return;
+    if (!day || !Array.isArray(day.exercises)) return;
+    if (!consumePendingQuickSet()) return;
+    if (phase === 'ready') {
+      if (pendingQuickRef.current === undefined) {
+        pendingQuickRef.current = null;
+        // Живую сессию уже подхватит авто-продолжение (he:auto-resume-live):
+        // второй startMain() архивировал бы только что стартовавшую сессию.
+        if (!autoResumePendingRef.current && startMainRef.current() === false) {
+          pendingQuickRef.current = undefined;
         }
       }
+      return;
     }
-    (ev as CustomEvent | undefined)?.detail?.handled?.(false);
-  }, [phase, session, day, loggedSet, logOne]);
+    logNextUnlogged();
+  }, [phase, day, loggedSet, logNextUnlogged]);
 
   // Подход из нативного виджета, пока плеер открыт: виджет не пишет в хранилище сам,
   // а просит плеер записать подход — иначе следующий автосейв плеера сотрёт его.

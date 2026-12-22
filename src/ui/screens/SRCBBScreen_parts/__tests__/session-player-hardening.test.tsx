@@ -23,6 +23,7 @@ import {
   saveActiveSession,
   startSession,
 } from '../../../../engines/workout-logger.engine';
+import { consumePendingQuickSet, hasPendingQuickSet, markPendingQuickSet } from '../../../../core/widget-quick-set';
 
 const btn = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => (b.textContent || '').includes(text)) as
@@ -86,6 +87,7 @@ function startMain(container: HTMLElement) {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   vi.restoreAllMocks();
   vi.spyOn(StrengthDiary.prototype, 'getLastSession').mockResolvedValue(null);
 });
@@ -93,6 +95,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('SessionPlayer — подходы с собственным весом', () => {
@@ -434,6 +437,45 @@ describe('SessionPlayer — «+ Сет» из виджета до старта �
     });
     expect(handled).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('⏹ Завершить');
+    unmount();
+  });
+
+  it('холодный старт: отложенное намерение из sessionStorage не теряется, когда событие пришло до подписки', async () => {
+    // App/DashboardNative ставят метку до навигации, событие через 700 мс
+    // прилетело, когда плеер ещё не смонтирован (холодный старт WebView).
+    markPendingQuickSet();
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+
+    await vi.waitFor(() => {
+      const active = loadActiveSession();
+      expect(active?.exercises?.[0]?.sets?.length).toBe(1);
+    });
+    expect(container.textContent).toContain('⏹ Завершить');
+    // Намерение одноразовое: отложенный эффект его забрал.
+    expect(hasPendingQuickSet()).toBe(false);
+    unmount();
+  });
+
+  it('событие-будильник забирает намерение само: отложенный эффект не запишет второй подход', async () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    expect(loadActiveSession()?.exercises?.[0]?.sets?.length).toBe(1);
+
+    // «+ Сет» в тёплом плеере: метка + событие через 700 мс.
+    markPendingQuickSet();
+    const handled = vi.fn();
+    fireEvent(window, new CustomEvent('he-workout-quick-set', { detail: { handled } }));
+
+    expect(handled).toHaveBeenCalledTimes(1);
+    expect(handled).toHaveBeenCalledWith(true);
+    // Событие сняло метку: отложенный эффект (перерисовка после записи) не
+    // должен записать второй подход.
+    expect(hasPendingQuickSet()).toBe(false);
+    expect(consumePendingQuickSet()).toBe(false);
+    await vi.waitFor(() => {
+      expect(loadActiveSession()?.exercises?.[0]?.sets?.length).toBe(2);
+    });
     unmount();
   });
 });

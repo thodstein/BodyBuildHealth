@@ -12,6 +12,7 @@ import { HeroImg } from '../HeroImg';
 import { consumeWidgetLaunch, queueWidgetSize } from '../../core/widget-bridge';
 import { todayPlanDate, writePlanDaySelection } from '../../core/plan-day-selection';
 import { storeExerciseSheetDeepLink, storeSummaryPeriodDeepLink } from '../../core/widget-deep-link';
+import { hasPendingQuickSet, markPendingQuickSet } from '../../core/widget-quick-set';
 import { syncAllWidgets } from '../native/widget-sync';
 import { usePullToRefresh } from '../native/usePullToRefresh';
 import { getLocale } from '../../data/interactions-labels';
@@ -240,11 +241,18 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
           } catch {
             /* ignore */
           }
+          // Намерение «записать следующий подход» переживает медленный холодный
+          // старт (sessionStorage): событие через 700 мс терялось до подписки
+          // плеера — приложение открывалось, а подход не записывался. Метка —
+          // до навигации, событие ниже только будит уже смонтированный плеер.
+          markPendingQuickSet();
           onNavigate?.('training:runtime');
           window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));
           // Даём плееру смонтироваться и записать первый незалогированный подход.
           window.setTimeout(() => {
             if (!alive) return;
+            // Плеер уже забрал отложенное намерение — не шлём событие второй раз.
+            if (!hasPendingQuickSet()) return;
             window.dispatchEvent(new Event('he-workout-quick-set'));
           }, 700);
           return;

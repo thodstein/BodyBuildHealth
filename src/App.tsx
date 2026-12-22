@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react
 import { registry } from './core/data/registry';
 import { localIsoDate } from './core/local-date';
 import { storeExerciseSheetDeepLink, storeSummaryPeriodDeepLink } from './core/widget-deep-link';
+import { hasPendingQuickSet, markPendingQuickSet } from './core/widget-quick-set';
 import { DashboardScreen } from './ui/screens/DashboardScreen';
 import { InfoErrorBoundary } from './ui/components/InfoErrorBoundary';
 
@@ -952,11 +953,22 @@ export default function App() {
                 /* виджеты — необязательный слой */
               });
           }
+          if (target === 'training_quick') {
+            // «+ Сет» с виджета «Тренировка»: намерение переживает медленный
+            // холодный старт (sessionStorage), событие ниже — только будильник
+            // для уже смонтированного плеера. Метка — до навигации: плеер мог
+            // смонтироваться и подписаться раньше таймера.
+            markPendingQuickSet();
+          }
           go('training', 'runtime');
           window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));
           if (target === 'training_quick') {
             window.setTimeout(() => {
-              if (alive) window.dispatchEvent(new Event('he-workout-quick-set'));
+              if (!alive) return;
+              // Плеер уже забрал отложенное намерение — второй раз не шлём,
+              // иначе один тап «+ Сет» записал бы два подхода.
+              if (!hasPendingQuickSet()) return;
+              window.dispatchEvent(new Event('he-workout-quick-set'));
             }, 700);
           }
           return;

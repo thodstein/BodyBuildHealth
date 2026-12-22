@@ -426,6 +426,14 @@ describe('статический превью виджета «Проведен�
       expect(tapTargetBlock(preview, id)).toContain('android:contentDescription=');
     }
   });
+
+  it('кнопка строки в превью — как у живого виджета («✓»), а не мёртвый «＋»', () => {
+    // Превью рисует одну кнопку записи подхода в строке (живая строка: ✎/✓/⋯).
+    // «＋» в превью обещал кнопку, которой в живом виджете нет.
+    expect(preview).not.toContain('＋');
+    expect(preview).toContain('android:text="✓"');
+    expect(preview).toContain('android:contentDescription="Записать подход: Жим лёжа"');
+  });
 });
 
 describe('доступность кнопок живого виджета', () => {
