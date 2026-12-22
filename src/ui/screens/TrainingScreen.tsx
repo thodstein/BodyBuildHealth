@@ -515,7 +515,29 @@ export const TrainingScreen: React.FC<{
   const [customExercises, setCustomExercises] = useState<{ name: string; sets: number; reps: number; rir: number }[]>(
     () => {
       try {
-        return JSON.parse(localStorage.getItem('myTrainingExercises') || '[]');
+        const raw = JSON.parse(localStorage.getItem('myTrainingExercises') || '[]');
+        if (!Array.isArray(raw)) return [];
+        return raw
+          .filter((x) => x && typeof x === 'object')
+          .map((x: any) => ({
+            name: typeof x.name === 'string' ? x.name.trim() : '',
+            sets: Number(x.sets),
+            reps: Number(x.reps),
+            rir: x.rir === undefined || x.rir === null ? 2 : Number(x.rir),
+          }))
+          .filter(
+            (x) =>
+              x.name &&
+              Number.isInteger(x.sets) &&
+              x.sets >= 1 &&
+              x.sets <= 20 &&
+              Number.isInteger(x.reps) &&
+              x.reps >= 1 &&
+              x.reps <= 100 &&
+              Number.isFinite(x.rir) &&
+              x.rir >= 0 &&
+              x.rir <= 10,
+          );
       } catch {
         return [];
       }
@@ -773,6 +795,11 @@ export const TrainingScreen: React.FC<{
       setZone('diary');
       setPage('tabs');
       setTab(initialSubTab as TrainingTab);
+    } else if (initialSubTab === 'mytraining') {
+      // «Мои тренировки» — раздел зоны «Библиотека» (не дневника).
+      setZone('library');
+      setPage('tabs');
+      setTab('mytraining');
     } else if (initialSubTab === 'volume_hub') {
       // Deep-link на Объём-хаб без контекста — глобальный популяционный режим.
       setVolumeHubDivision(undefined);
@@ -877,7 +904,7 @@ export const TrainingScreen: React.FC<{
       }
       setDiaryStats(stats);
       const wLogs = await diary.getWorkoutLogs();
-      setHistoryWorkouts(wLogs.reverse());
+      setHistoryWorkouts([...wLogs].reverse());
     } catch {}
   }, [diary]);
 
@@ -917,7 +944,11 @@ export const TrainingScreen: React.FC<{
     }
   }, [daysPerWeek]);
   useEffect(() => {
-    localStorage.setItem('myTrainingExercises', JSON.stringify(customExercises));
+    try {
+      localStorage.setItem('myTrainingExercises', JSON.stringify(customExercises));
+    } catch {
+      /* квота/приватный режим: список остаётся в памяти */
+    }
   }, [customExercises]);
 
   // Sync tab/planningTrack with 'storage' events (cross-tab + child-tab navigation via localStorage).
@@ -1046,7 +1077,7 @@ export const TrainingScreen: React.FC<{
       weekNumber: selectedWeek,
     });
     const wLogs = await diary.getWorkoutLogs();
-    setHistoryWorkouts(wLogs.reverse());
+    setHistoryWorkouts([...wLogs].reverse());
     setLogExercise('');
     setLogWeight(80);
     setLogReps(8);
@@ -2412,6 +2443,7 @@ export const TrainingScreen: React.FC<{
             {zone === 'library' &&
               (tab === 'library' ||
                 tab === 'programs' ||
+                tab === 'mytraining' ||
                 tab === 'methods' ||
                 tab === 'peaking' ||
                 tab === 'calc_taper' ||
@@ -2458,7 +2490,6 @@ export const TrainingScreen: React.FC<{
                 tab === 'warmup' ||
                 tab === 'cooldown' ||
                 tab === 'reports' ||
-                tab === 'mytraining' ||
                 tab === 'rituals' ||
                 tab === 'tools') && (
                 <DiaryAnalyticsZone

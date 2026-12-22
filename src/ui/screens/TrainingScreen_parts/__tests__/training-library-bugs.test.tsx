@@ -21,9 +21,11 @@ describe('Библиотека PRO — багфиксы', () => {
     expect(CYCLE_FREQ_OPTS).toEqual(['2', '3', '4', '5', '6']);
   });
 
-  it('B3: safeE1rm считает Эпли и отсекает мусор', () => {
-    expect(safeE1rm(100, 5)).toBe(120);
-    expect(safeE1rm(80, 10)).toBe(120);
+  it('B3: safeE1rm считает Эпли (w·(1+r/30)) и отсекает мусор', () => {
+    expect(safeE1rm(100, 5)).toBe(117);
+    expect(safeE1rm(80, 10)).toBe(107);
+    expect(safeE1rm(100, 20)).toBe(167);
+    expect(safeE1rm(100, 29)).toBe(197);
     expect(safeE1rm(100, 30)).toBeNull();
     expect(safeE1rm(100, 40)).toBeNull();
     expect(safeE1rm(0, 5)).toBeNull();
@@ -61,14 +63,26 @@ describe('Библиотека PRO — багфиксы', () => {
 
   it('B6: битый he_cycle_fav не роняет каталог', () => {
     for (const bad of ['{"a":1}', '"just-string"', '123', 'not-json{']) {
-      try { localStorage.setItem('he_cycle_fav', bad); } catch { /* ignore */ }
+      try {
+        localStorage.setItem('he_cycle_fav', bad);
+      } catch {
+        /* ignore */
+      }
       expect(readCycleFavs()).toEqual([]);
     }
-    try { localStorage.removeItem('he_cycle_fav'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_cycle_fav');
+    } catch {
+      /* ignore */
+    }
   });
 
   it('B6: favOnly-ловушка — пустое состояние с кнопкой «Показать всё»', () => {
-    try { localStorage.removeItem('he_cycle_fav'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_cycle_fav');
+    } catch {
+      /* ignore */
+    }
     render(<CycleCatalog goal="strength" level="II-KMS" daysPerWeek={3} />);
     fireEvent.click(screen.getByText(/Избранное \(0\)/));
     expect(screen.getByText('Ничего не найдено')).toBeTruthy();
@@ -81,7 +95,11 @@ describe('Библиотека PRO — багфиксы', () => {
   });
 
   it('B7: битый myTrainingPlans не роняет сохранение программы', async () => {
-    try { localStorage.setItem('myTrainingPlans', '{"a":1}'); } catch { /* ignore */ }
+    try {
+      localStorage.setItem('myTrainingPlans', '{"a":1}');
+    } catch {
+      /* ignore */
+    }
     const Wrap: React.FC = () => {
       const [sel, setSel] = React.useState<string | null>(null);
       return <ProgramsTab selectedProgram={sel} setSelectedProgram={setSel} />;
@@ -94,7 +112,11 @@ describe('Библиотека PRO — багфиксы', () => {
     const saved = JSON.parse(localStorage.getItem('myTrainingPlans') || '[]');
     expect(Array.isArray(saved)).toBe(true);
     expect(saved.length).toBe(1);
-    try { localStorage.removeItem('myTrainingPlans'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('myTrainingPlans');
+    } catch {
+      /* ignore */
+    }
     cleanup();
   });
 

@@ -1,0 +1,1713 @@
+/* library-zone.css — визуальный слой зоны «Библиотека» тренировочного блока.
+ *
+ * Единый язык для 5 разделов: Каталог циклов, Программы, Мои тренировки,
+ * Методики, Упражнения. Подключается из компонентов зоны (Vite дедуплицирует
+ * импорт), поэтому стили работают и в TrainingDiaryHub («Мои тренировки»),
+ * и в пикере упражнений (ExerciseLabCatalog).
+ *
+ * Правила:
+ *  - цвета только через var(--token, fallback): тёмная/светлая тема и APK-тема;
+ *  - интерактивные цели ≥ 44px (pointer/coarse), focus-visible видимый;
+ *  - существующие хуки .lib-* сохранены (на них завязаны APK-CSS и тесты);
+ *  - никаких !important: APK-слой (styles-native.css) остаётся главным в APK.
+ */
+
+:is(.train-library, .train-exlabcatalog) {
+  --lz-accent: var(--accent, #00e68a);
+  --lz-accent-ink: var(--accent-contrast, #06281c);
+  --lz-accent-soft: var(--accent-dim, rgba(0, 230, 138, 0.12));
+  --lz-accent-line: var(--accent-line, rgba(0, 230, 138, 0.45));
+  --lz-accent-grad: var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864));
+  --lz-text: var(--text, #ffffff);
+  --lz-text-2: rgba(255, 255, 255, 0.74);
+  --lz-text-3: rgba(255, 255, 255, 0.54);
+  --lz-surface: var(--glass-bg, rgba(24, 24, 27, 0.46));
+  --lz-surface-2: rgba(255, 255, 255, 0.045);
+  --lz-surface-3: rgba(255, 255, 255, 0.075);
+  --lz-border: var(--glass-border, rgba(255, 255, 255, 0.1));
+  --lz-border-strong: rgba(255, 255, 255, 0.18);
+  --lz-shadow: var(--glass-shadow, 0 10px 30px rgba(0, 0, 0, 0.35));
+  --lz-input-bg: var(--input-bg, rgba(118, 118, 128, 0.14));
+  --lz-input-border: var(--input-border, rgba(255, 255, 255, 0.12));
+  --lz-danger: var(--danger, #ff4757);
+  --lz-danger-dim: var(--danger-dim, rgba(255, 71, 87, 0.12));
+  --lz-warning: var(--warning, #ffa502);
+  --lz-warning-dim: var(--warning-dim, rgba(255, 165, 2, 0.12));
+  --lz-success: var(--success, #2ed573);
+  --lz-success-dim: var(--success-dim, rgba(46, 213, 115, 0.12));
+  --lz-info: var(--info, #1e90ff);
+  --lz-info-dim: var(--info-dim, rgba(30, 144, 255, 0.12));
+  --lz-pink: #f472b6;
+  --lz-violet: #a78bfa;
+  --lz-amber: #f59e0b;
+  --mh-text: var(--lz-text);
+  --mh-text-rgb: 244, 247, 255;
+  --lz-radius: 16px;
+  --lz-radius-sm: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  color: var(--lz-text);
+  font-family: var(--font-main, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+}
+
+:is(.train-library, .train-exlabcatalog) *,
+:is(.train-library, .train-exlabcatalog) *::before,
+:is(.train-library, .train-exlabcatalog) *::after {
+  box-sizing: border-box;
+}
+
+/* APK: слой styles-native.css рисует тёмное стекло в обеих темах (light-тема APK
+ * меняет только глобальные --text/--accent), поэтому токены зоны в APK всегда тёмные. */
+html.app-native :is(.train-library, .train-exlabcatalog) {
+  --lz-accent: var(--accent, #00e68a);
+  --lz-accent-ink: var(--accent-contrast, #06281c);
+  --lz-accent-soft: rgba(0, 230, 138, 0.14);
+  --lz-accent-line: rgba(0, 230, 138, 0.45);
+  --lz-accent-grad: linear-gradient(135deg, var(--accent, #00e68a), #00c853);
+  --lz-text: #f4f7ff;
+  --lz-text-2: rgba(255, 255, 255, 0.74);
+  --lz-text-3: rgba(255, 255, 255, 0.54);
+  --lz-surface: rgba(9, 18, 34, 0.88);
+  --lz-surface-2: rgba(255, 255, 255, 0.045);
+  --lz-surface-3: rgba(255, 255, 255, 0.075);
+  --lz-border: rgba(140, 190, 255, 0.14);
+  --lz-border-strong: rgba(140, 190, 255, 0.24);
+  --lz-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --lz-input-bg: rgba(0, 0, 0, 0.3);
+  --lz-input-border: rgba(140, 190, 255, 0.16);
+  --lz-danger: #ff4757;
+  --lz-danger-dim: rgba(255, 71, 87, 0.12);
+  --lz-warning: #ffa502;
+  --lz-warning-dim: rgba(255, 165, 2, 0.12);
+  --lz-success: #2ed573;
+  --lz-success-dim: rgba(46, 213, 115, 0.12);
+  --lz-info: #1e90ff;
+  --lz-info-dim: rgba(30, 144, 255, 0.12);
+  --lz-pink: #f472b6;
+  --lz-violet: #a78bfa;
+  --lz-amber: #f59e0b;
+  --mh-text: #f4f7ff;
+  --mh-text-rgb: 244, 247, 255;
+}
+
+/* Web light-тема (APK-тема идёт через data-apk-theme и остаётся тёмной). */
+html:not(.app-native)[data-theme='light'] .train-library,
+html:not(.app-native)[data-theme='light'] .train-library .train-exlabcatalog {
+  --lz-accent: var(--accent, #006b45);
+  --lz-accent-ink: var(--accent-contrast, #ffffff);
+  --lz-accent-soft: rgba(0, 107, 69, 0.1);
+  --lz-accent-line: rgba(0, 107, 69, 0.4);
+  --lz-accent-grad: linear-gradient(135deg, var(--accent, #006b45), var(--accent-2, #005a3a));
+  --lz-text: var(--text, #1d1d1f);
+  --lz-text-2: rgba(60, 60, 67, 0.78);
+  --lz-text-3: rgba(60, 60, 67, 0.58);
+  --lz-surface: rgba(255, 255, 255, 0.86);
+  --lz-surface-2: rgba(60, 60, 67, 0.05);
+  --lz-surface-3: rgba(60, 60, 67, 0.09);
+  --lz-border: rgba(60, 60, 67, 0.14);
+  --lz-border-strong: rgba(60, 60, 67, 0.24);
+  --lz-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --lz-input-bg: rgba(60, 60, 67, 0.06);
+  --lz-input-border: rgba(60, 60, 67, 0.18);
+  --lz-danger: #b91c1c;
+  --lz-danger-dim: rgba(185, 28, 28, 0.1);
+  --lz-warning: #b45309;
+  --lz-warning-dim: rgba(180, 83, 9, 0.1);
+  --lz-success: #047857;
+  --lz-success-dim: rgba(4, 120, 87, 0.1);
+  --lz-info: #1d4ed8;
+  --lz-info-dim: rgba(29, 78, 216, 0.1);
+  --lz-pink: #be185d;
+  --lz-violet: #6d28d9;
+  --lz-amber: #b45309;
+  --mh-text: var(--lz-text);
+  --mh-text-rgb: 60, 60, 67;
+}
+
+/* Каталог упражнений вне зоны (drawer/пикер) всегда тёмный (фон листа #18181b):
+ * в светлой теме не отдаём ему светлые токены, чтобы текст не стал тёмным на тёмном. */
+html:not(.app-native)[data-theme='light'] .train-exlabcatalog {
+  --lz-accent: #c9f73a;
+  --lz-accent-ink: #0a1a08;
+  --lz-accent-soft: rgba(201, 247, 58, 0.12);
+  --lz-accent-line: rgba(201, 247, 58, 0.45);
+  --lz-accent-grad: linear-gradient(135deg, #c9f73a, #00e68a);
+  --lz-text: #f4f7ff;
+  --lz-text-2: rgba(255, 255, 255, 0.74);
+  --lz-text-3: rgba(255, 255, 255, 0.54);
+  --lz-surface: rgba(24, 24, 27, 0.46);
+  --lz-surface-2: rgba(255, 255, 255, 0.045);
+  --lz-surface-3: rgba(255, 255, 255, 0.075);
+  --lz-border: rgba(255, 255, 255, 0.1);
+  --lz-border-strong: rgba(255, 255, 255, 0.18);
+  --lz-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --lz-input-bg: rgba(118, 118, 128, 0.14);
+  --lz-input-border: rgba(255, 255, 255, 0.12);
+  --lz-danger: #ff4757;
+  --lz-danger-dim: rgba(255, 71, 87, 0.12);
+  --lz-warning: #ffa502;
+  --lz-warning-dim: rgba(255, 165, 2, 0.12);
+  --lz-success: #2ed573;
+  --lz-success-dim: rgba(46, 213, 115, 0.12);
+  --lz-info: #1e90ff;
+  --lz-info-dim: rgba(30, 144, 255, 0.12);
+  --lz-pink: #f472b6;
+  --lz-violet: #a78bfa;
+  --lz-amber: #f59e0b;
+  --mh-text: #f4f7ff;
+  --mh-text-rgb: 244, 247, 255;
+}
+
+html:not(.app-native)[data-theme='light'] .train-library .pl-expandcard {
+  background: var(--card-bg, #ffffff);
+  border-color: rgba(60, 60, 67, 0.14);
+}
+
+/* ── Hero зоны ─────────────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--lz-border);
+  border-top: 2px solid var(--lz-accent-line);
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--lz-accent-soft), transparent 55%),
+    linear-gradient(180deg, var(--lz-surface), var(--lz-surface-2));
+  box-shadow: var(--lz-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  background: var(--lz-accent-soft);
+  border: 1px solid var(--lz-accent-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  color: var(--lz-text);
+  line-height: 1.2;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--lz-text-2);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--lz-accent);
+  background: var(--lz-accent-soft);
+  border: 1px solid var(--lz-accent-line);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  font-size: 11px;
+  color: var(--lz-text-3);
+  white-space: nowrap;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-hero-stat b {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--lz-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Заголовки/интро внутри разделов ──────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-title {
+  margin: 2px 0 6px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  color: var(--lz-text);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-intro {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lz-text-2);
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+}
+
+/* Корневые обёртки разделов: убираем «двойные» отступы, ширину задаёт зона */
+:is(.train-library, .train-exlabcatalog) .lib-cycles,
+:is(.train-library, .train-exlabcatalog) .lib-programs,
+:is(.train-library, .train-exlabcatalog) .lib-methods,
+:is(.train-library, .train-exlabcatalog) .lib-exlab,
+:is(.train-library, .train-exlabcatalog) .lib-mytraining {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--lz-text);
+}
+
+/* ── Сегмент-контрол (категории/табы): скролл-лента, подписи не рвутся ── */
+:is(.train-library, .train-exlabcatalog) .lib-seg {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-seg::-webkit-scrollbar {
+  display: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-seg button {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  min-width: 78px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--lz-text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+  white-space: nowrap;
+  word-break: normal;
+  scroll-snap-align: start;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.12s ease;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-seg button > span:first-child {
+  font-size: 16px;
+  line-height: 1;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-seg button:hover {
+  background: var(--lz-surface-3);
+  color: var(--lz-text);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-seg button:active {
+  transform: scale(0.98);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-seg button[data-active='true'] {
+  background: var(--lz-accent-soft);
+  border-color: var(--lz-accent-line);
+  color: var(--lz-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-seg button[data-active='true'] span {
+  color: var(--lz-accent);
+}
+
+/* ── Поиск ─────────────────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-search,
+:is(.train-library, .train-exlabcatalog) .lib-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--lz-input-border);
+  background: var(--lz-input-bg);
+  color: var(--lz-text);
+  font-size: 14px;
+  line-height: 1.3;
+  outline: none;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+  box-sizing: border-box;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-search::placeholder,
+:is(.train-library, .train-exlabcatalog) .lib-input::placeholder {
+  color: var(--lz-text-3);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-search:focus,
+:is(.train-library, .train-exlabcatalog) .lib-input:focus {
+  border-color: var(--lz-accent-line);
+  box-shadow: 0 0 0 3px var(--lz-accent-soft);
+}
+
+/* ── Фильтры ───────────────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-filter-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--lz-border);
+  background: var(--lz-surface-2);
+  color: var(--lz-text);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-filter-toggle:hover {
+  background: var(--lz-surface-3);
+  border-color: var(--lz-border-strong);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-filter-toggle > span:last-child {
+  color: var(--lz-accent);
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-filters {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--lz-surface);
+  border: 1px solid var(--lz-border);
+  box-shadow: var(--lz-shadow);
+  gap: 10px;
+  flex-direction: column;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-filter-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lz-text-3);
+  margin-bottom: 6px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lz-border);
+  background: var(--lz-surface-2);
+  color: var(--lz-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+  white-space: normal;
+  word-break: break-word;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-chip:hover {
+  border-color: var(--lz-border-strong);
+  background: var(--lz-surface-3);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-chip[data-active='true'],
+:is(.train-library, .train-exlabcatalog) .lib-chip[aria-pressed='true'] {
+  background: var(--lz-accent-grad);
+  border-color: var(--lz-accent);
+  color: var(--lz-accent-ink);
+  box-shadow: 0 2px 10px var(--lz-accent-soft);
+}
+
+/* ── Кнопки ────────────────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-btn,
+:is(.train-library, .train-exlabcatalog) .lib-act,
+:is(.train-library, .train-exlabcatalog) .lib-apply {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: none;
+  background: var(--lz-accent-grad);
+  color: var(--lz-accent-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  text-align: center;
+  transition:
+    transform 0.12s ease,
+    filter 0.18s ease,
+    opacity 0.18s ease;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn:hover,
+:is(.train-library, .train-exlabcatalog) .lib-act:hover,
+:is(.train-library, .train-exlabcatalog) .lib-apply:hover {
+  filter: brightness(1.06);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn:active,
+:is(.train-library, .train-exlabcatalog) .lib-act:active,
+:is(.train-library, .train-exlabcatalog) .lib-apply:active {
+  transform: scale(0.985);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn:disabled,
+:is(.train-library, .train-exlabcatalog) .lib-act:disabled,
+:is(.train-library, .train-exlabcatalog) .lib-apply:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn-block {
+  width: 100%;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn-ghost,
+:is(.train-library, .train-exlabcatalog) .lib-act-ghost {
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  color: var(--lz-text);
+  box-shadow: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn-ghost:hover,
+:is(.train-library, .train-exlabcatalog) .lib-act-ghost:hover {
+  background: var(--lz-surface-3);
+  border-color: var(--lz-border-strong);
+  filter: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn-accent-ghost,
+:is(.train-library, .train-exlabcatalog) .lib-act-accent-ghost {
+  background: var(--lz-accent-soft);
+  border: 1px solid var(--lz-accent-line);
+  color: var(--lz-accent);
+  box-shadow: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn-danger,
+:is(.train-library, .train-exlabcatalog) .lib-act-danger {
+  background: var(--lz-danger-dim);
+  border: 1px solid var(--lz-danger);
+  color: var(--lz-danger);
+  box-shadow: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn-violet,
+:is(.train-library, .train-exlabcatalog) .lib-act-violet {
+  background: rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  color: var(--lz-violet);
+  box-shadow: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn-sky,
+:is(.train-library, .train-exlabcatalog) .lib-act-sky {
+  background: var(--lz-info-dim);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--lz-info);
+  box-shadow: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-btn-sm {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+/* ── Карточки и сетки ──────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--lz-radius);
+  background: linear-gradient(180deg, var(--lz-surface), var(--lz-surface-2));
+  border: 1px solid var(--lz-border);
+  box-shadow: var(--lz-shadow);
+  color: var(--lz-text);
+  transition:
+    border-color 0.18s ease,
+    transform 0.12s ease,
+    background 0.18s ease;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card[role='button'] {
+  cursor: pointer;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card[role='button']:hover {
+  border-color: var(--lz-accent-line);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card[role='button']:active {
+  transform: scale(0.99);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card-title {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--lz-text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lz-text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--lz-text-2);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card-meta b {
+  color: var(--lz-text);
+  font-weight: 700;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card-actions > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ── Бейджи/чипы-метки ─────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--lz-border);
+  background: var(--lz-surface-2);
+  color: var(--lz-text-2);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-badge-accent {
+  background: var(--lz-accent-soft);
+  border-color: var(--lz-accent-line);
+  color: var(--lz-accent);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-badge-warn {
+  background: var(--lz-warning-dim);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--lz-warning);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-badge-danger {
+  background: var(--lz-danger-dim);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: var(--lz-danger);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-badge-violet {
+  background: rgba(167, 139, 250, 0.14);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: var(--lz-violet);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-badge-pink {
+  background: rgba(244, 114, 182, 0.14);
+  border-color: rgba(244, 114, 182, 0.4);
+  color: var(--lz-pink);
+}
+
+/* ── Группы каталога ───────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 2px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lz-text-3);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--lz-surface-3);
+  border: 1px solid var(--lz-border);
+  color: var(--lz-text-2);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+/* ── Избранное / рекомендации / баннеры / пустые состояния ─────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-fav {
+  padding: 12px;
+  border-radius: var(--lz-radius);
+  background: rgba(250, 204, 21, 0.06);
+  border: 1px solid rgba(250, 204, 21, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-fav-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--lz-amber);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-fav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--lz-surface-2);
+  border: 1px solid rgba(250, 204, 21, 0.18);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 1px solid var(--lz-border);
+  border-radius: 12px;
+  background: var(--lz-surface-2);
+  color: var(--lz-text-3);
+  font-size: 16px;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-fav-btn[data-fav='true'] {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.45);
+  color: var(--lz-amber);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-fav-btn:active {
+  transform: scale(0.96);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-rec {
+  padding: 12px;
+  border-radius: var(--lz-radius);
+  background: var(--lz-accent-soft);
+  border: 1px solid var(--lz-accent-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-rec-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 4px;
+  background: none;
+  border: none;
+  color: var(--lz-accent);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-rec-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-rec-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--lz-accent);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lz-border);
+  background: var(--lz-surface-2);
+  color: var(--lz-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-banner-ok {
+  background: var(--lz-accent-soft);
+  border-color: var(--lz-accent-line);
+  color: var(--lz-accent);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-banner-warn {
+  background: var(--lz-warning-dim);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--lz-warning);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-banner-err {
+  background: var(--lz-danger-dim);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: var(--lz-danger);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-banner-info {
+  background: var(--lz-info-dim);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: var(--lz-info);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border-radius: var(--lz-radius);
+  border: 1px dashed var(--lz-border-strong);
+  background: var(--lz-surface-2);
+  text-align: center;
+  color: var(--lz-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-empty-icon {
+  font-size: 30px;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-empty-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--lz-text);
+}
+
+/* ── Детали программы / цикла ──────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-detail-card {
+  padding: 14px;
+  border-radius: var(--lz-radius);
+  background: linear-gradient(180deg, var(--lz-surface), var(--lz-surface-2));
+  border: 1px solid var(--lz-border);
+  box-shadow: var(--lz-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-back {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--lz-border);
+  background: var(--lz-surface);
+  color: var(--lz-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-stat {
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  text-align: center;
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-stat-label {
+  font-size: 11px;
+  color: var(--lz-text-3);
+  margin-bottom: 2px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-stat-value {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--lz-accent);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-result {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--lz-accent-soft);
+  border: 1px solid var(--lz-accent-line);
+  color: var(--lz-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-warn {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--lz-warning-dim);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--lz-warning);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-weeks {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-weeks button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lz-border);
+  background: var(--lz-surface-2);
+  color: var(--lz-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-weeks button[data-active='true'] {
+  background: var(--lz-accent-soft);
+  border-color: var(--lz-accent-line);
+  color: var(--lz-accent);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--lz-border);
+  overflow: hidden;
+  background: var(--lz-surface-2);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-days-head {
+  padding: 6px 2px;
+  text-align: center;
+  background: var(--lz-accent-soft);
+  color: var(--lz-accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-day-cell {
+  min-height: 56px;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid transparent;
+  background: var(--lz-surface-2);
+  color: var(--lz-text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-day-cell[data-rest='true'] {
+  cursor: default;
+  color: var(--lz-text-3);
+  background: transparent;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-day-cell[data-active='true'] {
+  background: var(--lz-accent-soft);
+  border-color: var(--lz-accent-line);
+  border-radius: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-day-cell b {
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-day-cell span {
+  color: var(--lz-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-weekmeta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-daydetail {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--lz-accent-soft);
+  border: 1px solid var(--lz-accent-line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-exhead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 52px 52px 58px;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--lz-text-3);
+  border-bottom: 1px solid var(--lz-border);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-exrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 52px 52px 58px;
+  gap: 6px;
+  align-items: start;
+  padding: 8px;
+  border-radius: 8px;
+  margin-bottom: 3px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  font-size: 11.5px;
+  color: var(--lz-text);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-exrow > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── Методики ──────────────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-composite {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--lz-surface);
+  border: 1px solid var(--lz-accent-line);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  font-size: 12px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-cta {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(135deg, var(--lz-info), #6366f1);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(59, 130, 246, 0.28);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-cta[data-loaded='true'] {
+  background: var(--lz-accent-soft);
+  border: 1px solid var(--lz-accent-line);
+  color: var(--lz-accent);
+  box-shadow: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-cats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-cats button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--lz-border);
+  background: linear-gradient(180deg, var(--lz-surface), var(--lz-surface-2));
+  color: var(--lz-text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-cats button[data-active='true'] {
+  border-color: var(--lz-accent-line);
+  background: var(--lz-accent-soft);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-method,
+:is(.train-library, .train-exlabcatalog) .lib-vol,
+:is(.train-library, .train-exlabcatalog) .lib-split,
+:is(.train-library, .train-exlabcatalog) .lib-plan,
+:is(.train-library, .train-exlabcatalog) .lib-cycle,
+:is(.train-library, .train-exlabcatalog) .lib-pstat {
+  padding: 12px;
+  border-radius: var(--lz-radius);
+  background: linear-gradient(180deg, var(--lz-surface), var(--lz-surface-2));
+  border: 1px solid var(--lz-border);
+  color: var(--lz-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-method {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-method[data-applied='true'] {
+  border-color: var(--lz-accent-line);
+  background: linear-gradient(180deg, var(--lz-accent-soft), var(--lz-surface-2));
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-method-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--lz-text);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-method-row {
+  font-size: 12px;
+  color: var(--lz-text-2);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-method-row b {
+  color: var(--lz-text);
+  font-weight: 700;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-caveat {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--lz-danger-dim);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--lz-danger);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-vol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-split {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-split[data-open='true'] {
+  border-color: var(--lz-accent-line);
+}
+
+/* ── Мои тренировки ────────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-subnav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-subnav::-webkit-scrollbar {
+  display: none;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-subnav button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--lz-border);
+  background: var(--lz-surface-2);
+  color: var(--lz-text-2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-subnav button[aria-selected='true'],
+:is(.train-library, .train-exlabcatalog) .lib-subnav button[data-active='true'] {
+  background: var(--lz-accent-grad);
+  border-color: var(--lz-accent);
+  color: var(--lz-accent-ink);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--lz-radius);
+  background: linear-gradient(180deg, var(--lz-surface), var(--lz-surface-2));
+  border: 1px solid var(--lz-border);
+  box-shadow: var(--lz-shadow);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-form h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--lz-text);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-form-grid > * {
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-form-row > .lib-input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-myex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-myex > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-myex > div > div {
+  overflow-wrap: anywhere;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan,
+:is(.train-library, .train-exlabcatalog) .lib-cycle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan-head > div:first-child {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--lz-text);
+  overflow-wrap: anywhere;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan-meta {
+  font-size: 11.5px;
+  color: var(--lz-text-3);
+  overflow-wrap: anywhere;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan-actions button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-plan-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--lz-accent-soft);
+  border: 1px solid var(--lz-accent-line);
+  color: var(--lz-text);
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-toast {
+  position: fixed;
+  bottom: calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), 16px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 400;
+  max-width: min(92vw, 420px);
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--lz-text);
+  background: var(--lz-surface);
+  border: 1px solid var(--lz-border-strong);
+  box-shadow: var(--lz-shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-toast[data-type='ok'] {
+  border-color: var(--lz-accent-line);
+  background: var(--lz-surface);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-toast[data-type='err'] {
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+/* ── Каталог упражнений ────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) .lib-list,
+:is(.train-library, .train-exlabcatalog) .lib-exlab .lib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-excard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  color: var(--lz-text);
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-excard:hover {
+  border-color: var(--lz-border-strong);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-excard[data-sel='true'] {
+  border-color: var(--lz-accent-line);
+  background: linear-gradient(135deg, var(--lz-accent-soft), var(--lz-surface-2));
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-excard-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-exicon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lz-surface-3);
+  border: 1px solid var(--lz-border);
+  font-size: 16px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-exname {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--lz-text);
+  overflow-wrap: anywhere;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-exbadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-exdetail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--lz-border);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lz-text);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-bio,
+:is(.train-library, .train-exlabcatalog) .lib-joints,
+:is(.train-library, .train-exlabcatalog) .lib-exnote {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-border);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lz-text);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-bio b,
+:is(.train-library, .train-exlabcatalog) .lib-exnote b {
+  color: var(--lz-accent);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-pick {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 12px;
+  border: none;
+  background: var(--lz-accent-grad);
+  color: var(--lz-accent-ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-collapse {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--lz-accent-line);
+  background: var(--lz-accent-soft);
+  color: var(--lz-accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── Прочее ────────────────────────────────────────────────────────────── */
+/* Глобальные правила .training-screen h3/h4 (font-size/weight !important)
+ * перебивают заголовки зоны на мобильных — возвращаем иерархию библиотеки.
+ * Только web: в APK главный слой — styles-native.css (html.app-native). */
+html:not(.app-native) .training-screen :is(.train-library, .train-exlabcatalog) h3.lib-hero-title,
+html:not(.app-native) .training-screen :is(.train-library, .train-exlabcatalog) h3.lib-title,
+html:not(.app-native) .training-screen :is(.train-library, .train-exlabcatalog) h4.lib-title {
+  font-size: 16px !important;
+  font-weight: 800 !important;
+}
+
+html:not(.app-native) .training-screen :is(.train-library, .train-exlabcatalog) h4.lib-card-title,
+html:not(.app-native) .training-screen :is(.train-library, .train-exlabcatalog) h4.lib-form-title {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-bottom-space {
+  height: calc(72px + env(safe-area-inset-bottom, 0px));
+  flex-shrink: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .pl-expandcard {
+  border-radius: 16px;
+}
+
+/* ── Focus-visible ─────────────────────────────────────────────────────── */
+:is(.train-library, .train-exlabcatalog) button:focus-visible,
+:is(.train-library, .train-exlabcatalog) input:focus-visible,
+:is(.train-library, .train-exlabcatalog) [role='button']:focus-visible,
+:is(.train-library, .train-exlabcatalog) a:focus-visible {
+  outline: 2px solid var(--lz-accent-line);
+  outline-offset: 2px;
+}
+
+/* ── Мобильная адаптация ───────────────────────────────────────────────── */
+@media (max-width: 520px) {
+  :is(.train-library, .train-exlabcatalog) .lib-grid {
+    grid-template-columns: 1fr;
+  }
+
+  :is(.train-library, .train-exlabcatalog) .lib-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(.train-library, .train-exlabcatalog) .lib-form-grid > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(.train-library, .train-exlabcatalog) .lib-hero {
+    padding: 12px 14px;
+  }
+
+  :is(.train-library, .train-exlabcatalog) .lib-days {
+    overflow-x: auto;
+    grid-template-columns: repeat(7, minmax(64px, 1fr));
+  }
+
+  :is(.train-library, .train-exlabcatalog) .lib-exhead,
+  :is(.train-library, .train-exlabcatalog) .lib-exrow {
+    grid-template-columns: minmax(0, 1fr) 62px 44px 44px 48px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 380px) {
+  :is(.train-library, .train-exlabcatalog) .lib-stats {
+    grid-template-columns: 1fr;
+  }
+
+  :is(.train-library, .train-exlabcatalog) .lib-card-actions {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.train-library, .train-exlabcatalog) *,
+  :is(.train-library, .train-exlabcatalog) *::before,
+  :is(.train-library, .train-exlabcatalog) *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -169,7 +169,9 @@ for (const z of ZONE_ORDER) for (const t of ZONES[z].tabs) TAB_TO_ZONE[t] = z;
 (TAB_TO_ZONE as Record<string, TrainingZone>)['cooldown'] = 'diary';
 (TAB_TO_ZONE as Record<string, TrainingZone>)['reports'] = 'diary';
 (TAB_TO_ZONE as Record<string, TrainingZone>)['import_data'] = 'diary';
-(TAB_TO_ZONE as Record<string, TrainingZone>)['mytraining'] = 'diary';
+// mytraining живёт в зоне «Библиотека» (ZONES.library.tabs): это раздел библиотеки
+// «Мои тренировки». Раньше алиас уводил вкладку в дневник, а guard TrainingScreen
+// сбрасывал её на «Сегодня» — клик из Библиотеки открывал дневник.
 (TAB_TO_ZONE as Record<string, TrainingZone>)['history'] = 'diary';
 // алиасы для депрекейтнутых дублей (удалены из ZONES.tabs, но должны резолвиться)
 (TAB_TO_ZONE as Record<string, TrainingZone>)['diagnostics'] = 'calculators';

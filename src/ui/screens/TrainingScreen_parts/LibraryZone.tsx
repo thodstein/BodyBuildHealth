@@ -1,7 +1,9 @@
 /** LibraryZone.tsx — зона «Библиотека» тренировочного блока.
- * Единый каталог тренировочных процессов: циклы (LMS), программы, методики, упражнения, «мои тренировки».
+ * Единый каталог тренировочных процессов: циклы (LMS + арм + ТА/стронг + кардио + единоборства),
+ * программы, «мои тренировки», методики и каталог упражнений.
  * Содержимое зоны — ровно эти 5 вкладок; нигде больше они не рендерятся. */
 import React from 'react';
+import './library-zone.css';
 import { InfoErrorBoundary } from '../../components/InfoErrorBoundary';
 import { useDataLink } from '../../../core/data-link';
 import { CycleCatalog } from './CycleCatalog';
@@ -12,6 +14,16 @@ import { ProgramsTab } from './ProgramsTab';
 import ExerciseLabCatalog from './ExerciseLabCatalog';
 import { MyTrainingTab } from './MyTrainingTab';
 import type { TrainingTab } from './shared';
+import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
+import { ARM_CYCLE_LIBRARY } from '../../../engines/arm/arm-cycle-library.engine';
+import { SS_CYCLES } from '../../../data/ss-cycles/ss-cycle-index';
+import { CARDIO_CYCLES } from '../../../data/cardio-cycles/cardio-cycle-index';
+import { COMBAT_CYCLE_LIBRARY } from '../../../engines/combat/combat-cycle-library';
+import { FULL_PROGRAM_LIBRARY } from '../../../engines/complete-program-library.engine';
+import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS, ORIGINAL_PROGRAMS } from './programs-data';
+import { getBbCycleLibraryPrograms } from './manual-library-sources';
+import { getTrainingMethods } from '../../../engines/training-methodology.engine';
+import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
 
 type CustomEx = { name: string; sets: number; reps: number; rir: number };
 
@@ -38,34 +50,131 @@ interface Props {
   onLoadToConstructor?: () => void;
 }
 
-export const LibraryZone: React.FC<Props> = (p) => {
-  const TITLE_MAP: Record<string, { icon:string; title:string; accent:string; desc:string }> = {
-    library: { icon:'📖', title:'Каталог циклов', accent:'#f59e0b', desc:'Готовые циклы ПЛ, ББ, арм и ТА/стронг с фильтрами и раскладкой' },
-    programs: { icon:'📚', title:'Программы', accent:'#8b5cf6', desc:'Полные программы по неделям и дням' },
-    mytraining: { icon:'⭐', title:'Мои тренировки', accent:'#f59e0b', desc:'Пользовательские упражнения, планы и циклы + прогресс' },
-    methods: { icon:'🧠', title:'Методики', accent:'#a855f7', desc:'Техники интенсификации и периодизации' },
-    exercises: { icon:'🏋️', title:'Упражнения', accent:'#00e68a', desc:'Каталог 500+ упражнений с биомеханикой' },
+interface TabMeta {
+  icon: string;
+  title: string;
+  desc: string;
+}
+
+const TAB_META: Record<string, TabMeta> = {
+  library: {
+    icon: '📖',
+    title: 'Каталог циклов',
+    desc: 'Готовые циклы ПЛ, ББ, армрестлинга, ТА/стронга, кардио и единоборств — фильтры, избранное и раскладка по неделям.',
+  },
+  programs: {
+    icon: '📚',
+    title: 'Программы',
+    desc: 'Полные программы по неделям и дням: поиск, избранное, превью дней и загрузка в конструктор.',
+  },
+  mytraining: {
+    icon: '⭐',
+    title: 'Мои тренировки',
+    desc: 'Свои упражнения, сохранённые планы и циклы, прогресс из дневника.',
+  },
+  methods: {
+    icon: '🧠',
+    title: 'Методики',
+    desc: 'Техники интенсификации и периодизации, анализ своих данных и ориентиры объёма MEV / MAV / MRV.',
+  },
+  exercises: {
+    icon: '🏋️',
+    title: 'Упражнения',
+    desc: 'Каталог упражнений с биомеханикой, техникой, рисками и заменами.',
+  },
+};
+
+/** Сводка объёма библиотеки — считается один раз из тех же источников, что и разделы. */
+function libraryTotals(): { cycles: number; programs: number; methods: number; exercises: number } {
+  const programIds = new Set<string>();
+  for (const p of [
+    ...FULL_PROGRAM_LIBRARY,
+    ...WOMENS_PROGRAMS,
+    ...CUSTOM_PROGRAMS,
+    ...ORIGINAL_PROGRAMS,
+    ...getBbCycleLibraryPrograms(),
+  ]) {
+    if (p && p.id) programIds.add(p.id);
+  }
+  return {
+    cycles:
+      LMS_CYCLES.length +
+      ARM_CYCLE_LIBRARY.length +
+      SS_CYCLES.length +
+      CARDIO_CYCLES.length +
+      COMBAT_CYCLE_LIBRARY.length,
+    programs: programIds.size,
+    methods: getTrainingMethods().length,
+    exercises: EXERCISE_CATALOG_FULL.length,
   };
-  const cur = TITLE_MAP[p.tab] || TITLE_MAP.library;
+}
+
+export const LibraryZone: React.FC<Props> = (p) => {
+  const cur = TAB_META[p.tab] || TAB_META.library;
+  const totals = React.useMemo(libraryTotals, []);
+
   return (
     <div className="train-library" data-lib-tab={p.tab}>
-      <div className="hub-head lib-hero" data-lib-hero={p.tab} style={{ background:`linear-gradient(135deg, ${cur.accent}18, rgba(0,230,138,0.06))`, border:`1px solid ${cur.accent}30`, borderRadius:14, padding:'12px 14px', marginBottom:8, display:'flex', alignItems:'center', justifyContent:'space-between', gap:8 }}>
-        <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-          <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:`${cur.accent}22`, border:`1px solid ${cur.accent}35`, fontSize:16 }}>{cur.icon}</span>
-          <div>
-            <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>{cur.title}</div>
-            <div style={{ fontSize:10, color:'#fff', opacity:0.9 }}>{cur.desc}</div>
+      <section className="lib-hero" data-lib-hero={p.tab} aria-label={`Раздел библиотеки: ${cur.title}`}>
+        <div className="lib-hero-main">
+          <span className="lib-hero-icon" aria-hidden="true">
+            {cur.icon}
+          </span>
+          <div className="lib-hero-copy">
+            <div className="lib-hero-title" role="heading" aria-level={3}>
+              {cur.title}
+            </div>
+            <div className="lib-hero-desc">{cur.desc}</div>
           </div>
         </div>
-        <span style={{ fontSize:10, padding:'4px 8px', borderRadius:20, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', whiteSpace:'nowrap' }}>{p.tab}</span>
-      </div>
+        <span className="lib-hero-chip">Раздел: {cur.title}</span>
+        <div className="lib-hero-stats" aria-label="Объём библиотеки">
+          <span className="lib-hero-stat">
+            <b>{totals.cycles}</b> циклов
+          </span>
+          <span className="lib-hero-stat">
+            <b>{totals.programs}</b> программ
+          </span>
+          <span className="lib-hero-stat">
+            <b>{totals.methods}</b> методик
+          </span>
+          <span className="lib-hero-stat">
+            <b>{totals.exercises}</b> упражнений
+          </span>
+        </div>
+      </section>
+
       {p.tab === 'library' && (
         <InfoErrorBoundary label="Каталог циклов">
-          <CycleCatalog
+          <CycleCatalog goal={p.goal} level={p.level} daysPerWeek={p.daysPerWeek} linked={p.linked} />
+        </InfoErrorBoundary>
+      )}
+      {p.tab === 'programs' && (
+        <InfoErrorBoundary label="Программы">
+          <ProgramsTab
+            selectedProgram={p.selectedProgram}
+            setSelectedProgram={p.setSelectedProgram}
+            onAddToMyTraining={(exs) => p.setCustomExercises((prev) => [...prev, ...exs])}
+            onLoadToConstructor={(prog) => {
+              p.setCustomExercises((prev) => [...prev, ...(prog.exercises || [])]);
+            }}
+            goPlannerManual={p.goPlannerManual}
+          />
+        </InfoErrorBoundary>
+      )}
+      {p.tab === 'mytraining' && (
+        <InfoErrorBoundary label="Мои тренировки">
+          <MyTrainingTab
+            customExercises={p.customExercises}
+            setCustomExercises={p.setCustomExercises}
             goal={p.goal}
             level={p.level}
             daysPerWeek={p.daysPerWeek}
-            linked={p.linked}
+            mesoLength={p.mesoLength}
+            onLoadToConstructor={(plan) => {
+              p.setCustomExercises((prev) => [...prev, ...(plan.exercises || [])]);
+              p.onLoadToConstructor?.();
+            }}
           />
         </InfoErrorBoundary>
       )}
@@ -76,45 +185,25 @@ export const LibraryZone: React.FC<Props> = (p) => {
             trainingOutput={p.trainingOutput}
             diaryStats={p.diaryStats}
             historyWorkouts={p.historyWorkouts}
-            goal={p.goal} level={p.level} daysPerWeek={p.daysPerWeek}
-            recovery={p.recovery} fatigue={p.fatigue}
+            goal={p.goal}
+            level={p.level}
+            daysPerWeek={p.daysPerWeek}
+            recovery={p.recovery}
+            fatigue={p.fatigue}
             appliedMethods={p.appliedMethods}
-            onToggleMethod={(name, category) => p.setAppliedMethods(prev => { const next = { ...prev }; if (next[category] === name) delete next[category]; else next[category] = name; return next; })}
-            onApplyComposition={() => { p.applyMethodComposition(); p.goPlannerManual(); }}
+            onToggleMethod={(name, category) =>
+              p.setAppliedMethods((prev) => {
+                const next = { ...prev };
+                if (next[category] === name) delete next[category];
+                else next[category] = name;
+                return next;
+              })
+            }
+            onApplyComposition={() => {
+              p.applyMethodComposition();
+              p.goPlannerManual();
+            }}
           />
-        </InfoErrorBoundary>
-      )}
-      {p.tab === 'programs' && (
-        <InfoErrorBoundary label="Программы">
-          <ProgramsTab
-            selectedProgram={p.selectedProgram}
-            setSelectedProgram={p.setSelectedProgram}
-            onAddToMyTraining={(exs) => p.setCustomExercises(prev => [...prev, ...exs])}
-            onLoadToConstructor={(prog) => { p.setCustomExercises(prev => [...prev, ...(prog.exercises || [])]); }}
-            goPlannerManual={p.goPlannerManual}
-          />
-        </InfoErrorBoundary>
-      )}
-      {p.tab === 'mytraining' && (
-        <InfoErrorBoundary label="Мои тренировки">
-          <MyTrainingTab customExercises={p.customExercises} setCustomExercises={p.setCustomExercises} goal={p.goal} level={p.level} daysPerWeek={p.daysPerWeek} mesoLength={p.mesoLength} onLoadToConstructor={(plan) => { p.setCustomExercises(prev => [...prev, ...(plan.exercises || [])]); }} />
-        </InfoErrorBoundary>
-      )}
-      {p.tab === 'peaking' && (
-        <InfoErrorBoundary label="Пик-протоколы">
-          <div style={{ padding:14, background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.22)', borderRadius:12, textAlign:'center' }}>
-            <div style={{ fontSize:13, fontWeight:800, color:'#3b82f6', marginBottom:6 }}>📈 Пик-протоколы → Интеллект</div>
-            <div style={{ fontSize:11, color:'#fff', marginBottom:10 }}>Полный тапер-планер (PL 1-3нед + BB пик-неделя + весовая + таймлайн) теперь в <b>⚡ Интеллект → Периодизация и тапер</b>.</div>
-            <div style={{ fontSize:10, color:'#fff', background:'rgba(255,255,255,0.04)', borderRadius:8, padding:'8px 10px' }}>Откройте <b>Тренировки → ⚡ Интеллект → 🔄 Периодизация и тапер</b> (канон `TaperPlannerTab`).</div>
-          </div>
-        </InfoErrorBoundary>
-      )}
-      {p.tab === 'calc_taper' && (
-        <InfoErrorBoundary label="Тапинг-методики">
-          <div style={{ padding:14, background:'rgba(0,230,138,0.08)', border:'1px solid rgba(0,230,138,0.22)', borderRadius:12, textAlign:'center' }}>
-            <div style={{ fontSize:13, fontWeight:800, color:'#00e68a', marginBottom:6 }}>🔻 Тапинг → Интеллект</div>
-            <div style={{ fontSize:11, color:'#fff' }}>Полный инструмент теперь в <b>⚡ Интеллект → Периодизация и тапер → taper</b>.</div>
-          </div>
         </InfoErrorBoundary>
       )}
       {p.tab === 'exercises' && (
