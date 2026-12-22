@@ -204,10 +204,17 @@ export const UnifiedIntelligenceHub: React.FC = () => {
         const sets = Array.isArray(last?.exercises) ? last.exercises.flatMap((e: any)=> Array.isArray(e?.sets) ? e.sets : []) : [];
         const rpes = sets.map((s: any)=> Number(s?.rpe)).filter((v: number)=> Number.isFinite(v) && v > 0);
         if (rpes.length) { setLastRPE(Math.round(rpes.reduce((a: number, b: number)=> a + b, 0) / rpes.length)); applied.push('RPE последней'); }
-        const withV = sets.filter((s: any)=> Number.isFinite(Number(s?.velocityMs)) && Number(s.velocityMs) > 0 && Number.isFinite(Number(s?.rpeStart)) && Number(s.rpeStart) > 0);
-        if (withV.length) {
-          const loss = withV.map((s: any)=> (1 - Number(s.velocityMs) / Number(s.rpeStart)) * 100).filter((v: number)=> Number.isFinite(v));
-          if (loss.length) { setVLoss(Math.round(Math.max(0, loss.reduce((a: number, b: number)=> a + b, 0) / loss.length))); applied.push('потеря скорости'); }
+        const vLossVals = sets.map((s: any)=> Number(s?.velocityLossPct)).filter((v: number)=> Number.isFinite(v) && v >= 0 && v <= 100);
+        if (vLossVals.length) {
+          setVLoss(Math.round(vLossVals.reduce((a: number, b: number)=> a + b, 0) / vLossVals.length));
+          applied.push('потеря скорости');
+        } else {
+          const vels = sets.map((s: any)=> Number(s?.velocityMs)).filter((v: number)=> Number.isFinite(v) && v > 0);
+          if (vels.length >= 2) {
+            const best = Math.max(...vels);
+            const lastV = vels[vels.length - 1];
+            if (best > 0) { setVLoss(Math.round(Math.max(0, (1 - lastV / best) * 100))); applied.push('потеря скорости'); }
+          }
         }
       }
     } catch { /* ignore */ }
@@ -273,7 +280,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
   const resetSnapshot = useCallback(()=> {
     try { localStorage.removeItem(SNAP_KEY_V2); localStorage.removeItem(SNAP_KEY); } catch { /* ignore */ }
     setReadiness(72); setFatigue(28); setSleepHours(7.5); setSleepQuality(4); setRmssd(55); setRestingHR(58);
-    setStress(4); setDoms(2); setTrainDays(4); setPhase('accumulation'); setLastRPE(7); setVLoss(12);
+    setStress(4); setDoms(2); setTrainDays(4); setPhase('accumulation'); setLastRPE(7); setVLoss(12); setGoal('hypertrophy'); setE1rm(120); setRpe(8); setRepCnt(5); setTopPct(0.85); setPlanRIR(2); setCalDelta(0); setSleepDelta(0); setAasMult(1);
     setSnapSavedAt(new Date().toISOString());
     const t=(window as any).showToast; if(typeof t==='function') t('↩ Входы сброшены к дефолту','info');
   }, []);
@@ -370,7 +377,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
       return;
     }
     try {
-      const mime = filename.endsWith('.csv') ? 'text/csv;charset=utf-8' : 'text/html;charset=utf-8';
+      const mime = filename.endsWith('.csv') ? 'text/csv;charset=utf-8' : filename.endsWith('.ics') ? 'text/calendar;charset=utf-8' : 'text/html;charset=utf-8';
       const blob = new Blob([text], { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -391,7 +398,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
     if (copying && typeof copying.then === 'function') {
       copying.then(() => toastIntel('📋 Дайджест скопирован', 'success'))
         .catch(() => toastIntel('⚠ Не удалось скопировать', 'warning'));
-    } else toastIntel('⚠ Копирование недоступно (clipboard)', 'warning');
+    } else { try { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toastIntel('📋 Дайджест скопирован', 'success'); } catch { toastIntel('⚠ Копирование недоступно (clipboard)', 'warning'); } }
   };
 
   /** 5 секций хаба единым списком — экспорт и отчёт читают один и тот же источник.
@@ -484,10 +491,9 @@ export const UnifiedIntelligenceHub: React.FC = () => {
   // ——— E7: CMJ-скрининг усталости + wellness-светофор (оба НЕ блокируют тренировку) ———
   const cmj = useMemo(()=> { try { return cmjScreen(cmjList, today); } catch { return null; } }, [cmjList, today]);
   const wellness = useMemo(()=> { try { return wellnessReport(wellList, today); } catch { return null; } }, [wellList, today]);
-  const addCmj = ()=> { setCmjList(saveCmj({ date: sDate, heightCm: cmjHeight, flightTimeMs: cmjFlight, bodyweightKg: cmjBw })); reload(); };
+  const addCmj = ()=> { setCmjList(saveCmj({ date: today, heightCm: cmjHeight, flightTimeMs: cmjFlight, bodyweightKg: cmjBw })); };
   const addWellness = ()=> {
-    setWellList(saveWellness({ date: sDate, sleepQuality: wSleep, soreness: wSore, mood: wMood, energy: wEnergy, stressLevel: wStress, illness: wIllness }));
-    reload();
+    setWellList(saveWellness({ date: today, sleepQuality: wSleep, soreness: wSore, mood: wMood, energy: wEnergy, stressLevel: wStress, illness: wIllness }));
   };
 
   const muscleData = useMemo(()=> {    try {
@@ -663,7 +669,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
     try {
       const plan = loadSavedBBPlan();
       if (!plan) return null;
-      const profile: any = (()=> { try { return JSON.parse(localStorage.getItem('he_profile_v2')||'{}').settings || {}; } catch { return {}; }})();
+      const profile: any = (()=> { try { return getProfile()?.settings || {}; } catch { return {}; }})();
       const historyWorkouts: any[] = (()=> { try { const r = JSON.parse(localStorage.getItem('he_workout_log_v2')||'[]'); return Array.isArray(r)?r:[]; } catch { return []; }})();
       // nutrition avg 7d — реальная форма дневника v2
       const nutDiary: any = (()=> { try { return JSON.parse(localStorage.getItem('nutrition_diary_v2')||'null'); } catch { return null; }})();
@@ -723,7 +729,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
     if (!hasLoadData) {
       const t0 = (window as any).showToast;
       const msg = '⚠ Нет данных о нагрузке: добавьте сессию sRPE (или импортируйте из дневника) — коррекция не отправляется.';
-      if (typeof t0 === 'function') t0(msg, 'warning'); else alert(msg);
+      toastIntel(msg, 'warning');
       return;
     }
     const vol = autoReg.volumeMultiplier;
@@ -740,7 +746,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
       label: deload ? 'Deload-неделя применена' : 'Коррекция объёма/RIR применена',
       detail: `ACWR ${acwr.ratio.toFixed(2)} · объём ×${vol} · RIR +${rir}`,
     }));
-    const t = (window as any).showToast; if (typeof t==='function') t(deload ? '🔄 Deload отправлен в планировщик (kind=deload)' : `✓ Коррекция ×${vol} · RIR+${rir} отправлена`, 'success'); else alert(label);
+    toastIntel(deload ? '🔄 Deload отправлен в планировщик (kind=deload)' : `✓ Коррекция ×${vol} · RIR+${rir} отправлена`, 'success');
   };
   /** Кнопка применения: без данных — неактивна с честным пояснением (не «молчаливый» ×1.1). */
   const applyDisabled = !hasLoadData;
@@ -780,7 +786,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
       {/* навигация по секциям — обычный ряд в потоке (не липкая шапка) */}
       <div style={{ position: 'static', top:0, zIndex:5, margin:'-2px -8px 10px', padding:'8px 8px 8px', background:'rgba(10,10,12,0.72)', backdropFilter:'blur(10px)', borderBottom:'1px solid rgba(255,255,255,0.06)', display:'flex', gap:6, overflowX:'auto', scrollbarWidth:'none' }}>
         {SECTIONS.map(s=> (
-          <button key={s.id} onClick={()=> scrollTo(s.id)} aria-pressed={active===s.id} aria-label={`Раздел: ${s.label}. ${s.desc}`} style={{
+          <button type="button" key={s.id} onClick={()=> scrollTo(s.id)} aria-pressed={active===s.id} aria-label={`Раздел: ${s.label}. ${s.desc}`} style={{
             flex:'0 0 auto', display:'flex', alignItems:'center', gap:6, padding:'7px 11px', minHeight:44, borderRadius:20, cursor:'pointer', fontSize:11, fontWeight:800, whiteSpace:'nowrap',
             border: active===s.id ? `1px solid ${s.accent}` : '1px solid rgba(255,255,255,0.08)',
             background: active===s.id ? `${s.accent}18` : 'rgba(255,255,255,0.04)',
@@ -789,7 +795,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
             <span>{s.icon}</span> {s.label}
           </button>
         ))}
-        <button onClick={applyUnified} disabled={applyDisabled} aria-disabled={applyDisabled} title={applyDisabled? 'Нет данных о нагрузке (sRPE) — коррекция не отправляется':'Отправить коррекцию в планировщик'} style={{ marginLeft:'auto', flex:'0 0 auto', padding:'7px 12px', minHeight:44, borderRadius:20, border:'none', cursor: applyDisabled? 'not-allowed':'pointer', background: applyDisabled? 'rgba(255,255,255,0.06)':'linear-gradient(135deg,#00e68a,#00c853)', color: applyDisabled? 'rgba(255,255,255,0.55)':'#000', fontWeight:900, fontSize:11, whiteSpace:'nowrap' }}>🛠 Применить</button>
+        <button type="button" onClick={applyUnified} disabled={applyDisabled} aria-disabled={applyDisabled} title={applyDisabled? 'Нет данных о нагрузке (sRPE) — коррекция не отправляется':'Отправить коррекцию в планировщик'} style={{ marginLeft:'auto', flex:'0 0 auto', padding:'7px 12px', minHeight:44, borderRadius:20, border:'none', cursor: applyDisabled? 'not-allowed':'pointer', background: applyDisabled? 'rgba(255,255,255,0.06)':'linear-gradient(135deg,#00e68a,#00c853)', color: applyDisabled? 'rgba(255,255,255,0.55)':'#000', fontWeight:900, fontSize:11, whiteSpace:'nowrap' }}>🛠 Применить</button>
       </div>
 
       {/* summary strip — 4 плитки, живые, без дублей формул */}
@@ -839,9 +845,9 @@ export const UnifiedIntelligenceHub: React.FC = () => {
           <PopupNumber label="Потеря скорости %" value={vLoss} min={0} max={50} onChange={setVLoss} />
         </div>
         <div style={{ display:'flex', gap:8, marginTop:10, flexWrap:'wrap' }}>
-          <button onClick={()=> autofillFromProfile()} style={{ flex:1, minHeight:44, padding:'10px 12px', borderRadius:10, border:'1px solid rgba(99,102,241,0.28)', background:'rgba(99,102,241,0.12)', color:'#818cf8', fontWeight:800, fontSize:12, cursor:'pointer', transition:'all 0.15s' }}>📋 Авто из профиля</button>
-          <button onClick={reload} style={{ flex:1, minHeight:44, padding:'10px 12px', borderRadius:10, border:'1px solid rgba(0,230,138,0.22)', background:'rgba(0,230,138,0.10)', color:ACCENT, fontWeight:800, fontSize:12, cursor:'pointer', transition:'all 0.15s' }}>🔁 sRPE ({sessions.length})</button>
-          <button onClick={resetSnapshot} style={{ minWidth:84, minHeight:44, padding:'10px 12px', borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontWeight:700, fontSize:12, cursor:'pointer', transition:'all 0.15s' }}>↩ Сброс</button>
+          <button type="button" onClick={()=> autofillFromProfile()} style={{ flex:1, minHeight:44, padding:'10px 12px', borderRadius:10, border:'1px solid rgba(99,102,241,0.28)', background:'rgba(99,102,241,0.12)', color:'#818cf8', fontWeight:800, fontSize:12, cursor:'pointer', transition:'all 0.15s' }}>📋 Авто из профиля</button>
+          <button type="button" onClick={reload} style={{ flex:1, minHeight:44, padding:'10px 12px', borderRadius:10, border:'1px solid rgba(0,230,138,0.22)', background:'rgba(0,230,138,0.10)', color:ACCENT, fontWeight:800, fontSize:12, cursor:'pointer', transition:'all 0.15s' }}>🔁 sRPE ({sessions.length})</button>
+          <button type="button" onClick={resetSnapshot} style={{ minWidth:84, minHeight:44, padding:'10px 12px', borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontWeight:700, fontSize:12, cursor:'pointer', transition:'all 0.15s' }}>↩ Сброс</button>
         </div>
         {snapStaleDays>0 && (
           <div style={{ ...SMALL, marginTop:6, padding:'7px 10px', borderRadius:9, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.20)', color:'#f59e0b' }}>
@@ -883,9 +889,9 @@ export const UnifiedIntelligenceHub: React.FC = () => {
             <PopupNumber label="Длит. мин" value={sDur} min={5} max={300} suffix=" мин" onChange={setSDur} />
           </div>
           <div style={{ display:'flex', gap:8, marginBottom:8, flexWrap:'wrap' }}>
-            <button onClick={addSession} style={{ flex:1, minHeight:44, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:900, fontSize:12 }}>💾 Добавить ({sessionLoad(sRPE,sDur)} AU)</button>
-            <button onClick={importFromDiary} style={{ padding:'10px 14px', borderRadius:10, border:'1px solid rgba(96,165,250,0.28)', background:'rgba(96,165,250,0.08)', color:'#60a5fa', fontWeight:800, fontSize:12, cursor:'pointer', minHeight:44 }}>📥 Из дневника</button>
-            {sessions.length>0 && <button onClick={clearAll} style={{ padding:'10px 14px', borderRadius:10, border:'1px solid rgba(239,68,68,0.28)', background:'rgba(239,68,68,0.08)', color:'#ef4444', fontWeight:800, fontSize:12, cursor:'pointer' }}>Очистить</button>}
+            <button type="button" onClick={addSession} style={{ flex:1, minHeight:44, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:900, fontSize:12 }}>💾 Добавить ({sessionLoad(sRPE,sDur)} AU)</button>
+            <button type="button" onClick={importFromDiary} style={{ padding:'10px 14px', borderRadius:10, border:'1px solid rgba(96,165,250,0.28)', background:'rgba(96,165,250,0.08)', color:'#60a5fa', fontWeight:800, fontSize:12, cursor:'pointer', minHeight:44 }}>📥 Из дневника</button>
+            {sessions.length>0 && <button type="button" onClick={clearAll} style={{ padding:'10px 14px', borderRadius:10, border:'1px solid rgba(239,68,68,0.28)', background:'rgba(239,68,68,0.08)', color:'#ef4444', fontWeight:800, fontSize:12, cursor:'pointer', minHeight:44 }}>Очистить</button>}
           </div>
           {sessions.length===0 ? (
             <div style={{ ...CARD, marginBottom:8, background:'rgba(255,255,255,0.03)', textAlign:'center', ...HINT }}>Нет sRPE-данных. Добавьте тренировки — ACWR/monotony/Banister появятся.</div>
@@ -1078,15 +1084,15 @@ export const UnifiedIntelligenceHub: React.FC = () => {
                           <span>{s.date}</span>
                           <label style={{ fontSize:11 }}>RPE <input type="number" min={1} max={10} value={editRpe} onChange={e=> setEditRpe(Number(e.target.value))} style={{ width:56, fontSize:16, background:'#18181b', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', borderRadius:8, padding:'6px' }} /></label>
                           <label style={{ fontSize:11 }}>Мин <input type="number" min={1} max={600} value={editDur} onChange={e=> setEditDur(Number(e.target.value))} style={{ width:64, fontSize:16, background:'#18181b', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', borderRadius:8, padding:'6px' }} /></label>
-                          <button onClick={()=> { setSessions(updateSRPESession(realIdx, { sRPE: editRpe, durationMin: editDur })); setEditIdx(null); }} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, border:'none', background:'#00e68a', color:'#000', fontWeight:800, fontSize:11, cursor:'pointer' }}>✓</button>
-                          <button onClick={()=> setEditIdx(null)} aria-label="Отменить правку" style={{ minHeight:44, padding:'6px 12px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'#fff', fontSize:11, cursor:'pointer' }}>✕</button>
+                          <button type="button" onClick={()=> { setSessions(updateSRPESession(realIdx, { sRPE: editRpe, durationMin: editDur })); setEditIdx(null); }} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, border:'none', background:'#00e68a', color:'#000', fontWeight:800, fontSize:11, cursor:'pointer' }}>✓</button>
+                          <button type="button" onClick={()=> setEditIdx(null)} aria-label="Отменить правку" style={{ minHeight:44, padding:'6px 12px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'#fff', fontSize:11, cursor:'pointer' }}>✕</button>
                         </div>
                       ) : (
                         <>
                           <span>{s.date}</span><span>RPE {s.sRPE}</span><span>{s.durationMin} мин</span><span style={{ color:ACCENT, fontWeight:800 }}>{sessionLoad(s.sRPE,s.durationMin)} AU</span>
                           <span style={{ display:'flex', gap:4 }}>
-                            <button onClick={()=> { setEditIdx(realIdx); setEditRpe(s.sRPE); setEditDur(s.durationMin); }} aria-label={`Править запись ${s.date}`} style={{ minWidth:44, minHeight:44, borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'#fff', fontSize:12, cursor:'pointer' }}>✏️</button>
-                            <button onClick={()=> setSessions(deleteSRPESession(realIdx))} aria-label={`Удалить запись ${s.date}`} style={{ minWidth:44, minHeight:44, borderRadius:8, border:'1px solid rgba(239,68,68,0.25)', background:'transparent', color:'#ef4444', fontSize:12, cursor:'pointer' }}>🗑</button>
+                            <button type="button" onClick={()=> { setEditIdx(realIdx); setEditRpe(s.sRPE); setEditDur(s.durationMin); }} aria-label={`Править запись ${s.date}`} style={{ minWidth:44, minHeight:44, borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'#fff', fontSize:12, cursor:'pointer' }}>✏️</button>
+                            <button type="button" onClick={()=> setSessions(deleteSRPESession(realIdx))} aria-label={`Удалить запись ${s.date}`} style={{ minWidth:44, minHeight:44, borderRadius:8, border:'1px solid rgba(239,68,68,0.25)', background:'transparent', color:'#ef4444', fontSize:12, cursor:'pointer' }}>🗑</button>
                           </span>
                         </>
                       )}
@@ -1112,8 +1118,8 @@ export const UnifiedIntelligenceHub: React.FC = () => {
               <PopupNumber label="Вес, кг" value={cmjBw} min={30} max={200} step={0.5} onChange={setCmjBw} />
             </div>
             <div style={{ display:'flex', gap:8, marginBottom:6, flexWrap:'wrap' }}>
-              <button onClick={addCmj} style={{ flex:1, minHeight:44, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#fb923c,#ea580c)', color:'#000', fontWeight:800, fontSize:11 }}>🦘 Записать замер</button>
-              {cmjList.length > 0 && <button onClick={()=> { clearCmj(); setCmjList([]); }} aria-label="Очистить журнал CMJ" style={{ minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid rgba(239,68,68,0.28)', background:'rgba(239,68,68,0.08)', color:'#fff', fontSize:11 }}>Очистить</button>}
+              <button type="button" onClick={addCmj} style={{ flex:1, minHeight:44, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#fb923c,#ea580c)', color:'#000', fontWeight:800, fontSize:11 }}>🦘 Записать замер</button>
+              {cmjList.length > 0 && <button type="button" onClick={()=> { clearCmj(); setCmjList([]); }} aria-label="Очистить журнал CMJ" style={{ minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid rgba(239,68,68,0.28)', background:'rgba(239,68,68,0.08)', color:'#fff', fontSize:11 }}>Очистить</button>}
             </div>
             {!cmjList.length ? (
               <div style={HINT}>Замеров CMJ нет — скрининг не считается. Добавьте прыжок: скрининг показывает усталость, а не готовность к тренировке.</div>
@@ -1189,7 +1195,7 @@ export const UnifiedIntelligenceHub: React.FC = () => {
               <div style={{ marginTop:8, padding:'10px 12px', borderRadius:10, background:'rgba(34,197,94,0.05)', border:'1px solid rgba(34,197,94,0.14)' }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, flexWrap:'wrap' }}>
                   <div style={{ fontSize:11, fontWeight:800, color:'#22c55e' }}>💓 HRV-база (lnRMSSD + SWC) · {hrvBase ? `${hrvBase.n} зам. · сред. ${hrvBase.meanRmssd} мс · CV ${hrvBase.cvPct}%` : 'базы нет'}</div>
-                  <button onClick={()=> { appendHrvReading(rmssd); setHrvBump(b=> b+1); const t=(window as any).showToast; if(typeof t==='function') t('💓 Утренний замер записан','success'); }} style={{ padding:'8px 12px', borderRadius:9, border:'1px solid rgba(34,197,94,0.28)', background:'rgba(34,197,94,0.10)', color:'#22c55e', fontWeight:800, fontSize:11, cursor:'pointer', minHeight:44 }}>📥 Записать замер ({rmssd} мс)</button>
+                  <button type="button" onClick={()=> { appendHrvReading(rmssd); setHrvBump(b=> b+1); const t=(window as any).showToast; if(typeof t==='function') t('💓 Утренний замер записан','success'); }} style={{ padding:'8px 12px', borderRadius:9, border:'1px solid rgba(34,197,94,0.28)', background:'rgba(34,197,94,0.10)', color:'#22c55e', fontWeight:800, fontSize:11, cursor:'pointer', minHeight:44 }}>📥 Записать замер ({rmssd} мс)</button>
                 </div>
                 <div style={{ fontSize:11, color:'#fff', marginTop:4, lineHeight:1.4 }}>
                   {hrvBase ? <>Сегодня: <b style={{ color: hrvState.status==='low' ? '#ef4444' : hrvState.status==='reduced' ? '#eab308' : '#22c55e' }}>{hrvState.status === 'need_base' ? '—' : `${hrvState.deltaSwc >= 0 ? '+' : ''}${hrvState.deltaSwc} SWC · ${hrvState.status}`}</b> — {hrvState.note}</> : 'Нужно ≥3 утренних замеров — сравнение с популяционной нормой запрещено (Plews/Buchheit: 20–100 мс всё норма).'}
@@ -1239,14 +1245,14 @@ export const UnifiedIntelligenceHub: React.FC = () => {
                   <PopupNumber label="Настроение (1…5)" value={wMood} min={1} max={5} step={1} onChange={setWMood} />
                   <PopupNumber label="Энергия (1…5)" value={wEnergy} min={1} max={5} step={1} onChange={setWEnergy} />
                   <PopupNumber label="Стресс (1 нет…5 запредельный)" value={wStress} min={1} max={5} step={1} onChange={setWStress} />
-                  <div style={{ display:'flex', alignItems:'center', gap:6, padding:'6px 8px', borderRadius:10, background: wIllness? 'rgba(239,68,68,0.10)':'rgba(255,255,255,0.04)', border:`1px solid ${wIllness? 'rgba(239,68,68,0.28)':'rgba(255,255,255,0.08)'}` }}>
-                    <input type="checkbox" checked={wIllness} onChange={e=> setWIllness(e.target.checked)} aria-label="Болезнь или повышенная температура" style={{ width:20, height:20 }} />
-                    <span style={{ fontSize:11, color:'#fff' }}>Болезнь / t°</span>
-                  </div>
+                  <button type="button" role="switch" aria-checked={wIllness} aria-label="Болезнь или повышенная температура" onClick={()=> setWIllness(v=> !v)} style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, minHeight:44, padding:'8px 10px', borderRadius:10, cursor:'pointer', background: wIllness? 'rgba(239,68,68,0.16)':'rgba(255,255,255,0.04)', border:`1px solid ${wIllness? 'rgba(239,68,68,0.45)':'rgba(255,255,255,0.08)'}`, color:'#fff', fontSize:11, fontWeight: wIllness? 800:500 }}>
+                    <span>{wIllness ? '🤒' : '○'}</span>
+                    <span>Болезнь / t°</span>
+                  </button>
                 </div>
                 <div style={{ display:'flex', gap:8, marginBottom:6, flexWrap:'wrap' }}>
-                  <button onClick={addWellness} style={{ flex:1, minHeight:44, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#2dd4bf,#14b8a6)', color:'#000', fontWeight:800, fontSize:11 }}>🧭 Отметить день</button>
-                  {wellList.length > 0 && <button onClick={()=> { clearWellness(); setWellList([]); }} aria-label="Очистить журнал wellness" style={{ minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid rgba(239,68,68,0.28)', background:'rgba(239,68,68,0.08)', color:'#fff', fontSize:11 }}>Очистить</button>}
+                  <button type="button" onClick={addWellness} style={{ flex:1, minHeight:44, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#2dd4bf,#14b8a6)', color:'#000', fontWeight:800, fontSize:11 }}>🧭 Отметить день</button>
+                  {wellList.length > 0 && <button type="button" onClick={()=> { clearWellness(); setWellList([]); }} aria-label="Очистить журнал wellness" style={{ minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid rgba(239,68,68,0.28)', background:'rgba(239,68,68,0.08)', color:'#fff', fontSize:11 }}>Очистить</button>}
                 </div>
                 {wellness ? (
                   <>
@@ -1434,12 +1440,12 @@ export const UnifiedIntelligenceHub: React.FC = () => {
                   const px = (i:number)=> pad + (i / Math.max(1, all.length-1))*(W-2*pad);
                   const py = (v:number)=> H - pad - ((v-minV)/Math.max(1, maxV-minV))*(H-2*pad);
                   const histPts = recs.map((v,i)=> `${px(i)},${py(v)}`).join(' ');
-                  const fcPts = forecast.values.map((v,i)=> `${px(recs.length-1+i)},${py(v)}`).join(' ');
+                  const fcPts = (recs.length ? [`${px(recs.length-1)},${py(recs[recs.length-1])}`] : []).concat(forecast.values.map((v,i)=> `${px(recs.length+i)},${py(v)}`)).join(' ');
                   return (
                     <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Прогноз готовности: история ${ruCount(recs.length, RU_POINTS)}, прогноз ${ruCount(forecast.values.length, RU_DAYS)}`} style={{ display:'block', maxWidth:380, margin:'0 auto' }}>
                       <polyline points={histPts} fill="none" stroke="#60a5fa" strokeWidth={1.6} />
                       <polyline points={fcPts} fill="none" stroke={ACCENT} strokeWidth={1.7} strokeDasharray="5 4" />
-                      {forecast.values.map((v,i)=> <circle key={i} cx={px(recs.length-1+i)} cy={py(v)} r={2.6} fill={ACCENT} />)}
+                      {forecast.values.map((v,i)=> <circle key={i} cx={px(recs.length+i)} cy={py(v)} r={2.6} fill={ACCENT} />)}
                     </svg>
                   );
                 })()}
@@ -1622,10 +1628,10 @@ export const UnifiedIntelligenceHub: React.FC = () => {
           </div>
 
           <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-            <button onClick={()=> printIntelHtml(buildCoachReportHtml(coachReport))} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11 }}>🖨 Печать/PDF</button>
-            <button onClick={()=> downloadIntelFile(buildCoachReportHtml(coachReport), 'intellect-coach-report.html')} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11 }}>📄 Файл тренеру</button>
-            <button onClick={()=> downloadIntelFile(buildCoachReportCsv(coachReport), 'intellect-coach-report.csv')} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11 }}>📊 CSV</button>
-            <button onClick={()=> shareIntelText('Интеллект тренировки — неделя', buildCoachDigestText(coachReport))} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11 }}>📋 Дайджест</button>
+            <button type="button" onClick={()=> printIntelHtml(buildCoachReportHtml(coachReport))} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11 }}>🖨 Печать/PDF</button>
+            <button type="button" onClick={()=> downloadIntelFile(buildCoachReportHtml(coachReport), 'intellect-coach-report.html')} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11 }}>📄 Файл тренеру</button>
+            <button type="button" onClick={()=> downloadIntelFile(buildCoachReportCsv(coachReport), 'intellect-coach-report.csv')} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11 }}>📊 CSV</button>
+            <button type="button" onClick={()=> shareIntelText('Интеллект тренировки — неделя', buildCoachDigestText(coachReport))} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11 }}>📋 Дайджест</button>
           </div>
           <div style={{ ...SMALL, marginTop:6, color:DIM }}>
             Экспорт включает: неделю vs прошлую, все 5 секций, чек-лист решений, рекомендации ББ (если есть план) и границы применимости (ACWR ≠ прогноз травмы, wellness/CMJ ≠ диагноз).
@@ -1660,14 +1666,14 @@ export const UnifiedIntelligenceHub: React.FC = () => {
           Forecast {forecast && forecast.values.length ? `→ ${Math.round(forecast.values[0])}` : '—'} + what-if ΔГ {whatIf ? `${whatIf.readinessDelta>=0?'+':''}${whatIf.readinessDelta}` : '— (нет базы восстановления)'} — информативно, в план не пишется.
           <span style={{ color:DIM }}> Канал: pri (планировщик покажет баннер и пересчитает).</span>
         </div>
-                <button onClick={applyUnified} disabled={applyDisabled} aria-disabled={applyDisabled} style={{ width:'100%', minHeight:46, borderRadius:12, border:'none', cursor: applyDisabled? 'not-allowed':'pointer', background: applyDisabled? 'rgba(255,255,255,0.06)':'linear-gradient(135deg,#00e68a,#00c853)', color: applyDisabled? 'rgba(255,255,255,0.55)':'#000', fontWeight:900, fontSize:13, boxShadow: applyDisabled? 'none':'0 6px 18px rgba(0,230,138,0.22)' }}>
+                <button type="button" onClick={applyUnified} disabled={applyDisabled} aria-disabled={applyDisabled} style={{ width:'100%', minHeight:46, borderRadius:12, border:'none', cursor: applyDisabled? 'not-allowed':'pointer', background: applyDisabled? 'rgba(255,255,255,0.06)':'linear-gradient(135deg,#00e68a,#00c853)', color: applyDisabled? 'rgba(255,255,255,0.55)':'#000', fontWeight:900, fontSize:13, boxShadow: applyDisabled? 'none':'0 6px 18px rgba(0,230,138,0.22)' }}>
           {applyDisabled ? '⚠ Нет данных о нагрузке — добавьте сессию sRPE' : `🛠 Применить к планировщику — объём ×${autoReg.volumeMultiplier} · RIR +${autoReg.rirShift} ${(autoReg.deload || !!recoveryOut?.deloadRecommended) ? '· deload' : ''}`}
         </button>
         <div style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap' }}>
-          <button onClick={()=> recordDecision(false)} style={{ flex:1, minHeight:44, borderRadius:12, border:'1px solid rgba(239,68,68,0.28)', background:'rgba(239,68,68,0.08)', color:'#fff', fontSize:11, cursor:'pointer' }}>
+          <button type="button" onClick={()=> recordDecision(false)} style={{ flex:1, minHeight:44, borderRadius:12, border:'1px solid rgba(239,68,68,0.28)', background:'rgba(239,68,68,0.08)', color:'#fff', fontSize:11, cursor:'pointer' }}>
             ⛔ Не применять (в журнал недели)
           </button>
-          <button onClick={()=>{ setHistory([]); clearIntelHistory(); toastIntel('🧹 Журнал решений очищен', 'info'); }} style={{ flex:1, minHeight:44, borderRadius:12, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11, cursor:'pointer' }}>
+          <button type="button" onClick={()=>{ setHistory([]); clearIntelHistory(); toastIntel('🧹 Журнал решений очищен', 'info'); }} style={{ flex:1, minHeight:44, borderRadius:12, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:11, cursor:'pointer' }}>
             🧹 Очистить журнал решений
           </button>
         </div>
@@ -1675,31 +1681,23 @@ export const UnifiedIntelligenceHub: React.FC = () => {
           Отказ ничего не отправляет в планировщик — он честно попадает в чек-лист недели, чтобы тренер видел решение, а не молчание.
         </div>
         <div style={{ display:'flex', gap:6, marginTop:8, flexWrap:'wrap' }}>
-          <button onClick={()=>{
+          <button type="button" onClick={()=>{
             try {
               const html = buildIntelHtml(sessions, { acwr: acwr.ratio.toFixed(2), acwrZone: ZONE_META[acwr.zone].label, recovery: recoveryOut ? `${recoveryOut.overallRecoveryIndex} · ${recoveryOut.readinessLabel}` : '—', pri: `${pri} · ${priThr.label}`, volumeMult: autoReg.volumeMultiplier, rirShift: autoReg.rirShift, deload: autoReg.deload || !!recoveryOut?.deloadRecommended, forecast: forecast ? `${Math.round(forecast.values[0])}` : '—', generatedAt: localIsoDate() });
-              const w = window.open('', '_blank');
-              if (w) { w.document.write(html); w.document.close(); w.focus(); w.print(); }
-              else { const t=(window as any).showToast; if(typeof t==='function') t('⚠ Всплывающие окна заблокированы','warning'); }
+              printIntelHtml(html);
             } catch { /* ignore */ }
           }} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>🖨 HTML</button>
-          <button onClick={()=>{
+          <button type="button" onClick={()=>{
             try {
-              const blob = new Blob([buildIntelCsv(sessions)], { type: 'text/csv;charset=utf-8' });
-              const a = document.createElement('a');
-              a.href = URL.createObjectURL(blob); a.download = 'intellect-srpe.csv'; a.click();
-              setTimeout(()=> URL.revokeObjectURL(a.href), 2000);
+              downloadIntelFile(buildIntelCsv(sessions), 'intellect-srpe.csv');
             } catch { /* ignore */ }
           }} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 CSV</button>
-          <button onClick={()=>{
+          <button type="button" onClick={()=>{
             try {
               const ics = buildIntelDeloadIcs(autoReg.deload || !!recoveryOut?.deloadRecommended);
               const t = (window as any).showToast;
               if (!ics) { if(typeof t==='function') t('Deload не требуется — событие не создано','info'); return; }
-              const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-              const a = document.createElement('a');
-              a.href = URL.createObjectURL(blob); a.download = 'intellect-deload.ics'; a.click();
-              setTimeout(()=> URL.revokeObjectURL(a.href), 2000);
+              downloadIntelFile(ics, 'intellect-deload.ics');
               if(typeof t==='function') t('📅 Deload-неделя сохранена в календарь','success');
             } catch { /* ignore */ }
           }} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📅 Deload .ics</button>

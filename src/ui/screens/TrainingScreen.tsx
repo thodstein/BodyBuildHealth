@@ -2581,19 +2581,21 @@ export const TrainingScreen: React.FC<{
                 if (isCalcTab) {
                   // Показываем конкретный инструмент с кнопкой назад
                   const backBtnStyle: React.CSSProperties = {
-                    padding: '4px 10px',
-                    borderRadius: 8,
-                    fontSize: 10,
+                    padding: '8px 14px',
+                    minHeight: 44,
+                    borderRadius: 10,
+                    fontSize: 12,
                     fontWeight: 700,
                     border: '1px solid rgba(255,255,255,0.1)',
                     background: 'rgba(255,255,255,0.04)',
                     color: '#fff',
                     cursor: 'pointer',
-                    marginBottom: 6,
+                    marginBottom: 8,
                   };
                   return (
                     <>
                       <button
+                        type="button"
                         style={backBtnStyle}
                         onClick={() => {
                           hapticImpact('light');
@@ -2689,7 +2691,7 @@ export const TrainingScreen: React.FC<{
                           />
                         </InfoErrorBoundary>
                       )}
-                      {tab === 'exercise_lab' && (
+                      {effectiveTab === 'exercise_lab' && (
                         <InfoErrorBoundary label="Лаборатория упражнений">
                           <ExerciseLabMerged />
                         </InfoErrorBoundary>
