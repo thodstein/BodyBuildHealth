@@ -1,7 +1,7 @@
 /**
  * ru-retail-foods.ts — офлайн-каталог популярных товаров супермаркетов РФ
- * (ВкусВилл, Пятёрочка, Магнит, Перекрёсток, Лента, Самокат) и маркетплейсов
- * (Ozon / Ozon Fresh, Wildberries).
+ * (ВкусВилл, Пятёрочка, Магнит, Перекрёсток, Лента, Самокат, Ашан, Яндекс Лавка,
+ * Чижик, METRO, Красное&Белое, Fix Price) и маркетплейсов (Ozon / Ozon Fresh, Wildberries).
  *
  * Архитектура: отдельный массив вне FOOD_DB (как ru-deli-foods.ts и fiber-foods.ts),
  * чтобы не сдвигать seeded-пулы генератора рациона (IndividualPlan/meal-plan-engine).
@@ -13,6 +13,7 @@
  */
 import type { FoodItem } from '../core/nutrition-database';
 import { normalizeFoodQuery, searchLocalFoods } from '../engines/food-search.engine';
+import { EXTRA_RU_RETAIL_SEEDS } from './ru-retail-foods-extra';
 
 export type RuRetailStoreId =
   | 'vkusvill'
@@ -23,6 +24,10 @@ export type RuRetailStoreId =
   | 'samokat'
   | 'auchan'
   | 'lavka'
+  | 'chizhik'
+  | 'metro'
+  | 'kb'
+  | 'fixprice'
   | 'ozon'
   | 'wb';
 
@@ -44,6 +49,10 @@ export const RU_RETAIL_STORES: Record<RuRetailStoreId, RuRetailStoreMeta> = {
   samokat: { id: 'samokat', label: 'Самокат', shortLabel: 'Самокат', emoji: '🩷', color: '#ec4899', kind: 'supermarket' },
   auchan: { id: 'auchan', label: 'Ашан', shortLabel: 'Ашан', emoji: '🐦', color: '#dc2626', kind: 'supermarket' },
   lavka: { id: 'lavka', label: 'Яндекс Лавка', shortLabel: 'Лавка', emoji: '🟡', color: '#eab308', kind: 'supermarket' },
+  chizhik: { id: 'chizhik', label: 'Чижик', shortLabel: 'Чижик', emoji: '🐥', color: '#facc15', kind: 'supermarket' },
+  metro: { id: 'metro', label: 'METRO', shortLabel: 'METRO', emoji: '🔷', color: '#0284c7', kind: 'supermarket' },
+  kb: { id: 'kb', label: 'Красное&Белое', shortLabel: 'К&Б', emoji: '🟥', color: '#be123c', kind: 'supermarket' },
+  fixprice: { id: 'fixprice', label: 'Fix Price', shortLabel: 'Fix Price', emoji: '💚', color: '#16a34a', kind: 'supermarket' },
   ozon: { id: 'ozon', label: 'Ozon / Fresh', shortLabel: 'Ozon', emoji: '🟦', color: '#3b82f6', kind: 'marketplace' },
   wb: { id: 'wb', label: 'Wildberries', shortLabel: 'WB', emoji: '🟣', color: '#a855f7', kind: 'marketplace' },
 };
@@ -73,6 +82,8 @@ type SeedTuple = [
   barcode?: string,
 ];
 
+export type RuRetailSeedTuple = SeedTuple;
+
 const STORE_NAMES: Record<RuRetailStoreId, string> = {
   vkusvill: 'вкусвилл vkusvill вв',
   pyaterochka: 'пятерочка 5ка pyaterochka',
@@ -82,6 +93,10 @@ const STORE_NAMES: Record<RuRetailStoreId, string> = {
   samokat: 'самокат samokat',
   auchan: 'ашан auchan красная птица каждый день',
   lavka: 'лавка яндекс лавка из лавки lavka',
+  chizhik: 'чижик chizhik светаево вернер щедрый год',
+  metro: 'метро metro chef aro rioba',
+  kb: 'кб красное и белое kb',
+  fixprice: 'фикс прайс fix price fixprice',
   ozon: 'озон ozon fresh',
   wb: 'вайлдберриз вб wildberries wb',
 };
@@ -135,13 +150,13 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_prostokvashino_milk_25', 'Молоко Простоквашино пастеризованное 2.5%', 'Простоквашино', 'dairy', 52, 2.9, 2.5, 4.7, 0, '930 мл', MASS_RETAIL, 'liquid', []],
   ['ru_prostokvashino_kefir_1', 'Кефир Простоквашино 1%', 'Простоквашино', 'dairy', 40, 3.0, 1.0, 4.0, 0, '930 г', MASS_RETAIL, 'liquid', []],
   ['ru_prostokvashino_smetana_15', 'Сметана Простоквашино 15%', 'Простоквашино', 'dairy', 158, 2.6, 15.0, 3.6, 0, '300 г', MASS_RETAIL, 'as_is', []],
-  ['ru_domik_milk_32', 'Молоко Домик в деревне 3.2%', 'Домик в деревне', 'dairy', 58, 2.8, 3.2, 4.7, 0, '950 мл', MASS_RETAIL, 'liquid', []],
+  ['ru_domik_milk_32', 'Молоко Домик в деревне 3.2%', 'Домик в деревне', 'dairy', 58, 2.8, 3.2, 4.7, 0, '950 мл', MASS_RETAIL, 'liquid', [], '4690228027130'],
   ['ru_domik_ryazhenka_4', 'Ряженка Домик в деревне 4%', 'Домик в деревне', 'dairy', 67, 2.8, 4.0, 4.2, 0, '450 г', MASS_RETAIL, 'liquid', []],
   ['ru_vkusvill_tvorog_5', 'Творог ВкусВилл рассыпчатый 5%', 'ВкусВилл', 'dairy', 121, 16.0, 5.0, 3.0, 0, '200 г', ['vkusvill'], 'as_is', ['творог вв'], '4670020161028'],
   ['ru_vkusvill_tvorog_0', 'Творог ВкусВилл обезжиренный 0.5%', 'ВкусВилл', 'dairy', 85, 18.0, 0.5, 2.0, 0, '200 г', ['vkusvill'], 'as_is', ['творог обезжиренный вв']],
   ['ru_vkusvill_soft_tvorog_01', 'Творог мягкий ВкусВилл 0.1%', 'ВкусВилл', 'dairy', 58, 10.5, 0.1, 3.8, 0, '170 г', ['vkusvill'], 'as_is', ['мягкий творог вв']],
   ['ru_vkusvill_greek_yogurt', 'Йогурт греческий ВкусВилл 2%', 'ВкусВилл', 'dairy', 66, 8.0, 2.0, 4.0, 0, '140 г', ['vkusvill'], 'as_is', ['греческий йогурт вв']],
-  ['ru_vkusvill_kefir_25', 'Кефир ВкусВилл 2.5%', 'ВкусВилл', 'dairy', 53, 3.0, 2.5, 4.0, 0, '500 г', ['vkusvill'], 'liquid', []],
+  ['ru_vkusvill_kefir_25', 'Кефир ВкусВилл 2.5%', 'ВкусВилл', 'dairy', 53, 3.0, 2.5, 4.0, 0, '500 г', ['vkusvill'], 'liquid', [], '4620126880186'],
   ['ru_zelenaya_tvorog_5', 'Творог Зелёная линия 5%', 'Зелёная линия', 'dairy', 121, 16.0, 5.0, 3.0, 0, '200 г', ['perekrestok', 'pyaterochka'], 'as_is', ['зеленая линия стм перекресток']],
   ['ru_zelenaya_soft_tvorog', 'Творог мягкий Зелёная линия 0.1%', 'Зелёная линия', 'dairy', 62, 11.0, 0.1, 4.2, 0, '150 г', ['perekrestok', 'pyaterochka'], 'as_is', ['зеленая линия мягкий творог']],
   ['ru_krasnaya_tvorog_5', 'Творог Красная цена 5%', 'Красная цена', 'dairy', 121, 16.0, 5.0, 3.0, 0, '180 г', ['pyaterochka'], 'as_is', ['стм пятерочка красная цена']],
@@ -151,10 +166,10 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_epica_natural', 'Йогурт Epica натуральный 4.8%', 'Epica', 'dairy', 90, 6.2, 4.8, 5.5, 0, '130 г', MASS_RETAIL, 'as_is', ['эпика натуральный йогурт'], '4607027765415'],
   ['ru_epica_strawberry', 'Йогурт Epica клубника 4.8%', 'Epica', 'dairy', 120, 5.7, 4.8, 13.5, 0, '130 г', MASS_RETAIL, 'as_is', ['эпика клубника']],
   ['ru_exponenta_highpro', 'Кисломолочный напиток Exponenta High-Pro', 'Exponenta', 'dairy', 60, 12.0, 0.0, 2.5, 0, '250 г', ['vkusvill', 'perekrestok', 'lenta', 'samokat', 'ozon', 'magnit'], 'liquid', ['экспонента хай про высокобелковый'], '4810168049218'],
-  ['ru_activbio_natural', 'Биойогурт АктиБио (Активиа) натуральный без сахара', 'АктиБио', 'dairy', 74, 4.5, 3.5, 6.2, 0, '150 г', MASS_RETAIL, 'as_is', ['активия актибио натуральный']],
+  ['ru_activbio_natural', 'Биойогурт АктиБио (Активиа) натуральный без сахара', 'АктиБио', 'dairy', 74, 4.5, 3.5, 6.2, 0, '150 г', MASS_RETAIL, 'as_is', ['активия актибио натуральный'], '4600605032770'],
   ['ru_alexandrov_syrok', 'Сырок творожный А.Ростагрокомплекс (Б.Ю. Александров) 5% в молочном шоколаде', 'Ростагрокомплекс', 'dairy', 330, 8.5, 16.5, 36.8, 0, '50 г', ALL_SUPERMARKETS, 'as_is', ['александров сырок б ю александров']],
   ['ru_nemoloko_oat_32', 'Напиток овсяный Nemoloko классический 3.2%', 'Nemoloko', 'dairy', 60, 1.0, 3.2, 6.5, 0.5, '1000 мл', ALL_SUPERMARKETS, 'liquid', ['немолоко овсяное молоко']],
-  ['ru_alpro_almond', 'Напиток миндальный Alpro без сахара', 'Alpro', 'dairy', 13, 0.4, 1.1, 0.0, 0.3, '1000 мл', ['perekrestok', 'lenta', 'samokat', 'ozon', 'wb'], 'liquid', ['альпро миндальное молоко']],
+  ['ru_alpro_almond', 'Напиток миндальный Alpro без сахара', 'Alpro', 'dairy', 13, 0.4, 1.1, 0.0, 0.3, '1000 мл', ['perekrestok', 'lenta', 'samokat', 'ozon', 'wb'], 'liquid', ['альпро миндальное молоко'], '5411188139904'],
 
   // ── 2. СЫРЫ И МАСЛО РФ (18 SKU) ───────────────────────────────────────────
   ['ru_brest_light', 'Сыр Брест-Литовск Лёгкий 35%', 'Брест-Литовск', 'dairy', 260, 29.0, 16.0, 0, 0, '200 г', MASS_RETAIL, 'as_is', ['брест литовск легкий сыр'], '4810268039515'],
@@ -165,11 +180,11 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_natura_light_17', 'Сыр Natura Лёгкий 17%', 'Natura', 'dairy', 267, 31.0, 16.0, 0, 0, '200 г', ['perekrestok', 'lenta', 'samokat', 'ozon', 'pyaterochka'], 'as_is', ['натура легкий низкожирный']],
   ['ru_1000ozer_light_15', 'Сыр Тысяча Озёр Лёгкий 15%', 'Тысяча Озёр', 'dairy', 240, 29.5, 13.5, 0, 0, '200 г', ['perekrestok', 'lenta', 'samokat', 'ozon'], 'as_is', ['тысяча озер легкий']],
   ['ru_vkusvill_cheese_light', 'Сыр ВкусВилл Лёгкий 17%', 'ВкусВилл', 'dairy', 245, 29.0, 14.0, 0.5, 0, '200 г', ['vkusvill'], 'as_is', ['сыр легкий вв']],
-  ['ru_hochland_cremette', 'Сыр творожный Hochland сливочный', 'Hochland', 'dairy', 284, 7.2, 26.5, 4.1, 0, '140 г', MASS_RETAIL, 'as_is', ['хохланд творожный сыр']],
+  ['ru_hochland_cremette', 'Сыр творожный Hochland сливочный', 'Hochland', 'dairy', 284, 7.2, 26.5, 4.1, 0, '140 г', MASS_RETAIL, 'as_is', ['хохланд творожный сыр'], '4607004891397'],
   ['ru_viola_creamy', 'Сыр плавленый Viola сливочный', 'Viola', 'dairy', 278, 10.5, 24.0, 5.0, 0, '200 г', MASS_RETAIL, 'as_is', ['виола сыр']],
-  ['ru_galbani_mozzarella', 'Моцарелла Galbani Maxi', 'Galbani', 'dairy', 240, 17.5, 18.0, 2.0, 0, '200 г', ['perekrestok', 'lenta', 'samokat', 'ozon', 'pyaterochka', 'magnit'], 'as_is', ['гальбани моцарелла']],
+  ['ru_galbani_mozzarella', 'Моцарелла Galbani Maxi', 'Galbani', 'dairy', 240, 17.5, 18.0, 2.0, 0, '200 г', ['perekrestok', 'lenta', 'samokat', 'ozon', 'pyaterochka', 'magnit'], 'as_is', ['гальбани моцарелла'], '8000430330359'],
   ['ru_unagrande_mozzarella', 'Моцарелла Unagrande для пиццы', 'Unagrande', 'dairy', 271, 22.0, 20.0, 0.8, 0, '180 г', ['perekrestok', 'lenta', 'samokat', 'ozon'], 'as_is', ['унагранде моцарелла']],
-  ['ru_fetaxa_cheese', 'Сыр Фетакса (брынза/фета)', 'Фетакса', 'dairy', 243, 14.0, 19.0, 4.0, 0, '200 г', MASS_RETAIL, 'as_is', ['фета брынза']],
+  ['ru_fetaxa_cheese', 'Сыр Фетакса (брынза/фета)', 'Фетакса', 'dairy', 243, 14.0, 19.0, 4.0, 0, '200 г', MASS_RETAIL, 'as_is', ['фета брынза'], '4607004892615'],
   ['ru_sirtaki_cheese', 'Сыр Сиртаки рассольный', 'Сиртаки', 'dairy', 216, 13.0, 18.0, 0.5, 0, '200 г', MASS_RETAIL, 'as_is', []],
   ['ru_parmesan_ru', 'Сыр Пармезан твёрдый выдержанный', 'Dolce Granto', 'dairy', 392, 35.0, 28.0, 0, 0, '150 г', ALL_SUPERMARKETS, 'as_is', ['пармезан твердый сыр']],
   ['ru_ekoniva_butter', 'Масло сливочное ЭкоНива традиционное 82.5%', 'ЭкоНива', 'fat', 748, 0.6, 82.5, 0.8, 0, '180 г', ALL_SUPERMARKETS, 'as_is', ['масло экова']],
@@ -193,7 +208,7 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_cherkizovo_carbonade', 'Карбонад Черкизово классический', 'Черкизово', 'protein', 125, 17.0, 6.0, 1.0, 0, '150 г', MASS_RETAIL, 'cooked', ['черкизово карбонад']],
   ['ru_cherkizovo_ham', 'Ветчина Черкизово Имперская', 'Черкизово', 'protein', 118, 14.0, 6.5, 1.0, 0, '400 г', MASS_RETAIL, 'cooked', ['ветчина черкизово']],
   ['ru_vyazanka_doktorskaya', 'Колбаса варёная Вязанка Классическая / Молокуши', 'Вязанка', 'protein', 228, 11.0, 20.0, 1.5, 0, '450 г', MASS_RETAIL, 'cooked', ['вязанка колбаса']],
-  ['ru_vyazanka_slivushki', 'Сосиски Вязанка Сливушки', 'Вязанка', 'protein', 252, 11.0, 22.0, 2.0, 0, '330 г', MASS_RETAIL, 'cooked', ['сосиски сливушки вязанка']],
+  ['ru_vyazanka_slivushki', 'Сосиски Вязанка Сливушки', 'Вязанка', 'protein', 252, 11.0, 22.0, 2.0, 0, '330 г', MASS_RETAIL, 'cooked', ['сосиски сливушки вязанка'], '4607091383256'],
   ['ru_vyazanka_fileinaya', 'Ветчина Вязанка Филейская из индейки', 'Вязанка', 'protein', 95, 13.0, 4.0, 1.5, 0, '350 г', MASS_RETAIL, 'cooked', ['вязанка филейская индейка']],
   ['ru_dymov_turkey_ham', 'Ветчина из филе индейки Дымов', 'Дымов', 'protein', 96, 14.5, 3.5, 1.5, 0, '300 г', MASS_RETAIL, 'cooked', ['дымов ветчина индейка']],
   ['ru_velcom_ham', 'Ветчина Велком из окорока', 'Велком', 'protein', 119, 14.0, 6.5, 1.0, 0, '200 г', ['perekrestok', 'lenta', 'samokat', 'ozon'], 'cooked', []],
@@ -238,7 +253,7 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_dr_korner_rice', 'Хлебцы рисовые цельнозерновые Dr.Körner', 'Dr.Körner', 'grain', 300, 7.5, 2.0, 63.0, 6.5, '1 шт (10 г)', ['pyaterochka', 'magnit', 'perekrestok', 'lenta', 'samokat', 'ozon', 'wb'], 'as_is', ['доктор корнер кернер хлебцы'], '4601501410234'],
   ['ru_dr_korner_buckwheat', 'Хлебцы гречневые Dr.Körner', 'Dr.Körner', 'grain', 290, 9.0, 2.5, 57.0, 8.0, '1 шт (10 г)', ALL_SUPERMARKETS, 'as_is', ['корнер гречневые']],
   ['ru_dr_korner_caramel', 'Хлебцы карамельные / клюквенные Dr.Körner', 'Dr.Körner', 'carb', 310, 6.5, 2.0, 66.0, 4.0, '1 шт (10 г)', ['pyaterochka', 'magnit', 'perekrestok', 'lenta', 'samokat', 'ozon', 'wb'], 'as_is', ['корнер сладкие карамель']],
-  ['ru_molodtsy_rye', 'Хлебцы Хлебцы-Молодцы ржаные Лайт', 'Хлебцы-Молодцы', 'grain', 290, 9.8, 1.8, 58.0, 14.0, '1 шт (6 г)', MASS_RETAIL, 'as_is', ['молодцы ржаные хлебцы']],
+  ['ru_molodtsy_rye', 'Хлебцы Хлебцы-Молодцы ржаные Лайт', 'Хлебцы-Молодцы', 'grain', 290, 9.8, 1.8, 58.0, 14.0, '1 шт (6 г)', MASS_RETAIL, 'as_is', ['молодцы ржаные хлебцы'], '4607024590966'],
   ['ru_fazer_krayushki', 'Краюшки ржаные Fazer', 'Fazer', 'carb', 239, 8.0, 1.7, 45.0, 6.5, '1 шт (55 г)', MASS_RETAIL, 'as_is', ['фацер краюшки']],
   ['ru_fazer_stroiny', 'Хлеб Стройный рецепт / Бурже зерновой Fazer', 'Fazer', 'carb', 245, 9.5, 4.0, 40.0, 7.0, '1 ломоть (35 г)', ['perekrestok', 'lenta', 'samokat', 'ozon'], 'as_is', ['фацер стройный рецепт бурже']],
   ['ru_kolomenskoe_borodinsky', 'Хлеб Бородинский Коломенское', 'Коломенское', 'carb', 208, 6.8, 1.3, 40.7, 5.8, '1 ломоть (35 г)', MASS_RETAIL, 'as_is', ['коломенское бородинский']],
@@ -263,9 +278,9 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_proteinrex_brownie', 'Брауни протеиновый ProteinRex без сахара', 'ProteinRex', 'supplement', 360, 12.0, 20.0, 24.0, 14.0, '1 шт (50 г)', MP_AND_RETAIL.concat(['samokat', 'pyaterochka']), 'as_is', ['протеинрекс брауни']],
   ['ru_proteinrex_lamington', 'Пирожное протеиновое Ламингтон ProteinRex', 'ProteinRex', 'supplement', 370, 14.0, 22.0, 20.0, 12.0, '1 шт (50 г)', ['ozon', 'wb', 'vkusvill', 'samokat', 'perekrestok'], 'as_is', ['протеинрекс ламингтон']],
   ['ru_proteinrex_breads', 'Хлебцы протеиновые ProteinRex', 'ProteinRex', 'grain', 360, 24.0, 10.0, 38.0, 12.0, '1 шт (10 г)', ['ozon', 'wb', 'perekrestok'], 'as_is', []],
-  ['ru_fitkit_cookie_40', 'Печенье протеиновое FitKit Protein Cookie', 'FitKit', 'supplement', 350, 25.0, 12.0, 22.0, 18.0, '1 шт (40 г)', ['ozon', 'wb', 'samokat', 'perekrestok'], 'as_is', ['фиткит печенье']],
+  ['ru_fitkit_cookie_40', 'Печенье протеиновое FitKit Protein Cookie', 'FitKit', 'supplement', 350, 25.0, 12.0, 22.0, 18.0, '1 шт (40 г)', ['ozon', 'wb', 'samokat', 'perekrestok'], 'as_is', ['фиткит печенье'], '4610196202247'],
   ['ru_fitkit_cake_70', 'Пирожное FitKit Protein Cake суфле', 'FitKit', 'supplement', 325, 25.7, 11.4, 21.4, 15.0, '1 шт (70 г)', MP_BOTH, 'as_is', ['фиткит протеин кейк']],
-  ['ru_bionova_granola', 'Гранола запечённая протеиновая Bionova без сахара', 'Bionova', 'grain', 380, 20.0, 10.0, 42.0, 16.0, '50 г', ['ozon', 'wb', 'vkusvill', 'perekrestok', 'lenta'], 'dry', ['бионова протеиновая гранола']],
+  ['ru_bionova_granola', 'Гранола запечённая протеиновая Bionova без сахара', 'Bionova', 'grain', 380, 20.0, 10.0, 42.0, 16.0, '50 г', ['ozon', 'wb', 'vkusvill', 'perekrestok', 'lenta'], 'dry', ['бионова протеиновая гранола'], '4607013794795'],
   ['ru_bionova_bar', 'Батончик протеиновый Bionova 33%', 'Bionova', 'supplement', 316, 33.0, 8.0, 14.0, 24.0, '1 шт (50 г)', ['ozon', 'wb', 'vkusvill', 'perekrestok'], 'as_is', ['бионова батончик']],
   ['ru_primekraft_whey', 'Протеин Prime Kraft Whey сывороточный 80%', 'Prime Kraft', 'supplement', 400, 78.0, 6.0, 8.0, 0, '30 г', MP_BOTH, 'powder', ['прайм крафт протеин whey ozon wb']],
   ['ru_primekraft_casein', 'Казеин Prime Kraft Micellar Casein', 'Prime Kraft', 'supplement', 367, 80.0, 2.0, 7.0, 0, '30 г', MP_BOTH, 'powder', ['прайм крафт казеин']],
@@ -305,8 +320,8 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_pyaterochka_syrniki', 'Сырники Пятёрочка Кафе', 'Пятёрочка Кафе', 'dairy', 240, 14.0, 9.0, 25.5, 0.5, '150 г', ['pyaterochka'], 'cooked', ['пятерочка кафе готовая еда']],
 
   // ── 8. ОВОЩИ, КОНСЕРВЫ, ЗАМОРОЗКА И СОУСЫ РФ (20 SKU) ─────────────────────
-  ['ru_bonduelle_corn', 'Кукуруза сладкая Bonduelle', 'Bonduelle', 'veg_fruit', 80, 2.9, 1.2, 14.4, 2.4, '170 г', ALL_SUPERMARKETS, 'cooked', ['бондюэль кукуруза']],
-  ['ru_bonduelle_peas', 'Зелёный горошек Bonduelle нежный', 'Bonduelle', 'veg_fruit', 72, 4.9, 0.5, 11.8, 4.5, '200 г', ALL_SUPERMARKETS, 'cooked', ['бондюэль горошек']],
+  ['ru_bonduelle_corn', 'Кукуруза сладкая Bonduelle', 'Bonduelle', 'veg_fruit', 80, 2.9, 1.2, 14.4, 2.4, '170 г', ALL_SUPERMARKETS, 'cooked', ['бондюэль кукуруза'], '3083680015394'],
+  ['ru_bonduelle_peas', 'Зелёный горошек Bonduelle нежный', 'Bonduelle', 'veg_fruit', 72, 4.9, 0.5, 11.8, 4.5, '200 г', ALL_SUPERMARKETS, 'cooked', ['бондюэль горошек'], '3083680538404'],
   ['ru_bonduelle_beans_red', 'Фасоль красная натуральная Bonduelle', 'Bonduelle', 'grain', 95, 6.8, 0.5, 15.8, 6.0, '240 г', ALL_SUPERMARKETS, 'cooked', ['бондюэль фасоль']],
   ['ru_bonduelle_chickpeas', 'Нут натуральный Bonduelle', 'Bonduelle', 'grain', 120, 6.5, 2.0, 19.0, 5.5, '220 г', ['perekrestok', 'lenta', 'samokat', 'ozon'], 'cooked', ['бондюэль нут']],
   ['ru_global_village_beans', 'Фасоль красная в с/с Global Village', 'Global Village', 'grain', 92, 6.5, 0.5, 15.4, 5.8, '240 г', ['pyaterochka', 'perekrestok'], 'cooked', ['глобал вилладж стм пятерочка']],
@@ -320,26 +335,26 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_sloboda_mayo', 'Майонез Слобода Провансаль 67%', 'Слобода', 'fat', 627, 0.3, 67.0, 2.6, 0, '15 г', MASS_RETAIL, 'as_is', ['слобода майонез']],
   ['ru_makheev_jam', 'Джем Махеевъ малиновый/клубничный', 'Махеевъ', 'carb', 268, 0.3, 0.1, 66.5, 0.8, '20 г', MASS_RETAIL, 'as_is', ['махеев джем']],
   ['ru_mrricco_cheese_sauce', 'Соус Сырный Mr.Ricco', 'Mr.Ricco', 'fat', 340, 1.2, 33.0, 9.5, 0, '25 г', MASS_RETAIL, 'as_is', ['мистер рикко сырный соус']],
-  ['ru_sensoy_soy', 'Соус соевый классический Sen Soy', 'Sen Soy', 'other', 50, 5.5, 0.0, 7.0, 0, '15 мл', ALL_SUPERMARKETS, 'liquid', ['сен сой соевый соус']],
+  ['ru_sensoy_soy', 'Соус соевый классический Sen Soy', 'Sen Soy', 'other', 50, 5.5, 0.0, 7.0, 0, '15 мл', ALL_SUPERMARKETS, 'liquid', ['сен сой соевый соус'], '4607041136369'],
   ['ru_sensoy_teriyaki', 'Соус Терияки Sen Soy', 'Sen Soy', 'other', 124, 2.5, 0.0, 28.5, 0, '20 г', ALL_SUPERMARKETS, 'liquid', ['сен сой терияки']],
   ['ru_mrdjemius_zero', 'Соус/Сироп низкокалорийный Mr.Djemius Zero (Цезарь/Карамель)', 'Mr.Djemius Zero', 'other', 45, 0.5, 0.5, 9.0, 3.0, '20 г', MP_BOTH.concat(['vkusvill', 'perekrestok']), 'liquid', ['мистер джемиус зеро без сахара']],
   ['ru_altero_olive', 'Масло оливковое + подсолнечное Altero Golden / Extra Virgin', 'Altero', 'fat', 898, 0, 99.8, 0, 0, '15 г (1 ст.л.)', MASS_RETAIL, 'liquid', ['альтеро масло']],
   ['ru_sloboda_sunflower', 'Масло подсолнечное рафинированное Слобода', 'Слобода', 'fat', 899, 0, 99.9, 0, 0, '15 г (1 ст.л.)', MASS_RETAIL, 'liquid', []],
 
   // ── 9. НАПИТКИ, БАТОНЧИКИ И ПОПУЛЯРНЫЕ ПЕРЕКУСЫ (14 SKU) ───────────────────
-  ['ru_dobry_cola_zero', 'Добрый Кола Без Сахара', 'Добрый', 'other', 0, 0, 0, 0, 0, '330 мл', MASS_RETAIL, 'liquid', ['кола зеро без сахара добрый']],
+  ['ru_dobry_cola_zero', 'Добрый Кола Без Сахара', 'Добрый', 'other', 0, 0, 0, 0, 0, '330 мл', MASS_RETAIL, 'liquid', ['кола зеро без сахара добрый'], '4610011501777'],
   ['ru_chernogolovka_zero', 'Кола Черноголовка Без Сахара Zero', 'Черноголовка', 'other', 1, 0, 0, 0.1, 0, '330 мл', MASS_RETAIL, 'liquid', ['черноголовка кола zero']],
   ['ru_adrenaline_zero', 'Энергетик Adrenaline Rush Zero Sugar', 'Adrenaline Rush', 'other', 2, 0, 0, 0.3, 0, '449 мл', ALL_SUPERMARKETS, 'liquid', ['адреналин зеро без сахара']],
   ['ru_monster_ultra', 'Энергетик Monster Energy Ultra (белый, без сахара)', 'Monster', 'other', 3, 0, 0, 0.7, 0, '449 мл', ['pyaterochka', 'magnit', 'perekrestok', 'lenta', 'ozon', 'wb'], 'liquid', ['монстер ультра без сахара']],
   ['ru_frutonyanya_puree', 'Пюре фруктовое ФрутоНяня яблоко-груша (пауч)', 'ФрутоНяня', 'veg_fruit', 48, 0.4, 0.1, 11.4, 1.2, '90 г', ALL_SUPERMARKETS, 'as_is', ['фрутоняня пауч пюре']],
   ['ru_agusha_tvorozhok', 'Творожок Агуша классический 4.5%', 'Агуша', 'dairy', 93, 7.6, 4.5, 5.5, 0, '100 г', MASS_RETAIL, 'as_is', ['агуша классический творожок']],
-  ['ru_corny_big', 'Батончик мюсли Corny Big шоколад-банан', 'Corny', 'fast_food', 418, 5.8, 12.6, 67.5, 4.2, '1 шт (50 г)', ALL_SUPERMARKETS.concat(['wb']), 'as_is', ['корни мюсли батончик']],
+  ['ru_corny_big', 'Батончик мюсли Corny Big шоколад-банан', 'Corny', 'fast_food', 418, 5.8, 12.6, 67.5, 4.2, '1 шт (50 г)', ALL_SUPERMARKETS.concat(['wb']), 'as_is', ['корни мюсли батончик'], '4011800565510'],
   ['ru_kinder_pingui', 'Бисквитное пирожное Kinder Молочный ломтик', 'Kinder', 'fast_food', 422, 7.9, 27.9, 34.0, 0.8, '1 шт (28 г)', MASS_RETAIL, 'as_is', ['киндер молочный ломтик']],
-  ['ru_snickers_super', 'Шоколадный батончик Snickers', 'Snickers', 'fast_food', 491, 8.6, 24.5, 57.9, 2.2, '1 шт (50.5 г)', MASS_RETAIL.concat(['wb']), 'as_is', ['сникерс батончик']],
-  ['ru_twix_bar', 'Печенье и карамель в шоколаде Twix', 'Twix', 'fast_food', 495, 4.4, 23.9, 64.9, 1.2, '1 шт (55 г)', MASS_RETAIL.concat(['wb']), 'as_is', ['твикс']],
+  ['ru_snickers_super', 'Шоколадный батончик Snickers', 'Snickers', 'fast_food', 491, 8.6, 24.5, 57.9, 2.2, '1 шт (50.5 г)', MASS_RETAIL.concat(['wb']), 'as_is', ['сникерс батончик'], '0040000494072'],
+  ['ru_twix_bar', 'Печенье и карамель в шоколаде Twix', 'Twix', 'fast_food', 495, 4.4, 23.9, 64.9, 1.2, '1 шт (55 г)', MASS_RETAIL.concat(['wb']), 'as_is', ['твикс'], '0047677483392'],
   ['ru_milka_choco', 'Шоколад молочный Milka', 'Milka', 'fast_food', 530, 6.3, 29.5, 58.5, 1.8, '85 г', MASS_RETAIL.concat(['wb']), 'as_is', ['милка шоколад']],
-  ['ru_ritter_dark', 'Шоколад тёмный Ritter Sport 74% какао', 'Ritter Sport', 'fast_food', 562, 7.8, 41.0, 32.0, 11.0, '100 г', ALL_SUPERMARKETS.concat(['wb']), 'as_is', ['риттер спорт горький темный']],
-  ['ru_chocopie_orion', 'Пирожное Orion Choco Pie', 'Orion', 'fast_food', 435, 4.4, 18.0, 64.0, 1.5, '1 шт (30 г)', MASS_RETAIL.concat(['wb']), 'as_is', ['чокопай choco pie']],
+  ['ru_ritter_dark', 'Шоколад тёмный Ritter Sport 74% какао', 'Ritter Sport', 'fast_food', 562, 7.8, 41.0, 32.0, 11.0, '100 г', ALL_SUPERMARKETS.concat(['wb']), 'as_is', ['риттер спорт горький темный'], '0040455933003'],
+  ['ru_chocopie_orion', 'Пирожное Orion Choco Pie', 'Orion', 'fast_food', 435, 4.4, 18.0, 64.0, 1.5, '1 шт (30 г)', MASS_RETAIL.concat(['wb']), 'as_is', ['чокопай choco pie'], '8906130900079'],
   ['ru_fitparad_no7', 'Сахарозаменитель FitParad №7 (0 ккал)', 'FitParad', 'other', 0, 0, 0, 0, 0, '1 г', MP_BOTH.concat(['vkusvill', 'lenta', 'perekrestok']), 'powder', ['фитпарад сахзам эритрит']],
 
   // ── 10. ЯНДЕКС ЛАВКА «ИЗ ЛАВКИ» (11 SKU) ──────────────────────────────────
@@ -397,7 +412,7 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_ollight_granola', 'Гранола запечённая без сахара Ol’Light / Bionova', "Ol'Light", 'grain', 390, 11.0, 11.0, 56.0, 10.0, '50 г', MP_BOTH.concat(['perekrestok', 'lenta']), 'dry', ['ол лайт гранола']],
   ['ru_takeabite_bar', 'Батончик фруктово-ореховый / протеиновый Take a Bite', 'Take a Bite', 'fast_food', 355, 12.0, 12.0, 44.0, 10.0, '1 шт (45 г)', MP_AND_RETAIL.concat(['lavka', 'samokat']), 'as_is', ['тейк э байт bite батончик']],
   ['ru_garnec_rice_flour', 'Мука рисовая ц/з или белая Garnec без глютена', 'Garnec', 'carb', 360, 7.0, 1.0, 80.0, 2.5, '50 г', ['ozon', 'wb', 'perekrestok', 'lenta', 'auchan'], 'dry', ['гарнец рисовая мука']],
-  ['ru_aroyd_coconut_milk', 'Молоко кокосовое Aroy-D 17–19% жирности', 'Aroy-D', 'fat', 185, 1.6, 18.5, 2.0, 0, '100 мл', ['ozon', 'wb', 'perekrestok', 'lenta', 'vkusvill', 'auchan'], 'liquid', ['арой д кокосовое молоко']],
+  ['ru_aroyd_coconut_milk', 'Молоко кокосовое Aroy-D 17–19% жирности', 'Aroy-D', 'fat', 185, 1.6, 18.5, 2.0, 0, '100 мл', ['ozon', 'wb', 'perekrestok', 'lenta', 'vkusvill', 'auchan'], 'liquid', ['арой д кокосовое молоко'], '8888000011422'],
   ['ru_polezzno_coconut_oil', 'Масло кокосовое нерафинированное Virgin (Ozon / WB / ВкусВилл)', 'Polezzno', 'fat', 899, 0, 99.9, 0, 0, '10 г', MP_BOTH.concat(['vkusvill']), 'as_is', ['кокосовое масло']],
   ['ru_polezzno_jerusalem_syrup', 'Сироп топинамбура натуральный без сахара', 'Polezzno', 'carb', 267, 0, 0, 65.0, 4.0, '15 г', MP_BOTH.concat(['vkusvill', 'lavka']), 'liquid', ['сироп топинамбура']],
   ['ru_ozon_almond_1kg', 'Миндаль сырой нежареный (Ozon / WB 1 кг)', 'Ozon / WB', 'fat', 579, 21.2, 49.9, 9.5, 12.5, '30 г', MP_BOTH.concat(['auchan', 'lenta']), 'as_is', ['миндаль 1 кг орехи']],
@@ -413,12 +428,22 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_matcha_powder', 'Чай Матча зелёная порошок (Ozon / WB)', 'Ozon / WB', 'other', 280, 25.0, 3.0, 38.0, 30.0, '2 г', MP_BOTH.concat(['lavka']), 'powder', ['матча зеленый чай']],
 ];
 
-export const RU_RETAIL_FOODS: RuRetailFoodItem[] = RAW_SEEDS.map(makeSku);
+export const RU_RETAIL_FOODS: RuRetailFoodItem[] = [...RAW_SEEDS, ...EXTRA_RU_RETAIL_SEEDS].map(makeSku);
 
 export function findRuRetailByBarcode(barcode: string): RuRetailFoodItem | null {
   const clean = (barcode || '').replace(/\D/g, '').trim();
   if (clean.length < 8) return null;
-  return RU_RETAIL_FOODS.find((it) => it.barcode === clean) || null;
+  const variants = new Set<string>([clean]);
+  if (clean.length === 12) variants.add(`0${clean}`);
+  if (clean.length === 13 && clean.startsWith('0')) variants.add(clean.slice(1));
+  return (
+    RU_RETAIL_FOODS.find((it) => {
+      if (!it.barcode) return false;
+      if (variants.has(it.barcode)) return true;
+      if (it.barcode.length === 13 && it.barcode.startsWith('0') && variants.has(it.barcode.slice(1))) return true;
+      return false;
+    }) || null
+  );
 }
 
 export function ruRetailToFoodItem(
@@ -441,6 +466,7 @@ export function searchRuRetailFoods(
   storeFilter: RuRetailStoreId | 'all' = 'all',
   limit = 24,
   categoryFilter: FoodItem['category'] | 'all' = 'all',
+  highProteinOnly = false,
 ): RuRetailFoodItem[] {
   const pool =
     storeFilter === 'all'
@@ -448,11 +474,12 @@ export function searchRuRetailFoods(
       : RU_RETAIL_FOODS.filter((it) => it.stores.includes(storeFilter));
   const byCategory =
     categoryFilter === 'all' ? pool : pool.filter((it) => it.category === categoryFilter);
+  const filtered = highProteinOnly ? byCategory.filter((it) => it.protein >= 15) : byCategory;
 
   const qNorm = normalizeFoodQuery(query);
   if (qNorm.length < 2) {
     if (storeFilter === 'all') return [];
-    return byCategory.slice(0, limit);
+    return filtered.slice(0, limit);
   }
-  return searchLocalFoods(byCategory, query, limit).map((m) => m.item);
+  return searchLocalFoods(filtered, query, limit).map((m) => m.item);
 }

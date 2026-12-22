@@ -301,9 +301,15 @@ const CART_RF_PRESETS = [
   'Перекрёсток',
   'Магнит',
   'Лента',
+  'Чижик',
+  'Ашан',
+  'METRO',
+  'Яндекс Лавка',
+  'Самокат',
+  'К&Б',
+  'Fix Price',
   'Ozon',
   'Wildberries',
-  'Самокат',
 ];
 
 const CartTab: React.FC = () => {

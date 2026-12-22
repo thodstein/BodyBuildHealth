@@ -80,6 +80,10 @@ const RETAIL_SOURCE_LABELS: Record<string, string> = {
   samokat: 'Самокат',
   auchan: 'Ашан',
   lavka: 'Яндекс Лавка',
+  chizhik: 'Чижик',
+  metro: 'METRO',
+  kb: 'Красное&Белое',
+  fixprice: 'Fix Price',
   ozon: 'Ozon / Fresh',
   wb: 'Wildberries',
 };

@@ -630,7 +630,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   const [retailAvailable, setRetailAvailable] = useState<boolean | null>(null);
   const [activeRetailStore, setActiveRetailStore] = useState<RuRetailStoreId | 'all'>('all');
   const [browseStore, setBrowseStore] = useState<RuRetailStoreId | null>(null);
-  const [browseCat, setBrowseCat] = useState<'all' | 'dairy' | 'protein' | 'grain' | 'supplement' | 'fast_food'>('all');
+  const [browseCat, setBrowseCat] = useState<
+    'all' | 'dairy' | 'protein' | 'grain' | 'supplement' | 'fast_food' | 'veg_fruit' | 'other'
+  >('all');
+  const [browseHighProtein, setBrowseHighProtein] = useState(false);
   const [sharedCatalogResults, setSharedCatalogResults] = useState<any[]>([]);
 
   useEffect(() => {
@@ -929,8 +932,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
 
   const browsedStoreItems = useMemo(() => {
     if (!browseStore) return [];
-    return searchRuRetailFoods('', browseStore, 30, browseCat);
-  }, [browseStore, browseCat]);
+    return searchRuRetailFoods('', browseStore, 60, browseCat, browseHighProtein);
+  }, [browseStore, browseCat, browseHighProtein]);
 
   // Дубли между источниками: «Творог 5%» есть и в базе, и в интернете — не
   // показываем одну и ту же позицию дважды (в интернете прячем совпадения по имени).
@@ -3276,7 +3279,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               <div
                 role="radiogroup"
                 aria-label="Выбор магазина или маркетплейса"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(66px, 1fr))', gap: 6 }}
               >
                 {(Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[]).map((sid) => {
                   const st = RU_RETAIL_STORES[sid];
@@ -3291,6 +3294,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       onClick={() => {
                         setBrowseStore(active ? null : sid);
                         setBrowseCat('all');
+                        setBrowseHighProtein(false);
                       }}
                       style={{
                         minHeight: 44,
@@ -3325,8 +3329,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         ['dairy', 'Молочка'],
                         ['protein', 'Мясо/Рыба'],
                         ['grain', 'Крупы'],
+                        ['veg_fruit', 'Овощи'],
                         ['supplement', 'Спортпит'],
                         ['fast_food', 'Снеки'],
+                        ['other', 'Соусы/Напитки'],
                       ] as const
                     ).map(([catId, label]) => {
                       const active = browseCat === catId;
@@ -3351,6 +3357,26 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      aria-pressed={browseHighProtein}
+                      onClick={() => setBrowseHighProtein((v) => !v)}
+                      style={{
+                        minHeight: 44,
+                        padding: '6px 10px',
+                        borderRadius: 10,
+                        border: browseHighProtein
+                          ? '1px solid rgba(96,165,250,0.6)'
+                          : '1px solid rgba(255,255,255,0.08)',
+                        background: browseHighProtein ? 'rgba(96,165,250,0.18)' : 'rgba(255,255,255,0.03)',
+                        color: browseHighProtein ? '#93c5fd' : 'rgba(255,255,255,0.75)',
+                        fontSize: 11,
+                        fontWeight: browseHighProtein ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      💪 ВБ (≥15г)
+                    </button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
                     {browsedStoreItems.map((item) => {
@@ -3376,6 +3402,20 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             <div style={{ ...metaStyle, fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>
                               <span>{item.brand}</span>
                               {item.packWeight ? <span>• {item.packWeight}</span> : null}
+                              {item.protein >= 15 && (
+                                <span
+                                  style={{
+                                    padding: '1px 5px',
+                                    borderRadius: 6,
+                                    background: 'rgba(96,165,250,0.18)',
+                                    color: '#93c5fd',
+                                    fontWeight: 700,
+                                    fontSize: 10,
+                                  }}
+                                >
+                                  💪 ВБ
+                                </span>
+                              )}
                               <span style={{ color: '#00e68a', fontWeight: 800 }}>{item.kcal} ккал</span>
                               <span style={{ color: '#60a5fa' }}>Б {item.protein}</span>
                               <span style={{ color: '#fbbf24' }}>Ж {item.fat}</span>

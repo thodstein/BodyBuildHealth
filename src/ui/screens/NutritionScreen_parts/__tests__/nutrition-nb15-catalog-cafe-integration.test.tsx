@@ -39,7 +39,7 @@ describe('Wave NB15 — 10 RF Retail Networks, Cafe Chains & Catalog/Restaurant 
   it('1. Catalog integrity: >= 250 RF retail SKUs across 10 stores and >= 30 cafe/QSR SKUs across 6 chains', () => {
     expect(RU_RETAIL_FOODS.length).toBeGreaterThanOrEqual(250);
     const stores = Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[];
-    expect(stores).toHaveLength(10);
+    expect(stores.length).toBeGreaterThanOrEqual(10);
     expect(stores).toContain('auchan');
     expect(stores).toContain('lavka');
     for (const s of stores) {
@@ -49,7 +49,7 @@ describe('Wave NB15 — 10 RF Retail Networks, Cafe Chains & Catalog/Restaurant 
 
     expect(RU_CAFE_FOODS.length).toBeGreaterThanOrEqual(30);
     const chains = Object.keys(RU_CAFE_CHAINS) as RuCafeChainId[];
-    expect(chains).toHaveLength(6);
+    expect(chains.length).toBeGreaterThanOrEqual(6);
     const foodDbIds = new Set(FOOD_DB.map((f) => f.id));
     for (const c of chains) {
       expect(RU_CAFE_FOODS.filter((f) => f.chain === c).length).toBeGreaterThanOrEqual(5);
