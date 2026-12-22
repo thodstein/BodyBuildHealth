@@ -91,9 +91,9 @@ describe('W2D: Exercise Lab покрытие SS-id (алиасы на сущес
     }
   });
 
-  it('покрытие выросло: biomech/targetMuscle 92/101 (было 31/22) и каждый не-null — из записи БД', () => {
+  it('покрытие выросло: biomech/targetMuscle 112/121 (было 31/22) и каждый не-null — из записи БД', () => {
     const ids = listInstructionIds();
-    expect(ids.length).toBe(101);
+    expect(ids.length).toBe(121);
 
     const bioCovered: string[] = [];
     const targetCovered: string[] = [];
@@ -117,8 +117,8 @@ describe('W2D: Exercise Lab покрытие SS-id (алиасы на сущес
       }
     }
 
-    expect(bioCovered.length).toBe(92);
-    expect(targetCovered.length).toBe(92);
+    expect(bioCovered.length).toBe(112);
+    expect(targetCovered.length).toBe(112);
     expect(bioCovered.length).toBeGreaterThan(31);
     expect(targetCovered.length).toBeGreaterThan(22);
 
@@ -206,7 +206,7 @@ describe('W2D: Exercise Lab покрытие SS-id (алиасы на сущес
     expect(hasReason).toBe(true);
   });
 
-  it('C-5 backward-compat: у всех 101 id alternatives непусты и совпадают с alternativeDetails; generic — пусто', () => {
+  it('C-5 backward-compat: у всех 121 id alternatives непусты и совпадают с alternativeDetails; generic — пусто', () => {
     for (const id of listInstructionIds()) {
       const instr = getExerciseInstructions(id)!;
       expect(instr.alternatives.length, `${id}: alternatives`).toBeGreaterThanOrEqual(1);

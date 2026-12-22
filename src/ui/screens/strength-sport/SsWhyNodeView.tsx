@@ -6,6 +6,7 @@ import React from 'react';
 import type { StrengthSportExplanationNode } from '../../../engines/strength-sport/strength-sport-plan-explanations.engine';
 import type { StrengthSportWorkMode } from './strength-sport-params-schema';
 import { TEXT_2 } from './StrengthUI';
+import { getLocale, ssT, useSsT } from './strength-sport-i18n';
 
 const WHY_EVIDENCE_LEVEL_RU: Record<string, string> = {
   high: 'высокий',
@@ -44,11 +45,11 @@ export function safeExplainNode(
       id: 'why-unavailable',
       level: 'plan',
       title: fallbackTitle,
-      summary: 'Пояснение недоступно: нет данных.',
+      summary: ssT(getLocale(), 'Пояснение недоступно: нет данных.'),
       details: [],
-      source: ['источник не указан'],
+      source: [ssT(getLocale(), 'источник не указан')],
       provenance: 'derived',
-      dataGaps: ['не удалось построить пояснение'],
+      dataGaps: [ssT(getLocale(), 'не удалось построить пояснение')],
     };
   }
 }
@@ -58,6 +59,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
   node,
   workMode,
 }) => {
+  const { L } = useSsT();
   const isQuick = workMode === 'quick';
   const allDetails = Array.isArray(node.details) ? node.details.filter((d) => typeof d === 'string' && d.trim()) : [];
   let shownDetails: string[] = allDetails;
@@ -119,14 +121,14 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
               whiteSpace: 'nowrap',
             }}
           >
-            изменено вручную
+            {L('изменено вручную')}
           </span>
         )}
         <span
           data-ss="why-node-provenance"
           style={{ fontSize: 12, color: TEXT_2, lineHeight: 1.4, opacity: 0.86, whiteSpace: 'nowrap' }}
         >
-          {WHY_PROVENANCE_RU[node.provenance] || node.provenance}
+          {L(WHY_PROVENANCE_RU[node.provenance] || node.provenance)}
         </span>
       </div>
       <div
@@ -137,7 +139,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
       </div>
       {handEdited && (
         <div data-ss="why-hand-edited-note" style={{ fontSize: 12.5, color: 'var(--ss-warn)', lineHeight: 1.45 }}>
-          Значение изменено вручную относительно расчётного — формула может не совпадать с фактом сета.
+          {L('Значение изменено вручную относительно расчётного — формула может не совпадать с фактом сета.')}
         </div>
       )}
       {shownDetails.length > 0 && (
@@ -149,7 +151,10 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
           ))}
           {hiddenDetails > 0 && (
             <div style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, opacity: 0.86 }}>
-              Кратко: ещё {hiddenDetails} деталей — переключите режим «Про», чтобы увидеть всё.
+              {L(
+                `Кратко: ещё ${hiddenDetails} деталей — переключите режим «Про», чтобы увидеть всё.`,
+                `Brief: ${hiddenDetails} more details — switch to Pro mode to see everything.`,
+              )}
             </div>
           )}
         </div>
@@ -168,12 +173,24 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
           }}
         >
           <div data-ss="why-node-evidence-level">
-            Уровень: {WHY_EVIDENCE_LEVEL_RU[node.evidence.level] || node.evidence.level}
-            {node.evidence.tag ? ` · тег ${node.evidence.tag}` : ''}
+            {L('Уровень:')} {L(WHY_EVIDENCE_LEVEL_RU[node.evidence.level] || node.evidence.level)}
+            {node.evidence.tag ? L(` · тег ${node.evidence.tag}`, ` · tag ${node.evidence.tag}`) : ''}
           </div>
-          {node.evidence.source ? <div>Источник: {node.evidence.source}</div> : null}
-          {node.evidence.design ? <div>Дизайн: {node.evidence.design}</div> : null}
-          {node.evidence.note ? <div>Оговорка: {node.evidence.note}</div> : null}
+          {node.evidence.source ? (
+            <div>
+              {L('Источник:')} {node.evidence.source}
+            </div>
+          ) : null}
+          {node.evidence.design ? (
+            <div>
+              {L('Дизайн:')} {node.evidence.design}
+            </div>
+          ) : null}
+          {node.evidence.note ? (
+            <div>
+              {L('Оговорка:')} {node.evidence.note}
+            </div>
+          ) : null}
         </div>
       )}
       {node.uncertainty && (
@@ -181,7 +198,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
           data-ss="why-node-uncertainty"
           style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, overflowWrap: 'anywhere' }}
         >
-          Уровень/оговорка: {whyUncertaintyRu(node.uncertainty.level)}
+          {L('Уровень/оговорка:')} {L(whyUncertaintyRu(node.uncertainty.level))}
           {node.uncertainty.note ? ` · ${node.uncertainty.note}` : ''}
         </div>
       )}
@@ -199,12 +216,17 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
             overflowWrap: 'anywhere',
           }}
         >
-          <div style={{ fontWeight: 700 }}>Источники (репозиторий):</div>
+          <div style={{ fontWeight: 700 }}>{L('Источники (репозиторий):')}</div>
           {shownSources.map((s, i) => (
             <div key={i}>· {s}</div>
           ))}
           {isQuick && sources.length > shownSources.length && (
-            <div>Кратко: ещё {sources.length - shownSources.length} источников — режим «Про».</div>
+            <div>
+              {L(
+                `Кратко: ещё ${sources.length - shownSources.length} источников — режим «Про».`,
+                `Brief: ${sources.length - shownSources.length} more sources — Pro mode.`,
+              )}
+            </div>
           )}
         </div>
       )}
@@ -221,7 +243,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
             overflowWrap: 'anywhere',
           }}
         >
-          <div style={{ fontWeight: 700 }}>Пробелы / нет данных:</div>
+          <div style={{ fontWeight: 700 }}>{L('Пробелы / нет данных:')}</div>
           {gaps.map((g, i) => (
             <div key={i}>· {g}</div>
           ))}

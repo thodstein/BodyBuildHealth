@@ -121,7 +121,8 @@ describe('P1: wizard — персист согласия и хронология
 
 describe('P1: handleBuildSeason честен при отказе', () => {
   it('нет пустого catch — отказ виден пользователю', () => {
-    const src = read(SRC + 'StrengthSportConstructor.tsx');
+    // Сезонный контроллер вынесен в strength-sport-season-controller.ts.
+    const src = read(SRC + 'strength-sport-season-controller.ts');
     // блок именно handleBuildSeason (до следующего handler'а), иначе цепляем чужой catch
     const start = src.indexOf('const handleBuildSeason');
     const afterHead = start + 'const handleBuildSeason'.length;

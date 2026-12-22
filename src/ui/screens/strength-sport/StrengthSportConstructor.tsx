@@ -3,22 +3,15 @@
  * Стекло + градиенты, современный мобильный стиль. Полностью изолирован.
  */
 import React from 'react';
-import { ruCount, RU_BLOCKS, RU_EVENTS } from '../../../engines/ru-plural';
-import { useStrengthSportWizard, type StrengthSportStep } from './useStrengthSportWizard';
+import { ruCount, RU_EVENTS } from '../../../engines/ru-plural';
+import { useStrengthSportWizard } from './useStrengthSportWizard';
 import { StrengthSportPlanView } from './StrengthSportPlanView';
-import { StrengthExportActions } from './StrengthExportActions';
 import { StrengthSportLocaleToggle } from './StrengthSportLocaleToggle';
 import { useSsT } from './strength-sport-i18n';
-import { StrengthGlossaryCard } from './StrengthGlossaryCard';
-import { StrengthGlossaryProCard } from './StrengthGlossaryProCard';
-import { StrengthMethodologyGuideCard } from './StrengthMethodologyGuideCard';
-import { StrengthCyclesGuideCard } from './StrengthCyclesGuideCard';
 import { StrengthTaRulesCard } from './StrengthTaRulesCard';
 import { StrengthSmEventPlaybookCard } from './StrengthSmEventPlaybookCard';
 import { StrengthSmCuePackCard } from './StrengthSmCuePackCard';
-import { buildStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
 import { buildStrengthPlanAsync } from '../../../engines/strength-sport/strength-sport-build-async';
-import { SM_SIMULATOR_NOTE } from '../../../engines/strength-sport/strength-sport-contest-simulator.engine';
 import { finalizeStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-finalize.engine';
 import { refreshStrengthSportDerived } from '../../../engines/strength-sport/strength-sport-derived.engine';
 import {
@@ -27,23 +20,12 @@ import {
   getStrengthSportPattern,
   isRollingPattern,
   weeklySessionEquivalent,
-  type StrengthSportPattern,
 } from '../../../engines/strength-sport/strength-sport-split-patterns';
-import { buildStrengthDigestWithHash } from '../../../engines/strength-sport/strength-sport-export';
-import { printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { copyText } from './clipboard';
 import { hasSpecialtyEquipment } from '../../../engines/strength-sport/strength-sport-pool.engine';
 import { defaultOutsideLoadFor } from '../../../engines/outside-load.engine';
-import { WL_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-weakpoint';
-import { SM_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-sm-biomechanics.engine';
-import {
-  exportPlanJson,
-  importPlanJson,
-  importPlanCsv,
-  buildCoachPackageHtml,
-} from '../../../engines/strength-sport/strength-sport-plan-io.engine';
 import { CONTEST_PRESETS, type StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
-import { EVENT_META, isCarry } from '../../../engines/strength-sport/strength-sport-event-types';
+import { EVENT_META } from '../../../engines/strength-sport/strength-sport-event-types';
 import { syncStrengthAnnualToGeneral } from '../../../engines/strength-sport/strength-sport-annual-bridge';
 import { loadTAAnnualOverlay } from '../../../engines/strength-sport/strength-sport-ta-annual-bridge.engine';
 import { loadSMAnnualOverlay } from '../../../engines/strength-sport/strength-sport-sm-annual-bridge.engine';
@@ -57,7 +39,6 @@ import {
   loadLVPProfiles,
   velocityForLVP,
 } from '../../../engines/strength-sport/strength-sport-lvp-calibration.engine';
-import { intensityZoneFor } from '../../../engines/strength-sport/strength-sport-progression';
 import {
   injectTAWeakPoints,
   snapshotTAPlanForInject,
@@ -79,7 +60,6 @@ import {
   saveStrengthSportPlan,
   loadStrengthSportPlan,
   loadStrengthSportPlans,
-  syncStrengthSportToCloud,
 } from '../../../engines/strength-sport/strength-sport-storage';
 import {
   loadGymProfiles,
@@ -95,13 +75,11 @@ import {
 import {
   buildAnnualFromSS,
   buildAnnualWithTaper,
-  buildAnnualMultiPeak,
   saveAnnualSS,
 } from '../../../engines/strength-sport/strength-sport-annual';
 import { trySaveUserProgram } from '../../../engines/user-program/program-store';
 import { buildUserProgramFromStrengthPlan } from '../../../engines/strength-sport/strength-sport-user-program.engine';
-import { SS_CYCLES, getSSCycleById } from '../../../data/ss-cycles/ss-cycle-index';
-import { recommendSSCycle } from '../../../engines/strength-sport/strength-sport-ss-selector.engine';
+import { getSSCycleById } from '../../../data/ss-cycles/ss-cycle-index';
 import { buildSSCyclePlan } from '../../../engines/strength-sport/strength-sport-ss-cycle-to-plan.engine';
 import {
   pctForEditedWeight,
@@ -109,44 +87,12 @@ import {
   editedSetPct,
 } from '../../../engines/strength-sport/strength-sport-load-edit.engine';
 import { recomputeWeekTotals } from '../../../engines/strength-sport/strength-sport-aggregates';
-import { isIsoDate, localIsoDate, mondayOfIso, parseLocalIsoDate } from '../../../core/local-date';
-import { buildAnnualFromSSCycles } from '../../../engines/strength-sport/strength-sport-ss-annual.engine';
+import { isIsoDate, localIsoDate, mondayOfIso } from '../../../core/local-date';
 import {
-  seasonPresetsFor,
-  getSeasonPreset,
-  recommendSeasonPlan,
-  seasonInputSignature,
   seasonExtendTarget,
-  widenSeasonHorizon,
-  buildSeasonPlan,
-  validateSeasonPeriodization,
-  seasonSummaryLines,
-  seasonPlanWeekCells,
-  buildSeasonSummaryText,
-  buildSeasonPrintHtml,
-  buildSeasonIcs,
-  saveSeasonPlan,
-  loadSeasonPlan,
   clearSeasonPlan,
-  SEASON_PHASE_META,
-  type SSSeasonPlan,
 } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
-import type {
-  StrengthSportExercise,
-  StrengthSportInput,
-  StrengthSportPlan,
-} from '../../../engines/strength-sport/strength-sport.types';
-import {
-  SS_PAIN_LOG_KEY,
-  assessPainSS,
-  assessRedFlagsSS,
-  evaluateReturnCriteriaSS,
-  scaleUpGateSS,
-  type PainCheckInputSS,
-  type RedFlagsSS,
-  type ReturnCriteriaSSInput,
-} from '../../../engines/strength-sport/strength-sport-safety-advisory.engine';
-import { getWL, getStrong } from '../../../engines/strength-sport/strength-sport-volume';
+import type { StrengthSportInput, StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import { isNativeApp } from '../../../core/app-platform';
 import {
   weightClassFor,
@@ -157,9 +103,7 @@ import {
   SS_BLOCK_MODELS,
   DELOAD_VS_TAPER_NOTE,
   scoreCheckin,
-  pushCheckin,
   loadCheckins,
-  saveCheckins,
   progHashOf,
   type SsCheckin,
 } from '../../../engines/strength-sport/strength-sport-planner-pro.engine';
@@ -202,7 +146,6 @@ import { StrengthPlanCoachCard } from './StrengthPlanCoachCard';
 import { TaReferencePanel } from './TaReferencePanel';
 import { StrengthPelvicFloorCard } from './StrengthPelvicFloorCard';
 import { StrengthPlansLibraryCard } from './StrengthPlansLibraryCard';
-import { StrengthPainAdvisoryCard } from './StrengthPainAdvisoryCard';
 import { StrengthTwoPathsHome } from './StrengthTwoPathsHome';
 import { StrengthProgramCatalogScreen } from './StrengthProgramCatalogScreen';
 import { StrengthPedContextCard } from './StrengthPedContextCard';
@@ -228,7 +171,6 @@ import {
   SS_WORK_MODE_NOTE_RU,
   SS_WORK_MODE_ONBOARDING,
   userWorkMaxKeysOf,
-  demoWorkMaxKeys,
   SS_QUICK_STARTS,
   buildSSQuickStartPatch,
   quickStartNote,
@@ -238,11 +180,7 @@ import {
   type SSQuickStartId,
 } from './strength-sport-wizard-nav';
 import { buildStrengthSportInputSummary, buildPmHintFromJournal } from './strength-sport-input-summary';
-import {
-  STRENGTH_SPORT_PARAM_SPECS,
-  paramsForWorkMode,
-  validateStrengthSportParams,
-} from './strength-sport-params-schema';
+import { paramsForWorkMode, validateStrengthSportParams } from './strength-sport-params-schema';
 import { loadSessionLog, SESSION_LOG_KEY } from '../../../engines/strength-sport/strength-sport-session-runner.engine';
 import { mastersInfo } from '../../../engines/strength-sport/strength-sport-ta-masters.engine';
 import {
@@ -261,7 +199,6 @@ import { loadTrainingProfile } from '../TrainingScreen_parts/training-profile';
 
 import {
   WM_LABEL_RU,
-  CHECKIN_LABEL_RU,
   type Step,
   buzzStep,
   startDateLabel,
@@ -279,7 +216,6 @@ import {
   draftStringOrNumber,
   draftOneOf,
   readProfilePedSubstances,
-  minusDays,
   collectPlaceholderWorkMax,
   recomputePlaceholderField,
   applyMedleyPreviewLabel,
@@ -292,9 +228,24 @@ import {
 import { createStrengthSportGymProfileHandlers } from './strength-sport-gym-profiles-handlers';
 import { StrengthSportOutsideStep } from './StrengthSportOutsideStep';
 import { StrengthSportToolsStep } from './StrengthSportToolsStep';
-import { StrengthSportGymProfilesBlock } from './StrengthSportGymProfilesBlock';
+import { StrengthSportQualityStep } from './StrengthSportQualityStep';
+import { StrengthSportExportStep } from './StrengthSportExportStep';
+import { useStrengthSportSeasonController } from './strength-sport-season-controller';
 
 export { WM_LABEL_RU, seasonExtendTarget, applyMedleyPreviewLabel, recomputeMedleyComment };
+
+/** Overlay читает UI (движок детерминирован: одинаковый вход → одинаковый год). */
+function loadSeasonAnnualOverlays() {
+  let annualOverlay = null as ReturnType<typeof loadTAAnnualOverlay> | null;
+  let annualOverlaySM = null as ReturnType<typeof loadSMAnnualOverlay> | null;
+  try {
+    annualOverlay = loadTAAnnualOverlay();
+    annualOverlaySM = loadSMAnnualOverlay();
+  } catch {
+    /* storage недоступен — год без overlay */
+  }
+  return { annualOverlay, annualOverlaySM };
+}
 
 export const StrengthSportConstructor: React.FC = () => {
   // Волна 5 (fix ревью): хаб мог передать режим ключом `he_strength_sport_mode` (хук
@@ -1068,22 +1019,6 @@ export const StrengthSportConstructor: React.FC = () => {
     return { eventFatigue: 3, grip: 3, back: 3, sleep: 3, appetite: 3 };
   });
   // Весь стейт/эффекты/мемоизация — в useStrengthSportWizard; здесь только хендлеры и рендер шагов.
-  // PRO-планировщик сезона: пресет + рассчитанный сезон (блоки/фазы/циклы).
-  // Персист: последний сезон и пресет переживают перемонтирование.
-  const initialSeason = React.useMemo(() => {
-    try {
-      return loadSeasonPlan();
-    } catch {
-      return null;
-    }
-  }, []);
-  const [seasonPresetId, setSeasonPresetId] = React.useState<string>(initialSeason?.presetId || '');
-  const [seasonPlan, setSeasonPlan] = React.useState<SSSeasonPlan | null>(initialSeason);
-  // Горизонт сезона (4–52) отдельно от слайдера мезоцикла (2–16): кнопка
-  // «расширить горизонт» не должна писать 26 в поле, которое обрежет builder.
-  const [seasonHorizon, setSeasonHorizon] = React.useState<number | null>(initialSeason?.requestedWeeks ?? null);
-  // По-блочные цели (нед на фазу пресета); null = пропорционально горизонту.
-  const [seasonBlockWeeks, setSeasonBlockWeeks] = React.useState<number[] | null>(null);
   // Фазовый режим и masters-объём — параметры пользователя (выкл/0 по умолчанию).
   const [femalePhaseMode, setFemalePhaseMode] = React.useState<'off' | 'calendar' | 'symptoms'>('off');
   const [femaleCycleStart, setFemaleCycleStart] = React.useState('');
@@ -1304,34 +1239,6 @@ export const StrengthSportConstructor: React.FC = () => {
       ? Math.round((Number(bodyweight) - Number(weightCutKg)) * 10) / 10
       : null;
   const weightCutWeighInType = weightCutProto?.weighInType || getWeighInTypeForDisciplineSS(mode);
-  // Длина межсезонья/перехода сезона 2 пиков. Раньше в UI стояли readOnly-заглушки
-  // «4»/«2», а сборка брала хардкод — вход выглядел живым, но не делал ничего.
-  const [seasonGppWeeks, setSeasonGppWeeks] = React.useState<number>(() => {
-    try {
-      const v = Number(localStorage.getItem('he_ss_season_gpp'));
-      return Number.isFinite(v) && v >= 2 && v <= 8 ? v : 4;
-    } catch {
-      return 4;
-    }
-  });
-  const [seasonTransWeeks, setSeasonTransWeeks] = React.useState<number>(() => {
-    try {
-      const v = Number(localStorage.getItem('he_ss_season_trans'));
-      return Number.isFinite(v) && v >= 1 && v <= 4 ? v : 2;
-    } catch {
-      return 2;
-    }
-  });
-  React.useEffect(() => {
-    try {
-      localStorage.setItem('he_ss_season_gpp', String(seasonGppWeeks));
-    } catch {}
-  }, [seasonGppWeeks]);
-  React.useEffect(() => {
-    try {
-      localStorage.setItem('he_ss_season_trans', String(seasonTransWeeks));
-    } catch {}
-  }, [seasonTransWeeks]);
   // W7B (TP-B-05-UI): журнал сессий (he_ss_session_log_v1) → advisory-подсказка ПМ из журнала.
   // Слушаем события раннера/лога и storage, чтобы карточка появлялась без перезагрузки.
   React.useEffect(() => {
@@ -1577,6 +1484,92 @@ export const StrengthSportConstructor: React.FC = () => {
       return null;
     }
   }, [checkin, step, plan]);
+  const season = useStrengthSportSeasonController({
+    plan,
+    setPlan,
+    applyPlanSnapshot,
+    annual,
+    setAnnual,
+    setStep,
+    setMsg,
+    clearMsgLater,
+    demoBlocked,
+    annualSavedNow,
+    loadAnnualOverlays: loadSeasonAnnualOverlays,
+    mode,
+    goal,
+    level,
+    weeks,
+    days,
+    focus,
+    methodology,
+    dupMode,
+    intensityTech,
+    volumeWavePct,
+    workMax,
+    equipment,
+    injuries,
+    mobility,
+    sex,
+    bodyweight,
+    age,
+    startDate,
+    competitionDate,
+    meet2Date,
+    meet3Date,
+    sessionTime,
+    outsideEnabled,
+    outside,
+    acwr,
+    hrv,
+    cycleMode,
+    cycleConsent,
+    taperWeeks,
+    contest,
+    contestStrategy,
+    weakPoints,
+    rankedCycles,
+    annualCycleSel,
+    femalePhaseMode,
+    femaleCycleStart,
+    femaleCycleLen,
+    femaleLutealPct,
+    femaleSymptomPct,
+    mastersVolPct,
+    volumeWaveScope,
+    waveMode,
+    waveByLift,
+    wlCategoryKg,
+    entryTotalKg,
+    attemptsFromForecast,
+    weightCutKg,
+    beginnerReadiness,
+    femaleScreen,
+    savedCheckinScore,
+    excludedExercises,
+    favoriteExercises,
+    allowExotic,
+    avoidAxialLoad,
+    tireFixedMass,
+    bodyweightCapability,
+    sessionDurationCapMin,
+    pedPhase,
+    pedContested,
+    pedSubstances,
+  });
+  const {
+    seasonPlan,
+    setSeasonPlan,
+    seasonGppWeeks,
+    setSeasonGppWeeks,
+    seasonTransWeeks,
+    setSeasonTransWeeks,
+    handleBuildSeason,
+    handleBuildAnnualFromCycles,
+    handleExportJson,
+    handleImportPlanFile,
+    handleCoachPackage,
+  } = season;
   const ssSummary = React.useMemo(() => {
     const seasonAny: any = seasonPlan;
     const annualAny: any = annual;
@@ -2952,767 +2945,6 @@ export const StrengthSportConstructor: React.FC = () => {
       setMedleyPreview(nextPreview);
     }
     if (nextTouchedOut) setMedleyTouched(nextTouchedOut);
-  };
-
-  /** Минимальный зазор между стартами сезона: 6 нед блока + переход (как в мультистарте). */
-  const seasonMeetMinGapDays = 6 * 7 + Math.max(1, Math.min(4, seasonTransWeeks)) * 7;
-  /** Общая проверка дат стартов (мультистарт и «Сезон 2 пика»): пересечение/минимальный зазор. */
-  const seasonMeetDatesError = (dates: string[]): string | null => {
-    const sorted = Array.from(new Set(dates.filter((s) => isIsoDate(s)))).sort();
-    for (let i = 1; i < sorted.length; i++) {
-      const prev = parseLocalIsoDate(sorted[i - 1]);
-      const next = parseLocalIsoDate(sorted[i]);
-      if (!prev || !next) continue;
-      const diff = Math.round((next.getTime() - prev.getTime()) / 86400000);
-      if (diff < seasonMeetMinGapDays) {
-        return (
-          '⚠ Даты стартов пересекаются: минимум ' +
-          seasonMeetMinGapDays +
-          ' дн между стартами (6 нед блока + переход ' +
-          seasonTransWeeks +
-          ' нед)'
-        );
-      }
-    }
-    return null;
-  };
-
-  /** P1 (ревью): единый набор полей профиля/готовности для альтернативных путей сборки
-   * (сезон 2 пика, мультистарт, год из циклов, сезон PRO): исключения, предпочтения,
-   * готовность, ПЭД-контекст без доз — те же, что у основной сборки. */
-  const ssProfileSafetyPatch = () => ({
-    excludedExercises: excludedExercises.length ? [...excludedExercises] : undefined,
-    favoriteExercises: favoriteExercises.length ? [...favoriteExercises] : undefined,
-    allowExotic: allowExotic || undefined,
-    avoidAxialLoad: avoidAxialLoad || undefined,
-    tireFixedMass: tireFixedMass || undefined,
-    bodyweightCapability: bodyweightCapabilityForInput(bodyweightCapability),
-    ...(sessionDurationCapMin != null &&
-    Number.isFinite(Number(sessionDurationCapMin)) &&
-    Number(sessionDurationCapMin) > 0
-      ? { sessionDurationCapMin: Math.round(Number(sessionDurationCapMin)) }
-      : {}),
-    checkinScore: savedCheckinScore ?? undefined,
-    readinessSafety: buildReadinessSafetySS(),
-    hrvZone: (hrv as any)?.zone || undefined,
-    ...(pedPhase !== 'unknown' || pedContested ? { pedContext: { phase: pedPhase, contested: pedContested } } : {}),
-    ...(pedSubstances.length ? { peds: pedSubstances } : {}),
-  });
-
-  const handleBuildSeason = () => {
-    try {
-      if (!plan) {
-        setMsg('⛔ Сначала соберите план — сезон строится от текущего блока');
-        clearMsgLater(2400);
-        return;
-      }
-      // P0-6: «Сезон 2 пика» строит второй блок mode:'strongman' — для ТА он подмешивал бы стронг.
-      if (plan.mode !== 'strongman') {
-        setMsg(
-          '⛔ «Сезон 2 пика» доступен только для стронга — для ТА используйте «Год из циклов» / «Профессиональный сезон»',
-        );
-        clearMsgLater(3000);
-        return;
-      }
-      if (competitionDate && !isIsoDate(competitionDate)) {
-        setMsg('⚠ Дата пика некорректна (ожидается YYYY-MM-DD)');
-        clearMsgLater(3000);
-        return;
-      }
-      if (meet2Date && !isIsoDate(meet2Date)) {
-        setMsg('⚠ Дата 2-го старта некорректна (ожидается YYYY-MM-DD)');
-        clearMsgLater(3000);
-        return;
-      }
-      const d1 = isIsoDate(competitionDate) ? competitionDate : localIsoDate(new Date(Date.now() + 60 * 86400000));
-      const base1 = parseLocalIsoDate(d1);
-      const plus150 = base1 ? new Date(base1.getTime()) : new Date(Date.now() + 60 * 86400000);
-      plus150.setDate(plus150.getDate() + 150);
-      const d2 = isIsoDate(meet2Date) ? meet2Date : localIsoDate(plus150);
-      // Даты стартов: второй позже первого и не ближе минимального зазора
-      // (те же 6 нед блока + переход, что в мультистарте).
-      if (d2 <= d1) {
-        setMsg('⚠ Даты стартов пересекаются: дата 2-го старта должна быть позже даты пика');
-        clearMsgLater(3400);
-        return;
-      }
-      const meetDatesErr = seasonMeetDatesError([d1, d2]);
-      if (meetDatesErr) {
-        setMsg(meetDatesErr);
-        clearMsgLater(3400);
-        return;
-      }
-      // Второй блок строится назад от даты 2-го старта (последняя неделя подходит к d2).
-      const rawStart2 = minusDays(d2, 6 * 7 - 1);
-      const start2 = rawStart2;
-      const raw2 = buildStrengthSportPlan({
-        mode: 'strongman',
-        goal: 'peaking',
-        level,
-        weeks: 6,
-        daysPerWeek: days,
-        workMax,
-        focus,
-        methodology,
-        dupMode,
-        intensityTech,
-        volumeWavePct,
-        outsideLoad: outsideEnabled ? outside : null,
-        equipment,
-        injuries,
-        mobilityRestrictions: mobility as any,
-        sex,
-        bodyweight,
-        age,
-        beginnerReadiness: beginnerReadiness && Object.keys(beginnerReadiness).length ? beginnerReadiness : undefined,
-        femaleScreen: femaleScreen && Object.keys(femaleScreen).length ? femaleScreen : undefined,
-        femalePhaseMode,
-        femaleCycleStartDate: femaleCycleStart || undefined,
-        femaleCycleLengthDays: femaleCycleLen,
-        femaleLutealVolumePct: femaleLutealPct,
-        femaleSymptomVolumePct: femaleSymptomPct || undefined,
-        mastersVolumePct: mastersVolPct || undefined,
-        volumeWaveScope,
-        volumeWaveByLift: waveMode === 'byLift' ? waveByLift : undefined,
-        wlCategoryKg: wlCategoryKg || undefined,
-        entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
-        attemptsFromForecast: attemptsFromForecast || undefined,
-        competitionDate: d2,
-        startDate: start2,
-        weightCutKg: Number(weightCutKg) > 0 ? Number(weightCutKg) : undefined,
-        sessionTime,
-        acwr: acwr as any,
-        weakPoints: weakPoints.length ? weakPoints : undefined,
-        contest,
-        contestStrategy,
-        ...ssProfileSafetyPatch(),
-      } as any);
-      const p2 = finalizeStrengthSportPlan(raw2);
-      const ann2 = buildAnnualMultiPeak([plan, p2], {
-        competitions: [{ date: d1 }, { date: d2 }],
-        gppWeeks: seasonGppWeeks,
-        transitionWeeks: seasonTransWeeks,
-      });
-      // Сначала сохраняем SS-год; мост в общий год — только после успешной записи.
-      const saved = annualSavedNow(ann2);
-      if (!saved) {
-        setMsg('⚠ Год не сохранён — нет места в хранилище (сезон 2 пика пропадёт при перезагрузке)');
-        clearMsgLater(4200);
-        return;
-      }
-      setAnnual(ann2);
-      let sync: { ok: boolean; note?: string };
-      try {
-        sync = syncStrengthAnnualToGeneral(ann2);
-      } catch (e) {
-        sync = { ok: false, note: e instanceof Error ? e.message : String(e) };
-      }
-      setMsg(
-        sync.ok
-          ? `✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)${sync.note ? ` · ${sync.note}` : ''}`
-          : `⚠ Сезон 2 пика собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
-      );
-      clearMsgLater(sync.ok ? 2400 : 4200);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : String(e);
-      try {
-        console.warn('[SS season]', m);
-      } catch {}
-      setMsg(`⛔ Сезон не собран: ${m}`);
-      clearMsgLater(3400);
-    }
-  };
-
-  // P1-3: мультистарт 2–3 стартов — сезон из GPP + пиковых блоков с датами стартов.
-  const handleBuildMultiMeet = () => {
-    try {
-      if (!plan) {
-        setMsg('⛔ Сначала соберите план — мультистарт строится от текущего блока');
-        clearMsgLater(2400);
-        return;
-      }
-      const dates = Array.from(
-        new Set([competitionDate, meet2Date, meet3Date].map((s) => String(s || '').trim()).filter((s) => isIsoDate(s))),
-      ).sort();
-      if (dates.length < 2) {
-        setMsg('⚠ Укажите дату 2-го старта (YYYY-MM-DD)');
-        clearMsgLater(2400);
-        return;
-      }
-      const datesErr = seasonMeetDatesError(dates);
-      if (datesErr) {
-        setMsg(datesErr);
-        clearMsgLater(3400);
-        return;
-      }
-      let checkinScore: number | null = null;
-      try {
-        const l = loadCheckins();
-        if (l.length) {
-          const last = l[l.length - 1];
-          checkinScore = scoreCheckin({
-            eventFatigue: last.eventFatigue,
-            grip: last.grip,
-            back: last.back,
-            sleep: last.sleep,
-            appetite: last.appetite,
-          }).score;
-        }
-      } catch {}
-      // Последняя неделя (6) подходит к дате старта: блок начинается за 41 день до старта
-      // (6 недель минус 1 день до даты старта).
-      const plans = dates.map((date) => {
-        const blockStart = minusDays(date, 6 * 7 - 1);
-        const built = buildStrengthSportPlan({
-          mode: plan.mode,
-          goal: 'peaking',
-          level,
-          weeks: 6,
-          daysPerWeek: days,
-          workMax,
-          focus,
-          methodology,
-          dupMode,
-          intensityTech,
-          volumeWavePct,
-          outsideLoad: outsideEnabled ? outside : null,
-          equipment,
-          injuries,
-          mobilityRestrictions: mobility as any,
-          sex,
-          bodyweight,
-          age,
-          beginnerReadiness: beginnerReadiness && Object.keys(beginnerReadiness).length ? beginnerReadiness : undefined,
-          femaleScreen: femaleScreen && Object.keys(femaleScreen).length ? femaleScreen : undefined,
-          femalePhaseMode,
-          femaleCycleStartDate: femaleCycleStart || undefined,
-          femaleCycleLengthDays: femaleCycleLen,
-          femaleLutealVolumePct: femaleLutealPct,
-          femaleSymptomVolumePct: femaleSymptomPct || undefined,
-          mastersVolumePct: mastersVolPct || undefined,
-          volumeWaveScope,
-          volumeWaveByLift: waveMode === 'byLift' ? waveByLift : undefined,
-          wlCategoryKg: wlCategoryKg || undefined,
-          entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
-          attemptsFromForecast: attemptsFromForecast || undefined,
-          competitionDate: date,
-          startDate: blockStart,
-          weightCutKg: Number(weightCutKg) > 0 ? Number(weightCutKg) : undefined,
-          sessionTime,
-          acwr: acwr as any,
-          weakPoints: weakPoints.length ? weakPoints : undefined,
-          contest: plan.mode === 'strongman' ? contest : undefined,
-          contestStrategy,
-          ...ssProfileSafetyPatch(),
-        } as any);
-        return finalizeStrengthSportPlan(built);
-      });
-      const ann = buildAnnualMultiPeak(plans, {
-        competitions: dates.map((date) => ({ date })),
-        gppWeeks: seasonGppWeeks,
-        transitionWeeks: seasonTransWeeks,
-      });
-      // Сначала сохраняем SS-год; мост в общий год — только после успешной записи.
-      const saved = annualSavedNow(ann);
-      if (!saved) {
-        setMsg('⚠ Год не сохранён — нет места в хранилище (мультистарт пропадёт при перезагрузке)');
-        clearMsgLater(4200);
-        return;
-      }
-      setAnnual(ann);
-      let sync: { ok: boolean; note?: string };
-      try {
-        sync = syncStrengthAnnualToGeneral(ann);
-      } catch (e) {
-        sync = { ok: false, note: e instanceof Error ? e.message : String(e) };
-      }
-      setMsg(
-        sync.ok
-          ? `✦ Мультистарт собран: ${dates.length} старта · ${ann.totalWeeks} нед (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)${sync.note ? ` · ${sync.note}` : ''}`
-          : `⚠ Мультистарт собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
-      );
-      clearMsgLater(sync.ok ? 2400 : 4200);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : String(e);
-      try {
-        console.warn('[SS multi-meet]', m);
-      } catch {}
-      setMsg(`⛔ Мультистарт не собран: ${m}`);
-      clearMsgLater(3400);
-    }
-  };
-
-  // P1-9: экспорт плана в JSON-файл через core/apk-share (native — Documents+Share).
-  const handleExportJson = async () => {
-    if (!plan) return;
-    try {
-      const json = exportPlanJson(plan);
-      const out = await saveTextFileApk(`strength-plan-${plan.id}.json`, json, 'application/json');
-      setMsg(out === 'failed' ? '⚠ JSON не сохранён' : 'JSON сохранён');
-    } catch {
-      setMsg('⚠ JSON не сохранён');
-    }
-    clearMsgLater(2200);
-  };
-
-  // P1-9: импорт плана JSON/CSV из файла → setPlan + сохранение.
-  const handleImportPlanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.target;
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      let text = '';
-      if (typeof (file as any).text === 'function') {
-        text = await (file as any).text();
-      } else {
-        text = await new Promise<string>((resolve, reject) => {
-          const fr = new FileReader();
-          fr.onload = () => resolve(String(fr.result || ''));
-          fr.onerror = () => reject(fr.error || new Error('read failed'));
-          fr.readAsText(file);
-        });
-      }
-      const name = String(file.name || '');
-      const isCsv =
-        /\.csv$/i.test(name) ||
-        !String(text || '')
-          .trim()
-          .startsWith('{');
-      const res = isCsv ? importPlanCsv(text, { mode: (plan?.mode ?? mode) as any }) : importPlanJson(text);
-      if (res.ok) {
-        setPlan(res.plan);
-        const saved = saveStrengthSportPlan(res.plan);
-        // Импортированный план синхронизирует мастер (mode/ПМ/снапшот), а не только план-вью.
-        try {
-          applyPlanSnapshot(res.plan);
-        } catch {}
-        if (res.warnings?.length) {
-          try {
-            console.info('[SS import]', res.warnings.join(' | '));
-          } catch {}
-        }
-        const warnNote = res.warnings?.length ? ` · ⚠ ${res.warnings.join('; ')}` : '';
-        setMsg(saved ? `План импортирован${warnNote}` : `⚠ Импортирован, но не сохранён${warnNote}`);
-        setStep('plan');
-      } else {
-        setMsg('⚠ ' + (res.error.startsWith('Импорт') ? res.error : 'Импорт: ' + res.error));
-      }
-    } catch (err) {
-      const m = err instanceof Error ? err.message : String(err);
-      setMsg('⚠ Импорт: ' + m);
-    }
-    clearMsgLater(3200);
-    try {
-      input.value = '';
-    } catch {}
-  };
-
-  // P1-9: «пакет тренеру» — печать HTML с блоком заявок через core/apk-share.
-  const handleCoachPackage = async () => {
-    if (demoBlocked) {
-      setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
-      clearMsgLater(2400);
-      return;
-    }
-    if (!plan) return;
-    try {
-      const html = buildCoachPackageHtml(plan);
-      const out = await printHtmlApk(html, `coach-package-${plan.id}.html`, buildStrengthDigestWithHash(plan));
-      setMsg(
-        out === 'failed'
-          ? '⚠ Не удалось открыть пакет тренеру'
-          : out === 'saved'
-            ? 'Пакет тренеру готов к печати'
-            : shareOutcomeLabel(out),
-      );
-    } catch {
-      setMsg('⚠ Не удалось открыть пакет тренеру');
-    }
-    clearMsgLater(2400);
-  };
-
-  const handleBuildAnnualFromCycles = () => {
-    try {
-      const avail = rankedCycles.filter((r) => !r.blocked);
-      const picked =
-        annualCycleSel && annualCycleSel.length
-          ? annualCycleSel.filter((id) => avail.some((r) => r.cycle.meta.id === id))
-          : avail.slice(0, 3).map((r) => r.cycle.meta.id);
-      if (!picked.length) {
-        setMsg('⚠ Нет доступных циклов');
-        clearMsgLater(1800);
-        return;
-      }
-      const base: any = {
-        mode,
-        goal,
-        level,
-        workMax,
-        equipment,
-        injuries,
-        mobilityRestrictions: mobility,
-        sex,
-        bodyweight,
-        age,
-        cycleConsent,
-        methodology,
-        dupMode,
-        intensityTech,
-        outsideLoad: outsideEnabled ? outside : null,
-        acwr: acwr as any,
-        weakPoints: weakPoints.length ? weakPoints : undefined,
-        contest: mode === 'strongman' ? contest : undefined,
-        contestStrategy: mode === 'strongman' ? contestStrategy : undefined,
-        startDate,
-        ...ssProfileSafetyPatch(),
-      };
-      // Overlay читает UI (движок детерминирован: одинаковый вход → одинаковый год).
-      let annualOverlay = null as ReturnType<typeof loadTAAnnualOverlay> | null;
-      let annualOverlaySM = null as ReturnType<typeof loadSMAnnualOverlay> | null;
-      try {
-        annualOverlay = loadTAAnnualOverlay();
-        annualOverlaySM = loadSMAnnualOverlay();
-      } catch {
-        /* storage недоступен — год без overlay */
-      }
-      const ann3 = buildAnnualFromSSCycles(picked, base, {
-        cycleMode,
-        competitionDate: competitionDate || undefined,
-        taperWeeks,
-        annualOverlay,
-        annualOverlaySM,
-      });
-      const saved = annualSavedNow(ann3);
-      if (!saved) {
-        setMsg('⚠ Год из циклов собран, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке');
-        clearMsgLater(4600);
-        return;
-      }
-      setAnnual(ann3);
-      // Исключение моста после успешного setAnnual не должно выглядеть как «год не собран» (⛔).
-      let sync: { ok: boolean; note?: string };
-      try {
-        sync = syncStrengthAnnualToGeneral(ann3);
-      } catch (syncErr) {
-        sync = { ok: false, note: syncErr instanceof Error ? syncErr.message : String(syncErr) };
-      }
-      setMsg(
-        sync.ok
-          ? `✦ Год из циклов: ${ruCount(picked.length, RU_BLOCKS)} (${ann3.totalWeeks}нед)${sync.note ? ` · ${sync.note}` : ''}`
-          : `⚠ Год собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
-      );
-      clearMsgLater(sync.ok ? 2200 : 3800);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : String(e);
-      try {
-        console.warn('[SS annual-from-cycles]', m);
-      } catch {}
-      setMsg(`⛔ ${m}`);
-      clearMsgLater(4600);
-    }
-  };
-
-  const seasonModeLabel =
-    mode === 'weightlifting' ? 'Тяжёлая атлетика' : mode === 'strongman' ? 'Силовой экстрим' : 'Гибрид';
-  /** Единый вход сезона: планировщик, скорость «рассчитать/собрать» и stale-детект. */
-  const seasonInputNow = React.useMemo(
-    () => ({
-      mode: mode as any,
-      level,
-      daysPerWeek: days,
-      // Горизонт сезона: max(слайдер мезоцикла 2–16, явный горизонт 8–52).
-      // Меньше мезоцикла сезон не строим — иначе «сезон 8» собирался бы при
-      // 16-недельном мезоцикле.
-      weeks: Math.max(weeks, seasonHorizon ?? 0),
-      blockWeeks: seasonBlockWeeks || undefined,
-      goal,
-      competitionDate: competitionDate || undefined,
-      startDate,
-      equipment,
-      age,
-      presetId: seasonPresetId || undefined,
-      cycleConsent,
-      weakPoints: weakPoints.length ? (weakPoints as any) : undefined,
-    }),
-    [
-      mode,
-      level,
-      days,
-      weeks,
-      seasonHorizon,
-      seasonBlockWeeks,
-      goal,
-      competitionDate,
-      equipment,
-      age,
-      seasonPresetId,
-      cycleConsent,
-      weakPoints,
-    ],
-  );
-  const seasonSigNow = React.useMemo(() => {
-    try {
-      return seasonInputSignature(seasonInputNow);
-    } catch {
-      return '';
-    }
-  }, [seasonInputNow]);
-
-  /** PRO-волна: единый вход сборки сезона (тот же набор полей, что «Год из циклов»). */
-  const ssSeasonBase = (): any => ({
-    mode,
-    goal,
-    level,
-    workMax,
-    equipment,
-    injuries,
-    mobilityRestrictions: mobility,
-    sex,
-    bodyweight,
-    age,
-    cycleConsent,
-    methodology,
-    dupMode,
-    intensityTech,
-    outsideLoad: outsideEnabled ? outside : null,
-    acwr: acwr as any,
-    weakPoints: weakPoints.length ? weakPoints : undefined,
-    contest: mode === 'strongman' ? contest : undefined,
-    contestStrategy: mode === 'strongman' ? contestStrategy : undefined,
-    startDate,
-    ...ssProfileSafetyPatch(),
-  });
-
-  /** Рассчитать сезон (фазы → циклы) без записи — превью для пользователя. */
-  const handleRecommendSeason = () => {
-    try {
-      // Пересчёт идёт от текущего горизонта сезона (контрол 4-52 или слайдер
-      // мезоцикла); сам горизонт не сбрасываем — им управляет пользователь.
-      const season = recommendSeasonPlan(seasonInputNow);
-      setSeasonPlan(season);
-      const saved = saveSeasonPlan(season);
-      setMsg(
-        saved
-          ? `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед`
-          : `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
-      );
-      clearMsgLater(saved ? 2400 : 4200);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : String(e);
-      setMsg(`⛔ ${m}`);
-      clearMsgLater(4600);
-    }
-  };
-
-  /**
-   * Расширить горизонт до фактической длины сезона (24 → 26 нед).
-   *
-   * Блоки НЕ пересобираются (`widenSeasonHorizon`): повторный `recommendSeasonPlan`
-   * с неделями = totalWeeks подбирал бы циклы заново и дрейфовал (22 → 24 → 24),
-   * то есть кнопка меняла бы сам сезон, а не горизонт. Горизонт мастера
-   * синхронизируется с фактической длиной, чтобы вход сезона и stale-детект
-   * оставались согласованными.
-   */
-  const handleExtendSeason = () => {
-    const target = seasonExtendTarget(seasonPlan);
-    if (!seasonPlan || target == null) return;
-    try {
-      const prevHorizon = seasonPlan.requestedWeeks;
-      const widened = widenSeasonHorizon(seasonPlan);
-      if (!widened) return;
-      // Горизонт сезона — отдельный стейт: слайдер мезоцикла (2–16) не трогаем.
-      setSeasonHorizon(target);
-      const next = { ...widened, inputSig: seasonInputSignature({ ...seasonInputNow, weeks: target }) };
-      setSeasonPlan(next);
-      const saved = saveSeasonPlan(next);
-      setMsg(
-        saved
-          ? `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед`
-          : `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
-      );
-      clearMsgLater(saved ? 2400 : 4200);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : String(e);
-      setMsg(`⛔ ${m}`);
-      clearMsgLater(4600);
-    }
-  };
-
-  /** Собрать сезон: AnnualSS с кросс-мезо прогрессией ПМ + методическая валидация. */
-  // Сезон устарел, если сигнатура входа не совпадает (или её нет у старого персиста):
-  // сборка устаревшего сезона заблокирована до «Рассчитать сезон».
-  const seasonStale = !!seasonPlan && !!seasonSigNow && seasonPlan.inputSig !== seasonSigNow;
-  const handleBuildSeasonPro = () => {
-    try {
-      if (seasonStale) {
-        setMsg('⛔ Параметры изменились — нажмите «Рассчитать сезон», чтобы обновить сезон перед сборкой');
-        clearMsgLater(3600);
-        return;
-      }
-      const season = seasonPlan || recommendSeasonPlan(seasonInputNow);
-      const v = validateSeasonPeriodization(season);
-      const ann = buildSeasonPlan(season, { ...ssSeasonBase(), weeks: season.totalWeeks } as StrengthSportInput, {
-        cycleMode,
-        competitionDate: competitionDate || undefined,
-        taperWeeks,
-      });
-      const annualSaved = annualSavedNow(ann);
-      if (annualSaved) setAnnual(ann);
-      const seasonSaved = saveSeasonPlan(season);
-      // Мост в общий год имеет смысл только когда SS-год реально записан.
-      let sync: { ok: boolean; note?: string };
-      if (annualSaved) {
-        try {
-          sync = syncStrengthAnnualToGeneral(ann);
-        } catch (syncErr) {
-          sync = { ok: false, note: syncErr instanceof Error ? syncErr.message : String(syncErr) };
-        }
-      } else {
-        sync = { ok: false, note: 'год не сохранён' };
-      }
-      setSeasonPlan(season);
-      const saveProblems: string[] = [];
-      if (!annualSaved) saveProblems.push('год');
-      if (!seasonSaved) saveProblems.push('сезон-план');
-      const saveNote = saveProblems.length
-        ? ` · ⚠ НЕ сохранено: ${saveProblems.join(', ')} (нет места в хранилище)`
-        : '';
-      setMsg(
-        `✦ Сезон собран: ${ruCount(ann.blocks.length, RU_BLOCKS)} · ${ann.totalWeeks} нед${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'не синхронизирован с общим планом'}`}${saveNote}`,
-      );
-      clearMsgLater(!sync.ok || v.warnings.length || saveProblems.length ? 4200 : 3200);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : String(e);
-      try {
-        console.warn('[SS season-pro]', m);
-      } catch {}
-      setMsg(`⛔ ${m}`);
-      clearMsgLater(4600);
-    }
-  };
-
-  /** Копировать сводку сезона (для тренера/дневника). */
-  const handleCopySeason = async () => {
-    if (!seasonPlan) return;
-    try {
-      const txt = buildSeasonSummaryText(seasonPlan, {
-        modeLabel: seasonModeLabel,
-        competitionDate: competitionDate || undefined,
-      });
-      const ok = await copyText(txt);
-      setMsg(ok ? '📋 Сводка сезона скопирована' : '⚠ Не удалось скопировать');
-    } catch {
-      setMsg('⚠ Не удалось скопировать');
-    }
-    clearMsgLater(2200);
-  };
-
-  /** Печать сводки сезона (HTML, XSS-esc внутри движка). */
-  const handlePrintSeason = async () => {
-    if (!seasonPlan) return;
-    try {
-      const html = buildSeasonPrintHtml(seasonPlan, {
-        modeLabel: seasonModeLabel,
-        competitionDate: competitionDate || undefined,
-        startDate,
-      });
-      const summary = buildSeasonSummaryText(seasonPlan, {
-        modeLabel: seasonModeLabel,
-        competitionDate: competitionDate || undefined,
-      });
-      const out = await printHtmlApk(html, `ss-season-${localIsoDate()}.html`, summary);
-      setMsg(
-        out === 'failed'
-          ? '⚠ Не удалось открыть печать'
-          : out === 'saved'
-            ? '🖨 Печать сезона готова'
-            : shareOutcomeLabel(out),
-      );
-    } catch {
-      setMsg('⚠ Не удалось открыть печать');
-    }
-    clearMsgLater(2400);
-  };
-
-  /** Календарь сезона .ics (блоки + соревнование). */
-  const handleSeasonIcs = async () => {
-    if (!seasonPlan) return;
-    try {
-      const ics = buildSeasonIcs(seasonPlan, {
-        startDate,
-        competitionDate: competitionDate || undefined,
-        modeLabel: seasonModeLabel,
-      });
-      if (!ics) {
-        setMsg('⚠ Нет даты старта для календаря');
-        clearMsgLater(2400);
-        return;
-      }
-      const out = await saveTextFileApk(`ss-season-${localIsoDate()}.ics`, ics, 'text/calendar;charset=utf-8');
-      setMsg(out === 'failed' ? '⚠ Не удалось выгрузить календарь' : '📅 Календарь сезона выгружен');
-    } catch {
-      setMsg('⚠ Не удалось выгрузить календарь');
-    }
-    clearMsgLater(2400);
-  };
-
-  /** Год, собранный ИМЕННО из текущего плана сезона (сверка по циклам блоков) —
-   *  только тогда кнопки «открыть блок» указывают на правильные планы. */
-  const seasonAnnual = React.useMemo(() => {
-    if (!annual || !seasonPlan) return null;
-    if (!Array.isArray(annual.blocks) || annual.blocks.length !== seasonPlan.blocks.length) return null;
-    for (let i = 0; i < annual.blocks.length; i++) {
-      const cid = annual.blocks[i]?.plan?.inputSnapshot?.cycleId;
-      if (cid && cid !== seasonPlan.blocks[i].cycleId) return null;
-    }
-    return annual;
-  }, [annual, seasonPlan]);
-
-  /**
-   * Кнопка «расширить горизонт»: только когда сезон длиннее горизонта (≤52 нед),
-   * сигнатура сезона не устарела (иначе расширение «мылило» бы stale-баннер)
-   * и горизонт не задан календарём старта (там горизонт = недели до старта).
-   */
-  const seasonExtendTo =
-    seasonPlan &&
-    (!seasonPlan.inputSig || !seasonSigNow || seasonPlan.inputSig === seasonSigNow) &&
-    !(competitionDate && startDate)
-      ? seasonExtendTarget(seasonPlan)
-      : null;
-  /** Опции горизонта: текущее значение всегда видно, даже если оно не кратно 4. */
-  const seasonHorizonOptions = React.useMemo(() => {
-    const base = [8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52];
-    const nums = seasonHorizon != null ? Array.from(new Set([...base, seasonHorizon])).sort((a, b) => a - b) : base;
-    return [
-      { id: 'auto', label: `Авто (${weeks} нед)`, desc: 'как слайдер мезоцикла' },
-      ...nums.map((n) => ({ id: String(n), label: `${n} нед`, desc: n > 16 ? 'длинный сезон' : '' })),
-    ];
-  }, [seasonHorizon, weeks]);
-
-  /** Открыть собранный блок сезона как активный план (замкнуть контур «сезон → план»). */
-  const handleOpenSeasonBlock = (idx: number) => {
-    try {
-      const blk = seasonAnnual?.blocks?.[idx];
-      if (!blk?.plan) {
-        setMsg('⚠ Блок не собран — нажмите «Собрать сезон»');
-        clearMsgLater(2400);
-        return;
-      }
-      setPlan(blk.plan);
-      const savedPlan = saveStrengthSportPlan(blk.plan);
-      try {
-        applyPlanSnapshot(blk.plan);
-      } catch {}
-      setMsg(
-        savedPlan
-          ? `📥 Открыт блок ${idx + 1}: ${blk.plan.weeks} нед · ${blk.plan.patternId}`
-          : `⚠ Открыт блок ${idx + 1}, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке`,
-      );
-      setStep('plan');
-    } catch {
-      setMsg('⚠ Не удалось открыть блок');
-    }
-    clearMsgLater(2800);
   };
 
   // W4A: лента шагов строится по видимым шагам режима (quick 3 / normal 7 / pro 8),
@@ -5766,7 +4998,7 @@ export const StrengthSportConstructor: React.FC = () => {
                 data-ss="excluded-exercises-hint"
                 style={{ fontSize: 12, color: TEXT_2, opacity: 0.86, lineHeight: 1.45 }}
               >
-                id из каталога SS (101 id); исключённые не попадут в план
+                id из каталога SS (121 id); исключённые не попадут в план
               </div>
               <Field label="Предпочтительные упражнения (id через запятую)">
                 <input
@@ -5783,7 +5015,7 @@ export const StrengthSportConstructor: React.FC = () => {
                 data-ss="favorite-exercises-hint"
                 style={{ fontSize: 12, color: TEXT_2, opacity: 0.86, lineHeight: 1.45 }}
               >
-                id из каталога SS (101 id); предпочтительные получают приоритет в выборе, если доступны
+                id из каталога SS (121 id); предпочтительные получают приоритет в выборе, если доступны
               </div>
               {(excludedExercises.length > 0 || favoriteExercises.length > 0) && (
                 <div
@@ -7116,1031 +6348,85 @@ export const StrengthSportConstructor: React.FC = () => {
       )}
 
       {step === 'quality' && workMode !== 'quick' && (
-        <div className="ss-pane" data-pane="quality" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <SectionCard
-            icon="🎯"
-            title="Слабые точки"
-            subtitle="Объём ×1.15 на выбранные зоны"
-            summary={weakPoints.length ? `Выбрано: ${weakPoints.length}/2` : 'не выбраны — план сбалансирован'}
-            status={weakPoints.length ? 'ok' : undefined}
-          >
-            <div data-ss="wl-weakpoints" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {Object.entries(WL_WEAKPOINT_LABELS).map(([k, label]) => (
-                <ChipToggle
-                  key={k}
-                  active={weakPoints.includes(k)}
-                  onClick={() =>
-                    setWeakPoints((s) => (s.includes(k) ? s.filter((x) => x !== k) : s.length >= 2 ? s : [...s, k]))
-                  }
-                >
-                  {label}
-                </ChipToggle>
-              ))}
-            </div>
-            {(plan?.mode ?? mode) === 'strongman' && (
-              <div data-ss="sm-weakpoints" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-                {Object.entries(SM_WEAKPOINT_LABELS).map(([k, label]) => (
-                  <ChipToggle
-                    key={k}
-                    active={weakPoints.includes(k)}
-                    onClick={() =>
-                      setWeakPoints((s) => (s.includes(k) ? s.filter((x) => x !== k) : s.length >= 2 ? s : [...s, k]))
-                    }
-                  >
-                    {label}
-                  </ChipToggle>
-                ))}
-              </div>
-            )}
-            {diagnosticLevel ? (
-              <InfoBanner tone={diagnosticLevel === 'critical' ? 'warn' : 'info'}>
-                Уровень диагностики из хаба: <Highlight>{diagnosticLevel}</Highlight>
-                {diagnosticLevel === 'critical' ? ' — объём ×0.85, RIR+1 на сборке' : ''}
-              </InfoBanner>
-            ) : (
-              <InfoBanner tone="info">
-                Диагностика не подключена — инъекции коррекций выключены, план параметрический.
-              </InfoBanner>
-            )}
-            {acwr && (
-              <InfoBanner tone={acwr.zone === 'dangerous' ? 'warn' : acwr.zone === 'caution' ? 'warn' : 'info'}>
-                <Highlight
-                  color={acwr.zone === 'dangerous' ? '#ff3b30' : acwr.zone === 'caution' ? '#ff9f0a' : '#30d158'}
-                >
-                  ACWR {acwr.ratio}
-                </Highlight>{' '}
-                · {ruLabel(ZONE_RU, acwr.zone)}
-              </InfoBanner>
-            )}
-            {contestSim && mode === 'strongman' && (
-              <div
-                style={{
-                  background: 'rgba(245,158,11,0.10)',
-                  border: '1px solid rgba(245,158,11,0.22)',
-                  borderRadius: 10,
-                  padding: '8px 10px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 4,
-                }}
-              >
-                {contestSim.hasEstimate ? (
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
-                    🏆 Симулятор: {contestSim.totalPoints} pts → прогноз {contestSim.predictedPlace} место из 10
-                  </div>
-                ) : (
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
-                    🏆 Симулятор: прогноза нет — не хватает данных по ивентам
-                  </div>
-                )}
-                {contestSim.weakEvents.length > 0 && (
-                  <div style={{ fontSize: 10, color: '#f59e0b' }}>
-                    Слабые: {contestSim.weakEvents.join(', ')} — объём ×1.15 на них
-                  </div>
-                )}
-                {!contestSim.hasEstimate && contestSim.noDataNote && (
-                  <div style={{ fontSize: 10, color: '#f59e0b' }}>{contestSim.noDataNote}</div>
-                )}
-                {contestSim.noData.length > 0 && (
-                  <div style={{ fontSize: 10, color: '#f59e0b' }}>
-                    ⚠ Без честной базы (очки не начислены): {contestSim.noData.join(', ')} — задайте свой ПМ по этим
-                    ивентам
-                  </div>
-                )}
-                <div style={{ fontSize: 10, color: '#f59e0b' }}>
-                  Оценено ивентов: {contestSim.events.filter((e) => e.hasData).length} из {contestSim.events.length}
-                </div>
-                <div data-ss="sim-heuristic" style={{ fontSize: 10, color: '#f59e0b', lineHeight: 1.45 }}>
-                  {SM_SIMULATOR_NOTE}
-                </div>
-              </div>
-            )}
-            <div data-ss="ped-honesty-note" style={{ fontSize: 12, color: '#fff', opacity: 0.86, lineHeight: 1.45 }}>
-              {
-                'ПЭД-контекст не меняет объём: специфических исследований по нагрузке у пользователей ААС нет (mrvMult = 1.00). Дозы не назначаются и не запрашиваются; профиль — только для предупреждений и дисклеймера.'
-              }
-            </div>
-          </SectionCard>
-
-          <StrengthPedContextCard
-            substances={pedSubstances}
-            phase={pedPhase}
-            contested={pedContested}
-            workMode={workMode}
-            onPhaseChange={setPedPhase}
-            onContestedChange={setPedContested}
-            onOpenPharma={handleOpenPharma}
-            defaultOpen={false}
-          />
-
-          <SectionCard
-            icon="📋"
-            title="Чек-ин недели"
-            subtitle="Усталость · хват · спина · сон · аппетит (MyStrengthBook)"
-            collapsible
-            defaultOpen={false}
-            summary={(() => {
-              try {
-                const s = scoreCheckin(checkin);
-                return `${s.score}/5${s.suggestDeload ? ' · делод?' : ''}`;
-              } catch {
-                return '';
-              }
-            })()}
-          >
-            {
-              (['eventFatigue', 'grip', 'back', 'sleep', 'appetite'] as const).map((k) => (
-                <Field key={k} label={CHECKIN_LABEL_RU[k]} hint={`${checkin[k]}/5`}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <input
-                      type="range"
-                      aria-label={CHECKIN_LABEL_RU[k]}
-                      min={1}
-                      max={5}
-                      step={1}
-                      value={checkin[k]}
-                      onChange={(e) => setCheckin((s) => ({ ...s, [k]: Number(e.target.value) }))}
-                      style={{ flex: 1 }}
-                    />
-                    <Highlight color={checkin[k] <= 2 ? '#ff3b30' : checkin[k] <= 3 ? '#ff9f0a' : '#30d158'}>
-                      {checkin[k]}
-                    </Highlight>
-                  </div>
-                </Field>
-              )) as any
-            }
-            {(() => {
-              try {
-                const s = scoreCheckin(checkin);
-                return s.suggestDeload ? (
-                  <InfoBanner tone="warn">
-                    Скор {s.score}/5 — делоды 4/7/11 включатся на следующей сборке (сохрани чек-ин){' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAutoDeload(true);
-                        setMsg('✦ Делоды 4/7/11 включены');
-                        clearMsgLater(2200);
-                      }}
-                      style={{ ...BTN_SMALL, marginLeft: 6 }}
-                    >
-                      Включить сейчас
-                    </button>
-                  </InfoBanner>
-                ) : (
-                  <InfoBanner tone="info">Скор {s.score}/5 — восстановление в норме.</InfoBanner>
-                );
-              } catch {
-                return null;
-              }
-            })()}
-            <button
-              type="button"
-              onClick={() => {
-                let ok = false;
-                try {
-                  ok = saveCheckins(pushCheckin(loadCheckins(), checkin));
-                } catch {
-                  ok = false;
-                }
-                if (ok) {
-                  setMsg('✦ Чек-ин сохранён');
-                  clearMsgLater(1800);
-                } else {
-                  setMsg('⚠ Чек-ин не сохранён (квота/приватный режим)');
-                  clearMsgLater(3200);
-                }
-              }}
-              style={{ ...BTN_SMALL, minHeight: 44 }}
-            >
-              💾 Сохранить чек-ин
-            </button>
-          </SectionCard>
-
-          <SectionCard
-            icon="🛡️"
-            title="Оборудование и здоровье"
-            subtitle="Ограничения фильтруют пул и темп"
-            collapsible
-            defaultOpen={false}
-            summary={
-              injuries.length
-                ? `Травмы: ${injuries.length}`
-                : equipment.length
-                  ? `Инвентарь: ${equipment.length}`
-                  : 'всё доступно'
-            }
-            status={injuries.length ? 'warn' : equipment.length || mobility.length ? 'ok' : undefined}
-          >
-            <GroupHeading icon="🏋️" text="Доступное оборудование" desc="Пусто — доступно всё; выбор фильтрует пул" />
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(['barbell', 'dumbbell', 'machine', 'cable', 'other'] as const).map((eq) => (
-                <ChipToggle
-                  key={eq}
-                  active={equipment.includes(eq)}
-                  onClick={() => setEquipment((s) => (s.includes(eq) ? s.filter((x) => x !== eq) : [...s, eq]))}
-                >
-                  {(EQUIP_RU as any)[eq] || eq}
-                </ChipToggle>
-              ))}
-            </div>
-            <StrengthSportGymProfilesBlock
-              gymProfileList={gymProfileList}
-              equipment={equipment}
-              gymDeleteConfirmId={gymDeleteConfirmId}
-              setGymDeleteConfirmId={setGymDeleteConfirmId}
-              gymProfileName={gymProfileName}
-              setGymProfileName={setGymProfileName}
-              applyGymProfile={applyGymProfile}
-              saveCurrentGymProfile={saveCurrentGymProfile}
-              confirmDeleteGymProfile={confirmDeleteGymProfile}
-            />
-            <Divider />
-            <GroupHeading icon="🩹" text="Травмы — щадящий режим" desc="Снижает вес ×0.6 и RIR+1, прячет осевые" />
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <input
-                aria-label="Травмы: локации через запятую"
-                value={injInput}
-                onChange={(e) => setInjInput(e.target.value)}
-                placeholder="напр.: колено, плечо"
-                style={{ ...INPUT, flex: 1, minWidth: 160 }}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const parts = injInput
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean);
-                  setInjuries(parts.map((p) => ({ location: p, type: 'joint' })));
-                  setMsg(parts.length ? '✦ Травмы применены' : 'Список очищен');
-                  clearMsgLater(1800);
-                }}
-                style={BTN_SMALL}
-              >
-                Применить
-              </button>
-            </div>
-            {injuries.length > 0 && (
-              <InfoBanner tone="warn">
-                <Highlight color="#ff9f0a">Щадящий</Highlight>: {injuries.map((j: any) => j.location).join(', ')} — вес
-                ×0.6–0.7, RIR+1
-              </InfoBanner>
-            )}
-            <Divider />
-            <GroupHeading icon="🤸" text="Мобильность" desc="Фильтрует глубокие амплитуды" />
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(['shoulder', 'hip', 'knee', 'ankle', 'wrist', 'lower_back'] as const).map((m) => (
-                <ChipToggle
-                  key={m}
-                  active={mobility.includes(m)}
-                  onClick={() => setMobility((s) => (s.includes(m) ? s.filter((x) => x !== m) : [...s, m]))}
-                >
-                  {(MOBILITY_RU as any)[m]}
-                </ChipToggle>
-              ))}
-            </div>
-            <Divider />
-            <GroupHeading
-              icon="🎛️"
-              text="Выбор упражнений и ограничения"
-              desc="TP-B-02: экзотика · осевая нагрузка · покрышка · своё тело"
-            />
-            <div data-ss="exercise-selection-toggles" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                data-ss="allow-exotic"
-                aria-pressed={allowExotic}
-                aria-label="Разрешить экзотические упражнения"
-                onClick={() => setAllowExotic((v) => !v)}
-                style={{ ...(allowExotic ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
-              >
-                Разрешить экзотические упражнения
-              </button>
-              <button
-                type="button"
-                data-ss="avoid-axial"
-                aria-pressed={avoidAxialLoad}
-                aria-label="Избегать осевой нагрузки"
-                onClick={() => setAvoidAxialLoad((v) => !v)}
-                style={{ ...(avoidAxialLoad ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
-              >
-                Избегать осевой нагрузки
-              </button>
-              {(mode === 'strongman' || mode === 'hybrid' || tireFixedMass) && (
-                <button
-                  type="button"
-                  data-ss="tire-fixed-mass"
-                  aria-pressed={tireFixedMass}
-                  aria-label="Покрышка: фиксированная масса снаряда"
-                  onClick={() => setTireFixedMass((v) => !v)}
-                  style={{ ...(tireFixedMass ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
-                >
-                  Покрышка: фиксированная масса
-                </button>
-              )}
-            </div>
-            <div
-              data-ss="bw-capability"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}
-            >
-              <Field label="Подтягивания (строгие), раз" hint="0/пусто = не указано; 0–50">
-                <input
-                  type="number"
-                  data-ss="bw-pullups"
-                  aria-label="Подтягивания строгие, максимум повторов"
-                  min={0}
-                  max={50}
-                  step={1}
-                  value={bodyweightCapability.pullUpsStrict ?? ''}
-                  placeholder="0..50"
-                  onChange={(e) => {
-                    const raw = String(e.target.value ?? '').trim();
-                    setBodyweightCapability((prev) => {
-                      const next = { ...(prev || {}) };
-                      if (raw === '') {
-                        delete next.pullUpsStrict;
-                        return next;
-                      }
-                      const n = Number(raw);
-                      const v = Number.isFinite(n) ? Math.max(0, Math.min(50, Math.trunc(n))) : 0;
-                      if (v > 0) next.pullUpsStrict = v;
-                      else delete next.pullUpsStrict;
-                      return next;
-                    });
-                  }}
-                  style={{ ...INPUT, minHeight: 44, fontVariantNumeric: 'tabular-nums' }}
-                />
-              </Field>
-              <Field label="Брусья (строгие), раз" hint="0/пусто = не указано; 0–50">
-                <input
-                  type="number"
-                  data-ss="bw-dips"
-                  aria-label="Брусья строгие, максимум повторов"
-                  min={0}
-                  max={50}
-                  step={1}
-                  value={bodyweightCapability.dipsStrict ?? ''}
-                  placeholder="0..50"
-                  onChange={(e) => {
-                    const raw = String(e.target.value ?? '').trim();
-                    setBodyweightCapability((prev) => {
-                      const next = { ...(prev || {}) };
-                      if (raw === '') {
-                        delete next.dipsStrict;
-                        return next;
-                      }
-                      const n = Number(raw);
-                      const v = Number.isFinite(n) ? Math.max(0, Math.min(50, Math.trunc(n))) : 0;
-                      if (v > 0) next.dipsStrict = v;
-                      else delete next.dipsStrict;
-                      return next;
-                    });
-                  }}
-                  style={{ ...INPUT, minHeight: 44, fontVariantNumeric: 'tabular-nums' }}
-                />
-              </Field>
-            </div>
-            <div data-ss-hint="1" style={{ fontSize: 12, color: TEXT_2, opacity: 0.86, lineHeight: 1.45 }}>
-              Эти параметры попадают в следующую сборку (TP-B-02); «Качество» доступно после первого плана.
-            </div>
-          </SectionCard>
-
-          <div data-ss="pain-advisory-host">
-            <StrengthPainAdvisoryCard defaultOpen={false} forceOpen={painNeedsAttention} />
-          </div>
-
-          <div data-ss="tools-card">
-            <SectionCard
-              icon="🧰"
-              title="Диагностика и инструменты"
-              subtitle="Переходы в профильные хабы тренировки (training-open-tab)"
-            >
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {mode !== 'strongman' && (
-                  <button
-                    type="button"
-                    data-ss="tool-wl-diagnostics"
-                    aria-label="Диагностика ТА"
-                    onClick={() => openTrainingTab('wl_diagnostics_hub')}
-                    style={{ ...BTN_SMALL, minHeight: 44 }}
-                  >
-                    🩻 Диагностика ТА
-                  </button>
-                )}
-                {(mode === 'strongman' || mode === 'hybrid') && (
-                  <button
-                    type="button"
-                    data-ss="tool-sm-diagnostics"
-                    aria-label="Диагностика стронга"
-                    onClick={() => openTrainingTab('strongman_diagnostics_hub')}
-                    style={{ ...BTN_SMALL, minHeight: 44 }}
-                  >
-                    🪨 Диагностика стронга
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-ss="tool-strength-analysis"
-                  aria-label="Анализ силы"
-                  onClick={() => openTrainingTab('strength_analysis')}
-                  style={{ ...BTN_SMALL, minHeight: 44 }}
-                >
-                  📊 Анализ силы
-                </button>
-                <button
-                  type="button"
-                  data-ss="tool-exercise-lab"
-                  aria-label="Exercise Lab"
-                  onClick={() => openTrainingTab('exercise_lab')}
-                  style={{ ...BTN_SMALL, minHeight: 44 }}
-                >
-                  🏋 Exercise Lab
-                </button>
-              </div>
-            </SectionCard>
-          </div>
-
-          {/* Волна 6: словарь терминов и FAQ (свёрнут по умолчанию, поиск внутри карточки). */}
-          <div data-ss="glossary-host">
-            <StrengthGlossaryCard defaultOpen={false} />
-          </div>
-          <div data-ss="glossary-pro-host">
-            <StrengthGlossaryProCard defaultOpen={false} />
-          </div>
-          <div data-ss="methodology-guide-host">
-            <StrengthMethodologyGuideCard defaultOpen={false} />
-          </div>
-          <div data-ss="cycles-guide-host">
-            <StrengthCyclesGuideCard defaultOpen={false} />
-          </div>
-
-          {renderNavRow(prevVisibleStep('quality'), nextVisibleStep('quality'))}
-        </div>
+        <StrengthSportQualityStep
+          plan={plan}
+          mode={mode}
+          workMode={workMode}
+          weakPoints={weakPoints}
+          setWeakPoints={setWeakPoints}
+          diagnosticLevel={diagnosticLevel}
+          acwr={acwr}
+          contestSim={contestSim}
+          pedSubstances={pedSubstances}
+          pedPhase={pedPhase}
+          setPedPhase={setPedPhase}
+          pedContested={pedContested}
+          setPedContested={setPedContested}
+          handleOpenPharma={handleOpenPharma}
+          checkin={checkin}
+          setCheckin={setCheckin}
+          setAutoDeload={setAutoDeload}
+          setMsg={setMsg}
+          clearMsgLater={clearMsgLater}
+          equipment={equipment}
+          setEquipment={setEquipment}
+          gymProfileList={gymProfileList}
+          gymDeleteConfirmId={gymDeleteConfirmId}
+          setGymDeleteConfirmId={setGymDeleteConfirmId}
+          gymProfileName={gymProfileName}
+          setGymProfileName={setGymProfileName}
+          applyGymProfile={applyGymProfile}
+          saveCurrentGymProfile={saveCurrentGymProfile}
+          confirmDeleteGymProfile={confirmDeleteGymProfile}
+          injuries={injuries}
+          setInjuries={setInjuries}
+          mobility={mobility}
+          setMobility={setMobility}
+          injInput={injInput}
+          setInjInput={setInjInput}
+          allowExotic={allowExotic}
+          setAllowExotic={setAllowExotic}
+          avoidAxialLoad={avoidAxialLoad}
+          setAvoidAxialLoad={setAvoidAxialLoad}
+          tireFixedMass={tireFixedMass}
+          setTireFixedMass={setTireFixedMass}
+          bodyweightCapability={bodyweightCapability}
+          setBodyweightCapability={setBodyweightCapability}
+          painNeedsAttention={painNeedsAttention}
+          openTrainingTab={openTrainingTab}
+          navRow={renderNavRow(prevVisibleStep('quality'), nextVisibleStep('quality'))}
+        />
       )}
 
       {step === 'export' && (
-        <div className="ss-pane" data-pane="export" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <StrengthPlansLibraryCard onLoad={handleLibraryLoad} onDeleted={handleLibraryDeleted} />
-          {!plan && !annual && (
-            <>
-              <SectionCard icon="📤" title="Пока пусто" subtitle="Соберите план — откроются файлы, печать и год">
-                <div style={{ fontSize: 14, color: '#fff', textAlign: 'center', lineHeight: 1.55 }}>
-                  Выдача строится после сборки плана на шаге «5 План».
-                </div>
-              </SectionCard>
-              {renderNavRow(prevVisibleStep('export'), null)}
-            </>
-          )}
-          {(plan || annual) && (
-            <>
-              <SectionCard
-                icon="📤"
-                title={L('Экспорт и шаринг')}
-                subtitle={plan ? `${plan.weeks}нед · ${plan.patternId}` : `${(annual as any)?.totalWeeks ?? 0}нед год`}
-                summary={plan ? 'CSV · XLSX · ICS · печать' : 'Год · сезон · ICS'}
-              >
-                {plan && (
-                  <>
-                    {renderDemoBanner()}
-                    {renderWeightCutProtocol()}
-                    {/* Общие 7 действий (buildStrengthSportReport(plan), buildStrengthPrintHtml/printHtmlApk,
-                        shareStrengthDigest, copyOrShareText, CSV/XLSX/ICS) — в StrengthExportActions. */}
-                    <StrengthExportActions
-                      plan={plan}
-                      msg={msg}
-                      setMsg={setMsg}
-                      clearMsgLater={clearMsgLater}
-                      demoBlocked={demoBlocked}
-                      onDemoBlocked={() => {
-                        setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
-                        clearMsgLater(2400);
-                      }}
-                    />
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))',
-                        gap: 8,
-                        marginTop: 8,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            const r = await syncStrengthSportToCloud();
-                            if (r.status === 'queued') {
-                              setMsg('☁ Поставлено в очередь синхронизации');
-                              clearMsgLater(2400);
-                            } else if (r.reason === 'not-configured') {
-                              setMsg('☁ Облако не настроено в этой сборке');
-                              clearMsgLater(2600);
-                            } else if (r.reason === 'error') {
-                              setMsg('⚠ Ошибка синхронизации — попробуйте позже');
-                              clearMsgLater(3200);
-                            } else {
-                              setMsg('☁ Облако недоступно: войдите через Telegram или привяжите аккаунт');
-                              clearMsgLater(3000);
-                            }
-                          } catch {
-                            setMsg('⚠ Ошибка синхронизации — попробуйте позже');
-                            clearMsgLater(3200);
-                          }
-                        }}
-                        style={BTN}
-                      >
-                        ☁ В облако
-                      </button>
-                      <button
-                        type="button"
-                        onClick={exportToUserProgram}
-                        disabled={demoBlocked}
-                        title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
-                        style={{
-                          ...BTN_PRIMARY,
-                          opacity: demoBlocked ? 0.45 : 1,
-                          cursor: demoBlocked ? 'not-allowed' : 'pointer',
-                        }}
-                      >
-                        ✦ В программу
-                      </button>
-                    </div>
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))',
-                        gap: 8,
-                        marginTop: 8,
-                      }}
-                    >
-                      <button type="button" data-ss="export-json" onClick={handleExportJson} style={BTN}>
-                        📦 JSON
-                      </button>
-                      <button
-                        type="button"
-                        data-ss="export-coach"
-                        onClick={handleCoachPackage}
-                        disabled={demoBlocked}
-                        title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
-                        style={{
-                          ...BTN,
-                          opacity: demoBlocked ? 0.45 : 1,
-                          cursor: demoBlocked ? 'not-allowed' : 'pointer',
-                        }}
-                      >
-                        🧑‍🏫 Пакет тренеру
-                      </button>
-                      <button
-                        type="button"
-                        data-ss="import-plan-btn"
-                        onClick={() => {
-                          try {
-                            importPlanInputRef.current?.click();
-                          } catch {}
-                        }}
-                        style={BTN}
-                      >
-                        📥 Импорт плана
-                      </button>
-                      <input
-                        ref={importPlanInputRef}
-                        type="file"
-                        accept=".json,.csv,text/csv,application/json"
-                        data-import-plan
-                        aria-label="Импорт плана JSON/CSV"
-                        style={{ display: 'none' }}
-                        onChange={handleImportPlanFile}
-                      />
-                    </div>
-                    {renderDemoAck()}
-                    <Divider />
-                  </>
-                )}
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={handleBuildAnnualFromCycles}
-                    style={{
-                      ...BTN_SMALL,
-                      background: 'linear-gradient(135deg, #0A84FF, #30D158)',
-                      color: '#fff',
-                      border: 'none',
-                    }}
-                  >
-                    📚 Год из циклов ({annualCycleSel?.length || 3})
-                  </button>
-                  {(plan?.mode ?? mode) === 'strongman' ? (
-                    <button
-                      type="button"
-                      onClick={handleBuildSeason}
-                      style={{
-                        ...BTN_SMALL,
-                        background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
-                        color: '#fff',
-                        border: 'none',
-                      }}
-                    >
-                      ✦ Сезон 2 пика
-                    </button>
-                  ) : (
-                    <span
-                      data-ss="season-hint"
-                      style={{ fontSize: 11, color: '#fff', opacity: 0.75, alignSelf: 'center', lineHeight: 1.4 }}
-                    >
-                      Два пика: «Год из циклов» или «Профессиональный сезон»
-                    </span>
-                  )}
-                </div>
-                <div data-ss="season-hint-flow" style={{ fontSize: 11, color: '#fff', opacity: 0.75, lineHeight: 1.4 }}>
-                  {
-                    'Сезон — один поток: «Год из циклов» / «Профессиональный сезон» / «Сезон из 2–3 стартов»; «Сезон 2 пика» — быстрый стронг-вариант.'
-                  }
-                </div>
-                {annual && (
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
-                      Год: {annual.totalWeeks}нед · {annual.blocks.length} блоков
-                    </span>
-                  </div>
-                )}
-                <div data-ss="multi-meet" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>Мультистарт: 2–3 старта</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <Field label="Дата 2-го старта">
-                      <input
-                        type="date"
-                        aria-label="Дата 2-го старта"
-                        value={meet2Date}
-                        onChange={(e) => setMeet2Date(e.target.value)}
-                        style={{ ...INPUT, minHeight: 44 }}
-                      />
-                    </Field>
-                    <Field label="Дата 3-го старта">
-                      <input
-                        type="date"
-                        aria-label="Дата 3-го старта"
-                        value={meet3Date}
-                        onChange={(e) => setMeet3Date(e.target.value)}
-                        style={{ ...INPUT, minHeight: 44 }}
-                      />
-                    </Field>
-                  </div>
-                  <button
-                    type="button"
-                    data-ss="multi-meet-build"
-                    onClick={handleBuildMultiMeet}
-                    disabled={!plan}
-                    style={{
-                      ...BTN_SMALL,
-                      background: 'linear-gradient(135deg, #0A84FF, #30D158)',
-                      color: '#fff',
-                      border: 'none',
-                      opacity: plan ? 1 : 0.5,
-                    }}
-                  >
-                    🗓 Собрать сезон из 2–3 стартов
-                  </button>
-                </div>
-                <SectionCard
-                  id="ss-season-pro"
-                  icon="🧭"
-                  title="Профессиональный сезон ТА/стронг"
-                  subtitle="Фазы → циклы: GPP → база → наращивание → пик → тейпер → переход"
-                  accent={!!seasonPlan}
-                  collapsible
-                  defaultOpen={false}
-                  status={
-                    seasonPlan ? (validateSeasonPeriodization(seasonPlan).warnings.length ? 'warn' : 'ok') : undefined
-                  }
-                  summary={
-                    seasonPlan
-                      ? `${ruCount(seasonPlan.blocks.length, RU_BLOCKS)} · ${seasonPlan.totalWeeks} нед · ${seasonPlan.presetLabel}`
-                      : 'подбор блоков под цель, уровень и дату старта'
-                  }
-                >
-                  <div data-ss="season-pro">
-                    <StrengthPopupSelect
-                      label="Пресет сезона"
-                      value={seasonPresetId}
-                      onChange={(v) => {
-                        setSeasonPresetId(v);
-                        setSeasonPlan(null);
-                        try {
-                          clearSeasonPlan();
-                        } catch {
-                          /* noop */
-                        }
-                      }}
-                      strong={mode === 'strongman'}
-                      options={[
-                        { id: '', label: 'Авто (по цели и старту)', desc: 'планировщик выберет сам' },
-                        ...seasonPresetsFor(mode).map((p) => ({ id: p.id, label: p.label, desc: p.desc })),
-                      ]}
-                    />
-                    <Field label="Горизонт сезона, нед">
-                      <input
-                        type="number"
-                        min={4}
-                        max={52}
-                        step={1}
-                        aria-label="Горизонт сезона, недель"
-                        value={seasonHorizon ?? weeks}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          setSeasonHorizon(
-                            Number.isFinite(v) && v > 0 ? Math.max(4, Math.min(52, Math.round(v))) : null,
-                          );
-                        }}
-                        style={INPUT}
-                      />
-                      <div style={{ fontSize: 10, color: '#fff', opacity: 0.6, marginTop: 4 }}>
-                        Авто = слайдер мезоцикла ({weeks} нед); 4-52 - вручную
-                      </div>
-                    </Field>
-                    {(() => {
-                      const preset = seasonPlan?.presetId ? getSeasonPreset(seasonPlan.presetId) : undefined;
-                      const phases = preset?.phases || [];
-                      if (!phases.length) return null;
-                      return (
-                        <div style={{ marginTop: 8 }}>
-                          <BbRowSwitch
-                            checked={!!seasonBlockWeeks}
-                            onChange={(v) =>
-                              setSeasonBlockWeeks(v ? phases.map((p) => Math.max(1, Math.min(12, p.weight))) : null)
-                            }
-                            icon="📐"
-                            accent="#30d158"
-                            ariaLabel="Цели по блокам"
-                            title="Цели по блокам"
-                            desc="свои недели на каждую фазу"
-                          />
-                          {seasonBlockWeeks && (
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-                              {phases.map((ph, i) => (
-                                <Field key={`${ph.phase}-${i}`} label={ph.label}>
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    max={12}
-                                    step={1}
-                                    aria-label={`Блок ${ph.label}, нед`}
-                                    value={seasonBlockWeeks[i] ?? ph.weight}
-                                    onChange={(e) => {
-                                      const v = Number(e.target.value);
-                                      setSeasonBlockWeeks((prev) => {
-                                        const base = prev ? [...prev] : phases.map((p) => p.weight);
-                                        base[i] = Number.isFinite(v)
-                                          ? Math.max(1, Math.min(12, Math.round(v)))
-                                          : phases[i]?.weight || 1;
-                                        return base;
-                                      });
-                                    }}
-                                    style={INPUT}
-                                  />
-                                </Field>
-                              ))}
-                              <div style={{ gridColumn: '1 / -1', fontSize: 10, color: '#fff', opacity: 0.6 }}>
-                                Сумма задаёт горизонт; тейпер ограничен 2 нед; при датах старта цели игнорируются.
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                      <button
-                        type="button"
-                        data-ss="season-recommend"
-                        onClick={handleRecommendSeason}
-                        style={{ ...BTN, flex: 1, minWidth: 150 }}
-                      >
-                        🧭 Рассчитать сезон
-                      </button>
-                      <button
-                        type="button"
-                        data-ss="season-build"
-                        onClick={handleBuildSeasonPro}
-                        disabled={seasonStale}
-                        title={seasonStale ? 'Параметры изменились — нажмите «Рассчитать»' : undefined}
-                        aria-label={
-                          seasonStale
-                            ? 'Собрать сезон недоступно: параметры изменились — нажмите «Рассчитать»'
-                            : undefined
-                        }
-                        style={{
-                          ...(mode === 'strongman' ? BTN_STRONG : BTN_PRIMARY),
-                          flex: 1.2,
-                          minWidth: 150,
-                          opacity: seasonStale ? 0.5 : 1,
-                          cursor: seasonStale ? 'not-allowed' : 'pointer',
-                        }}
-                      >
-                        ✦ Собрать сезон
-                      </button>
-                      {seasonExtendTo != null && (
-                        <button
-                          type="button"
-                          data-ss="season-extend"
-                          onClick={handleExtendSeason}
-                          style={{ ...BTN_SMALL, flex: 1, minWidth: 150 }}
-                        >
-                          Расширить горизонт до {seasonExtendTo} нед
-                        </button>
-                      )}
-                    </div>
-                    {seasonStale && (
-                      <div
-                        data-ss="season-stale"
-                        role="status"
-                        style={{
-                          marginTop: 8,
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          color: '#fff',
-                          background: 'rgba(245,158,11,0.10)',
-                          border: '1px solid rgba(245,158,11,0.28)',
-                          borderRadius: 10,
-                          padding: '8px 10px',
-                          lineHeight: 1.45,
-                        }}
-                      >
-                        🔁 Параметры изменились — нажмите «Рассчитать», чтобы обновить сезон (сборка устаревшего сезона
-                        недоступна).
-                      </div>
-                    )}
-                    {seasonPlan && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          {seasonPlan.blocks.map((b, i) => {
-                            const ph = SEASON_PHASE_META[b.phase];
-                            return (
-                              <span
-                                key={`${b.cycleId}_${i}`}
-                                data-ss="season-block"
-                                title={`${b.title} · ${b.note}`}
-                                style={{
-                                  fontSize: 10,
-                                  fontWeight: 700,
-                                  padding: '4px 8px',
-                                  borderRadius: 9,
-                                  background: `${ph.color}1f`,
-                                  border: `1px solid ${ph.color}55`,
-                                  color: '#fff',
-                                  fontVariantNumeric: 'tabular-nums',
-                                }}
-                              >
-                                {ph.short}·{b.weeks}н
-                              </span>
-                            );
-                          })}
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                          {seasonSummaryLines(seasonPlan).map((line, i) => {
-                            const b = seasonPlan.blocks[i];
-                            const ph = b ? SEASON_PHASE_META[b.phase] : null;
-                            return (
-                              <div
-                                key={i}
-                                style={{
-                                  fontSize: 11,
-                                  color: '#fff',
-                                  lineHeight: 1.45,
-                                  borderLeft: `3px solid ${ph?.color || 'rgba(255,255,255,0.2)'}`,
-                                  paddingLeft: 8,
-                                  display: 'flex',
-                                  gap: 6,
-                                  alignItems: 'center',
-                                  flexWrap: 'wrap',
-                                }}
-                              >
-                                <span style={{ flex: 1, minWidth: 160 }}>
-                                  {line}
-                                  {b?.note && <span style={{ opacity: 0.85 }}> · {b.note}</span>}
-                                </span>
-                                {seasonAnnual?.blocks?.[i]?.plan && (
-                                  <button
-                                    type="button"
-                                    data-ss="season-open"
-                                    onClick={() => handleOpenSeasonBlock(i)}
-                                    style={{
-                                      ...BTN_SMALL,
-                                      minHeight: 44,
-                                      padding: '6px 10px',
-                                      fontSize: 11,
-                                      flex: 'none',
-                                    }}
-                                  >
-                                    📥 Открыть
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                        {/* Таймлайн: неделя = ячейка, цвет = фаза (Gantt) */}
-                        <div data-ss="season-timeline" style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-                          {seasonPlanWeekCells(seasonPlan).map((c) => (
-                            <span
-                              key={c.week}
-                              data-ss="season-week"
-                              data-phase={c.phase}
-                              title={`Нед ${c.week} · ${c.phaseLabel} — ${c.title}`}
-                              style={{
-                                fontSize: 9,
-                                width: 24,
-                                height: 24,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: 7,
-                                background: `${c.color}26`,
-                                border: `1px solid ${c.color}66`,
-                                color: '#fff',
-                                fontWeight: c.blockStart ? 800 : 600,
-                                fontVariantNumeric: 'tabular-nums',
-                              }}
-                            >
-                              {c.week}
-                            </span>
-                          ))}
-                        </div>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            data-ss="season-copy"
-                            onClick={handleCopySeason}
-                            style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
-                          >
-                            ⎙ Копировать
-                          </button>
-                          <button
-                            type="button"
-                            data-ss="season-print"
-                            onClick={handlePrintSeason}
-                            style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
-                          >
-                            🖨 Печать
-                          </button>
-                          <button
-                            type="button"
-                            data-ss="season-ics"
-                            onClick={handleSeasonIcs}
-                            style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
-                          >
-                            📅 .ics
-                          </button>
-                          <button
-                            type="button"
-                            data-ss="season-clear"
-                            onClick={() => {
-                              setSeasonPlan(null);
-                              setSeasonPresetId('');
-                              try {
-                                clearSeasonPlan();
-                              } catch {
-                                /* noop */
-                              }
-                              setMsg('Сезон сброшен');
-                              clearMsgLater(1600);
-                            }}
-                            style={{ ...BTN_SMALL, flex: 0.7, minWidth: 90 }}
-                          >
-                            ✕ Сброс
-                          </button>
-                        </div>
-                        {seasonPlan.rationale.length > 0 && (
-                          <div
-                            style={{
-                              fontSize: 10.5,
-                              color: '#fff',
-                              background: 'rgba(255,255,255,0.03)',
-                              padding: '7px 9px',
-                              borderRadius: 9,
-                              border: '0.5px solid rgba(255,255,255,0.06)',
-                              lineHeight: 1.5,
-                            }}
-                          >
-                            {seasonPlan.rationale.join(' · ')}
-                          </div>
-                        )}
-                        {seasonPlan.warnings.length > 0 && (
-                          <InfoBanner tone="warn">{seasonPlan.warnings.join(' · ')}</InfoBanner>
-                        )}
-                        {validateSeasonPeriodization(seasonPlan).warnings.length > 0 && (
-                          <InfoBanner tone="info">
-                            🧪 Методика: {validateSeasonPeriodization(seasonPlan).warnings.join(' · ')}
-                          </InfoBanner>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </SectionCard>
-              </SectionCard>
-              {renderNavRow('quality', 'plan', 'К плану →')}
-            </>
-          )}
-        </div>
+        <StrengthSportExportStep
+          plan={plan}
+          annual={annual}
+          msg={msg}
+          setMsg={setMsg}
+          clearMsgLater={clearMsgLater}
+          demoBanner={renderDemoBanner()}
+          weightCutProtocol={renderWeightCutProtocol()}
+          demoAck={renderDemoAck()}
+          demoBlocked={demoBlocked}
+          exportToUserProgram={exportToUserProgram}
+          handleExportJson={handleExportJson}
+          handleCoachPackage={handleCoachPackage}
+          handleImportPlanFile={handleImportPlanFile}
+          importPlanInputRef={importPlanInputRef}
+          handleLibraryLoad={handleLibraryLoad}
+          handleLibraryDeleted={handleLibraryDeleted}
+          mode={mode}
+          weeks={weeks}
+          annualCycleSel={annualCycleSel}
+          meet2Date={meet2Date}
+          setMeet2Date={setMeet2Date}
+          meet3Date={meet3Date}
+          setMeet3Date={setMeet3Date}
+          season={season}
+          navEmpty={renderNavRow(prevVisibleStep('export'), null)}
+          navFooter={renderNavRow('quality', 'plan', 'К плану →')}
+        />
       )}
 
       {step === 'tools' && workMode === 'pro' && (

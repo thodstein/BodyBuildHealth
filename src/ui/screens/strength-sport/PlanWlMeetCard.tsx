@@ -12,6 +12,7 @@ import {
 import { calcGAMX } from '../../../engines/strength-sport/strength-sport-gamx.engine';
 import { attemptCardLine } from '../../../engines/strength-sport/strength-sport-ta-card.engine';
 import { Badge, Highlight, SectionCard, TEXT_3 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 type Props = {
   plan: StrengthSportPlan;
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
+  const { L } = useSsT();
   if (!(
     plan.mode === 'weightlifting' &&
     (plan.workMax.snatch || 0) > 0 &&
@@ -52,34 +54,37 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
     <div data-ss="attempts">
       <SectionCard
         icon="🏋️"
-        title="Попытки ТА · IWF 1кг"
-        subtitle={`Тотал ${meet.total}кг`}
+        title={L('Попытки ТА · IWF 1кг')}
+        subtitle={L(`Тотал ${meet.total}кг`, `Total ${meet.total}kg`)}
         accent
         collapsible
         defaultOpen={false}
-        summary={`Тотал ${meet.total}кг · ${pctLabel}`}
+        summary={L(`Тотал ${meet.total}кг · ${pctLabel}`, `Total ${meet.total}kg · ${pctLabel}`)}
       >
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">
-            Тотал <Highlight color="#0a84ff">{meet.total}кг</Highlight>
+            {L('Тотал')} <Highlight color="#0a84ff">{L(`${meet.total}кг`, `${meet.total}kg`)}</Highlight>
           </Badge>
           {meet.sinclair && (
             <Badge color="#30d158" bg="rgba(48,209,88,0.10)" border="rgba(48,209,88,0.18)">
-              Sinclair заявок <Highlight color="#30d158">{meet.sinclair}</Highlight>
+              {L('Sinclair заявок')} <Highlight color="#30d158">{meet.sinclair}</Highlight>
             </Badge>
           )}
           {(() => {
             const g = calcGAMX(meet.total, bodyweight, sex);
             return g != null ? (
               <Badge color="#7dd3fc" bg="rgba(125,211,252,0.10)" border="rgba(125,211,252,0.20)">
-                GAMX заявок <Highlight color="#7dd3fc">{g}</Highlight>
+                {L('GAMX заявок')} <Highlight color="#7dd3fc">{g}</Highlight>
               </Badge>
             ) : null;
           })()}
-          <Badge>вес {bodyweight}кг</Badge>
+          <Badge>
+            {L('вес')} {L(`${bodyweight}кг`, `${bodyweight}kg`)}
+          </Badge>
         </div>
         <div style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.5 }}>
-          ⏱ {attemptCardLine()} · 2:00 при двух подряд · уменьшение веса — только до старта таймера (TCRR 6.6.7-6.6.12)
+          ⏱ {attemptCardLine()}{' '}
+          {L('· 2:00 при двух подряд · уменьшение веса — только до старта таймера (TCRR 6.6.7-6.6.12)')}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div
@@ -101,7 +106,7 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
                 gap: 8,
               }}
             >
-              ⚡️ Рывок{' '}
+              ⚡️ {L('Рывок')}{' '}
               <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">
                 {meet.total ? Math.round((meet.snatch.opener / meet.total) * 100) + '%' : ''}
               </Badge>
@@ -115,13 +120,24 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <Highlight color="#30d158">{meet.snatch.opener}кг</Highlight>
+              <Highlight color="#30d158">
+                {meet.snatch.opener}
+                {L('кг')}
+              </Highlight>
               <span style={{ color: TEXT_3 }}>→</span>
-              <Highlight color="#ff9f0a">{meet.snatch.second}кг</Highlight>
+              <Highlight color="#ff9f0a">
+                {meet.snatch.second}
+                {L('кг')}
+              </Highlight>
               <span style={{ color: TEXT_3 }}>→</span>
-              <Highlight color="#ff3b30">{meet.snatch.third}кг</Highlight>
+              <Highlight color="#ff3b30">
+                {meet.snatch.third}
+                {L('кг')}
+              </Highlight>
             </div>
-            <div style={{ fontSize: 12, color: TEXT_3, marginTop: 6, lineHeight: 1.5 }}>{pctLabel} от ПМ</div>
+            <div style={{ fontSize: 12, color: TEXT_3, marginTop: 6, lineHeight: 1.5 }}>
+              {pctLabel} {L('от ПМ')}
+            </div>
           </div>
           <div
             style={{
@@ -142,7 +158,7 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
                 gap: 8,
               }}
             >
-              🏋️ Толчок{' '}
+              🏋️ {L('Толчок')}{' '}
               <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">
                 {meet.total ? Math.round((meet.cleanJerk.opener / meet.total) * 100) + '%' : ''}
               </Badge>
@@ -156,13 +172,24 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <Highlight color="#30d158">{meet.cleanJerk.opener}кг</Highlight>
+              <Highlight color="#30d158">
+                {meet.cleanJerk.opener}
+                {L('кг')}
+              </Highlight>
               <span style={{ color: TEXT_3 }}>→</span>
-              <Highlight color="#ff9f0a">{meet.cleanJerk.second}кг</Highlight>
+              <Highlight color="#ff9f0a">
+                {meet.cleanJerk.second}
+                {L('кг')}
+              </Highlight>
               <span style={{ color: TEXT_3 }}>→</span>
-              <Highlight color="#ff3b30">{meet.cleanJerk.third}кг</Highlight>
+              <Highlight color="#ff3b30">
+                {meet.cleanJerk.third}
+                {L('кг')}
+              </Highlight>
             </div>
-            <div style={{ fontSize: 12, color: TEXT_3, marginTop: 6, lineHeight: 1.5 }}>{pctLabel} от ПМ</div>
+            <div style={{ fontSize: 12, color: TEXT_3, marginTop: 6, lineHeight: 1.5 }}>
+              {pctLabel} {L('от ПМ')}
+            </div>
           </div>
         </div>
         {meet.entryRuleWarning && (

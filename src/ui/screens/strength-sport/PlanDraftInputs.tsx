@@ -3,6 +3,7 @@
  * (вынесены из StrengthSportPlanView.tsx без изменения поведения).
  */
 import React from 'react';
+import { useSsT } from './strength-sport-i18n';
 
 type DraftParseResult<T> = { ok: true; value: T } | { ok: false; msg: string };
 
@@ -169,6 +170,7 @@ export function DraftRepsInput(props: {
   ariaLabel: string;
   style: React.CSSProperties;
 }) {
+  const { L } = useSsT();
   const { value, commit, doMsg, ...rest } = props;
   const parse = (raw: string): DraftParseResult<string> => {
     const s = String(raw ?? '')
@@ -177,13 +179,13 @@ export function DraftRepsInput(props: {
       .trim();
     const parts = s === '' ? [] : s.split('-');
     if (parts.length < 1 || parts.length > 2 || parts.some((p) => !/^\d+$/.test(p))) {
-      return { ok: false, msg: '⚠ Повторы 1–20' };
+      return { ok: false, msg: L('⚠ Повторы 1–20') };
     }
     const nums = parts.map(Number);
     if (nums.some((n) => !Number.isInteger(n) || n < 1 || n > 20)) {
-      return { ok: false, msg: '⚠ Повторы 1–20' };
+      return { ok: false, msg: L('⚠ Повторы 1–20') };
     }
-    if (nums.length === 2 && nums[1] < nums[0]) return { ok: false, msg: '⚠ Повторы 1–20' };
+    if (nums.length === 2 && nums[1] < nums[0]) return { ok: false, msg: L('⚠ Повторы 1–20') };
     return { ok: true, value: s };
   };
   return (

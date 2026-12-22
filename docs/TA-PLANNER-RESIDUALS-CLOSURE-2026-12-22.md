@@ -9,32 +9,32 @@
 
 | Пункт | Решение / результат | Где |
 |---|---|---|
-| **PED-12** | ✅ Закрыто: ревизия фарм-слоя по §4.7 (уровни ПКТ, «суставы/коллаген», «экстремальный рост», алиас `turinabol`, пороги/интервалы, t½); источники — проверенный список §8 PED-LAYER, новых чисел/PMID нет; 29 тест-гардов | `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`, `src/core/pharma-db/*`, `src/data/{support-dosing,aas-support-protocols,evidence-dosage-db,ped-class-matrix,drug-interactions}.ts`, `src/engines/pharma-interactions.engine.ts`, `src/data/__tests__/pharma-layer-ped12.test.ts` |
+| **PED-12** | ✅ Закрыто полностью: ревизия фарм-слоя по §4.7 (уровни ПКТ, «суставы/коллаген», «экстремальный рост», алиас `turinabol`, пороги/интервалы, t½) + финальная чистка `pharma-interactions.engine.ts` (все 22 алерта/классовые инструкции/рекомендации курса без доз-протоколов), `assistant.engine.ts`, `support-category-data.ts` (AAS/ПКТ), `ped-class-matrix.ts`; источники — проверенный список §8 PED-LAYER, новых чисел/PMID нет; 35 тест-гардов | `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`, `src/core/pharma-db/*`, `src/data/{support-dosing,aas-support-protocols,evidence-dosage-db,ped-class-matrix,drug-interactions,support-category-data}.ts`, `src/engines/{pharma-interactions,assistant}.engine.ts`, `src/data/__tests__/pharma-layer-ped12.test.ts` |
 | **F-9** | ✅ Закрыто дизайн-решением: отдельный режим repeating weeks не внедряется (ROI ниже, чем у `duplicateWeekInPlan` + `applyExerciseToWeeks` + 47 циклов); зафиксирован безопасный дизайн и критерии на будущее | `docs/TA-PLANNER-F9-REPEATING-WEEKS-2026-12-22.md` |
-| **PAR-7** | ✅ Закрыто решением: **101 SS-id — ядро**; расширение +20–40 не выполнялось (полный контент на каждый id и правки ~15 guard-тестов без проверяемого источника/ROI). Условие будущего расширения сохранено | §2 ниже; `docs/TA-PLANNER-TWO-PATHS-2026-12-21.md` PAR-7, `docs/TA-PLANNER-TOP-PLAN-2026-12-21.md` §6 п.7 |
+| **PAR-7** | ✅ Закрыто расширением: **121 SS-id** (101→121, +20 аксессуаров с полным контентом: meta+technique+WHY+инструкции+каталог+Lab-алиасы, Exercise Lab 112/121), счётчики/guard-тесты обновлены | §2 ниже; `docs/TA-PLANNER-TWO-PATHS-2026-12-21.md` PAR-7, `docs/TA-PLANNER-TOP-PLAN-2026-12-21.md` §6 п.7 |
 | **CV/LLM/wearable (E-2, E-3)** | ✅ Осознанно вне объёма (anti-scope): CV-видео, облачный/LLM-коучинг, соцсеть/лидерборды, глубокие wearable-API не добавляются без данных/учётных данных/отдельного продуктового решения; локальный HRV-журнал и ACWR/тренды сохранены; «AI»-ярлыков нет | §3 ниже; `docs/TA-PLANNER-BACKLOG-2026-12.md` §4 (E-2/E-3) |
-| **T-3** | ✅ Частичный безопасный рефакторинг: движки `plan-edit`/`finalize` разбиты на подмодули с реэкспортами; из `Constructor`/`PlanView` вынесены неохраняемые guard-тестами блоки (хелперы, draft-инпуты, why-node, сравнение недель, внешние шаги); поведение и публичные API без изменений, тесты не менялись | §4 ниже |
-| **F-15** | ✅ Каркас RU/EN: общий locale-store `he_locale_v1`, словарь `strength-sport-i18n.ts`, переключатель RU/EN в шапке, переводы ключевых строк меню/шагов/кнопок; дефолт RU байт-в-байт; тест-гард на непереведённые ключи | §5 ниже |
+| **T-3** | ✅ Закрыто (финальный сплит): `plan-edit` (barrel + 5 подмодулей) и `finalize` 1558→**431** (+ `advisories`/`prehab`/`mrv`, byte-identical снимок 38 сценариев); `Constructor` 9061→**6677** (season-controller + `SeasonCard`/`ExportStep`/`QualityStep`/`CheckinCard`/`EquipmentHealthCard`), `PlanView` 6494→**4467** (5 хуков + derived, JSX байт-в-байт); guard-тесты переведены на файлы-владельцы без ослабления; `scripts/check-apk-markers.mjs` — маркеры у владельцев | §4 ниже |
+| **F-15** | ✅ Расширено RU/EN: словарь `strength-sport-i18n.ts`, переключатель, ключевые строки Constructor/PlanView + **7 вынесенных компонентов** (`OutsideStep`, `ToolsStep`, `GymProfilesBlock`, `PlanDraftInputs`, `SsWhyNodeView`, `PlanWeeksCompareCard`, `PlanWlMeetCard`); дефолт RU байт-в-байт; тест-гард (6 тестов); глубокая легаси-проза недель/движков — честно RU-only (остаток) | §5 ниже |
 | **Визуальный QA** | ✅ Повторный прогон 390×844 / 1440×900 (Playwright): 0 overflow, 0 page/React errors; скриншоты и отчёт — в `%TEMP%` (в репозиторий не коммитятся) | §6 ниже |
 
-## 2. PAR-7 — каталог упражнений: 101 SS-id зафиксировано как ядро
+## 2. PAR-7 — каталог упражнений: расширение 101 → 121 SS-id
 
-- **Факт:** `SS_EX_META` = `SS_TECHNIQUE` = `KNOWN_IDS` = **101** (99 базовых + `plate_pinch`/`dead_hang` после C-1);
-  Exercise Lab `biomech` 92/101 и `targetMuscle` 92/101; 47 циклов и 29 сплит-паттернов; `EXERCISE_CATALOG_FULL`
-  покрывает общие упражнения (BB-Auto-каталог 593 — доменное отличие, не разрыв паритета по контенту на единицу).
-- **Решение:** расширение на +20–40 аксессуаров **не выполняется**. Причины: (1) критерий бэклога требует на каждый
-  новый id полный набор (`SS_EX_META` + `SS_TECHNIQUE` + `WHY` + инструкции/профиль + запись в каталоге/лабораторных
-  алиасах) и синхронного обновления ~15 guard-тестов счётчиков; (2) нет проверяемого внешнего источника на новые
-  названия/методики/why сверх методики репозитория — выдумывать контент запрещено; (3) текущее ядро покрывает
-  соревновательные движения ТА/стронга и все 47 циклов; (4) ROI ниже, чем у уже существующих `duplicateWeekInPlan`,
-  `applyExerciseToWeeks`, выбора альтернатив и каталога программ.
-- **Если расширение понадобится:** каждый новый id = `SS_EX_META` + `SS_TECHNIQUE` + `WHY` + инструкции (source
-  `ss-meta`/`methodology`, evidence без PMID) + запись в `SS_CATALOG_SUPPLEMENT` (или существующий id полного
-  каталога) + `SS_BIO_ALIAS`/`SS_TARGET_MUSCLE_ALIAS` (или честный `null` с обновлением null-сетов) + обновление
-  всех счётчиков (`ss-wave14-catalog-integrity`, `ss-wave16-technique-depth`, `ss-w23-lab-alternatives`,
-  `ss-w23-injection-integrity`, `ta-exercise-profile-2026-12`, `ta-exercise-instructions-2026-12`,
-  `ta-content-methodology-2026-12`, UI `ta-technique-search-ui-2026-12`, `ss-w23-path-b-ui` и текст «101 id» в
-  `StrengthSportConstructor.tsx`). Без полного набора id не добавлять.
+- **Факт после расширения:** `SS_EX_META` = `SS_TECHNIQUE` = `KNOWN_IDS` = **121** (101 базовых + 20 новых);
+  Exercise Lab `biomech` **112/121** и `targetMuscle` **112/121** (честные `null` остались только у 8 snatch-id,
+  `box_jump`, `plate_pinch`); `SS_CATALOG_SUPPLEMENT` +20 записей; 47 циклов и 29 сплит-паттернов не менялись;
+  `STRONG_IDS`/`EVENT_META`/POOL_BY_TAG не тронуты.
+- **Новые 20 id (полный контент: `SS_EX_META` + `SS_TECHNIQUE` + `WHY` + инструкции/профиль + каталог + Lab-алиас):**
+  `front_squat_pause`, `clean_deadlift`, `snatch_grip_rdl`, `clean_high_pull`, `split_squat`, `step_down`,
+  `glute_ham_raise`, `landmine_press_standing`, `renegade_row`, `scapular_pullup`, `reverse_fly`,
+  `cable_pullover_standing`, `hip_abduction_band`, `band_pull_apart_overhead`, `external_rotation`, `toes_to_bar`,
+  `overhead_carry`, `front_rack_carry`, `farmer_hold`, `fat_grip_hold`. Контент — тренерская методика без
+  медицинских чисел/PMID/URL; `source` — `ss-meta`/`methodology`, evidence без PMID.
+- **Обновлены счётчики/guard-тесты:** `ss-wave14-catalog-integrity`, `ss-wave16-technique-depth`,
+  `ss-w23-lab-alternatives` (121/112/112, null-сеты), `ss-w23-injection-integrity`, `ta-exercise-profile-2026-12`,
+  `ta-exercise-instructions-2026-12` (верхняя граница 110→130), `ta-content-methodology-2026-12`,
+  UI `ta-technique-search-ui-2026-12` («121»), `ss-w23-path-b-ui` («121 id») + две подсказки в
+  `StrengthSportConstructor.tsx` (`101 id`→`121 id`). `bb-bb-auto-evidence-provenance` и `ta-sm-event-playbook`
+  зелёные (STRONG_IDS/EVENT_META не тронуты).
 
 ## 3. CV / облачный коучинг / LLM / wearable (E-2, E-3) — anti-scope
 
@@ -49,50 +49,72 @@
 - **Триггер пересмотра:** отдельный продуктовый запрос + источник/API/бюджет + критерии приватности и качества;
   до этого — anti-scope (E-2/E-3 в бэклоге).
 
-## 4. T-3 — рефакторинг крупных файлов (частичный, безопасный)
+## 4. T-3 — рефакторинг крупных файлов (закрыто финальным сплитом)
 
-- **Движки (без изменения публичного API, тесты не менялись):**
+- **Движки (публичный API без изменений, тесты не менялись):**
   - `strength-sport-plan-edit.engine.ts` 1509 → 142 строки (тонкий barrel) + `strength-sport-plan-edit-shared.ts`
     (197), `-catalog.ts` (511), `-exercise.ts` (159), `-duplicate.ts` (360), `-order.ts` (219).
-  - `strength-sport-finalize.engine.ts` 1558 → 1180 строк + `strength-sport-classification.engine.ts` (73:
-    Sinclair/Robi/IWF), `strength-sport-report.engine.ts` (112: `buildStrengthSportReport`),
-    `strength-sport-finalize-measure.ts` (159: измерение недели/дистанции/захваты),
-    `strength-sport-finalize-week.ts` (65: осевая нагрузка). `finalizeStrengthSportPlan` остался в исходном файле;
-    чистые хелперы вынесены без изменения порядка мутаций/вывода.
-- **UI (без изменения поведения, guard-тесты не менялись):**
-  - `StrengthSportConstructor.tsx` 9061 → 8390 строк (после F-15/чистки импортов; файловых строк): `strength-sport-constructor-helpers.ts`,
-    `StrengthSportOutsideStep.tsx`, `StrengthSportToolsStep.tsx`, `StrengthSportGymProfilesBlock.tsx`,
-    `strength-sport-gym-profiles-handlers.ts`; публичные реэкспорты (`WM_LABEL_RU`, `seasonExtendTarget`,
-    `applyMedleyPreviewLabel`, `recomputeMedleyComment`) сохранены.
-  - `StrengthSportPlanView.tsx` 6494 → 5484 строки (после F-15/чистки импортов; файловых строк): `strength-sport-planview-helpers.ts`, `PlanDraftInputs.tsx`,
-    `SsWhyNodeView.tsx`, `PlanWeeksCompareCard.tsx`, `PlanWlMeetCard.tsx`; `isSSWarnMsg` и guard-якоря сохранены.
-- **Что осознанно не выносилось:** блоки, чьи строки/маркеры закреплены source-guard'ами (`ss-wiring`,
-  `ss-apk-controls`, `ss-a11y-dialogs`, `ta-export-actions-unified`, `ss-wave13`, `ss-constructor-save-honesty`,
-  `ss-wave-tire-season`, `ta-p0-ui`, `ta-work-modes-ui`, `ta-wave3-ui`, `ss-w23-path-b-ui`, `ss-annual-overlay-consumers`,
-  `strongman-audit-2026-10-ui`, `scripts/check-apk-markers.mjs`) — `build`, недели/сеты, экспорт, сезон, годовой
-  блок, `applyPlanSnapshot`, критический safety-гейт. Это честный остаток: дальнейший шаг — координированное
-  обновление guard'ов отдельной волной.
-- **Критерий:** поведение байт-в-байт, импорт-циклы отсутствуют, публичные API сохранены, тесты не менялись;
-  таргетные прогоны T-3: 23 файла/400 тестов (движки) + 24 файла/284 теста (UI guard/render) + 2/18 (gym/medley)
-  + 18/221 после F-15 — passed; `type-check` exit 0.
+  - `strength-sport-finalize.engine.ts` 1558 → 1180 (3-й проход) → **431** (финальный): оркестратор оставлен,
+    вынесены `strength-sport-finalize-advisories.ts` (200: чистые builders предупреждений),
+    `strength-sport-finalize-prehab.ts` (490: grip/core/biceps/QL/conditioning-prehab),
+    `strength-sport-finalize-mrv.ts` (292: `syncRepLabels`, `enforceWeekMrvAndWarnings`); ранее вынесенные
+    `classification`/`report`/`finalize-measure`/`finalize-week` и реэкспорты сохранены. Контрольный снимок:
+    38 сценариев finalize (builder/циклы/синтетика) — JSON плана и rationale байт-в-байт (SHA256 совпал).
+- **UI (DOM/поведение без изменений; guard-тесты переведены на файлы-владельцы без ослабления):**
+  - `StrengthSportConstructor.tsx` 9061 → 8390 (3-й проход) → **6677** (финальный): вынесены
+    `strength-sport-season-controller.ts` (1034: состояние сезона/года/мультистарта, `handleBuildSeason`,
+    `handleBuildMultiMeet`, экспорт JSON/импорт/coach-package, год из циклов, recommend/extend/stale/PRO/print/ics),
+    `StrengthSportSeasonCard.tsx` (499), `StrengthSportExportStep.tsx` (232), `StrengthSportQualityStep.tsx` (344),
+    `StrengthSportCheckinCard.tsx` (117), `StrengthSportEquipmentHealthCard.tsx` (276). В Constructor оставлены
+    `build`/`handleApplySpecBlock`, обёртки шагов params/athlete/split/plan, `msgTimerRef`, `copyText`, две строки
+    «121 id», вызовы `loadTAAnnualOverlay()`/`loadSMAnnualOverlay()` (для `ss-annual-overlay-consumers`); ранее
+    вынесенные хелперы/`OutsideStep`/`ToolsStep`/`GymProfilesBlock` сохранены.
+  - `StrengthSportPlanView.tsx` 6494 → 5484 (3-й проход) → **4467** (финальный): логика до `return (` вынесена в
+    `useStrengthSportPlanHistory.ts` (266), `useStrengthSportPlanAnnualHistory.ts` (164),
+    `useStrengthSportPlanLive.ts` (280), `useStrengthSportPlanUi.ts` (240), `useStrengthSportPlanActions.ts` (615),
+    `strength-sport-planview-derived.ts` (115); JSX (от `return (` до конца) байт-в-байт идентичен HEAD.
+- **Guard-тесты и APK-маркеры:** source-guard'ы обновлены на файл-владелец/конкатенацию группы без ослабления
+  проверок — `ss-wiring`, `ss-wave13-constructor-planview-fixes` (button/type≥44 и APK-маркеры сканируют также
+  новые компоненты), `ss-wave-tire-season-2026-12`, `ta-export-actions-unified-2026-12` (Constructor→ExportStep→
+  StrengthExportActions), `ta-p0-ui-2026-12`, `strongman-audit-2026-10-ui`, `ta-wave3-ui-2026-12`,
+  `ta-tools-deeplinks-2026-12`, `ss-w23-path-b-ui` (6 маркеров оборудования — в EquipmentHealthCard, hostile-API по
+  combined), `ss-w23-two-paths-ui` (скан расширен новыми компонентами), `ta-vbt-decision-2026-12` и
+  `planner-vbt-removed` (VBT-запреты по всей группе конструктора). `scripts/check-apk-markers.mjs`: mustContain
+  `printHtmlApk`/`saveTextFileApk`/`shareOutcomeLabel` перенесены на `strength-sport-season-controller.ts`,
+  `copyText` проверяется в контроллере и Constructor.
+- **Критерий:** поведение байт-в-байт, публичные API сохранены, импорт-циклы отсутствуют; таргетные прогоны
+  T-3: движки 26 файлов/448 тестов; UI guard/render — 29 файлов/312 тестов (Constructor) и 14 файлов/151 тест
+  (PlanView), e2e-smoke `e2e/ta-planner-smoke.mjs` — EXIT 0; `verify:apk-design` — OK; Prettier — clean (кроме
+  намеренно компактного однострочного `src/core/exercise-catalog-ta-supplement.ts`).
+- **Что осталось осознанно:** JSX-шаги «Старт/Параметры/Атлет/Сплит/План» в Constructor и JSX плана в PlanView
+  не разбивались (крупные связные блоки без самостоятельного владельца; риск для guard-якорей выше пользы);
+  `build`/params-обёртки и safety-гейт оставлены в Constructor.
 
-## 5. F-15 — каркас RU/EN
+## 5. F-15 — RU/EN (расширено на 7 вынесенных компонентов)
 
-- `src/ui/screens/strength-sport/strength-sport-i18n.ts`: `SS_EN_DICT` (RU-ключ → EN), `SS_I18N_KEY_STRINGS`
-  (обязательные ключи меню/кнопок), `ssT(locale, ru)` (EN из словаря, неизвестное → честный RU-fallback),
-  `useSsT()` (хук на общем locale-store `data/interactions-labels`, ключ `he_locale_v1`, дефолт RU).
+- `src/ui/screens/strength-sport/strength-sport-i18n.ts` (395 строк): `SS_EN_DICT` (RU-ключ → EN),
+  `SS_I18N_KEY_STRINGS` (обязательные ключи меню/кнопок/экранов), `ssT(locale, ru)` (EN из словаря, неизвестное
+  → честный RU-fallback), `useSsT()` (хук на общем locale-store `data/interactions-labels`, ключ `he_locale_v1`,
+  дефолт RU).
 - `StrengthSportLocaleToggle.tsx`: переключатель RU/EN (kit-кнопки `type="button"`, `aria-pressed`, `aria-label`,
   ≥44px, `data-ss="ss-locale-toggle"`), смонтирован в шапке мастера и плана.
-- Переведены ключевые строки меню/шагов/кнопок Constructor и PlanView: заголовки режимов, шаги 1–8 и
+- Переведены ключевые строки меню/шагов/кнопок Constructor и PlanView (заголовки режимов, шаги 1–8 и
   Старт/Сборка/План, режимы работы и их описания, «Мои планы», «Начать заново», «Назад/Далее», «Собрать план»,
-  «Сводка плана», «Сравнение недель», «Экспорт и шаринг», кнопки истории/раскрытия («Отменить правку»,
-  «Повторить», «Показать все», «Свернуть»). Глубокие легаси-блоки (внутренние тексты недель/карточек) остаются
-  RU-only — честный остаток, не выдаётся за полный EN. Дефолт RU не меняет существующий текст.
-- Тест-гард `ss-i18n-2026-12-22.test.tsx` (5 тестов, passed): все `SS_I18N_KEY_STRINGS` имеют непустой
+  «Сводка плана», «Сравнение недель», «Экспорт и шаринг», кнопки истории/раскрытия), а также **7 вынесенных
+  компонентов**: `StrengthSportOutsideStep` (заголовок, нагрузка вне зала, подписи/aria-label слайдеров, ACWR-зоны),
+  `StrengthSportToolsStep` (тайтл/подзаголовок/сводка/кнопки-переходы), `StrengthSportGymProfilesBlock`
+  (название, удаление/подтверждение, `EQUIP_RU`, placeholder/aria), `PlanDraftInputs` (ошибка «Повторы»),
+  `SsWhyNodeView` (уровни/провенанс/источники/пробелы, fallback через `ssT`), `PlanWeeksCompareCard`
+  (заголовок/метрики/кг/фазы/сообщения), `PlanWlMeetCard` (заголовок/сводка/бейджи/подписи/единицы; строки
+  движка не переводились). Дефолт RU возвращает исходный текст байт-в-байт.
+- Тест-гард `ss-i18n-2026-12-22.test.tsx` (**6 тестов**, passed): все `SS_I18N_KEY_STRINGS` имеют непустой
   EN-перевод, отличный от RU; `ssT('ru', s) === s`; `useLocale`/`setLocale` реактивны; переключатель меняет
   ключевые строки Constructor (EN: `Olympic Weightlifting — PRO`, `My plans`, `Start over`, `Quick`/`Normal`;
-  RU возвращает исходный текст). Глубокие легаси-блоки — осознанно RU-only (зафиксировано как остаток, не
-  выдаётся за полный EN).
+  RU возвращает исходный текст); новый тест — EN/RU для `StrengthSportOutsideStep` (текст + aria-label).
+- **Честный остаток:** глубокая легаси-проза внутри шагов недель/плана, строки, приходящие пропсами/из движков,
+  и новые компоненты `SeasonCard`/`QualityStep`/`CheckinCard`/`EquipmentHealthCard` (вынесены из RU-блоков
+  Constructor в финальном T-3-сплите) — RU-only; EN-fallback не выдаётся за полный перевод. `safeExplainNode`
+  fallback переводится в момент построения узла (не реактивен к смене locale при открытом листе).
 
 ## 6. Визуальный QA 390×844 / 1440×900
 
@@ -103,3 +125,33 @@
   `pageErrors: 0`, `fatalConsole: 0`; переключатель EN меняет заголовок PRO (`hasEnglishTitle: true`).
 - Скриншоты: `01-split-390`, `02-plan-390`, `03-plan-explain-390`, `04-plan-exports-390`, `05-plan-1440`,
   `06-split-1440`.
+
+## 7. Финальный добор (23.12.2026)
+
+- **PED-12 (добор):** в `pharma-interactions.engine.ts` убраны оставшиеся проценты в механизмах SARMs/CYP3A4
+  («на 40–70%», «на 30–80%») и интервал «HbA1c каждые 4 нед» в `monitoring` класса инсулина → «HbA1c — по
+  назначению врача»; `ped-class-matrix.ts` отформатирован Prettier без изменения смысла; тест-гард расширен
+  проверкой `PHARMA_DETAILS` (AAS/ПКТ-записи `support-category-data.ts` без collagen/joint/T½/доз-режимов) —
+  **35 тестов** (`pharma-layer-ped12.test.ts`), `src/data` — 40 файлов/484 теста passed.
+- **PAR-7 (фикс):** у 6 новых записей `SS_CATALOG_SUPPLEMENT` невалидный `movementPattern: 'isolation'` заменён
+  на допустимые значения `MovementPattern` (`isolation_legs_ham`, `isolation_shoulders`, `isolation_back`,
+  `isolation_glutes`); файл сохранён в компактном однострочном формате (+21 строка к HEAD).
+- **T-3/F-15:** финальные сплиты `finalize`/Constructor/PlanView и перевод 7 компонентов (см. §4–§5); guard-тесты
+  и `scripts/check-apk-markers.mjs` обновлены по владельцам без ослабления. Публичный API и JSON-вывод движков
+  не менялись; JSX PlanView байт-в-байт; finalize-снимок 38 сценариев байт-в-байт.
+- **По ревью (P2/P3, исправлено):**
+  - `scripts/check-apk-markers.mjs`: `SS_HOSTILE_FILES` теперь сканирует все не-тестовые `.ts`/`.tsx` в
+    `src/ui/screens/strength-sport` (а не только `.tsx` + два `.ts`) — новые хуки/контроллеры T-3 покрыты
+    hostile-API-гардом (`window.open/print/confirm`, `navigator.clipboard`, `<select>`, `checkbox`, `a download`).
+  - Guard-списки расширены: `ss-wave13` (button `type="button"`/minHeight ≥44) — также `OutsideStep`, `ToolsStep`,
+    `GymProfilesBlock`; `planner-vbt-removed`, `ta-vbt-decision-2026-12` — те же 3 компонента; `ss-w23-two-paths-ui`
+    (hostile-скан) — все новые `.tsx` и `.ts` владельцы (season-controller, planview-derived, 5 planview-хуков).
+  - `strength-sport-season-controller.ts`: удалён мёртвый локальный блок `checkinScore` в `handleBuildMultiMeet`
+    (значение не передавалось в билдер; остаётся `savedCheckinScore` через `ssProfileSafetyPatch`) и неиспользуемый
+    импорт `scoreCheckin`/`loadCheckins`.
+  - `ped-class-matrix.ts`/`pharma-layer-ped12.test.ts`: убраны последние протокол-строки (`3р/сут`, «ежедневно»),
+    гард ловит «ежедневно» в `conditional`/`assayWarnings`.
+- **Итоговые гейты финального прохода:** `npm run type-check` → **EXIT 0**; `npm run test:ta` (333 файла,
+  `--maxForks=1`, повтор после правок по ревью) → **333 passed / 4224 tests passed, EXIT 0**; `verify:apk-design`,
+  `verify:apk-ci`, `e2e/ta-planner-smoke.mjs`, визуальный QA (6 скриншотов, overflow 0, 0 ошибок) — OK;
+  `reviewer` — P0/P1 нет, P2/P3 исправлены; `verifier` — PASS.

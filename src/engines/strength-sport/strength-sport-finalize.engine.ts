@@ -4,17 +4,33 @@
  */
 
 import type { StrengthSportPlan } from './strength-sport.types';
-import { getWL, getStrong } from './strength-sport-volume';
 import { sessionLimitsFor, validateSync } from './strength-sport-limits';
 import { outsideVolumeMultiplier } from '../outside-load.engine';
 import { validateContestPassports } from './strength-sport-passport.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
-import { getExerciseMeta, hasSpecialtyEquipment, usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
+import { hasSpecialtyEquipment, usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import { recomputeAllWeekTotals, recomputeWeekTotals } from './strength-sport-aggregates';
 import { evaluateExerciseSafetyForProfile, type StrengthSportGateProfile } from './strength-sport-program-gates.engine';
-import { CARRY_DIST, carryIds, measureWeek, stoneIds } from './strength-sport-finalize-measure';
 import { computeWeeklyAxialLoad, weeklyAxialWarning } from './strength-sport-finalize-week';
+import {
+  balanceWarnings,
+  cardioRecommendationWarning,
+  contestPointsPreviewWarning,
+  jointJsiWarnings,
+  mixedGripWarnings,
+  vbtLossWarning,
+  volumeComboWarning,
+} from './strength-sport-finalize-advisories';
+import {
+  applyBicepsPrehab,
+  applyConditioningPro,
+  applyCorePrehab,
+  applyGripPrehab,
+  applyQlMandate,
+  type FinalizePrehabContext,
+} from './strength-sport-finalize-prehab';
+import { enforceWeekMrvAndWarnings, syncRepLabels } from './strength-sport-finalize-mrv';
 
 export {
   SINCLAIR_2528,
@@ -242,276 +258,16 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     }
   }
 
-  // Объём per-lift vs landmarks (зальный) — P0-4 расширение
+  // Объём per-lift vs landmarks (зальный) — P0-4 расширение (MRV enforce вынесен в mrv-модуль)
   for (const wk of plan.weeksData) {
     if (wk.deload) continue;
-    const lvl = plan.level;
-    const lmS = getWL(lvl, 'snatch');
-    const lmC = getWL(lvl, 'cleanJerk');
-    const lmSq = plan.mode === 'strongman' ? getStrong(lvl, 'squat') : getWL(lvl, 'squat');
-    const lmPull = getWL(lvl, 'pull');
-    const lmPress = plan.mode === 'strongman' ? getStrong(lvl, 'overhead') : getWL(lvl, 'press');
-    const lmCarry = getStrong(lvl, 'carry');
-    const lmStone = getStrong(lvl, 'stone');
-    const lmGrip = getStrong(lvl, 'grip');
-    const lmHold = getStrong(lvl, 'hold');
-    const lmDrag = getStrong(lvl, 'drag');
-    // PRO enforce: если перебор > MRV — режем accessory до MRV (как BB normalizeWeekMrv)
-    const enforceCategory = (ids: string[], current: number, mrv: number, isLifts: boolean) => {
-      if (faithfulCycle) return; // дословный цикл: раскладку источника не режем (только предупреждаем)
-      if (current <= mrv) return;
-      let over = current - mrv;
-      for (const sess of wk.sessions) {
-        for (let i = sess.exercises.length - 1; i >= 0 && over > 0; i--) {
-          const ex = sess.exercises[i];
-          if (!ids.includes(ex.id)) continue;
-          if (
-            ex.role !== 'accessory' &&
-            sess.exercises.filter((e) => ids.includes(e.id) && e.role === 'primary').length <= 1
-          )
-            continue;
-          if (isLifts) {
-            // lifts — уменьшаем reps на 1 на сет (снижает lifts на sets)
-            for (const ws of ex.workSets) {
-              if (ws.reps > 1) {
-                ws.reps -= 1;
-                over -= 1;
-                if (over <= 0) break;
-              }
-            }
-            ex.reps = `${ex.workSets[0]?.reps || 1}-${ex.workSets[0]?.reps || 1}`;
-            // P1: если повторы уже на полу 1, но перебор остался — снимаем сеты
-            // (иначе «камни 24 > MRV 22» оставалось в плане после enforce).
-            while (over > 0 && ex.sets > 2) {
-              ex.sets -= 1;
-              ex.workSets = ex.workSets.slice(0, ex.sets);
-              over -= 1;
-              ex.reps = `${ex.workSets[0]?.reps || 1}-${ex.workSets[0]?.reps || 1}`;
-            }
-          } else {
-            if (ex.sets > 2) {
-              ex.sets -= 1;
-              ex.workSets = ex.workSets.slice(0, ex.sets);
-              over -= 1;
-            }
-            // P1: если резать сеты больше некуда (всё на полу 2), но перебор
-            // остался — режем reps этих подходов (для lifts-категорий это
-            // единственный доступный рычаг). Иначе MRV превышается молча
-            // (наблюдалось: неделя 3 «камни 24 > MRV 22» после enforce).
-            while (over > 0 && ex.sets <= 2) {
-              let cut = false;
-              for (const ws of ex.workSets) {
-                if (ws.reps > 1) {
-                  ws.reps -= 1;
-                  over -= 1;
-                  cut = true;
-                  if (over <= 0) break;
-                }
-              }
-              if (!cut) break;
-              const rs = ex.workSets.map((s) => s.reps);
-              ex.reps = `${Math.min(...rs)}-${Math.max(...rs)}`;
-            }
-          }
-        }
-      }
-      recomputeWeekTotals(wk);
-    };
-    // P1-честность: любая резка sets/distance/reps обязана обновить подпись `reps`
-    // упражнения — иначе подпись мышц (carry «3×20м» при 2 сетах) врёт факту.
-    const syncRepLabels = () => {
-      for (const sess of wk.sessions)
-        for (const ex of sess.exercises) {
-          const ws0: any = ex.workSets?.[0];
-          if (ws0 && ws0.distanceM) {
-            ex.reps = `${ex.sets}×${ws0.distanceM}м`;
-          } else if (ex.workSets?.length) {
-            // подпись из фактических повторов (первый→последний)
-            const rs = ex.workSets.map((s: any) => s.reps).filter((r: any) => Number.isFinite(r));
-            if (rs.length && rs.every((r: number) => r > 0)) {
-              const lo = Math.min(...rs),
-                hi = Math.max(...rs);
-              ex.reps = lo === hi ? String(lo) : `${lo}-${hi}`;
-            }
-          }
-        }
-    };
-    // Метрики до резки — на них решает enforce (сравниваем с MRV).
-    let m0 = measureWeek(wk);
-    if (lmSq && m0.liftsSquat > lmSq.mrv)
-      enforceCategory(
-        [
-          'back_squat',
-          'front_squat',
-          'squat',
-          'hack_squat',
-          'front_squat_clean_grip',
-          'overhead_squat_v2',
-          'pause_squat',
-          'tempo_squat',
-        ],
-        m0.liftsSquat,
-        lmSq.mrv,
-        false,
-      );
-    if (lmPull && m0.liftsPull > lmPull.mrv)
-      enforceCategory(
-        [
-          'snatch_pull',
-          'clean_pull',
-          'rdl',
-          'deadlift',
-          'sumo_dl',
-          'axle_deadlift',
-          'car_deadlift_18',
-          'car_deadlift_side',
-          'deadlift_max',
-          'deficit_pull',
-          'pause_pull',
-        ],
-        m0.liftsPull,
-        lmPull.mrv,
-        false,
-      );
-    if (lmPress && m0.liftsOverhead > lmPress.mrv)
-      enforceCategory(
-        [
-          'log_press',
-          'axle_press',
-          'viking_press',
-          'push_press',
-          'ohp',
-          'circus_db_press',
-          'circus_db_medley',
-          'push_jerk',
-          'split_jerk',
-          'db_press',
-          'bench_bar',
-          'pin_press',
-        ],
-        m0.liftsOverhead,
-        lmPress.mrv,
-        false,
-      );
-    // Камни: раньше был ТОЛЬКО warning без enforce (перебор каждый план не лечился).
-    if (lmStone && m0.stoneLifts > lmStone.mrv) enforceCategory(stoneIds, m0.stoneLifts, lmStone.mrv, true);
-    if (lmS && m0.liftsSnatch > lmS.mrv)
-      enforceCategory(
-        [
-          'snatch',
-          'hang_snatch',
-          'power_snatch',
-          'muscle_snatch',
-          'deficit_snatch',
-          'block_snatch',
-          'pause_snatch',
-          'high_hang_snatch',
-        ],
-        m0.liftsSnatch,
-        lmS.mrv,
-        true,
-      );
-    if (lmC && m0.liftsClean > lmC.mrv)
-      enforceCategory(
-        [
-          'clean_and_jerk',
-          'hang_clean',
-          'power_clean',
-          'muscle_clean',
-          'push_jerk',
-          'split_jerk',
-          'clean_pull',
-          'deficit_clean',
-          'block_clean',
-          'pause_clean',
-        ],
-        m0.liftsClean,
-        lmC.mrv,
-        true,
-      );
-    // Carry: единицы — МЕТРЫ (как warning). Раньше передавались СЕТЫ против mrv/25 —
-    // при переборе метров enforce резал не то и не до конца.
-    if (!faithfulCycle && lmCarry && m0.carryMeters > lmCarry.mrv) {
-      let overM = m0.carryMeters - lmCarry.mrv;
-      for (const sess of wk.sessions) {
-        for (let i = sess.exercises.length - 1; i >= 0 && overM > 0; i--) {
-          const ex = sess.exercises[i];
-          if (!carryIds.includes(ex.id)) continue;
-          if (
-            ex.role !== 'accessory' &&
-            sess.exercises.filter((e) => carryIds.includes(e.id) && e.role === 'primary').length <= 1
-          )
-            continue;
-          const d = (ex.workSets[0] as any)?.distanceM ?? CARRY_DIST[ex.id] ?? 20;
-          // сначала режем длину подхода, потом сеты — как на реальном делоде
-          while (overM > 0 && (ex.workSets[0] as any)?.distanceM && (ex.workSets[0] as any).distanceM > 10) {
-            (ex.workSets[0] as any).distanceM = Math.max(10, (ex.workSets[0] as any).distanceM - 10);
-            overM -= 10;
-          }
-          if (ex.sets > 2 && overM > 0) {
-            ex.sets -= 1;
-            ex.workSets = ex.workSets.slice(0, ex.sets);
-            overM -= d;
-          }
-        }
-      }
-      recomputeWeekTotals(wk);
-    }
-    if (lmGrip && m0.gripSets > lmGrip.mrv)
-      enforceCategory(
-        [
-          'farmers_walk_heavy',
-          'yoke_walk',
-          'frame_carry',
-          'husafell_carry',
-          'zercher_carry',
-          'sandbag_carry',
-          'conan_wheel',
-          'shield_carry',
-        ],
-        m0.gripSets,
-        lmGrip.mrv,
-        false,
-      );
-    if (lmHold && m0.holdSets > lmHold.mrv)
-      enforceCategory(['conan_wheel', 'shield_carry'], m0.holdSets, lmHold.mrv, false);
-    if (lmDrag && m0.dragMeters > lmDrag.mrv)
-      enforceCategory(
-        ['truck_pull', 'arm_over_arm', 'sled_drag', 'sled_push'],
-        Math.round(m0.dragMeters / 20),
-        lmDrag.mrv,
-        false,
-      );
-    // PRO-честность: перебор печатается ПОСЛЕ резки, по фактическому плану.
-    // Раньше warning считался на значениях ДО enforce и врал числами.
-    const m1 = measureWeek(wk);
-    if (lmS && m1.liftsSnatch > lmS.mrv)
-      warnings.push(
-        `Нед ${wk.week}: рывок ${m1.liftsSnatch} подъёмов > MRV ${lmS.mrv} — перебор (среда не даёт срезать).`,
-      );
-    if (lmC && m1.liftsClean > lmC.mrv)
-      warnings.push(`Нед ${wk.week}: толчок ${m1.liftsClean} подъёмов > MRV ${lmC.mrv}.`);
-    // MEV — ориентир рабочей фазы. В тейпере/пике объём сознательно ниже MEV:
-    // раньше финальная неделя плана получала «рывок 20 < MEV 25 — недобор объёма».
-    const mevPhaseOk = !wk.taper && ['accumulation', 'intensification', 'integration'].includes(String(wk.phase));
-    if (lmS && mevPhaseOk && m1.liftsSnatch < lmS.mev && plan.mode !== 'strongman')
-      warnings.push(`Нед ${wk.week}: рывок ${m1.liftsSnatch} < MEV ${lmS.mev} — недобор объёма.`);
-    if (lmSq && m1.liftsSquat > lmSq.mrv)
-      warnings.push(`Нед ${wk.week}: присед ${m1.liftsSquat} сетов > MRV ${lmSq.mrv}.`);
-    if (lmPull && m1.liftsPull > lmPull.mrv)
-      warnings.push(`Нед ${wk.week}: тяги ${m1.liftsPull} сетов > MRV ${lmPull.mrv}.`);
-    if (lmPress && m1.liftsOverhead > lmPress.mrv)
-      warnings.push(`Нед ${wk.week}: жим/лог ${m1.liftsOverhead} сетов > MRV ${lmPress.mrv}.`);
-    if (lmCarry && m1.carryMeters > lmCarry.mrv)
-      warnings.push(`Нед ${wk.week}: переноски ${m1.carryMeters}м > MRV ${lmCarry.mrv}м.`);
-    if (lmStone && m1.stoneLifts > lmStone.mrv)
-      warnings.push(`Нед ${wk.week}: камни ${m1.stoneLifts} подъёмов > MRV ${lmStone.mrv}.`);
-    if (lmGrip && m1.gripSets > lmGrip.mrv)
-      warnings.push(`Нед ${wk.week}: хват ${m1.gripSets} сетов > MRV ${lmGrip.mrv} — перебор (фермер+йок+рама).`);
-    if (lmHold && m1.holdSets > lmHold.mrv)
-      warnings.push(`Нед ${wk.week}: удержания ${m1.holdSets} сетов > MRV ${lmHold.mrv} (Конана/щит).`);
-    if (lmDrag && m1.dragMeters > lmDrag.mrv)
-      warnings.push(`Нед ${wk.week}: тяга ${m1.dragMeters}м > MRV ${lmDrag.mrv}м (трак/сани).`);
+    const mrvRes = enforceWeekMrvAndWarnings(wk, {
+      mode: plan.mode,
+      level: plan.level,
+      faithfulCycle,
+    });
+    warnings.push(...mrvRes.warnings);
+    const m1 = mrvRes.metrics;
     // Показатели для остальных проверок недели — по фактическому плану (после резки)
     const carryMeters = m1.carryMeters;
     const stoneLifts = m1.stoneLifts;
@@ -522,7 +278,6 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     const liftsPull = m1.liftsPull;
     const carrySets = m1.carrySets;
     // Weekly axial load score (High axial: yoke, stone, squat, dead) — Winwood
-    // QL mandate: yoke/frame heavy → suitcase 1× + side plank if missing (McGill QL)
     const { axialSets, axialLoad } = computeWeeklyAxialLoad(wk);
     const axWarn = weeklyAxialWarning({
       mode: plan.mode,
@@ -533,593 +288,89 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
       stoneLifts,
     });
     if (axWarn && !warnings.includes(axWarn)) warnings.push(axWarn);
+    const prehabCtx: FinalizePrehabContext = {
+      lim,
+      faithfulCycle,
+      mode: plan.mode,
+      hasSpecEquip,
+      hasDumbbellEquip,
+      bodyweight: (plan.inputSnapshot as any)?.bodyweight as number | undefined,
+      canInjectFinalize,
+      canInjectFinalizeSafeOnly,
+      hasOutsideMetrics: !!plan.outsideMetrics,
+      gripSets,
+      axialSets,
+      carryMeters,
+      stoneLifts,
+      existingWarnings: warnings,
+    };
     // Grip prehab auto — резка accessory как combat face_pull, без maxSets блока.
-    // Волна 17 (ревью): без спецснарядов не инжектим plate_pinch (вес 5) / вис — хват-сеты
-    // приходят только из спец-ивентов; при отсутствии снарядов авто-инъекция не честна.
-    if (
-      !faithfulCycle &&
-      hasSpecEquip &&
-      gripSets > 12 &&
-      plan.mode === 'strongman' &&
-      canInjectFinalize('plate_pinch') &&
-      canInjectFinalize('dead_hang')
-    ) {
-      const hasGripPrehab = wk.sessions.some((s) =>
-        s.exercises.some(
-          (e) => e.id.includes('wrist') || e.id.includes('hang') || e.id.includes('pinch') || e.id.includes('plank'),
-        ),
-      );
-      if (!hasGripPrehab) {
-        warnings.push(`Нед ${wk.week}: хват ${gripSets} сетов — добавлен prehab plate_pinch 2×15 + dead_hang 2×30с.`);
-        let target = [...wk.sessions].sort(
-          (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
-        )[0];
-        if (target) {
-          // освобождаем место под 4 сета как combat: режем accessory с конца
-          let curSets = wk.sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0);
-          while (curSets + 4 > lim.maxSets) {
-            let cut = false;
-            for (let si = wk.sessions.length - 1; si >= 0 && curSets + 4 > lim.maxSets; si--) {
-              const sess = wk.sessions[si];
-              for (let ei = sess.exercises.length - 1; ei >= 0 && curSets + 4 > lim.maxSets; ei--) {
-                const ex = sess.exercises[ei];
-                if (ex.role === 'accessory' && ex.sets > 2) {
-                  ex.sets -= 1;
-                  ex.workSets = ex.workSets.slice(0, ex.sets);
-                  curSets -= 1;
-                  cut = true;
-                }
-              }
-            }
-            if (!cut) break;
-          }
-          while (target.exercises.length + 2 > lim.maxExercises) {
-            let idx = -1;
-            for (let i = target.exercises.length - 1; i >= 0; i--)
-              if ((target.exercises[i] as any).role === 'accessory') {
-                idx = i;
-                break;
-              }
-            if (idx >= 0) target.exercises.splice(idx, 1);
-            else target.exercises.pop();
-          }
-          const injectGrip = (id: string, name: string, reps: string, weight: number) =>
-            ({
-              id,
-              name,
-              group: 'arms',
-              pattern: 'carry',
-              role: 'accessory' as const,
-              character: 'памп' as const,
-              sets: 2,
-              reps,
-              rir: 2,
-              weight,
-              workSets: [
-                { reps: 15, rir: 2, weight, pct: 60, tempo: '2-0-1-0', restSeconds: 60 },
-                { reps: 15, rir: 2, weight, pct: 60, tempo: '2-0-1-0', restSeconds: 60 },
-              ],
-              tempo: '2-0-1-0',
-              restSeconds: 60,
-              isCompetitionLift: false,
-              comment: 'Prehab хват (auto)',
-            }) as any;
-          target.exercises.push(injectGrip('plate_pinch', 'Щипковый хват блинов', '15', 5));
-          target.exercises.push({
-            id: 'dead_hang',
-            name: 'Вис на турнике',
-            group: 'back',
-            pattern: 'carry',
-            role: 'accessory',
-            character: 'памп',
-            sets: 2,
-            reps: '30с',
-            rir: 2,
-            weight: 0,
-            workSets: [
-              { reps: 1, rir: 2, weight: 0, pct: 50, tempo: '1-0-1-0', restSeconds: 60 } as any,
-              { reps: 1, rir: 2, weight: 0, pct: 50, tempo: '1-0-1-0', restSeconds: 60 } as any,
-            ],
-            tempo: '1-0-1-0',
-            restSeconds: 60,
-            isCompetitionLift: false,
-            comment: 'Prehab хват вис',
-          } as any);
-          recomputeWeekTotals(wk);
-        }
-      }
-    }
+    warnings.push(...applyGripPrehab(wk, prehabCtx));
     // Core prehab 45с plank auto при axial 12
-    if (
-      !faithfulCycle &&
-      axialSets >= 12 &&
-      (carryMeters > 300 || stoneLifts > 18) &&
-      plan.mode === 'strongman' &&
-      canInjectFinalize('plank')
-    ) {
-      const hasCore = wk.sessions.some((s) =>
-        s.exercises.some(
-          (e) =>
-            e.id.includes('plank') || e.id.includes('deadbug') || e.id.includes('ab_') || e.id.includes('side_plank'),
-        ),
-      );
-      if (!hasCore) {
-        let targetCore = [...wk.sessions].sort(
-          (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
-        )[0];
-        if (targetCore) {
-          let curSetsC = wk.sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0);
-          while (curSetsC + 2 > lim.maxSets) {
-            let cut = false;
-            for (let si = wk.sessions.length - 1; si >= 0 && curSetsC + 2 > lim.maxSets; si--) {
-              const sess = wk.sessions[si];
-              for (let ei = sess.exercises.length - 1; ei >= 0 && curSetsC + 2 > lim.maxSets; ei--) {
-                const ex = sess.exercises[ei];
-                if ((ex as any).role === 'accessory' && ex.sets > 2) {
-                  ex.sets -= 1;
-                  ex.workSets = ex.workSets.slice(0, ex.sets);
-                  curSetsC -= 1;
-                  cut = true;
-                }
-              }
-            }
-            if (!cut) break;
-          }
-          while (targetCore.exercises.length + 1 > lim.maxExercises) {
-            let idx = -1;
-            for (let i = targetCore.exercises.length - 1; i >= 0; i--)
-              if ((targetCore.exercises[i] as any).role === 'accessory') {
-                idx = i;
-                break;
-              }
-            if (idx >= 0) targetCore.exercises.splice(idx, 1);
-            else targetCore.exercises.pop();
-          }
-          targetCore.exercises.push({
-            id: 'plank',
-            name: 'Планка',
-            group: 'core',
-            pattern: 'carry',
-            role: 'accessory',
-            character: 'памп',
-            sets: 2,
-            reps: '45с',
-            rir: 2,
-            weight: 0,
-            workSets: [
-              { reps: 1, rir: 2, weight: 0, pct: 50, tempo: '1-0-1-0', restSeconds: 45 } as any,
-              { reps: 1, rir: 2, weight: 0, pct: 50, tempo: '1-0-1-0', restSeconds: 45 } as any,
-            ],
-            tempo: '1-0-1-0',
-            restSeconds: 45,
-            isCompetitionLift: false,
-            comment: 'Prehab кор (axial) 45с',
-          } as any);
-          recomputeWeekTotals(wk);
-        }
-      }
-    }
+    warnings.push(...applyCorePrehab(wk, prehabCtx));
     // P2: Joint JSI — тяжёлые йок/лог >2.2×BW риск поясницы/плеча + бицепс риск на камне/покрышке
-    const bwAny = (plan.inputSnapshot as any)?.bodyweight as number | undefined;
-    if (typeof bwAny === 'number' && bwAny > 0) {
-      const maxYoke = Math.max(
-        0,
-        ...wk.sessions.flatMap((s) =>
-          s.exercises
-            .filter((e) => ['yoke_walk', 'frame_carry', 'conan_wheel'].includes(e.id))
-            .flatMap((e) => e.workSets.map((ws) => ws.weight)),
-        ),
-      );
-      const maxLog = Math.max(
-        0,
-        ...wk.sessions.flatMap((s) =>
-          s.exercises
-            .filter((e) => ['log_press', 'viking_press', 'circus_db_press', 'circus_db_medley'].includes(e.id))
-            .flatMap((e) => e.workSets.map((ws) => ws.weight)),
-        ),
-      );
-      const maxStone = Math.max(
-        0,
-        ...wk.sessions.flatMap((s) =>
-          s.exercises
-            .filter((e) =>
-              ['atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'stone_lift'].includes(e.id),
-            )
-            .flatMap((e) => e.workSets.map((ws) => ws.weight)),
-        ),
-      );
-      if (maxYoke > bwAny * 2.5)
-        warnings.push(
-          `Нед ${wk.week}: йок ${maxYoke}кг >2.5×BW — высокий стресс поясницы/колен, добавьте кор и +отдых.`,
-        );
-      if (maxLog > bwAny * 0.9)
-        warnings.push(
-          `Нед ${wk.week}: лог ${maxLog}кг ~${Math.round((maxLog / bwAny) * 100)}% BW — контроль плеча, добавьте стабилизацию.`,
-        );
-      if (maxStone > bwAny * 1.2)
-        warnings.push(`Нед ${wk.week}: камень ${maxStone}кг >1.2×BW — поясница, используйте пояс и технику.`);
-      // Biceps distal tear risk: mixed grip deadlift, stone lap, tire flip (Winwood 11% biceps) auto-inject hammer
-      const hasBicepsRisk = wk.sessions.some((s) =>
-        s.exercises.some((e) =>
-          ['atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'tire_flip'].includes(e.id),
-        ),
-      );
-      // P2: mixed grip deadlift → hook/straps (Heazlewood 2025) — если есть тяга + камень/покрышка
-      const hasDeadlift = wk.sessions.some((s) =>
-        s.exercises.some((e) =>
-          ['deadlift', 'sumo_dl', 'axle_deadlift', 'car_deadlift_18', 'car_deadlift_side', 'deadlift_max'].includes(
-            e.id,
-          ),
-        ),
-      );
-      if (hasDeadlift && hasBicepsRisk) {
-        // Честность: раньше строка «mixed grip тяга» печаталась всем, включая
-        // тех, кто выбрал overhand/лямки или не выбирал хват вообще.
-        const gripChoice = plan.inputSnapshot?.deadliftGrip;
-        if (gripChoice === 'mixed') {
-          warnings.push(
-            `Нед ${wk.week}: mixed grip тяга — используйте hook grip / лямки (Heazlewood 2025 distal biceps, supination → разрыв).`,
-          );
-        } else if (!gripChoice) {
-          warnings.push(
-            `Нед ${wk.week}: если тянете разнохватом — hook grip / лямки (Heazlewood 2025: супинация + тяга → риск дистального бицепса).`,
-          );
-        }
-      }
-      if (!faithfulCycle && hasBicepsRisk) {
-        // P1-честность: строка теперь только если prehab РЕАЛЬНО добавлен
-        // (раньше «добавлен hammer curl» печаталась всегда, даже когда hammer
-        // уже был в плане и инъекции не происходило).
-        const hasHammer = wk.sessions.some((s) =>
-          s.exercises.some((e) => e.id.includes('hammer') || e.id.includes('bicep') || e.id.includes('curl')),
-        );
-        if (!hasHammer) {
-          if (!hasDumbbellEquip) {
-            // В строгом barbell-only наборе гантелей нет: захардкоженный hammer
-            // 12 кг не инжектим и accessory под него не режем — только честная строка.
-            warnings.push(
-              `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — prehab hammer curl пропущен: нет гантелей; добавьте альтернативу вручную.`,
-            );
-          } else if (!canInjectFinalizeSafeOnly('hammer_curl')) {
-            warnings.push(
-              `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — prehab hammer curl пропущен: упражнение исключено/ограничено профилем.`,
-            );
-          } else {
-            let targetBi = [...wk.sessions].sort(
-              (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
-            )[0];
-            let injected = false;
-            if (targetBi) {
-              let curBi = wk.sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0);
-              while (curBi + 2 > lim.maxSets) {
-                let cut = false;
-                for (let si = wk.sessions.length - 1; si >= 0 && curBi + 2 > lim.maxSets; si--) {
-                  const sess = wk.sessions[si];
-                  for (let ei = sess.exercises.length - 1; ei >= 0 && curBi + 2 > lim.maxSets; ei--) {
-                    const ex = sess.exercises[ei];
-                    if ((ex as any).role === 'accessory' && ex.sets > 2) {
-                      ex.sets -= 1;
-                      ex.workSets = ex.workSets.slice(0, ex.sets);
-                      curBi -= 1;
-                      cut = true;
-                    }
-                  }
-                }
-                if (!cut) break;
-              }
-              while (targetBi.exercises.length + 1 > lim.maxExercises) {
-                let idx = -1;
-                for (let i = targetBi.exercises.length - 1; i >= 0; i--)
-                  if ((targetBi.exercises[i] as any).role === 'accessory') {
-                    idx = i;
-                    break;
-                  }
-                if (idx >= 0) targetBi.exercises.splice(idx, 1);
-                else targetBi.exercises.pop();
-              }
-              if (targetBi.exercises.length + 1 <= lim.maxExercises) {
-                targetBi.exercises.push({
-                  id: 'hammer_curl',
-                  name: getExerciseMeta('hammer_curl')?.name || 'Молотки (нейтральный хват)',
-                  group: 'arms',
-                  pattern: 'carry',
-                  role: 'accessory',
-                  character: 'памп',
-                  sets: 2,
-                  reps: '12',
-                  rir: 2,
-                  weight: 12,
-                  workSets: [
-                    { reps: 12, rir: 2, weight: 12, pct: 60, tempo: '2-0-1-0', restSeconds: 60 } as any,
-                    { reps: 12, rir: 2, weight: 12, pct: 60, tempo: '2-0-1-0', restSeconds: 60 } as any,
-                  ],
-                  tempo: '2-0-1-0',
-                  restSeconds: 60,
-                  isCompetitionLift: false,
-                  comment: 'Biceps prehab hammer 2×12',
-                } as any);
-                recomputeWeekTotals(wk);
-                injected = true;
-              }
-            }
-            warnings.push(
-              injected
-                ? `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — добавлен hammer curl 2×12, без супинации, lap 2с.`
-                : `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — hammer curl не влез в лимиты сессии; добавьте вручную 2×12 без супинации.`,
-            );
-          }
-        }
-      }
-    }
+    const bwAny = prehabCtx.bodyweight;
+    warnings.push(...jointJsiWarnings({ wk, bodyweight: bwAny }));
+    warnings.push(
+      ...mixedGripWarnings({
+        wk,
+        bodyweight: bwAny,
+        deadliftGrip: plan.inputSnapshot?.deadliftGrip,
+      }),
+    );
+    warnings.push(...applyBicepsPrehab(wk, prehabCtx));
     // QL mandate pro: если йок/фермер heavy — suitcase carry + side plank auto-inject.
-    // Без спецснарядов ветку пропускаем: инъекция — это sandbag_carry с весом 32,
-    // которого в зале без спецоборудования нет.
-    if (
-      !faithfulCycle &&
-      hasSpecEquip &&
-      plan.mode === 'strongman' &&
-      (carryMeters > 200 || axialSets >= 10) &&
-      canInjectFinalize('sandbag_carry')
-    ) {
-      const hasQl = wk.sessions.some((s) =>
-        s.exercises.some(
-          (e) =>
-            e.id.includes('suitcase') ||
-            e.id.includes('side_plank') ||
-            e.id.includes('plank_side') ||
-            e.id.includes('sandbag_carry'),
-        ),
-      );
-      if (!hasQl) {
-        // auto-inject suitcase carry как accessory (если бюджет позволяет).
-        // P1-честность: раньше подпись обещала «suitcase + side plank», а
-        // в план уезжал только suitcase — side plank не добавлялся никогда.
-        // Теперь подпись = факту (что реально вставилось), а side plank —
-        // рекомендация без фантома.
-        let targetQl = [...wk.sessions].sort(
-          (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
-        )[0];
-        let injected = false;
-        if (targetQl) {
-          let curQl = wk.sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0);
-          while (curQl + 2 > lim.maxSets) {
-            let cut = false;
-            for (let si = wk.sessions.length - 1; si >= 0 && curQl + 2 > lim.maxSets; si--) {
-              const sess = wk.sessions[si];
-              for (let ei = sess.exercises.length - 1; ei >= 0 && curQl + 2 > lim.maxSets; ei--) {
-                const ex = sess.exercises[ei];
-                if ((ex as any).role === 'accessory' && ex.sets > 2) {
-                  ex.sets -= 1;
-                  ex.workSets = ex.workSets.slice(0, ex.sets);
-                  curQl -= 1;
-                  cut = true;
-                }
-              }
-            }
-            if (!cut) break;
-          }
-          while (targetQl.exercises.length + 1 > lim.maxExercises) {
-            let idx = -1;
-            for (let i = targetQl.exercises.length - 1; i >= 0; i--)
-              if ((targetQl.exercises[i] as any).role === 'accessory') {
-                idx = i;
-                break;
-              }
-            if (idx >= 0) targetQl.exercises.splice(idx, 1);
-            else targetQl.exercises.pop();
-          }
-          if (targetQl.exercises.length + 1 <= lim.maxExercises) {
-            targetQl.exercises.push({
-              id: 'sandbag_carry',
-              name: getExerciseMeta('sandbag_carry')?.name || 'Перенос мешка',
-              group: 'back',
-              pattern: 'carry',
-              role: 'accessory',
-              character: 'памп',
-              sets: 2,
-              reps: '2×20м',
-              rir: 2,
-              weight: 32,
-              workSets: [
-                { reps: 1, rir: 2, weight: 32, pct: 60, tempo: '1-0-1-0', restSeconds: 60, distanceM: 20 } as any,
-                { reps: 1, rir: 2, weight: 32, pct: 60, tempo: '1-0-1-0', restSeconds: 60, distanceM: 20 } as any,
-              ],
-              tempo: '1-0-1-0',
-              restSeconds: 60,
-              isCompetitionLift: false,
-              comment: 'QL prehab: перенос мешка одной рукой 2×20м; id sandbag_carry; 32 кг — дефолт инъекции, не % ПМ',
-            } as any);
-            recomputeWeekTotals(wk);
-            injected = true;
-          }
-        }
-        if (wk.week % 2 === 1) {
-          warnings.push(
-            injected
-              ? `Нед ${wk.week}: QL — вставлен перенос мешка (id sandbag_carry, одной рукой) 2×20м, 32 кг — дефолт инъекции, не % ПМ (McGill yoke QL compensation) + совет: side plank 2×30с.`
-              : `Нед ${wk.week}: QL — перенос мешка (id sandbag_carry) не влез в лимиты сессии; совет: side plank 2×30с + перенос мешка 2×20м вручную.`,
-          );
-        }
-      }
-    }
+    warnings.push(...applyQlMandate(wk, prehabCtx));
     // Conditioning PRO: стронг 1-2/нед вне зала кондиция — рекомендация всегда,
-    // реальная инъекция — ТОЛЬКО если билдер не сделал отдельный cond_day
-    // (иначе кондиция дублировалась: и cond_day, и элемент внутри сессии).
-    if (!faithfulCycle && plan.mode === 'strongman' && !plan.outsideMetrics) {
-      const condNote = `Кондиция: ${['alactic 8×10с/50с', 'lactic 5×60с/90с', 'aerobic Zone2 30′'][wk.week % 3]} — по фазе`;
-      if (wk.week === 1 && !warnings.some((w) => w.includes('Кондиция'))) warnings.push(condNote);
-      const hasCondDay = wk.sessions.some((s) => s.sessionTag === 'cond_day');
-      // Инъекция саней/покрышки — только при спецснарядах. Без них честнее не
-      // вставлять спец-упражнение с захардкоженным весом 40 кг: кондиция уже
-      // дана рекомендацией condNote выше (и отдельным cond_day, если builder его
-      // создал с bodyweight-фолбэком box_jump).
-      if (hasSpecEquip && wk.week % 2 === 0 && !hasCondDay) {
-        const hasCond = wk.sessions.some((s) =>
-          s.exercises.some((e) => e.id.includes('sled') || e.id.includes('tire') || e.id.includes('sprint')),
-        );
-        if (!hasCond && (wk.totalSets || 0) + 2 <= lim.maxSets) {
-          const condId = wk.week % 4 === 0 ? 'sled_push_sprint' : wk.week % 4 === 2 ? 'tire_flip' : 'sled_drag';
-          const condName = getExerciseMeta(condId)?.name || condId;
-          if (!canInjectFinalize(condId)) {
-            warnings.push(
-              `Нед ${wk.week}: кондиция ${condNote.split(':')[1]?.trim()} — ${condName} пропущен: ограничение профиля`,
-            );
-          } else {
-            const target = [...wk.sessions].sort(
-              (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
-            )[0];
-            if (target && target.exercises.length + 1 <= lim.maxExercises) {
-              target.exercises.push({
-                id: condId,
-                name: condName,
-                group: 'legs',
-                pattern: 'carry',
-                role: 'accessory' as const,
-                character: 'памп' as const,
-                sets: 2,
-                reps: condId === 'tire_flip' ? '3' : '20м',
-                rir: 2,
-                weight: condId === 'tire_flip' ? 0 : 40,
-                workSets: [
-                  {
-                    reps: condId === 'tire_flip' ? 3 : 1,
-                    rir: 2,
-                    weight: condId === 'tire_flip' ? 0 : 40,
-                    pct: 60,
-                    tempo: '1-0-1-0',
-                    restSeconds: 60,
-                    distanceM: condId === 'tire_flip' ? 0 : 20,
-                  } as any,
-                  {
-                    reps: condId === 'tire_flip' ? 3 : 1,
-                    rir: 2,
-                    weight: condId === 'tire_flip' ? 0 : 40,
-                    pct: 60,
-                    tempo: '1-0-1-0',
-                    restSeconds: 60,
-                    distanceM: condId === 'tire_flip' ? 0 : 20,
-                  } as any,
-                ],
-                tempo: '1-0-1-0',
-                restSeconds: 60,
-                isCompetitionLift: false,
-                comment: `Кондиция ${condNote.split(':')[1]?.trim().slice(0, 20)} (auto)`,
-              } as any);
-              recomputeWeekTotals(wk);
-              warnings.push(
-                `Нед ${wk.week}: кондиция ${condNote.split(':')[1]?.trim()} — добавлен ${condName} 2× (auto)`,
-              );
-            } else {
-              warnings.push(`Нед ${wk.week}: кондиция ${condNote.split(':')[1]?.trim()} — не влез в лимиты сессии`);
-            }
-          }
-        }
-      }
-    }
+    // реальная инъекция — ТОЛЬКО если билдер не сделал отдельный cond_day.
+    warnings.push(...applyConditioningPro(wk, prehabCtx));
     // Contest points preview PRO — также на последней недельной (даже если deload — берём предпоследнюю)
-    const contestAny = (plan.inputSnapshot as any)?.contest as
-      { events: { id: string; weight?: number; distanceM?: number }[] } | undefined;
-    const isLastRelevant =
-      wk.week === plan.weeksData.length ||
-      wk.week === Math.max(...plan.weeksData.filter((w) => !w.deload).map((w) => w.week), 0);
-    if (contestAny?.events?.length && isLastRelevant) {
-      const wm: any = plan.workMax || {};
-      const getPm = (id: string) => {
-        if (id === 'yoke_walk') return wm.yokeWalk || wm.deadlift || 180;
-        if (['farmers_walk_heavy', 'frame_carry', 'husafell_carry', 'conan_wheel', 'shield_carry'].includes(id))
-          return wm.farmersWalk || wm.deadlift || 140;
-        if (
-          [
-            'atlas_stone_load',
-            'atlas_stone_over_bar',
-            'natural_stone_shoulder',
-            'sandbag_load',
-            'sandbag_over_bar',
-          ].includes(id)
-        )
-          return wm.atlasStone || 100;
-        if (['log_press', 'axle_press', 'viking_press', 'circus_db_press'].includes(id))
-          return wm.logPress || wm.overheadPress || 60;
-        if (['car_deadlift_18', 'car_deadlift_side', 'deadlift_max', 'axle_deadlift'].includes(id))
-          return wm.deadlift || 140;
-        // Покрышка/сани — свой снаряд, а не generic 100 кг: прогноз очков
-        // иначе считался от выдуманной базы. Фолбэки — как в basePmFor:
-        // покрышка 100 (присед), сани 120 (становая).
-        if (id === 'tire_flip') return wm.tire || wm.backSquat || 100;
-        if (id.startsWith('sled')) return wm.sled || wm.deadlift || 120;
-        return 100;
-      };
-      const rows = contestAny.events.map((e: any) => {
-        const pm = getPm(e.id);
-        const target = e.weight || pm;
-        const ratio = target ? pm / target : 1;
-        let place = 5;
-        if (ratio >= 1.0) place = 1;
-        else if (ratio >= 0.95) place = 2;
-        else if (ratio >= 0.9) place = 3;
-        else if (ratio >= 0.85) place = 4;
-        const pts = Math.max(1, 10 - place + 1);
-        return { id: e.id, target, pm, ratio: Math.round(ratio * 100), place, pts };
-      });
-      const totalPts = rows.reduce((a: any, r: any) => a + r.pts, 0);
-      if (!warnings.some((w) => w.includes('Прогноз очков')))
-        warnings.push(
-          `Прогноз очков контеста (10 атлетов): ${rows.map((r: any) => `${r.id} ${r.pts}pts place${r.place} ${r.ratio}%`).join(' · ')} → total ${totalPts}pts`,
-        );
-    }
+    const cpWarn = contestPointsPreviewWarning(plan, wk.week);
+    if (cpWarn && !warnings.some((w) => w.includes('Прогноз очков'))) warnings.push(cpWarn);
     // P1 VBT — потеря скорости >20% (если передана)
     const vLoss = (plan.inputSnapshot as any)?.velocityLossPct as number | undefined;
-    if (typeof vLoss === 'number' && vLoss > 20) {
-      warnings.push(`Нед ${wk.week}: VBT потеря ${vLoss}% >20% — снизьте объём 10%, +1 RIR (усталость ЦНС).`);
-    }
+    const vbtWarn = vbtLossWarning({ week: wk.week, velocityLossPct: vLoss });
+    if (vbtWarn) warnings.push(vbtWarn);
     // Full volume комбо: outside high + ACWR dangerous + VBT 30%
     const outM2 = out ? outsideVolumeMultiplier(out as any) : 1;
     const acwr2 = (plan.inputSnapshot as any)?.acwr as any;
-    if (outM2 < 0.75 && acwr2?.zone === 'dangerous' && typeof vLoss === 'number' && vLoss >= 30) {
-      warnings.push(
-        `Нед ${wk.week}: комбо outside×${outM2.toFixed(2)} + ACWR dangerous + VBT ${vLoss}% — полный объём ×${(outM2 * 0.6 * 0.9).toFixed(2)}, RIR+3.`,
-      );
-    }
+    const comboWarn = volumeComboWarning({
+      week: wk.week,
+      outsideMultiplier: outM2,
+      acwrZone: acwr2?.zone,
+      velocityLossPct: vLoss,
+    });
+    if (comboWarn) warnings.push(comboWarn);
     // P2 cardio для ТА — 1× zone2 30 мин для восстановления
-    if (
-      plan.mode === 'weightlifting' &&
-      !plan.outsideMetrics &&
-      wk.week === 1 &&
-      !(plan.inputSnapshot as any)?.cardioSuggested
-    ) {
-      // soft рекомендация — не каждый план, только первая неделя
-      if (liftsSnatch + liftsClean > 60)
-        warnings.push(
-          `Рекомендация: 1×/нед zone2 25-30 мин для активного восстановления (не мешает ТА, улучшает лактат).`,
-        );
-    }
+    const cardioWarn = cardioRecommendationWarning({
+      mode: plan.mode,
+      week: wk.week,
+      hasOutsideMetrics: !!plan.outsideMetrics,
+      cardioSuggested: (plan.inputSnapshot as any)?.cardioSuggested,
+      liftsSnatch,
+      liftsClean,
+    });
+    if (cardioWarn) warnings.push(cardioWarn);
     // баланс push/pull — только для wl/hybrid; для strongman отдельно overhead vs carry?
-    const push = liftsOverhead;
-    const pull =
-      liftsPull +
-      wk.sessions
-        .flatMap((s) => s.exercises.filter((e) => ['row_bar', 'row_db', 'pullup'].includes(e.id)))
-        .reduce((a, e) => a + e.sets, 0);
-    // Баланс push/pull — зальный ориентир гибрида (жимы vs тяги). В ТА/стронге
-    // классика и ивенты не делятся на push/pull: предупреждение было шумом каждую неделю.
-    if (push > 0 && pull > 0 && plan.mode === 'hybrid') {
-      const ratio = push / Math.max(1, pull);
-      if (ratio > 1.8 || ratio < 0.55)
-        warnings.push(
-          `Нед ${wk.week}: дисбаланс push ${push} / pull ${pull} = ${ratio.toFixed(2)} — выровняйте тяги/жимы.`,
-        );
-    }
-    if (plan.mode === 'strongman' && carryMeters > 0 && stoneLifts > 0) {
-      // стронг: carry vs stone баланс soft check
-      if (carrySets > stoneLifts * 2)
-        warnings.push(
-          `Нед ${wk.week}: перекос в переноски ${carrySets} сетов vs камни ${stoneLifts} — добавьте камни.`,
-        );
-    }
+    const rowPullSets = wk.sessions
+      .flatMap((s) => s.exercises.filter((e) => ['row_bar', 'row_db', 'pullup'].includes(e.id)))
+      .reduce((a, e) => a + e.sets, 0);
+    warnings.push(
+      ...balanceWarnings({
+        mode: plan.mode,
+        week: wk.week,
+        liftsOverhead,
+        liftsPull,
+        rowPullSets,
+        carrySets,
+        carryMeters,
+        stoneLifts,
+      }),
+    );
     // P1: подписи `reps` синхронизированы с фактом ПОСЛЕ всех резок/инъекций недели
     // (carry «3×20м» при 2 сетах после MRV-enforce = вранье подписи).
     // Faithful — не трогаем подписи источника.
-    if (!faithfulCycle) syncRepLabels();
+    if (!faithfulCycle) syncRepLabels(wk);
   }
 
   // Недельные суммы обязаны совпадать с фактическими workSets после всех

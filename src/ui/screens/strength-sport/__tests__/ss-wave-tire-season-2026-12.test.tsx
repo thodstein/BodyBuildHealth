@@ -76,14 +76,17 @@ describe('конструктор: волна объёма и снаряды', ()
     // Полный рендер шага «Экспорт» требует собранного плана и пройденных шагов
     // мастера — здесь проверяем саму проводку (source-guard), а поведение
     // расширения покрыто движком (widenSeasonHorizon) и юнитами seasonExtendTarget.
-    const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
-    expect(src).toContain('data-ss="season-extend"');
-    expect(src).toMatch(/\{seasonExtendTo != null && \(/);
-    expect(src).toMatch(/widenSeasonHorizon\(seasonPlan\)/);
+    const card = readFileSync('src/ui/screens/strength-sport/StrengthSportSeasonCard.tsx', 'utf8');
+    const ctrl = readFileSync('src/ui/screens/strength-sport/strength-sport-season-controller.ts', 'utf8');
+    const ctor = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
+    const src = [ctor, ctrl, card].join('\n');
+    expect(card).toContain('data-ss="season-extend"');
+    expect(card).toMatch(/\{seasonExtendTo != null && \(/);
+    expect(ctrl).toMatch(/widenSeasonHorizon\(seasonPlan\)/);
     // Кнопка не пересобирает сезон повторным подбором (это давало дрейф 22 → 24).
     expect(src).not.toMatch(/recommendSeasonPlan\(\{ \.\.\.seasonInputNow, weeks:/);
     // Горизонт мастера синхронизируется с принятой длиной (отдельный стейт).
-    expect(src).toMatch(/setSeasonHorizon\(target\)/);
+    expect(ctrl).toMatch(/setSeasonHorizon\(target\)/);
     // Слайдер мезоцикла (2–16) не получает 17–52: builder молча обрезал бы до 16.
     expect(src).not.toMatch(/setWeeks\(target\)/);
   });
@@ -218,10 +221,11 @@ describe('конструктор: волна объёма и снаряды', ()
   });
 
   it('по-блочные цели сезона: переключатель и поля есть (source-guard)', () => {
-    const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
-    expect(src).toContain('ariaLabel="Цели по блокам"');
-    expect(src).toContain('Блок ${ph.label}, нед');
-    expect(src).toContain('blockWeeks');
+    const card = readFileSync('src/ui/screens/strength-sport/StrengthSportSeasonCard.tsx', 'utf8');
+    const ctrl = readFileSync('src/ui/screens/strength-sport/strength-sport-season-controller.ts', 'utf8');
+    expect(card).toContain('ariaLabel="Цели по блокам"');
+    expect(card).toContain('Блок ${ph.label}, нед');
+    expect(ctrl).toContain('blockWeeks');
   });
 
   it('карточка старта показывает диски на штангу по попыткам', () => {

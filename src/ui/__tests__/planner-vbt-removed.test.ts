@@ -20,7 +20,21 @@ import { resolve } from 'node:path';
 const ROOT = resolve(__dirname, '../../..');
 const read = (p: string) => readFileSync(resolve(ROOT, p), 'utf8');
 
-const SS_CTOR = read('src/ui/screens/strength-sport/StrengthSportConstructor.tsx');
+// Группа конструктора: сам экран + вынесенные сезонный контроллер и шаги/карточки.
+const SS_CTOR = [
+  'src/ui/screens/strength-sport/StrengthSportConstructor.tsx',
+  'src/ui/screens/strength-sport/strength-sport-season-controller.ts',
+  'src/ui/screens/strength-sport/StrengthSportQualityStep.tsx',
+  'src/ui/screens/strength-sport/StrengthSportExportStep.tsx',
+  'src/ui/screens/strength-sport/StrengthSportSeasonCard.tsx',
+  'src/ui/screens/strength-sport/StrengthSportCheckinCard.tsx',
+  'src/ui/screens/strength-sport/StrengthSportEquipmentHealthCard.tsx',
+  'src/ui/screens/strength-sport/StrengthSportOutsideStep.tsx',
+  'src/ui/screens/strength-sport/StrengthSportToolsStep.tsx',
+  'src/ui/screens/strength-sport/StrengthSportGymProfilesBlock.tsx',
+]
+  .map(read)
+  .join('\n');
 const SS_WIZARD = read('src/ui/screens/strength-sport/useStrengthSportWizard.ts');
 const SS_PLANVIEW = read('src/ui/screens/strength-sport/StrengthSportPlanView.tsx');
 const CB_CTOR = read('src/ui/screens/combat/CombatConstructor.tsx');
@@ -71,7 +85,10 @@ describe('VBT не пишется в снимок нового плана', () =
   });
 
   it('визарды не хранят VBT-стейт (нет write-only состояния)', () => {
-    for (const [name, src] of [['стронг', SS_WIZARD], ['единоборства', CB_WIZARD]] as const) {
+    for (const [name, src] of [
+      ['стронг', SS_WIZARD],
+      ['единоборства', CB_WIZARD],
+    ] as const) {
       expect(src, name).not.toMatch(/setVelocityLoss/);
       expect(src, name).not.toMatch(/setVbtPerLift/);
       expect(src, name).not.toMatch(/setVbtBest/);
@@ -99,7 +116,9 @@ describe('граница соблюдена: движки и старые пла
     expect(read('src/engines/strength-sport/strength-sport-vbt.engine.ts')).toContain('export function');
     expect(read('src/engines/combat/combat-vbt.engine.ts')).toContain('export function');
     // Парсер хаба VBT-пакеты ещё понимает (мост не сломан «на входе»).
-    expect(read('src/ui/screens/strength-sport/sm-bridge-intake.ts')).toContain('export function collectSsVelocityHistory');
+    expect(read('src/ui/screens/strength-sport/sm-bridge-intake.ts')).toContain(
+      'export function collectSsVelocityHistory',
+    );
   });
 
   it('LVP-калибровка и лестница скорости НЕ считаются VBT — они остались', () => {

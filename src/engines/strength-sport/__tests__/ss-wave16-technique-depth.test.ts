@@ -2,7 +2,7 @@
  * ss-wave16-technique-depth.test.ts — глубина карточки техники ТА/стронга:
  * biomech из EXERCISE_BIOMECHANICS_DB (BB-маппинг через EXERCISE_ID_MAP),
  * targetMuscle из TARGET_MUSCLE_DB (EXERCISE_TO_MUSCLE_KEY), opts restSeconds/tempo,
- * неизменность кэша/справочников и 101-id инварианты.
+ * неизменность кэша/справочников и 121-id инварианты.
  * Новых медчисел/PMID нет: значения копируются из существующих справочников репозитория.
  */
 import { describe, it, expect } from 'vitest';
@@ -60,10 +60,10 @@ function expectedBiomechPayload(bio: ExerciseBio) {
 }
 
 describe('глубина карточки техники ТА/стронга (2026-12, волна 16)', () => {
-  it('каталог = 101 id (union SS_EX_META и exercise-why), не generic, базовые поля непустые', () => {
+  it('каталог = 121 id (union SS_EX_META и exercise-why), не generic, базовые поля непустые', () => {
     const ids = listInstructionIds();
     const unionIds = Array.from(new Set([...Object.keys(SS_EX_META), ...exerciseWhyIds()])).sort();
-    expect(ids.length).toBe(101);
+    expect(ids.length).toBe(121);
     expect(ids).toEqual(unionIds);
     for (const id of ids) {
       const instr = getExerciseInstructions(id);
@@ -96,7 +96,7 @@ describe('глубина карточки техники ТА/стронга (20
     }
   });
 
-  it('biomech/targetMuscle для всех 101 id точно совпадают со справочниками; нет записи → null', () => {
+  it('biomech/targetMuscle для всех 121 id точно совпадают со справочниками; нет записи → null', () => {
     const ids = listInstructionIds();
     const expectedBioIds = ids.filter((id) => expectedBioId(id) !== null);
     const expectedTargetIds = ids.filter((id) => expectedTarget(id) !== undefined);

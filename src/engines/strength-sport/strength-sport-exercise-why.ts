@@ -268,6 +268,107 @@ const WHY: Record<string, WhyRow> = {
     'Prehab хвата, декомпрессия позвоночника и растяжка широчайших',
     'раскачивание, провал плеч, задержка дыхания',
   ],
+  // ——— PAR-7: аксессуары, прехаб и зальные движения (20 id) ———
+  front_squat_pause: [
+    'Фронтальный присед с паузой внизу (2 с)',
+    'Сила и контроль нижней точки в стойке взятия на грудь; учит держать локти и вертикальный корпус без отбива',
+    'локти опускаются, корпус заваливается вперёд, потеря паузы и отбив от бедра',
+  ],
+  clean_deadlift: [
+    'Становая толчковым хватом (clean deadlift)',
+    'Сила стартовой тяги и позиции спины для взятия на грудь; переносит технику на классику',
+    'таз высоко, гриф далеко от ног, округление спины на старте',
+  ],
+  snatch_grip_rdl: [
+    'Румынская тяга рывковым хватом (snatch-grip RDL)',
+    'Задняя цепь и верх спины в широком хвате; готовит позу и контроль для рывка',
+    'круглая спина, сгибание колен вместо шарнира, переразгибание вверху',
+  ],
+  clean_high_pull: [
+    'Высокая толчковая тяга (clean high pull)',
+    'Скорость и мощность второй тяги; учит высоко подводить локти и держать траекторию грифа',
+    'тяга руками без разгибания ног, ранний подрыв, гриф уходит вперёд',
+  ],
+  split_squat: [
+    'Сплит-присед со штангой в разножке',
+    'Односторонняя сила ног и устойчивость в ножницах; помогает толчку и балансу',
+    'узкая база, завал колена внутрь, наклон корпуса вперёд',
+  ],
+  step_down: [
+    'Зашагивания вниз с тумбы (step-down)',
+    'Эксцентрический контроль квадрицепса и ягодиц; устойчивость колена и таза',
+    'прыжок вниз вместо контроля, колено внутрь, завал корпуса',
+  ],
+  glute_ham_raise: [
+    'Сгибание ног на GHD (glute-ham raise)',
+    'Сила задней цепи в сгибании колена и разгибании таза; профилактика слабости бицепса бедра',
+    'работа поясницей вместо бёдер, неполная амплитуда, рывок вниз',
+  ],
+  landmine_press_standing: [
+    'Жим лэндмайна стоя одной рукой',
+    'Плечо и кор в полной амплитуде без жёсткой фиксации; учит стабильности и контролю',
+    'прогиб в пояснице, крен корпуса, неполный дожим',
+  ],
+  renegade_row: [
+    'Тяга ренегата с упором в пол (renegade row)',
+    'Тяга одной рукой с антиротацией кора; сила широчайших и стабильность плеча',
+    'вращение таза, прогиб в пояснице, тяга руками без лопатки',
+  ],
+  scapular_pullup: [
+    'Лопаточные подтягивания в висе (scapular pull-up)',
+    'Контроль лопаток и активный вис; готовит плечи к подтягиваниям и оверхед-работе',
+    'сгибание локтей, раскачка, подъём плеч к ушам',
+  ],
+  reverse_fly: [
+    'Разводка гантелей лёжа на животе на заднюю дельту',
+    'Задняя дельта и верх спины; баланс плечевого пояса при жимах и тягах',
+    'махи с инерцией, подъём трапеций, чрезмерный вес',
+  ],
+  cable_pullover_standing: [
+    'Пуловер на блоке стоя (straight-arm pulldown)',
+    'Изоляция широчайших без сгибания локтей; контроль лопаток и растяжение спины',
+    'сгибание локтей и тяга руками, раскачка корпусом, неполная амплитуда',
+  ],
+  hip_abduction_band: [
+    'Отведение бедра с эспандером (band hip abduction)',
+    'Средняя ягодичная и стабильность таза; разогрев и профилактика коленей',
+    'наклон корпуса, разворот носков, рывки без контроля',
+  ],
+  band_pull_apart_overhead: [
+    'Разведение эспандера над головой (overhead band pull-apart)',
+    'Задняя дельта, лопатки и осанка; подготавливает плечи к оверхед-работе',
+    'прогиб в пояснице, подъём плеч, слишком короткая амплитуда',
+  ],
+  external_rotation: [
+    'Наружная ротация плеча с гантелью (external rotation)',
+    'Мышцы-ротаторы плеча; стабильность плечевого сустава в жиме и оверхеде',
+    'отведение локтя от корпуса, вращение корпусом, слишком большой вес',
+  ],
+  toes_to_bar: [
+    'Носки к перекладине (toes-to-bar)',
+    'Сила пресса и сгибателей бедра в висе; контроль таза и хвата',
+    'раскачка, мах ногами без пресса, провис в плечах',
+  ],
+  overhead_carry: [
+    'Переноска над головой (overhead carry)',
+    'Стабильность плеча, кора и хвата в оверхед-позиции; переносится на толчок и стронг-ивенты',
+    'прогиб в пояснице, согнутые локти, быстрые шаги с потерей баланса',
+  ],
+  front_rack_carry: [
+    'Переноска в фронт-стойке (front rack carry)',
+    'Кор и верх спины под нагрузкой на груди; выносливость стойки взятия и переноски',
+    'локти вниз, наклон вперёд, задержка дыхания и суетливые шаги',
+  ],
+  farmer_hold: [
+    'Удержание фермерских ручек (farmer hold)',
+    'Статический хват, трапеции и кор; база для переносок и тяговых ивентов',
+    'сутулость, подъём плеч, раскачивание снаряда',
+  ],
+  fat_grip_hold: [
+    'Удержание толстого грифа (fat grip hold)',
+    'Хват и предплечья при толстом грифе; подготовка к аксель-упражнениям',
+    'большой палец не обхватывает, провал кисти, слишком долгое удержание с потерей техники',
+  ],
 };
 
 /** Техника из SS_TECHNIQUE + описание «зачем» и типовая ошибка. */
@@ -327,11 +428,12 @@ const CONDITIONING_RE = /^(kettlebell_swing|box_jump)$/;
 const STRONGMAN_RE =
   /^(deadlift_max|axle_deadlift|axle_press|car_deadlift|sled_|tire_flip|truck_pull|arm_over_arm|yoke_walk|farmers_walk|frame_carry|husafell_carry|conan_wheel|shield_carry|duck_walk|zercher_carry|stone_lift|atlas_stone|natural_stone|sandbag_|keg_|log_press|viking_press|circus_db)/;
 const SQUAT_RE =
-  /^(back_squat|front_squat|front_squat_clean_grip|squat|pause_squat|tempo_squat|hack_squat|overhead_squat_v2)$/;
-const DEADLIFT_RE = /^(deadlift|sumo_dl|rdl|good_morning|deficit_pull|pause_pull)$/;
+  /^(back_squat|front_squat|front_squat_clean_grip|front_squat_pause|split_squat|squat|pause_squat|tempo_squat|hack_squat|overhead_squat_v2)$/;
+const DEADLIFT_RE =
+  /^(deadlift|sumo_dl|rdl|good_morning|deficit_pull|pause_pull|clean_deadlift|clean_high_pull|snatch_grip_rdl)$/;
 const PULL_CLASSIC_RE = /^(snatch_pull|clean_pull)$/;
 const ACCESSORY_RE =
-  /^(ab_rollout|plank|plank_walkout|hanging_leg_raise|calf_raise|rope_climb|hip_thrust|bulgarian_split|leg_press)$/;
+  /^(ab_rollout|plank|plank_walkout|hanging_leg_raise|calf_raise|rope_climb|hip_thrust|bulgarian_split|leg_press|step_down|glute_ham_raise|renegade_row|scapular_pullup|reverse_fly|cable_pullover_standing|hip_abduction_band|band_pull_apart_overhead|external_rotation|toes_to_bar|overhead_carry|front_rack_carry|farmer_hold|fat_grip_hold)$/;
 
 function familyOf(id: string): ExerciseFamily {
   if (CONDITIONING_RE.test(id)) return 'conditioning';

@@ -287,6 +287,27 @@ const EQUIPMENT_OVERRIDES: Record<string, string[]> = {
   hanging_leg_raise: ['перекладина (по плану)'],
   kettlebell_swing: ['гиря (по плану)'],
   box_jump: ['тумба/бокс (по плану)'],
+  // PAR-7: инвентарь новых аксессуаров/прехаба.
+  front_squat_pause: ['штанга/гриф', 'стойка/рама', 'блины, замки'],
+  clean_deadlift: ['штанга/гриф', 'блины, замки'],
+  snatch_grip_rdl: ['штанга/гриф', 'блины, замки'],
+  clean_high_pull: ['штанга/гриф', 'блины, замки'],
+  split_squat: ['штанга/гриф', 'стойка/рама', 'блины, замки'],
+  step_down: ['тумба/бокс (по плану)', 'гантели (по плану)'],
+  glute_ham_raise: ['GHD-станок (по плану)'],
+  landmine_press_standing: ['штанга/гриф', 'лэндмайн-насадка (по плану)', 'блины, замки'],
+  renegade_row: ['гантели/гири (по плану)', 'коврик (по плану)'],
+  scapular_pullup: ['перекладина (по плану)'],
+  reverse_fly: ['гантели (по плану)'],
+  cable_pullover_standing: ['блок/трос (по плану)'],
+  hip_abduction_band: ['эспандер/резиновая лента (по плану)'],
+  band_pull_apart_overhead: ['эспандер/резиновая лента (по плану)'],
+  external_rotation: ['гантель (по плану)'],
+  toes_to_bar: ['перекладина (по плану)'],
+  overhead_carry: ['гиря/гантель (по плану)'],
+  front_rack_carry: ['гири/штанга (по плану)'],
+  farmer_hold: ['фермерские ручки или тяжёлые чемоданы (по плану)'],
+  fat_grip_hold: ['толстый гриф/накладки (по плану)', 'блины/замки'],
 };
 
 interface TechniqueProfile {
@@ -565,6 +586,9 @@ function buildSteps(technique: string, pattern: string): string[] {
 
 function liftsForId(id: string, pattern: string): CueLift[] {
   const lifts: CueLift[] = [];
+  // PAR-7: тяговые аксессуары с «clean/snatch/pull» в id не должны получать
+  // чужие cue классики — их cue берётся из собственной техники (fallback).
+  if (id === 'clean_deadlift' || id === 'clean_high_pull' || id === 'snatch_grip_rdl') return lifts;
   const add = (lift: CueLift) => {
     if (!lifts.includes(lift)) lifts.push(lift);
   };

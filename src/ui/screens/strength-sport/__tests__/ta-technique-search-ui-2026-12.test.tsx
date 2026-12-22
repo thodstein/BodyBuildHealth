@@ -1,5 +1,5 @@
 /**
- * ta-technique-search-ui-2026-12.test.tsx — поиск по 101 упражнению ТА/стронга в карточке
+ * ta-technique-search-ui-2026-12.test.tsx — поиск по 121 упражнению ТА/стронга в карточке
  * техники, приоритет выбранного результата над чипами плана, новые секции профиля
  * (stretch/peak/mmc/tempo/order/progression), копирование с новыми полями, тач-норма 44px.
  */
@@ -71,7 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('карточка техники: поиск среди 101 упражнения', () => {
+describe('карточка техники: поиск среди 121 упражнения', () => {
   it('без плана показывает input[type=search] с aria-label/placeholder и счётчик-статус role=status', () => {
     const { container } = render(<StrengthTechniqueCard />);
     openCard();
@@ -87,7 +87,7 @@ describe('карточка техники: поиск среди 101 упраж�
     const status = container.querySelector('[data-ss="technique-search-status"]') as HTMLElement;
     expect(status).toBeTruthy();
     expect(status.getAttribute('role')).toBe('status');
-    expect(status.textContent || '').toContain('101');
+    expect(status.textContent || '').toContain('121');
 
     // fallback без плана — рывок
     const snatch = getExerciseInstructions('snatch')!;
@@ -97,7 +97,7 @@ describe('карточка техники: поиск среди 101 упраж�
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
-  it('запросы «рывок» / «присед» / «йок» дают результаты, статус «Найдено N из 101»', () => {
+  it('запросы «рывок» / «присед» / «йок» дают результаты, статус «Найдено N из 121»', () => {
     const { container } = render(<StrengthTechniqueCard />);
     openCard();
 
@@ -110,7 +110,7 @@ describe('карточка техники: поиск среди 101 упраж�
     expect(container.querySelector('[data-ss="technique-search-results"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="technique-all-results"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toBe(
-      `Найдено ${snatchResults.length} из 101`,
+      `Найдено ${snatchResults.length} из 121`,
     );
     for (const btn of Array.from(container.querySelectorAll('[data-ss="technique-result"]')) as HTMLElement[]) {
       expect(btn.tagName).toBe('BUTTON');
@@ -121,7 +121,7 @@ describe('карточка техники: поиск среди 101 упраж�
     typeQuery(container, 'присед');
     const squatResults = resultIds(container);
     expect(squatResults).toEqual(expect.arrayContaining(['back_squat', 'front_squat', 'pause_squat']));
-    expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toContain('из 101');
+    expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toContain('из 121');
 
     typeQuery(container, 'йок');
     const yokeResults = resultIds(container);
@@ -256,8 +256,8 @@ describe('карточка техники: поиск среди 101 упраж�
     for (const hook of profileHooks()) expect(container.querySelector(`[data-ss="${hook}"]`), hook).toBeNull();
   });
 
-  it('каталог поиска — 101 id, выдача поиска не выходит за пределы каталога', () => {
-    expect(listInstructionIds().length).toBe(101);
+  it('каталог поиска — 121 id, выдача поиска не выходит за пределы каталога', () => {
+    expect(listInstructionIds().length).toBe(121);
     const { container } = render(<StrengthTechniqueCard />);
     openCard();
     typeQuery(container, 'присед');

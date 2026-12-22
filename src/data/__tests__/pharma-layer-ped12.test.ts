@@ -7,14 +7,22 @@
  * алиас turinabol находится, а проверяемые источники — из верифицированного списка §8.
  */
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { PHARMA_DB, getPharmaDetail } from '../../core/pharma-database';
 import { resolvePedAlias } from '../ped-alias-map';
 import { SUPPORT_DOSING } from '../support-dosing';
 import { AAS_PROTOCOLS } from '../aas-support-protocols';
 import { EVIDENCE_DOSAGES } from '../evidence-dosage-db';
 import { PED_CLASS_MATRIX } from '../ped-class-matrix';
-import { checkDrugInteractions, getClassInstructions } from '../../engines/pharma-interactions.engine';
+import {
+  checkDrugInteractions,
+  getClassInstructions,
+  getCourseRecommendations,
+} from '../../engines/pharma-interactions.engine';
+import { getSmartAssistantResponse, queryAssistant } from '../../engines/assistant.engine';
 import { DRUG_INTERACTIONS } from '../drug-interactions';
+import { PHARMA_DETAILS } from '../support-category-data';
 
 const ALLOWED_PMIDS = [
   '42696286', // Grant 2026, Society for Endocrinology position statement
@@ -258,5 +266,180 @@ describe('PED-12: PMID в изменённых источниках — толь
     ].join(' ');
     const pmids = Array.from(corpus.matchAll(/PMID\s*(\d+)/g)).map((m) => m[1]);
     for (const pmid of pmids) expect(ALLOWED_PMIDS).toContain(pmid);
+  });
+});
+
+// PED-12 follow-up: фарм-слой — образовательный, а не протокол назначения.
+// Запрещаем конкретные дозы (число + единица), расписания/интервалы и пороги с оператором сравнения.
+const NUMERIC_ADVICE_RE = new RegExp(
+  [
+    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:мг|мкг|г|мл|л|МЕ|Ед|IU|уд/мин)(?![А-Яа-яЁё])',
+    '(?:каждые|каждую|раз в)\\s+\\d+',
+    '[<>≥≤]\\s*\\d+',
+    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:нед[а-яё]*|дн[а-яё]*|сут[а-яё]*|час[а-яё]*|ч(?![А-Яа-яЁё])|мес[а-яё]*)',
+    '\\d+(?:\\s*[-–—]\\s*\\d+)?\\s*(?:р|×|x)\\s*/\\s*(?:нед[а-яё]*|сут[а-яё]*|день|дн[а-яё]*)',
+  ].join('|'),
+  'i',
+);
+
+// Для проверки исходника assistant.engine пороги ловим только с единицей измерения,
+// чтобы не реагировать на числовые сравнения в условиях кода (risk > 60 и т.п.).
+const ASSISTANT_SOURCE_RE = new RegExp(
+  [
+    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:мг|мкг|г|мл|л|МЕ|Ед|IU|уд/мин)(?![А-Яа-яЁё])',
+    '(?:каждые|каждую|раз в)\\s+\\d+',
+    '[<>≥≤]\\s*\\d+(?:[.,]\\d+)?\\s*(?:%|пг|нг|мкг|мг|Ед|МЕ|IU|мл|л|ммоль|мкмоль|уд)',
+    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:нед[а-яё]*|дн[а-яё]*|сут[а-яё]*|час[а-яё]*|ч(?![А-Яа-яЁё])|мес[а-яё]*)',
+    '(?:кломифен|кломифена|HCG|ХГЧ|каберголин|анастрозол|анастазол|тамоксифен|TUDCA|NAC|телмисартан|небиволол)[^.;\\n]{0,40}\\d',
+  ].join('|'),
+  'i',
+);
+
+describe('PED-12 follow-up: фарм-советы без конкретных доз/интервалов/порогов', () => {
+  const entry = (id: string, substanceId: string, doseValue = 250) => ({
+    id,
+    substanceId,
+    doseValue,
+    doseUnit: 'mg/wk',
+    frequency: '2x/week',
+    startWeek: 0,
+    endWeek: 12,
+  });
+
+  it('checkDrugInteractions: мульти-курсы (тест/трен/дека/болд/оралы/SARM/инсулин/GH/клен) без числовых доз/интервалов/порогов', () => {
+    const courses: Record<string, any[]> = {
+      'test+tren+nand': [entry('t', 'test_enan', 750), entry('tr', 'tren_acet', 350), entry('n', 'deca', 400)],
+      'bold+tren': [entry('b', 'bold_undec', 500), entry('tr', 'tren_acet', 350)],
+      'bold+nand': [entry('b', 'bold_undec', 500), entry('n', 'deca', 300)],
+      'orals+high-test': [entry('t', 'test_enan', 600), entry('o', 'methand', 30)],
+      'two-orals+tren': [entry('o1', 'methand', 30), entry('o2', 'oxan', 30), entry('tr', 'tren_acet', 300)],
+      'multi-sarm': [entry('l', 'lgd', 10), entry('r', 'rad140', 10), entry('s', 's23', 10)],
+      'sarm+ai': [entry('s', 'rad140', 10), entry('ai', 'anastrozole', 0.5)],
+      'sarm+oral+insulin': [entry('s', 'ostarine', 10), entry('o', 'oxan', 30), entry('i', 'ins_short', 2)],
+      'gh+insulin+clen': [entry('g', 'hgh', 4), entry('i', 'ins_short', 2), entry('c', 'clenbuterol', 40)],
+      'insulin+bb': [entry('i', 'ins_short', 2), entry('p', 'propranolol', 40)],
+      'tren+serotonergic+cyp': [
+        entry('tr', 'tren_acet', 350),
+        entry('s', 'fluoxetine', 20),
+        entry('k', 'ketoconazole', 200),
+      ],
+      '19nor+anticoag+serm+ai+dht': [
+        entry('n', 'deca', 300),
+        entry('w', 'warfarin', 5),
+        entry('tm', 'tamoxifen', 20),
+        entry('ai', 'letrozole', 2.5),
+        entry('d', 'drostanolone_prop', 300),
+        entry('t', 'test_enan', 300),
+      ],
+      'high-test+gh+oral': [entry('t', 'test_enan', 800), entry('g', 'cjc1295', 100), entry('o', 'anadrol', 50)],
+    };
+    for (const [name, course] of Object.entries(courses)) {
+      const alerts = checkDrugInteractions(course as any);
+      expect(alerts.length, name).toBeGreaterThan(0);
+      for (const a of alerts) {
+        expect(`${a.mechanism} ${a.recommendation}`, `${name}:${a.type}:${a.drugs.join('+')}`).not.toMatch(
+          NUMERIC_ADVICE_RE,
+        );
+      }
+    }
+  });
+
+  it('getClassInstructions: инструкции и предупреждения всех классов без доз/интервалов/порогов (monitoring не меняем)', () => {
+    const course = [
+      entry('t', 'test_enan', 500),
+      entry('tr', 'tren_acet', 300),
+      entry('n', 'deca', 300),
+      entry('b', 'bold_undec', 400),
+      entry('o', 'methand', 30),
+      entry('s', 'ostarine', 10),
+      entry('i', 'ins_short', 2),
+      entry('p', 'cjc1295', 100),
+    ];
+    const classes = getClassInstructions(course as any);
+    expect(classes.length).toBeGreaterThanOrEqual(7);
+    for (const cls of classes) {
+      const advice = [...cls.instructions, ...cls.warnings].join(' ');
+      expect(advice, cls.classId).not.toMatch(NUMERIC_ADVICE_RE);
+    }
+  });
+
+  it('getCourseRecommendations: заголовки и items без доз/интервалов/порогов', () => {
+    const course = [
+      entry('t', 'test_enan', 600),
+      entry('tr', 'tren_acet', 300),
+      entry('n', 'deca', 300),
+      entry('b', 'bold_undec', 400),
+      entry('o', 'methand', 30),
+    ];
+    const recs = getCourseRecommendations(course as any);
+    expect(recs.length).toBeGreaterThanOrEqual(4);
+    for (const r of recs) {
+      expect(`${r.title} ${r.items.join(' ')}`, r.title).not.toMatch(NUMERIC_ADVICE_RE);
+    }
+  });
+
+  it('assistant.engine: исходник и экспортируемые ответы без доз/интервалов/порогов', async () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/engines/assistant.engine.ts'), 'utf8');
+    expect(src).not.toMatch(ASSISTANT_SOURCE_RE);
+    const queries = [
+      'пролактин тренболон',
+      'гематокрит 54',
+      'печень после оралов',
+      'телмисартан профилактика',
+      'восстановить тестостерон после курса',
+      'ЭХО-КГ на курсе',
+      'RIR тренировки',
+      'TDEE BMR',
+      'HOMA-IR',
+      'ферритин железо',
+      'холестерин ЛПНП',
+      'ГСПГ',
+      'eGFR почки',
+      'ПКТ длинные эфиры',
+      'эстрогенные побочные эффекты',
+      'контроль пролактина',
+      'поддержка сердца',
+      'EC50 препарата',
+    ];
+    for (const q of queries) {
+      const answers = queryAssistant(q).join('\n');
+      expect(answers, q).not.toMatch(NUMERIC_ADVICE_RE);
+    }
+    const ctxRes = await getSmartAssistantResponse('поддержка сердца', {
+      risks: { overall: 80, systems: { cardio: 70 } },
+      readiness: { recovery: 30, fatigue: 80, nutrition: 40 },
+      courseSubstances: ['methand', 'tren_acet'],
+      labAlerts: [{ marker: 'HCT', status: 'high' }],
+    });
+    expect(ctxRes.text).not.toMatch(NUMERIC_ADVICE_RE);
+    expect(ctxRes.text).toMatch(/обсудите с врачом/i);
+  });
+
+  it('support-category-data: AAS/PCT записи без неподтверждённых collagen/joint/T½/доз-режимов', () => {
+    const keys = ['test_enan', 'tren_acet', 'oxan', 'anastro', 'caberg', 'clomi', 'deca', 'stan'];
+    for (const k of keys) {
+      const d = PHARMA_DETAILS[k];
+      expect(d, k).toBeTruthy();
+      const text = JSON.stringify({
+        description: d.description,
+        mechanism: d.mechanism,
+        synergies: d.synergies,
+        sideEffects: d.sideEffects,
+      });
+      expect(text, k).not.toMatch(
+        /синтез коллагена|укреплени[ея] суставов|полувыведения|T½\s*[~=]|золотой стандарт|стандартный препарат пкт|необходим при 19-нор|на 80|80-96|hct\s*>\s*54/i,
+      );
+      expect(text, k).not.toMatch(/\d+\s*(мг|мкг|МЕ|мл)\b/);
+    }
+  });
+
+  it('ped-class-matrix: conditional/assayWarnings/freq без доз/порогов/«каждые» (маркеры/mechs/labs не трогаем)', () => {
+    for (const e of PED_CLASS_MATRIX) {
+      expect(e.freq, `${e.id}:freq`).not.toMatch(/каждые|\d/i);
+      for (const s of [...e.conditional, ...e.assayWarnings]) {
+        expect(s, `${e.id}`).not.toMatch(NUMERIC_ADVICE_RE);
+        expect(s, `${e.id}`).not.toMatch(/каждые|ежедневно/i);
+      }
+    }
   });
 });

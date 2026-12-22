@@ -295,8 +295,9 @@ describe('P0-6: «Сезон 2 пика» — только стронг', () => 
   }, 30000);
 
   it('source-guard: handleBuildSeason проверяет mode !== strongman до сборки p2', () => {
+    // Сезонный контроллер вынесен в strength-sport-season-controller.ts.
     const src = readFileSync(
-      resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportConstructor.tsx'),
+      resolve(process.cwd(), 'src/ui/screens/strength-sport/strength-sport-season-controller.ts'),
       'utf8',
     );
     const start = src.indexOf('const handleBuildSeason');

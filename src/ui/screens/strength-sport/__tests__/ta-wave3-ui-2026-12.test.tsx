@@ -262,10 +262,15 @@ describe('Constructor P2-3/P2-12: source-guard', () => {
     resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportConstructor.tsx'),
     'utf8',
   );
+  // Шаг «Качество» с блоком симулятора вынесен в StrengthSportQualityStep.tsx.
+  const qualitySrc = readFileSync(
+    resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportQualityStep.tsx'),
+    'utf8',
+  );
 
   it('SM_SIMULATOR_NOTE импортирован и использован в sim-heuristic', () => {
-    expect(src).toContain("from '../../../engines/strength-sport/strength-sport-contest-simulator.engine'");
-    expect(src).toMatch(/data-ss="sim-heuristic"[\s\S]{0,200}\{SM_SIMULATOR_NOTE\}/);
+    expect(qualitySrc).toContain("from '../../../engines/strength-sport/strength-sport-contest-simulator.engine'");
+    expect(qualitySrc).toMatch(/data-ss="sim-heuristic"[\s\S]{0,200}\{SM_SIMULATOR_NOTE\}/);
   });
 
   it('параметрическая сборка build идёт через await buildStrengthPlanAsync до finalize/setPlan', () => {

@@ -477,7 +477,26 @@ describe('W3A-int/W6B: kit-контракт и запреты', () => {
     expect(parseFloat(back.style.minHeight || '0')).toBeGreaterThanOrEqual(44);
     expect(back.getAttribute('aria-label')).toBeTruthy();
 
-    const src = ['StrengthSportConstructor.tsx', 'StrengthSportPlanView.tsx', 'StrengthSessionRunner.tsx']
+    const src = [
+      'StrengthSportConstructor.tsx',
+      'StrengthSportExportStep.tsx',
+      'StrengthSportQualityStep.tsx',
+      'StrengthSportSeasonCard.tsx',
+      'StrengthSportCheckinCard.tsx',
+      'StrengthSportEquipmentHealthCard.tsx',
+      'StrengthSportOutsideStep.tsx',
+      'StrengthSportToolsStep.tsx',
+      'StrengthSportGymProfilesBlock.tsx',
+      'strength-sport-season-controller.ts',
+      'strength-sport-planview-derived.ts',
+      'useStrengthSportPlanHistory.ts',
+      'useStrengthSportPlanAnnualHistory.ts',
+      'useStrengthSportPlanLive.ts',
+      'useStrengthSportPlanUi.ts',
+      'useStrengthSportPlanActions.ts',
+      'StrengthSportPlanView.tsx',
+      'StrengthSessionRunner.tsx',
+    ]
       .map((f) => readFileSync(resolve(__dirname, '..', f), 'utf8'))
       .join('\n');
     expect(src).not.toMatch(/window\.(?:confirm|alert|prompt|open)\s*\(/);

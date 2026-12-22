@@ -37,6 +37,14 @@ const WIZARD_STATE_KEY = 'he_ss_wizard_state_v1';
 const TEST_TIMEOUT = 40000;
 const DIR = resolve(__dirname, '..');
 const CTOR_SRC = readFileSync(resolve(DIR, 'StrengthSportConstructor.tsx'), 'utf8');
+const QUALITY_SRC = readFileSync(resolve(DIR, 'StrengthSportQualityStep.tsx'), 'utf8');
+const EXPORT_SRC = readFileSync(resolve(DIR, 'StrengthSportExportStep.tsx'), 'utf8');
+const SEASON_SRC = readFileSync(resolve(DIR, 'StrengthSportSeasonCard.tsx'), 'utf8');
+const CHECKIN_SRC = readFileSync(resolve(DIR, 'StrengthSportCheckinCard.tsx'), 'utf8');
+const EQUIP_SRC = readFileSync(resolve(DIR, 'StrengthSportEquipmentHealthCard.tsx'), 'utf8');
+const OUTSIDE_SRC = readFileSync(resolve(DIR, 'StrengthSportOutsideStep.tsx'), 'utf8');
+const TOOLS_SRC = readFileSync(resolve(DIR, 'StrengthSportToolsStep.tsx'), 'utf8');
+const GYMPROF_SRC = readFileSync(resolve(DIR, 'StrengthSportGymProfilesBlock.tsx'), 'utf8');
 const VIEW_SRC = readFileSync(resolve(DIR, 'StrengthSportPlanView.tsx'), 'utf8');
 
 const WM = {
@@ -534,9 +542,17 @@ describe('Волна 13: тон msg и текст про тапер', () => {
 });
 
 describe('Волна 13: APK-контракт Constructor/PlanView', () => {
-  it('source-guard: у всех <button> есть type="button", все minHeight ≥44', () => {
+  it('source-guard: у всех <button> есть type="button", все minHeight ≥44 (конструктор + вынесенные компоненты)', () => {
     for (const [name, src] of [
       ['Constructor', CTOR_SRC],
+      ['QualityStep', QUALITY_SRC],
+      ['ExportStep', EXPORT_SRC],
+      ['SeasonCard', SEASON_SRC],
+      ['CheckinCard', CHECKIN_SRC],
+      ['EquipmentHealthCard', EQUIP_SRC],
+      ['OutsideStep', OUTSIDE_SRC],
+      ['ToolsStep', TOOLS_SRC],
+      ['GymProfilesBlock', GYMPROF_SRC],
       ['PlanView', VIEW_SRC],
     ] as const) {
       const buttons = (src.match(/<button\b/g) || []).length;
@@ -552,8 +568,9 @@ describe('Волна 13: APK-контракт Constructor/PlanView', () => {
     expect(VIEW_SRC).toContain('Подход ${si + 1} лимит, с');
     expect(CTOR_SRC).toContain('aria-label="Дата пика"');
     expect(CTOR_SRC).toContain('aria-label="Entry total (кг)"');
-    expect(CTOR_SRC).toContain('CHECKIN_LABEL_RU[k]');
-    expect(CTOR_SRC).toContain('aria-label="Травмы: локации через запятую"');
+    // Чек-ин и травмы переехали в свои карточки шага «Качество» — якоря проверяем у владельцев.
+    expect(CHECKIN_SRC).toContain('CHECKIN_LABEL_RU[k]');
+    expect(EQUIP_SRC).toContain('aria-label="Травмы: локации через запятую"');
   });
 
   it('runtime: PlanView set-row инпуты ≥44px и с aria-label; msg-баннер один live-region внизу', () => {

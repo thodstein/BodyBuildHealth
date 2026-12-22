@@ -27,100 +27,20 @@ import {
   moveAnnualBlock,
   updateAnnualBlockWeeks,
   removeAnnualBlock,
-  canRedoAnnualHistory,
-  canUndoAnnualHistory,
-  cloneAnnualSnapshot,
-  createAnnualHistory,
-  recordAnnualHistory,
-  redoAnnualHistory,
-  undoAnnualHistory,
-  type AnnualSS,
-  type AnnualSSHistory,
 } from '../../../engines/strength-sport/strength-sport-annual';
 import { basePmFor, basePmFallbackKey } from '../../../engines/strength-sport/strength-sport-pool.engine';
-import {
-  suggestExerciseAlternativesForPlan,
-  replaceExerciseInPlan,
-  type ExerciseAlternative,
-} from '../../../engines/strength-sport/strength-sport-exercise-replace.engine';
-import {
-  addExerciseToSession,
-  applyExerciseToWeeks,
-  copyExerciseToSession,
-  duplicateDayInPlan,
-  duplicateWeekInPlan,
-  moveDayInWeek,
-  moveWeekInPlan,
-  removeExerciseFromPlan,
-  searchAddableExercisesSS,
-  setWeekPhaseTitleInPlan,
-  type AddableExerciseOptionSS,
-} from '../../../engines/strength-sport/strength-sport-plan-edit.engine';
+import { suggestExerciseAlternativesForPlan } from '../../../engines/strength-sport/strength-sport-exercise-replace.engine';
 import {
   SUPERSET_MAX_MEMBERS,
-  linkSupersetWithNext,
   normalizeSupersetGroup,
   sessionSupersetMembers,
   supersetGroupLabel,
-  unlinkSuperset,
 } from '../../../engines/strength-sport/strength-sport-supersets.engine';
-import { remapLogsAfterWeekShift } from '../../../engines/strength-sport/strength-sport-log-remap.engine';
 import { plannedTonnageForExerciseSS } from '../../../engines/strength-sport/strength-sport-aggregates';
-import { validateStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
-import { replanRemainder } from '../../../engines/strength-sport/strength-sport-replan.engine';
-import { activeSeasonBlockForDate } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
 import { exerciseWhy } from '../../../engines/strength-sport/strength-sport-exercise-why';
-import {
-  explainPlan,
-  explainWeek,
-  explainDay,
-  explainExercise,
-  explainSet,
-  type StrengthSportExplanationNode,
-} from '../../../engines/strength-sport/strength-sport-plan-explanations.engine';
-import {
-  formatPlanSourceText,
-  isPlanSourceShape,
-} from '../../../engines/strength-sport/strength-sport-plan-source.engine';
 import type { StrengthSportWorkMode } from './strength-sport-params-schema';
 import { taMethodologyRows } from '../../../engines/strength-sport/strength-sport-ta-methodology';
-import {
-  buildWeekProgress,
-  canRedoPlanHistory,
-  canUndoPlanHistory,
-  canonicalPlanLogs,
-  clonePlanSnapshot,
-  comparePlanWeeks,
-  comparePlanWeeksActual,
-  createPlanHistory,
-  planStartDateIso,
-  recordPlanHistory,
-  redoPlanHistory,
-  shiftPlanDates,
-  undoPlanHistory,
-  type SSPlanHistory,
-} from '../../../engines/strength-sport/strength-sport-plan-history.engine';
-import {
-  calibrateWorkMaxFromLogs,
-  applyWorkMaxSuggestions,
-} from '../../../engines/strength-sport/strength-sport-pm-calibration.engine';
-import { buildClosedLoopAdvice } from '../../../engines/strength-sport/strength-sport-closed-loop.engine';
-import {
-  SS_PAIN_LOG_KEY,
-  assessPainSS,
-  assessRedFlagsSS,
-  evaluateReturnCriteriaSS,
-  scaleUpGateSS,
-  type PainCheckInputSS,
-  type RedFlagsSS,
-  type ReturnCriteriaSSInput,
-} from '../../../engines/strength-sport/strength-sport-safety-advisory.engine';
-import {
-  loadSessionLog,
-  saveSessionLog,
-  SESSION_LOG_KEY,
-  type SSessionSetLog,
-} from '../../../engines/strength-sport/strength-sport-session-runner.engine';
+import { planStartDateIso } from '../../../engines/strength-sport/strength-sport-plan-history.engine';
 import {
   BTN,
   BTN_PRIMARY,
@@ -144,12 +64,11 @@ import {
   ChipToggle,
   CHIP,
   CHIP_ACTIVE,
-  StrengthPopupSelect,
   SsIcon,
   SsWhySheet,
 } from './StrengthUI';
 import { StrengthGantt, StrengthHeatmap, EventCard } from './StrengthUI';
-import { MODE_RU, MODE_COLOR, LEVEL_RU, PHASE_RU, SESSION_TAG_RU, ruLabel } from './StrengthUI';
+import { MODE_RU, MODE_COLOR, LEVEL_RU, PHASE_RU, ruLabel } from './StrengthUI';
 import { SmEventPlanCard } from './SmEventPlanCard';
 import { StrengthSessionRunner } from './StrengthSessionRunner';
 import { StrengthMeetDay } from './StrengthMeetDay';
@@ -163,36 +82,25 @@ import { StrengthCalendarCard } from './StrengthCalendarCard';
 import { StrengthRemindersCard } from './StrengthRemindersCard';
 import { StrengthTechniqueCard } from './StrengthTechniqueCard';
 import { StrengthPedContextCard } from './StrengthPedContextCard';
-import {
-  ruCount,
-  RU_SESSIONS,
-  RU_SETS,
-  RU_BLOCKS,
-  RU_EVENTS,
-  RU_EVENT_DAYS,
-  RU_ENTRIES,
-} from '../../../engines/ru-plural';
-import { demoWorkMaxKeys, SS_SM_EVENT_KEYS, SS_WL_ALL_LIFTS } from './strength-sport-wizard-nav';
+import { ruCount, RU_SESSIONS, RU_SETS, RU_BLOCKS, RU_EVENTS, RU_EVENT_DAYS } from '../../../engines/ru-plural';
 
 import {
   sessionTagRu,
   contestStrategyRu,
-  planWeeksSignature,
-  SS_DEMO_ACK_STORAGE_KEY,
-  PM_CALIBRATION_APPLIED_TEXT,
   REPLAN_FACT_STALE_TEXT,
-  planLogsFactSig,
   copySessionMatchesFilter,
   SAFETY_RAISE_HINT,
-  savedPainSafetySS,
-  collectPlaceholderWorkMax,
-  isModeWorkMaxKey,
-  medleyEventsForPlan,
 } from './strength-sport-planview-helpers';
 import { DraftNumberInput, DraftRepsInput } from './PlanDraftInputs';
-import { SsWhyNodeView, safeExplainNode } from './SsWhyNodeView';
+import { SsWhyNodeView } from './SsWhyNodeView';
 import { PlanWeeksCompareCard } from './PlanWeeksCompareCard';
 import { PlanWlMeetCard } from './PlanWlMeetCard';
+import { useStrengthSportPlanHistory } from './useStrengthSportPlanHistory';
+import { useStrengthSportPlanAnnualHistory } from './useStrengthSportPlanAnnualHistory';
+import { useStrengthSportPlanLive } from './useStrengthSportPlanLive';
+import { useStrengthSportPlanUi } from './useStrengthSportPlanUi';
+import { useStrengthSportPlanActions } from './useStrengthSportPlanActions';
+import { useStrengthSportPlanDerived } from './strength-sport-planview-derived';
 
 /** Волна 21: компактная кнопка действий недели (≥44px, как duplicate-week). */
 const weekActionBtnStyle: React.CSSProperties = {
@@ -310,1166 +218,242 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   const { L } = useSsT();
   /** Волна 19 (B-11/B-20): фактическое число недель плана — weeksData приоритетнее устаревшего plan.weeks. */
   const weeksCount = Array.isArray(plan.weeksData) ? plan.weeksData.length : Number(plan.weeks) || 0;
-  // Тост-таймер: один активный, чистим при unmount (иначе колбэк после teardown
-  // среды/закрытия экрана дёргает setMsg у размонтированного родителя).
-  const msgTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  React.useEffect(
-    () => () => {
-      if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
-    },
-    [],
-  );
-  const doMsg = (m: string, ms = 1800) => {
-    setMsg?.(m);
-    if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
-    msgTimerRef.current = setTimeout(() => setMsg?.(''), ms);
-  };
-  /** Волна 6: история правок плана (undo/redo), сдвиг дат, прогресс недель, сравнение. */
-  const [history, setHistoryState] = React.useState<SSPlanHistory>(() => createPlanHistory());
-  const historyRef = React.useRef<SSPlanHistory>(history);
-  const setHistory = (next: SSPlanHistory) => {
-    historyRef.current = next;
-    setHistoryState(next);
-  };
-  const [historyMsg, setHistoryMsg] = React.useState('');
-  /** Волна 14: последний результат «Пересобрать остаток по журналу» (honest-статус под кнопкой). */
-  const [replanInfo, setReplanInfo] = React.useState<{
-    tone: 'ok' | 'warn' | 'info';
-    text: string;
-    warnings: string[];
-    /** Волна 20 (B-25): отпечаток факта журнала плана на момент применённой пересборки. */
-    factSig?: string;
-  } | null>(null);
-  /** Волна 19 (B-21): раскрытие полных списков buildWarnings и живой проверки плана. */
-  const [buildWarningsExpanded, setBuildWarningsExpanded] = React.useState(false);
-  const [validationExpanded, setValidationExpanded] = React.useState(false);
-  React.useEffect(() => {
-    setBuildWarningsExpanded(false);
-    setValidationExpanded(false);
-  }, [plan.id]);
-  /** Волна 15 (ревью): подтверждение после «Применить выбранные ПМ» (честная синхронизация с мастером). */
-  const [pmAppliedNote, setPmAppliedNote] = React.useState<string | null>(null);
-  /** W5A: лист «Почему?» (L0–L5) — один экземпляр SsWhySheet на PlanView. */
-  const [whySheet, setWhySheet] = React.useState<{
-    title: string;
-    level?: string;
-    nodes: StrengthSportExplanationNode[];
-  } | null>(null);
-  const openWhyPlan = () =>
-    setWhySheet({
-      title: 'Почему такой план?',
-      level: 'L0 · план',
-      nodes: [safeExplainNode(() => explainPlan(plan, plan.inputSnapshot), 'Почему такой план?')],
-    });
-  const openWhyWeek = (weekNo: number) =>
-    setWhySheet({
-      title: `Почему неделя ${weekNo}?`,
-      level: 'L1 · неделя',
-      nodes: [safeExplainNode(() => explainWeek(plan, weekNo, plan.inputSnapshot), `Неделя ${weekNo}`)],
-    });
-  const openWhyDay = (weekNo: number, dayNo: number) =>
-    setWhySheet({
-      title: `Почему день ${dayNo}?`,
-      level: 'L2 · день',
-      nodes: [safeExplainNode(() => explainDay(plan, weekNo, dayNo, plan.inputSnapshot), `День ${dayNo}`)],
-    });
-  const openWhyExercise = (weekNo: number, dayNo: number, exIdx: number, exName: string) =>
-    setWhySheet({
-      title: `Почему: ${exName}`,
-      level: 'L3 · упражнение',
-      nodes: [
-        safeExplainNode(() => explainExercise(plan, weekNo, dayNo, exIdx, plan.inputSnapshot), exName || 'Упражнение'),
-      ],
-    });
-  const openWhyWeight = (weekNo: number, dayNo: number, exIdx: number, exName: string, setsCount: number) => {
-    const total = Math.max(1, Number.isFinite(setsCount) ? Math.round(setsCount) : 0);
-    const nodes = Array.from({ length: total }, (_, si) =>
-      safeExplainNode(
-        () => explainSet(plan, weekNo, dayNo, exIdx, si, plan.inputSnapshot),
-        `Сет ${si + 1} · ${exName || 'упражнение'}`,
-      ),
-    );
-    setWhySheet({ title: `Как получился вес: ${exName}`, level: 'L4 · сет/вес', nodes });
-  };
-  /** Волна 16 (P2-1/P2-3): своё применение калибровки не должно гаситься эффектом [plan]
-   *  как «внешняя правка»; храним workMax-сигнатуру ожидаемого плана. */
-  const calibrationPendingWmRef = React.useRef<string | null>(null);
-  const pendingBeforeRef = React.useRef<StrengthSportPlan | null>(null);
-  const lastPlanRef = React.useRef<StrengthSportPlan>(plan);
-  const lastPlanIdRef = React.useRef<string>(plan.id);
-  /** Волна 14 (ревью): сигнатура недель плана, который вернула наша же пересборка остатка.
-   *  Любое другое изменение plan с тем же id (undo/redo/замена/ручная правка) сбрасывает статус. */
-  const replanAppliedSigRef = React.useRef<string | null>(null);
-  const clearReplanInfo = () => {
-    replanAppliedSigRef.current = null;
-    setReplanInfo(null);
-  };
+  const {
+    doMsg,
+    history,
+    historyMsg,
+    replanInfo,
+    setReplanInfo,
+    buildWarningsExpanded,
+    setBuildWarningsExpanded,
+    validationExpanded,
+    setValidationExpanded,
+    pmAppliedNote,
+    setPmAppliedNote,
+    whySheet,
+    setWhySheet,
+    openWhyPlan,
+    openWhyWeek,
+    openWhyDay,
+    openWhyExercise,
+    openWhyWeight,
+    calibrationPendingWmRef,
+    pendingBeforeRef,
+    replanAppliedSigRef,
+    clearReplanInfo,
+    rememberBeforeEdit,
+    commitWholePlan,
+    handleUndo,
+    handleRedo,
+  } = useStrengthSportPlanHistory({ plan, onReplaceExercise, onUpdatePlan, setMsg });
 
-  React.useEffect(() => {
-    if (lastPlanIdRef.current !== plan.id) {
-      lastPlanIdRef.current = plan.id;
-      lastPlanRef.current = plan;
-      pendingBeforeRef.current = null;
-      const reset = createPlanHistory();
-      historyRef.current = reset;
-      setHistoryState(reset);
-      setHistoryMsg('');
-      clearReplanInfo();
-      calibrationPendingWmRef.current = null;
-      setPmAppliedNote(null);
-      return;
-    }
-    const before = pendingBeforeRef.current;
-    pendingBeforeRef.current = null;
-    if (before && lastPlanRef.current !== plan && JSON.stringify(before) !== JSON.stringify(plan)) {
-      const nextHist = recordPlanHistory(historyRef.current, before);
-      historyRef.current = nextHist;
-      setHistoryState(nextHist);
-    }
-    if (lastPlanRef.current !== plan) {
-      const appliedSig = replanAppliedSigRef.current;
-      const matchesReplan = appliedSig !== null && planWeeksSignature(plan) === appliedSig;
-      const planChangedJson = JSON.stringify(lastPlanRef.current) !== JSON.stringify(plan);
-      if (matchesReplan) {
-        // Это результат нашего же commitWholePlan(res.plan): статус «Остаток пересобран» остаётся.
-        replanAppliedSigRef.current = null;
-      } else if (planChangedJson) {
-        // План изменился вне пересборки (внешняя правка/загрузка) — старый статус устарел.
-        replanAppliedSigRef.current = null;
-        setReplanInfo(null);
-      }
-      if (planChangedJson) {
-        // Волна 16 (P2-3): внешняя правка плана (не наше применение калибровки) сбрасывает
-        // устаревшую строку «ПМ применены…».
-        const expectedWm = calibrationPendingWmRef.current;
-        calibrationPendingWmRef.current = null;
-        const curWm = JSON.stringify(plan.workMax || {});
-        if (expectedWm === null || expectedWm !== curWm) {
-          setPmAppliedNote(null);
-        }
-      }
-    }
-    lastPlanRef.current = plan;
-  }, [plan]);
-
-  const rememberBeforeEdit = () => {
-    pendingBeforeRef.current = clonePlanSnapshot(plan);
-    setPmAppliedNote(null);
-  };
-
-  const commitWholePlan = (next: StrengthSportPlan): boolean => {
-    let res: boolean | void = false;
-    if (onUpdatePlan) res = onUpdatePlan(next);
-    else if (onReplaceExercise) res = onReplaceExercise(next);
-    else res = false;
-    return res !== false;
-  };
-
-  const handleUndo = () => {
-    const res = undoPlanHistory(historyRef.current, plan);
-    if (!res.plan) return;
-    pendingBeforeRef.current = null;
-    clearReplanInfo();
-    setPmAppliedNote(null);
-    const ok = commitWholePlan(res.plan);
-    if (!ok) {
-      doMsg('⚠ Правка не сохранена', 2400);
-      setHistoryMsg('⚠ Правка не сохранена');
-      return;
-    }
-    setHistory(res.state);
-    doMsg('↶ Правка отменена', 1800);
-    setHistoryMsg('↶ Правка отменена');
-  };
-
-  const handleRedo = () => {
-    const res = redoPlanHistory(historyRef.current, plan);
-    if (!res.plan) return;
-    pendingBeforeRef.current = null;
-    clearReplanInfo();
-    setPmAppliedNote(null);
-    const ok = commitWholePlan(res.plan);
-    if (!ok) {
-      doMsg('⚠ Правка не сохранена', 2400);
-      setHistoryMsg('⚠ Правка не сохранена');
-      return;
-    }
-    setHistory(res.state);
-    doMsg('↷ Правка повторена', 1800);
-    setHistoryMsg('↷ Правка повторена');
-  };
-
-  /** Волна 9: история правок годового плана (undo/redo) — та же семантика, что у плана. */
-  const [annualHistory, setAnnualHistoryState] = React.useState<AnnualSSHistory>(() => createAnnualHistory());
-  const annualHistoryRef = React.useRef<AnnualSSHistory>(annualHistory);
-  const setAnnualHistory = (next: AnnualSSHistory) => {
-    annualHistoryRef.current = next;
-    setAnnualHistoryState(next);
-  };
-  const [annualMsg, setAnnualMsg] = React.useState('');
-  /** Очередь «до/после» коммитов годового редактора: history пишется только
-   *  если пришедший annual совпал с ожидаемым «после» (отказ родителя/внешнее
-   *  изменение → снимок отбрасывается, устаревшие снимки в историю не попадают). */
-  const pendingAnnualQueueRef = React.useRef<Array<{ before: AnnualSS; after: AnnualSS }>>([]);
-  const lastAnnualRef = React.useRef<any>(annual ?? null);
-  const lastAnnualIdRef = React.useRef<string | null>(annual?.id ?? null);
-
-  React.useEffect(() => {
-    const cur = annual ?? null;
-    const curId = cur?.id ?? null;
-    if (lastAnnualIdRef.current !== curId) {
-      lastAnnualIdRef.current = curId;
-      lastAnnualRef.current = cur;
-      pendingAnnualQueueRef.current = [];
-      const reset = createAnnualHistory();
-      annualHistoryRef.current = reset;
-      setAnnualHistoryState(reset);
-      setAnnualMsg('');
-      return;
-    }
-    const queue = pendingAnnualQueueRef.current;
-    pendingAnnualQueueRef.current = [];
-    if (queue.length && lastAnnualRef.current !== cur) {
-      const curJson = JSON.stringify(cur);
-      let matched = -1;
-      for (let i = 0; i < queue.length; i++) {
-        if (JSON.stringify(queue[i].after) === curJson) matched = i;
-      }
-      if (matched >= 0) {
-        let hist = annualHistoryRef.current;
-        let prevAfter = '';
-        for (let i = 0; i <= matched; i++) {
-          const beforeJson = JSON.stringify(queue[i].before);
-          if (i > 0 && beforeJson !== prevAfter) break;
-          if (beforeJson !== JSON.stringify(queue[i].after)) hist = recordAnnualHistory(hist, queue[i].before);
-          prevAfter = JSON.stringify(queue[i].after);
-        }
-        annualHistoryRef.current = hist;
-        setAnnualHistoryState(hist);
-      }
-    }
-    lastAnnualRef.current = cur;
-  }, [annual]);
-
-  const commitAnnualChange = (next: AnnualSS | null): boolean => {
-    if (!next) return false;
-    const before = annual && typeof annual === 'object' ? cloneAnnualSnapshot(annual as AnnualSS) : null;
-    const entry = before ? { before, after: cloneAnnualSnapshot(next) } : null;
-    if (entry) pendingAnnualQueueRef.current.push(entry);
-    const res = onAnnualChange(next);
-    if (res === false) {
-      if (entry) {
-        const q = pendingAnnualQueueRef.current;
-        const i = q.lastIndexOf(entry);
-        if (i >= 0) q.splice(i, 1);
-      }
-      setAnnualMsg('⚠ Правка не сохранена');
-      return false;
-    }
-    return true;
-  };
-  const annualCanUndo = canUndoAnnualHistory(annualHistory);
-  const annualCanRedo = canRedoAnnualHistory(annualHistory);
-  const applyAnnualHistoryStep = (kind: 'undo' | 'redo') => {
-    if (!annual) return;
-    const res =
-      kind === 'undo'
-        ? undoAnnualHistory(annualHistoryRef.current, annual as AnnualSS)
-        : redoAnnualHistory(annualHistoryRef.current, annual as AnnualSS);
-    if (!res.annual) return;
-    pendingAnnualQueueRef.current = [];
-    const applied = onAnnualChange(res.annual);
-    if (applied === false) {
-      // Родитель отказал (квота/хранилище): историю не двигаем, success-тост не показываем.
-      setAnnualMsg('⚠ Правка не сохранена');
-      return;
-    }
-    setAnnualHistory(res.state);
-    const msg = kind === 'undo' ? '↶ Годовая правка отменена' : '↷ Годовая правка повторена';
-    setAnnualMsg(msg);
-    doMsg(msg, 1800);
-  };
-  const handleAnnualUndo = () => applyAnnualHistoryStep('undo');
-  const handleAnnualRedo = () => applyAnnualHistoryStep('redo');
-
-  const handleShiftDates = (days: number) => {
-    const next = shiftPlanDates(plan, days);
-    if (!next) {
-      doMsg('⚠ Дата старта не задана или некорректна', 2200);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const ok = commitWholePlan(next);
-    if (!ok) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Правка не сохранена', 2400);
-      return;
-    }
-    doMsg(`Даты сдвинуты: старт ${planStartDateIso(next) || '—'}`, 2400);
-  };
-
-  const onUpdateEx: Props['onUpdateEx'] = (wkIdx, day, exId, patch, occurrence) => {
-    rememberBeforeEdit();
-    clearReplanInfo();
-    onUpdateExProp(wkIdx, day, exId, patch, occurrence);
-  };
-  const onUpdateSet: Props['onUpdateSet'] = (wkIdx, day, exId, setIdx, patch, occurrence) => {
-    rememberBeforeEdit();
-    clearReplanInfo();
-    onUpdateSetProp(wkIdx, day, exId, setIdx, patch, occurrence);
-  };
-  const onMoveEx: Props['onMoveEx'] = (wkIdx, day, exId, dir, occurrence) => {
-    rememberBeforeEdit();
-    clearReplanInfo();
-    onMoveExProp(wkIdx, day, exId, dir, occurrence);
-  };
-  const onMedleyChange: Props['onMedleyChange'] = (id, patch) => {
-    rememberBeforeEdit();
-    clearReplanInfo();
-    onMedleyChangeProp(id, patch);
-  };
-
-  const canUndoHistory = canUndoPlanHistory(history);
-  const canRedoHistory = canRedoPlanHistory(history);
-  // Волна 6 (fix ревью): журнал сессий пишется раннером в localStorage — тик
-  // перечитывает его после onLogChange, иначе полосы прогресса остаются старыми.
-  const [logTick, setLogTick] = React.useState(0);
-  const onLogChangeRef = React.useRef(onLogChange);
-  onLogChangeRef.current = onLogChange;
-  const bumpLogs = () => {
-    setLogTick((t) => t + 1);
-    onLogChange?.();
-  };
-
-  const sessionLogs = React.useMemo<SSessionSetLog[]>(() => {
-    try {
-      return loadSessionLog();
-    } catch {
-      return [];
-    }
-  }, [plan, logTick]);
-  /**
-   * Волна 20 (B-25 + контракт импорта журнала): журнал пишут раннер, импорт в карточке
-   * прогресса (событие he-ss-session-log-updated) и другой таб (storage). Перечитываем
-   * localStorage по событию/хранилищу/фокусу — от нового факта пересчитываются replan-статус,
-   * closed-loop, прогресс по журналу, интенсивность и кнопки раннера. Cleanup снимает слушатели.
-   */
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const reloadLogs = () => {
-      setLogTick((t) => t + 1);
-      onLogChangeRef.current?.();
-    };
-    const onStorage = (ev: StorageEvent) => {
-      if (ev && ev.key === SESSION_LOG_KEY) reloadLogs();
-    };
-    // Волна 21: фокус тоже перечитывает журнал и уведомляет родителя (onLogChange),
-    // как события updated/storage — иначе коуч/родитель не узнают о новом факте.
-    const onFocus = () => reloadLogs();
-    window.addEventListener('he-ss-session-log-updated', reloadLogs);
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.removeEventListener('he-ss-session-log-updated', reloadLogs);
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, []);
-  /** Волна 20 (B-25): отпечаток факта журнала этого плана — база честного статуса пересборки. */
-  const planFactSig = React.useMemo(() => planLogsFactSig(plan, sessionLogs), [plan, sessionLogs]);
-  /** Волна 20 (B-25): факт журнала изменился после применённой пересборки — статус «применено» устарел. */
-  const replanFactStale = replanInfo !== null && replanInfo.factSig != null && replanInfo.factSig !== planFactSig;
-  /** Волна 15: калибровка ПМ по журналу (advisory, применяется только явно) и замкнутый цикл. */
-  const pmCalibration = React.useMemo(
-    () => calibrateWorkMaxFromLogs(plan || ({} as StrengthSportPlan), sessionLogs),
-    [plan, sessionLogs],
-  );
-  /** Волна 17 (P2-5): тик перечитывания отметки боли после сохранения в карточке боли/другом табе. */
-  const [painTick, setPainTick] = React.useState(0);
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onPainUpdated = () => setPainTick((t) => t + 1);
-    const onStorage = (ev: StorageEvent) => {
-      if (ev && ev.key === SS_PAIN_LOG_KEY) setPainTick((t) => t + 1);
-    };
-    const onFocus = () => setPainTick((t) => t + 1);
-    window.addEventListener('he-ss-pain-updated', onPainUpdated);
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.removeEventListener('he-ss-pain-updated', onPainUpdated);
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, []);
-  const closedLoop = React.useMemo(
-    () =>
-      buildClosedLoopAdvice(plan || ({} as StrengthSportPlan), sessionLogs, {
-        checkinScore: plan?.inputSnapshot?.checkinScore ?? null,
-        // Волна 16 (P2-3): сохранённая отметка боли/красные флаги → stop/caution.
-        safety: savedPainSafetySS(),
-      }),
-    // painTick: перечитать сохранённую отметку боли без ремаунта (событие/фокус/другой таб).
-    [plan, sessionLogs, painTick],
-  );
-  /** Волна 17 (P2-5): safety-блокеры (стоп/осторожно) гейтят действия повышения; override — только явный.
-   *  Волна 18: ключ включает id и текст сигнала — смена причины внутри того же id
-   *  (красная боль → hard red flag; жёлтая боль → мягкий флаг) сбрасывает override. */
-  const safetyItems = closedLoop.items.filter((b) => b.id === 'safety_stop' || b.id === 'safety_caution');
-  const safetyBlockers = safetyItems.map((b) => b.id);
-  const safetyBlockerKey = safetyItems.map((b) => `${b.id}:${b.text}`).join('|');
-  const safetyBlockedLive = safetyBlockers.length > 0;
-  const [safetyOverride, setSafetyOverride] = React.useState<{ planId: string; key: string } | null>(null);
-  const [safetyOverrideConfirm, setSafetyOverrideConfirm] = React.useState(false);
-  React.useEffect(() => {
-    setSafetyOverride(null);
-    setSafetyOverrideConfirm(false);
-  }, [plan.id, safetyBlockerKey]);
-  const safetyOverrideActive =
-    safetyBlockedLive &&
-    safetyOverride != null &&
-    safetyOverride.planId === plan.id &&
-    safetyOverride.key === safetyBlockerKey;
-  const safetyGated = safetyBlockedLive && !safetyOverrideActive;
-  /** Снятые пользователем ключи калибровки (дефолт — все предложения выбраны). */
-  const [pmDeselected, setPmDeselected] = React.useState<Set<string>>(new Set());
-  const togglePmKey = (key: string) =>
-    setPmDeselected((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  const selectedPmSuggestions = pmCalibration.suggestions.filter((s) => !pmDeselected.has(s.key));
-  const weekProgress = React.useMemo(() => buildWeekProgress(plan, sessionLogs), [plan, sessionLogs]);
-  const progressByWeek = React.useMemo(() => {
-    const map = new Map<number, ReturnType<typeof buildWeekProgress>[number]>();
-    for (const p of weekProgress) map.set(p.week, p);
-    return map;
-  }, [weekProgress]);
-
-  const weekOptions = React.useMemo(
-    () =>
-      plan.weeksData.map((w) => ({
-        id: String(w.week),
-        label: `Неделя ${w.week}`,
-        desc: `${ruLabel(PHASE_RU, w.phase)}${w.deload ? ' · разгрузка' : ''}${(w as any).taper ? ' · тапер' : ''}`,
-      })),
-    [plan.weeksData],
-  );
-  const [cmpWeekA, setCmpWeekA] = React.useState<string | null>(null);
-  const [cmpWeekB, setCmpWeekB] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    setCmpWeekA(null);
-    setCmpWeekB(null);
-  }, [plan.id]);
-  const weekIds = plan.weeksData.map((w) => String(w.week));
-  const compareA = cmpWeekA && weekIds.includes(cmpWeekA) ? cmpWeekA : (weekIds[0] ?? '');
-  const compareB = cmpWeekB && weekIds.includes(cmpWeekB) ? cmpWeekB : (weekIds[weekIds.length - 1] ?? '');
-  const weekCompare = React.useMemo(
-    () => comparePlanWeeks(plan, Number(compareA), Number(compareB)),
-    [plan, compareA, compareB],
-  );
-  const weekCompareActual = React.useMemo(
-    () => comparePlanWeeksActual(plan, Number(compareA), Number(compareB), sessionLogs),
-    [plan, compareA, compareB, sessionLogs],
-  );
-  /** Раскрытие дней/упражнений — как в ББ-плане: по умолчанию всё открыто. */
-  const [collapsedDays, setCollapsedDays] = React.useState<Set<string>>(new Set());
-  const [collapsedEx, setCollapsedEx] = React.useState<Set<string>>(new Set());
-  const toggleDay = (key: string) =>
-    setCollapsedDays((prev) => {
-      const n = new Set(prev);
-      if (n.has(key)) n.delete(key);
-      else n.add(key);
-      return n;
-    });
-  const toggleEx = (key: string) =>
-    setCollapsedEx((prev) => {
-      const n = new Set(prev);
-      if (n.has(key)) n.delete(key);
-      else n.add(key);
-      return n;
-    });
-  /** P1-1/P1-2: тренажёр тренировки и экран старта (открываются из экспортной карточки). */
-  const [runnerOpen, setRunnerOpen] = React.useState(false);
-  const [runnerFromLog, setRunnerFromLog] = React.useState(false);
-  const [meetOpen, setMeetOpen] = React.useState(false);
-  /** P1-8: ключ `${week}:${day}:${exerciseId}` упражнения, для которого открыт выбор замены. */
-  const [replaceFor, setReplaceFor] = React.useState<string | null>(null);
-  /** Волна 16: ключ упражнения, для которого открыто inline-подтверждение удаления. */
-  const [removeFor, setRemoveFor] = React.useState<string | null>(null);
-  /** Волна 17: ключ сессии `${week}:${day}`, где открыта панель «＋ Упражнение» из каталога. */
-  const [addFor, setAddFor] = React.useState<string | null>(null);
-  /** Волна 21 (B-5): inline-подтверждение дубля недели, когда в журнале есть логи недель > N. */
-  const [dupWeekConfirm, setDupWeekConfirm] = React.useState<{ week: number; sourceIdx: number } | null>(null);
-  /** Волна 21 (F-8): inline-редактор названия блока недели (номер недели + черновик). */
-  const [phaseTitleFor, setPhaseTitleFor] = React.useState<number | null>(null);
-  const [phaseTitleDraft, setPhaseTitleDraft] = React.useState('');
-  const closePhaseTitleEditor = () => {
-    setPhaseTitleFor(null);
-    setPhaseTitleDraft('');
-  };
-  const [addQuery, setAddQuery] = React.useState('');
-  const [addStatus, setAddStatus] = React.useState<{
-    sessionKey: string;
-    tone: 'ok' | 'warn' | 'err';
-    text: string;
-  } | null>(null);
-  const ADD_LIMIT = 12;
-  const addResults: AddableExerciseOptionSS[] = React.useMemo(
-    () => searchAddableExercisesSS(addQuery, ADD_LIMIT, plan),
-    [addQuery, plan],
-  );
-  const addPanelId = React.useId();
-  const addSearchRef = React.useRef<HTMLInputElement | null>(null);
-  const addBtnRefs = React.useRef<Map<string, HTMLButtonElement | null>>(new Map());
-  const addOpenerRef = React.useRef<{ key: string; el: HTMLButtonElement | null } | null>(null);
-  const addReturnFocusRef = React.useRef(false);
-  const addWasOpenRef = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    const prev = addWasOpenRef.current;
-    if (addFor) {
-      if (prev !== addFor) {
-        try {
-          addSearchRef.current?.focus();
-        } catch {}
-      }
-    } else if (prev && addReturnFocusRef.current) {
-      addReturnFocusRef.current = false;
-      const opener = addOpenerRef.current;
-      if (opener && opener.key === prev) {
-        try {
-          opener.el?.focus();
-        } catch {}
-      }
-    }
-    addWasOpenRef.current = addFor;
-    if (!addFor) addReturnFocusRef.current = false;
-  }, [addFor]);
-  /** Волна 18: inline-панель «Копировать в другую сессию» (ключ карточки, как removeKey). */
-  const [copyFor, setCopyFor] = React.useState<string | null>(null);
-  const [copyStatus, setCopyStatus] = React.useState<{
-    key: string;
-    tone: 'ok' | 'warn' | 'err';
-    text: string;
-  } | null>(null);
-  /** Волна 20 (B-17): фильтр целевых/исходных сессий в панели копирования упражнения. */
-  const [copyFilter, setCopyFilter] = React.useState('');
-  /** Волна 20 (F-12): выбор источника «из другой сессии» внутри панели копирования. */
-  const [copySourceMode, setCopySourceMode] = React.useState(false);
-  const [copySourceSession, setCopySourceSession] = React.useState<{ week: number; day: number } | null>(null);
-  const [copySourcePick, setCopySourcePick] = React.useState<{
-    week: number;
-    day: number;
-    exerciseId: string;
-    occurrence: number;
-    name: string;
-  } | null>(null);
-  const clearCopySource = () => {
-    setCopySourceMode(false);
-    setCopySourceSession(null);
-    setCopySourcePick(null);
-  };
-  const closeCopyPanel = () => {
-    setCopyFor(null);
-    setCopyFilter('');
-    clearCopySource();
-  };
-  const [demoAckForId, setDemoAckForId] = React.useState<string | null>(() => {
-    try {
-      return localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null;
-    } catch {
-      return null;
-    }
+  const {
+    annualMsg,
+    commitAnnualChange,
+    annualCanUndo,
+    annualCanRedo,
+    handleAnnualUndo,
+    handleAnnualRedo,
+    handleShiftDates,
+  } = useStrengthSportPlanAnnualHistory({
+    annual,
+    onAnnualChange,
+    plan,
+    doMsg,
+    rememberBeforeEdit,
+    clearReplanInfo,
+    commitWholePlan,
+    pendingBeforeRef,
   });
-  // Волна 15 (ревью): подтверждение демо-весов общее с Constructor (ключ хранит plan.id).
-  const toggleDemoAck = () => {
-    const next = demoAckForId === plan.id ? null : plan.id;
-    setDemoAckForId(next);
-    try {
-      if (next) localStorage.setItem(SS_DEMO_ACK_STORAGE_KEY, next);
-      else if (localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id)
-        localStorage.removeItem(SS_DEMO_ACK_STORAGE_KEY);
-    } catch {
-      // Хранилище недоступно — остаётся локальное состояние.
-    }
-  };
-  // Сброс локального состояния при смене плана: иначе свёрнутые дни/упражнения,
-  // открытый выбор замены, выбор калибровки и раннер/старт переезжают в чужой план.
-  React.useEffect(() => {
-    setCollapsedDays(new Set());
-    setCollapsedEx(new Set());
-    setReplaceFor(null);
-    setRemoveFor(null);
-    setAddFor(null);
-    setAddQuery('');
-    setAddStatus(null);
-    setDupWeekConfirm(null);
-    setPhaseTitleFor(null);
-    setPhaseTitleDraft('');
-    setCopyFor(null);
-    setCopyStatus(null);
-    setCopyFilter('');
-    setCopySourceMode(false);
-    setCopySourceSession(null);
-    setCopySourcePick(null);
-    addReturnFocusRef.current = false;
-    addOpenerRef.current = null;
-    setPmDeselected(new Set());
-    try {
-      setDemoAckForId(localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null);
-    } catch {
-      setDemoAckForId(null);
-    }
-    setRunnerOpen(false);
-    setRunnerFromLog(false);
-    setMeetOpen(false);
-  }, [plan.id]);
-  // Волна 21: inline-подтверждение дубля недели и редактор названия блока закрываются
-  // при смене/сворачивании недели и при любой правке плана (другом действии).
-  React.useEffect(() => {
-    setDupWeekConfirm(null);
-    setPhaseTitleFor(null);
-    setPhaseTitleDraft('');
-  }, [expandedWeek, plan]);
-  const applyExerciseReplace = (
-    week: number,
-    day: number,
-    exId: string,
-    alt: ExerciseAlternative,
-    occurrence?: number,
-  ) => {
-    const res = replaceExerciseInPlan(plan, { week, day, exerciseId: exId, occurrence }, alt);
-    if (res.ok && res.plan) {
-      rememberBeforeEdit();
-      clearReplanInfo();
-      const saved = commitWholePlan(res.plan);
-      if (!saved) {
-        pendingBeforeRef.current = null;
-        doMsg('⚠ Замена не сохранена (квота)', 2400);
-      } else {
-        doMsg(`Заменено на «${alt.name}»${res.warnings.length ? ' · ' + res.warnings.join('; ') : ''}`, 2400);
-      }
-      setReplaceFor(null);
-    } else {
-      doMsg(res.error || 'Замена не удалась', 2400);
-    }
-  };
-  /** Есть ли канонические записи журнала этого плана для недель > source.week. */
-  const hasPlanLogsAfterWeek = (roundNo: number): boolean =>
-    canonicalPlanLogs(plan, sessionLogs).some((l) => {
-      const w = Number(l?.week);
-      return Number.isFinite(w) && w > roundNo;
-    });
-  /**
-   * Волна 18/21 (B-5): продублировать неделю (undo/отказ — как у остальных правок плана).
-   * remapLogs=false — прежний путь (логи не трогаем); remapLogs=true — после успешного
-   * сохранения плана сдвинуть записи журнала недель > source на +1 (remapLogsAfterWeekShift)
-   * и честно сообщить, если журнал не сохранён (квота).
-   */
-  const performDuplicateWeek = (week: number, sourceIdx: number, remapLogs: boolean) => {
-    setDupWeekConfirm(null);
-    closePhaseTitleEditor();
-    const res = duplicateWeekInPlan(plan, { week });
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось продублировать неделю'), 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Дублирование не сохранено (квота)', 2400);
-      return;
-    }
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    const overLimitNote = Number(res.plan.weeks) > 16 ? ' · План длиннее 16 недель — мастер ограничен 16' : '';
-    if (remapLogs) {
-      const allLogs = loadSessionLog();
-      const remap = remapLogsAfterWeekShift(allLogs, { planId: plan.id, sourceWeek: week, delta: 1 });
-      const remapWarnings = remap.warnings.length ? ` · ⚠ ${remap.warnings.join('; ')}` : '';
-      if (remap.moved > 0) {
-        const logsSaved = saveSessionLog(remap.logs);
-        if (!logsSaved) {
-          doMsg('⚠ План продублирован, но журнал не сохранён (квота) — логи не перенумерованы' + overLimitNote, 4000);
-        } else {
-          doMsg(
-            `✅ Неделя продублирована · журнал сдвинут: ${ruCount(remap.moved, RU_ENTRIES)}${warnings}${overLimitNote}${remapWarnings}`,
-            4000,
-          );
-          try {
-            window.dispatchEvent(new Event('he-ss-session-log-updated'));
-          } catch {
-            /* noop */
-          }
-        }
-      } else {
-        // moved === 0: журнал не меняли — событие не шлём, сообщение обычное.
-        doMsg(`✅ Неделя продублирована${warnings}${overLimitNote}${remapWarnings}`, 2400);
-      }
-    } else {
-      // Журнал/прогресс привязаны к номерам недель: при сдвиге недель > source их записи
-      // остаются на старых номерах — честно предупреждаем, если такие записи уже есть.
-      const logsShiftWarning = hasPlanLogsAfterWeek(week)
-        ? ` · ⚠ В журнале есть записи для недель > ${week} — их номера не сдвинуты: проверьте прогресс или не дублируйте прожитые недели.`
-        : '';
-      doMsg(`✅ Неделя продублирована${warnings}${overLimitNote}${logsShiftWarning}`, logsShiftWarning ? 4000 : 2400);
-    }
-    // Копия вставлена сразу после исходной недели (индекс sourceIdx + 1 в новом массиве).
-    onToggleWeek(sourceIdx + 1);
-  };
-  /** Клик «⧉ Дублировать неделю»: при логах недель > N — inline-confirm (B-5), иначе дубль сразу. */
-  const duplicateWeek = (week: number, sourceIdx: number) => {
-    // Волна 19 (B-20): лимит плана 16 недель — дубль сверх лимита запрещён на уровне UI.
-    if (weeksCount >= 16) {
-      doMsg('⚠ Лимит плана — 16 недель', 2400);
-      return;
-    }
-    if (dupWeekConfirm && dupWeekConfirm.week === week) {
-      setDupWeekConfirm(null);
-      return;
-    }
-    if (hasPlanLogsAfterWeek(week)) {
-      closePhaseTitleEditor();
-      setDupWeekConfirm({ week, sourceIdx });
-      return;
-    }
-    setDupWeekConfirm(null);
-    performDuplicateWeek(week, sourceIdx, false);
-  };
-  /** Волна 21 (F-1): перестановка недели (undo/квота как у остальных правок; safety не гейтит). */
-  const moveWeek = (week: number, dir: -1 | 1) => {
-    const res = moveWeekInPlan(plan, { week, dir });
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось переместить неделю'), 2400);
-      return;
-    }
-    if (res.changedWeeks.length === 0) {
-      doMsg('ℹ ' + (res.warnings[0] || 'Перемещение не требуется'), 2400);
-      return;
-    }
-    const oldIdx = plan.weeksData.findIndex((w) => w && Number(w.week) === week);
-    const targetIdx = oldIdx + dir;
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Перемещение не сохранено (квота)', 2400);
-      return;
-    }
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`✅ Неделя перемещена${warnings}`, 2400);
-    // Перемещённый контент теперь на позиции targetIdx; раскрываем его новый индекс в plan.weeksData.
-    const movedWeekNo = res.plan.weeksData[targetIdx]?.week;
-    if (movedWeekNo !== undefined) {
-      const newIdx = res.plan.weeksData.findIndex((w) => w && Number(w.week) === Number(movedWeekNo));
-      if (newIdx >= 0) onToggleWeek(newIdx);
-    }
-    setDupWeekConfirm(null);
-    closePhaseTitleEditor();
-  };
-  /** Волна 21 (F-1): перестановка дня в неделе; expandedWeek не меняется (как и выбор дня). */
-  const moveDay = (week: number, day: number, dir: -1 | 1) => {
-    const res = moveDayInWeek(plan, { week, day, dir });
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось переместить день'), 2400);
-      return;
-    }
-    if (res.changedWeeks.length === 0) {
-      doMsg('ℹ ' + (res.warnings[0] || 'Перемещение не требуется'), 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Перемещение не сохранено (квота)', 2400);
-      return;
-    }
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`✅ День перемещён${warnings}`, 2400);
-    setDupWeekConfirm(null);
-    closePhaseTitleEditor();
-  };
-  /** Волна 21 (F-8): открыть/закрыть inline-редактор названия блока недели. */
-  const openPhaseTitleEditor = (weekNo: number, currentTitle: string) => {
-    if (phaseTitleFor === weekNo) {
-      closePhaseTitleEditor();
-      return;
-    }
-    setDupWeekConfirm(null);
-    setAddFor(null);
-    setAddQuery('');
-    setAddStatus(null);
-    setRemoveFor(null);
-    setReplaceFor(null);
-    setCopyFor(null);
-    setCopyStatus(null);
-    setPhaseTitleFor(weekNo);
-    setPhaseTitleDraft(currentTitle);
-  };
-  /** Волна 21 (F-8): сохранить/очистить название блока (пустая строка → снять поле). */
-  const savePhaseTitle = (weekNo: number, override?: string) => {
-    const raw = override !== undefined ? override : phaseTitleDraft;
-    const trimmed = raw.trim();
-    const res = setWeekPhaseTitleInPlan(plan, { week: weekNo, title: trimmed === '' ? null : trimmed });
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось сохранить название блока'), 2400);
-      return;
-    }
-    if (res.changedWeeks.length === 0) {
-      closePhaseTitleEditor();
-      doMsg('ℹ ' + (res.warnings[0] || 'Название блока не изменилось'), 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Название блока не сохранено (квота)', 2400);
-      return;
-    }
-    closePhaseTitleEditor();
-    doMsg(trimmed === '' ? '✅ Название блока очищено' : '✅ Название блока сохранено', 2400);
-  };
-  /** Волна 18: продублировать день (сессию) недели — inline-кнопка в шапке дня. */
-  const duplicateDay = (week: number, day: number) => {
-    const res = duplicateDayInPlan(plan, { week, day });
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось продублировать день'), 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Дублирование не сохранено (квота)', 2400);
-      return;
-    }
-    const targetWeek = res.plan.weeksData.find((w) => w && w.week === week);
-    const days = targetWeek ? targetWeek.sessions.map((s) => Number(s.day)).filter((n) => Number.isFinite(n)) : [];
-    const newDay = days.length ? Math.max(...days) : day + 1;
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`✅ День продублирован (нед ${week} · день ${day}→${newDay})${warnings}`, 2400);
-  };
-  /**
-   * Волна 18/20: скопировать упражнение (любой источник, с учётом occurrence) в целевую
-   * сессию плана — общий путь для копирования текущей карточки и источника из другой сессии.
-   */
-  const runCopyExercise = (
-    src: { week: number; day: number; exerciseId: string; occurrence: number },
-    srcKey: string,
-    dstWeek: number,
-    dstDay: number,
-  ) => {
-    const res = copyExerciseToSession(plan, src, { week: dstWeek, day: dstDay });
-    if (!res.ok || !res.plan) {
-      const text = '⚠ ' + (res.error || 'Не удалось скопировать упражнение');
-      setCopyStatus({ key: srcKey, tone: 'err', text });
-      doMsg(text, 2400);
-      return;
-    }
-    if (res.changedWeeks.length === 0) {
-      const text = 'ℹ ' + (res.warnings[0] || 'Упражнение уже есть в этой сессии');
-      setCopyStatus({ key: srcKey, tone: 'warn', text });
-      doMsg(text, 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      const text = '⚠ Копирование не сохранено (квота)';
-      setCopyStatus({ key: srcKey, tone: 'err', text });
-      doMsg(text, 2400);
-      return;
-    }
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    const text = `✅ Скопировано в нед ${dstWeek} · дн ${dstDay}${warnings}`;
-    setCopyStatus({ key: srcKey, tone: res.warnings.length ? 'warn' : 'ok', text });
-    doMsg(text, 2400);
-    closeCopyPanel();
-  };
-  /** Волна 18: копирование текущего упражнения карточки (источник = wk.week/sess.day/ex/occurrence). */
-  const handleCopyExercise = (
-    srcWeek: number,
-    srcDay: number,
-    ex: { id: string; name: string },
-    occurrence: number,
-    srcKey: string,
-    dstWeek: number,
-    dstDay: number,
-  ) => runCopyExercise({ week: srcWeek, day: srcDay, exerciseId: ex.id, occurrence }, srcKey, dstWeek, dstDay);
-  /**
-   * Волна 16: применить упражнение из этой недели/дня ко всем другим неделям плана.
-   * Волна 17: occurrence — 0-based вхождение среди дублей id в сессии (импортированные
-   * планы), чтобы источник выбирался однозначно; в целевых неделях обновляются все вхождения.
-   */
-  const applyExerciseToAllWeeks = (week: number, day: number, ex: { id: string; name: string }, occurrence: number) => {
-    const res = applyExerciseToWeeks(plan, { week, day, exerciseId: ex.id, occurrence }, 'all');
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось применить упражнение к неделям'), 2400);
-      return;
-    }
-    if (res.changedWeeks.length === 0) {
-      doMsg(
-        'ℹ ' + (res.warnings[0] || 'Изменений нет: упражнение уже применено или не найдено в других неделях'),
-        2400,
-      );
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Применение не сохранено (квота)', 2400);
-      return;
-    }
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`✅ Схема применена в ${res.changedWeeks.length} нед.${warnings}`, 2400);
-  };
-  /**
-   * Волна 21 (F-7): переключить суперсет упражнения — в группе → разъединить
-   * (unlinkSuperset), вне группы → связать со следующим упражнением сессии
-   * (linkSupersetWithNext). Обработка результата/undo/квота — как у остальных правок;
-   * safety не гейтит; панели не открывает.
-   */
-  const handleToggleSuperset = (
-    week: number,
-    day: number,
-    ex: { id: string; name: string; supersetGroup?: string },
-    occurrence: number,
-  ) => {
-    const inGroup = normalizeSupersetGroup(ex.supersetGroup) !== null;
-    const res = inGroup
-      ? unlinkSuperset(plan, { week, day, exerciseId: ex.id, occurrence })
-      : linkSupersetWithNext(plan, { week, day, exerciseId: ex.id, occurrence });
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось изменить суперсет'), 2400);
-      return;
-    }
-    if (res.changedWeeks.length === 0) {
-      doMsg('ℹ ' + (res.warnings[0] || 'Изменений нет'), 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Суперсет не сохранён (квота)', 2400);
-      return;
-    }
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`⛓ Суперсет: ${inGroup ? 'разъединено' : 'связано'}${warnings}`, 2400);
-  };
-  /**
-   * Волна 22 (F-7): расширить существующий суперсет — добавить следующее упражнение
-   * сессии в группу текущего (linkSupersetWithNext). Обработка результата/undo/квота —
-   * как у handleToggleSuperset; движок сам проверяет лимит 4 и чужую группу.
-   */
-  const handleAddNextToSuperset = (
-    week: number,
-    day: number,
-    ex: { id: string; name: string; supersetGroup?: string },
-    occurrence: number,
-  ) => {
-    const res = linkSupersetWithNext(plan, { week, day, exerciseId: ex.id, occurrence });
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось добавить в суперсет'), 2400);
-      return;
-    }
-    if (res.changedWeeks.length === 0) {
-      doMsg('ℹ ' + (res.warnings[0] || 'Изменений нет'), 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Суперсет не сохранён (квота)', 2400);
-      return;
-    }
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`⛓ Суперсет: добавлено в группу${warnings}`, 2400);
-  };
-  /**
-   * Волна 16: удалить упражнение из сессии после inline-подтверждения.
-   * Волна 17: occurrence — 0-based вхождение среди дублей id в сессии; удаляется
-   * ровно выбранная карточка, остальные дубли остаются.
-   */
-  const confirmRemoveExercise = (week: number, day: number, ex: { id: string; name: string }, occurrence: number) => {
-    const res = removeExerciseFromPlan(plan, { week, day, exerciseId: ex.id, occurrence });
-    if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось удалить упражнение'), 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Удаление не сохранено (квота)', 2400);
-      return;
-    }
-    setRemoveFor(null);
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`🗑 Удалено: ${ex.name}${warnings}`, 2400);
-  };
-  /** Волна 17: добавить упражнение из каталога ТА/стронга в сессию (undo как у остальных правок). */
-  const handleAddExerciseInSession = (week: number, day: number, opt: { id: string; name: string }) => {
-    const sessionKey = `${week}:${day}`;
-    const res = addExerciseToSession(plan, { week, day, exerciseId: opt.id }, opt.id);
-    if (!res.ok || !res.plan) {
-      const text = '⚠ ' + (res.error || 'Не удалось добавить упражнение');
-      setAddStatus({ sessionKey, tone: 'err', text });
-      doMsg(text, 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      const text = '⚠ Добавление не сохранено (квота)';
-      setAddStatus({ sessionKey, tone: 'err', text });
-      doMsg(text, 2400);
-      return;
-    }
-    const name = res.exerciseName || opt.name;
-    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    const text = `✅ Добавлено: ${name}${warnings}`;
-    setAddStatus({ sessionKey, tone: res.warnings.length ? 'warn' : 'ok', text });
-    doMsg(text, 2400);
-    addReturnFocusRef.current = true;
-    setAddFor(null);
-    setAddQuery('');
-  };
-  /** Волна 14: пересборка остатка плана по журналу — прожитые недели не меняются. */
-  const hasPlanLogs = sessionLogs.some((l) => l && l.planId === plan.id);
-  const canReplanRemainder = weeksCount >= 2 && hasPlanLogs;
-  const handleReplanRemainder = () => {
-    replanAppliedSigRef.current = null;
-    const res = replanRemainder(plan, sessionLogs, {});
-    if (!res.ok || !res.plan) {
-      const text = res.error || 'Пересборка недоступна';
-      setReplanInfo({ tone: 'warn', text, warnings: [] });
-      doMsg('⚠ ' + text, 2600);
-      return;
-    }
-    if (res.changedWeeks.length === 0) {
-      const text = res.note || 'Изменений нет: факт совпадает с планом';
-      setReplanInfo({ tone: 'info', text, warnings: res.warnings || [], factSig: planFactSig });
-      doMsg(text, 2400);
-      return;
-    }
-    rememberBeforeEdit();
-    const saved = commitWholePlan(res.plan);
-    if (!saved) {
-      pendingBeforeRef.current = null;
-      setReplanInfo({ tone: 'warn', text: 'Пересборка не сохранена (квота)', warnings: [] });
-      doMsg('⚠ Пересборка не сохранена (квота)', 2400);
-      return;
-    }
-    // Ревью волны 14: эффект [plan] не должен принять этот же результат за внешнюю правку.
-    replanAppliedSigRef.current = planWeeksSignature(res.plan);
-    // Волна 18: успешное gated-действие сбрасывает ручной override — сигнал нужно подтверждать заново.
-    setSafetyOverride(null);
-    setSafetyOverrideConfirm(false);
-    const text = `♻ Остаток пересобран: нед ${res.changedWeeks.join(', ')} (упр ${res.changedExercises.length})`;
-    setReplanInfo({ tone: 'ok', text, warnings: res.warnings || [], factSig: planFactSig });
-    doMsg(text, 2800);
-  };
-  /** Волна 15: явное применение выбранных предложений калибровки ПМ (веса недель не пересчитываются). */
-  const applyCalibration = () => {
-    if (selectedPmSuggestions.length === 0) return;
-    rememberBeforeEdit();
-    clearReplanInfo();
-    const next = applyWorkMaxSuggestions(plan, selectedPmSuggestions);
-    calibrationPendingWmRef.current = JSON.stringify(next.workMax || {});
-    const saved = commitWholePlan(next);
-    if (!saved) {
-      calibrationPendingWmRef.current = null;
-      pendingBeforeRef.current = null;
-      doMsg('⚠ Калибровка ПМ не сохранена (квота)', 2600);
-      return;
-    }
-    setPmAppliedNote(PM_CALIBRATION_APPLIED_TEXT);
-    // Волна 18: после успешной калибровки ручной override сбрасывается.
-    setSafetyOverride(null);
-    setSafetyOverrideConfirm(false);
-    doMsg('ПМ обновлены (веса недель не пересчитаны — пересоберите остаток)', 2800);
-  };
-  /** «Где я в сезоне»: активный блок по дате старта годового плана. */
-  const seasonNow = React.useMemo(() => {
-    try {
-      return activeSeasonBlockForDate(annual);
-    } catch {
-      return null;
-    }
-  }, [annual]);
+
+  const {
+    onUpdateEx,
+    onUpdateSet,
+    onMoveEx,
+    onMedleyChange,
+    canUndoHistory,
+    canRedoHistory,
+    setLogTick,
+    bumpLogs,
+    sessionLogs,
+    planFactSig,
+    replanFactStale,
+    pmCalibration,
+    closedLoop,
+    safetyBlockerKey,
+    safetyBlockedLive,
+    safetyOverrideConfirm,
+    setSafetyOverride,
+    setSafetyOverrideConfirm,
+    safetyOverrideActive,
+    safetyGated,
+    pmDeselected,
+    setPmDeselected,
+    togglePmKey,
+    selectedPmSuggestions,
+    progressByWeek,
+    weekOptions,
+    setCmpWeekA,
+    setCmpWeekB,
+    compareA,
+    compareB,
+    weekCompare,
+    weekCompareActual,
+  } = useStrengthSportPlanLive({
+    plan,
+    history,
+    replanInfo,
+    onLogChange,
+    onUpdateExProp,
+    onUpdateSetProp,
+    onMoveExProp,
+    onMedleyChangeProp,
+    rememberBeforeEdit,
+    clearReplanInfo,
+  });
+
+  const {
+    collapsedDays,
+    collapsedEx,
+    toggleDay,
+    toggleEx,
+    runnerOpen,
+    setRunnerOpen,
+    runnerFromLog,
+    setRunnerFromLog,
+    meetOpen,
+    setMeetOpen,
+    replaceFor,
+    setReplaceFor,
+    removeFor,
+    setRemoveFor,
+    addFor,
+    setAddFor,
+    dupWeekConfirm,
+    setDupWeekConfirm,
+    phaseTitleFor,
+    setPhaseTitleFor,
+    phaseTitleDraft,
+    setPhaseTitleDraft,
+    closePhaseTitleEditor,
+    addQuery,
+    setAddQuery,
+    addStatus,
+    setAddStatus,
+    ADD_LIMIT,
+    addResults,
+    addPanelId,
+    addSearchRef,
+    addBtnRefs,
+    addOpenerRef,
+    addReturnFocusRef,
+    copyFor,
+    setCopyFor,
+    copyStatus,
+    setCopyStatus,
+    copyFilter,
+    setCopyFilter,
+    copySourceMode,
+    setCopySourceMode,
+    copySourceSession,
+    setCopySourceSession,
+    copySourcePick,
+    setCopySourcePick,
+    clearCopySource,
+    closeCopyPanel,
+    demoAckForId,
+    toggleDemoAck,
+  } = useStrengthSportPlanUi({ plan, expandedWeek, setPmDeselected });
+
+  const {
+    applyExerciseReplace,
+    performDuplicateWeek,
+    duplicateWeek,
+    moveWeek,
+    moveDay,
+    openPhaseTitleEditor,
+    savePhaseTitle,
+    duplicateDay,
+    runCopyExercise,
+    handleCopyExercise,
+    applyExerciseToAllWeeks,
+    handleToggleSuperset,
+    handleAddNextToSuperset,
+    confirmRemoveExercise,
+    handleAddExerciseInSession,
+    hasPlanLogs,
+    canReplanRemainder,
+    handleReplanRemainder,
+    applyCalibration,
+  } = useStrengthSportPlanActions({
+    plan,
+    weeksCount,
+    sessionLogs,
+    planFactSig,
+    selectedPmSuggestions,
+    onToggleWeek,
+    doMsg,
+    rememberBeforeEdit,
+    clearReplanInfo,
+    commitWholePlan,
+    pendingBeforeRef,
+    replanAppliedSigRef,
+    calibrationPendingWmRef,
+    setPmAppliedNote,
+    setReplanInfo,
+    setSafetyOverride,
+    setSafetyOverrideConfirm,
+    setReplaceFor,
+    setRemoveFor,
+    dupWeekConfirm,
+    setDupWeekConfirm,
+    phaseTitleFor,
+    phaseTitleDraft,
+    setPhaseTitleFor,
+    setPhaseTitleDraft,
+    closePhaseTitleEditor,
+    setAddFor,
+    setAddQuery,
+    setAddStatus,
+    addReturnFocusRef,
+    setCopyFor,
+    setCopyStatus,
+    closeCopyPanel,
+  });
+
+  const {
+    seasonNow,
+    planProvenanceText,
+    planPedSubstances,
+    planPedContext,
+    placeholderWorkMax,
+    hasPlaceholderWorkMax,
+    demoWorkMax,
+    demoBlocked,
+    planValidation,
+    validationErrors,
+    validationWarnings,
+    validationItems,
+    validationHasMore,
+    validationShown,
+    validationHiddenCount,
+    buildWarningsAll,
+    liveValidationTexts,
+    buildWarningsUnique,
+    buildWarningsHasMore,
+    buildWarningsShown,
+    buildWarningsHiddenCount,
+    medleyEvents,
+    eventDaysCount,
+  } = useStrengthSportPlanDerived({
+    plan,
+    annual,
+    demoAckForId,
+    validationExpanded,
+    buildWarningsExpanded,
+  });
   const methodology = taMethodologyRows(plan.mode);
-  const planProvenanceText = formatPlanSourceText(
-    plan.source && isPlanSourceShape(plan.source) ? plan.source : undefined,
-  );
-  // W6B: вещества из снимка входа (только строки-названия; дозы не читаются/не показываются).
-  const planPedSubstances = React.useMemo<string[]>(() => {
-    const raw = (plan.inputSnapshot as any)?.peds;
-    return Array.isArray(raw) ? raw.filter((x: unknown): x is string => typeof x === 'string') : [];
-  }, [plan.inputSnapshot]);
-  const planPedContext = (plan.inputSnapshot as any)?.pedContext as
-    { phase?: 'none' | 'on_cycle' | 'pct' | 'trt' | 'unknown'; contested?: boolean } | undefined;
-  const placeholderWorkMax: string[] = collectPlaceholderWorkMax(plan);
-  const hasPlaceholderWorkMax = placeholderWorkMax.length > 0;
-  // Волна 14: происхождение ПМ по ключам — seed-значения, не отмеченные пользовательскими
-  // (включая план на засеянных демо-ПМ, который не ловит placeholder-баннер).
-  const demoWorkMax: string[] = (() => {
-    const snap = plan.inputSnapshot;
-    const wm = snap?.workMax ?? plan.workMax;
-    if (!wm) return [];
-    const placeholderSet = new Set(placeholderWorkMax);
-    return demoWorkMaxKeys(wm, snap?.userWorkMaxKeys)
-      .filter((k) => {
-        const v = Number((wm as any)[k]);
-        return Number.isFinite(v) && v > 0;
-      })
-      .filter((k) => isModeWorkMaxKey(plan.mode, k))
-      .filter((k) => !placeholderSet.has(k));
-  })();
-  const demoBlocked = hasPlaceholderWorkMax && demoAckForId !== plan.id;
-  // Волна 14/15: сводная ПРОВЕРКА текущего плана (errors/warnings живого движка) — компактный блок вверху.
-  const planValidation = validateStrengthSportPlan(plan);
-  const validationErrors: string[] = Array.isArray(planValidation?.errors) ? planValidation.errors : [];
-  const validationWarnings: string[] = Array.isArray(planValidation?.warnings) ? planValidation.warnings : [];
-  const validationItems = [
-    ...validationErrors.map((text) => ({ kind: 'error' as const, text })),
-    ...validationWarnings.map((text) => ({ kind: 'warn' as const, text })),
-  ];
-  const validationHasMore = validationItems.length > 6;
-  const validationShown = validationExpanded ? validationItems : validationItems.slice(0, 6);
-  const validationHiddenCount = validationItems.length - validationShown.length;
-  // Волна 17 (аудит P2-3): снимок buildWarnings сборки/финализации отдельно от live-проверки:
-  // дедуп по точному тексту с live-ошибками/предупреждениями, cap 6 + «ещё K».
-  const buildWarningsAll: string[] = Array.isArray(plan.buildWarnings)
-    ? plan.buildWarnings.filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
-    : [];
-  const liveValidationTexts = new Set<string>([...validationErrors, ...validationWarnings]);
-  const buildWarningsUnique = buildWarningsAll.filter((w) => !liveValidationTexts.has(w));
-  const buildWarningsHasMore = buildWarningsUnique.length > 6;
-  const buildWarningsShown = buildWarningsExpanded ? buildWarningsUnique : buildWarningsUnique.slice(0, 6);
-  const buildWarningsHiddenCount = buildWarningsUnique.length - buildWarningsShown.length;
-  const medleyEvents = medleyEventsForPlan(plan);
-  const eventDaysCount = plan.weeksData.filter((w) => w.sessions.some((s) => s.sessionTag === 'event_day')).length;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {seasonNow && (

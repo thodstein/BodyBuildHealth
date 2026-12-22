@@ -5,7 +5,7 @@
  *  - каждое id, инъектируемое finalizeStrengthSportPlan (plate_pinch, dead_hang, plank,
  *    hammer_curl, sandbag_carry, кондиция sled/tire), есть в SS_EX_META, exercise-why
  *    и KNOWN_IDS инструкций; инструкция не generic (source 'ss-meta');
- *  - plate_pinch/dead_hang — известные id каталога SS (101 id: union SS_EX_META ∪ WHY);
+ *  - plate_pinch/dead_hang — известные id каталога SS (101 → 121 id: union SS_EX_META ∪ WHY);
  *  - имя инъецированного упражнения совпадает с каноном getExerciseMeta(id).name;
  *  - предупреждение grip-prehab говорит о plate_pinch/dead_hang (не wrist_curl),
  *    QL-инъекция — «Перенос мешка» (id sandbag_carry), не «Чемоданная переноска».
@@ -183,9 +183,9 @@ describe('W1C: инъекции финализатора имеют канон �
     expect(getExerciseMeta('dead_hang')!.name).toBe('Вис на турнике');
   });
 
-  it('KNOWN_IDS = 101: listInstructionIds включает plate_pinch/dead_hang, инструкции не generic', () => {
+  it('KNOWN_IDS = 121: listInstructionIds включает plate_pinch/dead_hang, инструкции не generic', () => {
     const ids = listInstructionIds();
-    expect(ids.length).toBe(101);
+    expect(ids.length).toBe(121);
     expect(ids).toContain('plate_pinch');
     expect(ids).toContain('dead_hang');
     for (const id of ['plate_pinch', 'dead_hang']) {

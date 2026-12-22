@@ -362,7 +362,7 @@ describe('W7B UI: поля входа TP-B-02/08', () => {
       expect(ex.getAttribute('aria-label')).toBeTruthy();
       expect(fav.getAttribute('aria-label')).toBeTruthy();
       expect(ex.getAttribute('placeholder') || '').toContain('back_squat');
-      expect(q(container, '[data-ss="excluded-exercises-hint"]')?.textContent || '').toContain('101 id');
+      expect(q(container, '[data-ss="excluded-exercises-hint"]')?.textContent || '').toContain('121 id');
       fireEvent.change(ex, { target: { value: ' Back_Squat, SNATCH_PULL  back_squat ' } });
       fireEvent.change(fav, { target: { value: 'hang_snatch,power_snatch' } });
       await waitFor(() => {
@@ -790,6 +790,11 @@ describe('W7B UI: kit-контракт и persist', () => {
       resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportConstructor.tsx'),
       'utf8',
     );
+    // Карточка «Оборудование и здоровье» вынесена в StrengthSportEquipmentHealthCard.tsx.
+    const equipSrc = readFileSync(
+      resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportEquipmentHealthCard.tsx'),
+      'utf8',
+    );
     for (const marker of [
       'input-summary',
       'summary-accounted',
@@ -798,12 +803,6 @@ describe('W7B UI: kit-контракт и persist', () => {
       'pick-program-instead',
       'excluded-exercises',
       'favorite-exercises',
-      'allow-exotic',
-      'avoid-axial',
-      'tire-fixed-mass',
-      'bw-capability',
-      'bw-pullups',
-      'bw-dips',
       'session-duration-cap',
       'pm-hint-from-log',
       'pm-hint-apply',
@@ -812,9 +811,13 @@ describe('W7B UI: kit-контракт и persist', () => {
     ]) {
       expect(src, marker).toContain(`data-ss="${marker}"`);
     }
-    expect(src).not.toMatch(/window\s*\.\s*(confirm|alert|prompt)\s*\(/);
-    expect(src).not.toMatch(/<select[\s>]/);
-    expect(src).not.toMatch(/type="checkbox"/);
+    for (const marker of ['allow-exotic', 'avoid-axial', 'tire-fixed-mass', 'bw-capability', 'bw-pullups', 'bw-dips']) {
+      expect(equipSrc, marker).toContain(`data-ss="${marker}"`);
+    }
+    const combined = [src, equipSrc].join('\n');
+    expect(combined).not.toMatch(/window\s*\.\s*(confirm|alert|prompt)\s*\(/);
+    expect(combined).not.toMatch(/<select[\s>]/);
+    expect(combined).not.toMatch(/type="checkbox"/);
     localStorage.setItem(SESSION_LOG_KEY, JSON.stringify([LOG_ENTRY]));
     setDraft({
       step: 'split',

@@ -1520,7 +1520,9 @@ const SS_HOSTILE = [
   [/setAttribute\(\s*['"]download['"]/, '<a download> attribute'],
 ];
 const SS_HOSTILE_FILES = readdirSync(join(root, SS_UI_DIR))
-  .filter((f) => f.endsWith('.tsx') || f === 'clipboard.ts' || f === 'useStrengthSportWizard.ts')
+  // Т-3 (2026-12-22): логика вынесена и в .ts-хуки/контроллеры — сканируем все
+  // не-тестовые .ts/.tsx strength-sport, чтобы hostile-API не обошли новый файл.
+  .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
   .map((f) => `${SS_UI_DIR}/${f}`)
   .concat([
     ...SS_HUB_FILES,
@@ -1546,9 +1548,11 @@ for (const f of SS_HOSTILE_FILES) {
   }
 }
 for (const [file, needle, label] of [
-  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'printHtmlApk', 'ss print'],
-  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'saveTextFileApk', 'ss json/ics'],
-  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'shareOutcomeLabel', 'ss outcome label'],
+  // Сезон/экспорт вынесены в strength-sport-season-controller.ts — маркеры держим у владельцев.
+  [`${SS_UI_DIR}/strength-sport-season-controller.ts`, 'printHtmlApk', 'ss print'],
+  [`${SS_UI_DIR}/strength-sport-season-controller.ts`, 'saveTextFileApk', 'ss json/ics'],
+  [`${SS_UI_DIR}/strength-sport-season-controller.ts`, 'shareOutcomeLabel', 'ss outcome label'],
+  [`${SS_UI_DIR}/strength-sport-season-controller.ts`, 'copyText', 'ss season copy'],
   [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'copyText', 'ss copy'],
   [`${SS_UI_DIR}/StrengthSportPlanView.tsx`, 'copyText', 'ss plan copy'],
   [`${SS_UI_DIR}/StrengthExportActions.tsx`, 'printHtmlApk(', 'ss export print'],

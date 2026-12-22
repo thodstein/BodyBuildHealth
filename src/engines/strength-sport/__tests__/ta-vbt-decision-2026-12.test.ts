@@ -38,7 +38,21 @@ describe('P1-7: решение по VBT — вне UI, движок для legac
   });
 
   it('источники UI: в конструкторе/мастере нет VBT-ввода, LVP-калибровка на месте', () => {
-    const ctor = read('src/ui/screens/strength-sport/StrengthSportConstructor.tsx');
+    // Группа конструктора: сам экран + вынесенные сезонный контроллер и шаги/карточки.
+    const ctor = [
+      'src/ui/screens/strength-sport/StrengthSportConstructor.tsx',
+      'src/ui/screens/strength-sport/strength-sport-season-controller.ts',
+      'src/ui/screens/strength-sport/StrengthSportQualityStep.tsx',
+      'src/ui/screens/strength-sport/StrengthSportExportStep.tsx',
+      'src/ui/screens/strength-sport/StrengthSportSeasonCard.tsx',
+      'src/ui/screens/strength-sport/StrengthSportCheckinCard.tsx',
+      'src/ui/screens/strength-sport/StrengthSportEquipmentHealthCard.tsx',
+      'src/ui/screens/strength-sport/StrengthSportOutsideStep.tsx',
+      'src/ui/screens/strength-sport/StrengthSportToolsStep.tsx',
+      'src/ui/screens/strength-sport/StrengthSportGymProfilesBlock.tsx',
+    ]
+      .map(read)
+      .join('\n');
     const wizard = read('src/ui/screens/strength-sport/useStrengthSportWizard.ts');
     expect(ctor).not.toMatch(/velocityLossPct\s*:/);
     expect(ctor).not.toMatch(/setVelocityLoss/);

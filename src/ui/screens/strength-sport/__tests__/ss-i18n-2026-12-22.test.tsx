@@ -13,6 +13,7 @@ import { getLocale, setLocale } from '../../../../data/interactions-labels';
 import { SS_EN_DICT, SS_I18N_KEY_STRINGS, ssT, useSsT } from '../strength-sport-i18n';
 import { StrengthSportConstructor } from '../StrengthSportConstructor';
 import { StrengthSportLocaleToggle } from '../StrengthSportLocaleToggle';
+import { StrengthSportOutsideStep } from '../StrengthSportOutsideStep';
 
 beforeEach(() => {
   localStorage.clear();
@@ -102,5 +103,35 @@ describe('F-15: переключатель RU/EN меняет ключевые �
     expect(getLocale()).toBe('ru');
     expect(container.textContent).toContain('Тяжёлая атлетика — PRO');
     expect(container.textContent).toContain('Мои планы');
+  });
+
+  it('StrengthSportOutsideStep: EN переводит заголовок, подписи и aria-label, RU возвращает исходный текст', () => {
+    const { container } = render(
+      <StrengthSportOutsideStep
+        outsideEnabled
+        setOutsideEnabled={() => {}}
+        outside={{ sessionsPerWeek: 2, avgDurationMin: 60, avgSRPE: 7 }}
+        setOutside={() => {}}
+        outsideMetrics={null}
+        diaryLoad={null}
+        acwr={null}
+        navRow={null}
+      />,
+    );
+    expect(container.textContent).toContain('Вне зала — поле / кроссфит');
+    expect(container.textContent).toContain('Нагрузка вне зала');
+    expect(container.textContent).toContain('Сессий / нед');
+    expect(container.querySelector('input[type="range"]')?.getAttribute('aria-label')).toBe(
+      'Вне зала: сессий в неделю',
+    );
+
+    act(() => setLocale('en'));
+    expect(container.textContent).toContain('Outside the gym — field / crossfit');
+    expect(container.textContent).toContain('Outside-gym load');
+    expect(container.textContent).toContain('Sessions / wk');
+    expect(container.querySelector('input[type="range"]')?.getAttribute('aria-label')).toBe(
+      'Outside the gym: sessions per week',
+    );
+    expect(container.textContent).not.toContain('Вне зала — поле / кроссфит');
   });
 });

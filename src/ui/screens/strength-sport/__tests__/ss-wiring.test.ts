@@ -11,6 +11,9 @@ import { resolve } from 'node:path';
 
 const DIR = resolve(__dirname, '..');
 const CTOR = readFileSync(resolve(DIR, 'StrengthSportConstructor.tsx'), 'utf8');
+const QUALITY = readFileSync(resolve(DIR, 'StrengthSportQualityStep.tsx'), 'utf8');
+const EXPORT = readFileSync(resolve(DIR, 'StrengthSportExportStep.tsx'), 'utf8');
+const ACTIONS = readFileSync(resolve(DIR, 'StrengthExportActions.tsx'), 'utf8');
 const VIEW = readFileSync(resolve(DIR, 'StrengthSportPlanView.tsx'), 'utf8');
 const KIT = readFileSync(resolve(DIR, 'StrengthUI.tsx'), 'utf8');
 
@@ -53,8 +56,11 @@ describe('конструктор ТА/стронга: сборка, сохран
 
   it('buildStrengthSportReport вызывается в экспорте', () => {
     const exportPane = between(CTOR, "{step === 'export' && (", "{step === 'plan' && plan && (");
-    expect(exportPane).toContain('buildStrengthSportReport(plan)');
-    expect(exportPane).toContain('onClick={exportToUserProgram}');
+    expect(exportPane).toContain('<StrengthSportExportStep');
+    expect(EXPORT).toContain('buildStrengthSportReport(plan)');
+    expect(EXPORT).toContain('onClick={exportToUserProgram}');
+    // Сам вызов отчёта живёт в едином StrengthExportActions (в комментарии ExportStep — только якорь).
+    expect(ACTIONS).toContain('buildStrengthSportReport(plan)');
   });
 
   it('StrengthSportPlanView получает plan и onExportProgram + колбэки правок', () => {
@@ -120,27 +126,27 @@ describe('PlanView: правки упражнений и сетов реальн
   });
 
   it('волна 7: 6 контентных карточек смонтированы в plan/quality, свёрнуты, sm-* скрыты для ТА', () => {
-    for (const host of [
-      'ta-rules-pro-host',
-      'sm-event-book-host',
-      'sm-cue-pack-host',
-      'glossary-pro-host',
-      'methodology-guide-host',
-      'cycles-guide-host',
-    ]) {
-      expect(CTOR).toContain(`data-ss="${host}"`);
+    // Шаг «Качество» вынесен в StrengthSportQualityStep.tsx — проверяем владельца каждой карточки.
+    for (const [name, src, host] of [
+      ['Constructor', CTOR, 'ta-rules-pro-host'],
+      ['Constructor', CTOR, 'sm-event-book-host'],
+      ['Constructor', CTOR, 'sm-cue-pack-host'],
+      ['QualityStep', QUALITY, 'glossary-pro-host'],
+      ['QualityStep', QUALITY, 'methodology-guide-host'],
+      ['QualityStep', QUALITY, 'cycles-guide-host'],
+    ] as const) {
+      expect(src, `${name}: host ${host}`).toContain(`data-ss="${host}"`);
     }
-    const cards = [
-      'StrengthGlossaryProCard',
-      'StrengthMethodologyGuideCard',
-      'StrengthCyclesGuideCard',
-      'StrengthTaRulesCard',
-      'StrengthSmEventPlaybookCard',
-      'StrengthSmCuePackCard',
-    ];
-    for (const card of cards) {
-      expect(CTOR).toContain(`import { ${card} } from './${card}'`);
-      expect(CTOR).toContain(`<${card} defaultOpen={false} />`);
+    for (const [src, card] of [
+      [CTOR, 'StrengthTaRulesCard'],
+      [CTOR, 'StrengthSmEventPlaybookCard'],
+      [CTOR, 'StrengthSmCuePackCard'],
+      [QUALITY, 'StrengthGlossaryProCard'],
+      [QUALITY, 'StrengthMethodologyGuideCard'],
+      [QUALITY, 'StrengthCyclesGuideCard'],
+    ] as const) {
+      expect(src, `${card}: import`).toContain(`import { ${card} } from './${card}'`);
+      expect(src, `${card}: mount`).toContain(`<${card} defaultOpen={false} />`);
     }
     const smBlock = between(CTOR, "{(plan?.mode ?? mode) !== 'weightlifting' && (", '</>');
     expect(smBlock).toContain('<StrengthSmEventPlaybookCard defaultOpen={false} />');

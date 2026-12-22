@@ -46,10 +46,12 @@ vi.mock('../../../../core/apk-share', () => ({
 const ROOT = resolve(__dirname, '../../../../..');
 const ACTIONS_PATH = 'src/ui/screens/strength-sport/StrengthExportActions.tsx';
 const CTOR_PATH = 'src/ui/screens/strength-sport/StrengthSportConstructor.tsx';
+const EXPORT_PATH = 'src/ui/screens/strength-sport/StrengthSportExportStep.tsx';
 const VIEW_PATH = 'src/ui/screens/strength-sport/StrengthSportPlanView.tsx';
 
 const ACTIONS_SRC = readFileSync(resolve(ROOT, ACTIONS_PATH), 'utf8');
 const CTOR_SRC = readFileSync(resolve(ROOT, CTOR_PATH), 'utf8');
+const EXPORT_SRC = readFileSync(resolve(ROOT, EXPORT_PATH), 'utf8');
 const VIEW_SRC = readFileSync(resolve(ROOT, VIEW_PATH), 'utf8');
 
 /** Не-комментарный код: JSX/блочные комментарии и строчные `//` убираются. */
@@ -240,9 +242,10 @@ describe('Единый экспорт: source-guard', () => {
     }
   });
 
-  it('Constructor и PlanView импортируют и рендерят StrengthExportActions', () => {
+  it('Constructor (через StrengthSportExportStep) и PlanView импортируют и рендерят StrengthExportActions', () => {
+    expect(CTOR_SRC, 'Constructor: render шага экспорта').toContain('<StrengthSportExportStep');
     for (const [name, src] of [
-      ['Constructor', CTOR_SRC],
+      ['ExportStep', EXPORT_SRC],
       ['PlanView', VIEW_SRC],
     ] as const) {
       expect(src, `${name}: import`).toContain("import { StrengthExportActions } from './StrengthExportActions'");
@@ -250,8 +253,9 @@ describe('Единый экспорт: source-guard', () => {
     }
   });
 
-  it('в Constructor/PlanView не осталось дублирующих вызовов экспортных действий', () => {
+  it('в Constructor/ExportStep/PlanView не осталось дублирующих вызовов экспортных действий', () => {
     const ctorCode = codeOnly(CTOR_SRC);
+    const exportCode = codeOnly(EXPORT_SRC);
     const viewCode = codeOnly(VIEW_SRC);
     const duplicateCalls = [
       'buildStrengthSportReport(',
@@ -275,6 +279,7 @@ describe('Единый экспорт: source-guard', () => {
         continue;
       }
       expect(ctorCode, `Constructor duplicate ${call}`).not.toContain(call);
+      expect(exportCode, `ExportStep duplicate ${call}`).not.toContain(call);
       expect(viewCode, `PlanView duplicate ${call}`).not.toContain(call);
     }
     const ctorExportStart = ctorCode.indexOf("{step === 'export' && (");

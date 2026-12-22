@@ -8,9 +8,20 @@ import {
   comparePlanWeeks,
   comparePlanWeeksActual,
 } from '../../../engines/strength-sport/strength-sport-plan-history.engine';
-import { SectionCard, StrengthPopupSelect, TEXT_2, TEXT_3 } from './StrengthUI';
-import { compareRowStyle, signedDelta, weekComparePhaseLabel } from './strength-sport-planview-helpers';
+import { PHASE_RU, SectionCard, StrengthPopupSelect, TEXT_2, TEXT_3 } from './StrengthUI';
+import { compareRowStyle, signedDelta } from './strength-sport-planview-helpers';
 import { useSsT } from './strength-sport-i18n';
+
+function phaseLabel(
+  row: { phase: string; deload: boolean; taper: boolean },
+  L: (ru: string, en?: string) => string,
+): string {
+  const base = L(PHASE_RU[row.phase] || '—');
+  const extras: string[] = [];
+  if (row.deload) extras.push(L('разгрузка'));
+  if (row.taper) extras.push(L('тапер'));
+  return extras.length ? `${base} · ${extras.join(' · ')}` : base;
+}
 
 type Props = {
   plan: StrengthSportPlan;
@@ -39,28 +50,31 @@ export const PlanWeeksCompareCard: React.FC<Props> = ({
       <SectionCard
         icon="⚖️"
         title={L('Сравнение недель')}
-        subtitle="Сеты · тоннаж · топ-вес по workSets + факт журнала"
+        subtitle={L('Сеты · тоннаж · топ-вес по workSets + факт журнала')}
         collapsible
         defaultOpen
         summary={
           plan.weeksData.length >= 2
-            ? `Неделя ${compareA} vs ${compareB} · Δ сеты ${weekCompare.deltas ? signedDelta(weekCompare.deltas.sets) : '—'}`
-            : 'Нужно минимум 2 недели'
+            ? L(
+                `Неделя ${compareA} vs ${compareB} · Δ сеты ${weekCompare.deltas ? signedDelta(weekCompare.deltas.sets) : '—'}`,
+                `Week ${compareA} vs ${compareB} · Δ sets ${weekCompare.deltas ? signedDelta(weekCompare.deltas.sets) : '—'}`,
+              )
+            : L('Нужно минимум 2 недели')
         }
       >
         {plan.weeksData.length < 2 || !weekCompare.a || !weekCompare.b || !weekCompare.deltas ? (
-          <div style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.5 }}>Нужно минимум 2 недели</div>
+          <div style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.5 }}>{L('Нужно минимум 2 недели')}</div>
         ) : (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <StrengthPopupSelect
-                label="Неделя A"
+                label={L('Неделя A')}
                 value={compareA}
                 options={weekOptions}
                 onChange={(v) => setCmpWeekA(v)}
               />
               <StrengthPopupSelect
-                label="Неделя B"
+                label={L('Неделя B')}
                 value={compareB}
                 options={weekOptions}
                 onChange={(v) => setCmpWeekB(v)}
@@ -80,44 +94,64 @@ export const PlanWeeksCompareCard: React.FC<Props> = ({
                   color: TEXT_3,
                 }}
               >
-                <span>Метрика</span>
-                <span>Неделя A · {weekCompare.a.week}</span>
-                <span>Неделя B · {weekCompare.b.week}</span>
+                <span>{L('Метрика')}</span>
+                <span>
+                  {L('Неделя A')}
+                  {' · '}
+                  {weekCompare.a.week}
+                </span>
+                <span>
+                  {L('Неделя B')}
+                  {' · '}
+                  {weekCompare.b.week}
+                </span>
                 <span>Δ (B−A)</span>
               </div>
               <div data-ss="compare-row" data-metric="phase" style={compareRowStyle}>
-                <span style={{ color: TEXT_3 }}>Фаза/тип</span>
-                <span>{weekComparePhaseLabel(weekCompare.a)}</span>
-                <span>{weekComparePhaseLabel(weekCompare.b)}</span>
+                <span style={{ color: TEXT_3 }}>{L('Фаза/тип')}</span>
+                <span>{phaseLabel(weekCompare.a, L)}</span>
+                <span>{phaseLabel(weekCompare.b, L)}</span>
                 <span>—</span>
               </div>
               <div data-ss="compare-row" data-metric="sets" style={compareRowStyle}>
-                <span style={{ color: TEXT_3 }}>Сеты</span>
+                <span style={{ color: TEXT_3 }}>{L('Сеты')}</span>
                 <span>{weekCompare.a.sets}</span>
                 <span>{weekCompare.b.sets}</span>
                 <span>{signedDelta(weekCompare.deltas.sets)}</span>
               </div>
               <div data-ss="compare-row" data-metric="tonnage" style={compareRowStyle}>
-                <span style={{ color: TEXT_3 }}>Тоннаж, кг</span>
-                <span>{weekCompare.a.tonnageKg} кг</span>
-                <span>{weekCompare.b.tonnageKg} кг</span>
-                <span>{signedDelta(weekCompare.deltas.tonnageKg)} кг</span>
+                <span style={{ color: TEXT_3 }}>{L('Тоннаж, кг')}</span>
+                <span>
+                  {weekCompare.a.tonnageKg} {L('кг')}
+                </span>
+                <span>
+                  {weekCompare.b.tonnageKg} {L('кг')}
+                </span>
+                <span>
+                  {signedDelta(weekCompare.deltas.tonnageKg)} {L('кг')}
+                </span>
               </div>
               <div data-ss="compare-row" data-metric="topWeight" style={compareRowStyle}>
-                <span style={{ color: TEXT_3 }}>Топ вес, кг</span>
-                <span>{weekCompare.a.topWeightKg} кг</span>
-                <span>{weekCompare.b.topWeightKg} кг</span>
-                <span>{signedDelta(weekCompare.deltas.topWeightKg)} кг</span>
+                <span style={{ color: TEXT_3 }}>{L('Топ вес, кг')}</span>
+                <span>
+                  {weekCompare.a.topWeightKg} {L('кг')}
+                </span>
+                <span>
+                  {weekCompare.b.topWeightKg} {L('кг')}
+                </span>
+                <span>
+                  {signedDelta(weekCompare.deltas.topWeightKg)} {L('кг')}
+                </span>
               </div>
               <div data-ss="compare-actual" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: TEXT_3 }}>Факт по журналу</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: TEXT_3 }}>{L('Факт по журналу')}</div>
                 {weekCompareActual.a &&
                 weekCompareActual.b &&
                 weekCompareActual.deltas &&
                 (weekCompareActual.a.doneSets > 0 || weekCompareActual.b.doneSets > 0) ? (
                   <>
                     <div data-ss="compare-row" data-metric="actualSets" style={compareRowStyle}>
-                      <span style={{ color: TEXT_3 }}>Сеты факт / план</span>
+                      <span style={{ color: TEXT_3 }}>{L('Сеты факт / план')}</span>
                       <span>
                         {weekCompareActual.a.doneSets}/{weekCompareActual.a.plannedSets}
                       </span>
@@ -127,7 +161,7 @@ export const PlanWeeksCompareCard: React.FC<Props> = ({
                       <span>{signedDelta(weekCompareActual.deltas.doneSets)}</span>
                     </div>
                     <div data-ss="compare-row" data-metric="actualMade" style={compareRowStyle}>
-                      <span style={{ color: TEXT_3 }}>Сделано (make)</span>
+                      <span style={{ color: TEXT_3 }}>{L('Сделано (make)')}</span>
                       <span>
                         {weekCompareActual.a.madeSets} · {weekCompareActual.a.madePct}%
                       </span>
@@ -137,15 +171,21 @@ export const PlanWeeksCompareCard: React.FC<Props> = ({
                       <span>{signedDelta(weekCompareActual.deltas.madeSets)}</span>
                     </div>
                     <div data-ss="compare-row" data-metric="actualTonnage" style={compareRowStyle}>
-                      <span style={{ color: TEXT_3 }}>Тоннаж факт, кг</span>
-                      <span>{weekCompareActual.a.tonnageDoneKg} кг</span>
-                      <span>{weekCompareActual.b.tonnageDoneKg} кг</span>
-                      <span>{signedDelta(weekCompareActual.deltas.tonnageDoneKg)} кг</span>
+                      <span style={{ color: TEXT_3 }}>{L('Тоннаж факт, кг')}</span>
+                      <span>
+                        {weekCompareActual.a.tonnageDoneKg} {L('кг')}
+                      </span>
+                      <span>
+                        {weekCompareActual.b.tonnageDoneKg} {L('кг')}
+                      </span>
+                      <span>
+                        {signedDelta(weekCompareActual.deltas.tonnageDoneKg)} {L('кг')}
+                      </span>
                     </div>
                   </>
                 ) : (
                   <div data-ss="compare-actual-empty" style={{ fontSize: 11.5, color: TEXT_3, lineHeight: 1.45 }}>
-                    За эти недели записей в журнале нет — факт появится после отметки подходов в «Тренировке».
+                    {L('За эти недели записей в журнале нет — факт появится после отметки подходов в «Тренировке».')}
                   </div>
                 )}
               </div>

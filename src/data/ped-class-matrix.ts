@@ -61,7 +61,7 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     conditional: ['cabergoline (только по назначению врача при подтверждённом PRL; lab-gated)', 'tudca (при ↑АЛТ)'],
     doctorOnly: ['cabergoline', 'nebivolol'],
     interactions: ['кленбутерол + небиволол — β-антагонизм', '18+ 19-nor → PRL контроль'],
-    assayWarnings: ['PRL ↑ — характерно для 19-nor, повторное подтверждение', 'сон/тревога — дневник ежедневно'],
+    assayWarnings: ['PRL ↑ — характерно для 19-nor, повторное подтверждение', 'сон/тревога — дневник самонаблюдения'],
     phase: 'course',
   },
   {
@@ -89,7 +89,10 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     conditional: ['эритроцитаферез/флеботомия (по назначению врача)', 'telmisartan (АД)'],
     doctorOnly: ['эритроцитаферез', 'флеботомия'],
     interactions: ['фибринолитики + антикоагулянты — кровотечение', 'высокие дозы → эритроцитоз'],
-    assayWarnings: ['HCT/ферритин — контроль эритропоэза', 'TSAT <20% при ферритине ↑ → перегрузка железом'],
+    assayWarnings: [
+      'HCT/ферритин — контроль эритропоэза',
+      'Низкий TSAT при повышенном ферритине → обсудите с врачом возможную перегрузку железом',
+    ],
     phase: 'course',
   },
   {
@@ -114,10 +117,10 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     labs: ['глюкоза натощак', 'HbA1c', 'IGF-1', 'K/Mg'],
     freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
     mandatory: ['berberine', 'alpha_lipoic', 'taurine'],
-    conditional: ['chromium', 'metformin (HbA1c >6, врач)'],
+    conditional: ['chromium', 'metformin (повышенный HbA1c, только по назначению врача)'],
     doctorOnly: ['metformin'],
     interactions: ['GH + инсулин — риск гипогликемии', 'GH + оралы — гепатотоксичность'],
-    assayWarnings: ['IGF-1 — верхняя граница возрастной нормы', 'глюкоза при дозе >4 МЕ'],
+    assayWarnings: ['IGF-1 — верхняя граница возрастной нормы', 'глюкоза — контроль на фоне GH по назначению врача'],
     phase: 'course',
   },
   {
@@ -125,7 +128,7 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     name: 'IGF-1',
     icon: '🧬',
     mechs: ['hem3', 'cns5'],
-    labs: ['глюкоза 3р/сут (1-я нед)', 'глюкоза натощак'],
+    labs: ['глюкоза — контроль по назначению врача', 'глюкоза натощак'],
     freq: 'частота мониторинга глюкозы — по назначению врача (доказанные интервалы не установлены)',
     mandatory: ['glycine', 'taurine', 'alpha_lipoic'],
     conditional: ['глюкометр обязателен'],
@@ -173,7 +176,7 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     conditional: ['K/Mg (ЧСС)'],
     doctorOnly: ['T3 — только по назначению врача'],
     interactions: ['T3 + клен — синергичная кардио-нагрузка', 'T3 + GH — тиреоидный контроль'],
-    assayWarnings: ['ТТГ <0.1 — гипертиреоз', 'костная резорбция — D3/кальций/K2'],
+    assayWarnings: ['ТТГ снижен — возможен гипертиреоз, обсудите с врачом', 'костная резорбция — D3/кальций/K2'],
     phase: 'course',
   },
   {

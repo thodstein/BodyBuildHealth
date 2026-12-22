@@ -209,8 +209,9 @@
   `StrengthSportLocaleToggle.tsx` (RU/EN, `data-ss="ss-locale-*"`, `aria-pressed`, ≥44px), перевод ключевых строк
   шапки/шагов/режимов/кнопок/заголовков плана (дефолт RU байт-в-байт); тест `ss-i18n-2026-12-22.test.tsx` (5 тестов).
 - **F-9 / PAR-7 / CV/LLM/wearable:** F-9 — дизайн-решение (repeating weeks не внедряем, дизайн/критерии на будущее);
-  PAR-7 — 101 SS-id зафиксировано как ядро (расширение +20–40 не выполнялось); E-2/E-3 — подтверждён anti-scope
-  (CV/облако/LLM/wearable без данных/продукт-решения не добавлялись).
+  PAR-7 — расширение **101→121** SS-id (+20 аксессуаров с полным контентом `SS_EX_META`/`SS_TECHNIQUE`/`WHY`/
+  инструкции/каталог/Lab-алиасы, Exercise Lab 112/121, guard-счётчики и UI-подсказки обновлены); E-2/E-3 — подтверждён
+  anti-scope (CV/облако/LLM/wearable без данных/продукт-решения не добавлялись).
 - **Визуальный QA (Playwright, temp):** 390×844 / 1440×900 — 6 скриншотов (`01-split-390`, `02-plan-390`,
   `03-plan-explain-390`, `04-plan-exports-390`, `05-plan-1440`, `06-split-1440`) + `report.json` в
   `%TEMP%\opencode\ta-visual-2026-12-22\`: `ok: true`, overflow 0, `pageErrors: 0`, `fatalConsole: 0`,
@@ -234,3 +235,71 @@
   выключенном `noUnusedLocals` — гигиена на будущее).
 - **Коммит и пуш:** только файлы третьего прохода (PED-12, T-3, F-15, F-9/PAR-7/CV-LLM-wearable docs, CI-список 146,
   тесты); чужие WIP-файлы не включались; хэш и вывод push — в `git log -1` / `git show --stat HEAD`.
+
+## 8. Финальный проход (23.12.2026) — доведение остатков до нуля
+
+> Сводка решений — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §4–§7; PED-12 — `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`.
+
+- **T-3 (финальный сплит):**
+  - `strength-sport-finalize.engine.ts` 1180 → **431** + `strength-sport-finalize-advisories.ts` (200),
+    `-prehab.ts` (490), `-mrv.ts` (292); снимок 38 сценариев finalize до/после — байт-в-байт (SHA256 совпал),
+    26 файлов/448 тестов passed.
+  - `StrengthSportConstructor.tsx` 8390 → **6677**: `strength-sport-season-controller.ts` (1034),
+    `StrengthSportSeasonCard.tsx` (499), `StrengthSportExportStep.tsx` (232), `StrengthSportQualityStep.tsx` (344),
+    `StrengthSportCheckinCard.tsx` (117), `StrengthSportEquipmentHealthCard.tsx` (276); `loadTAAnnualOverlay()`/
+    `loadSMAnnualOverlay()` оставлены в Constructor; `build`/params/athlete/split/plan-обёртки и `msgTimerRef` — там же.
+  - `StrengthSportPlanView.tsx` 5484 → **4467**: `useStrengthSportPlanHistory.ts` (266),
+    `useStrengthSportPlanAnnualHistory.ts` (164), `useStrengthSportPlanLive.ts` (280), `useStrengthSportPlanUi.ts`
+    (240), `useStrengthSportPlanActions.ts` (615), `strength-sport-planview-derived.ts` (115); JSX после `return (`
+    байт-в-байт идентичен HEAD; 14 файлов/151 тест passed.
+  - Guard-тесты обновлены на файлы-владельцы/конкатенацию без ослабления: `ss-wiring`, `ss-wave13`, `ss-wave-tire-season`,
+    `ta-export-actions-unified`, `ta-p0-ui`, `strongman-audit-2026-10-ui`, `ta-wave3-ui`, `ta-tools-deeplinks`,
+    `ss-w23-path-b-ui`, `ss-w23-two-paths-ui`, `ta-vbt-decision`, `planner-vbt-removed`; 29 файлов/312 тестов passed.
+    `scripts/check-apk-markers.mjs`: маркеры `printHtmlApk`/`saveTextFileApk`/`shareOutcomeLabel` переведены на
+    `strength-sport-season-controller.ts`, `copyText` — там же и в Constructor.
+- **F-15 (расширение RU/EN):** переведены 7 вынесенных компонентов (`OutsideStep`, `ToolsStep`, `GymProfilesBlock`,
+  `PlanDraftInputs`, `SsWhyNodeView`, `PlanWeeksCompareCard`, `PlanWlMeetCard`), словарь `strength-sport-i18n.ts`
+  расширен, `ss-i18n-2026-12-22.test.tsx` — 6 тестов (добавлен EN/RU-тест OutsideStep), 7 файлов/88 тестов passed.
+- **PED-12 (добор):** убраны проценты в механизмах SARMs/CYP3A4 и «HbA1c каждые 4 нед» в `monitoring` инсулина
+  (`pharma-interactions.engine.ts`); `ped-class-matrix.ts` отформатирован Prettier; тест-гард расширен проверкой
+  `PHARMA_DETAILS` AAS/ПКТ → **35 тестов**; связанные 6 файлов/288 тестов passed, `src/data` — 40/484.
+- **PAR-7 (фикс после расширения):** у 6 новых id `movementPattern: 'isolation'` заменён на валидные значения
+  `MovementPattern` (`isolation_legs_ham`/`isolation_shoulders`/`isolation_back`/`isolation_glutes`);
+  `exercise-catalog-ta-supplement.ts` возвращён к компактному однострочному формату (+21 строка к HEAD).
+- **Проверки финального прохода:**
+  - `npm run verify:apk-design` → `[check-apk-markers] OK: all APK design markers in place.`
+  - `npm run verify:apk-ci` → `[check-apk-workflow] OK: гейты по env, пути keystore совпадают с gradle.`
+  - `node e2e/ta-planner-smoke.mjs` → **EXIT 0**: `TA plan flow (build → plan cards → export/library → quality) passed,
+    0 page/React errors.`
+  - Prettier по 64 нашим файлам → clean (единственное исключение — намеренно компактный однострочный
+    `src/core/exercise-catalog-ta-supplement.ts`); `git diff --check` → EXIT 0.
+  - `npm run type-check`: в первом финальном прогоне → EXIT 2 с единственной ошибкой
+    `src/ui/screens/TrainingScreen_parts/TempoTab.tsx(886,39)` (`explosive` не входит в `TempoPayload`) —
+    посторонний файл из коммита другой сессии `1a2416355` (Wave TR-H2), не входил в наш дифф; в наших файлах
+    ошибок 0 (подтверждено scoped-tsc воркеров). Параллельная сессия закоммитила и запушила фикс
+    `8afb0633e fix(types): TempoPayload.explosive`; после правок по ревью наш повторный `npm run type-check` →
+    **EXIT 0** (494 с).
+  - Финальный полный `npm run test:ta` (333 файла, `--maxForks=1`, лог `%TEMP%\opencode\ta-pass4-testta.log`) →
+    **333 passed / 4224 tests passed, EXIT 0** (664 с); повтор после правок по ревью
+    (`ta-pass4b-testta.log`) → **333 passed / 4224 tests passed, EXIT 0** (607 с).
+  - Визуальный QA (Playwright, `%TEMP%\opencode\ta-visual-2026-12-22.mjs`): 390×844 и 1440×900 — **6 скриншотов**,
+    `ok: true`, overflow 0 во всех 5 размерных проверках (`offenders: []`), `pageErrors: 0`, `fatalConsole: 0`,
+    EN-переключатель меняет заголовок (`hasEnglishTitle: true`).
+- **Ревью/независимая проверка финального прохода:**
+  - `reviewer` (read-only): P0/P1 нет; P2 — `SS_HOSTILE_FILES` в `scripts/check-apk-markers.mjs` не сканировал новые
+    `.ts`-контроллеры/хуки (исправлено: все не-тестовые `.ts`/`.tsx` strength-sport); P3 — неполные owner-списки в
+    guard-тестах (`ss-wave13`, `planner-vbt-removed`, `ta-vbt-decision`, `ss-w23-two-paths-ui` — расширены),
+    остаточные протокол-строки в `ped-class-matrix.ts` (`3р/сут`, «ежедневно» — заменены, гард ловит «ежедневно»),
+    мёртвый локальный `checkinScore` в `strength-sport-season-controller.ts` (удалён). Повторный `reviewer`-прогон
+    после правок не запрашивался; изменения покрыты таргетными тестами (8 файлов/129 тестов passed) и полным
+    `test:ta`.
+  - `verifier` (read-only): **PASS** — 64/64 файлов нашего списка валидны, чужих в списке нет; `git diff --check` 0,
+    Prettier clean (кроме намеренно компактного `exercise-catalog-ta-supplement.ts`), 10 таргетных файлов/166 тестов
+    passed, `verify:apk-design`/`verify:apk-ci` OK, `type-check` exit 0, семантика finalize/JSX PlanView/+21 строка
+    каталога/APK-маркеров подтверждена, новых PMID/URL/доз/TODO/console.log нет.
+- **Коммит и пуш финального прохода:** только файлы списка прохода (T-3/F-15/PED-12/PAR-7 + доки); чужие WIP-файлы
+  (включая `.opencode/*`, `AGENTS.md`, `docs/AGENTS-MEMORY.md`, `DashboardScreen*`, `PharmaCourseScreen`,
+  `SupplementClinicScreen_parts/shared.ts`, `styles-native.css` и др.) не включались. К моменту нашего коммита
+  параллельная сессия уже закоммитила и запушила свои изменения (`1a2416355`…`ec40fd69b`, включая `8afb0633e
+  fix(types): TempoPayload.explosive`), `origin/main == HEAD`; наш коммит лёг поверх и запушен fast-forward
+  (обычный push, без force). Хэш — `git log -1`.

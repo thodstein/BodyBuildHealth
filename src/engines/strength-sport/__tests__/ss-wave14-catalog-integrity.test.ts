@@ -3,14 +3,14 @@
  * упражнений ТА/стронга.
  *
  * Локи:
- *  - union SS_EX_META ∪ exerciseWhyIds ∪ OLY_IDS ∪ STRONG_IDS ∪ POOL_BY_TAG = 101
+ *  - union SS_EX_META ∪ exerciseWhyIds ∪ OLY_IDS ∪ STRONG_IDS ∪ POOL_BY_TAG = 121
  *    и каждый id резолвится getExerciseByIdFull (Exercise Lab / SS-каталог);
  *  - TA_CATALOG_SUPPLEMENT и SS_CATALOG_SUPPLEMENT подключены в EXERCISE_CATALOG_FULL
  *    (основной EXERCISE_CATALOG для BB-Auto не загрязняется), без дублей id/имён;
  *    movementPattern/substitutionGroup/targetMuscle/technique заданы;
  *  - 12 why-only получили SS_EX_META; getExerciseMeta отдаёт корректные name/pattern/equipment;
  *  - bodyweight-id SS распознаются isBodyweightExerciseSS, силовые — нет;
- *  - getExerciseInstructions для всех 101 — не generic, все поля непустые.
+ *  - getExerciseInstructions для всех 121 — не generic, все поля непустые.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -69,9 +69,9 @@ function equipmentValues(eq: unknown): string[] {
   return s ? [s] : [];
 }
 
-describe('волна 14: целостность каталога SS (101 id)', () => {
-  it('union = 101 id; каждый резолвится getExerciseByIdFull и имеет полные метаданные', () => {
-    expect(UNION_IDS.length).toBe(101);
+describe('волна 14: целостность каталога SS (121 id)', () => {
+  it('union = 121 id; каждый резолвится getExerciseByIdFull и имеет полные метаданные', () => {
+    expect(UNION_IDS.length).toBe(121);
     for (const id of UNION_IDS) {
       const ex = getExerciseByIdFull(id) as any;
       expect(ex, id).toBeTruthy();
@@ -189,7 +189,7 @@ describe('волна 14: целостность каталога SS (101 id)', (
     }
   });
 
-  it('getExerciseInstructions 101/101: не generic, steps≥2, cues/mistakes≥1, профиль и SS_TECHNIQUE непустые', () => {
+  it('getExerciseInstructions 121/121: не generic, steps≥2, cues/mistakes≥1, профиль и SS_TECHNIQUE непустые', () => {
     for (const id of UNION_IDS) {
       const instr = getExerciseInstructions(id);
       expect(instr, id).not.toBeNull();

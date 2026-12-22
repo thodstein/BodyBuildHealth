@@ -203,9 +203,17 @@
   - **F-9:** дизайн-решение (repeating weeks не внедряем; `docs/TA-PLANNER-F9-REPEATING-WEEKS-2026-12-22.md`).
   - **F-15:** каркас RU/EN (`strength-sport-i18n.ts`, `StrengthSportLocaleToggle`, `he_locale_v1`, дефолт RU) + перевод
     ключевых строк меню/шагов/кнопок + тест `ss-i18n-2026-12-22.test.tsx`; глубокие блоки RU-only (остаток).
-  - **PAR-7:** 101 SS-id — ядро; +20–40 не добавлялись (нет полного проверяемого контента/ROI).
+  - **PAR-7:** расширено 101→121 SS-id (+20 аксессуаров с полным контентом; Lab 112/121), счётчики/guard-тесты и
+    UI-подсказки («121 id») обновлены.
   - **CV/LLM/wearable (E-2/E-3):** подтверждён anti-scope.
   - **Визуальный QA:** 390×844/1440×900 — 6 скриншотов, overflow 0, 0 page/React errors, EN-заголовок меняется
     (`%TEMP%\opencode\ta-visual-2026-12-22\report.json`).
   - **CI:** TA/Strong-список расширен двумя новыми тестами (146 файлов). Детали — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md`,
     гейты — `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md` §7.
+- **Финальный добор (23.12.2026):** T-3 доведён — `finalize` 1558→431 (+ `advisories`/`prehab`/`mrv`, снимок
+  38 сценариев байт-в-байт), `Constructor` 9061→6677 (`season-controller` + `SeasonCard`/`ExportStep`/`QualityStep`/
+  `CheckinCard`/`EquipmentHealthCard`), `PlanView` 6494→4467 (5 хуков + derived, JSX байт-в-байт), guard-тесты и
+  `scripts/check-apk-markers.mjs` переведены на владельцев без ослабления; F-15 — RU/EN для 7 вынесенных
+  компонентов, `ss-i18n` 6 тестов; PED-12 — добор процентов/интервала и 35 тест-гардов (`PHARMA_DETAILS`);
+  PAR-7 — фикс `movementPattern` у 6 новых id (файл-каталог снова компактный, +21 строка). Гейты — отчёт §8,
+  сводка — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §4–§7.
