@@ -44,6 +44,7 @@ import { ARM_EVIDENCE_LEVEL_RU, ARM_METHODOLOGY_PRINCIPLES, type ArmMethodologyP
 import { ARM_SESSION_TAG_LABEL, TAG_MUSCLES_ARM } from './arm-day-types';
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
 import { tableWeekKind, tableWeekParams, type TableWeekKind } from './arm-table.engine';
+import { ruCount, RU_ENTRIES, RU_GROUPS, RU_ITEMS, RU_WARNINGS } from '../ru-plural';
 
 /* ── Внутренние типы ─────────────────────────────────────────────────────────── */
 
@@ -1055,12 +1056,12 @@ function planOverviewExplanation(plan: ArmPlan, src: InputLike, version: string)
         )
         .join(
           '; ',
-        )}${targetEntries.length > 6 ? `; и ещё ${targetEntries.length - 6} групп(ы) — в plan.volumeTargets` : ''}.`
+        )}${targetEntries.length > 6 ? `; и ещё ${ruCount(targetEntries.length - 6, RU_GROUPS)} — в plan.volumeTargets` : ''}.`
     : 'Целевые недельные сеты в plan.volumeTargets не заданы.';
 
   const safetyBits: string[] = [];
   if (Array.isArray(plan.safetyWarnings) && plan.safetyWarnings.length) {
-    safetyBits.push(`${plan.safetyWarnings.length} предупреждени(й) плана`);
+    safetyBits.push(`${ruCount(plan.safetyWarnings.length, RU_WARNINGS)} плана`);
   }
   if (Array.isArray(src.injuries) && src.injuries.length) safetyBits.push(`травмы/ограничения: ${src.injuries.length}`);
   if (src.painMonitor) safetyBits.push('боль-монитор передан');
@@ -1415,7 +1416,7 @@ function planSafetyExplanation(plan: ArmPlan, src: InputLike, version: string): 
   }
 
   const summary = hasExplicitGate
-    ? `Безопасность: применены гейты (${gates.length} пункт(ов)) — травмы, боль, готовность, возврат, сухожилия и PED-контекст учитываются как практика.`
+    ? `Безопасность: применены гейты (${ruCount(gates.length, RU_ITEMS)}) — травмы, боль, готовность, возврат, сухожилия и PED-контекст учитываются как практика.`
     : 'Безопасность: активных ограничений во входе нет; действуют общие правила контроля боли, RIR и сухожилий.';
 
   const body = [
@@ -1524,7 +1525,7 @@ function planNextStepsExplanation(plan: ArmPlan, src: InputLike, version: string
   if (src.calibrationPending || (Array.isArray(src.calibration) && src.calibration.length > 0)) {
     steps.push(
       Array.isArray(src.calibration) && src.calibration.length > 0
-        ? `Калибровка: во входе ${src.calibration.length} запись(ей) — проверьте пересчитанные веса workMax после ввода факта.`
+        ? `Калибровка: во входе ${ruCount(src.calibration.length, RU_ENTRIES)} — проверьте пересчитанные веса workMax после ввода факта.`
         : 'Калибровка: неделя 1 калибровочная — выполните тестовые подходы, введите факт и пересоберите план.',
     );
   } else {
@@ -1784,7 +1785,7 @@ function buildMesocycleScope(plan: ArmPlan, src: InputLike, version: string): Ar
           )
         : []),
       ...(specTargets.length ? [`Специализация: ${specTargets.join(', ')}.`] : []),
-      ...(deloadWeeks.length ? [`Разгрузочная неделя(и): ${deloadWeeks.join(', ')}.`] : []),
+      ...(deloadWeeks.length ? [`Разгрузочные недели: ${deloadWeeks.join(', ')}.`] : []),
       ...(taperWeeks.length ? [`Тейпер/пик: ${taperWeeks.join(', ')}.`] : []),
     ]);
 

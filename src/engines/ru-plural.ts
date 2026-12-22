@@ -127,6 +127,10 @@ export const RU_KEYS: RuPluralForms = ['ключ', 'ключа', 'ключей']
 export const RU_PLATES: RuPluralForms = ['блин', 'блина', 'блинов'];
 export const RU_PERCENTS: RuPluralForms = ['процент', 'процента', 'процентов'];
 export const RU_STARTS: RuPluralForms = ['старт', 'старта', 'стартов'];
+// ARM rationale/timeline: хеджи «пик(ов)», «групп(ы)», «пункт(ов)».
+export const RU_PEAKS: RuPluralForms = ['пик', 'пика', 'пиков'];
+export const RU_GROUPS: RuPluralForms = ['группа', 'группы', 'групп'];
+export const RU_ITEMS: RuPluralForms = ['пункт', 'пункта', 'пунктов'];
 export const RU_DEPLETIONS: RuPluralForms = ['истощение', 'истощения', 'истощений'];
 export const RU_PROGRAMS: RuPluralForms = ['программа', 'программы', 'программ'];
 export const RU_PL_CYCLES: RuPluralForms = ['ПЛ-цикл', 'ПЛ-цикла', 'ПЛ-циклов'];

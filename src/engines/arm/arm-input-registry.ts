@@ -116,7 +116,7 @@ export const ARM_INPUT_REGISTRY: Record<string, ArmInputFieldSpec> = make([
   { stage: 'volume', effect: 'Фокус-группа усиливает целевой акцент в объёме и выборе.', fields: ['focusGroup'] },
   {
     stage: 'periodization',
-    effect: 'Специализация включает блок(и) приоритетного объёма.',
+    effect: 'Специализация включает блоки приоритетного объёма.',
     fields: ['specialization'],
   },
   {

@@ -3,6 +3,7 @@
  * Детерминированная модель без Date.now; даты считаются от переданного startDate.
  */
 import type { ArmGoal } from './arm-types';
+import { ruCount, RU_PEAKS } from '../ru-plural';
 
 export interface ArmAnnualPeakInput {
   week: number;
@@ -143,7 +144,7 @@ export function buildArmAnnualTimeline(input: {
   }
 
   const rationale = [
-    `Годовой таймлайн: ${totalWeeks} нед, ${peaks.length} пик(ов), блоков — ${blocks.length}; делод каждые ${deloadEvery} нед (практика/эвристика).`,
+    `Годовой таймлайн: ${totalWeeks} нед, ${ruCount(peaks.length, RU_PEAKS)}, блоков — ${blocks.length}; делод каждые ${deloadEvery} нед (практика/эвристика).`,
     ...peaks.map(
       (p) =>
         `Пик «${p.name}» — неделя ${p.week}, приоритет ${p.priority}, окно тейпера ${p.lead} нед (практика WAF-подхода).`,
