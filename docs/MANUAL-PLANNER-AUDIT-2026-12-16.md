@@ -1568,6 +1568,38 @@
   `3.0.42` отклонён — последний релиз уже `v3.0.43`; run `50860612839`) — **`success`** (`prepare`/`release`/`build`,
   `publish` skipped, 5m+).
 
+### Повторный прогон 22.12.2026 (автозапуск 14:03): контроль состояния и закрытие новых красных
+
+- **Состояние на старте:** `main == origin/main == 3d0e28133`; CI Pipeline (`50938532316`) и `android-apk` (`50964881876`,
+  релиз `v3.0.44`) на этом head — `success`; в нашей зоне dirty-файлов нет (в дереве — WIP других сессий:
+  SupportScreen_parts, combat, nutrition и др.).
+- **Проверки:** `npm run type-check` — exit 0, 0 ошибок; `npm run test:manual` — 253 файла / 3574 теста passed
+  (`TEST_MANUAL_EXIT=0`, 552s); полный `npm test` (первый прогон 14:03) — 2939 файлов: `2931 passed`, `4 skipped`,
+  `4 failed`; 35 952 теста: `35 928 passed`, `20 skipped`, `4 failed`. Красные:
+  - `ru-plural.test.ts` — новые хеджи в ARM-коде из коммитов ARM v2 (`5f425bc88`/`3d0e28133`): `пик(ов)`,
+    `блок(и)`, `групп(ы)`, `пункт(ов)`, `запись(ей)`, `неделя(и)` → исправлено (`1015a2354`): словари
+    `RU_PEAKS`/`RU_GROUPS`/`RU_ITEMS` в `ru-plural.ts`, `ruCount` в `arm-annual-model.ts`/`arm-rationale.engine.ts`,
+    статичные формулировки в `arm-input-registry.ts`/`arm-rationale.engine.ts`; `ru-plural.test.ts` 7/7, смежные
+    ARM-тесты 20 файлов / 471 passed + 3 UI / 27 passed, scoped tsc 0;
+  - `profile-diaries-audit.test.tsx` — флейк под нагрузкой (дефолтный 1s-таймаут `findByRole` при async FileReader
+    и ~380ms перерисовке вкладки; локаль не сбрасывалась — `localStorage.clear()` не чистит module-level locale) →
+    тест стабилизирован (`9eed2ad95`): `setLocale('ru')` в beforeEach/afterEach, ожидание `alertdialog` (5s),
+    клик кнопки внутри диалога через `within` (строже; merge/replace-ассерты не ослаблены); 18/18 passed, 50 смежных
+    файлов / 599 passed; прод-код не менялся;
+  - `sup-mobile-fit.test.tsx` и `support-diary-i18n.test.ts` — на момент прогона Support-сессия активно правила
+    `SupportScreen_parts/*` (WIP); на текущем дереве оба файла проходят (`14 passed`) — закрываются её коммитом,
+    наши файлы не трогались.
+- **Коммиты и remote:** `1015a2354` (ARM ru-plural), `9eed2ad95` (profile diaries test) → `git push origin main`;
+  CI Pipeline на `9eed2ad95` (run `50982189696`) — **`success`** (`verify (20)` + `deploy`); `android-apk`
+  workflow_dispatch на `9eed2ad95` (`version=3.0.45`, `publish=false`; run `50982368228`) — **`success`**
+  (`prepare`/`build`/`release`, `publish` skipped). Целевой прогон 7 файлов (4 бывших красных + 3 UI ручного
+  планировщика) — `109 passed`, `VITEST_EXIT=0`.
+- **Контрольный полный `npm test`** (после коммитов, на рабочем дереве с активным WIP других сессий): 2946 файлов:
+  `2932 passed`, `4 skipped`, `10 failed`; 36 049 тестов: `36 006 passed`, `20 skipped`, `23 failed` — все падения:
+  combat WIP другой сессии (44 dirty-файла + новые untracked-тесты) и 2 флейка под нагрузкой
+  (`profile-hero-counters.test.tsx`, `arm-constructor-async-wave15.test.tsx` — в изоляции `5 passed`,
+  `VITEST_EXIT=0`); на закоммиченном `9eed2ad95` CI `verify (20)` зелёный.
+
 ## 16. Как проверять
 
 ```

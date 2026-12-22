@@ -17,6 +17,11 @@
 > 11 тестов), date-rot/флейки (`pl-runtime-anchor`, `pl-runtime-events`, `widget-sync-serial`) и глобальный
 > CI-блокер (`complete-program-library.engine.ts`, `6875b3fe7`); проверки и итоги — «Финал 22.12.2026» в
 > `docs/MANUAL-PLANNER-AUDIT-2026-12-16.md`.
+>
+> **Повторный прогон 22.12.2026 (14:03):** `main` `3d0e28133` → наши `1015a2354` (ARM ru-plural: хеджи → `ruCount`/
+> словари) и `9eed2ad95` (стабилизация `profile-diaries-audit.test.tsx`); CI Pipeline и `android-apk`
+> (`version=3.0.45`, `publish=false`) на `9eed2ad95` — `success`; подробности — «Повторный прогон 22.12.2026 (14:03)»
+> в аудите.
 
 > **Статус на 2026-12-20 (волна 21):** весь перечень ниже закрыт волной 21 (детали и проверки —
 > `docs/MANUAL-PLANNER-AUDIT-2026-12-16.md`, «Волна 21»). Итог по пунктам:
