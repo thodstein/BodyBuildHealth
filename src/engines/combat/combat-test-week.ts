@@ -15,6 +15,7 @@
 import type { CombatExercise, CombatInput, CombatPlan, CombatSession, CombatWeek } from './combat.types';
 import { cbExerciseName } from './combat-builder.engine';
 import { sessionLimitsForCombat } from './combat-limits';
+import { combatPedOnCourse } from './combat-ped-adaptation';
 import { admitCombatExercise, type CombatAdmitCtx } from './combat-selection';
 import { epley1RM } from '../e1rm';
 
@@ -244,7 +245,7 @@ export function injectCombatTestWeek(plan: CombatPlan, every?: number | null, of
   }
   const ctx = testWeekAdmitCtx(snapshot);
   const results = snapshot?.testWeekResults;
-  const lim = sessionLimitsForCombat(plan.level, !!snapshot?.peds?.length);
+  const lim = sessionLimitsForCombat(plan.level, combatPedOnCourse(snapshot));
   const lastWeek = Math.max(...plan.weeksData.map(weekOf));
   const autoWeekRaw = Number(plan.inputSnapshot?.autoDeloadWeek);
   const autoWeek = Number.isInteger(autoWeekRaw) && autoWeekRaw >= 1 && autoWeekRaw <= lastWeek ? autoWeekRaw : null;

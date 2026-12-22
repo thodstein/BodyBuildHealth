@@ -9,12 +9,14 @@ import {
   buildCombatPlan,
   combatWeeklySetBudget,
   combatPlanId,
+  combatPedContext,
   validateCombatPlan,
   MINOR_PED_ERROR,
 } from '../combat-builder.engine';
 import { finalizeCombatPlan, isCombatPlanBlocked } from '../combat-finalize.engine';
+import { validateSyncCombat, sessionLimitsForCombat } from '../combat-limits';
 import { weekVolumeScale, effectiveWeekBudget, deloadTypeRules } from '../combat-volume-strategy';
-import { adaptForPEDsCombat } from '../combat-ped-adaptation';
+import { adaptForPEDsCombat, combatPedOnCourse } from '../combat-ped-adaptation';
 import { COMBAT_LANDMARKS } from '../combat-volume';
 import type { CombatInput, CombatPlan, CombatExercise } from '../combat.types';
 
@@ -411,6 +413,15 @@ describe('C-P1-5: styleVariant — rationale и модальность конд�
     expect(ok.validation!.warnings.some((w) => w.includes('не относится к дисциплине'))).toBe(false);
     expect(ok.id).not.toBe(buildCombatPlan(kick).id);
   });
+
+  it('невалидный styleVariant удаляется из inputSnapshot; валидный остаётся', () => {
+    const wrong = buildCombatPlan({ ...base, styleVariant: 'kickboxing_full' });
+    expect(wrong.inputSnapshot?.styleVariant).toBeUndefined();
+    expect('styleVariant' in (wrong.inputSnapshot as any)).toBe(false);
+    const kick: CombatInput = { ...base, discipline: 'kickboxing', goal: 'endurance', conditioningMode: 'auto' };
+    const ok = buildCombatPlan({ ...kick, styleVariant: 'kickboxing_full' });
+    expect(ok.inputSnapshot?.styleVariant).toBe('kickboxing_full');
+  });
 });
 
 describe('C-P1-2: pedPhase — фаза ПЕД-контекста', () => {
@@ -532,6 +543,92 @@ describe('C-P1-2: pedPhase — фаза ПЕД-контекста', () => {
     const synergy = adaptForPEDsCombat(['gh', 'igf1'], undefined, undefined, 'mma', 'power');
     expect(synergy.mrvMult).toBe(1);
   });
+
+  it('courseIntensity без веществ/доз не даёт надбавки: множитель 1, details natural', () => {
+    for (const ci of ['heavy', 'mild', 'moderate'] as const) {
+      const r = adaptForPEDsCombat(undefined, undefined, ci, 'mma', 'power');
+      expect(r.mrvMult, ci).toBe(1);
+      expect(r.details, ci).toBe('natural');
+    }
+    expect(adaptForPEDsCombat([], {}, 'heavy', 'mma', 'power').mrvMult).toBe(1);
+    const natural = combatWeeklySetBudget(base);
+    expect(combatWeeklySetBudget({ ...base, courseIntensity: 'heavy' })).toBe(natural);
+    expect(combatWeeklySetBudget({ ...base, courseIntensity: 'mild' })).toBe(natural);
+    // с реальными веществами/дозами интенсивность курса меняет множитель
+    const doses = { aas: 500 };
+    const heavy = adaptForPEDsCombat(['aas'], doses, 'heavy', 'mma', 'power').mrvMult;
+    const mild = adaptForPEDsCombat(['aas'], doses, 'mild', 'mma', 'power').mrvMult;
+    expect(heavy).toBeGreaterThan(mild);
+    expect(heavy).toBeGreaterThan(adaptForPEDsCombat(['aas'], doses, 'moderate', 'mma', 'power').mrvMult);
+  });
+
+  it('combatPedOnCourse: фаза не pct/off + вещества/положительные дозы; эквивалент activePeds', () => {
+    const cases: Array<{ snap: any; expectOn: boolean }> = [
+      { snap: { peds: ['aas'], pedDoses: { test: 500 } }, expectOn: true },
+      { snap: { pedDoses: { test: 500 } }, expectOn: true },
+      { snap: { peds: ['aas'] }, expectOn: true },
+      { snap: { peds: ['aas'], pedPhase: 'cruise' }, expectOn: true },
+      { snap: { pedDoses: { test: 500 }, pedPhase: 'cruise' }, expectOn: true },
+      { snap: { peds: ['aas'], pedDoses: { test: 500 }, pedPhase: 'pct' }, expectOn: false },
+      { snap: { pedDoses: { test: 500 }, pedPhase: 'off' }, expectOn: false },
+      { snap: { pedDoses: { test: 0 } }, expectOn: false },
+      { snap: { peds: [], pedDoses: {} }, expectOn: false },
+      { snap: null, expectOn: false },
+    ];
+    for (const { snap, expectOn } of cases) {
+      expect(combatPedOnCourse(snap), JSON.stringify(snap)).toBe(expectOn);
+      expect(combatPedContext(snap).activePeds.length > 0, `ctx ${JSON.stringify(snap)}`).toBe(expectOn);
+    }
+  });
+
+  it('pedDoses-only проходит validateSyncCombat без ложного «сетов > лимита»; pct/off — базовые лимиты', () => {
+    const mk = (snapshot: any): any => ({
+      level: 'intermediate',
+      inputSnapshot: snapshot,
+      weeksData: [
+        {
+          week: 1,
+          sessions: [
+            {
+              sessionTag: 'full_power',
+              exercises: Array.from({ length: 5 }, (_, i) => ({
+                name: `ex${i}`,
+                sets: 5,
+                workSets: Array.from({ length: 5 }, () => ({ reps: 5, rir: 2, weight: 0 })),
+              })),
+            },
+          ],
+        },
+      ],
+    });
+    // 25 сетов: > базы intermediate 22, но ≤ on-course 30
+    expect(validateSyncCombat(mk({ pedDoses: { test: 500 } })).some((e) => e.includes('сетов > лимита'))).toBe(false);
+    expect(
+      validateSyncCombat(mk({ peds: ['aas'], pedDoses: { test: 500 } })).some((e) => e.includes('сетов > лимита')),
+    ).toBe(false);
+    expect(
+      validateSyncCombat(mk({ peds: ['aas'], pedDoses: { test: 500 }, pedPhase: 'pct' })).some((e) =>
+        e.includes('сетов > лимита 22'),
+      ),
+    ).toBe(true);
+    expect(
+      validateSyncCombat(mk({ peds: ['aas'], pedDoses: { test: 500 }, pedPhase: 'off' })).some((e) =>
+        e.includes('сетов > лимита 22'),
+      ),
+    ).toBe(true);
+    // лимиты сессии/тестовой недели используют тот же helper
+    expect(sessionLimitsForCombat('intermediate', combatPedOnCourse({ pedDoses: { test: 500 } }))).toMatchObject({
+      maxSets: 30,
+      maxExercises: 10,
+    });
+    expect(sessionLimitsForCombat('intermediate', combatPedOnCourse({ peds: ['aas'], pedPhase: 'pct' }))).toMatchObject(
+      { maxSets: 22, maxExercises: 8 },
+    );
+    // план с pedDoses-only проходит validateCombatPlan без ложного лимита
+    const plan = build({ pedDoses: { test: 500 } });
+    expect(plan.validation!.warnings.some((w) => w.includes('сетов > лимита'))).toBe(false);
+    expect(validateCombatPlan(plan).warnings.some((w) => w.includes('сетов > лимита'))).toBe(false);
+  });
 });
 
 describe('C-P1-6: travelWeeks — поездка только в выбранные недели', () => {
@@ -564,6 +661,50 @@ describe('C-P1-6: travelWeeks — поездка только в выбранн�
     expect(build({ travelWeeks: [] }).id).toBe(plain.id);
     expect(build({ travelWeeks: null }).id).toBe(plain.id);
     expect(build({ travelMode: 'hotel' }).rationale.some((r) => r.startsWith('Отель-недели'))).toBe(false);
+  });
+
+  it('travelWeeks авторитетнее глобального travelMode: hotel + [2] = только неделя 2', () => {
+    const plain = build();
+    const listOnly = build({ travelWeeks: [2] });
+    const both = build({ travelWeeks: [2], travelMode: 'hotel' });
+    const globalHotel = build({ travelMode: 'hotel' });
+    // глобальный hotel не делает все недели отельными при непустом списке
+    expect(both.id).toBe(listOnly.id);
+    expect(JSON.stringify(both.weeksData)).toBe(JSON.stringify(listOnly.weeksData));
+    for (const w of [1, 3, 4, 5, 6]) {
+      expect(JSON.stringify(weekOf(both, w).sessions), `нед ${w}`).toBe(JSON.stringify(weekOf(plain, w).sessions));
+    }
+    expect(JSON.stringify(weekOf(both, 2).sessions)).toBe(JSON.stringify(weekOf(globalHotel, 2).sessions));
+    // база бюджета без глобального ×0.9, но неделя из списка получает ×0.9
+    expect(combatWeeklySetBudget({ ...base, travelMode: 'hotel', travelWeeks: [2] })).toBe(
+      combatWeeklySetBudget({ ...base, travelWeeks: [2] }),
+    );
+    expect(combatWeeklySetBudget({ ...base, travelMode: 'hotel', travelWeeks: [2] })).toBe(combatWeeklySetBudget(base));
+    // rationale: список недель, без старой глобальной hotel-ноты/строки Travel
+    expect(both.rationale.some((r) => r.startsWith('Отель-недели: 2'))).toBe(true);
+    expect(both.rationale.some((r) => r.includes('Travel ×0.9'))).toBe(false);
+    // старый глобальный hotel без списка — прежнее поведение
+    expect(globalHotel.rationale.some((r) => r.startsWith('Отель-недели'))).toBe(false);
+    expect(globalHotel.rationale.some((r) => r.includes('Travel ×0.9'))).toBe(true);
+    expect(globalHotel.validation!.warnings.some((w) => w.startsWith('Отель: только свой вес'))).toBe(true);
+  });
+
+  it('travelWeeks вне 1..clampWeeks(weeks) отбрасываются; [99] = как без поля', () => {
+    const plain = build();
+    const invalidOnly = build({ travelWeeks: [99] });
+    expect(invalidOnly.id).toBe(plain.id);
+    expect(invalidOnly.rationale).toEqual(plain.rationale);
+    expect(invalidOnly.inputSnapshot?.travelWeeks).toBeUndefined();
+    expect(JSON.stringify(invalidOnly.weeksData)).toBe(JSON.stringify(plain.weeksData));
+    const withInvalid = build({ travelWeeks: [0, -1, 99, 2, 2] });
+    const list = build({ travelWeeks: [2] });
+    expect(withInvalid.id).toBe(list.id);
+    expect(withInvalid.rationale.some((r) => r.startsWith('Отель-недели: 2'))).toBe(true);
+    expect(withInvalid.rationale.some((r) => r.includes('99'))).toBe(false);
+    expect(withInvalid.inputSnapshot?.travelWeeks).toEqual([2]);
+    // недели за пределами длины плана игнорируются (id как без списка)
+    expect(build({ weeks: 4, travelWeeks: [5, 6] }).id).toBe(build({ weeks: 4 }).id);
+    expect(build({ weeks: 4, travelWeeks: [5, 2] }).id).toBe(build({ weeks: 4, travelWeeks: [2] }).id);
   });
 });
 
@@ -601,6 +742,37 @@ describe('C-P1-6: mevCalibration — личная калибровка объё�
     const calB = { push: { mev: 8, mav: 12, mrv: 18 }, legs: { mev: 8, mav: 16, mrv: 24 } };
     const calA = { legs: { mev: 8, mav: 16, mrv: 24 }, push: { mev: 8, mav: 12, mrv: 18 } };
     expect(build({ mevCalibration: calA }).id).toBe(build({ mevCalibration: calB }).id);
+  });
+
+  it('out-of-range клампится [0,40] на границе сборки; невалидная/чужая калибровка = отсутствие', () => {
+    const outOfRange = { legs: { mev: 50, mav: 60, mrv: 80 } };
+    const clamped = { legs: { mev: 40, mav: 40, mrv: 40 } };
+    expect(combatWeeklySetBudget({ ...base, mevCalibration: outOfRange })).toBe(
+      combatWeeklySetBudget({ ...base, mevCalibration: clamped }),
+    );
+    expect(combatWeeklySetBudget({ ...base, volumeGoal: 'mrv', mevCalibration: outOfRange })).toBe(
+      combatWeeklySetBudget({ ...base, volumeGoal: 'mrv', mevCalibration: clamped }),
+    );
+    // канонический санированный вид: out-of-range и clamped дают один id
+    expect(build({ mevCalibration: outOfRange }).id).toBe(build({ mevCalibration: clamped }).id);
+    const plain = build();
+    for (const invalid of [
+      { unknown_group: { mev: 1, mav: 2, mrv: 3 } },
+      { legs: { mev: 20, mav: 10, mrv: 30 } },
+      { legs: { mev: 8, mav: 12 } },
+      { legs: { mev: NaN, mav: 12, mrv: 18 } },
+      { legs: { mev: -1, mav: 12, mrv: 18 } },
+    ]) {
+      const p = build({ mevCalibration: invalid as any });
+      expect(p.id, JSON.stringify(invalid)).toBe(plain.id);
+      expect(p.rationale.some((r) => r.startsWith('MEV-калибровка'))).toBe(false);
+    }
+    // валидная группа + чужая: чужая отброшена из канонического id
+    const onlyLegs = build({ mevCalibration: { legs: { mev: 8, mav: 16, mrv: 24 } } });
+    const withUnknown = build({
+      mevCalibration: { legs: { mev: 8, mav: 16, mrv: 24 }, foo: { mev: 1, mav: 2, mrv: 3 } } as any,
+    });
+    expect(withUnknown.id).toBe(onlyLegs.id);
   });
 });
 

@@ -2,16 +2,20 @@
  * combat-fight-journal.test.ts — C-P2-6: журнал боёв, синхронизация с годовым
  * планом (без потери ручных боёв) и напоминания на фиксированных датах.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  COMBAT_FIGHT_STORAGE_ERROR,
+  COMBAT_FIGHT_VALIDATION_ERROR,
   COMBAT_FIGHTS_CAP,
   COMBAT_FIGHTS_KEY,
   addCombatFight,
+  addCombatFightDetailed,
   loadCombatFights,
   removeCombatFight,
   saveCombatFights,
   syncCombatFightsToAnnual,
   upcomingCombatReminders,
+  validateCombatFightEntry,
 } from '../combat-fight-journal';
 import { isAnnualCBShape, loadAnnualCB, saveAnnualCB, type AnnualCB } from '../combat-annual';
 import { combatTestBatterySchedule } from '../combat-test-battery';
@@ -60,6 +64,43 @@ describe('combat-fight-journal · журнал боёв', () => {
     expect(addCombatFight({ date: '2027-03-02', name: '   ' })).toBeNull();
     expect(addCombatFight(null as any)).toBeNull();
     expect(loadCombatFights()).toHaveLength(1);
+  });
+
+  it('validateCombatFightEntry / addCombatFightDetailed: validation vs storage failure различаются', () => {
+    const invalid = validateCombatFightEntry({ date: '2027-02-30', name: 'Бой' });
+    expect(invalid).toEqual({ ok: false, error: COMBAT_FIGHT_VALIDATION_ERROR });
+    expect(COMBAT_FIGHT_VALIDATION_ERROR).toContain('проверьте дату (ГГГГ-ММ-ДД) и название');
+    expect(validateCombatFightEntry({ date: '01.03.2027', name: 'Бой' })).toEqual({
+      ok: false,
+      error: COMBAT_FIGHT_VALIDATION_ERROR,
+    });
+    expect(validateCombatFightEntry({ date: '2027-03-01', name: '   ' })).toEqual({
+      ok: false,
+      error: COMBAT_FIGHT_VALIDATION_ERROR,
+    });
+
+    const valid = validateCombatFightEntry({ date: '2027-03-01', name: '  Кубок  ' });
+    expect(valid.ok).toBe(true);
+    if (valid.ok) expect(valid.entry).toMatchObject({ date: '2027-03-01', name: 'Кубок' });
+    expect(addCombatFightDetailed({ date: 'bad', name: 'Кубок' })).toEqual({
+      ok: false,
+      error: COMBAT_FIGHT_VALIDATION_ERROR,
+    });
+    expect(loadCombatFights()).toEqual([]);
+
+    const origSet = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === COMBAT_FIGHTS_KEY) throw new Error('QuotaExceededError');
+      origSet(key, value);
+    });
+    try {
+      const fail = addCombatFightDetailed({ date: '2027-03-01', name: 'Кубок' });
+      expect(fail).toEqual({ ok: false, error: COMBAT_FIGHT_STORAGE_ERROR });
+      expect(COMBAT_FIGHT_STORAGE_ERROR).toContain('не удалось сохранить журнал');
+      expect(loadCombatFights()).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('cap 50, сортировка по дате, removeCombatFight и битый JSON', () => {
@@ -165,6 +206,22 @@ describe('combat-fight-journal · синхронизация с годовым �
     const empty = syncCombatFightsToAnnual(null, []);
     expect(isAnnualCBShape(empty)).toBe(true);
     expect(empty.competitions).toEqual([]);
+  });
+
+  it('удаление из журнала убирает fight_* из года, ручные соревнования сохраняются', () => {
+    const a = { id: 'f_a', date: '2027-03-01', name: 'Кубок А' };
+    const b = { id: 'f_b', date: '2027-04-01', name: 'Кубок Б' };
+    const src = annual([{ id: 'comp_manual', name: 'Ручной', date: '2027-01-10', priority: 'main' }]);
+    const withBoth = syncCombatFightsToAnnual(src, [a, b]);
+    expect(withBoth.competitions.map((c) => c.id)).toEqual(['comp_manual', 'fight_f_a', 'fight_f_b']);
+
+    const afterDelete = syncCombatFightsToAnnual(withBoth, [b]);
+    expect(afterDelete.competitions.map((c) => c.id)).toEqual(['comp_manual', 'fight_f_b']);
+    expect(afterDelete.competitions[0]).toMatchObject({ id: 'comp_manual', name: 'Ручной', priority: 'main' });
+
+    const empty = syncCombatFightsToAnnual(afterDelete, []);
+    expect(empty.competitions.map((c) => c.id)).toEqual(['comp_manual']);
+    expect(empty.competitions[0]).toMatchObject({ id: 'comp_manual', name: 'Ручной', priority: 'main' });
   });
 });
 

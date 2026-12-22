@@ -150,15 +150,22 @@ describe('P1/P2: ПЕД-пикер и недели поездки', () => {
     expect((screen.getByRole('button', { name: 'Лёгкая' }) as HTMLButtonElement).disabled).toBe(true);
   }, 30000);
 
-  it('шаг 2: отель показывает недели поездки/отеля', () => {
+  it('шаг 2: недели поездки/отеля видны всегда и не зависят от тумблера отеля', () => {
     const { container } = render(<CombatConstructor />);
     go('2 Атлет');
-    expect(container.querySelector('[data-cb="travel-weeks"]')).toBeNull();
+    const before = container.querySelector('[data-cb="travel-weeks"]') as HTMLElement;
+    expect(before).toBeTruthy();
+    expect(before.textContent).toContain('Недели поездки/отеля');
+    expect(before.textContent).toContain('выбранные недели ограничивают отель только ими');
+    expect(before.textContent).toContain('пусто + отель = весь план');
+    expect(within(before).getByRole('group', { name: 'Недели поездки/отеля' })).toBeTruthy();
+
+    // Выбор недели + включённый тумблер отеля: список остаётся эффективным.
+    fireEvent.click(within(before).getByRole('button', { name: '2' }));
     fireEvent.click(screen.getByRole('switch', { name: /Отель/ }));
     const tw = container.querySelector('[data-cb="travel-weeks"]') as HTMLElement;
     expect(tw).toBeTruthy();
-    expect(tw.textContent).toContain('Недели поездки/отеля');
-    expect(within(tw).getByRole('group', { name: 'Недели поездки/отеля' })).toBeTruthy();
+    expect(within(tw).getByRole('button', { name: '2' }).getAttribute('aria-pressed')).toBe('true');
   }, 30000);
 
   it('CbTravelWeeks: мультивыбор недель и подсказка движка', () => {
@@ -168,6 +175,8 @@ describe('P1/P2: ПЕД-пикер и недели поездки', () => {
     fireEvent.click(within(g).getByRole('button', { name: '2' }));
     expect(onChange).toHaveBeenCalledWith([2]);
     expect(screen.getByText(/пусто \+ отель = весь план/)).toBeTruthy();
+    expect(screen.getByText(/выбранные недели ограничивают отель только ими/)).toBeTruthy();
+    expect(screen.getByText(/без списка и без отеля — отель не применяется/)).toBeTruthy();
     cleanup();
     const onChange2 = vi.fn();
     render(<CbTravelWeeks weeks={4} value={[2]} onChange={onChange2} />);
@@ -193,6 +202,45 @@ describe('P1/P2: ПЕД-пикер и недели поездки', () => {
     expect(container.querySelectorAll('input[type="number"]').length).toBe(0);
     expect((screen.getByRole('button', { name: 'ААС' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'На курсе' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('CbPedPicker: <18 с существующим контекстом — кнопка очистки активна и зовёт onClear', () => {
+    const onClear = vi.fn();
+    render(
+      <CbPedPicker
+        classes={['aas']}
+        doses={{ aas: 250 }}
+        phase="on"
+        age={16}
+        sex="male"
+        onChangeClasses={vi.fn()}
+        onChangeDose={vi.fn()}
+        onChangePhase={vi.fn()}
+        onClear={onClear}
+      />,
+    );
+    const btn = screen.getByRole('button', { name: 'Очистить ПЕД-контекст' }) as HTMLButtonElement;
+    expect(btn).toBeTruthy();
+    expect(btn.disabled).toBe(false);
+    expect(btn.style.minHeight).toBe('44px');
+    fireEvent.click(btn);
+    expect(onClear).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    // Пустой дефолтный контекст — кнопки очистки нет.
+    render(
+      <CbPedPicker
+        classes={[]}
+        doses={{}}
+        phase="on"
+        age={25}
+        sex="male"
+        onChangeClasses={vi.fn()}
+        onChangeDose={vi.fn()}
+        onChangePhase={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Очистить ПЕД-контекст' })).toBeNull();
   });
 
   it('CbPedPicker: женский контекст — предупреждение, дисклеймер, выбор класса', () => {
@@ -450,12 +498,156 @@ describe('P1/P2: source-guard', () => {
       'pedPhase: undefined',
       'peds: undefined',
       'pedDoses: undefined',
+      'courseIntensity: undefined',
+      'methodology: undefined',
+      'dupMode: undefined',
+      'intensityTech: undefined',
+      'conditioningMode: undefined',
+      'fightStyle: undefined',
+      'testWeekEvery: undefined',
+      'testWeekResults: undefined',
+      'weightCutKg: 0, weightCutProtocol: null',
     ]) {
       expect(body, key).toContain(key);
     }
     const sync = ctor.match(/const syncReadyPatch = \([\s\S]*?\n  \};/);
     expect(sync).toBeTruthy();
     expect(sync![0]).toContain('setSourceTemplate(patch.sourceTemplate ?? null)');
+    for (const key of [
+      'setWeightCut(0)',
+      "setWaterMode('stable')",
+      "setSodiumMode('stable')",
+      "setCarbMode('stable')",
+      'setHeatSessions(false)',
+      'setConfirmedManipulation(false)',
+    ]) {
+      expect(sync![0], key).toContain(key);
+    }
+    expect(sync![0].lastIndexOf('setSourceTemplate(patch.sourceTemplate ?? null)')).toBeGreaterThan(
+      sync![0].indexOf('setWeightCut(0)'),
+    );
+  });
+
+  it('applyCombatCycle снимает sourceTemplate и несовместимый styleVariant', () => {
+    const ctor = read('src/ui/screens/combat/CombatConstructor.tsx');
+    const at = ctor.indexOf('const applyCombatCycle');
+    expect(at).toBeGreaterThan(-1);
+    const body = ctor.slice(at, at + 1600);
+    expect(body).toContain('setSourceTemplate(null)');
+    expect(body).toMatch(/styleVariantsForDiscipline\(tpl\.discipline\)/);
+    expect(body).toContain('setStyleVariant(undefined)');
+  });
+
+  it('ручная правка программирования снимает sourceTemplate; hydrate ставит его после сеттеров', () => {
+    const wizard = read('src/ui/screens/combat/useCombatWizard.ts');
+    for (const name of [
+      'setDiscipline',
+      'setGoal',
+      'setLevel',
+      'setWeeks',
+      'setDays',
+      'setPatternId',
+      'setPeriodizationModel',
+      'setMethodology',
+      'setDupMode',
+      'setIntensityTech',
+      'setConditioningMode',
+      'setStyleVariant',
+      'setVolumeGoal',
+      'setVolumeRamp',
+      'setVolumeWave',
+      'setMaxSessionMinutes',
+      'setProgressionStrategy',
+      'setDeloadType',
+    ]) {
+      const re = new RegExp(
+        `const ${name}: typeof ${name}Raw = \\(v\\) => \\{[\\s\\S]*?setSourceTemplate\\(null\\);\\s*\\};`,
+      );
+      expect(wizard, name).toMatch(re);
+    }
+    const ctor = read('src/ui/screens/combat/CombatConstructor.tsx');
+    const hydrate = ctor.match(/const hydrateP1P2FromPlan = \([\s\S]*?\n  \};/);
+    expect(hydrate).toBeTruthy();
+    expect(hydrate![0].lastIndexOf('setSourceTemplate(')).toBeGreaterThan(hydrate![0].indexOf('setStyleVariant'));
+  });
+
+  it('пересборка остатка передаёт текущий патч визарда и честную ошибку завершённого плана', () => {
+    const ctor = read('src/ui/screens/combat/CombatConstructor.tsx');
+    const helperStart = ctor.indexOf('const buildCurrentWizardPatch =');
+    const helperEnd = ctor.indexOf('const build = async', helperStart);
+    expect(helperStart).toBeGreaterThan(0);
+    const helper = ctor.slice(helperStart, helperEnd);
+    for (const key of [
+      'goal',
+      'injuries',
+      'mevCalibration',
+      'volumeGoal',
+      'volumeRamp',
+      'volumeWave',
+      'styleVariant',
+      'maxSessionMinutes',
+      'progressionStrategy',
+      'deloadType',
+      'pedPhase',
+      'peds: effectivePeds',
+      'pedDoses: effectivePedDoses',
+      'equipment',
+      'travelWeeks',
+      'courseIntensity',
+      'sourceTemplate: sourceTemplate ?? undefined',
+      'readProfileExtra()',
+      'activePedClasses',
+    ]) {
+      expect(helper, key).toContain(key);
+    }
+    const replanStart = ctor.indexOf('const handleReplanRemainder =');
+    const replanEnd = ctor.indexOf('const syncReadyPatch =', replanStart);
+    const replan = ctor.slice(replanStart, replanEnd);
+    expect(replan).toContain('patch: buildCurrentWizardPatch()');
+    expect(replan).toContain("doMsg('⚠ План уже завершён — пересобирать остаток нечего')");
+    expect(replan).toContain('today: todayIso');
+  });
+
+  it('блоки года получают новые P1/P2-опции и эффективный PED из пикера', () => {
+    const ctor = read('src/ui/screens/combat/CombatConstructor.tsx');
+    const start = ctor.indexOf('const handleBuildAnnualPlans =');
+    const end = ctor.indexOf('const handlePrintAnnualBlock', start);
+    expect(start).toBeGreaterThan(0);
+    const body = ctor.slice(start, end);
+    for (const key of [
+      'styleVariant:',
+      'volumeGoal:',
+      'volumeRamp:',
+      'volumeWave:',
+      'maxSessionMinutes:',
+      'progressionStrategy:',
+      'deloadType:',
+      'pedPhase:',
+      'courseIntensity:',
+      'mevCalibration:',
+      'travelWeeks:',
+    ]) {
+      expect(body, key).toContain(key);
+    }
+    expect(body).toContain('pedClasses.filter((c) => Number(pedDoses[c]) > 0)');
+    expect(body).toContain('pedClasses.length ? activePedClasses : extra.peds');
+    expect(body).toContain('pedClasses.length ? activePedDoses : extra.pedDoses');
+    expect(body).toContain('peds: effectivePeds');
+    expect(body).toContain('pedDoses: effectivePedDoses');
+  });
+
+  it('конструктор: смена классов чистит висящие дозы, onClear сбрасывает ПЕД-контекст', () => {
+    const ctor = read('src/ui/screens/combat/CombatConstructor.tsx');
+    expect(ctor).toContain('onChangeClasses={handlePedClasses}');
+    expect(ctor).toContain('onClear={handlePedClear}');
+    const start = ctor.indexOf('const handlePedClasses =');
+    const end = ctor.indexOf('const applyMethodPresetPatch', start);
+    const body = ctor.slice(start, end);
+    expect(body).toContain('setPedClasses(classes)');
+    expect(body).toContain('for (const c of classes) if (prev[c] != null) next[c] = prev[c]');
+    expect(body).toContain('setPedClasses([])');
+    expect(body).toContain('setPedDoses({})');
+    expect(body).toContain("setPedPhase('on')");
   });
 
   it('пересборка остатка: UTC-дни и тост с сохранённой текущей неделей', () => {

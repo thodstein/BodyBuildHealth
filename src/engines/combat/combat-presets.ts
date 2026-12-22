@@ -143,6 +143,7 @@ export const COMBAT_METHOD_PRESETS: CombatMethodPreset[] = [
       progressionStrategy: 'standard',
       deloadType: 'standard',
       conditioningMode: 'auto',
+      maxSessionMinutes: null,
     },
   },
   {
@@ -154,6 +155,7 @@ export const COMBAT_METHOD_PRESETS: CombatMethodPreset[] = [
       conditioningMode: 'auto',
       deloadType: 'mini',
       progressionStrategy: 'standard',
+      maxSessionMinutes: null,
     },
   },
   {
@@ -178,6 +180,7 @@ export const COMBAT_METHOD_PRESETS: CombatMethodPreset[] = [
       volumeGoal: 'mav',
       volumeRamp: 'linear',
       deloadType: 'pump',
+      maxSessionMinutes: null,
     },
   },
   {
@@ -189,6 +192,7 @@ export const COMBAT_METHOD_PRESETS: CombatMethodPreset[] = [
       intensityTech: 'none',
       conditioningMode: 'alactic',
       volumeWave: 'weekly',
+      maxSessionMinutes: null,
     },
   },
 ];

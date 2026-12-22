@@ -95,3 +95,77 @@ describe('buildAnnualPlans · без опций старые блоки не м�
     );
   });
 });
+
+describe('buildAnnualPlans · проброс P1/P2-контролов', () => {
+  it('styleVariant/объём/лимит/прогрессия/делод/PED-фаза/калибровка/travelWeeks/courseIntensity доезжают до блоков', () => {
+    const annual = buildAnnualATR('kickboxing', 52, '2026-01-05', { cycles: 1 });
+    const cal = { legs: { mev: 8, mav: 16, mrv: 24 } };
+    const res = buildAnnualPlans(annual, {
+      ...baseOpts,
+      styleVariant: 'muay_thai',
+      volumeGoal: 'mev',
+      volumeRamp: 'linear',
+      volumeWave: 'weekly',
+      maxSessionMinutes: 45,
+      progressionStrategy: 'double',
+      deloadType: 'pump',
+      pedPhase: 'on',
+      mevCalibration: cal,
+      travelWeeks: [2],
+      peds: ['aas'],
+      pedDoses: { aas: 500 },
+      courseIntensity: 'heavy',
+    });
+    expect(res.blocks.length).toBeGreaterThan(0);
+    for (const b of res.blocks) {
+      expect(b.status, b.id).toBe('built');
+      const plan = b.plan!;
+      const snap = plan.inputSnapshot as any;
+      expect(snap.styleVariant).toBe('muay_thai');
+      expect(snap.volumeGoal).toBe('mev');
+      expect(snap.volumeRamp).toBe('linear');
+      expect(snap.volumeWave).toBe('weekly');
+      expect(snap.maxSessionMinutes).toBe(45);
+      expect(snap.progressionStrategy).toBe('double');
+      expect(snap.deloadType).toBe('pump');
+      expect(snap.pedPhase).toBe('on');
+      expect(snap.mevCalibration).toEqual(cal);
+      expect(snap.travelWeeks).toEqual([2]);
+      expect(snap.peds).toEqual(['aas']);
+      expect(snap.pedDoses).toEqual({ aas: 500 });
+      expect(snap.courseIntensity).toBe('heavy');
+      expect(plan.rationale.some((r) => r.includes('Вариант муай-тай'))).toBe(true);
+      expect(
+        plan.rationale.some(
+          (r) => r.startsWith('Объём: цель MEV') && r.includes('рампа linear') && r.includes('волна weekly'),
+        ),
+      ).toBe(true);
+      expect(plan.rationale.some((r) => r.startsWith('Лимит сессии: ≤45'))).toBe(true);
+      expect(plan.rationale.some((r) => r.startsWith('Прогрессия (double)'))).toBe(true);
+      expect(plan.rationale.some((r) => r.startsWith('MEV-калибровка (личная, не норматив): групп 1'))).toBe(true);
+      expect(plan.rationale.some((r) => r.startsWith('Отель-недели: 2'))).toBe(true);
+      expect(plan.rationale.some((r) => r.startsWith('PED-контекст') && r.includes('×') && r.includes('ААС'))).toBe(
+        true,
+      );
+    }
+    expect(res.blocks.some((b) => (b.plan?.rationale || []).some((r) => r.startsWith('Делод-тип pump')))).toBe(true);
+  });
+
+  it('pedPhase pct подавляет PED-надбавку и в годовых блоках', () => {
+    const res = buildAnnualPlans(annual52(), {
+      ...baseOpts,
+      peds: ['aas'],
+      pedDoses: { aas: 500 },
+      pedPhase: 'pct',
+    });
+    expect(res.blocks.length).toBeGreaterThan(0);
+    for (const b of res.blocks) {
+      expect(b.status, b.id).toBe('built');
+      const plan = b.plan!;
+      expect(plan.inputSnapshot?.pedPhase).toBe('pct');
+      const pedLine = plan.rationale.find((r) => r.startsWith('PED-контекст'))!;
+      expect(pedLine).toBeTruthy();
+      expect(pedLine).toContain('PED-надбавка объёма не применяется');
+    }
+  });
+});

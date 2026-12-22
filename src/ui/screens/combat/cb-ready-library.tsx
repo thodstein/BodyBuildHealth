@@ -14,6 +14,7 @@ import {
   listCombatReadyPrograms,
   compareCombatReadyPrograms,
   applyCombatReadyProgram,
+  diffCombatReadyProgram,
   type CombatReadyProgram,
   type CombatReadyDiscipline,
   type CombatReadyGoal,
@@ -617,6 +618,37 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                       </div>
                     </div>
                   )}
+                  {isExpanded &&
+                    (() => {
+                      const diffRows = diffCombatReadyProgram(p.id, athleteForAdapter());
+                      const changedRows = (diffRows || []).filter((r) => r.changed);
+                      return (
+                        <div
+                          className="cb-ready-adapted-diff"
+                          data-cb="ready-adapted-diff"
+                          style={{
+                            marginTop: 4,
+                            padding: '6px 8px',
+                            borderRadius: 8,
+                            background: 'rgba(0,0,0,0.16)',
+                            border: '0.5px solid rgba(168,85,247,0.18)',
+                          }}
+                        >
+                          <b>Отличия faithful → adapted:</b>
+                          {changedRows.length > 0 ? (
+                            changedRows.map((r) => (
+                              <div key={r.label} style={{ fontSize: 11, lineHeight: 1.4 }}>
+                                {r.label}: {r.template} → {r.adapted}
+                              </div>
+                            ))
+                          ) : (
+                            <div style={{ fontSize: 11, lineHeight: 1.4 }}>
+                              Отличий нет — адаптированные параметры совпадают с шаблоном.
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   <div>
                     <b>Дни:</b> {p.trainingDays.join(', ')}
                   </div>

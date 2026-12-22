@@ -112,6 +112,7 @@ import {
   deloadTypeRules,
   progressionStrategyRule,
   validCalibrationGroups,
+  validCalibrationEntries,
 } from './combat-volume-strategy';
 import { variantRationale, variantConditioningBias, getCombatStyleVariant } from './combat-discipline-variants';
 import { getCombatCycle } from './combat-cycle-library';
@@ -279,13 +280,14 @@ function clampDays(d: number): number {
   return Math.max(2, Math.min(4, Math.round(Number(d) || 3)));
 }
 
-/** Нормализованные недели поездки: целые >=1, уникальные, по возрастанию. */
-function normalizedTravelWeeks(raw: unknown): number[] {
+/** Нормализованные недели поездки: целые 1..clampWeeks(weeks), уникальные, по возрастанию. */
+function normalizedTravelWeeks(raw: unknown, weeksRaw?: unknown): number[] {
   if (!Array.isArray(raw)) return [];
+  const maxWeek = clampWeeks(Number(weeksRaw) || 6);
   const set = new Set<number>();
   for (const v of raw) {
     const n = Number(v);
-    if (Number.isInteger(n) && n >= 1) set.add(n);
+    if (Number.isInteger(n) && n >= 1 && n <= maxWeek) set.add(n);
   }
   return [...set].sort((a, b) => a - b);
 }
@@ -1350,7 +1352,10 @@ export function combatWeeklySetBudget(input: CombatInput): number {
   const effNutrition = Number.isFinite(nutritionMult) ? Math.max(0.7, Math.min(1.1, nutritionMult)) : 1;
   const effOutside = Number.isFinite(outsideMult) ? Math.max(0.55, Math.min(1, outsideMult)) : 1;
   const effAcwr = Math.max(0.6, Math.min(1.1, acwrMult));
-  const effTravel = travelVolumeMult((input as any).travelMode);
+  // C-P1-6: при явном списке недель поездки глобальный travelMode не умножает базу —
+  // ×0.9 применяется только к перечисленным неделям в scaledWeekBudgetFor.
+  const hasTravelList = normalizedTravelWeeks(input.travelWeeks, input.weeks).length > 0;
+  const effTravel = hasTravelList ? 1 : travelVolumeMult((input as any).travelMode);
   return Math.round(base * lab * effOutside * effRecovery * effNutrition * effAcwr * effTravel);
 }
 
@@ -1518,9 +1523,12 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // C-P1-4: лимит длительности сессии (мин).
   const maxSessionLimitRaw = Number(input.maxSessionMinutes);
   const maxSessionLimit = Number.isFinite(maxSessionLimitRaw) && maxSessionLimitRaw > 0 ? maxSessionLimitRaw : null;
-  // C-P1-6: недели поездки/отеля (1-based).
-  const travelWeeksNorm = normalizedTravelWeeks(input.travelWeeks);
+  // C-P1-6: недели поездки/отеля (1-based); список авторитетнее глобального travelMode.
+  const travelWeeksNorm = normalizedTravelWeeks(input.travelWeeks, weeks);
   const travelWeekSet = new Set(travelWeeksNorm);
+  const hasTravelList = travelWeeksNorm.length > 0;
+  const globalHotelTravel = !hasTravelList && input.travelMode === 'hotel';
+  const isTravelWeekAt = (w: number): boolean => (hasTravelList ? travelWeekSet.has(w) : input.travelMode === 'hotel');
   // C-P1-1: источник — готовая программа.
   const sourceTpl = input.sourceTemplate?.id ? getCombatCycle(String(input.sourceTemplate.id)) : null;
   const calGroups = validCalibrationGroups(level, input.mevCalibration);
@@ -1682,7 +1690,7 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       `Вне зала: ${outsideMetrics.weeklyLoad} load (${cbRuInterference(outsideMetrics.interference)}) → объём зала ×${outsideMetrics.volumeMultiplier}`,
     );
   rationale.push(
-    `Recovery ×${recoveryMult.toFixed(2)} · Nutrition ×${nutritionMult.toFixed(2)}${acwrMult !== 1 ? ` · ACWR ×${acwrMult.toFixed(2)}` : ''}${(input as any).travelMode === 'hotel' ? ' · Travel ×0.9' : ''} · Budget ${weeklyBudget}`,
+    `Recovery ×${recoveryMult.toFixed(2)} · Nutrition ×${nutritionMult.toFixed(2)}${acwrMult !== 1 ? ` · ACWR ×${acwrMult.toFixed(2)}` : ''}${globalHotelTravel ? ' · Travel ×0.9' : ''} · Budget ${weeklyBudget}`,
   );
   // P5: женские ноты + travel-нота в rationale (без новой математики)
   for (const n of femaleCombatNotes({
@@ -1695,7 +1703,8 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // Э5.7: модуляция по фазе цикла — только female + фаза из лога (иначе байт-в-байт)
   const femaleCycleMod = input.sex === 'female' ? cycleModulationFor(input.cyclePhase) : null;
   if (femaleCycleMod) rationale.push(femaleCycleMod.note);
-  const travelNote = travelTaperNote((input as any).travelMode, !!input.fightDate);
+  // При явном списке недель поездки глобальная hotel-нота не дублирует «Отель-недели».
+  const travelNote = hasTravelList ? null : travelTaperNote((input as any).travelMode, !!input.fightDate);
   if (travelNote) rationale.push(travelNote);
   // №4: слабая сторона из диагностики — след в rationale (унилатеральная добивка)
   if ((input as any).weakSide === 'left' || (input as any).weakSide === 'right') {
@@ -1881,11 +1890,14 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       const effectiveCharacter = conflict && isLegOrPlyo && character === 'тяж' ? 'памп' : character;
       const poolIds = POOL_BY_TAG[tag] || POOL_BY_TAG.full_power;
       // C-P1-6: неделя поездки — пул только «свой вес» (клон входа, без мутации input).
-      const travelWeek = (input as any).travelMode === 'hotel' || travelWeekSet.has(w);
+      // Список travelWeeks авторитетнее глобального travelMode: вне списка hotel-пул не применяется.
+      const travelWeek = isTravelWeekAt(w);
       const poolInput: CombatInput =
         travelWeek && (input as any).travelMode !== 'hotel'
           ? ({ ...input, travelMode: 'hotel' } as CombatInput)
-          : input;
+          : !travelWeek && (input as any).travelMode === 'hotel'
+            ? ({ ...input, travelMode: 'off' } as CombatInput)
+            : input;
       let pool = filterPool(poolIds, poolInput);
       /** Минимальный размер сессии (база + 1) — это НЕ роль упражнения. */
       const minSessionSize = effectiveCharacter === 'тяж' ? 3 : 2;
@@ -2747,7 +2759,8 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         : weekVolumeScale(wk.week, weeks, wk.phase, !!wk.deload, !!wk.taper, input.volumeRamp, input.volumeWave);
     let weekBudget = effectiveWeekBudget(weeklyBudget, weekScale);
     let scaled = weekScale !== 1;
-    if (input.travelMode !== 'hotel' && travelWeekSet.has(wk.week)) {
+    // Явный список недель поездки: ×0.9 только для перечисленных недель (база без глобального ×0.9).
+    if (hasTravelList && travelWeekSet.has(wk.week)) {
       weekBudget = Math.round(weekBudget * travelVolumeMult('hotel'));
       scaled = true;
     }
@@ -3222,9 +3235,8 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         `Асимметрия (${sideRu} слабее): нет унилатеральных ног в плане — добавьте болгарский/казачий/step-up для слабой стороны`,
       );
   }
-  if ((input as any).travelMode === 'hotel')
-    warnings.push('Отель: только свой вес — верх ограничен, объём ×0.9 (поддержание)');
-  if ((input as any).travelMode === 'hotel' && wcProtocol?.weighInType === 'same_day_2h') {
+  if (globalHotelTravel) warnings.push('Отель: только свой вес — верх ограничен, объём ×0.9 (поддержание)');
+  if ((hasTravelList || globalHotelTravel) && wcProtocol?.weighInType === 'same_day_2h') {
     errors.push('Отель + same-day взвешивание — не совмещать: нет зала и нет времени на регидратацию');
   }
 
@@ -3273,6 +3285,18 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   } else {
     // в снимок — то же число, что читает сборка и хэш id (кламп 1–2)
     snap.inSeasonSessions = inSeasonSessionCap;
+  }
+  // C-P1-5: чужой/неизвестный styleVariant игнорируется сборкой и не остаётся
+  // в снимке (иначе батарея/объяснения считали бы вариант активным).
+  if (input.styleVariant && !styleVariantValid) delete snap.styleVariant;
+  // C-P1-6: список недель поездки — только нормализованный (1..clampWeeks);
+  // пустой список = как без поля (старый id/снимок). Явный список авторитетнее
+  // глобального travelMode — снимок не держит hotel-режим всего плана.
+  if (travelWeeksNorm.length > 0) {
+    snap.travelWeeks = travelWeeksNorm;
+    delete snap.travelMode;
+  } else {
+    delete snap.travelWeeks;
   }
   const plan: CombatPlan = {
     id: combatPlanId({ ...snap, discipline, goal, level, weeks, patternId: pattern.id }),
@@ -3403,8 +3427,11 @@ export function combatPlanId(input: any): string {
   const rawMaxSession = Number(input?.maxSessionMinutes);
   const maxSessionMinutesKey = Number.isFinite(rawMaxSession) && rawMaxSession > 0 ? rawMaxSession : null;
   const calRaw = input?.mevCalibration;
-  const hasCal = !!calRaw && typeof calRaw === 'object' && !Array.isArray(calRaw) && Object.keys(calRaw).length > 0;
-  const travelKey = normalizedTravelWeeks(input?.travelWeeks);
+  // Только валидные группы ориентиров уровня в каноническом санированном виде
+  // (кламп [0,40]); невалидная/чужая калибровка ведёт себя как отсутствие поля.
+  const calEntries = validCalibrationEntries(input?.level || 'intermediate', calRaw);
+  const hasCal = Object.keys(calEntries).length > 0;
+  const travelKey = normalizedTravelWeeks(input?.travelWeeks, input?.weeks);
   const srcTpl = input?.sourceTemplate?.id
     ? {
         id: input.sourceTemplate.id,
@@ -3498,7 +3525,8 @@ export function combatPlanId(input: any): string {
       ? { inSeasonSessions: clampInSeasonSessions(input.inSeasonSessions) }
       : {}),
     mobilityRestrictions: canonicalInputValue(input?.mobilityRestrictions || null),
-    travelMode: input?.travelMode || null,
+    // Явный список недель поездки авторитетнее глобального переключателя.
+    travelMode: travelKey.length > 0 ? null : input?.travelMode || null,
     cyclePhase: input?.cyclePhase || null,
     courseIntensity: input?.courseIntensity || null,
     sleepHours: input?.sleepHours ?? null,
@@ -3541,7 +3569,7 @@ export function combatPlanId(input: any): string {
     ...(input?.deloadType && input.deloadType !== 'standard' ? { deloadType: input.deloadType } : {}),
     ...(input?.pedPhase && input.pedPhase !== 'on' ? { pedPhase: input.pedPhase } : {}),
     ...(srcTpl ? { sourceTemplate: canonicalInputValue(srcTpl) } : {}),
-    ...(hasCal ? { mevCalibration: canonicalInputValue(calRaw) } : {}),
+    ...(hasCal ? { mevCalibration: canonicalInputValue(calEntries) } : {}),
     ...(travelKey.length ? { travelWeeks: travelKey } : {}),
   };
   return `cb_${fnv1a(JSON.stringify(stable))}`;

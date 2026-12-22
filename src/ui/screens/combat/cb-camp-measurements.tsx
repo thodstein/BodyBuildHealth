@@ -38,8 +38,8 @@ import {
   loadTests,
   addTest,
   testBattery,
-  COMBAT_TEST_BATTERY,
   COMBAT_TEST_BY_ID,
+  combatFieldBatteryFor,
   loadRmr,
   addRmr,
   loadPower,
@@ -242,7 +242,8 @@ export const CbCampMeasurementsCard: React.FC<{
   const [tDate, setTDate] = useState('');
   const [tVal, setTVal] = useState('');
   const [tMsg, setTMsg] = useState<string | null>(null);
-  const battery = useMemo(() => testBattery(tests), [tests]);
+  const fieldBattery = useMemo(() => combatFieldBatteryFor(plan), [plan]);
+  const battery = useMemo(() => testBattery(tests, plan), [tests, plan]);
   // G7: календарь тест-батареи слушает это событие в той же вкладке (storage
   // срабатывает только между вкладками). Шлём после успешной записи журнала.
   const notifyTestsUpdated = useCallback(() => {
@@ -660,7 +661,7 @@ export const CbCampMeasurementsCard: React.FC<{
             label="Тест"
             value={tId}
             onChange={(v) => setTId(v as CombatTestId)}
-            options={COMBAT_TEST_BATTERY.map((t) => ({ id: t.id as string, label: t.label }))}
+            options={fieldBattery.map((t) => ({ id: t.id as string, label: t.label }))}
           />
           <input
             aria-label="Дата теста"

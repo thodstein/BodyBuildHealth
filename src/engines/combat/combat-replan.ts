@@ -30,16 +30,18 @@
 import { buildCombatPlan, validateCombatPlan } from './combat-builder.engine';
 import { finalizeCombatPlan, recomputeImpactLoad } from './combat-finalize.engine';
 import { isCombatPlanShape } from './combat-storage';
-import { isIsoDate, shiftIsoDate } from '../../core/local-date';
+import { isIsoDate, localIsoDate, shiftIsoDate } from '../../core/local-date';
 import type { CombatInput, CombatPlan, CombatPlanSource, CombatWeek } from './combat.types';
 
 export interface CombatReplanOptions {
-  /** Первая пересобираемая неделя (1-based). По умолчанию 2 — неделя 1 прожита. */
+  /** Первая пересобираемая неделя (1-based). По умолчанию — следующая за текущей по startDate. */
   fromWeek?: number;
   /** Патч входа, применяемый к остатку и к снимку (не мутирует исходный план). */
   patch?: Partial<CombatInput>;
   /** Явный якорь старта плана (ISO ГГГГ-ММ-ДД); иначе из снимка/патча. */
   startDate?: string;
+  /** Сегодняшняя дата ISO ГГГГ-ММ-ДД для расчёта текущей недели (по умолчанию localIsoDate()). */
+  today?: string;
 }
 
 export type CombatReplanResult = { ok: true; plan: CombatPlan } | { ok: false; error: string };
@@ -69,6 +71,10 @@ function mapTravelWeeksToRemainder(raw: unknown, fromWeek: number): number[] | u
 /** Недельные входы полного плана → координаты остатка (для buildCombatPlan). */
 function mapInputWeeksToRemainder(src: CombatInput, fromWeek: number): CombatInput {
   const out: any = { ...src };
+  // Чек-ин готовности — «сегодняшний» и уже применён к прожитому префиксу;
+  // на пересобранном остатке его нельзя применять второй раз.
+  delete out.readiness;
+  delete out.readinessApplied;
   const auto = mapWeekToRemainder(out.autoDeloadWeek, fromWeek);
   if (auto === undefined) delete out.autoDeloadWeek;
   else out.autoDeloadWeek = auto;
@@ -88,11 +94,64 @@ function mapInputWeeksToRemainder(src: CombatInput, fromWeek: number): CombatInp
   return out as CombatInput;
 }
 
+/** UTC-полночь ISO-даты ГГГГ-ММ-ДД (без DST/локального сдвига). */
+function isoUtcMs(value: unknown): number | null {
+  if (typeof value !== 'string' || !isIsoDate(value)) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return null;
+  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number.isFinite(t) ? t : null;
+}
+
 /** Координаты остатка → полные координаты (для mergedSnapshot). */
 function mapWeekBackToFull(value: unknown, fromWeek: number): number | undefined {
   const w = Number(value);
   if (!Number.isInteger(w) || w < 1) return undefined;
   return w + fromWeek - 1;
+}
+
+/**
+ * Строки движка (rationale/warnings/errors) строятся в координатах остатка
+ * (1..remainderWeeks). Для плана полной длины переводим номера недель и
+ * длину плана обратно в исходные координаты, не трогая сеты/проценты/множители.
+ */
+function remapRemainderText(text: string, fromWeek: number, originalWeeks: number, remainderWeeks: number): string {
+  if (fromWeek === 1 || !text) return text;
+  let out = text;
+  // Список недель отеля: «Отель-недели: 2, 5».
+  out = out.replace(/(Отель-недели:\s*)(\d+(?:\s*,\s*\d+)*)/g, (m, prefix: string, list: string) => {
+    const nums = list
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 1);
+    if (!nums.length) return m;
+    const mapped = nums.map((n) => (n <= remainderWeeks ? n + fromWeek - 1 : n));
+    return prefix + mapped.join(', ');
+  });
+  // «Нед 1 ...» (warnings/errors finalize/builder/limits). \b не дружит с кириллицей.
+  out = out.replace(/(Нед\s+)(\d+)(?!\d)/g, (m, prefix: string, digits: string) => {
+    const n = Number(digits);
+    return n >= 1 && n <= remainderWeeks ? `${prefix}${n + fromWeek - 1}` : m;
+  });
+  // «Авто-делод нед 1», «После боя (нед 1)», «Fight week (нед 1)», «(нед 1)».
+  out = out.replace(/(нед\s+)(\d+)(?!\d)/g, (m, prefix: string, digits: string) => {
+    const n = Number(digits);
+    return n >= 1 && n <= remainderWeeks ? `${prefix}${n + fromWeek - 1}` : m;
+  });
+  // Тестовая неделя: «Н2» / «(Н2)» в заметках combat-test-week.
+  out = out.replace(/(^|[\s(])Н(\d+)(?!\d)/g, (m, prefix: string, digits: string) => {
+    const n = Number(digits);
+    return n >= 1 && n <= remainderWeeks ? `${prefix}Н${n + fromWeek - 1}` : m;
+  });
+  // «Тапер-факт: fight-неделя 1 ...» (combat-trim).
+  out = out.replace(/(fight-неделя\s+)(\d+)(?!\d)/g, (m, prefix: string, digits: string) => {
+    const n = Number(digits);
+    return n >= 1 && n <= remainderWeeks ? `${prefix}${n + fromWeek - 1}` : m;
+  });
+  // Длина плана в строке «Дисциплина: ... · N нед · ...» и «в плане Nнед».
+  out = out.replace(new RegExp(`(^|[^\\d])${remainderWeeks}(\\s+нед)(?![А-Яа-яЁё])`, 'g'), `$1${originalWeeks}$2`);
+  out = out.replace(new RegExp(`(в плане\\s+)${remainderWeeks}(нед)(?![А-Яа-яЁё])`, 'g'), `$1${originalWeeks}$2`);
+  return out;
 }
 
 export function replanCombatRemainder(plan: CombatPlan, opts: CombatReplanOptions = {}): CombatReplanResult {
@@ -116,7 +175,41 @@ export function replanCombatRemainder(plan: CombatPlan, opts: CombatReplanOption
       error: `Число недель в weeksData (${plan.weeksData?.length ?? 0}) ≠ plan.weeks (${originalWeeks})`,
     };
   }
-  const rawFrom = opts?.fromWeek === undefined ? 2 : Number(opts.fromWeek);
+  const patch: Partial<CombatInput> =
+    opts?.patch && typeof opts.patch === 'object' && !Array.isArray(opts.patch) ? opts.patch : {};
+  const rawStart =
+    opts?.startDate !== undefined
+      ? opts.startDate
+      : patch.startDate !== undefined
+        ? patch.startDate
+        : snapshot.startDate;
+  let rawFrom: number;
+  if (opts?.fromWeek !== undefined) {
+    // Явный fromWeek (в т.ч. тесты/вызов из UI) — старт/завершение не блокируют.
+    rawFrom = Number(opts.fromWeek);
+  } else {
+    const startMs = isoUtcMs(rawStart);
+    const todayIso = typeof opts?.today === 'string' && isIsoDate(opts.today) ? opts.today : localIsoDate();
+    const todayMs = isoUtcMs(todayIso);
+    if (startMs != null && todayMs != null) {
+      const days = Math.floor((todayMs - startMs) / 86400000);
+      if (days < 0) {
+        // План ещё не начался — пересобираем целиком, замороженного префикса нет.
+        rawFrom = 1;
+      } else if (days >= originalWeeks * 7) {
+        return { ok: false, error: 'План уже завершён — пересобирать остаток нечего' };
+      } else {
+        const currentWeek = Math.floor(days / 7) + 1;
+        rawFrom = currentWeek + 1;
+        if (rawFrom > originalWeeks) {
+          return { ok: false, error: 'План уже на последней неделе — пересобирать остаток нечего' };
+        }
+      }
+    } else {
+      // Нет валидной даты старта — прежний контракт: неделя 1 прожита.
+      rawFrom = 2;
+    }
+  }
   if (!Number.isInteger(rawFrom) || rawFrom < 1) {
     return { ok: false, error: `Некорректная неделя старта пересборки: ${String(opts?.fromWeek)}` };
   }
@@ -132,14 +225,6 @@ export function replanCombatRemainder(plan: CombatPlan, opts: CombatReplanOption
     };
   }
 
-  const patch: Partial<CombatInput> =
-    opts?.patch && typeof opts.patch === 'object' && !Array.isArray(opts.patch) ? opts.patch : {};
-  const rawStart =
-    opts?.startDate !== undefined
-      ? opts.startDate
-      : patch.startDate !== undefined
-        ? patch.startDate
-        : snapshot.startDate;
   const shiftedStart =
     typeof rawStart === 'string' && isIsoDate(rawStart) ? shiftIsoDate(rawStart, (fromWeek - 1) * 7) : null;
 
@@ -213,6 +298,7 @@ export function replanCombatRemainder(plan: CombatPlan, opts: CombatReplanOption
   }
 
   const originalSource = plan.source ? deepClone(plan.source) : undefined;
+  const patchHasSourceKey = Object.prototype.hasOwnProperty.call(patch, 'sourceTemplate');
   const patchSourceTemplate = (patch as Partial<CombatInput>).sourceTemplate;
   let rebuiltSource: CombatPlanSource | undefined = rebuilt.source ? deepClone(rebuilt.source) : undefined;
   if (!rebuiltSource && patchSourceTemplate) {
@@ -223,7 +309,13 @@ export function replanCombatRemainder(plan: CombatPlan, opts: CombatReplanOption
       ...(Array.isArray(patchSourceTemplate.notes) ? { notes: [...patchSourceTemplate.notes] } : {}),
     };
   }
-  const nextSource = patchSourceTemplate ? (rebuiltSource ?? originalSource) : (originalSource ?? rebuiltSource);
+  // Явный sourceTemplate в патче побеждает; явный falsy (ручная правка сняла
+  // провенанс) очищает источник; отсутствие ключа — прежний контракт: сохраняем.
+  const nextSource = patchSourceTemplate
+    ? (rebuiltSource ?? originalSource)
+    : patchHasSourceKey
+      ? undefined
+      : (originalSource ?? rebuiltSource);
   if (nextSource) result.source = nextSource;
   else delete result.source;
 
@@ -231,7 +323,15 @@ export function replanCombatRemainder(plan: CombatPlan, opts: CombatReplanOption
     fromWeek > 1
       ? `Остаток пересобран с недели ${fromWeek} (недели 1..${fromWeek - 1} сохранены)`
       : 'План пересобран с недели 1 (сохранённых недель нет)';
-  result.rationale = [prefixLine, ...(rebuilt.rationale || [])];
+  const remap = (line: string) => remapRemainderText(line, fromWeek, originalWeeks, remainderWeeks);
+  result.rationale = [prefixLine, ...(rebuilt.rationale || []).map(remap)];
+  if (result.validation) {
+    result.validation = {
+      ...result.validation,
+      warnings: (result.validation.warnings || []).map(remap),
+      errors: (result.validation.errors || []).map(remap),
+    };
+  }
 
   const mergedSnapshot: CombatInput = {
     ...(deepClone(snapshot) as CombatInput),
@@ -240,19 +340,41 @@ export function replanCombatRemainder(plan: CombatPlan, opts: CombatReplanOption
   } as CombatInput;
   // Служебный сдвиг каденции остатка не живёт в снимке полного плана.
   delete (mergedSnapshot as any).testWeekOffset;
+  // Сегодняшний чек-ин не переносится в снимок и не применяется к остатку.
+  delete (mergedSnapshot as any).readiness;
+  delete (mergedSnapshot as any).readinessApplied;
   const rebuiltSnap: any =
     rebuilt.inputSnapshot && typeof rebuilt.inputSnapshot === 'object' ? rebuilt.inputSnapshot : {};
-  const autoBack = mapWeekBackToFull(rebuiltSnap.autoDeloadWeek, fromWeek);
-  if (autoBack !== undefined) mergedSnapshot.autoDeloadWeek = autoBack;
-  const appliedBack = mapWeekBackToFull(rebuiltSnap.autoDeloadAppliedWeek, fromWeek);
-  if (appliedBack !== undefined) mergedSnapshot.autoDeloadAppliedWeek = appliedBack;
+
+  // Недельные входы: замороженный префикс берём из исходного снимка, остаток —
+  // из пересобранного снимка (обратный маппинг). Патч прошлых недель (< fromWeek)
+  // не меняет замороженный префикс и не попадает в снимок.
+  const travelFull = new Set<number>();
+  if (Array.isArray(snapshot.travelWeeks)) {
+    for (const v of snapshot.travelWeeks) {
+      const n = Number(v);
+      if (Number.isInteger(n) && n >= 1 && n < fromWeek) travelFull.add(n);
+    }
+  }
   if (Array.isArray(rebuiltSnap.travelWeeks)) {
-    const back = new Set<number>();
     for (const v of rebuiltSnap.travelWeeks) {
       const n = Number(v);
-      if (Number.isInteger(n) && n >= 1) back.add(n + fromWeek - 1);
+      if (Number.isInteger(n) && n >= 1 && n <= remainderWeeks) travelFull.add(n + fromWeek - 1);
     }
-    if (back.size) mergedSnapshot.travelWeeks = [...back].sort((a, b) => a - b);
+  }
+  if (travelFull.size) mergedSnapshot.travelWeeks = [...travelFull].sort((a, b) => a - b);
+  else delete (mergedSnapshot as any).travelWeeks;
+
+  const autoBack = mapWeekBackToFull(rebuiltSnap.autoDeloadWeek, fromWeek);
+  if (autoBack !== undefined) mergedSnapshot.autoDeloadWeek = autoBack;
+  else delete (mergedSnapshot as any).autoDeloadWeek;
+  const appliedBack = mapWeekBackToFull(rebuiltSnap.autoDeloadAppliedWeek, fromWeek);
+  if (appliedBack !== undefined) mergedSnapshot.autoDeloadAppliedWeek = appliedBack;
+  else delete (mergedSnapshot as any).autoDeloadAppliedWeek;
+  if (autoBack !== undefined && Array.isArray(rebuiltSnap.autoDeloadReasons)) {
+    mergedSnapshot.autoDeloadReasons = [...rebuiltSnap.autoDeloadReasons];
+  } else {
+    delete (mergedSnapshot as any).autoDeloadReasons;
   }
   if (opts?.startDate !== undefined) {
     if (typeof opts.startDate === 'string' && isIsoDate(opts.startDate)) mergedSnapshot.startDate = opts.startDate;

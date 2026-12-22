@@ -310,4 +310,81 @@ describe('combat-explanations · «Почему так» по снимку пл�
     expect(eff).toMatch(/базов/i);
     expect(eff).toMatch(/не норматив|не медицинск/i);
   });
+
+  it('PED-контекст: только pedDoses (без peds) даёт активный пункт с классом, а не pedNone', () => {
+    const plan = base({ pedDoses: { aas: 250 } });
+    const ped = buildCombatExplanations(plan).find((g) => g.id === 'ped')!;
+    const pedsItem = ped.items.find((i) => i.id === 'peds');
+    expect(pedsItem).toBeTruthy();
+    expect(pedsItem!.active).toBe(true);
+    expect(pedsItem!.value).toContain('ААС');
+    expect(ped.items.some((i) => i.id === 'pedNone')).toBe(false);
+    for (const it of ped.items) {
+      const text = `${it.label} ${it.value} ${it.effect}`;
+      expect(text).not.toContain('250');
+      expect(text).not.toMatch(/мг/i);
+      expect(text).not.toMatch(/undefined|NaN|\[object Object\]/);
+    }
+  });
+
+  it('PED-контекст: peds + pedDoses перечисляют классы без доз/мг', () => {
+    const plan = base({ peds: ['testosterone', 'trenbolone'], pedDoses: { testosterone: 500 } });
+    const ped = buildCombatExplanations(plan).find((g) => g.id === 'ped')!;
+    const pedsItem = ped.items.find((i) => i.id === 'peds')!;
+    expect(pedsItem.value).toContain('testosterone');
+    expect(pedsItem.value).toContain('ААС');
+    expect(pedsItem.value).not.toContain('500');
+    for (const it of ped.items) {
+      expect(`${it.value} ${it.effect}`).not.toMatch(/500|мг/i);
+    }
+  });
+
+  it('PED-контекст: pct/off показывают классы без надбавки, фаза неактивна, pedNone не появляется', () => {
+    for (const phase of ['pct', 'off'] as const) {
+      const plan = base({ pedDoses: { aas: 250 }, pedPhase: phase });
+      const ped = buildCombatExplanations(plan).find((g) => g.id === 'ped')!;
+      const pedsItem = ped.items.find((i) => i.id === 'peds')!;
+      expect(pedsItem, phase).toBeTruthy();
+      expect(pedsItem.value, phase).toContain('ААС');
+      expect(pedsItem.effect, phase).toMatch(/не повышает|не применяется/);
+      const phaseItem = ped.items.find((i) => i.id === 'pedPhase')!;
+      expect(phaseItem.active, phase).toBe(false);
+      expect(phaseItem.effect, phase).toContain('не применяется');
+      expect(
+        ped.items.some((i) => i.id === 'pedNone'),
+        phase,
+      ).toBe(false);
+      for (const it of ped.items) expect(`${it.value} ${it.effect}`, phase).not.toMatch(/250|мг/i);
+    }
+  });
+
+  it('лимит сессии: режет сеты (аксессуары первыми, пол 2 сета), недостижимость — предупреждение', () => {
+    const it = flat(base({ maxSessionMinutes: 45 })).find((i) => i.id === 'maxSessionMinutes')!;
+    expect(it.value).toBe('45 мин');
+    expect(it.effect).toMatch(/сет/i);
+    expect(it.effect).toMatch(/аксессуар/i);
+    expect(it.effect).toMatch(/2 сета/i);
+    expect(it.effect).toMatch(/предупрежд/i);
+    expect(it.effect).not.toMatch(/подбирает|число упражнен|кондиционн/i);
+  });
+
+  it('вариант стиля: только для своей дисциплины; чужой и неизвестный не попадают в пояснения', () => {
+    const kick = base({ discipline: 'kickboxing', styleVariant: 'kickboxing_full' });
+    const kickItem = flat(kick).find((i) => i.id === 'styleVariant');
+    expect(kickItem).toBeTruthy();
+    expect(kickItem!.value).toContain('Кикбоксинг');
+    expect(kickItem!.active).toBe(true);
+
+    const mma = base();
+    const mismatched = {
+      ...mma,
+      inputSnapshot: { ...(mma.inputSnapshot as any), styleVariant: 'kickboxing_full' },
+    } as CombatPlan;
+    expect(flat(mismatched).some((i) => i.id === 'styleVariant')).toBe(false);
+    const unknown = {
+      ...mma,
+      inputSnapshot: { ...(mma.inputSnapshot as any), styleVariant: 'not_a_variant' },
+    } as CombatPlan;
+    expect(flat(unknown).some((i) => i.id === 'styleVariant')).toBe(false);
+  });
 });

@@ -22,23 +22,32 @@ import type {
 /** Буфер ядра/ротации поверх суммы ориентиров (тот же +4, что был в билдере). */
 export const CORE_BUFFER_SETS = 4;
 
-/** Валидная запись калибровки: конечные числа, 0 <= mev <= mav <= mrv. */
+/**
+ * Технический предел значений калибровки (сеты/нед на группу) — гард против
+ * мусорных/экстремальных чисел в localStorage/входе, НЕ медицинская норма.
+ */
+export const COMBAT_MEV_CALIBRATION_MAX_SETS = 40;
+
+/**
+ * Конечное неотрицательное целое значение калибровки, кламп [0, 40]
+ * (технический гард, не норма); мусор/отрицательное/NaN → null.
+ */
+export function calibrationSetValue(v: unknown): number | null {
+  if (v == null || v === '' || typeof v === 'boolean') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.min(COMBAT_MEV_CALIBRATION_MAX_SETS, Math.max(0, Math.round(n)));
+}
+
+/** Валидная запись калибровки: значения клампятся в [0, 40], порядок mev<=mav<=mrv обязателен. */
 export function validCalibrationEntry(
   entry: { mev?: unknown; mav?: unknown; mrv?: unknown } | null | undefined,
 ): { mev: number; mav: number; mrv: number } | null {
   if (!entry || typeof entry !== 'object') return null;
-  const { mev, mav, mrv } = entry;
-  if (
-    typeof mev !== 'number' ||
-    typeof mav !== 'number' ||
-    typeof mrv !== 'number' ||
-    !Number.isFinite(mev) ||
-    !Number.isFinite(mav) ||
-    !Number.isFinite(mrv)
-  ) {
-    return null;
-  }
-  if (mev < 0 || mav < 0 || mrv < 0) return null;
+  const mev = calibrationSetValue(entry.mev);
+  const mav = calibrationSetValue(entry.mav);
+  const mrv = calibrationSetValue(entry.mrv);
+  if (mev == null || mav == null || mrv == null) return null;
   if (!(mev <= mav && mav <= mrv)) return null;
   return { mev, mav, mrv };
 }
@@ -55,6 +64,24 @@ export function validCalibrationGroups(level: string, calibration?: CombatMevCal
   const out: string[] = [];
   for (const group of Object.keys(base)) {
     if (validCalibrationEntry((calibration as any)[group])) out.push(group);
+  }
+  return out;
+}
+
+/**
+ * Канонические санированные записи калибровки: только группы ориентиров уровня,
+ * значения кламплены в [0, 40] и упорядочены. Пустой объект — валидных групп нет.
+ */
+export function validCalibrationEntries(
+  level: string,
+  calibration?: CombatMevCalibration | null,
+): Record<string, { mev: number; mav: number; mrv: number }> {
+  const out: Record<string, { mev: number; mav: number; mrv: number }> = {};
+  if (!calibration || typeof calibration !== 'object' || Array.isArray(calibration)) return out;
+  const base = landmarksFor(level);
+  for (const group of Object.keys(base)) {
+    const entry = validCalibrationEntry((calibration as any)[group]);
+    if (entry) out[group] = entry;
   }
   return out;
 }

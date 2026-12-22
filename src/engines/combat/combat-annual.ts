@@ -359,6 +359,18 @@ export interface AnnualPlanBuildOptions {
   acwr?: CombatInput['acwr'];
   peds?: CombatInput['peds'];
   pedDoses?: CombatInput['pedDoses'];
+  courseIntensity?: CombatInput['courseIntensity'];
+  /** C-P1/P2: контроль объёма/стиля/PED-фазы/калибровки/поездок доезжает до блоков года. */
+  styleVariant?: CombatInput['styleVariant'];
+  volumeGoal?: CombatInput['volumeGoal'];
+  volumeRamp?: CombatInput['volumeRamp'];
+  volumeWave?: CombatInput['volumeWave'];
+  maxSessionMinutes?: CombatInput['maxSessionMinutes'];
+  progressionStrategy?: CombatInput['progressionStrategy'];
+  deloadType?: CombatInput['deloadType'];
+  pedPhase?: CombatInput['pedPhase'];
+  mevCalibration?: CombatInput['mevCalibration'];
+  travelWeeks?: CombatInput['travelWeeks'];
   weightCutProtocol?: CombatInput['weightCutProtocol'];
   labMrvMultiplier?: CombatInput['labMrvMultiplier'];
   sleepHours?: CombatInput['sleepHours'];
@@ -423,6 +435,17 @@ export function buildAnnualPlans(annual: AnnualCB, opts?: AnnualPlanBuildOptions
         acwr: opts?.acwr,
         peds: opts?.peds,
         pedDoses: opts?.pedDoses,
+        courseIntensity: opts?.courseIntensity,
+        styleVariant: opts?.styleVariant,
+        volumeGoal: opts?.volumeGoal,
+        volumeRamp: opts?.volumeRamp,
+        volumeWave: opts?.volumeWave,
+        maxSessionMinutes: opts?.maxSessionMinutes,
+        progressionStrategy: opts?.progressionStrategy,
+        deloadType: opts?.deloadType,
+        pedPhase: opts?.pedPhase,
+        mevCalibration: opts?.mevCalibration,
+        travelWeeks: opts?.travelWeeks,
         weightCutProtocol: opts?.weightCutProtocol,
         labMrvMultiplier: opts?.labMrvMultiplier,
         sleepHours: opts?.sleepHours,

@@ -12,7 +12,7 @@ import type { SparringLoad } from './combat-sparring.engine';
 import { loadCardioLog, estimateCardioEntryKcal, type CardioLogEntry } from '../lms/cardio-diary.engine';
 import { localIsoDate } from '../../core/local-date';
 import { ruCount } from '../ru-plural';
-import { variantTestIds } from './combat-discipline-variants';
+import { getCombatStyleVariant, variantTestIds } from './combat-discipline-variants';
 
 // ─── 8.1 Журнал веса ───────────────────────────────────────────────────────
 
@@ -934,6 +934,47 @@ export const COMBAT_VARIANT_TEST_BATTERY: CombatTestDef[] = [
   },
 ];
 
+/** Источник для полевой батареи: план, снимок плана или явный вариант/дисциплина. */
+export interface CombatFieldBatterySource {
+  discipline?: string | null;
+  styleVariant?: string | null;
+  inputSnapshot?: { discipline?: string | null; styleVariant?: string | null } | null;
+}
+
+function appendVariantTestDefs(testIds: readonly string[]): CombatTestDef[] {
+  const out = [...COMBAT_TEST_BATTERY];
+  const wanted = new Set(testIds);
+  for (const def of COMBAT_VARIANT_TEST_BATTERY) {
+    if (wanted.has(def.id) && !out.some((t) => t.id === def.id)) out.push(def);
+  }
+  return out;
+}
+
+/**
+ * Полевая батарея плана: 7 базовых тестов + дисциплина-специфичные тесты
+ * только если `styleVariant` относится к дисциплине плана (`parent === discipline`).
+ * Строка-вариант без плана допустима как явный id варианта (`planOrVariant`).
+ */
+export function combatFieldBatteryFor(
+  planOrVariant?: CombatFieldBatterySource | string | null,
+  disciplineOverride?: string | null,
+): CombatTestDef[] {
+  if (typeof planOrVariant === 'string') {
+    const info = getCombatStyleVariant(planOrVariant);
+    if (!info) return [...COMBAT_TEST_BATTERY];
+    if (disciplineOverride && info.parent !== disciplineOverride) return [...COMBAT_TEST_BATTERY];
+    return appendVariantTestDefs(info.testIds);
+  }
+  const src = planOrVariant && typeof planOrVariant === 'object' ? planOrVariant : null;
+  if (!src) return [...COMBAT_TEST_BATTERY];
+  const snap = src.inputSnapshot && typeof src.inputSnapshot === 'object' ? src.inputSnapshot : null;
+  const styleVariant = snap?.styleVariant ?? src.styleVariant ?? null;
+  const discipline = src.discipline ?? snap?.discipline ?? disciplineOverride ?? null;
+  const info = getCombatStyleVariant(styleVariant);
+  if (!info || !discipline || info.parent !== discipline) return [...COMBAT_TEST_BATTERY];
+  return appendVariantTestDefs(info.testIds);
+}
+
 export const COMBAT_TEST_BY_ID: Record<CombatTestId, CombatTestDef> = [
   ...COMBAT_TEST_BATTERY,
   ...COMBAT_VARIANT_TEST_BATTERY,
@@ -1059,8 +1100,18 @@ export function testLine(rows: TestEntry[], testId: CombatTestId): TestLine {
   return { testId, label: def.label, unit: def.unit, latest, best, vsBestPct, trend, count: mine.length };
 }
 
-export function testBattery(rows: TestEntry[]): TestBattery {
-  const lines = COMBAT_TEST_BATTERY.map((t) => testLine(rows, t.id));
+export function testBattery(
+  rows: TestEntry[],
+  planOrVariant?: CombatFieldBatterySource | string | null,
+  discipline?: string | null,
+): TestBattery {
+  const defs =
+    typeof planOrVariant === 'string'
+      ? combatFieldBatteryFor(planOrVariant, discipline ?? null)
+      : planOrVariant && typeof planOrVariant === 'object' && discipline && !planOrVariant.discipline
+        ? combatFieldBatteryFor({ ...planOrVariant, discipline }, discipline)
+        : combatFieldBatteryFor(planOrVariant);
+  const lines = defs.map((t) => testLine(rows, t.id));
   const withTrend = lines.filter((l) => l.trend === 'up' || l.trend === 'down');
   const ups = withTrend.filter((l) => l.trend === 'up').length;
   const downs = withTrend.filter((l) => l.trend === 'down').length;

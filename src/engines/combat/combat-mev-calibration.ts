@@ -17,15 +17,13 @@
  * JSON/отсутствию localStorage. Детерминированно: без Date.now/Math.random.
  */
 import { COMBAT_LANDMARKS, normLevel } from './combat-volume';
+import { COMBAT_MEV_CALIBRATION_MAX_SETS, calibrationSetValue } from './combat-volume-strategy';
 import type { CombatMevCalibration, CombatPlan } from './combat.types';
 
 export const COMBAT_MEV_CALIBRATION_KEY = 'he_combat_mev_calibration_v1';
 
-/**
- * Технический предел значений калибровки (сеты/нед на группу) — гард против
- * мусорных/экстремальных чисел в localStorage, НЕ медицинская норма.
- */
-export const COMBAT_MEV_CALIBRATION_MAX_SETS = 40;
+/** Ре-экспорт единого технического предела [0, 40] из combat-volume-strategy. */
+export { COMBAT_MEV_CALIBRATION_MAX_SETS };
 
 const KNOWN_GROUPS = new Set(Object.keys(COMBAT_LANDMARKS.intermediate));
 
@@ -35,6 +33,7 @@ const GROUP_TO_LANDMARK: Record<string, string> = {
   grip: 'grip',
   core: 'rotational',
   legs: 'legs',
+  unilateral: 'unilateral',
   chest: 'push',
   shoulders: 'push',
   back: 'pull',
@@ -42,7 +41,10 @@ const GROUP_TO_LANDMARK: Record<string, string> = {
 
 function landmarkGroupFor(ex: any): string | null {
   if (!ex || typeof ex !== 'object') return null;
-  if (String(ex.pattern || '').toLowerCase() === 'plyo') return 'plyo';
+  const pattern = String(ex.pattern || '').toLowerCase();
+  if (pattern === 'plyo') return 'plyo';
+  // Выпады (в т.ч. группа legs + pattern lunge) — ориентир unilateral, не legs.
+  if (pattern === 'lunge') return 'unilateral';
   const group = String(ex.group || '').toLowerCase();
   return GROUP_TO_LANDMARK[group] || null;
 }
@@ -57,6 +59,8 @@ function isWorkingWeek(wk: any): boolean {
   if (!wk || typeof wk !== 'object') return false;
   if (wk.deload === true || wk.taper === true) return false;
   if (wk.phase === 'deload' || wk.phase === 'taper') return false;
+  // Неделя «в сезоне» намеренно снижена (≤40% бюджета) — не мерило прошлого объёма.
+  if (wk.inSeason === true || wk.phase === 'in_season') return false;
   return true;
 }
 
@@ -107,10 +111,7 @@ export function calibrateCombatMevFromPlans(plans: CombatPlan[], level: string):
 
 /** Конечное неотрицательное целое в [0, 40] (технический гард, не норма); иначе null. */
 function calibrationSets(v: unknown): number | null {
-  if (v == null || v === '' || typeof v === 'boolean') return null;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) return null;
-  return Math.min(COMBAT_MEV_CALIBRATION_MAX_SETS, Math.max(0, Math.round(n)));
+  return calibrationSetValue(v);
 }
 
 /**

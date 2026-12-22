@@ -148,7 +148,10 @@ export const CbVolumeAdvancedCard: React.FC<CbVolumeAdvancedCardProps> = ({
         setCalMsg('нет данных прошлых планов');
         return;
       }
-      saveCombatMevCalibration(cal);
+      if (!saveCombatMevCalibration(cal)) {
+        setCalMsg('не удалось сохранить калибровку (хранилище недоступно или переполнено)');
+        return;
+      }
       setLocalCal(cal);
       setCalMsg('');
       onChangeCalibration(cal);
@@ -310,7 +313,10 @@ export const CbTravelWeeks: React.FC<CbTravelWeeksProps> = ({ weeks, value, onCh
           </ChipToggle>
         ))}
       </div>
-      <div style={HINT_SM}>пусто + отель = весь план; выбранные недели: пул отеля и объём ×0.9 (правило движка)</div>
+      <div style={HINT_SM}>
+        выбранные недели ограничивают отель только ими (даже если тумблер отеля включён); пусто + отель = весь план; без
+        списка и без отеля — отель не применяется
+      </div>
     </div>
   );
 };

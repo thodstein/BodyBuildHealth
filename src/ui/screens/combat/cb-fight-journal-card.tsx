@@ -10,7 +10,8 @@
 import React, { useMemo, useState } from 'react';
 import type { CombatPlan } from '../../../engines/combat/combat.types';
 import {
-  addCombatFight,
+  COMBAT_FIGHT_VALIDATION_ERROR,
+  addCombatFightDetailed,
   loadCombatFights,
   removeCombatFight,
   syncCombatFightsToAnnual,
@@ -54,8 +55,12 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
   const onAdd = () => {
     const d = date.trim();
     const n = name.trim();
-    if (!d || !n) {
-      setMsg('⚠ Укажите дату и название боя');
+    if (!d) {
+      setMsg('⚠ ' + COMBAT_FIGHT_VALIDATION_ERROR);
+      return;
+    }
+    if (!n) {
+      setMsg('⚠ Укажите дату и название боя — ' + COMBAT_FIGHT_VALIDATION_ERROR);
       return;
     }
     const wRaw = weightKg.trim().replace(',', '.');
@@ -68,15 +73,16 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
       }
       weight = w;
     }
-    const added = addCombatFight({
+    const added = addCombatFightDetailed({
       date: d,
       name: n,
+      discipline: plan.discipline,
       result: result.trim() || undefined,
       weightKg: weight,
       notes: notes.trim() || undefined,
     });
-    if (!added) {
-      setMsg('⚠ Не удалось добавить бой — проверьте дату (ГГГГ-ММ-ДД) и название');
+    if (!added.ok) {
+      setMsg('⚠ ' + added.error);
       return;
     }
     setFights(loadCombatFights());
@@ -94,8 +100,12 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
   };
 
   const onSync = () => {
+    if (fights.length === 0) {
+      setMsg('Журнал пуст — синхронизировать нечего');
+      return;
+    }
     try {
-      const merged = syncCombatFightsToAnnual(loadAnnualCB(), fights);
+      const merged = syncCombatFightsToAnnual(loadAnnualCB(), fights, plan.discipline);
       saveAnnualCB(merged);
       // saveAnnualCB глотает ошибку квоты — проверяем фактическую запись.
       const persisted = loadAnnualCB();

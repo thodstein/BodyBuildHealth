@@ -26,6 +26,7 @@ const combatSrc =
   read('src/ui/screens/combat/cb-ped-picker.tsx') +
   read('src/ui/screens/combat/cb-advanced-controls.tsx') +
   read('src/ui/screens/combat/cb-presets.tsx') +
+  read('src/ui/screens/combat/cb-fight-journal-card.tsx') +
   read('src/ui/screens/combat/cb-why-panel.tsx');
 
 describe('E3.1 — APK: тап-таргеты ≥44px', () => {

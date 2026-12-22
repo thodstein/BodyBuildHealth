@@ -1,9 +1,10 @@
 /**
  * combat-storage.ts — сохранение планов единоборств (изолированно).
  */
-import type { CombatPlan } from './combat.types';
+import type { CombatPlan, CombatPlanSource } from './combat.types';
 import { combatExplanationSummary } from './combat-explanations';
-import { MINOR_PED_ERROR, validateCombatPlan } from './combat-builder.engine';
+import { buildCombatPlan, MINOR_PED_ERROR, validateCombatPlan } from './combat-builder.engine';
+import { finalizeCombatPlan } from './combat-finalize.engine';
 
 const KEY = 'he_combat_plan_v1';
 const LIST_KEY = 'he_combat_plans_v1';
@@ -22,20 +23,48 @@ export function isCombatPlanShape(raw: any): boolean {
   if (!Array.isArray(raw.weeksData) || raw.weeksData.length === 0) return false;
   for (const w of raw.weeksData) {
     if (!w || typeof w !== 'object' || Array.isArray(w)) return false;
-    if (typeof w.week !== 'number' || !Number.isFinite(w.week)) return false;
+    if (typeof w.week !== 'number' || !Number.isFinite(w.week) || !Number.isInteger(w.week)) return false;
     if (!Array.isArray(w.sessions)) return false;
     for (const s of w.sessions) {
       if (!s || typeof s !== 'object' || Array.isArray(s)) return false;
+      if (typeof s.day !== 'number' || !Number.isFinite(s.day)) return false;
       if (!Array.isArray(s.exercises)) return false;
       for (const e of s.exercises) {
         if (!e || typeof e !== 'object' || Array.isArray(e)) return false;
         if (typeof e.id !== 'string' || !e.id.trim()) return false;
         if (typeof e.sets !== 'number' || !Number.isFinite(e.sets)) return false;
         if (!Array.isArray(e.workSets)) return false;
+        for (const set of e.workSets) {
+          if (!set || typeof set !== 'object' || Array.isArray(set)) return false;
+          if (typeof set.weight !== 'number' || !Number.isFinite(set.weight)) return false;
+          if (typeof set.reps !== 'number' || !Number.isFinite(set.reps)) return false;
+          if (typeof set.rir !== 'number' || !Number.isFinite(set.rir)) return false;
+        }
       }
     }
   }
   return true;
+}
+
+/** P2: sanitize source from JSON/wrapper — only known string fields and string[] notes. */
+function sanitizeCombatPlanSource(raw: unknown): CombatPlanSource | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const src = raw as Record<string, unknown>;
+  const out: CombatPlanSource = {
+    kind: src.kind === 'ready_template' ? 'ready_template' : 'data',
+  };
+  for (const key of ['templateId', 'templateName', 'author'] as const) {
+    const value = src[key];
+    if (typeof value === 'string' && value.trim()) out[key] = value.trim();
+  }
+  if (src.mode === 'faithful' || src.mode === 'adapted') out.mode = src.mode;
+  if (Array.isArray(src.notes)) {
+    out.notes = src.notes
+      .filter((n): n is string => typeof n === 'string')
+      .map((n) => n.trim())
+      .filter((n) => n.length > 0);
+  }
+  return out;
 }
 
 /** P2: сырой PED-контекст в снимке (peds или ключи pedDoses) — для минорного гейта. */
@@ -164,6 +193,11 @@ function migrateCombatPlan(raw: any): CombatPlan {
   if (!raw || typeof raw !== 'object') return raw;
   // P7: legacy без id — детерминированный id (иначе список/удаление не работает)
   if (typeof raw.id !== 'string' || !raw.id) raw.id = legacyPlanHash(raw);
+  if (raw.source !== undefined) {
+    const safeSource = sanitizeCombatPlanSource(raw.source);
+    if (safeSource) raw.source = safeSource;
+    else delete raw.source;
+  }
   // v1→v2: normDiscipline
   const discMap: Record<string, string> = {
     boxing: 'boxing',
@@ -383,29 +417,57 @@ export function parseCombatPlanJson(text: string): CombatPlanJsonParseResult {
   if (plan.weeksData.length !== weeks) {
     return { ok: false, error: `Число недель в weeksData (${plan.weeksData.length}) ≠ plan.weeks (${weeks})` };
   }
-  if (plan.source == null && wrapperSource && typeof wrapperSource === 'object' && !Array.isArray(wrapperSource)) {
-    plan.source = wrapperSource as CombatPlan['source'];
-  }
-  // P2: импорт не доверяет сохранённому `validation` (его можно подделать в
-  // JSON): пересчитываем по факту плана, включая минорный PED-гейт.
+  // Wrapper and plan source are untrusted JSON: sanitize both so UI never gets
+  // object/array notes or unknown keys; non-object source is dropped.
+  const safePlanSource = sanitizeCombatPlanSource(plan.source);
+  const safeWrapperSource = sanitizeCombatPlanSource(wrapperSource);
+  const safeSource = safePlanSource ?? safeWrapperSource;
+  if (safeSource) plan.source = safeSource;
+  else delete plan.source;
+
+  // P2: import does not trust saved `validation` (it can be forged in JSON):
+  // rebuild the authoritative gates from inputSnapshot, then run structural
+  // validation separately without trusting the stored result.
   const snap: any = plan.inputSnapshot;
   const ageRaw = Number(snap?.age);
   if (Number.isFinite(ageRaw) && ageRaw > 0 && ageRaw < 18 && hasRawCombatPedContext(snap)) {
     return { ok: false, error: `План не прошёл проверки безопасности: ${MINOR_PED_ERROR}` };
   }
-  let validation: { ok: boolean; warnings: string[]; errors: string[] };
+  let rebuiltWarnings: string[] = [];
+  let rebuiltErrors: string[] = [];
+  if (snap !== undefined && snap !== null) {
+    if (typeof snap !== 'object' || Array.isArray(snap)) {
+      return { ok: false, error: 'Некорректный снимок входа плана (inputSnapshot)' };
+    }
+    try {
+      const rebuilt = finalizeCombatPlan(buildCombatPlan(snap));
+      rebuiltWarnings = Array.isArray(rebuilt?.validation?.warnings) ? rebuilt.validation.warnings : [];
+      rebuiltErrors = Array.isArray(rebuilt?.validation?.errors) ? rebuilt.validation.errors : [];
+    } catch {
+      return { ok: false, error: 'Не удалось пересобрать проверки безопасности плана' };
+    }
+    if (rebuiltErrors.length) {
+      return {
+        ok: false,
+        error: 'План не прошёл проверки безопасности: ' + rebuiltErrors.slice(0, 2).join('; '),
+      };
+    }
+  }
+  // Structural validation must not read forged warnings/errors back from the
+  // imported payload, so clear validation before calling validateCombatPlan.
+  delete plan.validation;
+  let structural: { ok: boolean; warnings: string[]; errors: string[] };
   try {
-    validation = validateCombatPlan(plan);
+    structural = validateCombatPlan(plan);
   } catch {
     return { ok: false, error: 'Не удалось проверить план' };
   }
-  if (!validation.ok) {
-    return {
-      ok: false,
-      error: 'План не прошёл проверки безопасности: ' + validation.errors.slice(0, 2).join('; '),
-    };
+  const errors = [...new Set([...rebuiltErrors, ...(structural.errors || [])])];
+  const warnings = [...new Set([...rebuiltWarnings, ...(structural.warnings || [])])];
+  if (errors.length) {
+    return { ok: false, error: 'План не прошёл проверки безопасности: ' + errors.slice(0, 2).join('; ') };
   }
-  plan.validation = validation;
+  plan.validation = { ok: errors.length === 0, warnings, errors };
   return { ok: true, plan };
 }
 

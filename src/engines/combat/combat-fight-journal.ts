@@ -99,24 +99,46 @@ export function saveCombatFights(list: CombatFightJournalEntry[]): boolean {
   }
 }
 
-/**
- * Добавляет запись журнала. Дата обязана быть валидной ISO ГГГГ-ММ-ДД, имя —
- * непустым; id генерируется детерминированно (`f_<date>_<hash(name)>`),
- * повторная запись с тем же id заменяет старую (дедуп), список ограничен 50.
- */
-export function addCombatFight(
-  entry: Omit<CombatFightJournalEntry, 'id'> & { id?: string },
-): CombatFightJournalEntry | null {
+export const COMBAT_FIGHT_VALIDATION_ERROR = 'проверьте дату (ГГГГ-ММ-ДД) и название';
+export const COMBAT_FIGHT_STORAGE_ERROR = 'не удалось сохранить журнал (хранилище недоступно/переполнено)';
+
+export type CombatFightEntryInput = Omit<CombatFightJournalEntry, 'id'> & { id?: string };
+export type CombatFightEntryResult = { ok: true; entry: CombatFightJournalEntry } | { ok: false; error: string };
+
+/** Проверка записи журнала без записи в Storage (для честного различения ошибок). */
+export function validateCombatFightEntry(entry: CombatFightEntryInput): CombatFightEntryResult {
   const clean = sanitizeEntry(entry, false);
-  if (!clean) return null;
+  if (!clean) return { ok: false, error: COMBAT_FIGHT_VALIDATION_ERROR };
+  return { ok: true, entry: clean };
+}
+
+/**
+ * Добавляет запись журнала с различением причины отказа: невалидная дата/имя
+ * (validation) vs сбой записи в Storage (переполнение/недоступность).
+ */
+export function addCombatFightDetailed(entry: CombatFightEntryInput): CombatFightEntryResult {
+  const valid = validateCombatFightEntry(entry);
+  if (!valid.ok) return valid;
+  const clean = valid.entry;
   const rest = loadCombatFights().filter((e) => e.id !== clean.id);
   const next = normalizeList([...rest, clean]);
   try {
     localStorage.setItem(COMBAT_FIGHTS_KEY, JSON.stringify(next));
   } catch {
-    return null;
+    return { ok: false, error: COMBAT_FIGHT_STORAGE_ERROR };
   }
-  return next.some((e) => e.id === clean.id) ? clean : null;
+  if (!next.some((e) => e.id === clean.id)) return { ok: false, error: COMBAT_FIGHT_STORAGE_ERROR };
+  return { ok: true, entry: clean };
+}
+
+/**
+ * Добавляет запись журнала. Дата обязана быть валидной ISO ГГГГ-ММ-ДД, имя —
+ * непустым; id генерируется детерминированно (`f_<date>_<hash(name)>`),
+ * повторная запись с тем же id заменяет старую (дедуп), список ограничен 50.
+ */
+export function addCombatFight(entry: CombatFightEntryInput): CombatFightJournalEntry | null {
+  const res = addCombatFightDetailed(entry);
+  return res.ok ? res.entry : null;
 }
 
 export function removeCombatFight(id: string): boolean {
@@ -154,14 +176,21 @@ function minimalAnnual(discipline: string, totalWeeks: number, competitions: Ann
 }
 
 /**
- * Слияние журнала боёв с годовым планом. Существующие соревнования (включая
- * ручные) сохраняются; каждый бой журнала добавляется как `fight_<entry.id>`
- * с `priority: 'secondary'`, если такого id или пары (date, name) ещё нет.
- * `annual === null` → минимальный валидный год (52 нед, один блок), чтобы
- * результат проходил `isAnnualCBShape`. Вход не мутируется.
+ * Слияние журнала боёв с годовым планом. Существующие ручные/чужие
+ * соревнования сохраняются; синхронизированные ранее `fight_*`, которых больше
+ * нет в текущем журнале, удаляются (reconciliation). Каждый бой журнала
+ * добавляется как `fight_<entry.id>` с `priority: 'secondary'`, если такого id
+ * или пары (date, name) ещё нет. `annual === null` → минимальный валидный год
+ * (52 нед, один блок), чтобы результат проходил `isAnnualCBShape`. Вход не
+ * мутируется.
  */
-export function syncCombatFightsToAnnual(annual: AnnualCB | null, fights: CombatFightJournalEntry[]): AnnualCB {
+export function syncCombatFightsToAnnual(
+  annual: AnnualCB | null,
+  fights: CombatFightJournalEntry[],
+  fallbackDiscipline?: string | null,
+): AnnualCB {
   const validFights = normalizeList(fights);
+  const activeFightIds = new Set(validFights.map((f) => `fight_${f.id}`));
   const validAnnual = annual && isAnnualCBShape(annual) ? annual : null;
   const existingRaw = annual && Array.isArray((annual as any).competitions) ? (annual as any).competitions : [];
   const existingComps: AnnualCBCompetition[] = (Array.isArray(existingRaw) ? existingRaw : [])
@@ -173,6 +202,10 @@ export function syncCombatFightsToAnnual(annual: AnnualCB | null, fights: Combat
         typeof c.date === 'string' &&
         typeof c.name === 'string',
     )
+    .filter((c: AnnualCBCompetition) => {
+      const id = String(c.id);
+      return !id.startsWith('fight_') || activeFightIds.has(id);
+    })
     .map((c: AnnualCBCompetition) => ({ ...c }));
 
   let base: AnnualCB;
@@ -184,7 +217,10 @@ export function syncCombatFightsToAnnual(annual: AnnualCB | null, fights: Combat
     };
   } else {
     const discipline =
-      (annual && typeof annual.discipline === 'string' && annual.discipline) || validFights[0]?.discipline || 'general';
+      (annual && typeof annual.discipline === 'string' && annual.discipline) ||
+      validFights[0]?.discipline ||
+      (typeof fallbackDiscipline === 'string' && fallbackDiscipline.trim()) ||
+      'general';
     const totalRaw = Number(annual?.totalWeeks);
     const totalWeeks = Number.isFinite(totalRaw) && totalRaw >= 1 ? Math.round(totalRaw) : 52;
     base = minimalAnnual(discipline, totalWeeks, existingComps);

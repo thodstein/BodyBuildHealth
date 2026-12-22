@@ -61,6 +61,16 @@ describe('combat-volume-strategy: volumeGoalBase', () => {
     ).toEqual(['legs', 'pull']);
     expect(validCalibrationGroups('intermediate', null)).toEqual([]);
   });
+
+  it('out-of-range калибровка клампится [0, 40]; порядок после клампа и отрицательные отсекаются', () => {
+    expect(validCalibrationEntry({ mev: 50, mav: 60, mrv: 80 })).toEqual({ mev: 40, mav: 40, mrv: 40 });
+    expect(validCalibrationEntry({ mev: 8, mav: 50, mrv: 80 })).toEqual({ mev: 8, mav: 40, mrv: 40 });
+    expect(validCalibrationEntry({ mev: '8', mav: '12', mrv: '18' })).toEqual({ mev: 8, mav: 12, mrv: 18 });
+    expect(validCalibrationEntry({ mev: 1, mav: 45, mrv: 30 })).toBeNull();
+    const baseMav = volumeGoalBase('intermediate', 'mav');
+    const lm = COMBAT_LANDMARKS.intermediate.legs.mav;
+    expect(volumeGoalBase('intermediate', 'mav', { legs: { mev: 50, mav: 60, mrv: 80 } })).toBe(baseMav + (40 - lm));
+  });
 });
 
 describe('combat-volume-strategy: weekVolumeScale / effectiveWeekBudget', () => {

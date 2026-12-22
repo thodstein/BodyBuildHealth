@@ -7,7 +7,7 @@
  * движка: до 18 лет контролы заблокированы.
  */
 import React from 'react';
-import { ACCENT, ChipToggle, HINT_SM, INPUT, TEXT_1, TEXT_2 } from './CombatUI';
+import { ACCENT, BTN_SMALL, ChipToggle, HINT_SM, INPUT, TEXT_1, TEXT_2 } from './CombatUI';
 
 export type CbPedPhase = 'on' | 'cruise' | 'pct' | 'off';
 
@@ -42,6 +42,8 @@ export interface CbPedPickerProps {
   onChangeClasses: (classes: string[]) => void;
   onChangeDose: (cls: string, value: number) => void;
   onChangePhase: (phase: CbPedPhase) => void;
+  /** Полная очистка ПЕД-контекста (классы, дозы, фаза) — доступна и до 18 лет. */
+  onClear?: () => void;
 }
 
 export const CbPedPicker: React.FC<CbPedPickerProps> = ({
@@ -53,9 +55,11 @@ export const CbPedPicker: React.FC<CbPedPickerProps> = ({
   onChangeClasses,
   onChangeDose,
   onChangePhase,
+  onClear,
 }) => {
   const underage = Number(age) < 18;
   const selected = Array.isArray(classes) ? classes : [];
+  const hasContext = selected.length > 0 || Object.values(doses || {}).some((v) => Number(v) > 0) || phase !== 'on';
 
   const toggleClass = (id: string) => {
     if (underage) return;
@@ -64,6 +68,17 @@ export const CbPedPicker: React.FC<CbPedPickerProps> = ({
       // Снятый класс не должен оставлять «висящую» дозу в состоянии.
       onChangeDose(id, 0);
     } else onChangeClasses([...selected, id]);
+  };
+
+  const handleClear = () => {
+    if (onClear) {
+      onClear();
+      return;
+    }
+    onChangeClasses([]);
+    const keys = new Set([...selected, ...Object.keys(doses || {})]);
+    for (const k of keys) onChangeDose(k, 0);
+    if (phase !== 'on') onChangePhase('on');
   };
 
   return (
@@ -195,6 +210,18 @@ export const CbPedPicker: React.FC<CbPedPickerProps> = ({
           </ChipToggle>
         ))}
       </div>
+
+      {hasContext && (
+        <button
+          type="button"
+          className="cb-ped-clear"
+          data-cb="ped-clear"
+          onClick={handleClear}
+          style={{ ...BTN_SMALL, minHeight: 44, minWidth: 44, fontSize: 12 }}
+        >
+          Очистить ПЕД-контекст
+        </button>
+      )}
 
       <div className="cb-ped-disclaimer" style={HINT_SM}>
         Планировщик не назначает дозы и ПКТ; введённые дозы — ваши данные только для контекста объёма (не медицинская

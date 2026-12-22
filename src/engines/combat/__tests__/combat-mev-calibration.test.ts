@@ -153,6 +153,45 @@ describe('combat-mev-calibration · калибровка по прошлым п�
     expect(calibrateCombatMevFromPlans([], 'intermediate')).toEqual({});
     expect(calibrateCombatMevFromPlans(null as any, 'beginner')).toEqual({});
   });
+
+  it('unilateral: выпады (group legs + pattern lunge) дают отдельный ориентир, не legs', () => {
+    const plan = mkPlan([
+      {
+        week: 1,
+        phase: 'accumulation',
+        sessions: [{ exercises: [ex('legs', 'lunge', 5), ex('legs', 'squat', 6)] }],
+      },
+    ]);
+    const cal = calibrateCombatMevFromPlans([plan], 'intermediate');
+    // unilateral: 5 / base.mav 8 = 0.625 → clamp 0.8 → 4/8/12 ×0.8 = 3/6/10
+    expect(cal.unilateral).toEqual({ mev: 3, mav: 6, mrv: 10 });
+    // legs: 6 / 12 = 0.5 → clamp 0.8 → 8/12/18 ×0.8 = 6/10/14
+    expect(cal.legs).toEqual({ mev: 6, mav: 10, mrv: 14 });
+  });
+
+  it('недели в сезоне (inSeason) исключены из калибровки', () => {
+    const plan = mkPlan([
+      {
+        week: 1,
+        phase: 'accumulation',
+        inSeason: true,
+        sessions: [{ exercises: [ex('neck', 'isolation', 30, 30)] }],
+      },
+      { week: 2, phase: 'accumulation', sessions: [{ exercises: [ex('neck', 'isolation', 4, 4)] }] },
+    ]);
+    const cal = calibrateCombatMevFromPlans([plan], 'intermediate');
+    // observed max = 4 (не 30 из inSeason) → 4/8 = 0.5 → clamp 0.8 → 6/8/12 ×0.8 = 5/6/10
+    expect(cal).toEqual({ neck: { mev: 5, mav: 6, mrv: 10 } });
+    const onlySeason = mkPlan([
+      {
+        week: 1,
+        phase: 'accumulation',
+        inSeason: true,
+        sessions: [{ exercises: [ex('neck', 'isolation', 30, 30)] }],
+      },
+    ]);
+    expect(calibrateCombatMevFromPlans([onlySeason], 'intermediate')).toEqual({});
+  });
 });
 
 describe('combat-mev-calibration · sanitize + storage', () => {

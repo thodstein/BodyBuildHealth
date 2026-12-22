@@ -6,6 +6,36 @@ import { canonPedId, resolvePedAlias } from '../../data/ped-alias-map';
 import { applyPedDiminishing } from '../shared/ped-diminishing.engine';
 export type PedDoses = Record<string, number>;
 
+/**
+ * P2: «на курсе» для лимитов валидации/тестовой недели — единый канон:
+ * фаза не pct/off И (непустой список веществ ИЛИ есть положительная доза).
+ * Эквивалентно `combatPedContext(snapshot).activePeds.length > 0` для on/cruise.
+ */
+export function combatPedOnCourse(
+  input:
+    | {
+        peds?: string[] | null;
+        pedDoses?: Record<string, unknown> | null;
+        pedPhase?: string | null;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!input || typeof input !== 'object') return false;
+  if (input.pedPhase === 'pct' || input.pedPhase === 'off') return false;
+  if (Array.isArray(input.peds) && input.peds.some((p) => typeof p === 'string' && p.trim().length > 0)) {
+    return true;
+  }
+  if (input.pedDoses && typeof input.pedDoses === 'object' && !Array.isArray(input.pedDoses)) {
+    for (const [k, v] of Object.entries(input.pedDoses)) {
+      if (!String(k).trim()) continue;
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) return true;
+    }
+  }
+  return false;
+}
+
 function parseDose(v: any): number {
   if (typeof v === 'number') return v;
   if (typeof v === 'string') {
@@ -168,8 +198,12 @@ export function adaptForPEDsCombat(
   // только при реальных дозах обоих (класс без дозы не даёт синергии).
   if (ghDose > 0 && igfDose > 0) mult *= 1.01;
 
-  if (courseIntensity === 'heavy') mult *= 1.03;
-  else if (courseIntensity === 'mild') mult *= 0.97;
+  // courseIntensity — множитель только при реально заданном PED-контексте
+  // (вещества/дозы); без них «тяжёлый курс» не даёт выдуманной надбавки.
+  if (hasAasClass || hasGh || hasInsulin || hasMgf || hasIgf) {
+    if (courseIntensity === 'heavy') mult *= 1.03;
+    else if (courseIntensity === 'mild') mult *= 0.97;
+  }
 
   const count = [hasAasClass, hasGh, hasInsulin, hasMgf, hasIgf].filter(Boolean).length;
   mult = applyPedDiminishing(mult, count, goal === 'weight_cut');

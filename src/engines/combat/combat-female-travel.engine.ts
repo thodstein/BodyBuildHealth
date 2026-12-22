@@ -4,6 +4,13 @@
  * Источники: BB-prep женская подготовка (RED-S floor 1400, жиры ≥0.8, железо/кальций,
  * лютеиновая задержка +0.5–1кг, темп 0.4%/нед), ISSN-16 (полы), hotel-прецедент ББ.
  */
+import { cbEquipmentOf } from './combat-equipment';
+
+/** Отельный пул — только свой вес/резинки (классы bodyweight/band из combat-equipment). */
+function hotelEquipmentClassOk(id: string): boolean {
+  const cls = cbEquipmentOf(id);
+  return cls === 'bodyweight' || cls === 'band';
+}
 
 /** Дефолтный темп длительной сгонки (%/нед): Ж 0.4 (меньше жировой ткани, риск RED-S), М 0.5. */
 export function femaleCutTempoDefault(sex: 'male' | 'female' | null | undefined): 0.4 | 0.5 {
@@ -32,7 +39,7 @@ export function femaleCombatNotes(input: {
   return notes;
 }
 
-/** Отельный пул: только свой вес (турник/зал отсутствуют). Верх ограничен честно. */
+/** Отельный пул: только свой вес/резинки (bodyweight/band), без штанги/тренажёров. */
 export const HOTEL_POOL: string[] = [
   'neck_isometric_front',
   'neck_isometric_back',
@@ -42,12 +49,8 @@ export const HOTEL_POOL: string[] = [
   'hollow_hold',
   'side_plank',
   'copenhagen_plank',
-  'bulgarian_split_heavy',
-  'single_leg_rdl_combat',
   'cossack_squat',
   'step_up',
-  'hip_thrust',
-  'calf_raise',
 ];
 
 /**
@@ -60,14 +63,14 @@ export const HOTEL_POOL: string[] = [
  */
 export function travelPoolFilter(pool: string[], travelMode: string | null | undefined, exclude?: string[]): string[] {
   if (travelMode !== 'hotel') return pool;
-  const banned = new Set((exclude || []).map(s => s.toLowerCase()));
+  const banned = new Set((exclude || []).map((s) => s.toLowerCase()));
   const safe = (id: string) => !banned.has(id.toLowerCase());
-  const out = pool.filter(id => HOTEL_POOL.includes(id) && safe(id));
+  const out = pool.filter((id) => HOTEL_POOL.includes(id) && hotelEquipmentClassOk(id) && safe(id));
   if (out.length) return out;
   // fallback: те же «всегда доступные» свои-вес позиции, что и раньше, —
   // но вычеркнутые стоп-списком не возвращаются (дефицит доберёт билдер).
-  const always = ['deadbug', 'side_plank'].filter(safe);
-  return always.length ? always : HOTEL_POOL.filter(safe).slice(0, 2);
+  const always = ['deadbug', 'side_plank'].filter((id) => hotelEquipmentClassOk(id) && safe(id));
+  return always.length ? always : HOTEL_POOL.filter((id) => hotelEquipmentClassOk(id) && safe(id)).slice(0, 2);
 }
 
 /** Мультипликатор объёма в дороге: hotel ×0.9 (поддержание, без зала). */

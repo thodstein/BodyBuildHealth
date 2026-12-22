@@ -9,6 +9,7 @@ import {
   COMBAT_PLAN_BACKUP_SCHEMA,
   buildCombatPlanJson,
   importCombatPlanJson,
+  isCombatPlanShape,
   parseCombatPlanJson,
 } from '../combat-storage';
 import { loadCombatPlan, loadCombatPlans, saveCombatPlan } from '../combat-storage';
@@ -30,6 +31,10 @@ function makePlan(extra: Record<string, unknown> = {}): CombatPlan {
 }
 
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
+const withoutValidation = (p: any) => {
+  const { validation: _validation, ...rest } = plain(p);
+  return rest;
+};
 
 describe('combat-storage · JSON-бэкап плана', () => {
   beforeEach(() => {
@@ -91,11 +96,12 @@ describe('combat-storage · JSON-бэкап плана', () => {
     expect(parsedWrapper.plan.id).toBe(plan.id);
     expect(parsedWrapper.plan.source).toEqual(plan.source);
     expect(parsedWrapper.plan.weeksData).toEqual(plain(plan.weeksData));
-    expect(plain(parsedWrapper.plan)).toEqual(plain(plan));
+    expect(withoutValidation(parsedWrapper.plan)).toEqual(withoutValidation(plan));
+    expect(parsedWrapper.plan.validation?.ok).toBe(true);
 
     const parsedRaw = parseCombatPlanJson(JSON.stringify(plan));
     expect(parsedRaw.ok).toBe(true);
-    if (parsedRaw.ok) expect(plain(parsedRaw.plan)).toEqual(plain(plan));
+    if (parsedRaw.ok) expect(withoutValidation(parsedRaw.plan)).toEqual(withoutValidation(plan));
 
     // Разбор ничего не пишет в Storage.
     expect(localStorage.getItem('he_combat_plan_v1')).toBeNull();
@@ -184,6 +190,202 @@ describe('combat-storage · JSON-бэкап плана', () => {
     const rMalformed = parseCombatPlanJson(JSON.stringify(malformedSessions));
     expect(rMalformed.ok).toBe(false);
     if (!rMalformed.ok) expect(rMalformed.error).toContain('План не прошёл проверки безопасности');
+  });
+
+  it('isCombatPlanShape: дырки в неделях/сессиях/упражнениях/workSets отбраковываются', () => {
+    const valid = makePlan();
+    expect(isCombatPlanShape(valid)).toBe(true);
+    const mutate = (fn: (p: any) => void) => {
+      const p = plain(valid);
+      fn(p);
+      return p;
+    };
+    const exMut = (fn: (ex: any) => void) => mutate((p) => fn(p.weeksData[0].sessions[0].exercises[0]));
+
+    expect(isCombatPlanShape(mutate((p) => (p.weeksData[0].week = 1.5)))).toBe(false);
+    expect(isCombatPlanShape(mutate((p) => delete p.weeksData[0].sessions[0].day))).toBe(false);
+    expect(isCombatPlanShape(exMut((ex) => (ex.workSets = [null])))).toBe(false);
+    expect(isCombatPlanShape(exMut((ex) => (ex.workSets = [{ weight: '80', reps: 5, rir: 2 }])))).toBe(false);
+    expect(isCombatPlanShape(exMut((ex) => (ex.workSets = [{ weight: 80, reps: 5 }])))).toBe(false);
+    expect(isCombatPlanShape(exMut((ex) => (ex.sets = NaN)))).toBe(false);
+    expect(
+      parseCombatPlanJson(
+        JSON.stringify(
+          mutate((p) => {
+            p.weeks = 1;
+            p.weeksData = [
+              {
+                week: 1,
+                phase: 'accumulation',
+                sessions: [
+                  {
+                    day: 1,
+                    week: 1,
+                    sessionTag: 'full_power',
+                    character: 'тяж',
+                    exercises: [
+                      {
+                        id: 'bench_bar',
+                        name: 'Жим',
+                        sets: 1,
+                        reps: '5',
+                        rir: 2,
+                        weight: 80,
+                        workSets: [null],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ];
+          }),
+        ),
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('parseCombatPlanJson: source и wrapper source санитизируются (никаких object/array notes)', () => {
+    const plan = makePlan();
+    const parsed = parseCombatPlanJson(
+      JSON.stringify({
+        ...plan,
+        source: {
+          kind: 'strange',
+          templateId: '  cb-combat-8  ',
+          templateName: { bad: true },
+          author: ['bad'],
+          mode: { bad: true },
+          notes: ['ок', { bad: true }, 42, '   ', 'ещё'],
+          unknownField: 'drop-me',
+        },
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.plan.source).toEqual({
+      kind: 'data',
+      templateId: 'cb-combat-8',
+      notes: ['ок', 'ещё'],
+    });
+    expect(parsed.plan.source).not.toHaveProperty('unknownField');
+
+    const { source: _source, ...noPlanSource } = plan;
+    const wrapper = parseCombatPlanJson(
+      JSON.stringify({
+        schema: COMBAT_PLAN_BACKUP_SCHEMA,
+        plan: noPlanSource,
+        source: {
+          kind: 'ready_template',
+          templateName: '  Из обёртки  ',
+          author: { bad: true },
+          notes: 'not-an-array',
+          extra: 1,
+        },
+      }),
+    );
+    expect(wrapper.ok).toBe(true);
+    if (wrapper.ok) {
+      expect(wrapper.plan.source).toEqual({ kind: 'ready_template', templateName: 'Из обёртки' });
+      expect(Array.isArray(wrapper.plan.source?.notes)).toBe(false);
+    }
+
+    const badSource = parseCombatPlanJson(JSON.stringify({ ...plan, source: ['bad'] }));
+    expect(badSource.ok).toBe(true);
+    if (badSource.ok) expect(badSource.plan.source).toBeUndefined();
+  });
+
+  it('parseCombatPlanJson: пересборка inputSnapshot блокирует подделанные жёсткие гейты', () => {
+    const plan = makePlan();
+    const forged = { ok: true, warnings: [], errors: [] };
+    const snap: any = plan.inputSnapshot;
+    const hardSpar = { hardSparSessions: 1, techSparSessions: 0, wrestlingSessions: 0 };
+    const cases: [string, any][] = [
+      [
+        'age15 teen manipulation',
+        {
+          ...snap,
+          age: 15,
+          goal: 'weight_cut',
+          bodyweight: 60,
+          weightCutKg: 3,
+          weightCutProtocol: {
+            targetLossKg: 3,
+            weeksOut: 6,
+            waterMode: 'load_cut',
+            sodiumMode: 'stable',
+            carbMode: 'stable',
+          },
+          sparringLoad: { ...hardSpar },
+        },
+      ],
+      ['age16 peds', { ...snap, age: 16, peds: ['testosterone'] }],
+      ['age16 pedDoses off', { ...snap, age: 16, pedDoses: { testosterone: 100 }, pedPhase: 'off' }],
+      [
+        'hard weight cut',
+        {
+          ...snap,
+          goal: 'weight_cut',
+          bodyweight: 80,
+          weightCutKg: 9,
+          startDate: '2027-01-01',
+          weightCutProtocol: {
+            targetLossKg: 9,
+            weeksOut: 1,
+            waterMode: 'load_cut',
+            sodiumMode: 'moderate_cut',
+            carbMode: 'deplete_reload',
+            confirmedManipulation: false,
+          },
+        },
+      ],
+      ['invalid taper', { ...snap, goal: 'camp', fightDate: '2027-02-30', startDate: '2027-01-01', taperWeeks: 2 }],
+      ['concussion block', { ...snap, concussionHistory: 2 }],
+      ['unfinished RTP + hard spar', { ...snap, rtpIncomplete: true, sparringLoad: { ...hardSpar } }],
+    ];
+    for (const [name, inputSnapshot] of cases) {
+      const res = parseCombatPlanJson(JSON.stringify({ ...plan, validation: forged, inputSnapshot }));
+      expect(res.ok, name).toBe(false);
+      if (!res.ok) expect(res.error, name).toContain('План не прошёл проверки безопасности');
+    }
+  });
+
+  it('parseCombatPlanJson: legacy без inputSnapshot валидируется структурно и отклоняет errors', () => {
+    const legacyOk: any = {
+      discipline: 'Бокс',
+      weeks: 1,
+      weeksData: [{ week: 1, phase: 'gpp', sessions: [] }],
+    };
+    const ok = parseCombatPlanJson(JSON.stringify(legacyOk));
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) return;
+    expect(ok.plan.discipline).toBe('boxing');
+    expect(ok.plan.weeksData[0].phase).toBe('accumulation');
+    expect(ok.plan.validation?.ok).toBe(true);
+    expect(ok.plan.validation?.errors).toEqual([]);
+    expect(Array.isArray(ok.plan.validation?.warnings)).toBe(true);
+
+    const legacyBad = JSON.stringify({
+      discipline: 'boxing',
+      weeks: 1,
+      weeksData: [
+        {
+          week: 1,
+          phase: 'gpp',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'full_power',
+              character: 'тяж',
+              exercises: [{ id: 'bench_bar', name: 'Жим', sets: 3, reps: '5', rir: 2, weight: 80, workSets: [] }],
+            },
+          ],
+        },
+      ],
+    });
+    const bad = parseCombatPlanJson(legacyBad);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error).toContain('План не прошёл проверки безопасности');
   });
 
   it('parseCombatPlanJson: legacy-план мигрируется (бокс→boxing, phase gpp→accumulation, id)', () => {

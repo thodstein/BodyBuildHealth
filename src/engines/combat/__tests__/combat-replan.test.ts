@@ -8,6 +8,7 @@ import { buildCombatPlan, validateCombatPlan } from '../combat-builder.engine';
 import { finalizeCombatPlan } from '../combat-finalize.engine';
 import { replanCombatRemainder } from '../combat-replan';
 import { injectCombatTestWeek, planCombatTestWeeks } from '../combat-test-week';
+import { localIsoDate } from '../../../core/local-date';
 import type { CombatInput, CombatPlan, CombatWeek } from '../combat.types';
 
 function makePlan(extra: Partial<CombatInput> = {}): CombatPlan {
@@ -123,6 +124,11 @@ describe('combat-replan · пересборка остатка', () => {
       expect(swapped.plan.source?.templateId).toBe('cb-box-base-8');
       expect(swapped.plan.source?.mode).toBe('adapted');
     }
+
+    // Явный falsy sourceTemplate (ручная правка сняла провенанс) очищает источник.
+    const cleared = replanCombatRemainder(plan, { fromWeek: 2, patch: { sourceTemplate: undefined } });
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) expect(cleared.plan.source).toBeUndefined();
   });
 
   it('opts.startDate переопределяет якорь старта в снимке', () => {
@@ -157,7 +163,7 @@ describe('combat-replan · пересборка остатка', () => {
     expect(mapped.ok).toBe(true);
     if (!mapped.ok) return;
     expect(mapped.plan.rationale.filter((r) => r.includes('Авто-делод')).length).toBe(1);
-    expect(mapped.plan.rationale.some((r) => r.includes('Авто-делод нед 1'))).toBe(true);
+    expect(mapped.plan.rationale.some((r) => r.includes('Авто-делод нед 2'))).toBe(true);
     expect(mapped.plan.inputSnapshot?.autoDeloadWeek).toBe(2);
     expect(mapped.plan.weeksData[1].week).toBe(2);
     expect(mapped.plan.weeksData[1].deload).toBe(true);
@@ -169,7 +175,7 @@ describe('combat-replan · пересборка остатка', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     const out = res.plan;
-    expect(out.rationale.some((r) => r.includes('Отель-недели: 2'))).toBe(true);
+    expect(out.rationale.some((r) => r.includes('Отель-недели: 6'))).toBe(true);
     expect(out.inputSnapshot?.travelWeeks).toEqual([6]);
     expect(out.validation?.ok).toBe(true);
   });
@@ -267,6 +273,121 @@ describe('combat-replan · пересборка остатка', () => {
     expect(out.impactLoad!.perWeek.slice(0, 4)).toEqual(plan.impactLoad!.perWeek.slice(0, 4));
     expect(out.impactLoad!.plyoSets).toBe(out.impactLoad!.perWeek.reduce((s, n) => s + n, 0));
     expect(out.validation?.ok).toBe(true);
+  });
+
+  it('координаты rationale/warnings: нед 1 → нед 5, длина плана 8 нед, тест-неделя НN', () => {
+    const plan = makePlan({ weeks: 8, testWeekEvery: 4 });
+    const res = replanCombatRemainder(plan, {
+      fromWeek: 5,
+      patch: { autoDeloadWeek: 5, deloadType: 'full_rest', travelWeeks: [6] },
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const out = res.plan;
+    expect(out.rationale.some((r) => r.startsWith('Авто-делод нед 5:'))).toBe(true);
+    expect(out.rationale.some((r) => r.startsWith('Авто-делод нед 1:'))).toBe(false);
+    expect(out.rationale.some((r) => r.includes('Отель-недели: 6'))).toBe(true);
+    expect(out.rationale.some((r) => r.includes('Отель-недели: 2'))).toBe(false);
+    expect(out.rationale.some((r) => r.includes('· 8 нед ·'))).toBe(true);
+    expect(out.rationale.some((r) => r.includes('· 4 нед ·'))).toBe(false);
+    // Тестовая неделя остатка Н3 = полная Н7 (хозяин теста выбирается движком).
+    expect(out.rationale.some((r) => r.includes('Тестовая неделя Н7'))).toBe(true);
+    expect(out.rationale.some((r) => r.includes('Тестовая неделя Н3'))).toBe(false);
+    // Предупреждения по неделям остатка тоже в полных координатах.
+    const warnings = out.validation?.warnings || [];
+    expect(warnings.some((w) => w.startsWith('Нед 1'))).toBe(false);
+    expect(out.rationale.some((r) => r.includes('Нед 1'))).toBe(false);
+    expect(warnings.some((w) => w.startsWith('Нед 5'))).toBe(true);
+    expect(out.validation?.ok).toBe(true);
+  });
+
+  it('снимок: travelWeeks — union замороженного префикса и обратно смапленного остатка; прошлый патч отбрасывается', () => {
+    const plan = makePlan({ weeks: 8, travelWeeks: [2] });
+    const res = replanCombatRemainder(plan, { fromWeek: 5, patch: { travelWeeks: [2, 6] } });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.plan.inputSnapshot?.travelWeeks).toEqual([2, 6]);
+    expect(res.plan.rationale.some((r) => r.includes('Отель-недели: 6'))).toBe(true);
+
+    const plain = makePlan({ weeks: 8 });
+    const res2 = replanCombatRemainder(plain, { fromWeek: 5, patch: { travelWeeks: [2, 6] } });
+    expect(res2.ok).toBe(true);
+    if (!res2.ok) return;
+    // Патч прошлой недели 2 не попадает в снимок без замороженного префикса.
+    expect(res2.plan.inputSnapshot?.travelWeeks).toEqual([6]);
+  });
+
+  it('снимок: autoDeloadWeek прошлой недели отбрасывается, будущей — маппится обратно', () => {
+    const plan = makePlan({ weeks: 8, autoDeloadWeek: 2 });
+    expect(plan.inputSnapshot?.autoDeloadWeek).toBe(2);
+    const past = replanCombatRemainder(plan, { fromWeek: 5, patch: { autoDeloadWeek: 2 } });
+    expect(past.ok).toBe(true);
+    if (!past.ok) return;
+    expect(past.plan.inputSnapshot?.autoDeloadWeek).toBeUndefined();
+
+    const future = replanCombatRemainder(plan, { fromWeek: 5, patch: { autoDeloadWeek: 5 } });
+    expect(future.ok).toBe(true);
+    if (!future.ok) return;
+    expect(future.plan.inputSnapshot?.autoDeloadWeek).toBe(5);
+    expect(future.plan.rationale.some((r) => r.startsWith('Авто-делод нед 5:'))).toBe(true);
+  });
+
+  it('readiness: чек-ин не переносится в остаток и не режет его второй раз', () => {
+    const today = localIsoDate();
+    const red = {
+      date: today,
+      sleepHours: 4,
+      soreness010: 8,
+      energy010: 2,
+      stress010: 8,
+    };
+    const planWith = makePlan({ weeks: 8, startDate: today, readiness: red });
+    const planWithout = makePlan({ weeks: 8, startDate: today });
+    expect(planWith.readinessApplied).toBe(true);
+    expect(planWith.inputSnapshot?.readiness).toBeTruthy();
+
+    const withRes = replanCombatRemainder(planWith, { fromWeek: 2 });
+    const withoutRes = replanCombatRemainder(planWithout, { fromWeek: 2 });
+    expect(withRes.ok).toBe(true);
+    expect(withoutRes.ok).toBe(true);
+    if (!withRes.ok || !withoutRes.ok) return;
+    const out = withRes.plan;
+    expect(out.inputSnapshot?.readiness).toBeUndefined();
+    expect(out.rationale.some((r) => r.startsWith('Готовность:'))).toBe(false);
+    expect(j(out.weeksData.slice(1))).toBe(j(withoutRes.plan.weeksData.slice(1)));
+  });
+
+  it('start/finish: будущий старт → fromWeek 1; завершённый → честная ошибка; явный fromWeek — override', () => {
+    const future = makePlan({ weeks: 6, startDate: '2099-01-01' });
+    const res = replanCombatRemainder(future, { today: '2026-12-23', patch: { goal: 'maintenance' } });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.plan.rationale[0]).toContain('с недели 1');
+    expect(res.plan.rationale[0]).toContain('сохранённых недель нет');
+    expect(res.plan.weeksData).toHaveLength(6);
+    expect(j(res.plan.weeksData[0])).not.toBe(j(future.weeksData[0]));
+    expect(res.plan.inputSnapshot?.startDate).toBe('2099-01-01');
+    expect(res.plan.inputSnapshot?.goal).toBe('maintenance');
+
+    const finished = makePlan({ weeks: 4, startDate: '2026-01-05' });
+    const done = replanCombatRemainder(finished, { today: '2026-02-02' });
+    expect(done.ok).toBe(false);
+    if (!done.ok) expect(done.error).toBe('План уже завершён — пересобирать остаток нечего');
+
+    // Явный fromWeek остаётся доступен (тесты/ручной вызов) даже для завершённого плана.
+    const explicit = replanCombatRemainder(finished, { fromWeek: 2, today: '2026-02-10' });
+    expect(explicit.ok).toBe(true);
+    if (explicit.ok) expect(explicit.plan.rationale[0]).toContain('с недели 2');
+
+    // Последняя неделя ещё идёт, но остатка нет — no-op/ошибка.
+    const lastWeek = replanCombatRemainder(finished, { today: '2026-01-27' });
+    expect(lastWeek.ok).toBe(false);
+    if (!lastWeek.ok) expect(lastWeek.error.length).toBeGreaterThan(0);
+
+    // В день старта текущая неделя (1) сохраняется → fromWeek 2.
+    const atStart = replanCombatRemainder(finished, { today: '2026-01-05' });
+    expect(atStart.ok).toBe(true);
+    if (atStart.ok) expect(atStart.plan.rationale[0]).toContain('с недели 2');
   });
 
   it('ошибки: битый план, нет снимка, невалидный fromWeek', () => {

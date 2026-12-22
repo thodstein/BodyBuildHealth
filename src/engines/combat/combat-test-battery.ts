@@ -41,24 +41,22 @@
 import type { CombatExercise, CombatPlan, CombatSession, CombatWeek } from './combat.types';
 import { isIsoDate, localIsoDate, mondayOfIso, shiftIsoDate } from '../../core/local-date';
 import { COMBAT_TEST_EXERCISE_COMMENT, COMBAT_TEST_SESSION_TAG } from './combat-test-week';
-import { variantTestIds } from './combat-discipline-variants';
 import {
   COMBAT_GRIP_KEY,
   COMBAT_TEST_BATTERY,
   COMBAT_TESTS_KEY,
-  COMBAT_VARIANT_TEST_BATTERY,
   GRIP_SOURCE,
   TEST_BATTERY_CAVEAT,
+  combatFieldBatteryFor,
   normalizeGrip,
   normalizeTests,
   variantTestCaveat,
-  type CombatTestDef,
   type CombatTestId,
   type GripHand,
 } from './combat-measurements.engine';
 import { CMJ_SCREENING_NOTE, jumpHeightCmFromFlight } from '../pro/intelligence-cmj.engine';
 
-export { variantTestCaveat } from './combat-measurements.engine';
+export { combatFieldBatteryFor, variantTestCaveat } from './combat-measurements.engine';
 
 export type CombatTestBatteryKind = '1rm' | 'grip' | 'cmj' | 'field';
 
@@ -152,20 +150,6 @@ function addId(out: string[], id: unknown): void {
   out.push(id);
 }
 
-/** Полевая батарея плана: 7 базовых тестов + дисциплина-специфичные по styleVariant. */
-function fieldBatteryFor(plan: CombatPlan): CombatTestDef[] {
-  const base = COMBAT_TEST_BATTERY;
-  const styleVariant = plan?.inputSnapshot?.styleVariant;
-  if (!styleVariant) return base;
-  const wanted = new Set(variantTestIds(styleVariant));
-  if (wanted.size === 0) return base;
-  const out = [...base];
-  for (const def of COMBAT_VARIANT_TEST_BATTERY) {
-    if (wanted.has(def.id) && !out.some((t) => t.id === def.id)) out.push(def);
-  }
-  return out;
-}
-
 /** id тестовых упражнений: из тестовой сессии, иначе — по provenance тестовой недели. */
 function testIdsOf(session: CombatSession | null, wk: CombatWeek): string[] {
   const ids: string[] = [];
@@ -251,12 +235,13 @@ export function combatTestBatterySchedule(plan: CombatPlan, opts?: CombatTestBat
   const gripDone = factDatesSet(opts?.gripDates, today);
   const cmjDone = factDatesSet(opts?.cmjDates, today);
   const fieldDone = factDatesSet(opts?.fieldDates, today);
-  const fieldDefs = fieldBatteryFor(plan);
+  const fieldDefs = combatFieldBatteryFor(plan);
   const fieldIds: CombatTestId[] = fieldDefs.map((t) => t.id);
   const fieldIdSet = new Set<string>(fieldIds);
   const fieldTitle =
     fieldDefs.length === COMBAT_TEST_BATTERY.length ? KIND_TITLE.field : `Батарея поля (${fieldDefs.length} тестов)`;
-  const fieldVariantCaveat = variantTestCaveat(plan?.inputSnapshot?.styleVariant);
+  const fieldVariantCaveat =
+    fieldDefs.length > COMBAT_TEST_BATTERY.length ? variantTestCaveat(plan?.inputSnapshot?.styleVariant) : '';
 
   const plannedDate = (week: number, day: number): string => {
     const raw = shiftIsoDate(monday, day - 1);

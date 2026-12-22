@@ -12,12 +12,20 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
+  combatFieldBatteryFor,
   combatTestBatterySchedule,
   loadCombatTestBatteryFacts,
   variantTestCaveat,
   type CombatTestBatteryStorage,
 } from '../combat-test-battery';
-import type { CombatInput, CombatPlan, CombatSession, CombatStyleVariant, CombatWeek } from '../combat.types';
+import type {
+  CombatDiscipline,
+  CombatInput,
+  CombatPlan,
+  CombatSession,
+  CombatStyleVariant,
+  CombatWeek,
+} from '../combat.types';
 import { COMBAT_TEST_SESSION_TAG } from '../combat-test-week';
 import {
   COMBAT_GRIP_KEY,
@@ -28,9 +36,10 @@ import {
   addTest,
   loadTests,
   normalizeTests,
+  testBattery,
   type GripHand,
 } from '../combat-measurements.engine';
-import { COMBAT_STYLE_VARIANTS, variantTestIds } from '../combat-discipline-variants';
+import { COMBAT_STYLE_VARIANTS, getCombatStyleVariant, variantTestIds } from '../combat-discipline-variants';
 
 const START = '2026-03-02'; // понедельник
 const TEST_DATE = '2026-03-26'; // неделя 4, день 4
@@ -55,6 +64,7 @@ function testExercise(weight = 0) {
 }
 
 interface PlanOpts {
+  discipline?: CombatDiscipline;
   styleVariant?: CombatStyleVariant | null;
   testWeeks?: number[];
   startDate?: string;
@@ -62,6 +72,8 @@ interface PlanOpts {
 
 function makePlan(opts: PlanOpts = {}): CombatPlan {
   const testWeeks = new Set(opts.testWeeks ?? [4]);
+  const styleInfo = opts.styleVariant ? getCombatStyleVariant(opts.styleVariant) : null;
+  const discipline: CombatDiscipline = opts.discipline ?? styleInfo?.parent ?? 'mma';
   const weeksData: CombatWeek[] = Array.from({ length: 6 }, (_, i) => {
     const week = i + 1;
     const isTest = testWeeks.has(week);
@@ -78,7 +90,7 @@ function makePlan(opts: PlanOpts = {}): CombatPlan {
     return { week, phase: 'accumulation', testWeek: isTest, sessions };
   });
   const snapshot: CombatInput = {
-    discipline: 'mma',
+    discipline,
     goal: 'power',
     level: 'intermediate',
     weeks: 6,
@@ -89,7 +101,7 @@ function makePlan(opts: PlanOpts = {}): CombatPlan {
   if (opts.styleVariant !== undefined) snapshot.styleVariant = opts.styleVariant;
   return {
     id: 'cb-variant-battery-fixture',
-    discipline: 'mma',
+    discipline,
     goal: 'power',
     level: 'intermediate',
     weeks: 6,
@@ -302,6 +314,50 @@ describe('C-P1-5: done требует все тесты плана (7 базов
     const field = fieldEvent(events);
     expect(field.status).toBe('pending');
     expect(field.doneCount).toBe(0);
+  });
+});
+
+describe('C-P1-5: variant чужой дисциплины не подключается', () => {
+  it('mma + kickboxing_full → только базовая батарея, без TKD-теста и его оговорки', () => {
+    const plan = makePlan({ discipline: 'mma', styleVariant: 'kickboxing_full' });
+    expect(combatFieldBatteryFor(plan).map((t) => t.id)).toEqual(BASE_IDS);
+    const events = combatTestBatterySchedule(plan, { today: '2026-03-01' });
+    const field = fieldEvent(events);
+    expect(field.testIds).toEqual(BASE_IDS);
+    expect(field.total).toBe(7);
+    expect(field.title).toBe('Батарея поля (7 тестов)');
+    expect(field.note).not.toContain('S58');
+    expect(field.note).not.toContain(variantTestCaveat('kickboxing_full'));
+  });
+
+  it('combatFieldBatteryFor: валидная пара дисциплина+вариант даёт 7+вариант; явный variant id тоже работает', () => {
+    const kick = makePlan({ discipline: 'kickboxing', styleVariant: 'kickboxing_full' });
+    expect(combatFieldBatteryFor(kick).map((t) => t.id)).toEqual([...BASE_IDS, 'field_tkd_kick']);
+    expect(
+      combatFieldBatteryFor({ discipline: 'wrestling', styleVariant: 'wrestling_freestyle' }).map((t) => t.id),
+    ).toEqual([...BASE_IDS, 'field_sjft']);
+    expect(combatFieldBatteryFor('bjj_gi').map((t) => t.id)).toEqual([...BASE_IDS, 'field_sjft']);
+    expect(combatFieldBatteryFor('unknown').map((t) => t.id)).toEqual(BASE_IDS);
+  });
+});
+
+describe('C-P1-5: testBattery показывает строки активных вариант-тестов', () => {
+  it('валидный вариант добавляет строку и учитывает её в testsWithData; чужой — нет', () => {
+    const rows = [
+      { date: '2026-09-01', testId: 'field_tkd_kick' as const, value: 30 },
+      { date: '2026-09-10', testId: 'field_tkd_kick' as const, value: 40 },
+    ];
+    const valid = testBattery(rows, makePlan({ discipline: 'kickboxing', styleVariant: 'kickboxing_full' }));
+    const line = valid.lines.find((l) => l.testId === 'field_tkd_kick');
+    expect(line).toBeTruthy();
+    expect(line!.latest).toBe(40);
+    expect(line!.trend).toBe('up');
+    expect(valid.testsWithData).toBe(1);
+    expect(valid.lines.some((l) => l.testId === 'field_sjft')).toBe(false);
+
+    const mismatch = testBattery(rows, makePlan({ discipline: 'mma', styleVariant: 'kickboxing_full' }));
+    expect(mismatch.lines.map((l) => l.testId)).toEqual(BASE_IDS);
+    expect(mismatch.testsWithData).toBe(0);
   });
 });
 

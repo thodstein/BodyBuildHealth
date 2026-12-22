@@ -120,3 +120,49 @@
 - **APK на устройстве** — локально проверены маркеры/типы/тесты/веб-скриншоты; сборка APK — только через workflow.
 - **Чужие WIP** — в рабочем дереве есть незакоммиченные изменения других зон (arm, support, nutrition и др.); они не входили в коммиты и не изменялись. В общем `src/styles-native.css` в коммит берётся только наш §125 (посторонние hunks остаются в рабочем дереве).
 - **Prettier на всём `styles-native.css`** — файл исторически не отформатирован целиком (смешанная кодировка/стиль); наш блок §125 — Prettier-clean.
+
+## 5. Повторный `/max`-проход 23.12.2026 (закрытие остаточных дефектов)
+
+После волны 22.12 проведён повторный аудит (`reviewer` + `explore`, read-only): **11 MAJOR + 11 MINOR** и дополнительные хвосты (мёртвые экспорты/неиспользуемые поля, незакрытые UI-пути, устаревшие доки/маркеры). Все дефекты исправлены, проверки прогнаны заново до зелёного.
+
+### 5.1. Движок
+
+- **`combat-builder.engine.ts`:** `travelWeeks` клампится к `1..weeks`; непустой список недель отеля авторитетнее глобального `travelMode` (пул/бюджет/rationale/id/снимок; глобальный `travelMode` подавляется в id при наличии списка); невалидный `styleVariant` выбрасывается из снимка; канонический id MEV-калибровки считается только по валидным группам.
+- **`combat-volume-strategy.ts` / `combat-mev-calibration.ts`:** `COMBAT_MEV_CALIBRATION_MAX_SETS`, `calibrationSetValue` клампится в `[0,40]`, `validCalibrationEntries`; односторонние упражнения (`lunge`/`legs`) маппятся корректно, in-season планы пропускаются.
+- **`combat-ped-adaptation.ts` / `combat-limits.ts` / `combat-test-week.ts`:** единый предикат `combatPedOnCourse(input)` = фаза не `pct/off` И (есть вещества или положительные `pedDoses`); `courseIntensity` применяется только при реальном ПЕД-контексте (класс без дозы и пустой контекст — ×1.00).
+- **`combat-female-travel.engine.ts`:** пул `HOTEL_POOL`/`travelPoolFilter` — только `bodyweight`/`band`.
+- **`combat-annual.ts`:** `AnnualPlanBuildOptions`/опции блоков пробрасывают `styleVariant`, `volumeGoal`, `volumeRamp`, `volumeWave`, `maxSessionMinutes`, `progressionStrategy`, `deloadType`, `pedPhase`, `mevCalibration`, `travelWeeks`, `courseIntensity`.
+- **`combat-replan.ts`:** опция `today` и UTC-семантика дат старта/финиша (будущий старт → с недели 1, завершённый план → ошибка, явный `fromWeek` переопределяет); rationale/validation warnings/errors ремапятся из координат остатка в полные недели/длину плана; `readiness` удалён из remainder-входа и merged snapshot; замороженный префикс и обратно замапленные `travelWeeks` объединяются; прошедшие `travelWeeks`/`autoDeloadWeek` отбрасываются; явный falsy `sourceTemplate` очищает provenance.
+- **`combat-storage.ts`:** строгий `isCombatPlanShape` (недели → сессии → упражнения → `workSets`), санитизация `plan.source`/wrapper `source` в `migrateCombatPlan`; `parseCombatPlanJson` не доверяет сохранённому `validation` — пересобирает авторитетные гейты через `finalizeCombatPlan(buildCombatPlan(inputSnapshot))`, структурно валидирует, отклоняет errors и объединяет warnings.
+- **`combat-fight-journal.ts`:** `validateCombatFightEntry`, `addCombatFightDetailed` + константы ошибок (различие «валидация»/«хранилище»); `syncCombatFightsToAnnual(annual, fights, fallbackDiscipline?)` удаляет устаревшие `fight_*` (reconciliation), сохраняя ручные соревнования, и использует дисциплину плана как fallback; `addCombatFight` оставлен null-обёрткой.
+- **`combat-test-battery.ts` / `combat-measurements.engine.ts`:** расписание и строки батареи учитывают активный валидный `styleVariant`; `combatFieldBatteryFor` проверяет `parent === discipline`; `testBattery(plan?, scope?, variant?, discipline?)` добавляет variant-тесты.
+- **`combat-explanations.ts`:** ПЕД-объяснения только по дозам (doses-only), `pedNone` — только при пустом контексте, честный текст `maxSessionMinutes` (режутся только сеты, пол 2/упр), `styleVariant` объясняется только при совпадении parent-дисциплины.
+- **`combat-presets.ts`:** все методические пресеты явно несут `maxSessionMinutes` (сброс `null`; `minimal_time` = 45), чтобы пресет не наследовал чужой лимит сессии.
+
+### 5.2. UI
+
+- **`CombatConstructor.tsx` / `useCombatWizard.ts`:** программные сеттеры очищают `sourceTemplate` при ручной правке (гидратация/ready ставят provenance после сеттеров); `hydrateP1P2FromPlan` восстанавливает и базовые параметры плана (дисциплина/цель/уровень/недели/дни/сплит/периодизация/методика/DUP/техника/кондиция/стиль боя/вес/пол/возраст/оборудование/травмы/мобильность), и companion-поля `travelMode`/`courseIntensity`; `syncReadyPatch` и ready one-click сбрасывают stale-методики/опции/PED/weight-cut/калибровку/поездки; ready-сборка передаёт `travelMode: undefined` и `courseIntensity: undefined`; `handleReplanRemainder` получает актуальный патч визарда (`buildCurrentWizardPatch`), старт/финиш/`fromWeek` и ошибки; annual-опции получают новые поля, эффективный PED-пикер и `courseIntensity`; смена класса ПЕД фильтрует дозы; подключён `handlePedClear`; MEV-индикатор и сброс видны в статусной строке вне режима Про.
+- **`cb-ready-library.tsx`:** `diffCombatReadyProgram` выведен в UI — в развёрнутой карточке блок «Отличия faithful → adapted» (или «Отличий нет»).
+- **`cb-ped-picker.tsx`:** кнопка «Очистить ПЕД-контекст» (доступна и при <18), `onClear`.
+- **`cb-advanced-controls.tsx`:** проверка boolean-возврата `saveCombatMevCalibration` (честное сообщение при недоступном/переполненном хранилище), hint travel-недель.
+- **`cb-fight-journal-card.tsx`:** `addCombatFightDetailed` с честными сообщениями ошибок; ранний отказ при пустом журнале без записи/`onSynced`; проверка persisted-результата; запись боя и синхронизация передают `plan.discipline`.
+- **`cb-camp-measurements.tsx`:** пикер и строки батареи используют активную батарею плана (variant-тесты доступны для записи/отображения; mismatch-пикер).
+- **`CombatUI.tsx`:** удалены мёртвые `SURFACE_1`/`SURFACE_2`/`BORDER_SUBTLE`.
+
+### 5.3. Guard/доки
+
+- `scripts/check-apk-markers.mjs`: обязательные заголовки `124. COMBAT TWO-PATH, MODES, WHY & READY LIBRARY` и `125. COMBAT P1/P2 CONTROLS`; скан нативных контролов расширен файлами `cb-fight-week.tsx`, `cb-gym-inventory.tsx`, `cb-plan-fact.tsx`, `combat-readiness-card.tsx`; `combat-e3-a11y.test.ts` включает `cb-fight-journal-card.tsx`.
+- `docs/COMBAT-PLANNER-TOP-PLAN-2026-12-21.md`: число модулей 65, §2.2/§5/§6 приведены к фактическому состоянию (закрытые P1/P2, новые поля, контракт `testWeekOffset`, `details` адаптера намеренно не печатается), §11 дополнен строкой 23.12.
+
+### 5.4. Проверки 23.12.2026
+
+| Проверка | Команда | Результат |
+|---|---|---|
+| Движок combat | `node --max-old-space-size=6144 ./node_modules/vitest/vitest.mjs run src/engines/combat/__tests__ --reporter=dot` | **117 файлов / 1658 тестов passed** |
+| UI combat | `npx vitest run src/ui/screens/combat/__tests__ --reporter=dot` | **39 файлов / 373 теста passed** |
+| Типы | `node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc --noEmit --pretty false` | **exit 0, без диагностик** |
+| APK-маркеры | `npm run verify:apk-design` | `[check-apk-markers] OK: all APK design markers in place.` |
+| Формат | `npx prettier --check <изменённые файлы волны>` | `All matched files use Prettier code style!` |
+| Whitespace | `git diff --check` | exit 0 (без ошибок в наших файлах) |
+
+Новые тесты 23.12: `combat-discipline-variants.test.ts`, `combat-p2-cleanup.test.ts` (banned API по 7 UI-файлам), `combat-p3-final-polish.test.tsx` (diff faithful↔adapted, гидратация/сброс ready, MEV-индикатор, пресеты, дисциплина журнала), `combat-p1-p2-journal-battery.test.tsx` (variant-батарея UI, пустая синхронизация, ошибки хранилища/валидации); обновлены 11 движковых и UI-спек.

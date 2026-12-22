@@ -207,13 +207,13 @@ function deloadEffect(type: string): string {
 function pedPhaseEffect(phase: string): string {
   switch (phase) {
     case 'on':
-      return 'Фаза «на курсе»: PED-адаптер повышает ориентир объёма в пределах дисциплинарного капа; дозы и схемы планировщик не назначает.';
+      return 'Фаза «на курсе»: PED-адаптер учитывает вещества и интенсивность курса в ориентире объёма в пределах дисциплинарного капа; дозы и схемы планировщик не назначает.';
     case 'cruise':
-      return 'Фаза «круиз/поддержание»: PED-контекст учитывается в ориентире объёма в пределах дисциплинарного капа; дозы и схемы не назначаются.';
+      return 'Фаза «круиз/поддержание»: PED-адаптер учитывает вещества в ориентире объёма в пределах дисциплинарного капа, интенсивность курса не применяется; дозы и схемы не назначаются.';
     case 'pct':
-      return 'Фаза ПКТ: PED-надбавка объёма не применяется; планировщик не назначает ПКТ, дозы и схемы.';
+      return 'Фаза ПКТ: вещества и интенсивность курса в снимке сохранены, но PED-надбавка объёма не применяется; планировщик не назначает ПКТ, дозы и схемы.';
     case 'off':
-      return 'Вне курса: PED-надбавка объёма не применяется; восстановление и здоровье — к врачу.';
+      return 'Вне курса: вещества и интенсивность курса в снимке сохранены, но PED-надбавка объёма не применяется; восстановление и здоровье — к врачу.';
     default:
       return 'Фаза ПЕД задаёт контекст объёма без дозировок и схем.';
   }
@@ -304,7 +304,77 @@ function modelEffect(model: string): string {
 }
 
 function hasPeds(input: CombatInput): boolean {
-  return Array.isArray(input.peds) && input.peds.length > 0;
+  if (Array.isArray(input.peds) && input.peds.length > 0) return true;
+  const doses = input.pedDoses;
+  if (doses && typeof doses === 'object' && !Array.isArray(doses)) {
+    return Object.values(doses).some((v) => num(v) != null && Number(v) > 0);
+  }
+  return false;
+}
+
+/** Классы веществ (ААС/ГР/инсулин/MGF/IGF-1) из peds и положительных ключей pedDoses — без доз/мг. */
+function pedClassLabels(peds: string[] | undefined, doses?: Record<string, number> | null): string {
+  const tokens = [
+    ...(Array.isArray(peds) ? peds : [])
+      .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      .map((p) => p.trim().toLowerCase()),
+    ...(doses && typeof doses === 'object' && !Array.isArray(doses)
+      ? Object.entries(doses)
+          .filter(([, v]) => num(v) != null && Number(v) > 0)
+          .map(([k]) => String(k).trim().toLowerCase())
+      : []),
+  ];
+  const has = (keys: string[]) => tokens.some((t) => keys.some((k) => t.includes(k)));
+  const classes: string[] = [];
+  if (
+    has([
+      'aas',
+      'test',
+      'tren',
+      'deca',
+      'nand',
+      'bold',
+      'eq',
+      'primo',
+      'mast',
+      'drol',
+      'anavar',
+      'winstrol',
+      'oxan',
+      'stan',
+      'npp',
+      'sustanon',
+      'enanthate',
+      'cypionate',
+      'propionate',
+      'drostanolone',
+    ])
+  )
+    classes.push('ААС');
+  if (tokens.some((t) => t === 'gh' || t === 'hgh' || t.includes('growth'))) classes.push('ГР');
+  if (tokens.some((t) => t === 'ins' || t.includes('insulin'))) classes.push('инсулин');
+  if (has(['mgf'])) classes.push('MGF');
+  if (has(['igf'])) classes.push('IGF-1');
+  return classes.join('/');
+}
+
+/** Значение строки PED-контекста: вещества/классы без доз и мг. */
+function pedSubstanceValue(input: CombatInput): string {
+  const names = (Array.isArray(input.peds) ? input.peds : []).map((p) => String(p).trim()).filter((p) => p.length > 0);
+  const classes = pedClassLabels(input.peds, input.pedDoses);
+  if (names.length) {
+    const uniq = names.filter((n, i, arr) => arr.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i);
+    return classes ? `${uniq.join(', ')} · ${classes}` : uniq.join(', ');
+  }
+  if (classes) return classes;
+  const doseNames =
+    input.pedDoses && typeof input.pedDoses === 'object' && !Array.isArray(input.pedDoses)
+      ? Object.entries(input.pedDoses)
+          .filter(([, v]) => num(v) != null && Number(v) > 0)
+          .map(([k]) => String(k).trim())
+          .filter(Boolean)
+      : [];
+  return doseNames.join(', ') || 'вещества не указаны';
 }
 
 /** Структурированные пояснения по снимку плана. */
@@ -352,32 +422,18 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
     item('model', 'Периодизация', MODEL_LABEL[model] || String(model), modelEffect(String(model)), 'фазы недель'),
   ];
 
-  // C-P1-3/C-P1-5: вариант стиля/правил дисциплины.
-  if (input.styleVariant) {
-    const rawVariant = String(input.styleVariant);
-    const variant = getCombatStyleVariant(rawVariant);
-    if (variant) {
-      basics.push(
-        item(
-          'styleVariant',
-          'Вариант стиля',
-          variant.label,
-          `${variant.rationale}${variant.caveat ? ` Оговорка: ${variant.caveat}` : ''}`,
-          'вариант стиля · доказательства: ' + variant.evidence,
-        ),
-      );
-    } else {
-      basics.push(
-        item(
-          'styleVariant',
-          'Вариант стиля',
-          rawVariant,
-          'Вариант стиля не распознан планировщиком — применяются общие правила дисциплины.',
-          'честная граница',
-          false,
-        ),
-      );
-    }
+  // C-P1-3/C-P1-5: вариант стиля/правил дисциплины — только когда вариант относится к дисциплине плана.
+  const styleVariant = input.styleVariant ? getCombatStyleVariant(String(input.styleVariant)) : null;
+  if (styleVariant && styleVariant.parent === discipline) {
+    basics.push(
+      item(
+        'styleVariant',
+        'Вариант стиля',
+        styleVariant.label,
+        `${styleVariant.rationale}${styleVariant.caveat ? ` Оговорка: ${styleVariant.caveat}` : ''}`,
+        'вариант стиля · доказательства: ' + styleVariant.evidence,
+      ),
+    );
   }
 
   // C-P1-1: происхождение из готовой программы (вход или provenance плана).
@@ -440,7 +496,7 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
         'maxSessionMinutes',
         'Лимит сессии',
         `${maxSessionMinutes} мин`,
-        'Длительность сессии ограничена лимитом: движок сокращает или подбирает число упражнений и кондиционных блоков под доступное время.',
+        'Лимит длительности сессии: движок срезает сеты (аксессуары первыми, минимум 2 сета на упражнение), пока сессия не уложится в лимит; если лимит недостижим — выдаётся предупреждение.',
         'лимит длительности',
       ),
     );
@@ -852,9 +908,6 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
       ),
     );
   }
-  if (input.peds?.length || input.courseIntensity) {
-    // PED-блок ниже; здесь дублируем только факт влияния на объём.
-  }
   if (input.weightCutKg || input.weightCutProtocol) {
     const wc: any = input.weightCutProtocol;
     athlete.push(
@@ -937,7 +990,6 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
   }
 
   const pedItems: CombatExplanationItem[] = [];
-  const pedsActive = hasPeds(input) || level === 'enhanced' || !!input.courseIntensity;
   const pedPhaseKey = input.pedPhase ? String(input.pedPhase) : '';
   const pedBonusDisabled = pedPhaseKey === 'pct' || pedPhaseKey === 'off';
   if (hasPeds(input)) {
@@ -945,10 +997,10 @@ export function buildCombatExplanations(plan: CombatPlan): CombatExplanationGrou
       item(
         'peds',
         'Вещества из профиля',
-        (input.peds || []).join(', '),
+        pedSubstanceValue(input),
         pedBonusDisabled
           ? 'PED-адаптер не повышает ориентир объёма в текущей фазе (ПКТ/вне курса); дозы и схемы не назначаются.'
-          : 'PED-адаптер повышает ориентир недельного объёма в пределах дисциплинарного капа (масса в единоборствах не всегда плюс); дозы не назначаются.',
+          : 'PED-адаптер повышает ориентир недельного объёма в пределах дисциплинарного капа (масса в единоборствах не всегда плюс); дозы и схемы не назначаются.',
         'combat-ped-adaptation',
       ),
     );

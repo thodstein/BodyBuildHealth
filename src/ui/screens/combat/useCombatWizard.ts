@@ -73,11 +73,11 @@ export function useCombatWizard() {
     setPlanPathState(safe);
     persistCombatUiChoice(COMBAT_UI_PATH_KEY, safe);
   };
-  const [discipline, setDiscipline] = useState<CombatInput['discipline']>('mma');
-  const [goal, setGoal] = useState<CombatInput['goal']>('power');
-  const [level, setLevel] = useState<CombatInput['level']>('intermediate');
-  const [weeks, setWeeks] = useState(6);
-  const [days, setDays] = useState(3);
+  const [discipline, setDisciplineRaw] = useState<CombatInput['discipline']>('mma');
+  const [goal, setGoalRaw] = useState<CombatInput['goal']>('power');
+  const [level, setLevelRaw] = useState<CombatInput['level']>('intermediate');
+  const [weeks, setWeeksRaw] = useState(6);
+  const [days, setDaysRaw] = useState(3);
   const [weightCut, setWeightCut] = useState(0);
   const [waterMode, setWaterMode] = useState<'stable' | 'load_cut'>('stable');
   const [sodiumMode, setSodiumMode] = useState<'stable' | 'moderate_cut'>('stable');
@@ -88,11 +88,11 @@ export function useCombatWizard() {
   const [orsSodium, setOrsSodium] = useState(65);
   const [weightCutFiber, setWeightCutFiber] = useState(10);
   const [weightCutSteps, setWeightCutSteps] = useState(12000);
-  const [methodology, setMethodology] = useState<CombatInput['methodology']>('compound_first');
-  const [dupMode, setDupMode] = useState<CombatInput['dupMode']>('off');
-  const [intensityTech, setIntensityTech] = useState<CombatInput['intensityTech']>('none');
-  const [periodizationModel, setPeriodizationModel] = useState<CombatInput['periodizationModel']>('atr_10');
-  const [conditioningMode, setConditioningMode] = useState<CombatInput['conditioningMode']>('auto');
+  const [methodology, setMethodologyRaw] = useState<CombatInput['methodology']>('compound_first');
+  const [dupMode, setDupModeRaw] = useState<CombatInput['dupMode']>('off');
+  const [intensityTech, setIntensityTechRaw] = useState<CombatInput['intensityTech']>('none');
+  const [periodizationModel, setPeriodizationModelRaw] = useState<CombatInput['periodizationModel']>('atr_10');
+  const [conditioningMode, setConditioningModeRaw] = useState<CombatInput['conditioningMode']>('auto');
   const [outside, setOutside] = useState<OutsideLoad | null>(defaultOutsideLoadFor('mma'));
   const [outsideEnabled, setOutsideEnabled] = useState(true);
   const [sparringHard, setSparringHard] = useState(1);
@@ -128,7 +128,7 @@ export function useCombatWizard() {
   // vbtPerLift/vbtHistory больше не пишутся в план. Движки и старые планы
   // эти поля по-прежнему читают — обратная совместимость не сломана.
   const [hrvLine, setHrvLine] = useState<string | null>(null);
-  const [patternId, setPatternId] = useState('');
+  const [patternId, setPatternIdRaw] = useState('');
   const [workMax, setWorkMax] = useState<Record<string, number>>({
     bench: 80,
     squat: 90,
@@ -172,16 +172,18 @@ export function useCombatWizard() {
   /** P1-29: интенсивность курса для PED-адаптации (auto = без надбавки интенсивности). */
   const [courseIntensity, setCourseIntensity] = useState<'auto' | 'mild' | 'moderate' | 'heavy'>('auto');
   /** C-P1-5: вариант стиля/правил дисциплины (undefined — базовые правила). */
-  const [styleVariant, setStyleVariant] = useState<CombatInput['styleVariant']>(undefined);
+  const [styleVariant, setStyleVariantRaw] = useState<CombatInput['styleVariant']>(undefined);
   /** C-P1-4: объёмная цель; undefined — авто/MAV-база движка. */
-  const [volumeGoal, setVolumeGoal] = useState<CombatInput['volumeGoal'] | undefined>(undefined);
-  const [volumeRamp, setVolumeRamp] = useState<'off' | 'linear' | 'step'>('off');
-  const [volumeWave, setVolumeWave] = useState<'off' | 'weekly' | 'biweekly'>('off');
+  const [volumeGoal, setVolumeGoalRaw] = useState<CombatInput['volumeGoal'] | undefined>(undefined);
+  const [volumeRamp, setVolumeRampRaw] = useState<'off' | 'linear' | 'step'>('off');
+  const [volumeWave, setVolumeWaveRaw] = useState<'off' | 'weekly' | 'biweekly'>('off');
   /** C-P1-4: лимит длительности сессии (мин); null — без лимита. */
-  const [maxSessionMinutes, setMaxSessionMinutes] = useState<number | null>(null);
+  const [maxSessionMinutes, setMaxSessionMinutesRaw] = useState<number | null>(null);
   /** C-P2-1: стратегия прогрессии и тип разгрузки — планировочные пресеты. */
-  const [progressionStrategy, setProgressionStrategy] = useState<'standard' | 'double' | 'wave' | 'block'>('standard');
-  const [deloadType, setDeloadType] = useState<'standard' | 'pump' | 'neural' | 'full_rest' | 'mini'>('standard');
+  const [progressionStrategy, setProgressionStrategyRaw] = useState<'standard' | 'double' | 'wave' | 'block'>(
+    'standard',
+  );
+  const [deloadType, setDeloadTypeRaw] = useState<'standard' | 'pump' | 'neural' | 'full_rest' | 'mini'>('standard');
   /** C-P1-2: ПЕД-контекст — классы/дозы (пользовательские данные для объёма) и фаза. */
   const [pedClasses, setPedClasses] = useState<string[]>([]);
   const [pedDoses, setPedDoses] = useState<Record<string, number>>({});
@@ -198,6 +200,82 @@ export function useCombatWizard() {
   const [travelWeeks, setTravelWeeks] = useState<number[]>([]);
   /** C-P1-1: происхождение из готовой программы (id/режим/заметки) — входит в input/id. */
   const [sourceTemplate, setSourceTemplate] = useState<CombatSourceTemplate | null>(null);
+
+  // C-P1-1: ручная правка программирования/методики снимает провенанс шаблона
+  // (шаблон больше не «точно по шаблону»). Готовые/загруженные пути ставят
+  // sourceTemplate ПОСЛЕ вызовов этих сеттеров, поэтому провенанс шаблона побеждает.
+  const setDiscipline: typeof setDisciplineRaw = (v) => {
+    setDisciplineRaw(v);
+    setSourceTemplate(null);
+  };
+  const setGoal: typeof setGoalRaw = (v) => {
+    setGoalRaw(v);
+    setSourceTemplate(null);
+  };
+  const setLevel: typeof setLevelRaw = (v) => {
+    setLevelRaw(v);
+    setSourceTemplate(null);
+  };
+  const setWeeks: typeof setWeeksRaw = (v) => {
+    setWeeksRaw(v);
+    setSourceTemplate(null);
+  };
+  const setDays: typeof setDaysRaw = (v) => {
+    setDaysRaw(v);
+    setSourceTemplate(null);
+  };
+  const setPatternId: typeof setPatternIdRaw = (v) => {
+    setPatternIdRaw(v);
+    setSourceTemplate(null);
+  };
+  const setPeriodizationModel: typeof setPeriodizationModelRaw = (v) => {
+    setPeriodizationModelRaw(v);
+    setSourceTemplate(null);
+  };
+  const setMethodology: typeof setMethodologyRaw = (v) => {
+    setMethodologyRaw(v);
+    setSourceTemplate(null);
+  };
+  const setDupMode: typeof setDupModeRaw = (v) => {
+    setDupModeRaw(v);
+    setSourceTemplate(null);
+  };
+  const setIntensityTech: typeof setIntensityTechRaw = (v) => {
+    setIntensityTechRaw(v);
+    setSourceTemplate(null);
+  };
+  const setConditioningMode: typeof setConditioningModeRaw = (v) => {
+    setConditioningModeRaw(v);
+    setSourceTemplate(null);
+  };
+  const setStyleVariant: typeof setStyleVariantRaw = (v) => {
+    setStyleVariantRaw(v);
+    setSourceTemplate(null);
+  };
+  const setVolumeGoal: typeof setVolumeGoalRaw = (v) => {
+    setVolumeGoalRaw(v);
+    setSourceTemplate(null);
+  };
+  const setVolumeRamp: typeof setVolumeRampRaw = (v) => {
+    setVolumeRampRaw(v);
+    setSourceTemplate(null);
+  };
+  const setVolumeWave: typeof setVolumeWaveRaw = (v) => {
+    setVolumeWaveRaw(v);
+    setSourceTemplate(null);
+  };
+  const setMaxSessionMinutes: typeof setMaxSessionMinutesRaw = (v) => {
+    setMaxSessionMinutesRaw(v);
+    setSourceTemplate(null);
+  };
+  const setProgressionStrategy: typeof setProgressionStrategyRaw = (v) => {
+    setProgressionStrategyRaw(v);
+    setSourceTemplate(null);
+  };
+  const setDeloadType: typeof setDeloadTypeRaw = (v) => {
+    setDeloadTypeRaw(v);
+    setSourceTemplate(null);
+  };
 
   // P1-13: в режиме спарринга метрики считаются от спарринга (раньше показывали
   // outside, а план строился от sparringLoad — «показано ≠ план»)

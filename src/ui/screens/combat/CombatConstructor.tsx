@@ -44,7 +44,10 @@ import {
 import { replanCombatRemainder } from '../../../engines/combat/combat-replan';
 import { styleVariantsForDiscipline, getCombatStyleVariant } from '../../../engines/combat/combat-discipline-variants';
 import { loadCombatVariants, type CombatVariant } from '../../../engines/combat/combat-variants';
-import { sanitizeCombatMevCalibration } from '../../../engines/combat/combat-mev-calibration';
+import {
+  clearCombatMevCalibration,
+  sanitizeCombatMevCalibration,
+} from '../../../engines/combat/combat-mev-calibration';
 import {
   applyCombatMesocycle,
   combatMesocycleHash,
@@ -723,6 +726,10 @@ export const CombatConstructor: React.FC = () => {
       setDays(tpl.daysPerWeek);
       setPatternId(tpl.patternId);
       setPeriodizationModel(tpl.periodizationModel);
+      // Каталожный цикл — не готовая программа и не «точно по шаблону»:
+      // чужой провенанс снимаем; несовместимый вариант стиля тоже.
+      setSourceTemplate(null);
+      if (!styleVariantsForDiscipline(tpl.discipline).some((x) => x.id === styleVariant)) setStyleVariant(undefined);
       // G11: библиотечный цикл не задаёт сезонный режим — тумблер сбрасываем,
       // иначе «кемп» молча собирается как 1-2 сессии × 40%.
       setSeasonMode('off');
@@ -912,7 +919,42 @@ export const CombatConstructor: React.FC = () => {
    *  для загрузки/undo/годового блока; старые планы очищают stale-состояние. */
   const hydrateP1P2FromPlan = (p: CombatPlan | null | undefined) => {
     const snap: any = p?.inputSnapshot || {};
-    const snapDisc = snap.discipline ?? discipline;
+    // Базовые параметры плана — чтобы «Загрузить/Импорт JSON → Собрать» не
+    // подхватывал stale-состояние визарда (раньше гидратировались только новые поля).
+    const snapDisc = ['boxing', 'mma', 'wrestling', 'kickboxing', 'general'].includes(String(snap.discipline))
+      ? (snap.discipline as any)
+      : discipline;
+    setDiscipline(snapDisc);
+    if (['power', 'endurance', 'maintenance', 'camp', 'weight_cut'].includes(String(snap.goal))) setGoal(snap.goal);
+    if (['beginner', 'intermediate', 'advanced', 'enhanced'].includes(String(snap.level))) setLevel(snap.level);
+    setWeeks(Math.max(2, Math.min(12, Math.round(Number(snap.weeks) || weeks || 6))));
+    setDays(Math.max(2, Math.min(4, Math.round(Number(snap.daysPerWeek) || days || 3))));
+    setPatternId(typeof snap.patternId === 'string' ? snap.patternId : '');
+    if (['atr_10', 'linear_12', 'conjugate', 'camp_8', 'linear'].includes(String(snap.periodizationModel)))
+      setPeriodizationModel(snap.periodizationModel);
+    if (['compound_first', 'pre_exhaust', 'post_exhaust'].includes(String(snap.methodology)))
+      setMethodology(snap.methodology);
+    if (['off', 'power_endurance', 'heavy_light', 'conjugate'].includes(String(snap.dupMode))) setDupMode(snap.dupMode);
+    if (['none', 'rest_pause', 'myo_reps', 'cluster', 'contrast'].includes(String(snap.intensityTech)))
+      setIntensityTech(snap.intensityTech);
+    if (['auto', 'off', 'alactic', 'lactic', 'aerobic'].includes(String(snap.conditioningMode)))
+      setConditioningMode(snap.conditioningMode);
+    if (['striker', 'grappler', 'hybrid'].includes(String(snap.fightStyle))) setFightStyle(snap.fightStyle);
+    setBodyweight(
+      Number.isFinite(Number(snap.bodyweight)) && Number(snap.bodyweight) > 30 ? Number(snap.bodyweight) : 0,
+    );
+    if (snap.sex === 'male' || snap.sex === 'female') setSex(snap.sex);
+    if (Number.isFinite(Number(snap.age)) && Number(snap.age) > 0) setAge(Math.round(Number(snap.age)));
+    setTravelMode(snap.travelMode === 'hotel' ? 'hotel' : 'off');
+    setCourseIntensity(
+      snap.courseIntensity === 'mild' || snap.courseIntensity === 'moderate' || snap.courseIntensity === 'heavy'
+        ? snap.courseIntensity
+        : 'auto',
+    );
+    if (Array.isArray(snap.equipment)) setEquipment(snap.equipment.filter((x: any) => typeof x === 'string'));
+    if (Array.isArray(snap.injuries)) setInjuries(snap.injuries);
+    if (Array.isArray(snap.mobilityRestrictions))
+      setMobility(snap.mobilityRestrictions.filter((x: any) => typeof x === 'string'));
     const snapStyle = snap.styleVariant;
     setStyleVariant(
       snapStyle && getCombatStyleVariant(snapStyle)?.parent === snapDisc ? (snapStyle as any) : undefined,
@@ -1119,6 +1161,112 @@ export const CombatConstructor: React.FC = () => {
         } as any)
       : null;
 
+  /** C-P1-6: текущее состояние визарда как патч входа для пересборки остатка
+   *  (те же поля, что у сборки, кроме weeks/старта плана). Профильные extra —
+   *  база, поверх них текущие значения визарда; активный ПЕД-пикер (классы с
+   *  положительной дозой) перекрывает профильные peds/pedDoses. */
+  const buildCurrentWizardPatch = (): Partial<CombatInput> => {
+    const extra: any = readProfileExtra();
+    try {
+      if (rtpIncomplete(loadRtp())) extra.rtpIncomplete = true;
+    } catch {}
+    let cyclePhase: CombatInput['cyclePhase'] = null;
+    if (sex === 'female') {
+      try {
+        const auto = autoCombatCyclePhase();
+        if (auto.phase !== 'none') cyclePhase = auto.phase;
+      } catch {
+        /* no-op */
+      }
+    }
+    const activePedClasses = pedClasses.filter((c) => Number(pedDoses[c]) > 0);
+    const activePedDoses: Record<string, number> = {};
+    for (const c of activePedClasses) activePedDoses[c] = Number(pedDoses[c]);
+    const effectivePeds = pedClasses.length ? activePedClasses : extra.peds;
+    const effectivePedDoses = pedClasses.length ? activePedDoses : extra.pedDoses;
+    const persistedTest = combatTestPersistenceFromSnapshot((plan as any)?.inputSnapshot);
+    const effectiveTestWeekEvery = testWeekEvery > 0 ? testWeekEvery : persistedTest.testWeekEvery;
+    const effectiveTestResults = Object.keys(testWeekResults).length ? testWeekResults : persistedTest.testWeekResults;
+    const effectiveWorkMaxByExercise = Object.keys(workMaxByExercise).length
+      ? workMaxByExercise
+      : persistedTest.workMaxByExercise;
+    const sparringLoad =
+      sparringEnabled && outsideEnabled
+        ? ({
+            hardSparSessions: sparringHard,
+            techSparSessions: sparringTech,
+            wrestlingSessions: sparringWrest,
+            ...(sparringAvgDur ? { avgDurationMin: sparringAvgDur } : {}),
+          } as any)
+        : null;
+    return {
+      discipline,
+      goal,
+      level,
+      daysPerWeek: days,
+      weightCutKg: weightCut,
+      weightCutProtocol: buildWcProtocol() as any,
+      methodology,
+      dupMode,
+      intensityTech,
+      periodizationModel: periodizationModel as any,
+      conditioningMode: conditioningMode as any,
+      fightDate: fightDate || null,
+      taperWeeks: fightDate ? taperWeeks : undefined,
+      seasonMode: seasonMode === 'in_season' ? 'in_season' : undefined,
+      inSeasonSessions: seasonMode === 'in_season' ? inSeasonSessions : undefined,
+      fightMinutes: fightMinutes > 0 ? fightMinutes : undefined,
+      fightSim: fightSim === true ? true : undefined,
+      bodyweight: bodyweight > 30 ? bodyweight : undefined,
+      sex,
+      age,
+      workMax: workMax as any,
+      workMaxByExercise: Object.keys(effectiveWorkMaxByExercise).length
+        ? (effectiveWorkMaxByExercise as any)
+        : undefined,
+      testWeekEvery: effectiveTestWeekEvery > 0 ? effectiveTestWeekEvery : undefined,
+      testWeekResults: Object.keys(effectiveTestResults).length ? effectiveTestResults : undefined,
+      acwr: acwr as any,
+      readiness: readCombatReadiness() ?? undefined,
+      outsideLoad: outsideEnabled && !sparringEnabled ? outside : null,
+      sparringLoad,
+      fightStyle: fightStyle as any,
+      avoidAxialLoad: avoidAxialLoad as any,
+      lowImpactMode: lowImpactMode || undefined,
+      equipment,
+      equipmentInventory: gymInventory || undefined,
+      injuries,
+      mobilityRestrictions: mobility as any,
+      patternId: patternId || undefined,
+      concussionHistory: concussionHistory || undefined,
+      neckExtensionKg: neckExtensionKg || undefined,
+      neckFlexExtRatio: neckFlexExtRatio || undefined,
+      neckLevelOverride: neckLevelOverride || undefined,
+      weakSide: weakSide || undefined,
+      weightClass: weightClass || undefined,
+      weightClassLimitKg: weightClassLimitKg || undefined,
+      weightClassRuleset: weightClassRuleset || undefined,
+      travelMode: travelMode !== 'off' ? travelMode : undefined,
+      lutealPhase: lutealPhase || undefined,
+      cyclePhase: cyclePhase || undefined,
+      courseIntensity: courseIntensity !== 'auto' ? courseIntensity : undefined,
+      ...extra,
+      sourceTemplate: sourceTemplate ?? undefined,
+      styleVariant: styleVariant ?? undefined,
+      volumeGoal,
+      volumeRamp: volumeRamp !== 'off' ? volumeRamp : undefined,
+      volumeWave: volumeWave !== 'off' ? volumeWave : undefined,
+      maxSessionMinutes: maxSessionMinutes && maxSessionMinutes > 0 ? maxSessionMinutes : undefined,
+      progressionStrategy: progressionStrategy !== 'standard' ? progressionStrategy : undefined,
+      deloadType: deloadType !== 'standard' ? deloadType : undefined,
+      pedPhase: pedPhase !== 'on' ? pedPhase : undefined,
+      peds: effectivePeds,
+      pedDoses: effectivePedDoses,
+      mevCalibration: mevCalibration && Object.keys(mevCalibration).length ? mevCalibration : undefined,
+      travelWeeks: travelWeeks.length ? travelWeeks : undefined,
+    } as Partial<CombatInput>;
+  };
+
   const build = async (overrides?: {
     workMaxByExercise?: Record<string, number>;
     testWeekEvery?: number;
@@ -1171,11 +1319,20 @@ export const CombatConstructor: React.FC = () => {
       setTestWeekResults(persistedTest.testWeekResults);
     if (!Object.keys(workMaxByExercise).length && Object.keys(persistedTest.workMaxByExercise).length)
       setWorkMaxByExercise(persistedTest.workMaxByExercise);
-    const effectiveTestWeekEvery =
-      overrides?.testWeekEvery ?? (testWeekEvery > 0 ? testWeekEvery : persistedTest.testWeekEvery);
-    const effectiveTestResults =
-      overrides?.testWeekResults ??
-      (Object.keys(testWeekResults).length ? testWeekResults : persistedTest.testWeekResults);
+    const inputOverrides = (overrides?.inputs || {}) as Partial<CombatInput>;
+    const hasInputTestEvery = Object.prototype.hasOwnProperty.call(inputOverrides, 'testWeekEvery');
+    const hasInputTestResults = Object.prototype.hasOwnProperty.call(inputOverrides, 'testWeekResults');
+    const effectiveTestWeekEvery = hasInputTestEvery
+      ? Number(inputOverrides.testWeekEvery) > 0
+        ? Number(inputOverrides.testWeekEvery)
+        : 0
+      : (overrides?.testWeekEvery ?? (testWeekEvery > 0 ? testWeekEvery : persistedTest.testWeekEvery));
+    const effectiveTestResults = hasInputTestResults
+      ? inputOverrides.testWeekResults && typeof inputOverrides.testWeekResults === 'object'
+        ? inputOverrides.testWeekResults
+        : {}
+      : (overrides?.testWeekResults ??
+        (Object.keys(testWeekResults).length ? testWeekResults : persistedTest.testWeekResults));
     const effectiveWorkMaxByExercise =
       overrides?.workMaxByExercise ??
       (Object.keys(workMaxByExercise).length ? workMaxByExercise : persistedTest.workMaxByExercise);
@@ -1931,6 +2088,13 @@ export const CombatConstructor: React.FC = () => {
     }
     try {
       const extra = readProfileExtra();
+      // C-P1-2: активный ПЕД-пикер (классы с положительной дозой) перекрывает
+      // профильные peds/pedDoses — тот же канон, что у одиночного плана.
+      const activePedClasses = pedClasses.filter((c) => Number(pedDoses[c]) > 0);
+      const activePedDoses: Record<string, number> = {};
+      for (const c of activePedClasses) activePedDoses[c] = Number(pedDoses[c]);
+      const effectivePeds = pedClasses.length ? activePedClasses : extra.peds;
+      const effectivePedDoses = pedClasses.length ? activePedDoses : extra.pedDoses;
       // P1: блоки года получают ТОТ ЖЕ sparring-вход, что и одиночный план
       // (`build()` ниже) — иначе срез объёма/даунгрейд сплита/гейты спарринга
       // на году терялись. При выключенном спарринге объект null.
@@ -1973,8 +2137,20 @@ export const CombatConstructor: React.FC = () => {
         testWeekEvery: testWeekEvery > 0 ? testWeekEvery : undefined,
         fightSim: fightSim === true ? true : undefined,
         acwr: acwr as any,
-        peds: extra.peds,
-        pedDoses: extra.pedDoses,
+        // C-P1/P2: объём/стиль/прогрессия/ПЕД/калибровка/поездки доезжают до блоков года.
+        styleVariant: styleVariant ?? undefined,
+        volumeGoal: volumeGoal,
+        volumeRamp: volumeRamp !== 'off' ? volumeRamp : undefined,
+        volumeWave: volumeWave !== 'off' ? volumeWave : undefined,
+        maxSessionMinutes: maxSessionMinutes && maxSessionMinutes > 0 ? maxSessionMinutes : undefined,
+        progressionStrategy: progressionStrategy !== 'standard' ? progressionStrategy : undefined,
+        deloadType: deloadType !== 'standard' ? deloadType : undefined,
+        pedPhase: pedPhase !== 'on' ? pedPhase : undefined,
+        courseIntensity: courseIntensity !== 'auto' ? courseIntensity : undefined,
+        mevCalibration: mevCalibration && Object.keys(mevCalibration).length ? mevCalibration : undefined,
+        travelWeeks: travelWeeks.length ? travelWeeks : undefined,
+        peds: effectivePeds,
+        pedDoses: effectivePedDoses,
         weightCutProtocol: buildWcProtocol() as any,
         labMrvMultiplier: extra.labMrvMultiplier,
         sleepHours: extra.sleepHours,
@@ -2036,6 +2212,21 @@ export const CombatConstructor: React.FC = () => {
       return next;
     });
   };
+  /** C-P1-2: смена классов чистит «висящие» дозы снятых классов. */
+  const handlePedClasses = (classes: string[]) => {
+    setPedClasses(classes);
+    setPedDoses((prev) => {
+      const next: Record<string, number> = {};
+      for (const c of classes) if (prev[c] != null) next[c] = prev[c];
+      return next;
+    });
+  };
+  /** C-P1-2: «Очистить ПЕД-контекст» — классы, дозы и фаза в дефолт (доступно и <18). */
+  const handlePedClear = () => {
+    setPedClasses([]);
+    setPedDoses({});
+    setPedPhase('on');
+  };
   /** C-P2-5: пресеты оборудования/плит/методик → существующие сеттеры визарда. */
   const applyEquipmentPreset = (eq: string[]) => {
     setEquipment(eq);
@@ -2058,6 +2249,7 @@ export const CombatConstructor: React.FC = () => {
     if ('maxSessionMinutes' in patch) setMaxSessionMinutes(patch.maxSessionMinutes ?? null);
     if (patch.progressionStrategy !== undefined) setProgressionStrategy(patch.progressionStrategy);
     if (patch.deloadType !== undefined) setDeloadType(patch.deloadType);
+    setSourceTemplate(null);
     doMsg('⚡ Пресет методики применён');
   };
   /** C-P1-6: пересборка остатка цикла с текущей недели (прожитые недели не трогаем). */
@@ -2068,6 +2260,7 @@ export const CombatConstructor: React.FC = () => {
       return;
     }
     const startRaw = plan.inputSnapshot?.startDate || undefined;
+    const todayIso = localIsoDate();
     let fromWeek = 2;
     if (startRaw) {
       // UTC-дни из ISO (без DST-сдвига локального времени).
@@ -2078,15 +2271,30 @@ export const CombatConstructor: React.FC = () => {
         return Number.isFinite(t) ? t : null;
       };
       const startMs = isoUtc(startRaw);
-      const todayMs = isoUtc(localIsoDate());
+      const todayMs = isoUtc(todayIso);
       if (startMs != null && todayMs != null) {
         const days = Math.floor((todayMs - startMs) / 86400000);
-        fromWeek = Math.max(2, Math.min(plan.weeks, Math.floor(days / 7) + 2));
+        if (days < 0) {
+          // План ещё не начался — пересобираем целиком, замороженного префикса нет.
+          fromWeek = 1;
+        } else if (days >= plan.weeks * 7) {
+          doMsg('⚠ План уже завершён — пересобирать остаток нечего');
+          return;
+        } else {
+          const currentWeek = Math.floor(days / 7) + 1;
+          if (currentWeek >= plan.weeks) {
+            doMsg('⚠ План уже на последней неделе — пересобирать остаток нечего');
+            return;
+          }
+          fromWeek = currentWeek + 1;
+        }
       }
     }
     const res = replanCombatRemainder(plan, {
       fromWeek,
+      patch: buildCurrentWizardPatch(),
       startDate: plan.inputSnapshot?.startDate || undefined,
+      today: todayIso,
     });
     if (!res.ok) {
       doMsg('⚠ ' + res.error);
@@ -2095,7 +2303,11 @@ export const CombatConstructor: React.FC = () => {
     setPlan(res.plan);
     saveCombatPlan(res.plan);
     setStep('plan');
-    doMsg(`♻ Остаток пересобран с недели ${fromWeek} (текущая неделя сохранена)`);
+    doMsg(
+      fromWeek > 1
+        ? `♻ Остаток пересобран с недели ${fromWeek} (текущая неделя сохранена)`
+        : '♻ План пересобран с недели 1 (сохранённых недель нет)',
+    );
   };
   /** Синхронизация визарда патчем готовой программы — тот же набор сеттеров, что у цикла. */
   const syncReadyPatch = (patch: ReadyProgramPatch) => {
@@ -2107,9 +2319,44 @@ export const CombatConstructor: React.FC = () => {
     setDays(patch.daysPerWeek);
     setPeriodizationModel(patch.periodizationModel as any);
     setPatternId(patch.patternId);
-    setSourceTemplate(patch.sourceTemplate ?? null);
+    // «Применить» не должно тащить старую весогонку/манипуляции в шаблон:
+    // иначе non-weight_cut падал на гейтах, а weight_cut тянул чужой кг.
+    setWeightCut(0);
+    setWaterMode('stable');
+    setSodiumMode('stable');
+    setCarbMode('stable');
+    setHeatSessions(false);
+    setConfirmedManipulation(false);
+    setWeighInType('day_before_24h');
+    setOrsSodium(65);
+    setWeightCutFiber(10);
+    setWeightCutSteps(12000);
     setSeasonMode('off');
     setInSeasonSessions(2);
+    // Шаблон не наследует чужие методики/новые опции: состояние сбрасываем, чтобы
+    // следующая ручная сборка и proRows совпадали с faithful-сборкой.
+    setStyleVariant(undefined);
+    setVolumeGoal(undefined);
+    setVolumeRamp('off');
+    setVolumeWave('off');
+    setMaxSessionMinutes(null);
+    setProgressionStrategy('standard');
+    setDeloadType('standard');
+    setPedPhase('on');
+    setPedClasses([]);
+    setPedDoses({});
+    setMevCalibration(null);
+    setTravelWeeks([]);
+    setTravelMode('off');
+    setCourseIntensity('auto');
+    setMethodology('compound_first');
+    setDupMode('off');
+    setIntensityTech('none');
+    setConditioningMode('auto');
+    setFightStyle('hybrid');
+    setTestWeekEvery(0);
+    setTestWeekResults({});
+    setSourceTemplate(patch.sourceTemplate ?? null);
   };
   const applyReadyProgram = (patch: ReadyProgramPatch, notes: string[], programName: string) => {
     syncReadyPatch(patch);
@@ -2124,20 +2371,15 @@ export const CombatConstructor: React.FC = () => {
   const buildReadyProgram = async (patch: ReadyProgramPatch, notes: string[], programName: string) => {
     syncReadyPatch(patch);
     buzzStep();
-    // Патч готовой программы не задаёт сезон/весогонку — сбрасываем их и в самой
-    // сборке, иначе в одном тике build() прочитал бы старые seasonMode/weightCut
-    // из замыкания (весогонка не из цели шаблона давала бы ложную ошибку сгонки).
+    // Сбрасываем сезон/весогонку и stale-поля визарда (шаблон faithful без чужих веществ).
     const ok = await build({
       inputs: {
         ...patch,
         seasonMode: undefined,
         inSeasonSessions: undefined,
-        // C-P1/P2: one-click сборка по программе faithful — чистим stale-поля
-        // визарда (объём/лимит/прогрессия/делод/PED/калибровка/поездки), чтобы
-        // скрытое состояние не протекало в шаблон. PED-контекст профиля тоже не
-        // применяется: шаблон faithful собирается без чужих веществ.
         styleVariant: undefined,
         travelWeeks: undefined,
+        travelMode: undefined,
         volumeGoal: undefined,
         volumeRamp: undefined,
         volumeWave: undefined,
@@ -2148,7 +2390,16 @@ export const CombatConstructor: React.FC = () => {
         pedPhase: undefined,
         peds: undefined,
         pedDoses: undefined,
+        courseIntensity: undefined,
+        methodology: undefined,
+        dupMode: undefined,
+        intensityTech: undefined,
+        conditioningMode: undefined,
+        fightStyle: undefined,
+        testWeekEvery: undefined,
+        testWeekResults: undefined,
         ...(patch.goal !== 'weight_cut' ? { weightCutKg: 0, weightCutProtocol: null } : {}),
+        ...(patch.goal === 'weight_cut' ? { weightCutKg: 0, weightCutProtocol: null } : {}),
       } as Partial<CombatInput>,
     });
     // Переключаем всегда: при ошибке валидации build() уже положил план с
@@ -2646,6 +2897,24 @@ export const CombatConstructor: React.FC = () => {
               >
                 ACWR {acwr.ratio} · {ruLabel(ZONE_RU, acwr.zone)}
               </Badge>
+            )}
+            {mevCalibration && Object.keys(mevCalibration).length > 0 && (
+              <span data-cb="mev-active" style={{ ...ROW, gap: 6, fontSize: 11, color: '#e9d5ff', fontWeight: 700 }}>
+                📐 MEV-калибровка: {Object.keys(mevCalibration).length} групп
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      clearCombatMevCalibration();
+                    } catch {}
+                    setMevCalibration(null);
+                    doMsg('📐 MEV-калибровка сброшена');
+                  }}
+                  style={{ ...BTN_SMALL, minHeight: 44, minWidth: 44, padding: '6px 10px', fontSize: 11 }}
+                >
+                  Сбросить
+                </button>
+              </span>
             )}
           </div>
           {msg && (
@@ -3247,9 +3516,10 @@ export const CombatConstructor: React.FC = () => {
                 phase={pedPhase}
                 age={age}
                 sex={sex}
-                onChangeClasses={setPedClasses}
+                onChangeClasses={handlePedClasses}
                 onChangeDose={handlePedDose}
                 onChangePhase={setPedPhase}
+                onClear={handlePedClear}
               />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <CombatPopupNumber
@@ -3306,9 +3576,7 @@ export const CombatConstructor: React.FC = () => {
                 label="✈️ Отель / дорога"
                 desc="только свой вес, объём ×0.9, верх ограничен"
               />
-              {(travelMode === 'hotel' || travelWeeks.length > 0) && (
-                <CbTravelWeeks weeks={weeks} value={travelWeeks} onChange={setTravelWeeks} />
-              )}
+              <CbTravelWeeks weeks={weeks} value={travelWeeks} onChange={setTravelWeeks} />
               {sex === 'female' && (
                 <CbSwitch
                   checked={lutealPhase}
@@ -4418,6 +4686,9 @@ export const CombatConstructor: React.FC = () => {
                         setDays(c.daysPerWeek);
                         setPeriodizationModel(c.periodizationModel);
                         setPatternId(c.patternId);
+                        setSourceTemplate(null);
+                        if (!styleVariantsForDiscipline(c.discipline).some((x) => x.id === styleVariant))
+                          setStyleVariant(undefined);
                         // G11: цикл не умеет задавать сезонный режим — иначе кемп
                         // молча превращался в 1-2 сессии × 40% от прошлого тумблера.
                         setSeasonMode('off');

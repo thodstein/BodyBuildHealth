@@ -265,7 +265,8 @@ describe('C-P2-5: методические пресеты меняют толь�
         expect(forbidden, `${p.id}:${key}`).not.toContain(key);
         const value = (p.patch as Record<string, unknown>)[key];
         if (key === 'maxSessionMinutes') {
-          expect(typeof value === 'number' && Number.isFinite(value) && value > 0).toBe(true);
+          // null — осознанный сброс лимита сессии (пресет не наследует чужой лимит).
+          expect(value === null || (typeof value === 'number' && Number.isFinite(value) && value > 0)).toBe(true);
         } else {
           expect(METHOD_VALUES[key], `${p.id}:${key}`).toContain(value);
         }

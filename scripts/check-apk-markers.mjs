@@ -449,6 +449,10 @@ for (const f of [
   'cb-advanced-controls.tsx',
   'cb-presets.tsx',
   'cb-fight-journal-card.tsx',
+  'cb-fight-week.tsx',
+  'cb-gym-inventory.tsx',
+  'cb-plan-fact.tsx',
+  'combat-readiness-card.tsx',
 ]) {
   const p = COMBAT_SRC + f;
   const native = readFileSync(p, 'utf8')
@@ -1598,6 +1602,8 @@ for (const sec of [
   '114. COMBAT BB-STYLE',
   '115. COMBAT CARDS/BUTTONS',
   '120. BB-AUTO CONSTRUCTOR PRO (Wave 6)',
+  '124. COMBAT TWO-PATH, MODES, WHY & READY LIBRARY',
+  '125. COMBAT P1/P2 CONTROLS',
 ])
   mustContain('src/styles-native.css', sec, `css section ${sec}`);
 
