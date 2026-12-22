@@ -263,9 +263,10 @@ function CircularGauge({ pct, size = 84, stroke = 7 }: { pct: number; size?: num
         y="50%"
         textAnchor="middle"
         dominantBaseline="central"
-        fill={color}
-        fontSize={size * 0.22}
+        fill="var(--sd-text)"
+        fontSize={size * 0.23}
         fontWeight={800}
+        style={{ fontVariantNumeric: 'tabular-nums' }}
       >
         {safePct}%
       </text>
@@ -277,78 +278,83 @@ function CircularGauge({ pct, size = 84, stroke = 7 }: { pct: number; size?: num
 const sx = {
   card: {
     background: 'var(--sd-card)',
-    borderRadius: 14,
-    padding: '12px 14px',
+    borderRadius: 16,
+    padding: '14px 16px',
     border: '1px solid var(--sd-border-soft)',
+    boxShadow: 'var(--sd-shadow)',
   } as React.CSSProperties,
   sectionTitle: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: 700,
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
-    color: 'var(--sd-text-faint)',
-    marginBottom: 8,
+    color: 'var(--sd-text)',
+    marginBottom: 10,
   } as React.CSSProperties,
   pill: (active: boolean): React.CSSProperties => ({
-    padding: '8px 14px',
-    borderRadius: 20,
-    fontSize: 10,
+    padding: '10px 14px',
+    borderRadius: 999,
+    fontSize: 12,
     fontWeight: 700,
     whiteSpace: 'nowrap',
     cursor: 'pointer',
     flexShrink: 0,
     fontFamily: 'inherit',
     minHeight: 44,
-    background: active ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
-    color: active ? 'var(--sd-accent)' : 'var(--sd-text-dim)',
+    background: active ? 'var(--sd-accent-soft)' : 'var(--sd-card)',
+    color: 'var(--sd-text)',
     border: active ? '1px solid var(--sd-accent-border)' : '1px solid var(--sd-border)',
+    boxShadow: active ? '0 6px 18px rgba(0, 0, 0, 0.28)' : 'none',
   }),
   input: {
     width: '100%',
-    padding: '10px 12px',
-    borderRadius: 10,
+    padding: '12px 14px',
+    borderRadius: 12,
     border: '1px solid var(--sd-border)',
     background: 'var(--sd-input-bg)',
     color: 'var(--sd-text-strong)',
-    fontSize: 12,
+    fontSize: 13,
     boxSizing: 'border-box',
     fontFamily: 'inherit',
+    minHeight: 44,
   } as React.CSSProperties,
   accentBtn: {
-    padding: '12px 0',
+    padding: '13px 16px',
     borderRadius: 12,
     border: 'none',
     cursor: 'pointer',
     background: 'var(--sd-accent-grad)',
     color: 'var(--sd-on-accent)',
-    fontWeight: 700,
+    fontWeight: 800,
     fontSize: 13,
     fontFamily: 'inherit',
     width: '100%',
     minHeight: 48,
+    boxShadow: '0 6px 18px rgba(0, 0, 0, 0.28)',
   } as React.CSSProperties,
   textarea: {
     width: '100%',
-    minHeight: 50,
-    padding: 8,
-    borderRadius: 8,
+    minHeight: 78,
+    padding: '12px 14px',
+    borderRadius: 12,
     border: '1px solid var(--sd-border)',
     background: 'var(--sd-input-bg)',
     color: 'var(--sd-text-strong)',
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 1.45,
     resize: 'vertical',
     boxSizing: 'border-box',
     fontFamily: 'inherit',
   } as React.CSSProperties,
   smallBtn: {
-    padding: '8px 12px',
-    borderRadius: 10,
+    padding: '8px 14px',
+    borderRadius: 12,
     border: '1px solid var(--sd-border)',
     background: 'var(--sd-card-soft)',
     color: 'var(--sd-text-soft)',
     cursor: 'pointer',
     fontFamily: 'inherit',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 600,
     minHeight: 44,
   } as React.CSSProperties,
@@ -365,18 +371,20 @@ const overlay: React.CSSProperties = {
 };
 const sheetStyle: React.CSSProperties = {
   width: '100%',
-  maxWidth: 460,
-  maxHeight: '85vh',
+  maxWidth: 480,
+  maxHeight: '88vh',
   overflowY: 'auto',
-  borderRadius: '18px 18px 0 0',
+  borderRadius: '20px 20px 0 0',
   background: 'var(--sd-sheet)',
-  border: '1px solid var(--sd-border)',
+  border: '1px solid var(--sd-border-strong)',
+  borderBottom: 'none',
+  boxShadow: 'var(--sd-shadow)',
 };
 const sheetPad = { padding: '16px 16px 28px' } as React.CSSProperties;
 const sheetTitle = {
-  fontSize: 15,
-  fontWeight: 700,
-  color: 'var(--sd-accent)',
+  fontSize: 16,
+  fontWeight: 800,
+  color: 'var(--sd-text)',
   marginBottom: 12,
 } as React.CSSProperties;
 
@@ -404,11 +412,11 @@ function AddSubstanceModal({ onPick, onClose }: { onPick: (id: string, name: str
       <div onClick={(e) => e.stopPropagation()} style={sheetStyle} role="dialog" aria-label={L('Добавить вещество')}>
         <div
           style={{
-            height: 3,
-            width: 36,
-            background: 'var(--sd-border)',
-            borderRadius: 3,
-            margin: '0 auto 12px',
+            height: 4,
+            width: 40,
+            background: 'var(--sd-border-strong)',
+            borderRadius: 4,
+            margin: '12px auto 0',
           }}
         />
         <div style={sheetPad}>
@@ -432,18 +440,19 @@ function AddSubstanceModal({ onPick, onClose }: { onPick: (id: string, name: str
               disabled={!custom.trim()}
               onClick={() => custom.trim() && onPick(`custom_${custom.trim()}`, custom.trim())}
               style={{
-                padding: '10px 14px',
-                borderRadius: 10,
+                padding: '10px 16px',
+                borderRadius: 12,
                 border: 'none',
                 cursor: custom.trim() ? 'pointer' : 'not-allowed',
-                background: custom.trim() ? 'var(--sd-accent)' : 'var(--sd-card-hover)',
+                background: custom.trim() ? 'var(--sd-accent-solid)' : 'var(--sd-card-hover)',
                 color: custom.trim() ? 'var(--sd-on-accent)' : 'var(--sd-text-dim)',
                 fontWeight: 700,
-                fontSize: 12,
+                fontSize: 13,
                 fontFamily: 'inherit',
                 whiteSpace: 'nowrap',
                 minWidth: 44,
                 minHeight: 44,
+                opacity: custom.trim() ? 1 : 0.7,
               }}
             >
               ＋
@@ -561,17 +570,32 @@ function NegativeJournalCard() {
   });
 
   return (
-    <div style={{ ...sx.card, border: '1px solid var(--sd-danger-border)' }}>
+    <div
+      className="sd-journal"
+      style={{
+        ...sx.card,
+        border: '1px solid var(--sd-border-soft)',
+        borderLeft: '3px solid var(--sd-danger)',
+      }}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--sd-danger)' }}>
-          {L('📕 Журнал негативного опыта')}
-        </div>
-        <span style={{ fontSize: 10, color: 'var(--sd-text-faint)' }}>
+        <div style={{ fontSize: 13, fontWeight: 800 }}>{L('📕 Журнал негативного опыта')}</div>
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            padding: '3px 9px',
+            borderRadius: 999,
+            background: 'var(--sd-danger-soft)',
+            border: '1px solid var(--sd-danger-border)',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {list.length}
           {fNorm ? LF(' · найдено {n}', { n: visible.length }) : ''}
         </span>
       </div>
-      <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginBottom: 8, marginTop: 2 }}>
+      <div style={{ fontSize: 11, lineHeight: 1.45, marginBottom: list.length > 0 || open ? 10 : 8, marginTop: 4 }}>
         {L('Вещества с негативной реакцией. Автоматически исключаются из подбора поддержки.')}
       </div>
 
@@ -582,23 +606,21 @@ function NegativeJournalCard() {
           onChange={(e) => setFilter(e.target.value)}
           placeholder={L('🔍 Поиск по журналу…')}
           aria-label={L('Поиск по журналу негативного опыта')}
-          style={{ ...sx.input, marginBottom: 8 }}
+          style={{ ...sx.input, marginBottom: 10 }}
         />
       )}
 
       {list.length === 0 && !open && (
-        <div style={{ fontSize: 10, color: 'var(--sd-text-faint)', textAlign: 'center', padding: '8px 0' }}>
-          {L('Записей нет')}
-        </div>
+        <div style={{ fontSize: 11, textAlign: 'center', padding: '4px 0 10px' }}>{L('Записей нет')}</div>
       )}
       {list.length > 0 && visible.length === 0 && (
-        <div style={{ fontSize: 10, color: 'var(--sd-text-faint)', textAlign: 'center', padding: '8px 0' }}>
+        <div style={{ fontSize: 11, textAlign: 'center', padding: '6px 0 10px' }}>
           {L('Ничего не найдено по фильтру')}
         </div>
       )}
 
       {visible.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
           {visible.map((n) => {
             const idx = list.indexOf(n);
             return (
@@ -607,16 +629,14 @@ function NegativeJournalCard() {
                 style={{
                   background: 'var(--sd-danger-soft)',
                   border: '1px solid var(--sd-danger-border)',
-                  borderRadius: 10,
-                  padding: '8px 10px',
+                  borderRadius: 12,
+                  padding: '10px 12px',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--sd-danger)' }}>
-                      🚫 {resolveName(n.substanceId)}
-                    </div>
-                    <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 1 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700 }}>🚫 {resolveName(n.substanceId)}</div>
+                    <div style={{ fontSize: 10, marginTop: 2 }}>
                       {n.symptom}
                       {n.date ? ` · ${n.date}` : ''}
                     </div>
@@ -626,9 +646,10 @@ function NegativeJournalCard() {
                     aria-label={LF('Удалить запись {name}', { name: resolveName(n.substanceId) })}
                     onClick={() => remove(idx)}
                     style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--sd-danger)',
+                      background: 'var(--sd-card-soft)',
+                      border: '1px solid var(--sd-danger-border)',
+                      borderRadius: 10,
+                      color: 'var(--sd-text)',
                       cursor: 'pointer',
                       fontSize: 14,
                       padding: 4,
@@ -640,9 +661,7 @@ function NegativeJournalCard() {
                   </button>
                 </div>
                 {n.comment && (
-                  <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 3, fontStyle: 'italic' }}>
-                    {n.comment}
-                  </div>
+                  <div style={{ fontSize: 10, marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{n.comment}</div>
                 )}
               </div>
             );
@@ -656,16 +675,16 @@ function NegativeJournalCard() {
           onClick={() => setOpen(true)}
           style={{
             width: '100%',
-            padding: '10px',
-            borderRadius: 10,
+            padding: '11px 14px',
+            borderRadius: 12,
             cursor: 'pointer',
             fontFamily: 'inherit',
             border: '1px dashed var(--sd-danger-border)',
             background: 'var(--sd-danger-soft)',
-            color: 'var(--sd-danger)',
+            color: 'var(--sd-text)',
             fontWeight: 700,
-            fontSize: 11,
-            minHeight: 44,
+            fontSize: 12,
+            minHeight: 48,
           }}
         >
           {L('+ Добавить негативный опыт')}
@@ -673,8 +692,19 @@ function NegativeJournalCard() {
       )}
 
       {open && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>{L('Вещество')}</div>
+        <div
+          className="sd-journal-form"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            padding: 12,
+            borderRadius: 12,
+            background: 'var(--sd-card-soft)',
+            border: '1px solid var(--sd-border-soft)',
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 600 }}>{L('Вещество')}</div>
           <input
             value={subQ}
             onChange={(e) => {
@@ -686,7 +716,7 @@ function NegativeJournalCard() {
             autoFocus
           />
           {suggestions.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxHeight: 96, overflowY: 'auto' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 108, overflowY: 'auto' }}>
               {suggestions.map((o) => (
                 <button
                   type="button"
@@ -697,14 +727,15 @@ function NegativeJournalCard() {
                     setManualName('');
                   }}
                   style={{
-                    padding: '8px 10px',
+                    padding: '8px 12px',
                     borderRadius: 12,
-                    fontSize: 10,
+                    fontSize: 11,
                     cursor: 'pointer',
                     fontFamily: 'inherit',
-                    border: 'none',
+                    border: '1px solid ' + (pickedId === o.id ? 'var(--sd-danger-border)' : 'var(--sd-border-soft)'),
                     background: pickedId === o.id ? 'var(--sd-danger-border)' : 'var(--sd-card-soft)',
-                    color: pickedId === o.id ? 'var(--sd-danger)' : 'var(--sd-text-soft)',
+                    color: 'var(--sd-text)',
+                    fontWeight: pickedId === o.id ? 700 : 500,
                     minHeight: 44,
                   }}
                 >
@@ -724,23 +755,23 @@ function NegativeJournalCard() {
             style={{ ...sx.input, flex: 1 }}
           />
 
-          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>{L('Симптом реакции')}</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          <div style={{ fontSize: 11, fontWeight: 600 }}>{L('Симптом реакции')}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {NEG_SYMPTOMS.map((s) => (
               <button
                 type="button"
                 key={s}
                 onClick={() => setSymptom(s)}
                 style={{
-                  padding: '8px 10px',
+                  padding: '8px 12px',
                   borderRadius: 12,
-                  fontSize: 10,
+                  fontSize: 11,
                   cursor: 'pointer',
                   fontFamily: 'inherit',
-                  border: 'none',
+                  border: '1px solid ' + (symptom === s ? 'var(--sd-danger-border)' : 'var(--sd-border-soft)'),
                   background: symptom === s ? 'var(--sd-danger-border)' : 'var(--sd-card-soft)',
-                  color: symptom === s ? 'var(--sd-danger)' : 'var(--sd-text-mid)',
-                  fontWeight: symptom === s ? 700 : 400,
+                  color: 'var(--sd-text)',
+                  fontWeight: symptom === s ? 700 : 500,
                   minHeight: 44,
                 }}
               >
@@ -749,7 +780,7 @@ function NegativeJournalCard() {
             ))}
           </div>
 
-          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>{L('Комментарий (необязательно)')}</div>
+          <div style={{ fontSize: 11, fontWeight: 600 }}>{L('Комментарий (необязательно)')}</div>
           <textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}
@@ -757,23 +788,24 @@ function NegativeJournalCard() {
             style={sx.textarea}
           />
 
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
               disabled={!canSave}
               onClick={saveEntry}
               style={{
-                flex: 1,
-                padding: '10px',
-                borderRadius: 10,
-                border: 'none',
+                flex: '1 1 160px',
+                padding: '10px 14px',
+                borderRadius: 12,
+                border: '1px solid var(--sd-danger-border)',
                 cursor: canSave ? 'pointer' : 'not-allowed',
                 background: canSave ? 'var(--sd-danger)' : 'var(--sd-card-hover)',
                 color: 'var(--sd-on-chart)',
                 fontWeight: 700,
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: 'inherit',
-                minHeight: 44,
+                minHeight: 48,
+                opacity: canSave ? 1 : 0.7,
               }}
             >
               {L('🚫 Сохранить')}
@@ -784,7 +816,7 @@ function NegativeJournalCard() {
                 reset();
                 setOpen(false);
               }}
-              style={sx.smallBtn}
+              style={{ ...sx.smallBtn, minHeight: 48 }}
             >
               {L('Отмена')}
             </button>
@@ -800,14 +832,16 @@ function MiniStat({ label, value, color }: { label: string; value: string; color
     <div
       style={{
         background: 'var(--sd-card-soft)',
-        borderRadius: 12,
-        padding: '10px 6px',
+        borderRadius: 14,
+        padding: '12px 8px',
         textAlign: 'center',
+        minWidth: 0,
+        border: '1px solid var(--sd-border-soft)',
         borderLeft: `3px solid ${color}`,
       }}
     >
-      <div style={{ fontSize: 18, fontWeight: 700, color }}>{value}</div>
-      <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 2 }}>{label}</div>
+      <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--sd-text)', lineHeight: 1.15 }}>{value}</div>
+      <div style={{ fontSize: 10, fontWeight: 600, marginTop: 4 }}>{label}</div>
     </div>
   );
 }
@@ -902,29 +936,29 @@ function PastDayEditor({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 8,
+                gap: 10,
                 width: '100%',
-                padding: '8px 10px',
-                borderRadius: 8,
+                padding: '10px 12px',
+                borderRadius: 12,
                 cursor: 'pointer',
                 fontFamily: 'inherit',
                 textAlign: 'left',
-                minHeight: 44,
+                minHeight: 48,
                 background: v.taken ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
                 border: '1px solid ' + (v.taken ? 'var(--sd-accent-border)' : 'var(--sd-border-soft)'),
               }}
             >
               <div
                 style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 6,
+                  width: 22,
+                  height: 22,
+                  borderRadius: 7,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 10,
-                  fontWeight: 700,
-                  background: v.taken ? 'var(--sd-accent)' : 'var(--sd-card-hover)',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  background: v.taken ? 'var(--sd-accent-solid)' : 'var(--sd-card-hover)',
                   color: v.taken ? 'var(--sd-on-accent)' : 'var(--sd-text-faint)',
                 }}
               >
@@ -932,7 +966,7 @@ function PastDayEditor({
               </div>
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: v.taken ? 'var(--sd-accent)' : 'var(--sd-text-soft)',
                   fontWeight: 600,
                 }}
@@ -970,11 +1004,11 @@ function PastDayEditor({
           onClick={() => onSave(notes, mood, subs, complianceNotes)}
           style={{
             flex: 1,
-            padding: '12px 0',
+            padding: '12px 14px',
             borderRadius: 12,
             border: 'none',
             cursor: 'pointer',
-            background: 'var(--sd-accent)',
+            background: 'var(--sd-accent-solid)',
             color: 'var(--sd-on-accent)',
             fontWeight: 800,
             fontSize: 13,
@@ -996,6 +1030,7 @@ function PastDayEditor({
             background: 'var(--sd-card-soft)',
             color: 'var(--sd-text-soft)',
             fontSize: 12,
+            fontWeight: 600,
             minHeight: 52,
           }}
         >
@@ -1783,8 +1818,8 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 10,
-        paddingBottom: 80,
+        gap: 12,
+        paddingBottom: 24,
       }}
     >
       {storageError && (
@@ -1802,7 +1837,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ fontSize: 11, color: 'var(--sd-danger)' }}>⚠ {storageError}</span>
+          <span style={{ fontSize: 12, fontWeight: 600 }}>⚠ {storageError}</span>
           <button
             type="button"
             onClick={() => {
@@ -1816,22 +1851,77 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       )}
 
       {/* HEADER: Streak + Gauge */}
-      <div style={{ ...sx.card, display: 'flex', alignItems: 'center', gap: 16 }}>
-        <CircularGauge pct={weekCompliance} size={84} stroke={7} />
+      <div
+        data-sup="diary-hero"
+        style={{
+          ...sx.card,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 16,
+          padding: '16px',
+          background: 'var(--sd-hero-grad)',
+          border: '1px solid var(--sd-accent-border)',
+        }}
+      >
+        <CircularGauge pct={weekCompliance} size={88} stroke={8} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 11, color: 'var(--sd-text-dim)', marginBottom: 2 }}>
-            {L('Комплаентность за 7 дней')}
-          </div>
-          <span
-            style={{ fontSize: 24, fontWeight: 800, color: streak >= 3 ? 'var(--sd-accent)' : 'var(--sd-text-faint)' }}
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{L('Комплаентность за 7 дней')}</div>
+          <div
+            style={{
+              fontSize: 28,
+              fontWeight: 800,
+              lineHeight: 1.1,
+              letterSpacing: -0.3,
+              fontVariantNumeric: 'tabular-nums',
+            }}
           >
             {streak} {daysPlural(streak)} 🔥
-          </span>
-          <div style={{ fontSize: 9, color: 'var(--sd-text-faint)', marginTop: 2 }}>
-            {L('непрерывного приёма ·')} {planSubs.length} {L('веществ в плане')}
           </div>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '2px 4px',
+              fontSize: 11,
+              lineHeight: 1.4,
+              marginTop: 4,
+            }}
+          >
+            <span style={{ whiteSpace: 'nowrap' }}>{L('непрерывного приёма ·')}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {planSubs.length} {L('веществ в плане')}
+            </span>
+          </div>
+          {todayProgress.total > 0 && (
+            <div style={{ marginTop: 8, height: 4, borderRadius: 999, background: 'var(--sd-track)' }}>
+              <div
+                style={{
+                  width: `${Math.max(0, Math.min(100, todayProgress.pct))}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  background: todayProgress.pct >= 80 ? 'var(--sd-accent)' : 'var(--sd-warn)',
+                  transition: 'width 0.3s',
+                }}
+              />
+            </div>
+          )}
           {todayProgress.total > 0 && todayProgress.taken < todayProgress.total && (
-            <div data-sup="today-hint" style={{ fontSize: 10, color: 'var(--sd-warn)', marginTop: 4 }}>
+            <div
+              data-sup="today-hint"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 8,
+                padding: '5px 10px',
+                borderRadius: 999,
+                background: 'var(--sd-warn-soft)',
+                border: '1px solid var(--sd-warn-border)',
+                fontSize: 11,
+                fontWeight: 600,
+                lineHeight: 1.3,
+              }}
+            >
               {L('Сегодня:')} {todayProgress.taken} {L('из')} {todayProgress.total} {L('— день ещё не закрыт')}
             </div>
           )}
@@ -1843,20 +1933,20 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
           data-sup="missed-reminder-banner"
           style={{
             ...sx.card,
-            border: '1px solid var(--sd-warn-soft)',
+            border: '1px solid var(--sd-warn-border)',
             background: 'var(--sd-warn-soft)',
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sd-warn)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700 }}>
             {L('⏰ Напоминание прошло, пока приложение было закрыто')}
           </div>
-          <div style={{ fontSize: 10, color: 'var(--sd-text-soft)' }}>
+          <div style={{ fontSize: 11, lineHeight: 1.4 }}>
             {missedList.map((m) => `${m.time}`).join(', ')} {L('— пора принять БАДы по плану.')}
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {planSubs.length > 0 && (
               <button
                 type="button"
@@ -1876,14 +1966,8 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
         </div>
       )}
 
-      <NegativeJournalCard />
-
       {/* Tab pills */}
-      <div
-        style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
-        role="tablist"
-        aria-label={L('Разделы дневника поддержки')}
-      >
+      <div className="sd-tabs" role="group" aria-label={L('Разделы дневника поддержки')}>
         {(
           [
             ['today', L('📋 Сегодня')],
@@ -1897,9 +1981,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
           <button
             type="button"
             key={id}
-            role="tab"
-            aria-selected={tab === id}
-            className="support-pill"
+            className="support-pill sd-tab"
             data-active={tab === id}
             aria-pressed={tab === id}
             onClick={() => setTab(id)}
@@ -1914,8 +1996,8 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       {tab === 'today' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Date + Mood */}
-          <div style={sx.card}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
+          <div style={{ ...sx.card, padding: '16px' }}>
+            <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: -0.2, marginBottom: 10 }}>
               {dayName(today)}, {formatDate(today)}
             </div>
             <div style={sx.sectionTitle}>{L('Самочувствие')}</div>
@@ -1929,28 +2011,35 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                   onClick={() => setMoodForToday(m.level)}
                   style={{
                     flex: 1,
-                    padding: '8px 0',
-                    borderRadius: 12,
+                    minWidth: 0,
+                    padding: '10px 0 8px',
+                    borderRadius: 14,
                     cursor: 'pointer',
                     fontFamily: 'inherit',
-                    minHeight: 48,
+                    minHeight: 64,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
                     border: mood === m.level ? '1px solid var(--sd-accent)' : '1px solid var(--sd-border-soft)',
                     background: mood === m.level ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
                     textAlign: 'center',
-                    transition: 'all 0.15s',
+                    transition: 'background-color 0.15s, border-color 0.15s',
                   }}
                 >
-                  <div style={{ fontSize: 18 }}>{m.icon}</div>
-                  <div
+                  <span style={{ fontSize: 20, lineHeight: 1 }}>{m.icon}</span>
+                  <span
                     style={{
-                      fontSize: 9,
-                      color: mood === m.level ? 'var(--sd-accent)' : 'var(--sd-text-dim)',
+                      fontSize: 9.5,
+                      color: 'var(--sd-text)',
                       fontWeight: 600,
-                      marginTop: 2,
+                      lineHeight: 1.15,
+                      textAlign: 'center',
                     }}
                   >
                     {L(m.label)}
-                  </div>
+                  </span>
                 </button>
               ))}
             </div>
@@ -1958,22 +2047,22 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
 
           {/* Batch buttons */}
           {planSubs.length > 0 && (
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 8 }}>
               <button
                 type="button"
                 onClick={markAllTaken}
                 style={{
                   flex: 1,
-                  padding: '10px 0',
-                  borderRadius: 10,
+                  padding: '11px 8px',
+                  borderRadius: 12,
                   cursor: 'pointer',
                   fontFamily: 'inherit',
-                  minHeight: 44,
+                  minHeight: 48,
                   border: '1px solid var(--sd-accent-border)',
                   background: 'var(--sd-accent-soft)',
-                  color: 'var(--sd-accent)',
+                  color: 'var(--sd-text)',
                   fontWeight: 700,
-                  fontSize: 11,
+                  fontSize: 12,
                 }}
               >
                 {L('✅ Все приняты')}
@@ -1983,16 +2072,16 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 onClick={markAllNotTaken}
                 style={{
                   flex: 1,
-                  padding: '10px 0',
-                  borderRadius: 10,
+                  padding: '11px 8px',
+                  borderRadius: 12,
                   cursor: 'pointer',
                   fontFamily: 'inherit',
-                  minHeight: 44,
+                  minHeight: 48,
                   border: '1px solid var(--sd-danger-border)',
                   background: 'var(--sd-danger-soft)',
-                  color: 'var(--sd-danger)',
+                  color: 'var(--sd-text)',
                   fontWeight: 700,
-                  fontSize: 11,
+                  fontSize: 12,
                 }}
               >
                 {L('✕ Сбросить все')}
@@ -2002,17 +2091,17 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
 
           {/* Substance list: план + ручные вещества */}
           {planSubs.length === 0 && extraSubIds.length === 0 ? (
-            <div style={{ padding: 26, textAlign: 'center', ...sx.card }}>
-              <div style={{ fontSize: 26, marginBottom: 8 }}>📋</div>
-              <div style={{ fontSize: 12, color: 'var(--sd-text-dim)' }}>{L('Нет активного плана поддержки')}</div>
-              <div style={{ fontSize: 10, color: 'var(--sd-text-faint)', marginTop: 4 }}>
+            <div style={{ padding: 28, textAlign: 'center', ...sx.card }}>
+              <div style={{ fontSize: 30, marginBottom: 8 }}>📋</div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>{L('Нет активного плана поддержки')}</div>
+              <div style={{ fontSize: 11, marginTop: 6, lineHeight: 1.45 }}>
                 {L('Перейдите в 🧮 Калькулятор и выполните расчёт')}
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {planSubs.length === 0 && (
-                <div style={{ ...sx.card, fontSize: 10, color: 'var(--sd-text-dim)' }}>
+                <div style={{ ...sx.card, fontSize: 11, lineHeight: 1.45 }}>
                   {L('Активный план не выбран — ниже вещества, добавленные вручную.')}
                 </div>
               )}
@@ -2049,12 +2138,14 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 return (
                   <div
                     key={subId}
+                    className="sd-subcard"
                     style={{
-                      borderRadius: 12,
+                      borderRadius: 14,
                       overflow: 'hidden',
-                      transition: 'all 0.15s',
-                      background: taken ? 'var(--sd-accent-soft)' : 'var(--sd-card)',
+                      transition: 'border-color 0.15s, background-color 0.15s',
+                      background: taken ? 'var(--sd-card-taken)' : 'var(--sd-card)',
                       border: '1px solid ' + (taken ? 'var(--sd-accent-border)' : 'var(--sd-border-soft)'),
+                      boxShadow: taken ? 'inset 3px 0 0 var(--sd-accent)' : 'var(--sd-shadow)',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'stretch' }}>
@@ -2067,30 +2158,31 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                           minWidth: 0,
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 10,
+                          gap: 12,
                           padding: '12px 14px',
                           cursor: 'pointer',
                           border: 'none',
                           background: 'transparent',
                           textAlign: 'left',
                           fontFamily: 'inherit',
-                          minHeight: 48,
+                          minHeight: 52,
                         }}
                       >
                         <div
                           style={{
-                            width: 26,
-                            height: 26,
+                            width: 28,
+                            height: 28,
                             borderRadius: 9,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            fontSize: 12,
-                            fontWeight: 700,
+                            fontSize: 13,
+                            fontWeight: 800,
                             flexShrink: 0,
-                            transition: 'all 0.15s',
-                            background: taken ? 'var(--sd-accent)' : 'var(--sd-card-hover)',
-                            color: taken ? 'var(--sd-on-accent)' : 'var(--sd-text-dim)',
+                            transition: 'background-color 0.15s',
+                            background: taken ? 'var(--sd-accent-solid)' : 'var(--sd-card-hover)',
+                            color: taken ? 'var(--sd-on-accent)' : 'var(--sd-text)',
+                            border: '1px solid ' + (taken ? 'var(--sd-accent)' : 'var(--sd-border)'),
                           }}
                         >
                           {taken ? '✓' : '○'}
@@ -2098,21 +2190,33 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div
                             style={{
-                              fontSize: 12,
-                              fontWeight: 600,
-                              color: taken ? 'var(--sd-accent)' : 'var(--sd-text-strong)',
+                              fontSize: 13,
+                              fontWeight: 700,
+                              color: 'var(--sd-text)',
+                              lineHeight: 1.3,
                             }}
                           >
                             {name}
                             {isExtra && (
-                              <span style={{ fontSize: 9, color: 'var(--sd-purple)', fontWeight: 500 }}>
-                                {' '}
+                              <span
+                                style={{
+                                  fontSize: 9,
+                                  fontWeight: 700,
+                                  padding: '2px 6px',
+                                  borderRadius: 999,
+                                  background: 'var(--sd-purple-soft)',
+                                  border: '1px solid var(--sd-purple-border)',
+                                  color: 'var(--sd-text)',
+                                  marginLeft: 6,
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
                                 {L('· вручную')}
                               </span>
                             )}
                           </div>
                           {(dose || timing) && (
-                            <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 2 }}>
+                            <div style={{ fontSize: 11, color: 'var(--sd-text)', marginTop: 3, lineHeight: 1.35 }}>
                               {dose}
                               {dose && timing ? ' · ' : ''}
                               {slotIcon()} {timing}
@@ -2121,7 +2225,16 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                         </div>
                         {taken && (
                           <span
-                            style={{ fontSize: 9, color: 'var(--sd-accent)', fontWeight: 700, whiteSpace: 'nowrap' }}
+                            style={{
+                              fontSize: 10,
+                              color: 'var(--sd-text)',
+                              fontWeight: 800,
+                              whiteSpace: 'nowrap',
+                              padding: '4px 8px',
+                              borderRadius: 999,
+                              background: 'var(--sd-card-soft)',
+                              border: '1px solid var(--sd-accent-border)',
+                            }}
                           >
                             {hasDoses ? `${units.taken}/${units.total}` : L('принято')}
                           </span>
@@ -2135,13 +2248,13 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                           onClick={() => setExpandedSubs((prev) => ({ ...prev, [subId]: !prev[subId] }))}
                           style={{
                             minWidth: 44,
-                            minHeight: 48,
+                            minHeight: 52,
                             border: 'none',
                             borderLeft: '1px solid var(--sd-border-soft)',
                             background: 'transparent',
-                            color: 'var(--sd-text-dim)',
+                            color: 'var(--sd-text)',
                             cursor: 'pointer',
-                            fontSize: 13,
+                            fontSize: 15,
                             fontFamily: 'inherit',
                           }}
                         >
@@ -2153,114 +2266,134 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                     {expanded && (
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        style={{ padding: '0 14px 12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}
+                        style={{
+                          padding: '12px 14px 14px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                          borderTop: '1px solid var(--sd-border-soft)',
+                        }}
                       >
                         {/* F-03: слоты доз (например, утро/вечер) */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>
-                            {L('Приёмы по слотам')}
-                            {hasDoses ? ` (${units.taken}/${units.total})` : ''}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div style={{ fontSize: 11, fontWeight: 600 }}>
+                              {L('Приёмы по слотам')}
+                              {hasDoses ? ` (${units.taken}/${units.total})` : ''}
+                            </div>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {(si.doses || []).map((d) => {
+                                const meta = TIME_SLOTS.find((t) => t.id === d.slot);
+                                return (
+                                  <span key={d.slot} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                                    <button
+                                      type="button"
+                                      aria-pressed={d.taken}
+                                      onClick={() => setDoseSlot(subId, d.slot, 'toggle')}
+                                      style={{
+                                        padding: '8px 12px',
+                                        borderRadius: 12,
+                                        fontSize: 11,
+                                        cursor: 'pointer',
+                                        fontFamily: 'inherit',
+                                        border:
+                                          '1px solid ' +
+                                          (d.taken ? 'var(--sd-accent-border)' : 'var(--sd-border-soft)'),
+                                        background: d.taken ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+                                        color: 'var(--sd-text)',
+                                        fontWeight: d.taken ? 700 : 500,
+                                        minHeight: 44,
+                                      }}
+                                    >
+                                      {d.taken ? '✓ ' : '○ '}
+                                      {meta ? `${meta.icon} ${L(meta.label)}` : d.slot}
+                                      {d.dose ? ` · ${d.dose}` : ''}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label={LF('Убрать слот {slot}', { slot: meta ? L(meta.label) : d.slot })}
+                                      onClick={() => setDoseSlot(subId, d.slot, 'remove')}
+                                      style={{
+                                        minWidth: 44,
+                                        minHeight: 44,
+                                        border: '1px solid var(--sd-border-soft)',
+                                        borderRadius: 12,
+                                        background: 'var(--sd-card-soft)',
+                                        color: 'var(--sd-text)',
+                                        cursor: 'pointer',
+                                        fontFamily: 'inherit',
+                                        fontSize: 13,
+                                      }}
+                                    >
+                                      ✕
+                                    </button>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {TIME_SLOTS.filter((t) => !usedSlots.has(t.id)).map((t) => (
+                                <button
+                                  type="button"
+                                  key={t.id}
+                                  onClick={() => setDoseSlot(subId, t.id, 'add')}
+                                  style={{
+                                    padding: '8px 12px',
+                                    borderRadius: 12,
+                                    fontSize: 11,
+                                    cursor: 'pointer',
+                                    fontFamily: 'inherit',
+                                    border: '1px dashed var(--sd-border)',
+                                    background: 'var(--sd-card-soft)',
+                                    color: 'var(--sd-text)',
+                                    minHeight: 44,
+                                  }}
+                                >
+                                  ＋ {t.icon} {L(t.label)}
+                                </button>
+                              ))}
+                            </div>
                           </div>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {(si.doses || []).map((d) => {
-                              const meta = TIME_SLOTS.find((t) => t.id === d.slot);
-                              return (
-                                <span key={d.slot} style={{ display: 'inline-flex', gap: 2 }}>
-                                  <button
-                                    type="button"
-                                    aria-pressed={d.taken}
-                                    onClick={() => setDoseSlot(subId, d.slot, 'toggle')}
-                                    style={{
-                                      padding: '8px 12px',
-                                      borderRadius: 12,
-                                      fontSize: 11,
-                                      cursor: 'pointer',
-                                      fontFamily: 'inherit',
-                                      border: 'none',
-                                      background: d.taken ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
-                                      color: d.taken ? 'var(--sd-accent)' : 'var(--sd-text-mid)',
-                                      fontWeight: d.taken ? 700 : 400,
-                                      minHeight: 44,
-                                    }}
-                                  >
-                                    {d.taken ? '✓ ' : '○ '}
-                                    {meta ? `${meta.icon} ${L(meta.label)}` : d.slot}
-                                    {d.dose ? ` · ${d.dose}` : ''}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    aria-label={LF('Убрать слот {slot}', { slot: meta ? L(meta.label) : d.slot })}
-                                    onClick={() => setDoseSlot(subId, d.slot, 'remove')}
-                                    style={{
-                                      minWidth: 36,
-                                      minHeight: 44,
-                                      border: 'none',
-                                      borderRadius: 10,
-                                      background: 'var(--sd-card-soft)',
-                                      color: 'var(--sd-text-dim)',
-                                      cursor: 'pointer',
-                                      fontFamily: 'inherit',
-                                    }}
-                                  >
-                                    ✕
-                                  </button>
-                                </span>
-                              );
-                            })}
-                          </div>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {TIME_SLOTS.filter((t) => !usedSlots.has(t.id)).map((t) => (
-                              <button
-                                type="button"
-                                key={t.id}
-                                onClick={() => setDoseSlot(subId, t.id, 'add')}
-                                style={{
-                                  padding: '8px 10px',
-                                  borderRadius: 12,
-                                  fontSize: 10,
-                                  cursor: 'pointer',
-                                  fontFamily: 'inherit',
-                                  border: '1px dashed var(--sd-border)',
-                                  background: 'transparent',
-                                  color: 'var(--sd-text-dim)',
-                                  minHeight: 44,
-                                }}
-                              >
-                                ＋ {t.icon} {L(t.label)}
-                              </button>
-                            ))}
+
+                          <div style={{ height: 1, background: 'var(--sd-border-soft)' }} />
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div style={{ fontSize: 11, fontWeight: 600 }}>{L('Время приёма')}</div>
+                            <div style={{ display: 'flex', gap: mobile ? 6 : 4, flexWrap: 'wrap' }}>
+                              {TIME_SLOTS.map((ts) => (
+                                <button
+                                  type="button"
+                                  key={ts.id}
+                                  aria-pressed={si.timeSlot === ts.id}
+                                  onClick={() =>
+                                    setSubState(today, subId, {
+                                      timeSlot: si.timeSlot === ts.id ? undefined : ts.id,
+                                    })
+                                  }
+                                  style={{
+                                    padding: '8px 12px',
+                                    borderRadius: 12,
+                                    fontSize: 11,
+                                    cursor: 'pointer',
+                                    fontFamily: 'inherit',
+                                    border:
+                                      '1px solid ' +
+                                      (si.timeSlot === ts.id ? 'var(--sd-accent-border)' : 'var(--sd-border-soft)'),
+                                    background: si.timeSlot === ts.id ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+                                    color: 'var(--sd-text)',
+                                    fontWeight: si.timeSlot === ts.id ? 700 : 500,
+                                    minHeight: 44,
+                                  }}
+                                >
+                                  {ts.icon} {L(ts.label)}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: mobile ? 6 : 4, flexWrap: 'wrap' }}>
-                          {TIME_SLOTS.map((ts) => (
-                            <button
-                              type="button"
-                              key={ts.id}
-                              aria-pressed={si.timeSlot === ts.id}
-                              onClick={() =>
-                                setSubState(today, subId, { timeSlot: si.timeSlot === ts.id ? undefined : ts.id })
-                              }
-                              style={{
-                                padding: '8px 12px',
-                                borderRadius: 12,
-                                fontSize: 11,
-                                cursor: 'pointer',
-                                fontFamily: 'inherit',
-                                border: 'none',
-                                background: si.timeSlot === ts.id ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
-                                color: si.timeSlot === ts.id ? 'var(--sd-accent)' : 'var(--sd-text-mid)',
-                                fontWeight: si.timeSlot === ts.id ? 700 : 400,
-                                minHeight: 44,
-                              }}
-                            >
-                              {ts.icon} {L(ts.label)}
-                            </button>
-                          ))}
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 10, color: 'var(--sd-text-dim)', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
                             {L('Факт. доза:')}
                           </span>
                           <input
@@ -2280,12 +2413,13 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                             alignSelf: 'flex-start',
                             padding: '8px 12px',
                             borderRadius: 12,
-                            fontSize: 10,
+                            fontSize: 11,
+                            fontWeight: 600,
                             cursor: 'pointer',
                             fontFamily: 'inherit',
-                            border: 'none',
+                            border: '1px solid ' + (showSE ? 'var(--sd-danger-border)' : 'var(--sd-border-soft)'),
                             background: showSE ? 'var(--sd-danger-soft)' : 'var(--sd-card-soft)',
-                            color: showSE ? 'var(--sd-danger)' : 'var(--sd-text-mid)',
+                            color: 'var(--sd-text)',
                             minHeight: 44,
                           }}
                         >
@@ -2307,10 +2441,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                                     fontSize: 11,
                                     cursor: 'pointer',
                                     fontFamily: 'inherit',
-                                    border: 'none',
+                                    border:
+                                      '1px solid ' + (active ? 'var(--sd-danger-border)' : 'var(--sd-border-soft)'),
                                     background: active ? 'var(--sd-danger-border)' : 'var(--sd-card-soft)',
-                                    color: active ? 'var(--sd-danger)' : 'var(--sd-text-mid)',
-                                    fontWeight: active ? 700 : 400,
+                                    color: 'var(--sd-text)',
+                                    fontWeight: active ? 700 : 500,
                                     minHeight: 44,
                                   }}
                                 >
@@ -2329,12 +2464,13 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                               alignSelf: 'flex-start',
                               padding: '8px 12px',
                               borderRadius: 12,
-                              fontSize: 10,
+                              fontSize: 11,
+                              fontWeight: 600,
                               cursor: 'pointer',
                               fontFamily: 'inherit',
                               border: '1px solid var(--sd-purple-border)',
                               background: 'var(--sd-purple-soft)',
-                              color: 'var(--sd-purple)',
+                              color: 'var(--sd-text)',
                               minHeight: 44,
                             }}
                           >
@@ -2355,16 +2491,16 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                   onClick={handlePrintDiary}
                   style={{
                     flex: 1,
-                    padding: '10px 0',
-                    borderRadius: 10,
+                    padding: '11px 14px',
+                    borderRadius: 12,
                     border: '1px solid var(--sd-info-border)',
                     background: 'var(--sd-info-soft)',
-                    color: 'var(--sd-info)',
+                    color: 'var(--sd-text)',
                     fontWeight: 700,
                     fontSize: 12,
                     cursor: 'pointer',
                     fontFamily: 'inherit',
-                    minHeight: 44,
+                    minHeight: 48,
                   }}
                 >
                   📄 PDF
@@ -2586,7 +2722,15 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                   </div>
                 )}
 
-                <div style={{ ...sx.card, marginTop: 10, background: 'var(--sd-card-soft)' }}>
+                <div
+                  style={{
+                    ...sx.card,
+                    marginTop: 10,
+                    background: 'var(--sd-card-soft)',
+                    border: '1px solid var(--sd-border-soft)',
+                    boxShadow: 'none',
+                  }}
+                >
                   <div style={sx.sectionTitle}>{L('🧠 Умные напоминания')}</div>
                   <div style={{ fontSize: 11, color: 'var(--sd-text-dim)', marginBottom: 8 }}>
                     {L('Анализ пропусков за 14 дней по дням недели:')}
@@ -2699,7 +2843,16 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 </div>
 
                 {/* F-17: напоминания по слотам приёма — только пользовательские времена */}
-                <div data-sup="slot-reminders" style={{ ...sx.card, marginTop: 10, background: 'var(--sd-card-soft)' }}>
+                <div
+                  data-sup="slot-reminders"
+                  style={{
+                    ...sx.card,
+                    marginTop: 10,
+                    background: 'var(--sd-card-soft)',
+                    border: '1px solid var(--sd-border-soft)',
+                    boxShadow: 'none',
+                  }}
+                >
                   <div style={sx.sectionTitle}>{L('⏱ Напоминания по слотам приёма')}</div>
                   <div style={{ fontSize: 10, color: 'var(--sd-text-dim)', marginBottom: 6 }}>
                     {L('Время задаёте вы; интервалы из каталога не додумываются.')}
@@ -2793,21 +2946,30 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
           )}
 
           {todaySideEffects.length > 0 && (
-            <div style={{ ...sx.card, padding: '10px 12px' }}>
-              <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--sd-danger)', marginBottom: 4 }}>
+            <div
+              style={{
+                ...sx.card,
+                padding: '12px 14px',
+                border: '1px solid var(--sd-danger-border)',
+                background: 'var(--sd-danger-soft)',
+                boxShadow: 'none',
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 6 }}>
                 {L('⚠ Побочные эффекты (')}
                 {todaySideEffects.length})
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {todaySideEffects.map((eff) => (
                   <span
                     key={eff}
                     style={{
-                      padding: '3px 8px',
-                      borderRadius: 10,
+                      padding: '4px 9px',
+                      borderRadius: 999,
                       fontSize: 10,
-                      background: 'var(--sd-danger-soft)',
-                      color: 'var(--sd-danger)',
+                      fontWeight: 600,
+                      background: 'var(--sd-card-soft)',
+                      border: '1px solid var(--sd-danger-border)',
                     }}
                   >
                     {L(eff)}
@@ -2823,16 +2985,16 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
             onClick={() => setAddModal(true)}
             style={{
               width: '100%',
-              padding: '13px',
+              padding: '14px',
               borderRadius: 12,
               cursor: 'pointer',
               fontFamily: 'inherit',
-              minHeight: 44,
+              minHeight: 48,
               border: '1px dashed var(--sd-accent-border)',
               background: 'var(--sd-accent-soft)',
-              color: 'var(--sd-accent)',
+              color: 'var(--sd-text)',
               fontWeight: 700,
-              fontSize: 12,
+              fontSize: 13,
             }}
           >
             {L('+ Добавить вещество (не из плана)')}
@@ -2870,25 +3032,25 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <button type="button" onClick={saveNotes} style={sx.accentBtn}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" onClick={saveNotes} style={{ ...sx.accentBtn, flex: '1 1 190px', width: 'auto' }}>
               {L('💾 Сохранить заметки')}
             </button>
             <button
               type="button"
               onClick={clearToday}
               style={{
-                padding: '10px 16px',
-                borderRadius: 10,
+                padding: '10px 14px',
+                borderRadius: 12,
                 border: '1px solid var(--sd-danger-border)',
                 cursor: 'pointer',
                 background: 'var(--sd-danger-soft)',
-                color: 'var(--sd-danger)',
-                fontWeight: 600,
-                fontSize: 10,
+                color: 'var(--sd-text)',
+                fontWeight: 700,
+                fontSize: 11,
                 whiteSpace: 'nowrap',
                 fontFamily: 'inherit',
-                minHeight: 44,
+                minHeight: 48,
               }}
             >
               {L('✕ Очистить день')}
@@ -2898,24 +3060,24 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 type="button"
                 onClick={undoClearToday}
                 style={{
-                  padding: '10px 16px',
-                  borderRadius: 10,
+                  padding: '10px 14px',
+                  borderRadius: 12,
                   border: '1px solid var(--sd-accent-border)',
                   cursor: 'pointer',
                   background: 'var(--sd-accent-soft)',
-                  color: 'var(--sd-accent)',
-                  fontWeight: 600,
-                  fontSize: 10,
+                  color: 'var(--sd-text)',
+                  fontWeight: 700,
+                  fontSize: 11,
                   whiteSpace: 'nowrap',
                   fontFamily: 'inherit',
-                  minHeight: 44,
+                  minHeight: 48,
                 }}
               >
                 {L('↩ Отменить очистку')}
               </button>
             )}
           </div>
-          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)', minHeight: 14 }} aria-live="polite">
+          <div style={{ fontSize: 11, fontWeight: 600, minHeight: 16 }} aria-live="polite">
             {notesSaveState === 'dirty'
               ? L('Есть несохранённые изменения — сохраним автоматически…')
               : notesSaveState === 'saved'
@@ -2929,10 +3091,8 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       {tab === 'week' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={sx.card}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--sd-text-soft)', marginBottom: 8 }}>
-              {L('📅 Последние 7 дней')}
-            </div>
-            <div style={{ display: 'flex', gap: 5, alignItems: 'flex-end', minHeight: 64, padding: '8px 0' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>{L('📅 Последние 7 дней')}</div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', minHeight: 72, padding: '8px 0' }}>
               {historyDays.map((day) => (
                 <div
                   key={day.date}
@@ -2942,30 +3102,30 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    gap: 3,
+                    gap: 4,
                   }}
                 >
                   <div
                     style={{
                       width: '100%',
-                      borderRadius: '5px 5px 0 0',
-                      height: Math.max(4, (day.pct / 100) * 48),
+                      borderRadius: '6px 6px 0 0',
+                      height: Math.max(6, (day.pct / 100) * 52),
                       background:
                         day.pct >= 80 ? 'var(--sd-accent)' : day.pct >= 50 ? 'var(--sd-warn)' : 'var(--sd-danger)',
-                      opacity: day.date === today ? 1 : 0.6,
+                      opacity: day.date === today ? 1 : 0.72,
                       transition: 'height 0.2s',
                     }}
                   />
                   <div
                     style={{
-                      fontSize: 9,
+                      fontSize: 10,
                       fontWeight: 700,
-                      color: day.pct >= 80 ? 'var(--sd-accent)' : 'var(--sd-text-dim)',
+                      color: 'var(--sd-text)',
                     }}
                   >
                     {day.pct}%
                   </div>
-                  <div style={{ fontSize: 9, color: 'var(--sd-text-faint)', textAlign: 'center' }}>
+                  <div style={{ fontSize: 10, lineHeight: 1.3, textAlign: 'center' }}>
                     {dayOfWeek(day.date)}
                     <br />
                     {formatDate(day.date)}
@@ -2977,19 +3137,20 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
 
           {planSubs.length > 0 && (
             <div style={sx.card}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--sd-text-soft)', marginBottom: 8 }}>
-                {L('🧬 Приём по веществам')}
-              </div>
-              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{L('🧬 Приём по веществам')}</div>
+              <div style={{ fontSize: 10, marginBottom: 6 }}>{L('Прокрутите таблицу вправо →')}</div>
+              <div className="sd-week-table">
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: mobile ? 10 : 11 }}>
                   <thead>
                     <tr>
                       <th
                         style={{
                           textAlign: 'left',
-                          padding: '5px 6px',
-                          color: 'var(--sd-text-dim)',
-                          borderBottom: '1px solid var(--sd-border-soft)',
+                          padding: '8px 8px',
+                          color: 'var(--sd-text)',
+                          borderBottom: '1px solid var(--sd-border)',
+                          fontSize: 10,
+                          fontWeight: 700,
                         }}
                       >
                         {L('Вещество')}
@@ -2999,10 +3160,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                           key={d.date}
                           style={{
                             textAlign: 'center',
-                            padding: '5px 3px',
-                            color: 'var(--sd-text-dim)',
-                            borderBottom: '1px solid var(--sd-border-soft)',
-                            fontSize: 9,
+                            padding: '8px 6px',
+                            color: 'var(--sd-text)',
+                            borderBottom: '1px solid var(--sd-border)',
+                            fontSize: 10,
+                            fontWeight: 600,
                           }}
                         >
                           {dayOfWeek(d.date)}
@@ -3015,11 +3177,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                       <tr key={subId}>
                         <td
                           style={{
-                            padding: '5px 6px',
-                            color: 'var(--sd-text-soft)',
+                            padding: '8px 8px',
+                            color: 'var(--sd-text)',
                             fontWeight: 600,
                             borderBottom: '1px solid var(--sd-border-soft)',
-                            fontSize: mobile ? 10 : 12,
+                            fontSize: mobile ? 10 : 11,
                           }}
                         >
                           {getName(subId)}
@@ -3034,9 +3196,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                               key={d.date}
                               style={{
                                 textAlign: 'center',
-                                padding: '5px 3px',
+                                padding: '8px 6px',
                                 borderBottom: '1px solid var(--sd-border-soft)',
-                                color: taken ? 'var(--sd-accent)' : 'var(--sd-text-ghost)',
+                                color: 'var(--sd-text)',
+                                fontWeight: taken ? 700 : 400,
+                                fontSize: 11,
                               }}
                             >
                               {taken
@@ -3063,20 +3227,27 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       {tab === 'history' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={sx.card}>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: mobile ? 'minmax(0, 1fr) auto' : 'minmax(0, 1fr) auto auto',
+                gap: 8,
+                marginBottom: 10,
+              }}
+            >
               <input
                 type="text"
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder={L('🔍 Фильтр по веществу…')}
-                style={{ flex: 1, minWidth: 120, ...sx.input }}
+                style={{ ...sx.input, gridColumn: mobile ? '1 / -1' : undefined, minWidth: 0 }}
               />
               <input
                 type="date"
                 value={historyFilterDate}
                 onChange={(e) => setHistoryFilterDate(e.target.value)}
                 aria-label={L('Фильтр по дате')}
-                style={{ ...sx.input, width: 'auto', minHeight: 44 }}
+                style={{ ...sx.input, width: 'auto', minWidth: 0, minHeight: 44 }}
               />
               <button type="button" onClick={() => setHistoryFilterDate('')} style={sx.smallBtn}>
                 {L('Сброс')}
@@ -3093,11 +3264,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 }}
                 style={{
                   flex: '1 1 100px',
-                  padding: '10px 0',
+                  padding: '10px 12px',
                   borderRadius: 12,
                   border: '1px solid var(--sd-info-border)',
                   background: 'var(--sd-info-soft)',
-                  color: 'var(--sd-info)',
+                  color: 'var(--sd-text)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -3116,11 +3287,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 }}
                 style={{
                   flex: '1 1 100px',
-                  padding: '10px 0',
+                  padding: '10px 12px',
                   borderRadius: 12,
                   border: '1px solid var(--sd-accent-border)',
                   background: 'var(--sd-accent-soft)',
-                  color: 'var(--sd-accent)',
+                  color: 'var(--sd-text)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -3134,11 +3305,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 data-sup-io="import-json"
                 style={{
                   flex: '1 1 100px',
-                  padding: '10px 0',
+                  padding: '10px 12px',
                   borderRadius: 12,
                   border: '1px solid var(--sd-purple-border)',
                   background: 'var(--sd-purple-soft)',
-                  color: 'var(--sd-purple)',
+                  color: 'var(--sd-text)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -3167,11 +3338,11 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 data-sup-io="import-csv"
                 style={{
                   flex: '1 1 100px',
-                  padding: '10px 0',
+                  padding: '10px 12px',
                   borderRadius: 12,
                   border: '1px solid var(--sd-purple-border)',
                   background: 'var(--sd-purple-soft)',
-                  color: 'var(--sd-purple)',
+                  color: 'var(--sd-text)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -3210,15 +3381,15 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 gap: 8,
                 width: '100%',
                 marginTop: 8,
-                padding: '8px 10px',
-                borderRadius: 10,
+                padding: '8px 12px',
+                borderRadius: 12,
                 border: useReplaceImport ? '1px solid var(--sd-danger-border)' : '1px solid var(--sd-border)',
                 background: useReplaceImport ? 'var(--sd-danger-soft)' : 'var(--sd-card-soft)',
-                color: 'var(--sd-text-soft)',
+                color: 'var(--sd-text)',
                 fontSize: 11,
                 cursor: 'pointer',
                 fontFamily: 'inherit',
-                minHeight: 44,
+                minHeight: 48,
               }}
             >
               <span>{L('Заменить дневник целиком (иначе — объединить по датам)')}</span>
@@ -3227,7 +3398,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
               </span>
             </button>
             {useReplaceImport && (
-              <div style={{ fontSize: 9, color: 'var(--sd-danger)', marginTop: 4 }}>
+              <div style={{ fontSize: 10, color: 'var(--sd-danger)', marginTop: 6 }}>
                 {L('Все текущие записи дневника будут заменены содержимым файла.')}
               </div>
             )}
@@ -3235,10 +3406,10 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
               <div
                 role="status"
                 style={{
-                  marginTop: 6,
-                  padding: '8px 12px',
-                  borderRadius: 8,
-                  fontSize: 10,
+                  marginTop: 8,
+                  padding: '9px 12px',
+                  borderRadius: 10,
+                  fontSize: 11,
                   fontWeight: 600,
                   background: importMsg.ok ? 'var(--sd-accent-soft)' : 'var(--sd-danger-soft)',
                   border: importMsg.ok ? '1px solid var(--sd-accent-border)' : '1px solid var(--sd-danger-border)',
@@ -3293,23 +3464,24 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                   <div
                     key={entry.date}
                     style={{
-                      padding: '12px 14px',
-                      borderRadius: 12,
+                      padding: '14px',
+                      borderRadius: 14,
                       background: 'var(--sd-card)',
                       border: '1px solid var(--sd-border-soft)',
+                      boxShadow: 'none',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sd-text-strong)' }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3 }}>
                           {formatDate(entry.date)}
                           {entryYear} · {dayOfWeek(entry.date)} {moodIcon}
                         </div>
-                        <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 2 }}>
+                        <div style={{ fontSize: 10, marginTop: 3 }}>
                           {L('принято')} {dayProgress.taken}/{dayProgress.total} · {dayProgress.pct}%
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 4 }}>
+                      <div style={{ display: 'flex', gap: 6 }}>
                         <button
                           type="button"
                           aria-label={LF('Редактировать день {date}', { date: entry.date })}
@@ -3318,13 +3490,13 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                             padding: '5px 8px',
                             minWidth: 44,
                             minHeight: 44,
-                            borderRadius: 8,
-                            fontSize: 12,
+                            borderRadius: 10,
+                            fontSize: 13,
                             cursor: 'pointer',
                             fontFamily: 'inherit',
                             background: 'var(--sd-info-soft)',
                             border: '1px solid var(--sd-info-border)',
-                            color: 'var(--sd-info)',
+                            color: 'var(--sd-text)',
                           }}
                         >
                           ✎
@@ -3343,13 +3515,13 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                             padding: '5px 8px',
                             minWidth: 44,
                             minHeight: 44,
-                            borderRadius: 8,
-                            fontSize: 12,
+                            borderRadius: 10,
+                            fontSize: 13,
                             cursor: 'pointer',
                             fontFamily: 'inherit',
                             background: 'var(--sd-danger-soft)',
                             border: '1px solid var(--sd-danger-border)',
-                            color: 'var(--sd-danger)',
+                            color: 'var(--sd-text)',
                           }}
                         >
                           🗑
@@ -3357,18 +3529,19 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                       </div>
                     </div>
                     {takenSubs.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 6 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
                         {takenSubs.map(([subId, v]) => {
                           const units = intakeDoseUnits(v);
                           return (
                             <span
                               key={subId}
                               style={{
-                                padding: '3px 8px',
-                                borderRadius: 9,
-                                fontSize: 9,
+                                padding: '4px 8px',
+                                borderRadius: 999,
+                                fontSize: 10,
+                                fontWeight: 600,
                                 background: 'var(--sd-accent-soft)',
-                                color: 'var(--sd-accent)',
+                                color: 'var(--sd-text)',
                                 border: '1px solid var(--sd-accent-border)',
                               }}
                             >
@@ -3381,16 +3554,18 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                       </div>
                     )}
                     {entrySideEffects.size > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 4 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
                         {Array.from(entrySideEffects).map((eff) => (
                           <span
                             key={eff}
                             style={{
-                              padding: '2px 7px',
-                              borderRadius: 7,
-                              fontSize: 9,
+                              padding: '3px 8px',
+                              borderRadius: 999,
+                              fontSize: 10,
+                              fontWeight: 600,
                               background: 'var(--sd-danger-soft)',
-                              color: 'var(--sd-danger)',
+                              color: 'var(--sd-text)',
+                              border: '1px solid var(--sd-danger-border)',
                             }}
                           >
                             ⚠ {L(eff)}
@@ -3399,12 +3574,22 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                       </div>
                     )}
                     {entry.complianceNotes && (
-                      <div style={{ fontSize: 9, color: 'var(--sd-warn)', marginTop: 4 }}>
+                      <div
+                        style={{
+                          fontSize: 10,
+                          lineHeight: 1.45,
+                          marginTop: 8,
+                          padding: '6px 9px',
+                          borderRadius: 8,
+                          background: 'var(--sd-warn-soft)',
+                          border: '1px solid var(--sd-warn-border)',
+                        }}
+                      >
                         📝 {entry.complianceNotes}
                       </div>
                     )}
                     {entry.notes && (
-                      <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 3, fontStyle: 'italic' }}>
+                      <div style={{ fontSize: 10, lineHeight: 1.5, marginTop: 6, fontStyle: 'italic' }}>
                         {entry.notes}
                       </div>
                     )}
@@ -3412,8 +3597,8 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 );
               })}
               {filteredEntries.length === 0 && (
-                <div style={{ padding: 18, textAlign: 'center', ...sx.card }}>
-                  <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>
+                <div style={{ padding: 24, textAlign: 'center', ...sx.card }}>
+                  <div style={{ fontSize: 11, lineHeight: 1.45 }}>
                     {filterText
                       ? L('Нет записей по фильтру')
                       : L('Нет записей за прошлые дни. Отмечайте приём каждый день.')}
@@ -3426,13 +3611,13 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                   onClick={() => setHistoryLimit((l) => l + HISTORY_PAGE)}
                   style={{
                     width: '100%',
-                    padding: '10px',
-                    borderRadius: 10,
+                    padding: '11px',
+                    borderRadius: 12,
                     border: '1px dashed var(--sd-border-strong)',
                     background: 'var(--sd-card-soft)',
-                    color: 'var(--sd-text-mid)',
+                    color: 'var(--sd-text)',
                     cursor: 'pointer',
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: 600,
                     fontFamily: 'inherit',
                     minHeight: 44,
@@ -3449,11 +3634,14 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       {/* ═══════════════ STATS TAB ═══════════════ */}
       {tab === 'stats' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+          <div
+            className="sd-stats-grid"
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}
+          >
             <MiniStat
               label="🔥 Streak"
               value={LF('{n}д', { n: streak })}
-              color={streak >= 3 ? 'var(--sd-accent)' : 'var(--sd-text-dim)'}
+              color={streak >= 3 ? 'var(--sd-accent)' : 'var(--sd-border-strong)'}
             />
             <MiniStat
               label={L('📊 7д компл.')}
@@ -3466,8 +3654,8 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
           </div>
 
           <div style={sx.card}>
-            <div style={sx.sectionTitle}>{L('📊 Комплаентность по дням')}</div>
-            <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', minHeight: 54, padding: '6px 0' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>{L('📊 Комплаентность по дням')}</div>
+            <div style={{ display: 'flex', gap: 5, alignItems: 'flex-end', minHeight: 64, padding: '6px 0' }}>
               {historyDays.map((day) => (
                 <div
                   key={day.date}
@@ -3477,22 +3665,20 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    gap: 2,
+                    gap: 4,
                   }}
                 >
                   <div
                     style={{
                       width: '100%',
-                      borderRadius: '3px 3px 0 0',
-                      height: Math.max(3, (day.pct / 100) * 42),
+                      borderRadius: '4px 4px 0 0',
+                      height: Math.max(4, (day.pct / 100) * 46),
                       background:
                         day.pct >= 80 ? 'var(--sd-accent)' : day.pct >= 50 ? 'var(--sd-warn)' : 'var(--sd-danger)',
-                      opacity: day.date === today ? 1 : 0.5,
+                      opacity: day.date === today ? 1 : 0.78,
                     }}
                   />
-                  <div style={{ fontSize: 8, color: 'var(--sd-text-faint)', textAlign: 'center' }}>
-                    {dayOfWeek(day.date)}
-                  </div>
+                  <div style={{ fontSize: 10, textAlign: 'center' }}>{dayOfWeek(day.date)}</div>
                 </div>
               ))}
             </div>
@@ -3507,9 +3693,10 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 alignItems: 'center',
                 gap: 8,
                 flexWrap: 'wrap',
-                fontSize: 11,
+                fontSize: 12,
+                lineHeight: 1.45,
                 color: 'var(--sd-text-soft)',
-                marginBottom: 6,
+                marginBottom: 8,
               }}
             >
               <span>
@@ -3518,12 +3705,12 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 {L('% · сильных дней')} {goal.strongDays}/{goal.trackedDays}
               </span>
             </div>
-            <div style={{ height: 8, borderRadius: 4, background: 'var(--sd-track)', overflow: 'hidden' }}>
+            <div style={{ height: 10, borderRadius: 999, background: 'var(--sd-track)', overflow: 'hidden' }}>
               <div
                 style={{
                   width: `${Math.min(100, goal.adherencePct)}%`,
                   height: '100%',
-                  borderRadius: 4,
+                  borderRadius: 999,
                   background: goal.achieved ? 'var(--sd-accent)' : 'var(--sd-warn)',
                   transition: 'width 0.3s',
                 }}
@@ -3802,14 +3989,14 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                 width: '100%',
                 padding: '12px',
                 borderRadius: 12,
-                border: '1px solid var(--sd-border)',
+                border: '1px solid var(--sd-border-strong)',
                 background: 'var(--sd-card-soft)',
-                color: 'var(--sd-text-soft)',
+                color: 'var(--sd-text)',
                 cursor: 'pointer',
                 fontSize: 12,
-                fontWeight: 600,
+                fontWeight: 700,
                 fontFamily: 'inherit',
-                minHeight: 44,
+                minHeight: 48,
               }}
             >
               {L('🖨 Экспорт дневника (PDF / печать)')}
@@ -3821,6 +4008,8 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       {/* ═══════════════ COMPLAINTS / COMPLIANCE TABS ═══════════════ */}
       {tab === 'complaints' && <ComplaintsTab onOpenSolver={onOpenSolver} />}
       {tab === 'compliance' && <SupplementComplianceCard planSubs={planSubs} />}
+
+      <NegativeJournalCard />
 
       {addModal && <AddSubstanceModal onPick={addSubstance} onClose={() => setAddModal(false)} />}
     </div>

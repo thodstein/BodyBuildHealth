@@ -21,8 +21,9 @@ function subDisplayName(id: string): string {
 
 const GLASS_CARD: React.CSSProperties = {
   background: 'var(--sd-card)',
-  borderRadius: 12,
+  borderRadius: 16,
   border: '1px solid var(--sd-border-soft)',
+  boxShadow: 'var(--sd-shadow)',
 };
 
 function adherenceColor(pct: number): string {
@@ -63,17 +64,18 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
       <div
         className="sup-compliance"
         style={{
-          padding: 16,
-          borderRadius: 14,
+          padding: 20,
+          borderRadius: 16,
           background: 'var(--sd-card)',
-          border: '1px solid var(--sd-border)',
+          border: '1px solid var(--sd-border-soft)',
+          boxShadow: 'var(--sd-shadow)',
           textAlign: 'center',
         }}
       >
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--sd-accent)', marginBottom: 4 }}>
+        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--sd-text)', marginBottom: 6 }}>
           {L('📋 Комплаенс приёма')}
         </div>
-        <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>
+        <div style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--sd-text)' }}>
           {L('Нет активных назначений. Добавьте препараты в разделе «Симптомы» → «Решить симптом».')}
         </div>
       </div>
@@ -93,98 +95,121 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
   const weeksShown = data.weeks.slice(-4);
 
   return (
-    <div className="sup-compliance" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div className="sup-compliance" style={{ padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
       {/* ── Hero Summary ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+      <div
+        className="sd-compliance-hero"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: mobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+          gap: 8,
+        }}
+      >
         <div
           style={{
-            padding: '8px 10px',
-            borderRadius: 10,
+            padding: '10px 8px',
+            borderRadius: 12,
             background: 'var(--sd-card-soft)',
             border: '1px solid var(--sd-border-soft)',
             textAlign: 'center',
+            minWidth: 0,
           }}
         >
-          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3 }}>
             {L('Сегодня')}
           </div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: adherenceColor(todayAdh), marginTop: 2 }}>
+          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--sd-text)', marginTop: 2, lineHeight: 1.15 }}>
             {todayAdh}%
           </div>
-          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)' }}>
+          <div style={{ fontSize: 10, marginTop: 2 }}>
             {data.today?.taken ?? 0}/{data.today?.total ?? 0} {L('принято')}
           </div>
         </div>
         <div
           style={{
-            padding: '8px 10px',
-            borderRadius: 10,
+            padding: '10px 8px',
+            borderRadius: 12,
             background: 'var(--sd-card-soft)',
             border: '1px solid var(--sd-border-soft)',
             textAlign: 'center',
+            minWidth: 0,
           }}
         >
-          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3 }}>
             {L('7 дней')}
           </div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: adherenceColor(weekAdh), marginTop: 2 }}>{weekAdh}%</div>
-          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)' }}>{L('среднее за неделю')}</div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--sd-text)', marginTop: 2, lineHeight: 1.15 }}>
+            {weekAdh}%
+          </div>
+          <div style={{ fontSize: 10, marginTop: 2 }}>{L('среднее за неделю')}</div>
         </div>
         <div
           style={{
-            padding: '8px 10px',
-            borderRadius: 10,
+            padding: '10px 8px',
+            borderRadius: 12,
             background: 'var(--sd-card-soft)',
             border: '1px solid var(--sd-border-soft)',
             textAlign: 'center',
+            minWidth: 0,
           }}
         >
-          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3 }}>
             {L('30 дней')}
           </div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: adherenceColor(monthAdh), marginTop: 2 }}>
+          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--sd-text)', marginTop: 2, lineHeight: 1.15 }}>
             {monthAdh}%
           </div>
-          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)' }}>{L('среднее за месяц')}</div>
+          <div style={{ fontSize: 10, marginTop: 2 }}>{L('среднее за месяц')}</div>
         </div>
         <div
           style={{
-            padding: '8px 10px',
-            borderRadius: 10,
+            padding: '10px 8px',
+            borderRadius: 12,
             background: 'var(--sd-card-soft)',
             border: '1px solid var(--sd-border-soft)',
             textAlign: 'center',
+            minWidth: 0,
           }}
         >
-          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3 }}>
             {L('Серия')}
           </div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--sd-accent)', marginTop: 2 }}>{data.streak}</div>
-          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)' }}>{L('дней подряд ≥80%')}</div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--sd-text)', marginTop: 2, lineHeight: 1.15 }}>
+            {data.streak}
+          </div>
+          <div style={{ fontSize: 10, marginTop: 2 }}>{L('дней подряд ≥80%')}</div>
         </div>
       </div>
-      <div data-sup="compliance-note" style={{ fontSize: 9, color: 'var(--sd-text-dim)', lineHeight: 1.4 }}>
+      <div data-sup="compliance-note" style={{ fontSize: 10, lineHeight: 1.5 }}>
         {L(
           'Комплаенс считается с даты старта отслеживания; день без записи после старта — пропуск. Серия — дни подряд с комплаенсом ≥80%.',
         )}
       </div>
 
       {/* Детальная статистика */}
-      <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 6 }}>
+      <div
+        className="sd-compliance-stats"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: mobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+          gap: 8,
+        }}
+      >
         {stats.map((stat, i) => (
           <div
             key={i}
             style={{
-              padding: '8px 10px',
-              borderRadius: 10,
+              padding: '10px 8px',
+              borderRadius: 12,
               background: 'var(--sd-card-soft)',
               border: '1px solid var(--sd-border-soft)',
               textAlign: 'center',
+              minWidth: 0,
             }}
           >
-            <div style={{ fontSize: 14, marginBottom: 2 }}>{stat.icon}</div>
+            <div style={{ fontSize: 15, marginBottom: 2 }}>{stat.icon}</div>
             <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--sd-text-strong)' }}>{stat.value}</div>
-            <div style={{ fontSize: 9, color: 'var(--sd-text-dim)' }}>{stat.label}</div>
+            <div style={{ fontSize: 10, marginTop: 2 }}>{stat.label}</div>
           </div>
         ))}
       </div>
@@ -496,7 +521,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
                       y={y}
                       textAnchor="end"
                       fontSize={9}
-                      fill="var(--sd-text-dim)"
+                      fill="var(--sd-text)"
                       dominantBaseline="middle"
                     >
                       {pct}%
@@ -523,7 +548,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
                   if (!day) return null;
                   const d = new Date(`${day.date}T00:00:00`);
                   return (
-                    <text key={i} x={p.x} y={maxH - 2} textAnchor="middle" fontSize={9} fill="var(--sd-text-dim)">
+                    <text key={i} x={p.x} y={maxH - 2} textAnchor="middle" fontSize={9} fill="var(--sd-text)">
                       {d.getDate()}/{d.getMonth() + 1}
                     </text>
                   );
@@ -536,24 +561,64 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
       <div
         style={{
           display: 'flex',
-          gap: 8,
+          gap: 10,
           justifyContent: 'center',
-          fontSize: 9,
-          color: 'var(--sd-text-dim)',
+          fontSize: 10,
+          color: 'var(--sd-text)',
           flexWrap: 'wrap',
         }}
       >
-        <span>
-          <span style={{ color: 'var(--sd-green)', fontWeight: 700 }}>90-100%</span> {L('— отлично')}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: 'var(--sd-green)',
+              display: 'inline-block',
+              flexShrink: 0,
+            }}
+          />
+          90-100% {L('— отлично')}
         </span>
-        <span>
-          <span style={{ color: 'var(--sd-warn)', fontWeight: 700 }}>70-89%</span> {L('— хорошо')}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: 'var(--sd-warn)',
+              display: 'inline-block',
+              flexShrink: 0,
+            }}
+          />
+          70-89% {L('— хорошо')}
         </span>
-        <span>
-          <span style={{ color: 'var(--sd-orange)', fontWeight: 700 }}>50-69%</span> {L('— средне')}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: 'var(--sd-orange)',
+              display: 'inline-block',
+              flexShrink: 0,
+            }}
+          />
+          50-69% {L('— средне')}
         </span>
-        <span>
-          <span style={{ color: 'var(--sd-danger)', fontWeight: 700 }}>&lt;50%</span> {L('— требует улучшения')}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: 'var(--sd-danger)',
+              display: 'inline-block',
+              flexShrink: 0,
+            }}
+          />
+          &lt;50% {L('— требует улучшения')}
         </span>
       </div>
     </div>

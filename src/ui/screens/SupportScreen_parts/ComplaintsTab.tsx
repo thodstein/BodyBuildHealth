@@ -35,12 +35,16 @@ const PILL_BTN: React.CSSProperties = {
   borderRadius: 12,
   border: '1px solid var(--sd-border)',
   background: 'var(--sd-card-soft)',
-  color: 'var(--sd-text-soft)',
+  color: 'var(--sd-text)',
   cursor: 'pointer',
   fontSize: 12,
   fontWeight: 700,
   fontFamily: 'inherit',
   minHeight: 44,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 6,
 };
 
 const GLASS_CARD: React.CSSProperties = {
@@ -183,26 +187,31 @@ export const ComplaintsTab: React.FC<{
   }, [locale]);
 
   return (
-    <div className="sup-complaints" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 4px' }}>
+    <div className="sup-complaints" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {/* ЗАГОЛОВОК */}
       <div style={{ ...GLASS_CARD, padding: 16 }}>
         <div
-          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}
         >
           <div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--sd-text-strong)', marginBottom: 4 }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--sd-text-strong)', marginBottom: 4 }}>
               {L('📋 Сводка жалоб')}
             </div>
-            <div style={{ fontSize: 13, color: 'var(--sd-text-dim)' }}>
+            <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--sd-text)' }}>
               {L('Сегодня:')} {stats.activeSymptoms} {L('симптомов · Средняя тяжесть:')} {stats.todayScore}/10
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {onOpenSolver && (
               <button
                 type="button"
                 className="pill-btn"
-                style={{ ...PILL_BTN, background: 'var(--sd-info)', color: 'var(--sd-on-accent)', border: 'none' }}
+                style={{
+                  ...PILL_BTN,
+                  background: 'var(--sd-info-soft)',
+                  color: 'var(--sd-text)',
+                  border: '1px solid var(--sd-info-border)',
+                }}
                 onClick={onOpenSolver}
               >
                 {L('🔍 Решить симптом')}
@@ -211,7 +220,12 @@ export const ComplaintsTab: React.FC<{
             <button
               type="button"
               className="pill-btn"
-              style={{ ...PILL_BTN, background: 'var(--sd-warn)', color: 'var(--sd-on-accent)', border: 'none' }}
+              style={{
+                ...PILL_BTN,
+                background: 'var(--sd-warn-soft)',
+                color: 'var(--sd-text)',
+                border: '1px solid var(--sd-warn-border)',
+              }}
               onClick={handlePrintReport}
             >
               {L('🖨 Отчёт')}
@@ -221,7 +235,7 @@ export const ComplaintsTab: React.FC<{
       </div>
 
       {/* РЕЖИМЫ */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {(['overview', 'diary', 'chart', 'correlation'] as const).map((m) => (
           <button
             key={m}
@@ -230,8 +244,9 @@ export const ComplaintsTab: React.FC<{
             aria-pressed={mode === m}
             style={{
               ...PILL_BTN,
-              background: mode === m ? 'var(--sd-accent)' : undefined,
-              color: mode === m ? 'var(--sd-on-accent)' : undefined,
+              background: mode === m ? 'var(--sd-accent-solid)' : 'var(--sd-card-soft)',
+              border: mode === m ? '1px solid var(--sd-accent)' : '1px solid var(--sd-border)',
+              fontWeight: mode === m ? 800 : 600,
             }}
             onClick={() => setMode(m)}
           >
@@ -249,11 +264,14 @@ export const ComplaintsTab: React.FC<{
       {/* Режим: обзор */}
       {mode === 'overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ ...GLASS_CARD, padding: 14 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
+          <div style={{ ...GLASS_CARD, padding: 16 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--sd-text-strong)', marginBottom: 10 }}>
               {L('📊 Статистика')}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr 1fr' : '1fr 1fr 1fr 1fr', gap: 8 }}>
+            <div
+              className="sd-complaints-stats"
+              style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr 1fr' : 'repeat(4, minmax(0, 1fr))', gap: 8 }}
+            >
               {[
                 { label: L('Активных'), value: stats.activeSymptoms, color: 'var(--sd-warn)' },
                 { label: L('Средняя'), value: `${stats.todayScore}/10`, color: 'var(--sd-accent)' },
@@ -264,13 +282,18 @@ export const ComplaintsTab: React.FC<{
                   key={i}
                   style={{
                     ...GLASS_CARD,
-                    padding: 10,
+                    padding: 12,
                     textAlign: 'center',
+                    minWidth: 0,
+                    background: 'var(--sd-card-soft)',
+                    border: '1px solid var(--sd-border-soft)',
                     borderLeft: `3px solid ${item.color}`,
                   }}
                 >
-                  <div style={{ fontSize: 18, fontWeight: 800, color: item.color }}>{item.value}</div>
-                  <div style={{ fontSize: 11, color: 'var(--sd-text-dim)', marginTop: 2 }}>{item.label}</div>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--sd-text)', lineHeight: 1.15 }}>
+                    {item.value}
+                  </div>
+                  <div style={{ fontSize: 10, fontWeight: 600, marginTop: 4 }}>{item.label}</div>
                 </div>
               ))}
             </div>
@@ -739,14 +762,44 @@ function SimpleBarChart({ data }: { data: { labels: string[]; values: number[] }
       <div
         style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 10, color: 'var(--sd-text-dim)', flexWrap: 'wrap' }}
       >
-        <span>
-          <span style={{ color: 'var(--sd-green)' }}>●</span> {L('1-3 легко')}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: 'var(--sd-green)',
+              display: 'inline-block',
+              flexShrink: 0,
+            }}
+          />
+          {L('1-3 легко')}
         </span>
-        <span>
-          <span style={{ color: 'var(--sd-warn)' }}>●</span> {L('4-6 средне')}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: 'var(--sd-warn)',
+              display: 'inline-block',
+              flexShrink: 0,
+            }}
+          />
+          {L('4-6 средне')}
         </span>
-        <span>
-          <span style={{ color: 'var(--sd-danger)' }}>●</span> {L('7-10 тяжело')}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: 'var(--sd-danger)',
+              display: 'inline-block',
+              flexShrink: 0,
+            }}
+          />
+          {L('7-10 тяжело')}
         </span>
       </div>
     </div>

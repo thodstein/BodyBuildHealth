@@ -1,135 +1,348 @@
-/* ═══════════════════════════════════════════════════════════════════
- * R10 (F-13, 21.12.2026). ТОКЕНЫ ТЕМ ДНЕВНИКА ПОДДЕРЖКИ БАД.
- * Inline-цвета SupportDiaryView / SupplementComplianceCard / ComplaintsTab
- * переведены на var(--sd-*); темы: тёмная (база) / light (web data-theme
- * и APK data-apk-theme) / amoled (APK). Контраст текста к поверхности ≥ AA.
- * ═══════════════════════════════════════════════════════════════════ */
+/* ============================================================================
+ * R10 (F-13, 21.12.2026) + визуальная доработка 22.12.2026.
+ * Единая тёмная «стеклянная» тема дневника поддержки БАД:
+ * весь текст — белый (--sd-text* = #ffffff) в dark / light / AMOLED.
+ * Иерархия строится размером/насыщенностью, а цвет живёт в подложках,
+ * рамках, полосах прогресса и статусных бейджах. Контраст текста ≥ AA.
+ * Light-тема сохраняет белый текст за счёт тёмных поверхностей внутри
+ * дневника — белый на белом не читается.
+ * ========================================================================== */
 .support-screen .sup-diary,
 .support-screen .sup-compliance,
 .support-screen .sup-complaints {
+  color-scheme: dark;
   --sd-text: #ffffff;
   --sd-text-strong: #ffffff;
-  --sd-text-soft: rgba(255, 255, 255, 0.86);
-  --sd-text-mid: rgba(255, 255, 255, 0.72);
-  --sd-text-dim: rgba(255, 255, 255, 0.56);
-  --sd-text-faint: rgba(255, 255, 255, 0.42);
-  --sd-text-ghost: rgba(255, 255, 255, 0.26);
-  --sd-card: rgba(24, 24, 27, 0.42);
-  --sd-card-strong: rgba(24, 24, 27, 0.62);
-  --sd-card-soft: rgba(255, 255, 255, 0.04);
-  --sd-card-hover: rgba(255, 255, 255, 0.07);
-  --sd-sheet: #18181b;
-  --sd-border: rgba(255, 255, 255, 0.12);
-  --sd-border-soft: rgba(255, 255, 255, 0.07);
-  --sd-border-strong: rgba(255, 255, 255, 0.18);
-  --sd-input-bg: rgba(0, 0, 0, 0.24);
-  --sd-overlay: rgba(0, 0, 0, 0.85);
-  --sd-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  --sd-text-soft: #ffffff;
+  --sd-text-mid: #ffffff;
+  --sd-text-dim: #ffffff;
+  --sd-text-faint: #ffffff;
+  --sd-text-ghost: #ffffff;
+  --sd-card: rgba(13, 17, 25, 0.86);
+  --sd-card-taken:
+    linear-gradient(180deg, rgba(0, 230, 138, 0.18), rgba(0, 230, 138, 0.07)),
+    linear-gradient(0deg, rgba(13, 17, 25, 0.92), rgba(13, 17, 25, 0.92));
+  --sd-card-strong: rgba(9, 12, 19, 0.95);
+  --sd-card-soft: rgba(255, 255, 255, 0.06);
+  --sd-card-hover: rgba(255, 255, 255, 0.11);
+  --sd-sheet: #11151f;
+  --sd-border: rgba(255, 255, 255, 0.17);
+  --sd-border-soft: rgba(255, 255, 255, 0.09);
+  --sd-border-strong: rgba(255, 255, 255, 0.3);
+  --sd-input-bg: rgba(0, 0, 0, 0.36);
+  --sd-overlay: rgba(0, 0, 0, 0.82);
+  --sd-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
   --sd-accent: #00e68a;
-  --sd-accent-soft: rgba(0, 230, 138, 0.1);
-  --sd-accent-border: rgba(0, 230, 138, 0.25);
-  --sd-on-accent: #000000;
-  --sd-accent-grad: linear-gradient(135deg, #00e68a, #00c771);
-  --sd-danger: #ef4444;
-  --sd-danger-soft: rgba(239, 68, 68, 0.08);
-  --sd-danger-border: rgba(239, 68, 68, 0.22);
-  --sd-warn: #f59e0b;
-  --sd-warn-soft: rgba(245, 158, 11, 0.12);
-  --sd-info: #3b82f6;
-  --sd-info-soft: rgba(59, 130, 246, 0.1);
-  --sd-info-border: rgba(59, 130, 246, 0.25);
-  --sd-purple: #a78bfa;
-  --sd-purple-soft: rgba(139, 92, 246, 0.1);
-  --sd-purple-border: rgba(139, 92, 246, 0.3);
-  --sd-green: #22c55e;
-  --sd-orange: #f97316;
-  --sd-track: rgba(255, 255, 255, 0.08);
-  --sd-tint: rgba(255, 255, 255, 0.03);
-  --sd-placeholder: rgba(255, 255, 255, 0.55);
-  --sd-on-chart: #08110d;
+  --sd-accent-solid: #067a50;
+  --sd-accent-soft: rgba(0, 230, 138, 0.14);
+  --sd-accent-border: rgba(0, 230, 138, 0.36);
+  --sd-on-accent: #ffffff;
+  --sd-accent-grad: linear-gradient(135deg, #087a52, #055f3f);
+  --sd-hero-grad: linear-gradient(135deg, rgba(0, 230, 138, 0.16), rgba(13, 17, 25, 0.9) 58%);
+  --sd-danger: #dc2626;
+  --sd-danger-soft: rgba(220, 38, 38, 0.16);
+  --sd-danger-border: rgba(220, 38, 38, 0.42);
+  --sd-warn: #b45309;
+  --sd-warn-soft: rgba(180, 83, 9, 0.2);
+  --sd-warn-border: rgba(180, 83, 9, 0.46);
+  --sd-info: #2563eb;
+  --sd-info-soft: rgba(37, 99, 235, 0.18);
+  --sd-info-border: rgba(59, 130, 246, 0.42);
+  --sd-purple: #7c3aed;
+  --sd-purple-soft: rgba(124, 58, 237, 0.18);
+  --sd-purple-border: rgba(124, 58, 237, 0.44);
+  --sd-green: #15803d;
+  --sd-orange: #c2410c;
+  --sd-track: rgba(255, 255, 255, 0.13);
+  --sd-tint: rgba(255, 255, 255, 0.045);
+  --sd-placeholder: #ffffff;
+  --sd-on-chart: #ffffff;
 }
+
+/* Light-тема: белый текст на тёмных поверхностях дневника. */
+[data-theme='light'] .support-screen .sup-diary,
+html.app-native[data-apk-theme='light'] .support-screen .sup-diary {
+  background: var(--sd-card-strong);
+  border: 1px solid var(--sd-border-soft);
+  border-radius: 18px;
+  padding: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
 [data-theme='light'] .support-screen .sup-diary,
 [data-theme='light'] .support-screen .sup-compliance,
 [data-theme='light'] .support-screen .sup-complaints,
 html.app-native[data-apk-theme='light'] .support-screen .sup-diary,
 html.app-native[data-apk-theme='light'] .support-screen .sup-compliance,
 html.app-native[data-apk-theme='light'] .support-screen .sup-complaints {
-  --sd-text: #1d1d1f;
-  --sd-text-strong: #1d1d1f;
-  --sd-text-soft: rgba(29, 29, 31, 0.88);
-  --sd-text-mid: rgba(29, 29, 31, 0.74);
-  --sd-text-dim: rgba(29, 29, 31, 0.6);
-  --sd-text-faint: rgba(29, 29, 31, 0.48);
-  --sd-text-ghost: rgba(29, 29, 31, 0.32);
-  --sd-card: rgba(255, 255, 255, 0.86);
-  --sd-card-strong: #ffffff;
-  --sd-card-soft: rgba(255, 255, 255, 0.74);
-  --sd-card-hover: rgba(0, 0, 0, 0.04);
-  --sd-sheet: #ffffff;
-  --sd-border: rgba(60, 60, 67, 0.2);
-  --sd-border-soft: rgba(60, 60, 67, 0.13);
-  --sd-border-strong: rgba(60, 60, 67, 0.3);
-  --sd-input-bg: rgba(60, 60, 67, 0.06);
-  --sd-overlay: rgba(0, 0, 0, 0.5);
-  --sd-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-  --sd-accent: #006b45;
-  --sd-accent-soft: rgba(0, 107, 69, 0.1);
-  --sd-accent-border: rgba(0, 107, 69, 0.32);
+  color-scheme: dark;
+  --sd-text: #ffffff;
+  --sd-text-strong: #ffffff;
+  --sd-text-soft: #ffffff;
+  --sd-text-mid: #ffffff;
+  --sd-text-dim: #ffffff;
+  --sd-text-faint: #ffffff;
+  --sd-text-ghost: #ffffff;
+  --sd-card: rgba(15, 19, 28, 0.94);
+  --sd-card-taken:
+    linear-gradient(180deg, rgba(0, 230, 138, 0.18), rgba(0, 230, 138, 0.07)),
+    linear-gradient(0deg, rgba(15, 19, 28, 0.95), rgba(15, 19, 28, 0.95));
+  --sd-card-strong: rgba(9, 12, 19, 0.97);
+  --sd-card-soft: rgba(255, 255, 255, 0.07);
+  --sd-card-hover: rgba(255, 255, 255, 0.12);
+  --sd-sheet: #141823;
+  --sd-border: rgba(255, 255, 255, 0.18);
+  --sd-border-soft: rgba(255, 255, 255, 0.1);
+  --sd-border-strong: rgba(255, 255, 255, 0.32);
+  --sd-input-bg: rgba(0, 0, 0, 0.38);
+  --sd-overlay: rgba(0, 0, 0, 0.72);
+  --sd-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+  --sd-accent: #00e68a;
+  --sd-accent-solid: #067a50;
+  --sd-accent-soft: rgba(0, 230, 138, 0.14);
+  --sd-accent-border: rgba(0, 230, 138, 0.36);
   --sd-on-accent: #ffffff;
-  --sd-accent-grad: linear-gradient(135deg, #007a4f, #006b45);
-  --sd-danger: #c62828;
-  --sd-danger-soft: rgba(198, 40, 40, 0.08);
-  --sd-danger-border: rgba(198, 40, 40, 0.25);
+  --sd-accent-grad: linear-gradient(135deg, #087a52, #055f3f);
+  --sd-hero-grad: linear-gradient(135deg, rgba(0, 230, 138, 0.16), rgba(15, 19, 28, 0.94) 58%);
+  --sd-danger: #dc2626;
+  --sd-danger-soft: rgba(220, 38, 38, 0.16);
+  --sd-danger-border: rgba(220, 38, 38, 0.42);
   --sd-warn: #b45309;
-  --sd-warn-soft: rgba(180, 83, 9, 0.1);
-  --sd-info: #1d4ed8;
-  --sd-info-soft: rgba(29, 78, 216, 0.08);
-  --sd-info-border: rgba(29, 78, 216, 0.25);
-  --sd-purple: #6d28d9;
-  --sd-purple-soft: rgba(109, 40, 217, 0.08);
-  --sd-purple-border: rgba(109, 40, 217, 0.25);
+  --sd-warn-soft: rgba(180, 83, 9, 0.2);
+  --sd-warn-border: rgba(180, 83, 9, 0.46);
+  --sd-info: #2563eb;
+  --sd-info-soft: rgba(37, 99, 235, 0.18);
+  --sd-info-border: rgba(59, 130, 246, 0.42);
+  --sd-purple: #7c3aed;
+  --sd-purple-soft: rgba(124, 58, 237, 0.18);
+  --sd-purple-border: rgba(124, 58, 237, 0.44);
   --sd-green: #15803d;
   --sd-orange: #c2410c;
-  --sd-track: rgba(60, 60, 67, 0.14);
-  --sd-tint: rgba(0, 0, 0, 0.03);
-  --sd-placeholder: rgba(60, 60, 67, 0.55);
+  --sd-track: rgba(255, 255, 255, 0.14);
+  --sd-tint: rgba(255, 255, 255, 0.05);
+  --sd-placeholder: #ffffff;
   --sd-on-chart: #ffffff;
 }
+
 html.app-native[data-apk-theme='amoled'] .support-screen .sup-diary,
 html.app-native[data-apk-theme='amoled'] .support-screen .sup-compliance,
 html.app-native[data-apk-theme='amoled'] .support-screen .sup-complaints {
-  --sd-card: #0a0a0a;
-  --sd-card-strong: #101010;
-  --sd-card-soft: #121212;
-  --sd-sheet: #000000;
-  --sd-border: #2a2a2a;
-  --sd-border-soft: #1d1d1d;
-  --sd-border-strong: #3a3a3a;
-  --sd-input-bg: #0d0d0d;
-  --sd-tint: #0f0f0f;
+  --sd-card: #080b11;
+  --sd-card-taken:
+    linear-gradient(180deg, rgba(0, 230, 138, 0.16), rgba(0, 230, 138, 0.05)), linear-gradient(0deg, #080b11, #080b11);
+  --sd-card-strong: #04060a;
+  --sd-card-soft: #10141d;
+  --sd-card-hover: #181d28;
+  --sd-sheet: #05070c;
+  --sd-border: rgba(255, 255, 255, 0.16);
+  --sd-border-soft: rgba(255, 255, 255, 0.08);
+  --sd-border-strong: rgba(255, 255, 255, 0.28);
+  --sd-input-bg: #0b0f17;
+  --sd-tint: rgba(255, 255, 255, 0.035);
+  --sd-shadow: none;
+  --sd-hero-grad: linear-gradient(135deg, rgba(0, 230, 138, 0.14), #080b11 60%);
 }
-/* 27.4 dark-градиенты заменены на токены: в light/amoled поверхность читаема */
-[data-theme='light'] .support-screen.support-root .sup-diary > div[style*='border-radius: 14'],
-html.app-native[data-apk-theme='light'] .support-screen.support-root .sup-diary > div[style*='border-radius: 14'] {
-  background: var(--sd-card) !important;
-  border: 1px solid var(--sd-border-soft) !important;
-  box-shadow: var(--sd-shadow) !important;
+
+/* ── Белый текст во всех трёх компонентах дневника ───────────────────────── */
+.support-screen .sup-diary,
+.support-screen .sup-compliance,
+.support-screen .sup-complaints {
+  color: var(--sd-text);
+  font-variant-numeric: tabular-nums;
 }
-[data-theme='light'] .support-screen.support-root .sup-diary [style*='cursor: pointer'][style*='border-radius: 12'],
-html.app-native[data-apk-theme='light']
-  .support-screen.support-root
-  .sup-diary
-  [style*='cursor: pointer'][style*='border-radius: 12'] {
-  background: var(--sd-card) !important;
-  border: 1px solid var(--sd-border-soft) !important;
-  box-shadow: var(--sd-shadow) !important;
+
+.support-screen :is(.sup-diary, .sup-compliance, .sup-complaints) :where(*) {
+  color: var(--sd-text) !important;
 }
-html.app-native[data-apk-theme='amoled'] .support-screen.support-root .sup-diary > div[style*='border-radius: 14'],
-html.app-native[data-apk-theme='amoled']
-  .support-screen.support-root
-  .sup-diary
-  [style*='cursor: pointer'][style*='border-radius: 12'] {
+
+.support-screen :is(.sup-diary, .sup-compliance, .sup-complaints) :where(input, textarea) {
+  color: var(--sd-text) !important;
+  -webkit-text-fill-color: var(--sd-text);
+  caret-color: var(--sd-text);
+}
+
+.support-screen :is(.sup-diary, .sup-compliance, .sup-complaints) :where(input, textarea)::placeholder {
+  color: var(--sd-placeholder) !important;
+  -webkit-text-fill-color: var(--sd-placeholder);
+  opacity: 1;
+}
+
+.support-screen :is(.sup-diary, .sup-compliance, .sup-complaints) svg text {
+  fill: var(--sd-text) !important;
+}
+
+/* ── Табы дневника: одна горизонтальная лента вместо трёх строк ──────────── */
+.support-screen .sup-diary .sd-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 2px 2px 6px;
+  margin: 0 -2px;
+}
+
+.support-screen .sup-diary .sd-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.support-screen .sup-diary .sd-tab {
+  scroll-snap-align: start;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+@media (hover: hover) {
+  .support-screen .sup-diary .sd-tab:hover {
+    border-color: var(--sd-border-strong) !important;
+    background: var(--sd-card-hover) !important;
+  }
+  .support-screen .sup-diary .sd-tab[data-active='true']:hover {
+    background: var(--sd-accent-soft) !important;
+    border-color: var(--sd-accent) !important;
+  }
+  .support-screen .sup-diary .sd-subcard:hover {
+    border-color: var(--sd-border-strong) !important;
+  }
+}
+
+.support-screen :is(.sup-diary, .sup-compliance, .sup-complaints) :where(button, input, textarea, label):focus-visible {
+  outline: 2px solid var(--sd-accent) !important;
+  outline-offset: 2px;
+}
+
+/* ── Недельная матрица: горизонтальный скролл, липкий первый столбец ──────── */
+.support-screen .sup-diary .sd-week-table {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--sd-border-soft);
+  border-radius: 12px;
+}
+
+.support-screen .sup-diary .sd-week-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.support-screen .sup-diary .sd-week-table th:first-child,
+.support-screen .sup-diary .sd-week-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 136px;
+  white-space: nowrap;
+  background: var(--sd-card-strong);
+}
+
+.support-screen .sup-diary .sd-week-table th,
+.support-screen .sup-diary .sd-week-table td {
+  white-space: nowrap;
+}
+
+.support-screen .sup-diary .sd-week-table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+/* ── Приоритет над унаследованными правилами SupportScreen ──────────────── */
+/* R27.4 удалён из support-design.css; здесь возвращаем наши токены и фокус. */
+/* Нижний отступ ведёт support-design/styles-native-support (safe-area/навбар). */
+.support-screen.support-root .sup-diary .sd-tabs .support-pill {
+  border-radius: 999px !important;
+  padding: 10px 14px !important;
+  min-height: 44px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+.support-screen.support-root .sup-diary .sd-tabs .support-pill[data-active='false'] {
   background: var(--sd-card) !important;
-  border: 1px solid var(--sd-border-soft) !important;
+  color: var(--sd-text) !important;
+  border-color: var(--sd-border) !important;
   box-shadow: none !important;
+}
+
+.support-screen.support-root .sup-diary .sd-tabs .support-pill[data-active='true'] {
+  background: var(--sd-accent-grad) !important;
+  color: var(--sd-on-accent) !important;
+  border-color: var(--sd-accent) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3) !important;
+  font-weight: 800 !important;
+}
+
+@media (hover: hover) {
+  .support-screen.support-root .sup-diary .sd-tabs .support-pill[data-active='false']:hover {
+    background: var(--sd-card-hover) !important;
+    border-color: var(--sd-border-strong) !important;
+  }
+  .support-screen.support-root .sup-diary .sd-tabs .support-pill[data-active='true']:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.support-screen.support-root
+  :is(.sup-diary, .sup-compliance, .sup-complaints)
+  input:not([type='checkbox']):not([type='radio']),
+.support-screen.support-root :is(.sup-diary, .sup-compliance, .sup-complaints) textarea,
+.support-screen.support-root :is(.sup-diary, .sup-compliance, .sup-complaints) select {
+  color: var(--sd-text) !important;
+  -webkit-text-fill-color: var(--sd-text) !important;
+  caret-color: var(--sd-text) !important;
+}
+
+.support-screen.support-root [data-sup] .sup-diary .sd-week-table table {
+  display: table !important;
+  table-layout: auto !important;
+  width: max-content !important;
+  min-width: 100% !important;
+  max-width: none !important;
+  overflow-x: visible !important;
+  border-collapse: collapse !important;
+}
+
+.support-screen.support-root [data-sup] .sup-diary .sd-week-table th,
+.support-screen.support-root [data-sup] .sup-diary .sd-week-table td {
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  padding: 8px 6px !important;
+  line-height: 1.4 !important;
+  text-align: center !important;
+}
+
+.support-screen.support-root [data-sup] .sup-diary .sd-week-table th:first-child,
+.support-screen.support-root [data-sup] .sup-diary .sd-week-table td:first-child {
+  text-align: left !important;
+  padding-left: 8px !important;
+  padding-right: 10px !important;
+}
+
+@media (max-width: 480px) {
+  .support-screen.support-root [data-sup] .sup-diary[data-theme] .sd-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .support-screen.support-root [data-sup] .sup-diary[data-theme] .sup-compliance .sd-compliance-hero,
+  .support-screen.support-root [data-sup] .sup-diary[data-theme] .sup-compliance .sd-compliance-stats,
+  .support-screen.support-root [data-sup] .sup-diary[data-theme] .sup-complaints .sd-complaints-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .support-screen.support-root [data-sup] .sup-diary[data-theme] .sup-io-row > button,
+  .support-screen.support-root [data-sup] .sup-diary[data-theme] .sup-io-row > label {
+    flex: 1 1 calc(50% - 4px) !important;
+  }
+}
+
+/* ── Уважение к prefers-reduced-motion ───────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .support-screen :is(.sup-diary, .sup-compliance, .sup-complaints) *,
+  .support-screen :is(.sup-diary, .sup-compliance, .sup-complaints) *::before,
+  .support-screen :is(.sup-diary, .sup-compliance, .sup-complaints) *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

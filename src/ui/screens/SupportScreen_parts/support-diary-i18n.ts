@@ -44,6 +44,7 @@ export const SUPPORT_EN_DICT: Record<string, string> = {
   'Включить напоминания о приёме': 'Enable intake reminders',
   'Во время': 'During',
   'Время второго напоминания:': 'Second reminder time:',
+  'Время приёма': 'Intake time',
   'Время:': 'Time:',
   'Все текущие записи дневника будут заменены содержимым файла.':
     'All current diary entries will be replaced with the file contents.',
@@ -120,6 +121,7 @@ export const SUPPORT_EN_DICT: Record<string, string> = {
     'Reasons for missed doses, schedule difficulties, things to watch…',
   'Приёмы по слотам': 'Dose slots',
   'Прогноз через 7 дней (линейная экстраполяция):': '7-day forecast (linear extrapolation):',
+  'Прокрутите таблицу вправо →': 'Scroll the table to the right →',
   'Пропуски по веществам:': 'Missed doses by substance:',
   'Пропущено приёмов': 'Missed doses',
   'Разделы дневника поддержки': 'Support diary sections',

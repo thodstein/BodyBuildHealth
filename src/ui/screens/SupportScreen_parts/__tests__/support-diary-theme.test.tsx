@@ -54,6 +54,73 @@ describe('support diary theme tokens (F-13) и a11y комплаенса (F-08)'
     }
   });
 
+  it('весь текст дневника белый: токены --sd-text* = #ffffff и единое правило цвета', () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'SupportScreen_parts', 'support-diary-theme.css'),
+      'utf-8',
+    );
+    for (const token of [
+      '--sd-text:',
+      '--sd-text-strong:',
+      '--sd-text-soft:',
+      '--sd-text-mid:',
+      '--sd-text-dim:',
+      '--sd-text-faint:',
+      '--sd-text-ghost:',
+      '--sd-placeholder:',
+    ]) {
+      expect(css, token).toMatch(new RegExp(`${token}\\s*#ffffff`));
+    }
+    expect(css, 'emerald text override').not.toMatch(/--sd-text-(soft|mid|dim|faint|ghost):\s*rgba/);
+    expect(css, 'global white text rule').toContain('color: var(--sd-text) !important;');
+    expect(css, 'white svg text').toContain('fill: var(--sd-text) !important;');
+    expect(css, 'light theme keeps dark diary surface').toContain('background: var(--sd-card-strong);');
+  });
+
+  it('мобильные сетки дневника не схлопываются даже в APK; селекторы сильнее нативных !important', () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'SupportScreen_parts', 'support-diary-theme.css'),
+      'utf-8',
+    );
+    expect(css).toContain('.sup-diary[data-theme] .sd-stats-grid');
+    expect(css).toContain('grid-template-columns: repeat(3, minmax(0, 1fr)) !important;');
+    expect(css).toContain('.sup-diary[data-theme] .sup-compliance .sd-compliance-hero');
+    expect(css).toContain('.sup-diary[data-theme] .sup-compliance .sd-compliance-stats');
+    expect(css).toContain('.sup-diary[data-theme] .sup-complaints .sd-complaints-stats');
+    expect(css).toContain('grid-template-columns: repeat(2, minmax(0, 1fr)) !important;');
+    expect(css, 'input color beats support-design input rule').toContain(
+      "input:not([type='checkbox']):not([type='radio'])",
+    );
+    expect(css, 'no 96px dead-space override on web').not.toContain('padding-bottom: 96px');
+    const diary = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'SupportScreen_parts', 'SupportDiaryView.tsx'),
+      'utf-8',
+    );
+    const compliance = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'SupportScreen_parts', 'SupplementComplianceCard.tsx'),
+      'utf-8',
+    );
+    const complaints = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'SupportScreen_parts', 'ComplaintsTab.tsx'),
+      'utf-8',
+    );
+    expect(diary).toContain('className="sd-stats-grid"');
+    expect(diary).toContain('className="sd-tabs"');
+    expect(diary).toContain('className="sd-week-table"');
+    expect(diary, 'tabs use toggle-button group semantics').toContain('role="group"');
+    expect(diary).not.toContain('role="tablist"');
+    expect(diary).not.toContain('role="tab"');
+    expect(diary).not.toContain('aria-selected');
+    expect(diary, 'season tabs keep aria-pressed').toContain('aria-pressed={tab === id}');
+    expect(compliance).toContain('className="sd-compliance-hero"');
+    expect(compliance).toContain('className="sd-compliance-stats"');
+    expect(complaints).toContain('className="sd-complaints-stats"');
+    expect(compliance, 'legend dots are colored fills, not forced-white glyphs').toContain(
+      "background: 'var(--sd-green)'",
+    );
+    expect(complaints, 'legend dots are colored fills').toContain("background: 'var(--sd-green)'");
+  });
+
   it('F-08: недельные бары комплаенса — кнопки с aria-expanded, клик раскрывает неделю', () => {
     localStorage.setItem(
       'he_support_diary',
