@@ -29,7 +29,14 @@ import {
   importArmProtocolToPlatform,
   armProtocolPreviewLines,
 } from '../arm-protocol-import.engine';
-import { loadArmLivePain, saveArmLiveLogToDiary, armLivePainSummary, ARM_LIVE_PAIN_KEY } from '../arm-live-log.engine';
+import {
+  loadArmLivePain,
+  saveArmLiveLogToDiary,
+  armLivePainSummary,
+  absorbArmLiveLogIntoSession,
+  dropAbsorbedArmLiveSessions,
+  ARM_LIVE_PAIN_KEY,
+} from '../arm-live-log.engine';
 import {
   seedArmFieldsFromMeasurements,
   syncHubFieldsToArmMeasurements,
@@ -38,6 +45,14 @@ import {
 import { loadArmMeasurements, clearArmMeasurements } from '../arm-measurements.store';
 import { buildArmRuntimePayload } from '../arm-plan-runtime-bridge';
 import { loadHubDiarySessions } from '../../hub-diary.engine';
+import {
+  startSession,
+  addExerciseToSession,
+  logSet,
+  finishSessionWithSave,
+  loadSessions,
+} from '../../workout-logger.engine';
+import { localIsoDate } from '../../../core/local-date';
 
 function mockStorage(initial: Record<string, string> = {}): Storage {
   const map = new Map<string, string>(Object.entries(initial));
@@ -236,6 +251,21 @@ describe('ARM backup/restore', () => {
     });
     expect(emptyReplace.ok).toBe(false);
     expect(emptyReplace.errors.join(' ')).toContain('Пустой бэкап');
+
+    // Без согласия health-ключи из бэкапа не восстанавливаются (обычные ARM-ключи — да).
+    const healthy = createArmBackup(
+      mockStorage({ he_arm_consent_v1: '1', he_arm_last_plan: '{}', he_arm_live_pain_v1: '[]' }),
+    );
+    expect(Object.keys(healthy.backup.entries)).toContain('he_arm_live_pain_v1');
+    const refusedTarget = mockStorage({ he_arm_consent_v1: '0' });
+    const noConsentRestore = restoreArmBackup(JSON.stringify(healthy.backup), {
+      store: refusedTarget,
+      mode: 'merge',
+    });
+    expect(noConsentRestore.ok).toBe(true);
+    expect(refusedTarget.getItem('he_arm_last_plan')).toBe('{}');
+    expect(refusedTarget.getItem('he_arm_live_pain_v1')).toBeNull();
+    expect(noConsentRestore.warnings.join(' ')).toContain('Health-ключи');
   });
 });
 
@@ -352,6 +382,65 @@ describe('ARM live-log (SessionPlayer companion)', () => {
     expect(pain[0].wristPain010).toBe(5);
     expect(armLivePainSummary(pain).highPain).toBe(false);
     localStorage.removeItem(ARM_LIVE_PAIN_KEY);
+    localStorage.clear();
+  });
+
+  it('merges live-log into an existing same-day SessionPlayer session instead of creating a duplicate', () => {
+    localStorage.clear();
+    localStorage.setItem('he_arm_consent_v1', '1');
+    const today = localIsoDate();
+    let s = startSession('ARM · strength', 1);
+    s = { ...s, date: today, startTime: '10:00' };
+    s = addExerciseToSession(s, { id: 'ex1', name: 'Тяга', pattern: 'arm', muscleGroup: 'back_pressure' });
+    const logged = logSet(s, 0, { setNumber: 1, weightKg: 40, reps: 8, rpe: 8, rir: 2, notes: '' });
+    expect(logged.success).toBe(true);
+    const fin = finishSessionWithSave(logged.session, 'SessionPlayer note', 45);
+    expect(fin.saved).toBe(true);
+    const res = saveArmLiveLogToDiary({
+      weekNumber: 1,
+      focus: 'ARM · strength',
+      dateIso: today,
+      dayLabel: 'День',
+      exercises: [{ exerciseName: 'Тяга', sets: [{ weightKg: 45, reps: 6, rir: 1 }] }],
+    });
+    expect(res.saved).toBe(true);
+    expect(res.sessionId).toBe(fin.session.sessionId);
+    const same = loadHubDiarySessions().filter((x) => x.date === today);
+    expect(same.length).toBe(1);
+    const stored = loadSessions().find((x) => x.sessionId === fin.session.sessionId)!;
+    expect(stored.durationMin).toBe(45);
+    expect(stored.notes).toBe('SessionPlayer note');
+    expect(stored.exercises.flatMap((e) => e.sets).length).toBe(2);
+    localStorage.clear();
+  });
+
+  it('absorbs earlier live-log session into SessionPlayer session before finish (no duplicate)', () => {
+    localStorage.clear();
+    localStorage.setItem('he_arm_consent_v1', '1');
+    const today = localIsoDate();
+    const live = saveArmLiveLogToDiary({
+      weekNumber: 1,
+      focus: 'ARM · strength',
+      dateIso: today,
+      dayLabel: 'День',
+      exercises: [{ exerciseName: 'Тяга', sets: [{ weightKg: 50, reps: 5, rir: 2 }] }],
+    });
+    expect(live.saved).toBe(true);
+    let s = startSession('ARM · strength', 1);
+    s = { ...s, date: today, startTime: '11:00' };
+    s = addExerciseToSession(s, { id: 'ex1', name: 'Тяга', pattern: 'arm', muscleGroup: 'back_pressure' });
+    const logged = logSet(s, 0, { setNumber: 1, weightKg: 40, reps: 8, rpe: 8, rir: 2, notes: '' });
+    expect(logged.success).toBe(true);
+    const merged = absorbArmLiveLogIntoSession(logged.session);
+    expect(merged.absorbedIds).toEqual([live.sessionId]);
+    const mergedEx = merged.session.exercises.find((e: any) => e.exerciseName === 'Тяга');
+    expect(mergedEx.sets.length).toBe(2);
+    const fin = finishSessionWithSave(merged.session, 'note', 30);
+    expect(fin.saved).toBe(true);
+    dropAbsorbedArmLiveSessions(merged.absorbedIds);
+    const sessions = loadHubDiarySessions().filter((x) => x.date === today);
+    expect(sessions.length).toBe(1);
+    expect(sessions[0].exercises.find((e) => e.exerciseName === 'Тяга')?.sets.length).toBe(2);
     localStorage.clear();
   });
 

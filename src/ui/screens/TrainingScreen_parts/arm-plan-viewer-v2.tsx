@@ -422,11 +422,23 @@ export function ArmPlanViewerV2(props: {
     }
   }, [plan]);
 
-  const exportOutcome = async (kind: 'file' | 'csv' | 'json' | 'print' | 'ics' | 'copy') => {
+  const exportOutcome = async (kind: 'file' | 'csv' | 'json' | 'print' | 'ics' | 'xlsx' | 'copy') => {
     try {
       assertArmPlanExportable(plan);
       const today = localIsoDate();
       let out;
+      if (kind === 'xlsx') {
+        const { downloadArmXlsx } = await import('../../../engines/arm/arm-xlsx-export');
+        const res = await downloadArmXlsx(plan);
+        setExportMsg(
+          res === 'xlsx'
+            ? 'Экспорт: XLSX сохранён.'
+            : res === 'xls'
+              ? 'Экспорт: XLS (HTML-фолбэк) сохранён.'
+              : 'Ошибка экспорта: XLSX не удалось сохранить.',
+        );
+        return;
+      }
       if (kind === 'csv') out = await saveCsvApk(`arm-plan-${weeks.length}w.csv`, buildArmPlanCsv(plan));
       else if (kind === 'json')
         out = await saveTextFileApk(
@@ -905,6 +917,7 @@ export function ArmPlanViewerV2(props: {
               [
                 ['file', 'Сохранить MD'],
                 ['csv', 'Сохранить CSV'],
+                ['xlsx', 'Сохранить XLSX'],
                 ['json', 'Сохранить JSON'],
                 ['print', 'Печать / PDF'],
                 ['ics', 'Календарь ICS'],
@@ -943,8 +956,9 @@ export function ArmPlanViewerV2(props: {
             ))}
           </div>
           <ArmNotice>
-            Предпросмотр экспорта: объяснения, источники и заметки включены в Markdown/JSON/печать. Сохранение и печать
-            идут через APK-safe средства устройства (файл / Share / печать WebView).
+            Предпросмотр экспорта: объяснения, источники и заметки включены в Markdown/JSON/печать; XLSX (3 листа:
+            план/упражнения/методика) — через существующий ARM-экспорт. Сохранение и печать идут через APK-safe средства
+            устройства (файл / Share / печать WebView).
           </ArmNotice>
           <textarea
             className="av2-textarea"

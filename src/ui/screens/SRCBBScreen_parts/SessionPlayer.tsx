@@ -189,6 +189,7 @@ import {
 } from '../../../core/native-bridge';
 import { RestAlarmBanner, type RestAlarmIssue } from './session-player/RestAlarmBanner';
 import { ArmLiveLogCard } from '../TrainingScreen_parts/arm-live-log-card';
+import { absorbArmLiveLogIntoSession, dropAbsorbedArmLiveSessions } from '../../../engines/arm/arm-live-log.engine';
 import {
   ARCHIVE_FAIL_MESSAGE,
   AUTOSAVE_FAIL_MESSAGE,
@@ -1974,7 +1975,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     // время паузы ⏸ и завышают нагрузку. Для вчерашней сессии это время с момента
     // продолжения (часы плеера стартовали с 0), а не часы сна.
     const noteText = `${focus} — ${day?.label}${sessionNote.trim() ? ` · ${sessionNote.trim()}` : ''}`;
-    const { session: finished, saved, empty } = finishSessionWithSave(sess, noteText, effectiveSessionDur);
+    // ARM: если live-лог уже сохранил подходы за этот день/фокус — вливаем их в сессию плеера,
+    // чтобы дневник не получил две тренировки; поглощённые live-записи удаляем после сохранения.
+    const armMerge =
+      track === 'arm' ? absorbArmLiveLogIntoSession(sess) : { session: sess, absorbedIds: [] as string[] };
+    const { session: finished, saved, empty } = finishSessionWithSave(armMerge.session, noteText, effectiveSessionDur);
+    if (saved) dropAbsorbedArmLiveSessions(armMerge.absorbedIds);
     if (empty) {
       // Гонка: подходы исчезли между проверкой и записью. Завершать нечего —
       // это не отказ хранилища: снимаем только свою живую копию, без «ошибки записи».

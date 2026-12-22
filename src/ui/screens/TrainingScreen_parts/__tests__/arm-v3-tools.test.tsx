@@ -1,12 +1,19 @@
 import React from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { ArmPlannerV2 } from '../arm-planner-v2';
 import { ArmPlanViewerV2 } from '../arm-plan-viewer-v2';
 import { ArmBackupRestoreCard, ArmCoachWorkspaceCard, ArmProtocolImportCard } from '../arm-v3-tools';
 import { ArmLiveLogCard } from '../arm-live-log-card';
+import { ArmGripCard } from '../ArmGripCard';
 import { buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../../engines/arm/arm-finalize.engine';
+
+vi.mock('../../../../engines/arm/arm-xlsx-export', () => ({
+  downloadArmXlsx: vi.fn(async () => 'xlsx'),
+}));
 
 const INPUT: any = {
   discipline: 'armwrestling',
@@ -59,9 +66,51 @@ describe('ArmPlanViewerV2 v3 integration', () => {
     expect(container.querySelector('[data-arm="v3-closed-loop"]')).toBeTruthy();
     fireEvent.click(tabs.find((t) => t.textContent === 'Экспорт')!);
     expect(screen.getByRole('button', { name: 'Сохранить MD' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Сохранить XLSX' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Печать / PDF' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Календарь ICS' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Поделиться/копировать' })).toBeTruthy();
+  });
+
+  it('XLSX export button calls downloadArmXlsx and reports outcome', async () => {
+    const plan = makePlan();
+    const { container } = render(<ArmPlanViewerV2 plan={plan} />);
+    fireEvent.click(screen.getAllByRole('tab').find((t) => t.textContent === 'Экспорт')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить XLSX' }));
+    await waitFor(() => expect(container.textContent).toContain('XLSX сохранён'));
+  });
+
+  it('blocked plan disables export buttons and shows reasons', () => {
+    const plan = makePlan();
+    plan.validation = { ...(plan.validation as any), blocked: ['safety: тест'], errors: [] } as any;
+    const { container } = render(<ArmPlanViewerV2 plan={plan} />);
+    fireEvent.click(screen.getAllByRole('tab').find((t) => t.textContent === 'Экспорт')!);
+    expect(container.textContent).toContain('Экспорт заблокирован');
+    expect((screen.getByRole('button', { name: 'Сохранить MD' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Сохранить XLSX' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('ARM hub/live wiring guards', () => {
+  it('SessionPlayer renders ArmLiveLogCard only for track=arm; ExecutionZone passes track', () => {
+    const dir = resolve(__dirname, '..');
+    const player = readFileSync(resolve(dir, '../SRCBBScreen_parts/SessionPlayer.tsx'), 'utf8');
+    expect(player).toContain("track === 'arm'");
+    expect(player).toContain('ArmLiveLogCard');
+    const zone = readFileSync(resolve(dir, 'ExecutionZone.tsx'), 'utf8');
+    expect(zone).toContain('track={plRuntime?.track}');
+  });
+
+  it('ArmGripCard seeds empty fields from unified measurements when its own key is absent', () => {
+    localStorage.setItem(
+      'he_arm_measurements_v1',
+      JSON.stringify({ version: 1, values: { rtKg: 62.5, sideKg: 31, backKg: 52 } }),
+    );
+    const { container } = render(<ArmGripCard />);
+    const inputs = Array.from(container.querySelectorAll('input')) as HTMLInputElement[];
+    expect(inputs.find((i) => i.getAttribute('placeholder') === '60')?.value).toBe('62.5');
+    expect(inputs.find((i) => i.getAttribute('placeholder') === '30')?.value).toBe('31');
+    expect(inputs.find((i) => i.getAttribute('placeholder') === '50')?.value).toBe('52');
   });
 });
 

@@ -15,6 +15,9 @@ import {
   logSet,
   finishSessionWithSave,
   loadSessions,
+  recomputeExerciseTotals,
+  recomputeSessionTotals,
+  deleteSession,
 } from '../workout-logger.engine';
 
 export const ARM_LIVE_PAIN_KEY = 'he_arm_live_pain_v1';
@@ -164,6 +167,83 @@ function liveLogSlug(s: unknown): string {
  * сохранение дозаписывает подходы в ту же сессию, а не плодит дубли.
  * Подходы с весом 0 (собственный вес / изометрия с холдом) сохраняются как bodyweight.
  */
+/**
+ * Поглощает ранее сохранённые live-лог сессии того же дня/фокуса в сессию
+ * SessionPlayer перед её завершением — чтобы один день не давал две тренировки
+ * в дневнике (обратный порядок: live-лог сохранён раньше плеера).
+ * Возвращает новый объект сессии и id поглощённых записей (их нужно удалить после
+ * успешного сохранения через `dropAbsorbedArmLiveSessions`).
+ */
+export function absorbArmLiveLogIntoSession(session: any): { session: any; absorbedIds: string[] } {
+  try {
+    if (!session || typeof session !== 'object') return { session, absorbedIds: [] };
+    const date = String(session.date || '');
+    const focus = String(session.focus || '');
+    const pending = loadSessions().filter(
+      (s: any) =>
+        typeof s?.sessionId === 'string' &&
+        s.sessionId.startsWith('armlive_') &&
+        s.sessionId !== session.sessionId &&
+        String(s.date || '') === date &&
+        String(s.focus || '') === focus,
+    );
+    if (!pending.length) return { session, absorbedIds: [] };
+    const merged: any = JSON.parse(JSON.stringify(session));
+    merged.exercises = Array.isArray(merged.exercises) ? merged.exercises : [];
+    const absorbedIds: string[] = [];
+    for (const p of pending) {
+      let hasAny = false;
+      for (const pex of Array.isArray(p.exercises) ? p.exercises : []) {
+        const sets = (Array.isArray(pex.sets) ? pex.sets : []).filter((st: any) => st && typeof st === 'object');
+        if (!sets.length) continue;
+        const nameKey = (v: unknown) =>
+          String(v ?? '')
+            .trim()
+            .toLowerCase();
+        let target = merged.exercises.find((e: any) => nameKey(e.exerciseName) === nameKey(pex.exerciseName));
+        if (!target) {
+          target = {
+            exerciseId: pex.exerciseId,
+            exerciseName: pex.exerciseName,
+            pattern: pex.pattern || 'arm',
+            muscleGroup: pex.muscleGroup || 'arm',
+            order: merged.exercises.length + 1,
+            sets: [],
+            totalVolume: 0,
+            best1RM: 0,
+            avgRPE: 0,
+          };
+          merged.exercises.push(target);
+        }
+        let maxNum = Math.max(0, ...((target.sets || []) as any[]).map((st) => Number(st?.setNumber) || 0));
+        for (const st of sets) {
+          target.sets.push({ ...st, setNumber: ++maxNum });
+          hasAny = true;
+        }
+        target.sets = target.sets.slice().sort((a: any, b: any) => Number(a.setNumber) - Number(b.setNumber));
+        const idx = merged.exercises.indexOf(target);
+        merged.exercises[idx] = recomputeExerciseTotals(target);
+      }
+      if (hasAny) absorbedIds.push(String(p.sessionId));
+    }
+    if (!absorbedIds.length) return { session, absorbedIds: [] };
+    return { session: recomputeSessionTotals(merged, merged.exercises), absorbedIds };
+  } catch {
+    return { session, absorbedIds: [] };
+  }
+}
+
+/** Удалить поглощённые live-лог сессии после успешного сохранения объединённой. */
+export function dropAbsorbedArmLiveSessions(ids: string[]): void {
+  for (const id of Array.isArray(ids) ? ids : []) {
+    try {
+      if (id) deleteSession(id);
+    } catch {
+      /* noop: не теряем основную сессию из-за сбоя очистки */
+    }
+  }
+}
+
 export function saveArmLiveLogToDiary(input: ArmLiveLogInput): ArmLiveLogResult {
   const errors: string[] = [];
   const exercises = Array.isArray(input?.exercises) ? input.exercises : [];
@@ -171,17 +251,27 @@ export function saveArmLiveLogToDiary(input: ArmLiveLogInput): ArmLiveLogResult 
   const weekNumber = Math.max(1, Math.round(Number(input?.weekNumber) || 1));
   const dayKey = liveLogSlug(input?.dayLabel || input?.focus || 'arm') || 'arm';
   const sessionId = `armlive_${today}_w${weekNumber}_${dayKey}`;
+  const focusLabel = String(input?.focus || 'ARM');
   let session: any;
+  let existingSession: any = null;
   try {
-    const existing = loadSessions().find((s) => s.sessionId === sessionId);
-    if (existing) session = JSON.parse(JSON.stringify(existing));
+    const sessions = loadSessions();
+    existingSession =
+      sessions.find((s) => s.sessionId === sessionId) ||
+      // Если в этот же день уже сохранена ARM-тренировка из SessionPlayer с тем же
+      // фокусом — дозаписываем подходы в неё, а не создаём дубль дневника.
+      sessions.find((s) => s.date === today && String(s.focus || '') === focusLabel) ||
+      null;
+    if (existingSession) session = JSON.parse(JSON.stringify(existingSession));
   } catch {
     session = null;
   }
   if (!session) {
-    session = { ...startSession(String(input?.focus || 'ARM'), weekNumber), date: today };
+    session = { ...startSession(focusLabel, weekNumber), date: today };
+  } else {
+    session.sessionId = existingSession.sessionId;
   }
-  session.sessionId = sessionId;
+  if (!existingSession) session.sessionId = sessionId;
   let setsLogged = 0;
   let skippedSets = 0;
   for (const ex of exercises) {
@@ -281,8 +371,12 @@ export function saveArmLiveLogToDiary(input: ArmLiveLogInput): ArmLiveLogResult 
   if (setsLogged === 0) {
     return { ok: false, saved: false, setsLogged: 0, skippedSets, painSaved, errors };
   }
-  const note = [String(input?.focus || 'ARM'), String(input?.dayLabel || '')].filter(Boolean).join(' · ');
-  const finished = finishSessionWithSave(session, note, 0);
+  const note = existingSession
+    ? String(existingSession.notes || '')
+    : [focusLabel, String(input?.dayLabel || '')].filter(Boolean).join(' · ');
+  // Существующую сессию (из SessionPlayer) не перетираем нулевой длительностью.
+  const durationOverride = existingSession ? Math.max(0, Number(existingSession.durationMin) || 0) : 0;
+  const finished = finishSessionWithSave(session, note, durationOverride);
   return {
     ok: finished.saved,
     saved: finished.saved,

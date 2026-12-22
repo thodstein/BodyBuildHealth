@@ -124,8 +124,9 @@
 3. **Runtime**: запись `he_pl_runtime` (`track:'arm'`), алиасы под `SessionPlayer` (`restSec/notes/holdSec`,
    синтез `targetSets` при пустых `workSets`), и ARM live-лог в `SessionPlayer` (`track==='arm'`) — подходы
    пишутся в общий дневник через `workout-logger`, боль локтя/запястья — в `he_arm_live_pain_v1` под согласием ARM.
-4. **Экспорт из нового UI**: реальные файлы/печать/Share/CSV/JSON/MD/ICS через `core/apk-share` + safety-гейт
-   `assertArmPlanExportable`; XLSX остаётся только в legacy-экспорте.
+4. **Экспорт из нового UI**: реальные файлы/печать/Share/CSV/JSON/MD/ICS/XLSX через `core/apk-share` +
+   safety-гейт `assertArmPlanExportable`; XLSX в v2 — через существующий `downloadArmXlsx` (бинарный `.xlsx`,
+   HTML-`.xls` фолбэк).
 5. **Селектор v2**: скоринг `scoreArmExerciseCandidate` встроен в `pickExerciseForMuscle` при `mode/path/
    fewerCompound/avoidAxialLoad`; legacy-входы без этих полей сохраняют прежний порядок выбора.
 6. **Авторегуляция/closed-loop**: движок замкнутого цикла + карточка в `ArmPlanViewerV2` (применение ≤3
@@ -199,3 +200,40 @@
 | `npm run build` | EXIT=0 (55.12s); `arm-planner-entry-*.js` 744.22 kB (gzip 204.81 kB) |
 | `node e2e/arm-auto-smoke.mjs` | PASS (home/library/detail/fast/plan/why/analysis/export/pro/ped) |
 | Ревью/верификация | reviewer: findings закрыты (см. выше); verifier: PASS на финальном снимке |
+
+## 6. Волна `/max` (23.12.2026, 03:30 Asia/Vladivostok)
+
+**Доработки после чужих коммитов (TR-H1…H4, TA-волны, nutrition и др.)**
+- `arm-plan-viewer-v2.tsx`: в экспорт v2 добавлен `Сохранить XLSX` — динамический `downloadArmXlsx` (APK-safe
+  `saveBlobApk`/`saveTextFileApk`, бинарный `.xlsx` + HTML-`.xls` фолбэк, тот же safety-гейт экспорта).
+- `arm-live-log.engine.ts`: live-лог теперь дозаписывает подходы в уже существующую ARM-сессию того же дня и
+  фокуса (например, завершённую из `SessionPlayer`), а не создаёт дубль дневника; длительность/заметка
+  существующей сессии сохраняются. Повторное сохранение своего `sessionId` по-прежнему идемпотентно.
+  Обратный порядок: `absorbArmLiveLogIntoSession` в `SessionPlayer` (`track==='arm'`) перед завершением вливает
+  ранее сохранённые live-лог подходы в сессию плеера, а `dropAbsorbedArmLiveSessions` удаляет поглощённые записи
+  только после успешного сохранения (дубль дня исключён в обоих порядках).
+- Тесты закрытия остатков: явная проверка «health-ключи из бэкапа не восстанавливаются без согласия»;
+  слияние live-лога с существующей сессией `SessionPlayer` (оба порядка); клик XLSX-экспорта (mock
+  `downloadArmXlsx`); blocked-план (кнопки экспорта disabled + причина); source-guard проводки `track==='arm'`
+  в `SessionPlayer`/`ExecutionZone`; seed `ArmGripCard` из `he_arm_measurements_v1` при отсутствии своего ключа.
+
+**Проверки волны (23.12.2026)**
+| Проверка | Результат |
+|---|---|
+| `npm run type-check` | EXIT=0 |
+| Движок ARM (180 файлов, 3 чанка, после чужих коммитов TR/TA/nutrition) | **1034 + 852 + 675 = 2561 tests passed**, EXIT=0 |
+| ARM UI (98 файлов: прежние 96 + `arm-v3-tools.test.tsx` + date-canon) | **547 + 325 = 872 tests passed**, EXIT=0 |
+| Новые тесты волны | `arm-v3-residuals.test.ts` 15 tests + `arm-v3-tools.test.tsx` 10 tests passed |
+| SessionPlayer/execution/pl-guards после правки absorb | 9 files / 197 tests passed |
+| `npm run verify:apk-design` | OK: all APK design markers in place |
+| `npx prettier --check` (изменённые ARM-файлы + отчёт) | All matched files use Prettier code style |
+| `git diff --check` (изменённые ARM-файлы) | EXIT=0 |
+| `npm run build` | EXIT=0 (59.52s); `arm-planner-entry-*.js` 744.88 kB (gzip 205.12 kB) |
+| `node e2e/arm-auto-smoke.mjs` | PASS (home/library/detail/fast/plan/why/analysis/export/pro/ped) |
+
+**Остаточные внешние границы (после волны)**
+- Серверная ролевая модель тренера/команд и отдельная таблица планов — внешний продуктовый/бэкенд-контур:
+  локальный коуч-воркспейс, экспорт/импорт и облачный `cloud-kv` (per-key LWW, без медиа/слияния планов) готовы.
+- Legacy-хабы (`ArmAutoConstructor`, диагностические хабы) не переписаны на v2-кит целиком; их замеры
+  синхронизированы с единым профилем и покрыты тестами.
+- Фоновый автономный цикл без действий пользователя не добавлялся: все применения closed-loop — по кнопке.
