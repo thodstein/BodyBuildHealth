@@ -57,6 +57,7 @@ import { AddWeightModal } from '../body-measurements-modal';
 import { todayIso } from '../diary-helpers';
 import { toastStore, type Toast } from '../../../../core/toast';
 import { _resetProfileModuleStateForTests } from '../../../../core/profile-manager';
+import { setLocale } from '../../../../data/interactions-labels';
 
 const noop = () => {};
 let toasts: Toast[] = [];
@@ -65,6 +66,7 @@ let unsubToasts: (() => void) | null = null;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  setLocale('ru');
   _resetProfileModuleStateForTests();
   shareState.outcome = 'saved';
   shareState.calls = [];
@@ -79,8 +81,14 @@ afterEach(() => {
   cleanup();
   unsubToasts?.();
   unsubToasts = null;
+  setLocale('ru');
   _resetProfileModuleStateForTests();
 });
+
+/** Дождаться диалога подтверждения импорта: FileReader асинхронен, а перерисовка
+ *  тяжёлой вкладки под нагрузкой может превысить дефолтную 1 c у findByRole. */
+const findImportDialog = () =>
+  screen.findByRole('alertdialog', { name: 'Подтверждение импорта дневников' }, { timeout: 5000 });
 
 const openDataSectionAndImport = (payload: unknown) => {
   render(<ProfileDiariesTab />);
@@ -147,7 +155,8 @@ describe('ProfileDiariesTab — импорт целей', () => {
     });
     // До подтверждения ничего не записывается и не показывается нативный confirm.
     expect(window.confirm).not.toHaveBeenCalled();
-    const mergeBtn = await screen.findByRole('button', { name: 'Объединить цели и импортировать' });
+    const dialog = await findImportDialog();
+    const mergeBtn = within(dialog).getByRole('button', { name: 'Объединить цели и импортировать' });
     expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
       sleepHours: 9,
       weightKg: 0,
@@ -169,7 +178,8 @@ describe('ProfileDiariesTab — импорт целей', () => {
       goals: { sleepHours: 6 },
     });
     expect(window.confirm).not.toHaveBeenCalled();
-    const replaceBtn = await screen.findByRole('button', { name: 'Заменить цели и импортировать' });
+    const dialog = await findImportDialog();
+    const replaceBtn = within(dialog).getByRole('button', { name: 'Заменить цели и импортировать' });
     fireEvent.click(replaceBtn);
     await waitFor(() => {
       const goals = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
@@ -194,7 +204,8 @@ describe('ProfileDiariesTab — импорт целей', () => {
       diaries: {},
       goals: { sleepHours: 6, weightKg: 80, startWeight: 70, createdAt: '2026-02-02', systolicTarget: 0 },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Объединить цели и импортировать' }));
+    const dialog = await findImportDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Объединить цели и импортировать' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').sleepHours).toBe(9));
     expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
       sleepHours: 9,
@@ -220,7 +231,8 @@ describe('ProfileDiariesTab — импорт целей', () => {
       diaries: {},
       goals: { sleepHours: 6, weightKg: 80, startWeight: 82, createdAt: '2026-02-02' },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Заменить цели и импортировать' }));
+    const dialog = await findImportDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Заменить цели и импортировать' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(80));
     expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
       sleepHours: 6,
@@ -242,7 +254,8 @@ describe('ProfileDiariesTab — импорт целей', () => {
       }),
     );
     openDataSectionAndImport({ diaries: {}, goals: { sleepHours: 6 } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Заменить цели и импортировать' }));
+    const dialog2 = await findImportDialog();
+    fireEvent.click(within(dialog2).getByRole('button', { name: 'Заменить цели и импортировать' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').sleepHours).toBe(6));
     expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
       sleepHours: 6,
@@ -282,7 +295,8 @@ describe('ProfileDiariesTab — импорт целей зеркалит про�
     });
     // Внешнее изменение storage после рендера: state компонента (85) стал stale.
     localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 0, systolicTarget: 120 }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Объединить цели и импортировать' }));
+    const dialog = await findImportDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Объединить цели и импортировать' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(75));
 
     const diary = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
@@ -320,7 +334,8 @@ describe('ProfileDiariesTab — импорт целей зеркалит про�
       diaries: {},
       goals: { sleepHours: 6, weightKg: 80, startWeight: 82, createdAt: '2026-02-02' },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Заменить цели и импортировать' }));
+    const dialog = await findImportDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Заменить цели и импортировать' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(80));
 
     const goals = readProfileRaw().settings.goals;
@@ -361,7 +376,8 @@ describe('ProfileDiariesTab — импорт целей зеркалит про�
       JSON.stringify({ weightKg: 80, startWeight: 85, createdAt: '2026-01-01', sleepHours: 8 }),
     );
     openDataSectionAndImport({ diaries: {}, goals: { sleepHours: 6 } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Заменить цели и импортировать' }));
+    const dialog = await findImportDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Заменить цели и импортировать' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').sleepHours).toBe(6));
 
     const diary = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
@@ -390,7 +406,8 @@ describe('ProfileDiariesTab — импорт целей зеркалит про�
     seedProfileGoals({ primaryGoal: 'cut', targetWeight: 80, startWeight: 85, createdAt: '2026-01-01' });
     localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 0, systolicTarget: 120 }));
     openDataSectionAndImport({ diaries: {}, goals: { sleepHours: 7 } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Объединить цели и импортировать' }));
+    const dialog = await findImportDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Объединить цели и импортировать' }));
     await waitFor(() => expect(readProfileRaw().settings.goals).toEqual({ primaryGoal: 'cut' }));
 
     const diary = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
