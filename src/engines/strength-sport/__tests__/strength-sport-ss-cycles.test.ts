@@ -3,6 +3,7 @@ import { SS_CYCLES, getSSCycleById } from '../../../data/ss-cycles/ss-cycle-inde
 import { rankSSCycle, recommendSSCycle, bulgarianGate } from '../strength-sport-ss-selector.engine';
 import { buildSSCyclePlan } from '../strength-sport-ss-cycle-to-plan.engine';
 import { buildAnnualFromSSCycles, validateSSAnnual } from '../strength-sport-ss-annual.engine';
+import { buildDeterministicPlanId } from '../strength-sport-plan-source.engine';
 import {
   buildStrengthPrintHtml,
   buildStrengthCsv,
@@ -352,6 +353,29 @@ describe('ss-annual из циклов', () => {
       progressBetweenBlocks: false,
     });
     expect((annual.blocks[1].plan?.workMax as any).snatch).toBe((annual.blocks[0].plan?.workMax as any).snatch);
+  });
+  it('повтор цикла без старта/прогрессии — уникальные детерминированные plan.id', () => {
+    const build = () =>
+      buildAnnualFromSSCycles(['ss-ta-general-8', 'ss-ta-general-8'], baseInput(), {
+        progressBetweenBlocks: false,
+      });
+    const a = build();
+    const b = build();
+    const idsA = a.blocks.map((x) => x.plan?.id);
+    const idsB = b.blocks.map((x) => x.plan?.id);
+    expect(idsA).toHaveLength(2);
+    expect(idsA.every((id) => typeof id === 'string' && id.length > 0)).toBe(true);
+    expect(idsA[0]).not.toBe(idsA[1]);
+    // суффикс только к коллизии второго блока; source/inputSnapshotHash не тронуты
+    expect(idsA[1]).toBe(`${idsA[0]}_b2`);
+    expect(a.blocks[0].plan?.source?.inputSnapshotHash).toBe(a.blocks[1].plan?.source?.inputSnapshotHash);
+    // детерминизм: повторная сборка даёт те же id
+    expect(idsB).toEqual(idsA);
+  });
+  it('одиночный цикл — plan.id по детерминированной формуле от source.inputSnapshotHash', () => {
+    const annual = buildAnnualFromSSCycles(['ss-ta-general-8'], baseInput());
+    const plan = annual.blocks[0].plan!;
+    expect(plan.id).toBe(buildDeterministicPlanId({ path: 'catalog', inputHash: plan.source!.inputSnapshotHash }));
   });
   it('отказ прогрессии (перегруз) виден в rationale блока', () => {
     const overloaded = baseInput({ acwr: { ratio: 2.0, zone: 'dangerous' } });

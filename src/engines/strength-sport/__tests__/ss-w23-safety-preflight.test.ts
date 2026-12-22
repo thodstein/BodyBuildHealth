@@ -22,6 +22,8 @@ import { collectTemplateExerciseIds } from '../strength-sport-program-gates.engi
 import { sessionLimitsFor } from '../strength-sport-limits';
 import { computeBudgetSMFallback } from '../strength-sport-sm-injection.engine';
 import { forecastPeak } from '../strength-sport-ta-forecast.engine';
+import { ssRecoveryMultWithHrv } from '../strength-sport-shared-guards.engine';
+import { handleStrengthSportWorkerRequest } from '../strength-sport-build-worker-handler';
 import type { StrengthSportPlan } from '../strength-sport.types';
 
 const WM = {
@@ -424,5 +426,82 @@ describe('W23 регрессии ревью: mock/excluded/critical (P0/P1)', ()
     const ctrl = buildStrengthSportPlan(baseBuilder({ autoDeload: true, checkinScore: 4 }));
     expect(low.weeksData[0].deload).toBe(true);
     expect(ctrl.weeksData[0].deload).toBeFalsy();
+  });
+});
+
+describe('P2 закрытие: HRV parity cycle↔builder и скрытие mockMeet при исключениях', () => {
+  const HRV_ADVERSE = [55, 50, 48, 45, 42, 40, 38];
+
+  it('HRV-история: cycle weeklyBudget = builder и ≤ без истории; нота только при ≥7 значениях', () => {
+    const inputBase = baseCycle({ bodyFat: 20, sleepHours: 7, stressLevel: 4 });
+    const planWithout = buildSSCyclePlan('ss-ta-general-8', inputBase, { cycleMode: 'faithful' });
+    const planWith = buildSSCyclePlan(
+      'ss-ta-general-8',
+      { ...inputBase, hrvHistory: [...HRV_ADVERSE] },
+      {
+        cycleMode: 'faithful',
+      },
+    );
+    const planShort = buildSSCyclePlan(
+      'ss-ta-general-8',
+      { ...inputBase, hrvHistory: HRV_ADVERSE.slice(0, 3) },
+      {
+        cycleMode: 'faithful',
+      },
+    );
+
+    expect(planWith.weeklyBudget).toBeLessThanOrEqual(planWithout.weeklyBudget);
+    const builderWith = buildStrengthSportPlan({ ...inputBase, hrvHistory: [...HRV_ADVERSE] });
+    expect(planWith.weeklyBudget).toBe(builderWith.weeklyBudget);
+
+    expect(planWith.rationale.join('\n')).toContain('HRV-история');
+    expect(planWithout.rationale.join('\n')).not.toContain('HRV-история');
+    expect(planShort.rationale.join('\n')).not.toContain('HRV-история');
+    expect(planShort.weeklyBudget).toBe(planWithout.weeklyBudget);
+  });
+
+  it('mockMeet скрыт при excludedExercises snatch / clean_and_jerk; контроль без исключений — есть', () => {
+    const control = buildSSCyclePlan('ss-ta-complete-12', baseCycle(), { cycleMode: 'faithful' });
+    expect(control.mockMeet).toBeTruthy();
+
+    for (const lift of ['snatch', 'clean_and_jerk']) {
+      const plan = buildSSCyclePlan('ss-ta-complete-12', baseCycle({ excludedExercises: [lift] }), {
+        cycleMode: 'faithful',
+      });
+      expect(plan.mockMeet, lift).toBeFalsy();
+      expect(plan.mockMeetWeek, lift).toBeFalsy();
+      expect(plan.mockMeetWarnings, lift).toBeFalsy();
+      const hasMockSession = plan.weeksData.some((w) => w.sessions.some((s) => s.sessionTag === 'mock_meet'));
+      expect(hasMockSession, lift).toBe(false);
+    }
+  });
+
+  it('одиночный hrvMs не читает localStorage: storage seed не меняет builder/cycle/worker; helper детерминирован', () => {
+    const baseInput = baseBuilder({ hrvMs: 40, bodyFat: 20, sleepHours: 7, stressLevel: 4 });
+    const cycleInput = baseCycle({ hrvMs: 40, bodyFat: 20, sleepHours: 7, stressLevel: 4 });
+    const builderBefore = JSON.stringify(buildStrengthSportPlan(baseInput));
+    const cycleBefore = JSON.stringify(buildSSCyclePlan('ss-ta-general-8', cycleInput, { cycleMode: 'faithful' }));
+    const stored = JSON.stringify([{ hrvMs: 60 }, { hrvMs: 60 }, { hrvMs: 60 }, { hrvMs: 40 }]);
+    localStorage.setItem('he_hrv_log', stored);
+    try {
+      expect(JSON.stringify(buildStrengthSportPlan(baseInput))).toBe(builderBefore);
+      expect(JSON.stringify(buildSSCyclePlan('ss-ta-general-8', cycleInput, { cycleMode: 'faithful' }))).toBe(
+        cycleBefore,
+      );
+      const direct = buildStrengthSportPlan(baseInput);
+      const workerNoSnap = handleStrengthSportWorkerRequest({ kind: 'build', input: baseInput }, {});
+      const workerSnap = handleStrengthSportWorkerRequest({ kind: 'build', input: baseInput }, { he_hrv_log: stored });
+      expect(JSON.stringify(workerNoSnap.plan)).toBe(JSON.stringify(direct));
+      expect(JSON.stringify(workerSnap.plan)).toBe(JSON.stringify(direct));
+    } finally {
+      localStorage.removeItem('he_hrv_log');
+    }
+    // helper: мусор/короткая история → note null и множитель без HRV; ≥7 значений → note + снижение
+    const junk = ssRecoveryMultWithHrv({ hrvHistory: [60, NaN, -5, 0, 60] });
+    expect(junk.note).toBeNull();
+    expect(junk.recoveryMult).toBe(ssRecoveryMultWithHrv({}).recoveryMult);
+    const withHist = ssRecoveryMultWithHrv({ hrvHistory: [...HRV_ADVERSE] });
+    expect(withHist.note).toMatch(/HRV-история \(7 значений\)/);
+    expect(withHist.recoveryMult).toBeLessThan(ssRecoveryMultWithHrv({}).recoveryMult);
   });
 });

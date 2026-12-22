@@ -39,6 +39,7 @@ import {
   computeSsWeeklyBudget,
   orderByMethodSS,
   sanitizeStrengthPedNames,
+  ssRecoveryMultWithHrv,
   trendForLift,
   vbtHistLossPctFor,
   vbtThresholdsFor,
@@ -67,7 +68,7 @@ import {
   validateWeightCutProtocolSS,
   WEIGHT_CUT_DISCLAIMER,
 } from './strength-sport-weight-cut.engine';
-import { computeRecoveryMultiplier, computeNutritionMultiplier } from '../recovery-budget.engine';
+import { computeNutritionMultiplier } from '../recovery-budget.engine';
 import {
   EVENT_META,
   STRONG_FALLBACK_COEFF,
@@ -114,7 +115,6 @@ import {
 } from './strength-sport-pool.engine';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
 import { buildStrongmanMock, isStrongmanMockEventId } from './strength-sport-sm-mock.engine';
-import { hrvReport } from './strength-sport-hrv.engine';
 import { buildDeterministicPlanId, buildPlanSource, hashInputSnapshot } from './strength-sport-plan-source.engine';
 import { evaluateExerciseSafetyForProfile } from './strength-sport-program-gates.engine';
 import {
@@ -380,16 +380,7 @@ function goalRir(goal: string): number {
   return 2;
 }
 
-// ——— ИЗОЛИРОВАННЫЕ recovery/nutrition/budget — делегируем в единый движок (P1-1) ———
-function computeRecMult(input: {
-  bodyFat?: number;
-  leanMass?: number;
-  hrvMs?: number;
-  sleepHours?: number;
-  stressLevel?: number;
-}): number {
-  return computeRecoveryMultiplier(input);
-}
+// ——— ИЗОЛИРОВАННЫЕ nutrition/budget — делегируем в единый движок (P1-1) ———
 function computeNutMult(input: { calorieSurplus?: number; proteinPerKg?: number; female?: boolean }): number {
   return computeNutritionMultiplier(input as any);
 }
@@ -453,29 +444,18 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   }
 
   const outsideMetrics = computeOutsideMetrics(input.outsideLoad as OutsideLoad);
-  let recoveryMult = computeRecMult({
-    bodyFat: input.bodyFat,
-    leanMass: input.leanMass,
-    hrvMs: input.hrvMs,
-    sleepHours: input.sleepHours,
-    stressLevel: input.stressLevel,
-  });
   // P1 / Волна 2A (TP-B-12): HRV EWMA — только из снимка входа `hrvHistory`
   // (builder не читает хранилище: worker = sync, hash входа детерминирован).
-  let hrvHistoryNote: string | null = null;
-  try {
-    const rawHrv: unknown = input.hrvHistory;
-    const vals = Array.isArray(rawHrv)
-      ? rawHrv.filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
-      : [];
-    if (vals.length >= 7) {
-      const rep = hrvReport(vals);
-      if (rep) {
-        recoveryMult = Math.round(recoveryMult * rep.readinessMult * 100) / 100;
-        hrvHistoryNote = `HRV-история (${vals.length} значений) → readiness ×${rep.readinessMult.toFixed(2)} (recovery ×${recoveryMult.toFixed(2)})`;
-      }
-    }
-  } catch {}
+  // Формула общая с cycle-to-plan: strength-sport-shared-guards.ssRecoveryMultWithHrv.
+  const recovery = ssRecoveryMultWithHrv({
+    bodyFat: input.bodyFat,
+    leanMass: input.leanMass,
+    sleepHours: input.sleepHours,
+    stressLevel: input.stressLevel,
+    hrvHistory: input.hrvHistory,
+  });
+  const recoveryMult = recovery.recoveryMult;
+  const hrvHistoryNote = recovery.note;
   const nutritionMult = computeNutMult({ calorieSurplus: input.calorieSurplus, proteinPerKg: input.proteinPerKg });
   const outsideMult = outsideVolumeMultiplier(input.outsideLoad as OutsideLoad) || 1;
   // P0-4 весогонка (лайт): строим протокол если передан weightCutKg / weightCutProtocolSS

@@ -696,9 +696,10 @@ export const STRENGTH_SPORT_PARAM_SPECS: StrengthSportParamSpec[] = [
     labelRu: 'HRV (мс)',
     type: 'number',
     source: 'derived',
-    effect: 'plan',
+    effect: 'snapshot',
     modes: NORMAL,
-    impacts: 'Recovery-множитель (утренний HRV профиля)',
+    impacts:
+      'Снимок входа (в recovery не применяется: одиночный hrvMs читал бы localStorage he_hrv_log; HRV-множитель — только из hrvHistory при ≥7 значениях)',
   },
   {
     key: 'hrvHistory',

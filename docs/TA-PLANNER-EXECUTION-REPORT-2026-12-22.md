@@ -16,7 +16,7 @@
 | **W6** | ✅ | `strength-sport-ped-context.engine.ts` (`classifyPedSubstance`, `buildStrengthSportPedContext`, `PED-R1…R17`, `PED-RF1…RF10`, `PED_SUPPLEMENTS`, WADA 2026 / checked 2026-12-21, дисклеймеры; неизвестное → `PED-UNK` + все red flags; пустой контекст → PED-R1+PED-R16); `StrengthPedContextCard` — read-only вещества, фаза/contested, предупреждения/флаги/антидопинг/БАД/дисклеймер, без полей доз. |
 | **W7** | ✅ | **7A/движки:** статусы полей TP-B-02 (`FIELD_STATUS` в тесте), PM-подсказка `workMaxHintFromLogs` (advisory, event/skipped не учитываются), HRV-строка в rationale, сезон без ПЭД-бонусов. **7B/UI:** поля `excluded-exercises`/`favorite-exercises`/`session-duration-cap` (20..300 + чипы), `allow-exotic`/`avoid-axial`/`tire-fixed-mass`/`bw-pullups`/`bw-dips`; `input-summary` («Что учтено / Чего не хватает / Что будет с предупреждением»); `pick-program-instead` (мост в каталог с сохранением введённого); `pm-hint-from-log` (применение только по клику); `validateStrengthSportParams` в сборке; расширенный readiness (safety/ped/lab). |
 | **W8** | ✅ | `StrengthPlanVisualsCard` (полоса фаз/объёма по неделям, делод/тейпер, сеты/тоннаж, advisory готовности с evidence/«нет данных»), монтаж в PlanView, APK-секция 24 в `styles-native-strongman.css`; `#0ea5e9` в Constructor заменён токенами (`ACCENT_HYBRID`/`ACCENT`/`ACCENT_STRONG`); матрица `ss-apk-controls` расширена новыми контролами W23; визуальный прогон 390×844/1440×900 (скриншоты и `report.json` в `%TEMP%\opencode`, не в репозитории). |
-| **W9** | ✅ | **9A:** `strength-sport-shared-guards.engine.ts` (`TP-C-04`/P1-6: `computeSsWeeklyBudget`, `vbtThresholdsFor`, `vbtHistLossPctFor`, `trendForLift`, `orderByMethodSS`, `collectRawWeakPoints`, `weakMultForExercise`, `resolveWeekDateTaper`); builder/cycle используют один модуль; `strength-sport-specialization.ts` комментарий ×0.92. **9B:** CI-список дополнен 24 новыми тест-файлами (15 engine `ss-w23-*` + 8 UI `ss-w23-*` + `ta-work-modes-ui`, всего 143 файла); доки синхронизированы (INDEX/TOP-PLAN статусы, исторические пометки в старых доках, этот отчёт). **9C:** T-3/F-9/F-15/PAR-7/PED-12 — осознанно вне/следующий горизонт. |
+| **W9** | ✅ | **9A:** `strength-sport-shared-guards.engine.ts` (`TP-C-04`/P1-6: `computeSsWeeklyBudget`, `vbtThresholdsFor`, `vbtHistLossPctFor`, `trendForLift`, `orderByMethodSS`, `collectRawWeakPoints`, `weakMultForExercise`, `resolveWeekDateTaper`); builder/cycle используют один модуль; `strength-sport-specialization.ts` комментарий ×0.92. **9B:** CI-список дополнен 24 новыми тест-файлами (15 engine `ss-w23-*` + 8 UI `ss-w23-*` + `ta-work-modes-ui`, всего 144 файла; второй проход добавил `strength-sport-ss-cycles.test.ts`); доки синхронизированы (INDEX/TOP-PLAN статусы, исторические пометки в старых доках, этот отчёт). **9C:** T-3/F-9/F-15/PAR-7/PED-12 — осознанно вне/следующий горизонт. |
 
 ## 2. Ключевые файлы
 
@@ -50,7 +50,8 @@
 - SS-id: **101** (`KNOWN_IDS` 99→101 после C-1; `plate_pinch`, `dead_hang`).
 - Exercise Lab: `biomech` **92/101**, `targetMuscle` **92/101**; честные `null` — 8 snatch-id, `box_jump`, `plate_pinch` (target).
 - Схема параметров: **88** спецификаций (87 top-level `StrengthSportInput` + `volumeWaveByLift`; добавлен `pedContext` — advisory, quick 19; ratchet в `ss-w23-params-schema.test.ts`).
-- Тест-файлы зоны `test:ta`: **332** (219 engine + 113 UI); новых W23 — **24**; CI-список TA/Strong — **143** файла.
+- Тест-файлы зоны `test:ta`: **332** (219 engine + 113 UI); новых W23 — **24**; CI-список TA/Strong — **144** файла
+  (второй проход добавил `strength-sport-ss-cycles.test.ts`).
 - Новые публичные API/маркеры: `plan.source`/`inputSnapshotHash`/`decisionTrace`; `data-ss` маркеры `two-paths-home`, `path-*`,
   `catalog-*`, `work-mode-*`, `quick-ack-*`, `quick-safety-screen`, `hidden-settings-notice`, `tools`, `input-summary`,
   `pick-program-instead`, `pm-hint-*`, `plan-ped-card`, `runner-ped-note`, `plan-visuals*`, `why-sheet*`.
@@ -86,12 +87,35 @@
   производные; «Адаптировать под себя» включает `cycleMode='adapt'`; исключённые snatch/clean_and_jerk убирают `wlMeetPlan`
   (builder + cycle) и `mockMeet` (builder); `.ss-apk-done` min-height 44px, `ped-honesty-note` 12px/0.86;
   `StrengthPedContextCard` — `React.useId()` для list ID; комментарии схемы и заголовок теста XLSX синхронизированы (88 спек, 5 листов).
-- **Остаточные P2 (принято):** `plan.id` повторных блоков годового плана детерминирован от входа и при `progressBetweenBlocks:
-  false` без даты старта может совпасть (блоки года дедуплицируются отдельно в `buildAnnual`; на контент/итоги не влияет);
-  `cycle-to-plan` включает `hrvHistory` в хэш входа, но применяет HRV-историю только builder (осознанно: не менять бюджеты
-  шаблонного цикла задним числом; ид/хэш детерминированы); в `program-gates` неизвестный токен упражнения — fail-open
-  (`isEquipmentAvailableFor`), `avoidAxialLoad` — предпочтение при подборе замены + warning, не блок; `mockMeet` цикла при
-  исключённых snatch/clean не пересобирается (builder — да).
+- **Остаточные P2 закрыты (второй проход, 2026-12-22):**
+  - **HRV-паритет `cycle↔builder`:** общий `ssRecoveryMultWithHrv` в `strength-sport-shared-guards.engine.ts` (EWMA
+    `hrvReport` только из `input.hrvHistory`, ≥7 конечных положительных чисел; та же математика/нота); builder использует
+    helper вместо inline-кода; `cycle-to-plan` передаёт `recoveryMult` в `computeSsWeeklyBudget` и добавляет ноту
+    `HRV-история (...)` в rationale; при отсутствии/короткой истории поведение прежнее; тест на равенство `weeklyBudget`
+    builder↔cycle и снижение при неблагоприятной истории. Ревью-P2: одиночный `hrvMs` больше не передаётся в
+    `computeRecoveryMultiplier` (он читал `localStorage['he_hrv_log']` через `hrvSignalFromStore` → недетерминизм
+    worker/main); HRV-сигнал в build path — только из `hrvHistory`; тест «storage seed + hrvMs → builder/cycle/worker
+    байт-в-байт»; в схеме `hrvMs` переведён в `effect: 'snapshot'` (snapshot 4 вместо 3, quick/advisory/none без изменений).
+  - **`mockMeet` цикла при исключённых рывке/толчке:** подтверждено, что `mockAllowedByProfile` (гейт по `gateProfile` с
+    `excludedExercises`) уже скрывает `mockMeet`/`mockMeetWeek`/`mockMeetWarnings` и mock-сессию; добавлен регрессионный
+    тест на `excludedExercises: ['snatch']` и `['clean_and_jerk']` + контроль без исключений.
+  - **Коллизия `plan.id` в годовом плане:** `buildAnnualFromSSCycles` отслеживает использованные id; при совпадении
+    (повтор цикла при `progressBetweenBlocks:false` без `startDate`) блок получает детерминированный суффикс
+    `${id}_b${n}` (n по позиции, с гарантией уникальности); `source`/`inputSnapshotHash` не меняются; одиночный цикл
+    сохраняет прежний детерминированный id; тесты на уникальность/детерминизм.
+  - **`program-gates`:** `avoidAxialLoad` теперь реальный конфликт (`GateConflictType 'axial'`) — `evaluateProgramForProfile`
+    строит замены только на неосевые упражнения (`candidateFullyAllowed` отсекает осевые, `STRONG_FALLBACK`-цель
+    проверяется), `adaptSSCycleTemplateForProfile` адаптирует шаблон; при отсутствии неосевой замены (и без блокирующих
+    причин) — честный warning, не blocker (согласовано с `preferNonAxial` пула); неизвестное каталогу SS упражнение при
+    явном списке оборудования — warning «проверка инвентаря пропущена (не блок)», fail-open сохранён; тесты на 3 сценария.
+  - **ПЭД-блок экспорта (W6C):** `buildPedExportContext`/`pedExportFullText` — при `peds` или одном `pedContext` полный
+    ПЭД-текст с предупреждениями `PED-R*` (источники/уровень, без доз и имён веществ профиля) выводится: в печати
+    (`data-print="ped-context"`, `<b>ПЭД-контекст:</b>`), в XLSX/HTML-XLS на листе «Происхождение» additive-строка
+    `ПЭД-контекст` (5 листов и CSV 16 колонок не изменены), в дайджесте/Telegram (`buildProvenanceShareText`: short + ID
+    предупреждений, без раздувания URL); `baseStrengthDigest`/`buildStrengthShareHash` не тронуты; без ПЭД-контекста
+    блока/строки нет; тесты на печать/XLSX/дайджест/Telegram/контроль.
+  - **Проверки второго прохода:** точечно 14 файлов / 294 теста passed; CI-список TA/Strong расширен
+    `strength-sport-ss-cycles.test.ts` (144 файла); финальный полный `npm run test:ta` — см. §5.
 - **Quick-режим:** мини-скрин показывает текущие значения (инвентарь/травмы/даты) без редактирования на месте; редактирование —
   в «Обычном»/«Про»; ack сбрасываются при изменении соответствующих полей. Онбординг неблокирующий.
 - **PM-подсказка:** берёт записи последнего `planId` из журнала; без `planId` не показывается; применение только по клику.
@@ -125,6 +149,22 @@
   правки ревью — тексты/токены/safety-гейты без новых экранов; `ss-apk-controls` и `ss-a11y-dialogs` зелёные в полном `test:ta`.
 - Ревью (`reviewer`, read-only): P0/P1 исправлены (см. §4), остаточные P2 зафиксированы там же.
 
+### Второй проход — закрытие остаточных P2 (2026-12-22)
+
+- `npm run type-check` (`tsc 6.0.3 --noEmit`) → **EXIT 0**, 0 ошибок.
+- `npm run test:ta` (332 файла, `--maxForks=1`, финальный прогон после всех правок) → **332 passed / 4218 tests passed,
+  EXIT 0** (856 с). Промежуточный полный прогон после W1–W4 (до `hrvMs`-правки ревью) — 332 passed / 4217 passed, EXIT 0.
+- Точечно: 14 файлов / 294 теста (W1–W4), затем 8 файлов / 164 теста после ревью-правки `hrvMs` — passed.
+- `node e2e/ta-planner-smoke.mjs` → **EXIT 0**: `[e2e:ta-planner] OK (vite dev): TA plan flow (build → plan cards →
+  export/library → quality) passed, 0 page/React errors.`
+- `npm run verify:apk-ci` → **OK** (`гейты по env, пути keystore совпадают с gradle.`); `npm run verify:apk-design` →
+  **OK** (`all APK design markers in place.`); Prettier по изменённым файлам — clean; `git diff --check` → EXIT 0.
+- `reviewer` (read-only): найден P2 `hrvMs → хранилище` — исправлен (одиночный `hrvMs` больше не передаётся в
+  `computeRecoveryMultiplier`; тесты storage-independence/worker-parity); P3 CI-список — добавлен
+  `strength-sport-ss-cycles.test.ts` (144 файла); P3-пробелы тестов закрыты (helper unit, known-id warning).
+- `verifier` (read-only): **PASS** — 8 файлов / 151 тест (на момент проверки), `verify:apk-*`, `git diff --check`,
+  семантика всех 6 движков и отсутствие посторонних файлов в нашем диффе подтверждены.
+
 ## 6. Коммит и пуш
 
 - Закоммичено и запушено в `origin/main` 2026-12-22 (обычный fast-forward push без force); в коммит вошли только файлы
@@ -135,3 +175,7 @@
 - Чужие WIP-файлы (ARM-доки, `.opencode/*`, nutrition, `styles-native.css`, `tsc-out.txt`, `docs/AGENTS-MEMORY.md` и т.п.)
   в коммит не включались.
 - Хэш коммита и вывод push — в `git log -1` / `git show --stat HEAD`.
+- Второй проход (закрытие остаточных P2) — отдельный коммит поверх `b1548f439`, также запушен в `origin/main`
+  fast-forward: 6 движков `src/engines/strength-sport`, 4 тест-файла (`ss-w23-safety-preflight`, `ss-w23-program-gates`,
+  `ss-w23-export-explanations`, `strength-sport-ss-cycles`), `strength-sport-params-schema.ts` + его тест,
+  `.github/workflows/ci.yml` (144 файла), 3 TA-дока. Посторонние WIP-файлы в оба коммита не входили.

@@ -536,5 +536,9 @@ WADA 2026 для соревнующихся; все экраны показыв�
 (`sanitizeStrengthPedNames`), единый safety-гейт builder/cycle/finalize/инъекций (`evaluateExerciseSafetyForProfile`),
 пост-финализация удаляет `excludedExercises` (+`removedExcluded`), чек-ин ≤2 → делод 1-й недели, `pedContext` в схеме и печати,
 `enhanced` = advanced в лимитах, `.ss-apk-done` ≥44px, `useId` в `StrengthPedContextCard`, provenance в
-`formatPlanSourceText` выводит `engineGenerated`/`derivedFrom`; остаточные P2: `plan.id` повторных блоков годового плана может
-совпадать (блоки года дедуплицируются отдельно), незавершённые equipment-токены `program-gates` — fail-open по дизайну.
+`formatPlanSourceText` выводит `engineGenerated`/`derivedFrom`. Второй проход (2026-12-22) закрыл остаточные P2:
+HRV-паритет `cycle↔builder` (`ssRecoveryMultWithHrv`), `mockMeet` цикла при исключённых рывке/толчке (гейт + тест),
+уникальные детерминированные `plan.id` повторных блоков года, `avoidAxialLoad` в path A (неосевые замены, warning если
+замены нет) + warning для неизвестного упражнения при заданном инвентаре (fail-open сохранён), ПЭД-блок с предупреждениями
+в печати/XLSX/дайджесте/Telegram. Осознанно вне: `PED-12` (фарм-зона), `scripts/check-apk-markers.mjs` (чужой WIP),
+T-3/F-9/F-15/PAR-7, CV/LLM/wearable.

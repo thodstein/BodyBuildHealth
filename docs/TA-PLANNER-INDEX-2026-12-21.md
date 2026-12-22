@@ -173,7 +173,7 @@
   shared guards `TP-C-04` (`strength-sport-shared-guards.engine.ts`), CI-список и синхронизация доков.
 - **Итоговые числа:** `SS_CYCLES` — **47** (19 ТА / 19 стронг / 9 гибрид; 26 explicit / 21 not_stated), сплит-паттернов — **29**,
   SS-id — **101** (`KNOWN_IDS` 99→101 после C-1), схема параметров — **88** спек (87 top-level `StrengthSportInput` + `volumeWaveByLift`;
-  добавлен `pedContext`: quick 19, advisory 4, snapshot 3, none 5),
+  добавлен `pedContext`: quick 19, advisory 4, snapshot 4, none 5),
   Exercise Lab — **92/101** `biomech` и **92/101** `targetMuscle`; тест-файлов зоны `test:ta` — **332** (219 engine + 113 UI), из них
   новых `ss-w23-*` + `ta-work-modes-ui` — **24**; CI-шаг «Run TA/Strong planner regression tests» дополнен всеми новыми файлами.
 - **Подробности, команды и честные ограничения:** `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md` (включая `PED-12` вне зоны
@@ -186,4 +186,10 @@
   (24/10/5) и в прогнозе пика; `pedContext` в схеме/снимке/печати; provenance в `formatPlanSourceText` выводит
   `engineGenerated`/`derivedFrom`; альт-пути Constructor (сезон/мультистарт/год) получают safety/предпочтения
   (`ssProfileSafetyPatch`); critical-гейт пересчитывает итоги; catalog-adapt → `cycleMode='adapt'`; `.ss-apk-done` ≥44px;
-  `useId` в `StrengthPedContextCard`. Остаточные P2 зафиксированы в отчёте.
+  `useId` в `StrengthPedContextCard`.
+- **Второй проход (2026-12-22): закрытие остаточных P2:** HRV-паритет `cycle↔builder` (`ssRecoveryMultWithHrv`,
+  `weeklyBudget`/rationale цикла), `mockMeet` цикла скрыт при исключённых рывке/толчке (тест-lock), уникальные
+  детерминированные `plan.id` повторных блоков года (`_b${n}`), `avoidAxialLoad` в `program-gates` (конфликт `axial` →
+  неосевые замены; warning без замены) + warning для неизвестного упражнения при заданном инвентаре (fail-open сохранён),
+  ПЭД-блок с предупреждениями `PED-R*` в печати/XLSX («Происхождение»)/HTML-XLS/дайджесте/Telegram; точечно 14 файлов /
+  294 теста passed, финальные гейты — в отчёте §5. Вне зоны: `PED-12` (фарм-слой), T-3/F-9/F-15/PAR-7, CV/LLM/wearable.

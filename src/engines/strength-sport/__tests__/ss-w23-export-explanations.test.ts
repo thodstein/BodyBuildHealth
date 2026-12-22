@@ -52,6 +52,11 @@ function explanationRows(plan: StrengthSportPlan): any[][] {
   return XLSX.utils.sheet_to_json(wb.Sheets['Пояснения'], { header: 1, defval: '' });
 }
 
+function provenanceRows(plan: StrengthSportPlan): any[][] {
+  const wb = XLSX.read(buildStrengthXlsxBuffer(plan), { type: 'array' });
+  return XLSX.utils.sheet_to_json(wb.Sheets['Происхождение'], { header: 1, defval: '' });
+}
+
 function uniqueExerciseIds(plan: StrengthSportPlan): string[] {
   const seen = new Set<string>();
   for (const wk of plan.weeksData || []) {
@@ -278,5 +283,74 @@ describe('W5C устойчивость: минимальный план без w
       expect(() => shareStrengthDigest(plan)).not.toThrow();
       expect(shareStrengthDigest(plan)).toContain('Стронг+ТА');
     }
+  });
+});
+
+describe('W6C: ПЭД-контекст с предупреждениями в печати/XLSX/дайджесте (additive)', () => {
+  function makePedPlan(): StrengthSportPlan {
+    return makePlan({ peds: ['trenbolone'], pedContext: { phase: 'on_cycle', contested: true } });
+  }
+
+  it('peds/pedContext: печать — data-print="ped-context" с PED-R без доз/имён; XLSX — строка «ПЭД-контекст»; дайджест/Telegram', () => {
+    const plan = makePedPlan();
+    const html = buildStrengthPrintHtml(plan);
+    expect(html).toContain('data-print="ped-context"');
+    const pedBlock = html.match(/<p data-print="ped-context"[^>]*>[\s\S]*?<\/p>/)?.[0] || '';
+    expect(pedBlock).toContain('<b>ПЭД-контекст:</b>');
+    expect(pedBlock).toMatch(/PED-R\d+/);
+    expect(pedBlock).toContain('дозы не назначаются');
+    expect(pedBlock).not.toContain('PED-R17');
+    expect(pedBlock).not.toMatch(DOSE_RE);
+    expect(pedBlock.toLowerCase()).not.toContain('trenbolone');
+    expect(html).not.toMatch(DOSE_RE);
+    expect(html.toLowerCase()).not.toContain('trenbolone');
+
+    const wb = XLSX.read(buildStrengthXlsxBuffer(plan), { type: 'array' });
+    expect(wb.SheetNames).toEqual(['План', 'Упражнения', 'Методика', 'Происхождение', 'Пояснения']);
+    const rows = provenanceRows(plan);
+    const pedRow = rows.find((r) => r[0] === 'ПЭД-контекст');
+    expect(pedRow).toBeTruthy();
+    expect(pedRow).toHaveLength(2);
+    const pedValue = String(pedRow![1]);
+    expect(pedValue).toMatch(/PED-R\d+/);
+    expect(pedValue).not.toContain('PED-R17');
+    expect(pedValue).not.toMatch(DOSE_RE);
+    expect(pedValue.toLowerCase()).not.toContain('trenbolone');
+
+    const digest = shareStrengthDigest(plan);
+    expect(digest).toContain('ПЭД-контекст');
+    expect(digest).toContain('дозы не назначаются');
+    expect(digest).not.toMatch(DOSE_RE);
+    expect(digest.toLowerCase()).not.toContain('trenbolone');
+    const decodedUrl = decodeURIComponent(buildStrengthTelegramUrl(plan));
+    expect(decodedUrl).toContain('ПЭД-контекст');
+    expect(decodedUrl).not.toMatch(DOSE_RE);
+
+    const xlsHtml = buildStrengthXlsxHtml(plan);
+    expect(xlsHtml).toContain('data-xlsx-ped-context="1"');
+    expect(xlsHtml).toContain('ПЭД-контекст:');
+    expect(xlsHtml).not.toMatch(DOSE_RE);
+    expect(xlsHtml.toLowerCase()).not.toContain('trenbolone');
+  });
+
+  it('только pedContext (без peds) тоже даёт блок; контроль без peds/pedContext — без блока/строки/строки дайджеста', () => {
+    const ctxOnly = makePlan({ pedContext: { contested: true } });
+    const ctxHtml = buildStrengthPrintHtml(ctxOnly);
+    expect(ctxHtml).toContain('data-print="ped-context"');
+    expect(ctxHtml).toMatch(/PED-R12/);
+
+    const plan = makePlan();
+    const html = buildStrengthPrintHtml(plan);
+    expect(html).not.toContain('data-print="ped-context"');
+
+    const wb = XLSX.read(buildStrengthXlsxBuffer(plan), { type: 'array' });
+    expect(wb.SheetNames).toEqual(['План', 'Упражнения', 'Методика', 'Происхождение', 'Пояснения']);
+    const rows = provenanceRows(plan);
+    expect(rows.some((r) => r[0] === 'ПЭД-контекст')).toBe(false);
+    expect(rows.flat().join('\n')).not.toContain('ПЭД-контекст');
+
+    expect(shareStrengthDigest(plan)).not.toContain('ПЭД-контекст');
+    expect(decodeURIComponent(buildStrengthTelegramUrl(plan))).not.toContain('ПЭД-контекст');
+    expect(buildStrengthXlsxHtml(plan)).not.toContain('data-xlsx-ped-context');
   });
 });

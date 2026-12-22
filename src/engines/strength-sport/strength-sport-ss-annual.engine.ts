@@ -61,6 +61,7 @@ export function buildAnnualFromSSCycles(
     return t;
   });
   const plans: StrengthSportPlan[] = [];
+  const usedPlanIds = new Set<string>();
   let carryInput: StrengthSportInput = baseInput;
   let blockStart = (baseInput as any).startDate as string | undefined;
   templates.forEach((t, idx) => {
@@ -89,6 +90,21 @@ export function buildAnnualFromSSCycles(
     // и отдельный блок расходятся по капам/MRV/валидации. finalize мутирует —
     // финализируем клон, а решение о прогрессии принимаем по исходному built.
     const block = finalizeStrengthSportPlan(structuredClone(built), { faithfulCycle: mode === 'faithful' } as any);
+    // plan.id = ss_catalog_<hash входа блока>: два одинаковых цикла без даты старта и
+    // без прогрессии ПМ дают тот же hash → тот же id. Блоки года обязаны иметь разные
+    // plan.id (id блока в annual = plan.id), поэтому коллизию разводим суффиксом по
+    // позиции блока — детерминированно, без Date/random. source/hash не трогаем.
+    if (usedPlanIds.has(block.id)) {
+      const baseId = block.id;
+      let n = idx + 1;
+      let uniqueId = `${baseId}_b${n}`;
+      while (usedPlanIds.has(uniqueId)) {
+        n += 1;
+        uniqueId = `${baseId}_b${n}`;
+      }
+      block.id = uniqueId;
+    }
+    usedPlanIds.add(block.id);
     plans.push(block);
     // Следующий блок стартует после предыдущего: иначе даты сессий и дат-тейпер
     // последнего блока считаются от начала года.

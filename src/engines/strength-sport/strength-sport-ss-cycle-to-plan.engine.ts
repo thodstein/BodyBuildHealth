@@ -51,6 +51,7 @@ import {
   orderByMethodSS,
   resolveWeekDateTaper,
   sanitizeStrengthPedNames,
+  ssRecoveryMultWithHrv,
   trendForLift,
   vbtHistLossPctFor,
   vbtThresholdsFor,
@@ -458,6 +459,15 @@ export function buildSSCyclePlan(
   const pullBaseWarned = new Set<string>();
   const weeksData: StrengthSportWeek[] = [];
   const contestEvents: any[] = Array.isArray((input as any).contest?.events) ? (input as any).contest.events : [];
+  // HRV-история (parity builder): только из снимка входа `hrvHistory`, без storage.
+  const recoveryHrv = ssRecoveryMultWithHrv({
+    bodyFat: (input as any).bodyFat,
+    leanMass: (input as any).leanMass,
+    sleepHours: (input as any).sleepHours,
+    stressLevel: (input as any).stressLevel,
+    hrvHistory: (input as any).hrvHistory,
+  });
+  if (recoveryHrv.note) rationale.push(recoveryHrv.note);
   const budget = computeSsWeeklyBudget({
     level: input.level,
     peds: input.peds,
@@ -467,13 +477,7 @@ export function buildSSCyclePlan(
     labMrvMultiplier: (input as any).labMrvMultiplier,
     calorieSurplus: (input as any).calorieSurplus,
     proteinPerKg: (input as any).proteinPerKg,
-    recovery: {
-      bodyFat: (input as any).bodyFat,
-      leanMass: (input as any).leanMass,
-      hrvMs: (input as any).hrvMs,
-      sleepHours: (input as any).sleepHours,
-      stressLevel: (input as any).stressLevel,
-    },
+    recoveryMult: recoveryHrv.recoveryMult,
   });
   const rawWeak = collectRawWeakPoints(input);
   const focusAny = (input as any).focus as string | null | undefined;

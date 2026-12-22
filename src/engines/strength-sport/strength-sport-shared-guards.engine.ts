@@ -11,6 +11,7 @@ import type { StrengthSportExercise, StrengthSportInput } from './strength-sport
 import { adaptForPEDsSS } from './strength-sport-ped-adaptation';
 import { computeNutritionMultiplier, computeRecoveryMultiplier } from '../recovery-budget.engine';
 import { vbtHistoryForLift } from './strength-sport-vbt.engine';
+import { hrvReport } from './strength-sport-hrv.engine';
 import { WL_WEAKPOINT_CORRECTION } from './strength-sport-weakpoint';
 import { SM_WEAKPOINT_CORRECTION } from './strength-sport-sm-biomechanics.engine';
 import { addDaysIso, daysUntil } from './strength-sport-ta-dates.engine';
@@ -48,6 +49,47 @@ export function ssLevelBaseSets(level?: string): number {
 /** Явный врачебный множитель MRV: только конечное положительное число, иначе 1. */
 export function ssLabMrvMultiplier(raw: unknown): number {
   return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 1;
+}
+
+export interface SsRecoveryHrvInput {
+  bodyFat?: number;
+  leanMass?: number;
+  sleepHours?: number;
+  stressLevel?: number;
+  hrvHistory?: unknown;
+}
+
+/**
+ * Recovery-множитель с HRV-историей (parity builder ↔ cycle): EWMA readiness
+ * только из снимка входа `hrvHistory` (≥7 конечных положительных чисел);
+ * без/короткая история — ровно computeRecoveryMultiplier(bodyFat/leanMass/sleep/stress), note = null.
+ *
+ * Одиночный `hrvMs` намеренно НЕ передаётся в computeRecoveryMultiplier: без явной базы он
+ * читал бы хранилище he_hrv_log через hrvSignalFromStore → недетерминизм worker/main.
+ * HRV-сигнал в build path — только из `hrvHistory` (детерминированно).
+ */
+export function ssRecoveryMultWithHrv(input: SsRecoveryHrvInput): { recoveryMult: number; note: string | null } {
+  let recoveryMult = computeRecoveryMultiplier({
+    bodyFat: input.bodyFat,
+    leanMass: input.leanMass,
+    sleepHours: input.sleepHours,
+    stressLevel: input.stressLevel,
+  });
+  let note: string | null = null;
+  try {
+    const rawHrv: unknown = input.hrvHistory;
+    const vals = Array.isArray(rawHrv)
+      ? rawHrv.filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
+      : [];
+    if (vals.length >= 7) {
+      const rep = hrvReport(vals);
+      if (rep) {
+        recoveryMult = Math.round(recoveryMult * rep.readinessMult * 100) / 100;
+        note = `HRV-история (${vals.length} значений) → readiness ×${rep.readinessMult.toFixed(2)} (recovery ×${recoveryMult.toFixed(2)})`;
+      }
+    }
+  } catch {}
+  return { recoveryMult, note };
 }
 
 export interface SsWeeklyBudgetInput {

@@ -49,11 +49,53 @@ function workModeLabelSS(plan: StrengthSportPlan): string | null {
   return null;
 }
 
+interface PedExportContext {
+  pedCtx: ReturnType<typeof buildStrengthSportPedContext>;
+  fullText: string;
+  shortText: string;
+}
+
+/**
+ * W6C: единый ПЭД-контекст для экспорта (печать/XLSX/дайджест/Telegram).
+ * null — если в inputSnapshot нет ни веществ профиля (peds), ни pedContext.
+ * Строится тем же движком; названия профильных веществ и дозы не выводятся.
+ */
+function buildPedExportContext(plan: StrengthSportPlan): PedExportContext | null {
+  const snap: any = plan?.inputSnapshot || {};
+  const hasPeds = Array.isArray(snap.peds) && snap.peds.length > 0;
+  if (!hasPeds && !snap.pedContext) return null;
+  const substances = Array.isArray(snap.peds)
+    ? snap.peds.filter((x: unknown): x is string => typeof x === 'string')
+    : [];
+  const pedCtx = buildStrengthSportPedContext({
+    substances,
+    phase: snap.pedContext?.phase,
+    contested: snap.pedContext?.contested === true,
+  });
+  return {
+    pedCtx,
+    fullText: formatPedContextText(pedCtx, 'full'),
+    shortText: formatPedContextText(pedCtx, 'short'),
+  };
+}
+
+/** Полный ПЭД-текст + нейтральная строка статуса (mrvMult = 1.00; дозы не назначаются). */
+function pedExportFullText(ped: PedExportContext): string {
+  const statusLine = ped.shortText.split('\n').pop() || '';
+  return statusLine ? `${ped.fullText}\n${statusLine}` : ped.fullText;
+}
+
 /** Волна 2A (TP-C-10): краткая строка происхождения (+ режим мастера) для дайджеста/Telegram. */
 function buildProvenanceShareText(plan: StrengthSportPlan): string {
   const lines = [formatPlanSourceText(plan.source)];
   const wm = workModeLabelSS(plan);
   if (wm) lines.push(`Режим мастера: ${wm}`);
+  const pedExport = buildPedExportContext(plan);
+  if (pedExport) {
+    const noticeIds = pedExport.pedCtx.notices.filter((n) => n.id !== 'PED-R17').map((n) => n.id);
+    const shortLine = pedExport.shortText.replace(/\n/g, ' | ');
+    lines.push(`ПЭД-контекст: ${shortLine}${noticeIds.length ? ` · ID предупреждений: ${noticeIds.join(', ')}` : ''}`);
+  }
   return lines.join('\n');
 }
 
@@ -765,18 +807,10 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
     }
     if (snap.weakPoints && snap.weakPoints.length)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Слабые лифты:</b> ${escHtml(snap.weakPoints.join(', '))} · объём ×1.15</p>`;
-    const hasPedBlock = (Array.isArray(snap.peds) && snap.peds.length > 0) || !!snap.pedContext;
-    if (hasPedBlock) {
-      const pedOnly = Array.isArray(snap.peds)
-        ? snap.peds.filter((x: unknown): x is string => typeof x === 'string')
-        : [];
-      const pedCtx = buildStrengthSportPedContext({
-        substances: pedOnly,
-        phase: snap.pedContext?.phase,
-        contested: snap.pedContext?.contested === true,
-      });
+    const pedExport = buildPedExportContext(plan);
+    if (pedExport) {
       extra += `<p data-print="ped-context" style="font-size:11px;margin:4px 0"><b>ПЭД-контекст:</b> ${escHtml(
-        formatPedContextText(pedCtx, 'short'),
+        pedExportFullText(pedExport),
       ).replace(/\n/g, '<br/>')}</p>`;
     }
     if (snap.competitionDate)
@@ -917,8 +951,13 @@ export function buildStrengthXlsxHtml(plan: StrengthSportPlan): string {
     ? `<div data-xlsx-watermark="1" style="margin:10px 0;padding:10px 12px;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;color:#92400e;font-weight:700;font-family:Arial">⚠ Демо-веса: не введены ПМ: ${esc(placeholderList.join(', '))} — план не персональный (placeholder 60/80/100/120).</div>`
     : '';
   // Волна 2A (TP-C-10/TP-M-6): происхождение и режим мастера в HTML-XLS (вне таблицы, 16 колонок не тронуты).
+  // W6C: ПЭД-контекст (полный текст предупреждений) — только при наличии peds/pedContext.
   const workModeText = workModeLabelSS(plan);
-  const provenanceHtml = `<div data-xlsx-provenance="1" style="margin:10px 0;padding:8px 10px;border:1px solid #e2e8f0;border-radius:6px;font-family:Arial;font-size:11px;color:#334155"><div><b>Происхождение</b></div><div>${esc(formatPlanSourceText(plan.source))}</div>${workModeText ? `<div><b>Режим мастера:</b> ${esc(workModeText)}</div>` : ''}</div>`;
+  const pedExport = buildPedExportContext(plan);
+  const pedProvenanceHtml = pedExport
+    ? `<div data-xlsx-ped-context="1"><b>ПЭД-контекст:</b> ${esc(pedExportFullText(pedExport)).replace(/\n/g, '<br/>')}</div>`
+    : '';
+  const provenanceHtml = `<div data-xlsx-provenance="1" style="margin:10px 0;padding:8px 10px;border:1px solid #e2e8f0;border-radius:6px;font-family:Arial;font-size:11px;color:#334155"><div><b>Происхождение</b></div><div>${esc(formatPlanSourceText(plan.source))}</div>${workModeText ? `<div><b>Режим мастера:</b> ${esc(workModeText)}</div>` : ''}${pedProvenanceHtml}</div>`;
   // W5C (§3.5): таблица «Пояснения» (L0–L3) в HTML-XLS фолбэке — additive, вне основной 16-колоночной таблицы.
   const explTable = buildExplanationTableRows(plan);
   const explTh = explTable.header
@@ -1077,10 +1116,13 @@ export function buildStrengthXlsxBuffer(plan: StrengthSportPlan): Uint8Array {
     ws3['!cols'] = [{ wch: 28 }, { wch: 80 }, { wch: 60 }];
     XLSX.utils.book_append_sheet(wb, ws3, 'Методика');
     // Лист 4: Происхождение (TP-C-10/TP-M-6) — additive к 3 листам; режим мастера только при наличии.
+    // W6C: ПЭД-контекст (фаза/классы/предупреждения PED-R с источниками) — только при наличии peds/pedContext.
     const provRows: any[][] = [['Параметр', 'Значение'].map(escXlsxCell)];
     provRows.push([escXlsxCell('Происхождение'), escXlsxCell(formatPlanSourceText(plan.source))]);
     const workModeLabel = workModeLabelSS(plan);
     if (workModeLabel) provRows.push([escXlsxCell('Режим мастера'), escXlsxCell(workModeLabel)]);
+    const pedExport = buildPedExportContext(plan);
+    if (pedExport) provRows.push([escXlsxCell('ПЭД-контекст'), escXlsxCell(pedExport.fullText)]);
     const ws4 = XLSX.utils.aoa_to_sheet(provRows);
     ws4['!cols'] = [{ wch: 24 }, { wch: 100 }];
     XLSX.utils.book_append_sheet(wb, ws4, 'Происхождение');

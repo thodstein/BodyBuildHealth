@@ -566,7 +566,7 @@ describe('W4C: честные статусы полей (effect/source)', () => 
     for (const key of ['hrvZone', 'cardioSuggested', 'readinessSafety']) {
       expect(specByKey(key)!.effect, key).toBe('advisory');
     }
-    for (const key of ['userWorkMaxKeys', 'sessionsPerWeekActual', 'wlCategoryKg']) {
+    for (const key of ['userWorkMaxKeys', 'sessionsPerWeekActual', 'wlCategoryKg', 'hrvMs']) {
       expect(specByKey(key)!.effect, key).toBe('snapshot');
     }
     for (const key of [
@@ -587,10 +587,12 @@ describe('W4C: честные статусы полей (effect/source)', () => 
     for (const key of ['userWorkMaxKeys', 'sessionsPerWeekActual', 'cycleConsent']) {
       expect(specByKey(key)!.source, key).toBe('default');
     }
-    // Новые поля 2A: HRV-снимок влияет на план, workMode — UI-only, readinessSafety — advisory.
+    // Новые поля 2A: HRV-история влияет на план, одиночный hrvMs — снимок (детерминизм: без localStorage),
+    // workMode — UI-only, readinessSafety — advisory.
     const hrvHistory = specByKey('hrvHistory')!;
     expect(hrvHistory.effect).toBe('plan');
     expect(hrvHistory.modes).toEqual(['quick', 'normal', 'pro']);
+    expect(specByKey('hrvMs')!.effect).toBe('snapshot');
     const workMode = specByKey('workMode')!;
     expect(workMode.source).toBe('user');
     expect(workMode.effect).toBe('none');
@@ -610,7 +612,7 @@ describe('W4C: честные статусы полей (effect/source)', () => 
     expect(byEffect.plan).toBeGreaterThan(50);
     expect(byEffect.none).toBe(5);
     expect(byEffect.advisory).toBe(4);
-    expect(byEffect.snapshot).toBe(3);
+    expect(byEffect.snapshot).toBe(4);
     // TP-B-08: новый параметр лимита сессии — влияет на план, доступен в normal/pro.
     const durationCap = specByKey('sessionDurationCapMin')!;
     expect(durationCap.effect).toBe('plan');

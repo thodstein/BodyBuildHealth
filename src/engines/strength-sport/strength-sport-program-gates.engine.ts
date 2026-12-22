@@ -71,7 +71,7 @@ export interface StrengthSportProgramGateResult {
   adaptations: StrengthSportGateAdaptation[];
 }
 
-type GateConflictType = 'excluded' | 'injury' | 'mobility' | 'equipment';
+type GateConflictType = 'excluded' | 'injury' | 'mobility' | 'axial' | 'equipment';
 
 interface GateConflictCause {
   type: GateConflictType;
@@ -258,6 +258,9 @@ function collectConflictCauses(
   if (isMobilityRestricted(id, profile.mobilityRestrictions)) {
     causes.push({ type: 'mobility' });
   }
+  if (profile.avoidAxialLoad && isAxialLoadExerciseSS(id)) {
+    causes.push({ type: 'axial' });
+  }
   if (!isEquipmentAvailableFor(id, profile.equipment)) {
     const need = equipmentRequirementFor(id) || 'specialty';
     causes.push({ type: 'equipment', need, specialty: need === 'specialty' });
@@ -269,6 +272,7 @@ function primaryAdaptationKind(causes: GateConflictCause[]): StrengthSportGateAd
   if (causes.some((c) => c.type === 'excluded')) return 'exclusion_swap';
   if (causes.some((c) => c.type === 'injury')) return 'safety_swap';
   if (causes.some((c) => c.type === 'mobility')) return 'mobility_swap';
+  if (causes.some((c) => c.type === 'axial')) return 'safety_swap';
   return 'equipment_fallback';
 }
 
@@ -310,6 +314,7 @@ function candidateFullyAllowed(
   hardInjury: boolean,
 ): boolean {
   if (candidateBlocksSafety(targetId, profile, excludedSet, hardInjury)) return false;
+  if (profile.avoidAxialLoad && isAxialLoadExerciseSS(targetId)) return false;
   if (!isEquipmentAvailableFor(targetId, profile.equipment)) return false;
   return true;
 }
@@ -333,7 +338,13 @@ function findReplacement(
     const fb = resolveSpecialtyFallback(id);
     // P1 (ревью): фолбэк спец-снаряда тоже обязан проходить гейт оборудования профиля,
     // иначе план получит упражнение, недоступное в зале пользователя.
-    if (fb && fb.toLowerCase() !== id.toLowerCase() && candidateFullyAllowed(fb, profile, excludedSet, hardInjury)) {
+    // При avoidAxialLoad осевой фолбэк пропускаем и идём к неосевым альтернативам.
+    if (
+      fb &&
+      fb.toLowerCase() !== id.toLowerCase() &&
+      !(profile.avoidAxialLoad && isAxialLoadExerciseSS(fb)) &&
+      candidateFullyAllowed(fb, profile, excludedSet, hardInjury)
+    ) {
       return { toId: fb, via: 'strong_fallback' };
     }
   }
@@ -401,6 +412,9 @@ function adaptationReason(
     return `Исключено пользователем: «${fromName}» (${fromId}) → «${toName}» (${toId})`;
   }
   if (kind === 'safety_swap') {
+    if (causes.some((c) => c.type === 'axial') && !causes.some((c) => c.type === 'injury')) {
+      return `Ограничение осевой нагрузки: «${fromName}» (${fromId}) → «${toName}» (${toId})`;
+    }
     return `Жёсткая травма: «${fromName}» (${fromId}) → «${toName}» (${toId})`;
   }
   if (kind === 'mobility_swap') {
@@ -414,7 +428,7 @@ function adaptationReason(
   return `Нет оборудования (${label}): «${fromName}» (${fromId}) → «${toName}» (${toId})`;
 }
 
-function blockerReason(type: Exclude<GateConflictType, 'equipment'>, fromId: string, fromName: string): string {
+function blockerReason(type: 'excluded' | 'injury' | 'mobility', fromId: string, fromName: string): string {
   if (type === 'excluded') {
     return `Исключено пользователем: «${fromName}» (${fromId}) — безопасная замена не найдена`;
   }
@@ -590,13 +604,25 @@ export function evaluateProgramForProfile(
   const excludedSet = new Set(normalizeIdList(p.excludedExercises).map((s) => s.toLowerCase()));
   const gentleAffected: string[] = [];
   const usedSuggestedTargets = new Set<string>();
+  const unknownEquipmentWarned = new Set<string>();
 
   for (const id of ids) {
+    const fromName = nameById.get(id.toLowerCase()) || metaNameFor(id) || id;
+    // Неизвестное каталогу SS упражнение при явном списке инвентаря — fail-open,
+    // но честно предупреждаем, что проверка оборудования для него не выполнялась.
+    if (eqRaw && eqRaw.length > 0 && !isKnownExerciseId(id)) {
+      const key = id.toLowerCase();
+      if (!unknownEquipmentWarned.has(key)) {
+        unknownEquipmentWarned.add(key);
+        warnings.push(
+          `Оборудование для «${fromName}» (${id}) не указано в каталоге SS — проверка инвентаря пропущена (не блок)`,
+        );
+      }
+    }
     const causes = collectConflictCauses(id, p, excludedSet, hardInjury);
     if (causes.length > 0) {
       conflictIds.push(id);
       const kind = primaryAdaptationKind(causes);
-      const fromName = nameById.get(id.toLowerCase()) || metaNameFor(id) || id;
       const replacement = findReplacement(id, fromName, causes, p, excludedSet, hardInjury, usedSuggestedTargets);
       if (replacement) {
         const toName = metaNameFor(replacement.toId) || replacement.toId;
@@ -607,9 +633,18 @@ export function evaluateProgramForProfile(
           reason: adaptationReason(kind, id, fromName, replacement.toId, toName, causes, replacement.via),
         });
       } else {
-        const primary = causes.find((c) => c.type !== 'equipment');
-        if (primary) {
-          blockers.push(blockerReason(primary.type as Exclude<GateConflictType, 'equipment'>, id, fromName));
+        const blocking = causes.find(
+          (c): c is GateConflictCause & { type: 'excluded' | 'injury' | 'mobility' } =>
+            c.type === 'excluded' || c.type === 'injury' || c.type === 'mobility',
+        );
+        if (blocking) {
+          blockers.push(blockerReason(blocking.type, id, fromName));
+        } else if (causes.some((c) => c.type === 'axial') && !causes.some((c) => c.type === 'equipment')) {
+          // Осевая нагрузка — предпочтение (как preferNonAxial в пуле): без неосевой
+          // замены упражнение остаётся, но не блокирует программу.
+          warnings.push(
+            `Ограничение осевой нагрузки (avoidAxialLoad): «${fromName}» (${id}) — неосевая замена не найдена, упражнение оставлено; проверьте профиль/инвентарь`,
+          );
         } else {
           const eqCause = causes.find((c) => c.type === 'equipment');
           if (eqCause?.specialty && meta.needsSpecialty) {

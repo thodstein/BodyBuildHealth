@@ -14,6 +14,7 @@ import {
   evaluateProgramForProfile,
   type StrengthSportGateProfile,
 } from '../strength-sport-program-gates.engine';
+import { isAxialLoadExerciseSS } from '../strength-sport-mobility';
 
 function mustCycle(id: string): SSCycleTemplate {
   const t = getSSCycleById(id);
@@ -24,6 +25,38 @@ function mustCycle(id: string): SSCycleTemplate {
 const TA_GENERAL = mustCycle('ss-ta-general-8');
 const TA_BULGARIAN = mustCycle('ss-ta-bulgarian');
 const SM_STATIC = mustCycle('ss-sm-static-12');
+
+function singleExerciseTemplate(id: string, name: string, group = 'legs'): SSCycleTemplate {
+  const day = () => ({
+    tag: 'test_day',
+    character: 'тяж' as const,
+    exercises: [
+      {
+        id,
+        name,
+        group,
+        sets: [{ pct: 0.7, reps: 5, sets: 3 }],
+      },
+    ],
+  });
+  return {
+    meta: {
+      id: 'ss-test-synthetic',
+      title: 'Synthetic test cycle',
+      mode: 'weightlifting',
+      weeks: 1,
+      sessionsPerWeek: 1,
+      level: ['beginner', 'intermediate', 'advanced'],
+      period: 'base',
+      equipment: ['barbell'],
+      description: 'test',
+      howItWorks: 'test',
+      conditions: [],
+    },
+    week1: [day()],
+    weeks: [[day()]],
+  };
+}
 
 describe('ss-w23 program gates: collectTemplateExerciseIds', () => {
   it('собирает уникальные id из weeks/week1 в порядке появления', () => {
@@ -207,6 +240,86 @@ describe('ss-w23 program gates: оборудование', () => {
       expect(ids, `замена ${a.fromId} не применилась`).not.toContain(a.fromId);
       expect(ids, `цель ${a.toId} отсутствует`).toContain(a.toId);
     }
+  });
+});
+
+describe('ss-w23 program gates: avoidAxialLoad (путь A)', () => {
+  it('avoidAxialLoad: true на ТА-цикле → axial-конфликты, замены только неосевые и безопасные', () => {
+    const profile: StrengthSportGateProfile = { avoidAxialLoad: true };
+    const axialTemplateIds = collectTemplateExerciseIds(TA_GENERAL).filter((id) => isAxialLoadExerciseSS(id));
+    expect(axialTemplateIds.length).toBeGreaterThan(0);
+    expect(axialTemplateIds).toContain('back_squat');
+
+    const res = evaluateProgramForProfile(TA_GENERAL, profile);
+    expect(res.status).not.toBe('ok');
+    for (const id of axialTemplateIds) expect(res.conflictIds).toContain(id);
+    for (const a of res.adaptations) {
+      expect(isAxialLoadExerciseSS(a.toId), `${a.fromId}→${a.toId}`).toBe(false);
+      expect(evaluateExerciseSafetyForProfile(a.toId, profile).allowed, `${a.fromId}→${a.toId}`).toBe(true);
+      expect(a.kind).toBe('safety_swap');
+      expect(a.reason).toMatch(/Ограничение осевой нагрузки/);
+    }
+
+    // Контроль: без avoidAxialLoad исходный шаблон по-прежнему содержит осевые упражнения
+    const control = evaluateProgramForProfile(TA_GENERAL, {});
+    expect(control.conflictIds).toEqual([]);
+    expect(collectTemplateExerciseIds(TA_GENERAL).some((id) => isAxialLoadExerciseSS(id))).toBe(true);
+
+    const adapted = adaptSSCycleTemplateForProfile(TA_GENERAL, profile);
+    expect(adapted.blockers).toEqual([]);
+    if (adapted.blockers.length === 0) {
+      for (const id of collectTemplateExerciseIds(adapted.template)) {
+        expect(isAxialLoadExerciseSS(id), id).toBe(false);
+      }
+    }
+  });
+
+  it('axial-only конфликт без замены: не блокирует, предупреждает и оставляет упражнение', () => {
+    const template = singleExerciseTemplate('custom_squat', 'Custom squat');
+    expect(isAxialLoadExerciseSS('custom_squat')).toBe(true);
+
+    const res = evaluateProgramForProfile(template, { avoidAxialLoad: true });
+    expect(res.status).toBe('requires_adaptation');
+    expect(res.blockers).toEqual([]);
+    expect(res.conflictIds).toContain('custom_squat');
+    expect(res.warnings.some((w) => /Ограничение осевой нагрузки/.test(w))).toBe(true);
+    for (const a of res.adaptations) {
+      expect(isAxialLoadExerciseSS(a.toId)).toBe(false);
+      expect(a.kind).toBe('safety_swap');
+      expect(a.reason).toMatch(/^Ограничение осевой нагрузки:/);
+    }
+
+    // Ни одной неосевой замены нет (bodyweight-кандидаты отсекаются, прочее — по инвентарю):
+    // axial-only не даёт blocker, а оставляет упражнение с предупреждением.
+    const noReplacement = evaluateProgramForProfile(template, {
+      avoidAxialLoad: true,
+      equipment: ['bodyweight'],
+    });
+    expect(noReplacement.status).toBe('requires_adaptation');
+    expect(noReplacement.blockers).toEqual([]);
+    expect(noReplacement.adaptations).toEqual([]);
+    expect(noReplacement.warnings.some((w) => /неосевая замена не найдена/.test(w))).toBe(true);
+    expect(noReplacement.warnings.some((w) => /Ограничение осевой нагрузки/.test(w))).toBe(true);
+  });
+});
+
+describe('ss-w23 program gates: неизвестное упражнение + инвентарь', () => {
+  it('неизвестный id при явном equipment → fail-open предупреждение без блокера; без equipment — тишина', () => {
+    const template = singleExerciseTemplate('custom_weird_move', 'Custom weird move', 'core');
+    const withEq = evaluateProgramForProfile(template, { equipment: ['barbell'] });
+    expect(withEq.status).not.toBe('ok');
+    expect(withEq.blockers).toEqual([]);
+    expect(withEq.conflictIds).toEqual([]);
+    expect(withEq.warnings.some((w) => /не указано в каталоге/.test(w))).toBe(true);
+    expect(withEq.warnings.filter((w) => /не указано в каталоге/.test(w))).toHaveLength(1);
+
+    const withoutEq = evaluateProgramForProfile(template, {});
+    expect(withoutEq.status).toBe('ok');
+    expect(withoutEq.warnings.some((w) => /не указано в каталоге/.test(w))).toBe(false);
+
+    // Известные каталогу SS упражнения не получают это предупреждение даже при явном equipment.
+    const knownEq = evaluateProgramForProfile(TA_GENERAL, { equipment: ['barbell', 'other'] });
+    expect(knownEq.warnings.some((w) => /не указано в каталоге/.test(w))).toBe(false);
   });
 });
 
