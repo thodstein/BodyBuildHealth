@@ -223,19 +223,31 @@
   `deleteSession` проверяет фактическую запись (`saveSessions`), а `dropAbsorbedArmLiveSessions` возвращает
   `removed/failed` и не скрывает сбой очистки.
 
-**Проверки волны (23.12.2026, после правок ревью)**
+**Добивка 23.12.2026 08:30 (Asia/Vladivostok)**
+- `arm-live-log.engine.ts`: `finishArmSessionWithLiveLog` — единая точка завершения ARM-сессии из
+  `SessionPlayer` (absorb → `finishSessionWithSave` → удаление поглощённых только при `saved`), возвращает
+  `absorbedIds/removedIds/cleanupFailed`; `SessionPlayer.finish()` использует её при `track==='arm'`.
+- Тесты движка: успешное слияние + удаление поглощённой записи, `empty`-сессия без удаления, сбой очистки
+  при успешном сохранении объединённой (`cleanupFailed`).
+- `arm-rulebook-panel.tsx`: кнопка «Опенер из замеров» подставляет опенер из единого профиля
+  `he_arm_measurements_v1` по выбранному снаряду (`axle_60mm→axleKg`, `saxon_bar_*→saxonKg`,
+  `country_crush_2→countryCrushKg`, `blue_fat_gripz→fatGripzKg`, `hub_freestyle→hubKg`) — legacy-панель
+  правил подключена к единому профилю замеров.
+- UI-тесты: кнопка опенера из замеров; обновлён source-guard `SessionPlayer` (вызов
+  `finishArmSessionWithLiveLog`).
+
+**Проверки волны (23.12.2026, 08:30; после чужих коммитов TR/TA/nutrition/combat)**
 | Проверка | Результат |
 |---|---|
 | `npm run type-check` | EXIT=0 |
-| Движок ARM (180 файлов, 3 чанка, после чужих коммитов TR/TA/nutrition) | **1034 + 852 + 680 = 2566 tests passed**, EXIT=0 |
-| ARM UI (98 файлов: прежние 96 + `arm-v3-tools.test.tsx` + date-canon) | **547 + 326 = 873 tests passed**, EXIT=0 |
-| Новые тесты волны | `arm-v3-residuals.test.ts` 19 tests + `arm-v3-tools.test.tsx` 11 tests passed |
-| SessionPlayer/execution/pl-guards после правки absorb | 9 files / 197 tests passed |
-| workout-logger suites (после проверки deleteSession) | 7 files / 65 tests passed |
+| Движок ARM (180 файлов, 3 чанка) | **1034 + 852 + 682 = 2568 tests passed**, EXIT=0 |
+| ARM UI (98 файлов: прежние 96 + `arm-v3-tools.test.tsx` + date-canon) | **547 + 327 = 874 tests passed**, EXIT=0 |
+| Новые тесты волны | `arm-v3-residuals.test.ts` 21 tests + `arm-v3-tools.test.tsx` 12 tests passed |
+| SessionPlayer/execution/pl-guards/workout-logger/pl-runtime | **17 files / 269 tests passed** |
 | `npm run verify:apk-design` | OK: all APK design markers in place |
 | `npx prettier --check` (изменённые ARM-файлы + отчёт) | All matched files use Prettier code style |
 | `git diff --check` (изменённые ARM-файлы) | EXIT=0 |
-| `npm run build` | EXIT=0 (1m 1s); `arm-planner-entry-CP5jw--V.js` 744.88 kB (gzip 205.12 kB) |
+| `npm run build` | EXIT=0 (1m 5s); `arm-planner-entry-DOHPj9iC.js` 745.45 kB (gzip 205.29 kB) |
 | `node e2e/arm-auto-smoke.mjs` | PASS (home/library/detail/fast/plan/why/analysis/export/pro/ped) |
 
 **Остаточные внешние границы (после волны)**

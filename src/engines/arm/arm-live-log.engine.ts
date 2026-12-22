@@ -322,6 +322,33 @@ export function dropAbsorbedArmLiveSessions(ids: string[]): { removed: string[];
   return { removed, failed };
 }
 
+/**
+ * Завершение ARM-сессии из SessionPlayer: поглощает ранее сохранённые live-лог
+ * подходы (если есть), сохраняет объединённую сессию и только при `saved` удаляет
+ * поглощённые записи. Возвращает результат finishSessionWithSave + отчёт очистки.
+ */
+export function finishArmSessionWithLiveLog(
+  session: any,
+  noteText: string,
+  durationOverride?: number,
+  dayLabel = '',
+): ReturnType<typeof finishSessionWithSave> & {
+  absorbedIds: string[];
+  removedIds: string[];
+  cleanupFailed: string[];
+} {
+  const merged = absorbArmLiveLogIntoSession(session, { dayLabel });
+  const result = finishSessionWithSave(merged.session, noteText, durationOverride);
+  let cleanup: { removed: string[]; failed: string[] } = { removed: [], failed: [] };
+  if (result.saved) cleanup = dropAbsorbedArmLiveSessions(merged.absorbedIds);
+  return {
+    ...result,
+    absorbedIds: merged.absorbedIds,
+    removedIds: cleanup.removed,
+    cleanupFailed: cleanup.failed,
+  };
+}
+
 export function saveArmLiveLogToDiary(input: ArmLiveLogInput): ArmLiveLogResult {
   const errors: string[] = [];
   const exercises = Array.isArray(input?.exercises) ? input.exercises : [];

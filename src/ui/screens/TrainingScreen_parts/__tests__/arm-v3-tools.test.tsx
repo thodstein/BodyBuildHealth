@@ -8,6 +8,7 @@ import { ArmPlanViewerV2 } from '../arm-plan-viewer-v2';
 import { ArmBackupRestoreCard, ArmCoachWorkspaceCard, ArmProtocolImportCard } from '../arm-v3-tools';
 import { ArmLiveLogCard } from '../arm-live-log-card';
 import { ArmGripCard } from '../ArmGripCard';
+import { ArmRulebookPanel } from '../arm-rulebook-panel';
 import { buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../../engines/arm/arm-finalize.engine';
 import { downloadArmXlsx } from '../../../../engines/arm/arm-xlsx-export';
@@ -122,8 +123,7 @@ describe('ARM hub/live wiring guards', () => {
     const player = readFileSync(resolve(dir, '../SRCBBScreen_parts/SessionPlayer.tsx'), 'utf8');
     expect(player).toContain("track === 'arm'");
     expect(player).toContain('ArmLiveLogCard');
-    expect(player).toContain('absorbArmLiveLogIntoSession(sess, { dayLabel: day?.label');
-    expect(player).toContain('if (saved) dropAbsorbedArmLiveSessions(armMerge.absorbedIds)');
+    expect(player).toContain("finishArmSessionWithLiveLog(sess, noteText, effectiveSessionDur, day?.label || '')");
     const zone = readFileSync(resolve(dir, 'ExecutionZone.tsx'), 'utf8');
     expect(zone).toContain('track={plRuntime?.track}');
   });
@@ -138,6 +138,16 @@ describe('ARM hub/live wiring guards', () => {
     expect(inputs.find((i) => i.getAttribute('placeholder') === '60')?.value).toBe('62.5');
     expect(inputs.find((i) => i.getAttribute('placeholder') === '30')?.value).toBe('31');
     expect(inputs.find((i) => i.getAttribute('placeholder') === '50')?.value).toBe('52');
+  });
+
+  it('ArmRulebookPanel can fill opener from unified measurements for selected implement', () => {
+    localStorage.setItem('he_arm_measurements_v1', JSON.stringify({ version: 1, values: { axleKg: 120 } }));
+    const { container } = render(<ArmRulebookPanel discipline="armlifting" />);
+    const btn = container.querySelector('[data-arm="rulebook-use-measurement"]') as HTMLButtonElement | null;
+    expect(btn).toBeTruthy();
+    fireEvent.click(btn!);
+    const opener = container.querySelector('input[aria-label="Опенер кг"]') as HTMLInputElement;
+    expect(opener.value).toBe('120');
   });
 });
 

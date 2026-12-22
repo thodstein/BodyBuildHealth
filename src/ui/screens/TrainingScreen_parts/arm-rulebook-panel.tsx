@@ -11,7 +11,9 @@
  * вывод помечен event-specific, решение по допуску/протоколу — за организатором.
  */
 import React from 'react';
-import { AdBanner, AdCard, AdChip, AdField, AdGrid, AdSec, AdStat } from './arm-design-system';
+import { AdBanner, AdBtn, AdCard, AdChip, AdField, AdGrid, AdSec, AdStat } from './arm-design-system';
+import { loadArmMeasurements } from '../../../engines/arm/arm-measurements.store';
+import type { ArmMeasurementKey } from '../../../engines/arm/arm-measurements.engine';
 import {
   ARMLIFTING_USA_2026_SNAPSHOT,
   WAF_2026_FOULS,
@@ -57,6 +59,16 @@ const IMPLEMENTS: Array<{ id: ArmliftingUsaImplement; label: string }> = [
   { id: 'blue_fat_gripz', label: 'Blue Fat Gripz DOH (Super Series)' },
   { id: 'hub_freestyle', label: 'Freestyle Hub (Super Series)' },
 ];
+
+/** Снаряд протокола → ключ единого профиля замеров ARM (для подстановки опенера). */
+const IMPL_MEASUREMENT_KEY: Partial<Record<ArmliftingUsaImplement, ArmMeasurementKey>> = {
+  axle_60mm: 'axleKg',
+  saxon_bar_2x5: 'saxonKg',
+  saxon_bar_3x4: 'saxonKg',
+  country_crush_2: 'countryCrushKg',
+  blue_fat_gripz: 'fatGripzKg',
+  hub_freestyle: 'hubKg',
+};
 
 const ATTEMPT_MODE_LABELS: Record<ArmliftingAttemptMode, string> = {
   unlimited: 'без лимита попыток в минуту',
@@ -226,6 +238,16 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
 
   const protocol = React.useMemo(() => getImplementProtocolFor(ARMLIFTING_USA_2026_SNAPSHOT, impl), [impl]);
   const platformRule = React.useMemo(() => platformRuleFor(platformRuleImpl), [platformRuleImpl]);
+  const measurementKg = React.useMemo(() => {
+    const key = IMPL_MEASUREMENT_KEY[impl];
+    if (!key) return undefined;
+    try {
+      const v = loadArmMeasurements()?.values?.[key];
+      return typeof v === 'number' && v > 0 ? v : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [impl]);
 
   const platformRulesSection = (
     <AdSec
@@ -819,6 +841,17 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
               />
             </AdField>
           </AdGrid>
+          {measurementKg != null ? (
+            <div className="ad-row" style={{ marginTop: 8 }}>
+              <AdBtn
+                variant="ghost"
+                data-arm="rulebook-use-measurement"
+                onClick={() => setStartKg(String(measurementKg))}
+              >
+                Опенер из замеров: {measurementKg} кг
+              </AdBtn>
+            </div>
+          ) : null}
           {protocol ? (
             <>
               <div
