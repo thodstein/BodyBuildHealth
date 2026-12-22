@@ -14,6 +14,7 @@
  *  - «→ В скрининг» переносит ТОЛЬКО измеренные признаки (bbPoseScreeningPatch).
  *  - Состояние результата живёт в хабе (проп `saved`): переключение табов его не теряет.
  */
+import { copyOrShareText } from '../../../core/apk-share';
 import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { isNativeApp } from '../../../core/app-platform';
@@ -359,7 +360,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
           <ul style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 11, color: 'var(--text, #fff)', lineHeight: 1.5 }}>
             {lines.map((l, i) => <li key={i}>{l}</li>)}
           </ul>
-          <div style={{ fontSize: 9.5, color: 'var(--text-soft, #94a3b8)', marginTop: 4, lineHeight: 1.45 }}>{BB_POSE_APPLY_NOTE}</div>
+          <div style={{ fontSize: 10, color: 'var(--text-soft, #94a3b8)', marginTop: 4, lineHeight: 1.45 }}>{BB_POSE_APPLY_NOTE}</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
             <button
               type="button"
@@ -374,8 +375,8 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
               onClick={async () => {
                 try {
                   const text = `Видео-разбор (${view === 'front' ? 'фронтально' : 'сбоку'}): ${lines.join(' · ')}`;
-                  if (navigator?.clipboard?.writeText) await navigator.clipboard.writeText(text);
-                  flash('📋 Скопировано');
+                  const res = await copyOrShareText(text, 'Видео-разбор позы');
+                  flash(res === 'failed' ? 'Не удалось скопировать' : '📋 Скопировано');
                 } catch { flash('Не удалось скопировать'); }
               }}
               style={btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.12)', 'var(--text, #fff)')}

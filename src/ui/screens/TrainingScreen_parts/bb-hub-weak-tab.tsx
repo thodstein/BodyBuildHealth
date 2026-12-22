@@ -12,6 +12,7 @@
  */
 import React from 'react';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
+import { ruCount } from '../../../engines/ru-plural';
 import { ACCENT } from './training-ui';
 import type { BBState } from './BBDiagnosticsHub';
 
@@ -116,7 +117,7 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                       {correctiveTopByZone[z] && correctiveTopByZone[z].length > 0 && (
                         <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.22)' }} data-bb="corrective-card" data-zone={z}>
                           <b style={{ color: 'var(--accent, #00e68a)', fontSize: 11 }}>🛠 Коррекция по скринингам (доза + техника)</b>
-                          <span style={{ color: 'var(--text, #fff)', fontSize: 10 }} data-bb="corrective-coverage"> · зона: {correctiveTopByZone[z].length} вариантов</span>
+                          <span style={{ color: 'var(--text, #fff)', fontSize: 10 }} data-bb="corrective-coverage"> · зона: {ruCount(correctiveTopByZone[z].length, ['вариант', 'варианта', 'вариантов'])}</span>
                           {(corrInPlanDropped[z] || 0) > 0 && (
                             <div style={{ marginTop: 2, fontSize: 10, color: 'var(--text, #fff)' }} data-bb="corrective-inplan-note">
                               ⓘ Скрыто {corrInPlanDropped[z]}: упражнение уже есть в плане — показаны альтернативы

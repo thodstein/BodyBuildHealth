@@ -301,7 +301,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                     type="button"
                     onClick={onGoOrtho}
                     data-bb="ortho-open"
-                    style={{ minHeight: 36, padding: '6px 10px', borderRadius: 8, background: 'rgba(244,63,94,0.14)', border: '1px solid rgba(244,63,94,0.28)', color: 'var(--text, #fff)', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}
+                    style={{ minHeight: 44, padding: '8px 12px', borderRadius: 8, background: 'rgba(244,63,94,0.14)', border: '1px solid rgba(244,63,94,0.28)', color: 'var(--text, #fff)', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}
                   >Открыть ортопедию</button>
                 </div>
                 {orthoSummary.urgent > 0 && (
@@ -332,7 +332,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
               <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="screen-history">
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
                   <b style={{ fontSize: 11, color: 'var(--text, #fff)' }}>📸 Снимки скрининга ({screenHist.length})</b>
-                  <button onClick={() => {
+                  <button type="button" onClick={() => {
                     // П1/R7: снимок v:3 — OHS + D1–D5 + R1–R6 коды (legacy без v / v:2 мигрируют в дельте, не регрессом)
                     const today = localIsoDate();
                     const entry = { date: today, fails: screenCodes, v: 3 };

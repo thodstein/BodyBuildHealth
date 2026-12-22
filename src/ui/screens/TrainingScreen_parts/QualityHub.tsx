@@ -16,7 +16,7 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
     <div className="train-qualitytool" style={{ padding: 4 }}>
       <div
         style={{
-          fontSize: 9,
+          fontSize: 10,
           color: '#fff',
           marginBottom: 8,
           padding: '6px 10px',

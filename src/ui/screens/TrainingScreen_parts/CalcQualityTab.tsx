@@ -1,6 +1,9 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { computePlanQualityFor } from '../../../engines/manual-constructor';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
+import { isCapacitorNative } from '../../../core/app-platform';
+import { saveTextFile } from '../../../core/native-bridge';
+import { copyOrShareText } from '../../../core/apk-share';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { GROUP_RU } from './program-types';
 import { loadTrainingProfile } from './training-profile';
@@ -86,7 +89,7 @@ export const CalcQualityTab: React.FC<{
   );
   const labMult = labAdjust.mrvMultiplier;
 
-  // Подхватываем дозы ПЕД из профиля для точного расчета (если включен учет)
+  // Подхватываем дозы ПЕД из профиля для точного расчета (what-if режим НЕ мутирует he_pl_session)
   const pedDoses = useMemo(() => {
     try {
       const raw = JSON.parse(localStorage.getItem('he_pl_session') || '{}');
@@ -95,28 +98,24 @@ export const CalcQualityTab: React.FC<{
       return {};
     }
   }, []);
+  const [pedDosesEdit, setPedDosesEdit] = useState<Record<string, number>>(() => pedDoses);
+  useEffect(() => {
+    setPedDosesEdit(pedDoses);
+  }, [pedDoses]);
+
   const peds = useMemo(() => {
     if (!usePed) return [];
+    const fromEdits = Object.entries(pedDosesEdit)
+      .filter(([, dose]) => Number(dose) > 0)
+      .map(([k]) => k);
+    if (fromEdits.length) return fromEdits as any;
     try {
       const sp = JSON.parse(localStorage.getItem('he_pl_session') || '{}');
       const list = sp?.peds as string[] | undefined;
       if (Array.isArray(list) && list.length) return list as any;
     } catch {}
     return prof.onCourse ? (['AAS'] as any) : [];
-  }, [usePed, prof.onCourse]);
-
-  const [pedDosesEdit, setPedDosesEdit] = useState<Record<string, number>>(() => pedDoses);
-  useEffect(() => {
-    setPedDosesEdit(pedDoses);
-  }, [pedDoses]);
-  useEffect(() => {
-    if (!usePed) return;
-    try {
-      const cur = JSON.parse(localStorage.getItem('he_pl_session') || '{}');
-      const next = { ...cur, pedDoses: pedDosesEdit };
-      localStorage.setItem('he_pl_session', JSON.stringify(next));
-    } catch {}
-  }, [pedDosesEdit, usePed]);
+  }, [usePed, pedDosesEdit, prof.onCourse]);
 
   const pedAdapt = useMemo(() => {
     if (!usePed || peds.length === 0) return null;
@@ -183,7 +182,9 @@ export const CalcQualityTab: React.FC<{
   const v2 = useMemo(() => {
     if (!selectedProgram) return null;
     try {
-      const input = deriveV2InputFromProgram(selectedProgram as any, division, effectiveLevel);
+      const progForCalc = programForDivision(selectedProgram, division, (id: string) => getCycleById(id));
+      if (!progForCalc) return null;
+      const input = deriveV2InputFromProgram(progForCalc as any, division, effectiveLevel);
       if (!input) return null;
       return composeQualityScoreV2(input);
     } catch {
@@ -241,7 +242,7 @@ export const CalcQualityTab: React.FC<{
         </div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
           {(['bb', 'pl'] as Division[]).map((d) => (
-            <button
+            <button type="button"
               key={d}
               onClick={() => setDivision(d)}
               style={{
@@ -274,7 +275,7 @@ export const CalcQualityTab: React.FC<{
             Нет сохранённых программ. Создайте программу в «Планировщик» → «Мои программы» — и здесь появится полный
             разбор: объём по группам (MEV/MAV/MRV), PED-коррекция, лабораторная коррекция, рекомендации.
           </div>
-          <button
+          <button type="button"
             onClick={onBuildPlan}
             style={{
               padding: '10px 16px',
@@ -302,7 +303,7 @@ export const CalcQualityTab: React.FC<{
         </div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
           {(['bb', 'pl'] as Division[]).map((d) => (
-            <button
+            <button type="button"
               key={d}
               onClick={() => setDivision(d)}
               style={{
@@ -339,7 +340,7 @@ export const CalcQualityTab: React.FC<{
               ? 'ББ-программа хранит недели → сессии → блоки (мышечные группы). Создайте ББ-план в ПЛ/ББ-авто или ручном конструкторе.'
               : 'ПЛ-программа хранит недели → дни → упражнения (присед/жим/тяга). Клонируйте СРЦ-цикл или создайте кастом.'}
           </div>
-          <button
+          <button type="button"
             onClick={onBuildPlan}
             style={{
               padding: '10px 16px',
@@ -378,7 +379,7 @@ export const CalcQualityTab: React.FC<{
           <div style={{ fontSize: 12, color: '#fff', marginBottom: 12 }}>
             Недостаточно данных для оценки. Добавьте упражнения в программу «{selectedProgram?.meta.title}».
           </div>
-          <button
+          <button type="button"
             onClick={onBuildPlan}
             style={{
               padding: '10px 16px',
@@ -556,7 +557,7 @@ export const CalcQualityTab: React.FC<{
         {(['bb', 'pl'] as Division[]).map((d) => {
           const active = division === d;
           return (
-            <button
+            <button type="button"
               key={d}
               onClick={() => setDivision(d)}
               style={{
@@ -609,7 +610,7 @@ export const CalcQualityTab: React.FC<{
             {pedOn ? '💉 На курсе — ПЕД учитывается' : '🌱 Натурал — без ПЕД'}
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button
+            <button type="button"
               onClick={() => setUsePed(false)}
               style={{
                 flex: 1,
@@ -625,7 +626,7 @@ export const CalcQualityTab: React.FC<{
             >
               Натурал
             </button>
-            <button
+            <button type="button"
               onClick={() => setUsePed(true)}
               style={{
                 flex: 1,
@@ -648,14 +649,14 @@ export const CalcQualityTab: React.FC<{
                 const on = courseIntensity === k;
                 const label = k === 'mild' ? 'Mild' : k === 'moderate' ? 'Moderate' : 'Heavy';
                 return (
-                  <button
+                  <button type="button"
                     key={k}
                     onClick={() => setCourseIntensity(k)}
                     style={{
                       padding: '4px 8px',
                       borderRadius: 7,
                       cursor: 'pointer',
-                      fontSize: 9,
+                      fontSize: 10,
                       fontWeight: 700,
                       border: on ? '1px solid #f87171' : '1px solid rgba(255,255,255,0.08)',
                       background: on ? 'rgba(239,68,68,0.12)' : 'transparent',
@@ -707,7 +708,7 @@ export const CalcQualityTab: React.FC<{
           )}
           {pedOn && pedAdapt && (
             <>
-              <div style={{ fontSize: 9, color: '#fff', lineHeight: 1.3 }}>
+              <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>
                 MRV ×{pedAdapt.combinedMrvMultiplier.toFixed(2)} · Восст ×
                 {pedAdapt.combinedRecoveryMultiplier.toFixed(2)} ·{' '}
                 {pedAdapt.periWorkoutCarbs === 'high' ? 'Углеводы высокие' : 'Углеводы умеренные'}
@@ -715,7 +716,7 @@ export const CalcQualityTab: React.FC<{
               {pedAdapt.perPED.length > 0 && (
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 10,
                     color: '#fff',
                     lineHeight: 1.4,
                     display: 'flex',
@@ -739,7 +740,7 @@ export const CalcQualityTab: React.FC<{
                 </div>
               )}
               {pedAdapt.rationale.slice(0, 2).map((r, i) => (
-                <div key={i} style={{ fontSize: 8, color: '#fff', lineHeight: 1.3 }}>
+                <div key={i} style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>
                   • {r}
                 </div>
               ))}
@@ -749,7 +750,7 @@ export const CalcQualityTab: React.FC<{
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-        <button
+        <button type="button"
           onClick={() => setUseLab((v) => !v)}
           style={{
             flex: 1,
@@ -766,7 +767,7 @@ export const CalcQualityTab: React.FC<{
         >
           {useLab ? `🧪 Лаборатория учтена ×${labMult.toFixed(2)}` : '🧪 Учитывать лабораторию'}
         </button>
-        <button
+        <button type="button"
           onClick={() => setShowDetails((v) => !v)}
           style={{
             padding: '8px 12px',
@@ -796,7 +797,7 @@ export const CalcQualityTab: React.FC<{
           }}
         >
           {linked.labAnalysis ? (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginBottom: 6, fontSize: 9 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginBottom: 6, fontSize: 10 }}>
               {/* Проход 153: неизмеренный индекс печатается «—», а не числом
                   подставленной нормы; серый цвет = данных нет.
                   Проход 198: шкала индексов — 0..100 ступеней главной модели,
@@ -914,7 +915,7 @@ export const CalcQualityTab: React.FC<{
             {analysis.score - analysisNatural.score > 0
               ? `+${analysis.score - analysisNatural.score}`
               : `${analysis.score - analysisNatural.score}`}{' '}
-            баллов
+            {ruCount(Math.abs(analysis.score - analysisNatural.score), ['балл', 'балла', 'баллов']).replace(/^\d+\s+/, '')}
           </span>
         </div>
       )}
@@ -938,7 +939,7 @@ export const CalcQualityTab: React.FC<{
             🔀 Гибрид: оцените обе вкладки — <b>ББ</b> и <b>ПЛ</b> отдельно, затем сравните PRO-корректировки.
           </span>
           <span style={{ color: '#a78bfa', fontWeight: 700 }}>{division === 'bb' ? 'ББ вид' : 'ПЛ вид'}</span>
-          <button
+          <button type="button"
             onClick={() => setDivision((d) => (d === 'bb' ? 'pl' : 'bb'))}
             style={{
               padding: '4px 8px',
@@ -947,7 +948,7 @@ export const CalcQualityTab: React.FC<{
               background: 'rgba(167,139,250,0.12)',
               color: '#a78bfa',
               cursor: 'pointer',
-              fontSize: 9,
+              fontSize: 10,
               fontWeight: 700,
             }}
           >
@@ -961,7 +962,7 @@ export const CalcQualityTab: React.FC<{
         analysis={analysis}
         division={division}
         sc={sc}
-        contextLine={`Уровень ${effectiveLevel} · ${pedOn ? `ПЕД ×${pedAdapt?.combinedMrvMultiplier.toFixed(2) ?? '1.2'}` : 'Натурал'} · Лаб ×${labMult.toFixed(2)} · ${division === 'bb' ? 'ББ-объём по мышцам' : 'ПЛ-объём по группам'} · ${analysis.perMuscle.length} групп`}
+        contextLine={`Уровень ${effectiveLevel} · ${pedOn ? `ПЕД ×${pedAdapt?.combinedMrvMultiplier?.toFixed(2) ?? '1.00'}` : 'Натурал'} · Лаб ×${labMult.toFixed(2)} · ${division === 'bb' ? 'ББ-объём по мышцам' : 'ПЛ-объём по группам'} · ${analysis.perMuscle.length} групп`}
       />
 
       <PerMuscleBars perMuscle={analysis.perMuscle} division={division} />
@@ -983,7 +984,8 @@ export const CalcQualityTab: React.FC<{
             }}
           >
             <span style={{ fontSize: 11, fontWeight: 800, color: pro.scoreDelta >= 0 ? '#22c55e' : '#f87171' }}>
-              PRO-корректировка: {pro.scoreDelta >= 0 ? `+${pro.scoreDelta}` : `${pro.scoreDelta}`} баллов
+              PRO-корректировка: {pro.scoreDelta >= 0 ? `+${pro.scoreDelta}` : `${pro.scoreDelta}`}{' '}
+              {ruCount(Math.abs(pro.scoreDelta), ['балл', 'балла', 'баллов']).replace(/^\d+\s+/, '')}
             </span>
             <span style={{ fontSize: 11, fontWeight: 800, color: sc }}>
               Итог PRO: {Math.max(0, Math.min(100, analysis.score + pro.scoreDelta))}/100
@@ -1028,7 +1030,7 @@ export const CalcQualityTab: React.FC<{
                       {p.distinct} / {p.expected.length} {p.ok ? '✓' : '⚠'}
                     </span>
                     {!p.ok && p.distinct > 0 && (
-                      <button
+                      <button type="button"
                         onClick={() => {
                           const missing = p.expected.find((x) => !p.patterns.includes(x));
                           if (!missing) return;
@@ -1047,7 +1049,7 @@ export const CalcQualityTab: React.FC<{
                           background: 'rgba(96,165,250,0.08)',
                           color: '#60a5fa',
                           cursor: 'pointer',
-                          fontSize: 9,
+                          fontSize: 10,
                           fontWeight: 700,
                         }}
                       >
@@ -1058,7 +1060,7 @@ export const CalcQualityTab: React.FC<{
                 </div>
               ))}
               {pro.patterns.every((p) => p.ok) && (
-                <div style={{ fontSize: 9, color: '#22c55e', marginTop: 4 }}>
+                <div style={{ fontSize: 10, color: '#22c55e', marginTop: 4 }}>
                   Паттерны покрыты — разнообразие достаточное для гипертрофии/силы.
                 </div>
               )}
@@ -1096,7 +1098,7 @@ export const CalcQualityTab: React.FC<{
                       {Math.round(a.coverage * 100)}% {a.ok ? '✓' : '⚠'}
                     </span>
                     {!a.ok && a.angles.length > 0 && (
-                      <button
+                      <button type="button"
                         onClick={() => {
                           const missing = a.expected.find((x) => !a.angles.includes(x));
                           if (!missing) return;
@@ -1115,7 +1117,7 @@ export const CalcQualityTab: React.FC<{
                           background: 'rgba(96,165,250,0.08)',
                           color: '#60a5fa',
                           cursor: 'pointer',
-                          fontSize: 9,
+                          fontSize: 10,
                           fontWeight: 700,
                         }}
                       >
@@ -1159,7 +1161,7 @@ export const CalcQualityTab: React.FC<{
                       {s.ok ? 'есть ✓' : 'нет ✕'}
                     </span>
                     {!s.ok && (
-                      <button
+                      <button type="button"
                         onClick={() => {
                           try {
                             applyToPlanner({
@@ -1176,7 +1178,7 @@ export const CalcQualityTab: React.FC<{
                           background: 'rgba(96,165,250,0.08)',
                           color: '#60a5fa',
                           cursor: 'pointer',
-                          fontSize: 9,
+                          fontSize: 10,
                           fontWeight: 700,
                         }}
                       >
@@ -1207,7 +1209,7 @@ export const CalcQualityTab: React.FC<{
                 · distinct: {pro.technique.distinct.join(', ') || 'нет'}
               </div>
               {pro.technique.issue && (
-                <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 4 }}>{pro.technique.issue}</div>
+                <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>{pro.technique.issue}</div>
               )}
             </div>
 
@@ -1227,10 +1229,10 @@ export const CalcQualityTab: React.FC<{
                 {Math.round(pro.goalAlignment.stretchCoverage * 100)}%
               </div>
               {pro.goalAlignment.issue && (
-                <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 4 }}>{pro.goalAlignment.issue}</div>
+                <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>{pro.goalAlignment.issue}</div>
               )}
               {pro.goalAlignment.recommendation && (
-                <div style={{ fontSize: 9, color: '#22c55e', marginTop: 4 }}>💡 {pro.goalAlignment.recommendation}</div>
+                <div style={{ fontSize: 10, color: '#22c55e', marginTop: 4 }}>💡 {pro.goalAlignment.recommendation}</div>
               )}
             </div>
 
@@ -1269,7 +1271,7 @@ export const CalcQualityTab: React.FC<{
           title={selectedProgram.meta.title}
           division={division}
           level={effectiveLevel}
-          pedLabel={pedOn ? `ПЕД ×${pedAdapt?.combinedMrvMultiplier.toFixed(2) ?? '1.2'}` : 'Натурал'}
+          pedLabel={pedOn ? `ПЕД ×${pedAdapt?.combinedMrvMultiplier?.toFixed(2) ?? '1.00'}` : 'Натурал'}
           base={{ score: analysis.score, grade: analysis.grade, perMuscle: analysis.perMuscle }}
           v2={v2}
           overloadFix={overloadFix}
@@ -1313,7 +1315,7 @@ export const CalcQualityTab: React.FC<{
             Методики: superset {bbReportExtras.superset} · техники {bbReportExtras.tech}{' '}
             {bbReportExtras.dup ? `· DUP ${bbReportExtras.dup}` : ''}
           </div>
-          <div style={{ fontSize: 9, color: '#fff', marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
             Источник: bb-report.engine (фазы/методики/баланс) — без дубля PRO-паттернов.
           </div>
         </div>
@@ -1340,7 +1342,7 @@ export const CalcQualityTab: React.FC<{
             · Недель {plReportExtras.weeks} · Пик КПШ {plReportExtras.peakK} · Прогрессия{' '}
             {plReportExtras.progPct >= 0 ? `+${plReportExtras.progPct}` : plReportExtras.progPct}%
           </div>
-          <div style={{ fontSize: 9, color: '#fff', marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
             Источник: PLPlanView/лмс (фазы/тапер) — тоннаж/КПШ уже в графиках.
           </div>
         </div>
@@ -1403,7 +1405,7 @@ export const CalcQualityTab: React.FC<{
               </div>
             </div>
           )}
-          <div style={{ fontSize: 9, color: '#fff', marginTop: 6, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 10, color: '#fff', marginTop: 6, lineHeight: 1.4 }}>
             Тоннаж = Σвес×пов×под×Множ · КПШ = Σпов×под · Ср.вес = Тоннаж/КПШ · Инт.отн = Ср.вес/(PM×Множ) · УОИ =
             ΣКПШ×Коэф/ΣКПШ · Инт.Ф+Б = Σk(вес/PM)×вес×пов×под×Множ×Коэф. По Прилепину: оптимум 60-70% — КПШ 18-30,
             70-80% — 12-24 и т.д.
@@ -1482,7 +1484,7 @@ export const CalcQualityTab: React.FC<{
               </div>
             </div>
           )}
-          <div style={{ fontSize: 9, color: '#fff', marginTop: 6, lineHeight: 1.3 }}>
+          <div style={{ fontSize: 10, color: '#fff', marginTop: 6, lineHeight: 1.3 }}>
             Israetel: MEV/MAV/MRV по уровню; Schoenfeld: частота 2×/нед для гипертрофии; Helms: hard-cap по уровню (нач
             3/ сред 6/ продв 10). Зелёный — тяж, голубой — памп, красный пунктир — MRV.
           </div>
@@ -1498,7 +1500,7 @@ export const CalcQualityTab: React.FC<{
             <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
               <div style={{ marginBottom: 6 }}>
                 <b style={{ color: ACCENT }}>Методология:</b> MEV/MAV/MRV из <i>Israetel Hypertrophy Guide</i> по уровню
-                ({effectiveLevel}) + PED-надбавка {pedOn ? `×${pedAdapt?.combinedMrvMultiplier.toFixed(2)}` : '×1.0'} +
+                ({effectiveLevel}) + PED-надбавка {pedOn ? `×${pedAdapt?.combinedMrvMultiplier?.toFixed(2) ?? '1.00'}` : '×1.0'} +
                 лаб-коррекция ×{labMult.toFixed(2)}. Пик — макс недельный объём, среднее — по мезоциклу.
               </div>
               <div style={{ marginBottom: 6 }}>
@@ -1520,7 +1522,7 @@ export const CalcQualityTab: React.FC<{
                 <b>Паттерны/углы:</b> Israetel 2020 (exercise variation), Contreras 2013 (glute), Schoenfeld 2021
                 (stretch-mediated hypertrophy — удлинённая позиция +10-15% роста).
               </div>
-              <div style={{ fontSize: 9, color: '#fff' }}>
+              <div style={{ fontSize: 10, color: '#fff' }}>
                 Подсказка: ББ пик 85-95% MRV, ПЛ 70-85% MRV. PED dose-aware (кривая AAS 0-3000мг, GH 0-15МЕ),
                 лаборатория 0.7-1.0 по печени/почкам/воспалению. Техники: ББ 10-30%, ПЛ 5-15%.
               </div>
@@ -1530,7 +1532,7 @@ export const CalcQualityTab: React.FC<{
       )}
 
       <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <button
+        <button type="button"
           onClick={onBuildPlan}
           style={{
             flex: 1,
@@ -1546,7 +1548,7 @@ export const CalcQualityTab: React.FC<{
         >
           📋 Редактировать программу
         </button>
-        <button
+        <button type="button"
           onClick={() => setDivision((d) => (d === 'bb' ? 'pl' : 'bb'))}
           style={{
             padding: '10px 12px',
@@ -1563,7 +1565,7 @@ export const CalcQualityTab: React.FC<{
         </button>
       </div>
       <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <button
+        <button type="button"
           onClick={() => {
             if (!pro) return;
             const recs = pro.totalRecommendations.slice(0, 6).join('\n');
@@ -1575,10 +1577,11 @@ export const CalcQualityTab: React.FC<{
                 data: { groups: pro.patterns.filter((p) => !p.ok).map((p) => p.muscle) } as any,
               });
             } catch {}
-            navigator.clipboard?.writeText(recs).catch(() => {});
+            void copyOrShareText(recs, 'Рекомендации PRO');
           }}
           style={{
             flex: 1,
+            minHeight: 44,
             padding: '9px 10px',
             borderRadius: 10,
             border: '1px solid rgba(96,165,250,0.3)',
@@ -1591,7 +1594,7 @@ export const CalcQualityTab: React.FC<{
         >
           🛠 Применить рекомендации PRO
         </button>
-        <button
+        <button type="button"
           onClick={() => {
             const header = `Калькулятор качества — ${division === 'bb' ? 'ББ' : 'ПЛ'} — ${selectedProgram?.meta.title || ''}`;
             const proScore = pro ? Math.max(0, Math.min(100, analysis.score + pro.scoreDelta)) : analysis.score;
@@ -1607,7 +1610,7 @@ export const CalcQualityTab: React.FC<{
               [
                 'Уровень',
                 effectiveLevel,
-                pedOn ? `ПЕД ×${pedAdapt?.combinedMrvMultiplier.toFixed(2)}` : 'Натурал',
+                pedOn ? `ПЕД ×${pedAdapt?.combinedMrvMultiplier?.toFixed(2) ?? '1.00'}` : 'Натурал',
                 `Лаб ×${labMult.toFixed(2)}`,
               ],
               [],
@@ -1700,16 +1703,21 @@ export const CalcQualityTab: React.FC<{
               ]);
             }
             const csv = linesCsv.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-            const blobCsv = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-            const urlCsv = URL.createObjectURL(blobCsv);
-            const aCsv = document.createElement('a');
-            aCsv.href = urlCsv;
-            aCsv.download = `quality-${division}-${(selectedProgram?.meta.title || 'program').replace(/\s+/g, '_')}.csv`;
-            aCsv.click();
-            URL.revokeObjectURL(urlCsv);
+            const csvName = `quality-${division}-${(selectedProgram?.meta.title || 'program').replace(/\s+/g, '_')}.csv`;
+            if (isCapacitorNative()) {
+              void saveTextFile(csvName, csv);
+            } else {
+              const blobCsv = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+              const urlCsv = URL.createObjectURL(blobCsv);
+              const aCsv = document.createElement('a');
+              aCsv.href = urlCsv;
+              aCsv.download = csvName;
+              aCsv.click();
+              URL.revokeObjectURL(urlCsv);
+            }
             const lines = [
               header,
-              `Уровень: ${effectiveLevel} · ${pedOn ? `ПЕД ×${pedAdapt?.combinedMrvMultiplier.toFixed(2)}` : 'Натурал'} · Лаб ×${labMult.toFixed(2)}`,
+              `Уровень: ${effectiveLevel} · ${pedOn ? `ПЕД ×${pedAdapt?.combinedMrvMultiplier?.toFixed(2) ?? '1.00'}` : 'Натурал'} · Лаб ×${labMult.toFixed(2)}`,
               `Оценка: ${analysis.score}/100 ${analysis.grade} · PRO: ${pro ? Math.max(0, Math.min(100, analysis.score + pro.scoreDelta)) : analysis.score}/100`,
               `--- Объём ---`,
               ...analysis.perMuscle.map(
@@ -1741,17 +1749,23 @@ export const CalcQualityTab: React.FC<{
                 : []),
             ];
             const text = lines.join('\n');
-            navigator.clipboard?.writeText(text).catch(() => {});
-            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `quality-${division}-${(selectedProgram?.meta.title || 'program').replace(/\s+/g, '_')}.txt`;
-            a.click();
-            URL.revokeObjectURL(url);
+            void copyOrShareText(text, header);
+            const txtName = `quality-${division}-${(selectedProgram?.meta.title || 'program').replace(/\s+/g, '_')}.txt`;
+            if (isCapacitorNative()) {
+              void saveTextFile(txtName, text);
+            } else {
+              const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = txtName;
+              a.click();
+              URL.revokeObjectURL(url);
+            }
           }}
           style={{
             flex: 1,
+            minHeight: 44,
             padding: '9px 10px',
             borderRadius: 10,
             border: '1px solid rgba(255,255,255,0.1)',
@@ -1765,8 +1779,17 @@ export const CalcQualityTab: React.FC<{
           📤 Экспорт отчёта
         </button>
         <button
-          onClick={() => window.print()}
+          type="button"
+          onClick={() => {
+            if (isCapacitorNative()) {
+              const summary = `Калькулятор качества — ${division === 'bb' ? 'ББ' : 'ПЛ'} — ${selectedProgram?.meta.title || ''}\nОценка: ${analysis.score}/100 ${analysis.grade}`;
+              void copyOrShareText(summary, 'Отчёт качества');
+              return;
+            }
+            window.print();
+          }}
           style={{
+            minHeight: 44,
             padding: '9px 10px',
             borderRadius: 10,
             border: '1px solid rgba(255,255,255,0.1)',

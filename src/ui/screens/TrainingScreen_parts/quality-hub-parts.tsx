@@ -3,7 +3,7 @@
  * useQualityProgram (выбор программы + разделение), useQualityCharts (все чарты/экстры),
  * QualityScoreCard (кольцо 0-100 + issues), PerMuscleBars (полосы MEV/MAV/MRV).
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { GROUP_RU } from './program-types';
 import { loadUserPrograms } from '../../../engines/user-program/program-store';
@@ -18,9 +18,19 @@ export type QualityDivision = 'bb' | 'pl';
 
 const ru = (g: string) => GROUP_RU[g] || g;
 
-/** Выбор программы + разделение (было inline-стейтом CalcQualityTab, 1-в-1). */
+/** Выбор программы + разделение (с живым обновлением из localStorage и автосинком division). */
 export function useQualityProgram(propsProgram: UserProgram | null | undefined) {
-  const programs = useMemo(() => loadUserPrograms(), []);
+  const [storeRev, setStoreRev] = useState(0);
+  useEffect(() => {
+    const bump = () => setStoreRev((n) => n + 1);
+    window.addEventListener('storage', bump);
+    window.addEventListener('focus', bump);
+    return () => {
+      window.removeEventListener('storage', bump);
+      window.removeEventListener('focus', bump);
+    };
+  }, []);
+  const programs = useMemo(() => loadUserPrograms(), [storeRev]);
   const [selectedId, setSelectedId] = useState<string>(() => propsProgram?.meta.id || programs[0]?.meta.id || '');
   const [division, setDivision] = useState<QualityDivision>(() => {
     const p = propsProgram || programs[0];
@@ -34,6 +44,11 @@ export function useQualityProgram(propsProgram: UserProgram | null | undefined) 
     if (selectedId) return programs.find(p => p.meta.id === selectedId) || propsProgram || programs[0] || null;
     return propsProgram || programs[0] || null;
   }, [propsProgram, programs, selectedId]);
+  useEffect(() => {
+    if (!selectedProgram) return;
+    if (selectedProgram.meta.direction === 'pl') setDivision('pl');
+    else if (selectedProgram.meta.direction === 'bb') setDivision('bb');
+  }, [selectedProgram?.meta.id, selectedProgram?.meta.direction]);
   const isHybrid = selectedProgram?.meta.direction === 'hybrid';
   return { programs, selectedId, setSelectedId, division, setDivision, selectedProgram, isHybrid };
 }
@@ -98,13 +113,37 @@ export function useQualityCharts(
     try {
       const per = analysis?.perMuscle || [];
       if (!per.length) return null;
-      return per.map(p => ({
-        muscle: ru(p.muscle),
-        sets: p.peakSets,
-        тяж: Math.round(p.peakSets * 0.6),
-        памп: Math.round(p.peakSets * 0.4),
-        mrv: p.mrv,
-      }));
+      const weeks: any[] = (selectedProgram.bb as any).weeks || [];
+      const heavyByMu: Record<string, number> = {};
+      const pumpByMu: Record<string, number> = {};
+      for (const w of weeks) {
+        for (const s of (w.sessions || [])) {
+          for (const b of (s.blocks || [])) {
+            const mu = String(b.muscle || '').toLowerCase();
+            if (!mu) continue;
+            for (const st of (b.sets || [])) {
+              const r = Number(st?.reps);
+              if (!Number.isFinite(r) || r <= 0) continue;
+              if (r <= 6) heavyByMu[mu] = (heavyByMu[mu] || 0) + 1;
+              else pumpByMu[mu] = (pumpByMu[mu] || 0) + 1;
+            }
+          }
+        }
+      }
+      return per.map(p => {
+        const mu = String(p.muscle || '').toLowerCase();
+        const h = heavyByMu[mu] || 0;
+        const pm = pumpByMu[mu] || 0;
+        const tot = h + pm;
+        const heavyRatio = tot > 0 ? h / tot : 0.6;
+        return {
+          muscle: ru(p.muscle),
+          sets: p.peakSets,
+          тяж: Math.round(p.peakSets * heavyRatio),
+          памп: p.peakSets - Math.round(p.peakSets * heavyRatio),
+          mrv: p.mrv,
+        };
+      });
     } catch { return null; }
   }, [selectedProgram, division, analysis]);
 
@@ -145,7 +184,7 @@ export function useQualityCharts(
     try {
       const weeks: any[] = (selectedProgram.bb as any).weeks || [];
       if (!weeks.length) return null;
-      const totalWeeks = weeks.length;
+      const totalWeeks = Math.max(1, weeks.length);
       const freq: Record<string, number> = {};
       let hardSets = 0, totalSets = 0, rirSum = 0, rirN = 0, tonnage = 0, effectiveSets = 0;
       const perMuscleSets: Record<string, number> = {};
@@ -154,25 +193,26 @@ export function useQualityCharts(
           const musclesInSess = new Set<string>();
           for (const b of (s.blocks || [])) {
             const mu = String(b.muscle || '').toLowerCase();
+            const setList: any[] = b.sets || [];
             if (mu) {
               musclesInSess.add(mu);
-              perMuscleSets[mu] = (perMuscleSets[mu] || 0) + (b.sets?.length || 0);
+              perMuscleSets[mu] = (perMuscleSets[mu] || 0) + setList.length;
             }
-            const sets = (b.sets?.length || 0);
+            const sets = setList.length;
             totalSets += sets;
-            for (const st of (b.sets || [])) {
+            for (const st of setList) {
               const pct = (st as any).pctOf1RM ?? (st as any).pct ?? 0;
               const baseW = (st as any).weight;
-              const muKey = String(b.muscle || '').toLowerCase();
-              const fallback = wmOf(muKey);
+              const fallback = wmOf(mu);
               const wgt = Number.isFinite(baseW) && baseW > 0 ? baseW : (pct > 0 ? Math.round(fallback * pct) : fallback);
               const reps = Number(st.reps) || 8;
               tonnage += wgt * reps;
-              if ((st.rir ?? 2) <= 3 && reps >= 5) effectiveSets += 1;
+              const rir = Number.isFinite(st?.rir) ? Number(st.rir) : 2;
+              if (rir <= 3 && reps >= 5) effectiveSets += 1;
+              if (rir < 1) hardSets += 1;
+              rirSum += rir;
+              rirN += 1;
             }
-            const rir = b.sets?.[0]?.rir ?? 2;
-            if (Number.isFinite(rir) && rir < 1) hardSets += sets;
-            if (Number.isFinite(rir)) { rirSum += rir * sets; rirN += sets; }
           }
           for (const mu of musclesInSess) freq[mu] = (freq[mu] || 0) + 1;
         }
@@ -180,7 +220,18 @@ export function useQualityCharts(
       const freqPerWeek: Record<string, number> = {};
       for (const [k, v] of Object.entries(freq)) freqPerWeek[k] = Math.round((v / totalWeeks) * 10) / 10;
       const avgFreq = Object.values(freqPerWeek).length ? (Object.values(freqPerWeek).reduce((a, b) => a + b, 0) / Object.values(freqPerWeek).length) : 0;
-      return { freqPerWeek, hardSets, totalSets, avgRir: rirN ? rirSum / rirN : 0, tonnage: Math.round(tonnage), effectiveSets, perMuscleSets, avgFreq: Math.round(avgFreq * 10) / 10 };
+      const perMuscleSetsPerWeek: Record<string, number> = {};
+      for (const [k, v] of Object.entries(perMuscleSets)) perMuscleSetsPerWeek[k] = Math.round((v / totalWeeks) * 10) / 10;
+      return {
+        freqPerWeek,
+        hardSets: Math.round((hardSets / totalWeeks) * 10) / 10,
+        totalSets: Math.round((totalSets / totalWeeks) * 10) / 10,
+        avgRir: rirN ? rirSum / rirN : 0,
+        tonnage: Math.round(tonnage / totalWeeks),
+        effectiveSets: Math.round((effectiveSets / totalWeeks) * 10) / 10,
+        perMuscleSets: perMuscleSetsPerWeek,
+        avgFreq: Math.round(avgFreq * 10) / 10,
+      };
     } catch { return null; }
   }, [selectedProgram, division]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -194,6 +245,21 @@ export function useQualityCharts(
         if (tpl) plWeeks = buildSyntheticPlWeeks(tpl as any) as any[];
       }
       if (!plWeeks.length) return null;
+      const workMax: any = (selectedProgram.pl as any).workMax || {};
+      const pmMap: Record<string, number> = {
+        'Присед': workMax.squat || wmOf('quads'),
+        'Приседания со штангой': workMax.squat || wmOf('quads'),
+        'Жим лежа': workMax.bench || wmOf('chest'),
+        'Жим лёжа': workMax.bench || wmOf('chest'),
+        'Становая тяга': workMax.dead || wmOf('back'),
+        'Тяга': workMax.dead || wmOf('back'),
+      };
+      const getPm = (name: string, muscle?: string) => {
+        if (pmMap[name] != null) return pmMap[name];
+        const n = norm(name);
+        for (const k of Object.keys(pmMap)) if (n.includes(norm(k)) || norm(k).includes(n)) return pmMap[k];
+        return wmOf(String(muscle || ''));
+      };
       const liftFreq: Record<string, number> = { squat: 0, bench: 0, dead: 0 };
       let totalKpsh = 0, totalTonnage = 0;
       const zoneCounts: Record<string, number> = { '50-60': 0, '60-70': 0, '70-80': 0, '80-90': 0, '90+': 0 };
@@ -204,12 +270,12 @@ export function useQualityCharts(
             if (/присед|squat/.test(name)) liftFreq.squat += 1;
             else if (/жим|bench|press/.test(name) && !/стоя/.test(name)) liftFreq.bench += 1;
             else if (/тяга|dead|становая/.test(name)) liftFreq.dead += 1;
+            const pm = getPm(ex.name, ex.muscle);
             for (const s of (ex.sets || [])) {
               const kpsh = (s.reps || 5) * (s.sets || 3);
               totalKpsh += kpsh;
               const pct = s.pct || 0.7;
-              const pm = 100; // условный
-              totalTonnage += pm * pct * (s.reps || 5) * (s.sets || 3);
+              totalTonnage += pm * pct * kpsh;
               if (pct < 0.6) zoneCounts['50-60'] += kpsh;
               else if (pct < 0.7) zoneCounts['60-70'] += kpsh;
               else if (pct < 0.8) zoneCounts['70-80'] += kpsh;
@@ -219,15 +285,20 @@ export function useQualityCharts(
           }
         }
       }
-      const totalWeeks = plWeeks.length || 1;
+      const totalWeeks = Math.max(1, plWeeks.length);
       const freqPerWeek = {
         squat: Math.round((liftFreq.squat / totalWeeks) * 10) / 10,
         bench: Math.round((liftFreq.bench / totalWeeks) * 10) / 10,
         dead: Math.round((liftFreq.dead / totalWeeks) * 10) / 10,
       };
-      return { freqPerWeek, totalKpsh, totalTonnage: Math.round(totalTonnage), zoneCounts };
+      return {
+        freqPerWeek,
+        totalKpsh: Math.round(totalKpsh / totalWeeks),
+        totalTonnage: Math.round(totalTonnage / totalWeeks),
+        zoneCounts,
+      };
     } catch { return null; }
-  }, [selectedProgram, division]);
+  }, [selectedProgram, division]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bbReportExtras = useMemo(() => {
     if (division !== 'bb' || !selectedProgram?.bb) return null;
@@ -250,14 +321,22 @@ export function useQualityCharts(
       }
       const tonPerWeek = weeks.map((w: any) => {
         let ton = 0;
-        for (const s of (w.sessions || [])) for (const b of (s.blocks || [])) for (const st of (b.sets || [])) ton += ((st as any).weight || 60) * (Number(st.reps) || 8);
+        for (const s of (w.sessions || [])) for (const b of (s.blocks || [])) {
+          const fallback = wmOf(String(b.muscle || '').toLowerCase());
+          for (const st of (b.sets || [])) {
+            const pct = (st as any).pctOf1RM ?? (st as any).pct ?? 0;
+            const baseW = (st as any).weight;
+            const wgt = Number.isFinite(baseW) && baseW > 0 ? baseW : (pct > 0 ? Math.round(fallback * pct) : fallback);
+            ton += wgt * (Number(st.reps) || 8);
+          }
+        }
         return ton;
       });
       const peakIdx = tonPerWeek.indexOf(Math.max(...tonPerWeek));
       const progPct = tonPerWeek[0] > 0 ? Math.round(((tonPerWeek[peakIdx] / tonPerWeek[0]) - 1) * 100) : 0;
       return { phaseCount, pull, press, ratio: Math.round(ratio * 100) / 100, superset, tech, dup, progPct, peakWeek: peakIdx + 1 };
     } catch { return null; }
-  }, [selectedProgram, division]);
+  }, [selectedProgram, division]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const plReportExtras = useMemo(() => {
     if (division !== 'pl' || !selectedProgram?.pl) return null;
@@ -306,7 +385,7 @@ export const QualityScoreCard: React.FC<{
     </div>
     <div style={{ height: 12, borderRadius: 6, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', marginBottom: 8, border: '1px solid rgba(255,255,255,0.04)', position: 'relative' }}>
       <div style={{ height: '100%', width: analysis.score + '%', background: `linear-gradient(90deg, ${sc}, ${sc}cc)`, transition: 'width 0.35s', boxShadow: `0 0 10px ${sc}66`, borderRadius: 6 }} />
-      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, color: '#fff', fontWeight: 800, letterSpacing: 0.3, textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>{analysis.score >= 80 ? 'ОТЛИЧНО' : analysis.score >= 50 ? 'СРЕДНЕ' : 'ТРЕБУЕТ РАБОТЫ'}</div>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: '#fff', fontWeight: 800, letterSpacing: 0.3, textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>{analysis.score >= 80 ? 'ОТЛИЧНО' : analysis.score >= 50 ? 'СРЕДНЕ' : 'ТРЕБУЕТ РАБОТЫ'}</div>
     </div>
     <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.4 }}>{contextLine}</div>
     {analysis.issues.length > 0 && (
@@ -339,17 +418,17 @@ export const PerMuscleBars: React.FC<{
           <div key={pm.muscle} style={{ padding: '10px 12px', borderRadius: 12, background: `linear-gradient(135deg, ${st}0f, ${st}06)`, border: `1px solid ${st}30`, boxShadow: `0 2px 12px ${st}0a` }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, marginBottom: 6 }}>
               <span style={{ fontWeight: 800, color: '#fff', minWidth: 90 }}>{ru(pm.muscle)}</span>
-              <span style={{ color: st, fontWeight: 900, fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{pm.peakSets}<span style={{ fontSize: 9, color: '#fff' }}> сет</span></span>
+              <span style={{ color: st, fontWeight: 900, fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{pm.peakSets}<span style={{ fontSize: 10, color: '#fff' }}> сет</span></span>
               <span style={{ color: '#fff', fontSize: 10 }}>· MEV {pm.mev} · MAV {pm.mav} · MRV {pm.mrv} · <b style={{ color: st }}>{pct}%</b></span>
-              <span style={{ marginLeft: 'auto', padding: '3px 7px', borderRadius: 6, fontSize: 9, fontWeight: 800, background: st, color: pm.status === 'high' || pm.status === 'low' ? '#000' : '#fff', boxShadow: `0 1px 6px ${st}55` }}>{pm.status === 'over' ? 'ПЕРЕГРУЗ' : pm.status === 'low' ? 'НЕДОГРУЗ' : pm.status === 'high' ? 'ВЫСОКО' : 'ОК'}</span>
+              <span style={{ marginLeft: 'auto', padding: '3px 7px', borderRadius: 6, fontSize: 10, fontWeight: 800, background: st, color: pm.status === 'high' || pm.status === 'low' ? '#000' : '#fff', boxShadow: `0 1px 6px ${st}55` }}>{pm.status === 'over' ? 'ПЕРЕГРУЗ' : pm.status === 'low' ? 'НЕДОГРУЗ' : pm.status === 'high' ? 'ВЫСОКО' : 'ОК'}</span>
             </div>
             <div style={{ height: 10, borderRadius: 6, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', position: 'relative', border: '1px solid rgba(255,255,255,0.04)' }}>
               <div style={{ position: 'absolute', left: 0, width: `${mevPct}%`, height: '100%', background: 'rgba(59,130,246,0.14)', borderRight: '1px dashed rgba(59,130,246,0.35)' }} />
               <div style={{ position: 'absolute', left: `${mevPct}%`, width: `${Math.max(0, mavPct - mevPct)}%`, height: '100%', background: 'rgba(34,197,94,0.12)', borderRight: '1px dashed rgba(34,197,94,0.35)' }} />
               <div style={{ height: '100%', width: bar + '%', background: `linear-gradient(90deg, ${st}, ${st}cc)`, borderRadius: 6, transition: 'width 0.35s', boxShadow: bar > 85 ? `0 0 8px ${st}88` : 'none' }} />
-              <div style={{ position: 'absolute', right: 4, top: 0, bottom: 0, display: 'flex', alignItems: 'center', fontSize: 7, color: '#fff', opacity: 0.6 }}>MEV {pm.mev} · MAV {pm.mav}</div>
+              <div style={{ position: 'absolute', right: 4, top: 0, bottom: 0, display: 'flex', alignItems: 'center', fontSize: 10, color: '#fff', opacity: 0.6 }}>MEV {pm.mev} · MAV {pm.mav}</div>
             </div>
-            <div style={{ marginTop: 6, display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#fff' }}>
+            <div style={{ marginTop: 6, display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#fff' }}>
               <span>Средн/нед: <b style={{ color: st }}>{pm.avgSets}</b> сет</span>
               <span style={{ color: pct > 100 ? '#ef4444' : '#fff', fontWeight: pct > 100 ? 800 : 400 }}>{pct > 100 ? `+${pct - 100}% сверх MRV` : `${100 - pct}% запас до MRV`}</span>
             </div>

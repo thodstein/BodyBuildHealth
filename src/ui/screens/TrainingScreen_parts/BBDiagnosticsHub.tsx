@@ -19,6 +19,7 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { isNativeApp } from '../../../core/app-platform';
 import { printHtmlApk } from '../../../core/apk-share';
+import { ruCount } from '../../../engines/ru-plural';
 import { CARD } from './training-ui';
 import { BbScreeningTab } from './bb-hub-screening-tab';
 import { BbCheckCard, BbNum, bbNum } from './bb-hub-controls';
@@ -355,7 +356,7 @@ export const BBDiagnosticsHub: React.FC = () => {
       painMon.verdict.level === 'red' ||
       painMon.verdict.level === 'yellow' ||
       !!state.returnStage ||
-      (Array.isArray(ohs.failed) && ohs.failed.length > 0) ||
+      (state.screenTouched && Number(ohs.failed) > 0) ||
       !!(shoulderV && (shoulderV as any).tested && !(shoulderV as any).pass) ||
       !!(hingeV && (hingeV as any).tested && !(hingeV as any).pass) ||
       (Array.isArray(lrVerdicts) && lrVerdicts.some((v: any) => v && v.verdict && v.verdict !== 'ok')) ||
@@ -1118,6 +1119,19 @@ export const BBDiagnosticsHub: React.FC = () => {
   }, [report.weakZonesGranular]);
 
   // Прошлый разбор из ББ-авто (he_bb_last_weak_heads) — вернуть в работу одной кнопкой
+  const [weakHeadsRev, setWeakHeadsRev] = useState(0);
+  useEffect(() => {
+    const bump = () => setWeakHeadsRev((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'he_bb_last_weak_heads') bump();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', bump);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', bump);
+    };
+  }, []);
   const lastWeakHeads = useMemo(() => {
     try {
       const raw = localStorage.getItem('he_bb_last_weak_heads');
@@ -1126,7 +1140,7 @@ export const BBDiagnosticsHub: React.FC = () => {
       const valid = new Set(GRANULAR_OPTS.map((o) => o.id));
       return arr.map((h) => String(h)).filter((h) => valid.has(h)).slice(0, 2);
     } catch { return []; }
-  }, []);
+  }, [weakHeadsRev]);
 
   const selectedExRaw = useMemo(() => {
     const id = state.exerciseSelectedId;
@@ -1253,7 +1267,7 @@ export const BBDiagnosticsHub: React.FC = () => {
     const q = exQuery.trim().toLowerCase();
     let list = EXERCISE_CATALOG;
     if (q) list = list.filter((e) => String(e.name).toLowerCase().includes(q) || String(e.id).toLowerCase().includes(q));
-    if (state.exerciseFilterSfr >= 4) list = list.filter(e => (sfrOf(e as any) ?? 0) >= 4);
+    if (state.exerciseFilterSfr >= 4) list = list.filter(e => (sfrOf(e as any) ?? 0) >= state.exerciseFilterSfr);
     if (state.exerciseFilterProfile !== 'all') list = list.filter(e => {
       try {
         const eff = calcExerciseEffect(e as any, {});
@@ -1716,7 +1730,7 @@ export const BBDiagnosticsHub: React.FC = () => {
               style={{ width: 52, height: 52, borderRadius: 26, background: `conic-gradient(${sColor} ${noDataAtAll ? 0 : score}%, rgba(255,255,255,0.06) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${noDataAtAll ? 'rgba(148,163,184,0.45)' : sColor}`, fontWeight: 900, color: noDataAtAll ? '#94a3b8' : '#fff', fontSize: 14 }}
             >{noDataAtAll ? '—' : score}</div>
             <div
-              style={{ fontSize: 9, color: sColor, fontWeight: 700, marginTop: 2 }}
+              style={{ fontSize: 10, color: sColor, fontWeight: 700, marginTop: 2 }}
               title={noDataAtAll
                 ? 'Пока нечего оценивать: сюда должны прийти скрининг, замеры или дневник'
                 : report.score.verificationMissing.length
@@ -1727,7 +1741,7 @@ export const BBDiagnosticsHub: React.FC = () => {
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, marginBottom: 8 }}>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>Драйвер: {moveDriver.driver === 'none' ? '—' : moveDriver.label}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>{report.weakMusclesCanonical.length ? `${report.weakMusclesCanonical.length} слабые` : 'баланс'}</span>
+          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>{report.weakMusclesCanonical.length ? ruCount(report.weakMusclesCanonical.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: !report.symmetry.tested ? 'rgba(255,255,255,0.04)' : report.symmetry.score < 70 ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.08)', border: '1px solid rgba(255,255,255,0.06)', color: !report.symmetry.tested ? '#94a3b8' : report.symmetry.score < 70 ? '#ef4444' : '#22c55e' }}>{report.symmetry.tested ? `Симметрия ${report.symmetry.score}` : 'Симметрия — нет замеров'}</span>
           <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: report.stimulus.noPlan ? '#94a3b8' : '#fff' }}>{report.stimulus.noPlan ? 'Стимул — нет плана' : report.stimulus.scorePenalty ? `Стимул −${report.stimulus.scorePenalty}` : 'Стимул: порядок'}</span>
           {planAudit && <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.08)', border: '1px solid rgba(255,255,255,0.06)', color: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? '#ef4444' : '#22c55e' }}>SFR {planAudit.avgSfr ?? '—'}</span>}

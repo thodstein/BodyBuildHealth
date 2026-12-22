@@ -3,8 +3,12 @@
  * V2-оценка + применение фиксов (мост) + снапшоты/сравнение + экспорт.
  * Чистый презентационный компонент; вся логика — в quality-hub-helpers.ts.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { QualityScoreV2 } from '../../../engines/quality-score-v2.engine';
+import { GROUP_RU } from './program-types';
+import { isCapacitorNative } from '../../../core/app-platform';
+import { saveTextFile } from '../../../core/native-bridge';
+import { copyOrShareText } from '../../../core/apk-share';
 import {
   QUALITY_HISTORY_CAP,
   buildQualityExportCsv,
@@ -86,11 +90,18 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
   const [cmpA, setCmpA] = useState('');
   const [cmpB, setCmpB] = useState('');
   const [flash, setFlash] = useState('');
+  const flashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+  }, []);
 
   const say = (msg: string) => {
     setFlash(msg);
-    window.setTimeout(() => setFlash(''), 4000);
+    if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => setFlash(''), 4000);
   };
+  const ruMuscle = (m: string) => GROUP_RU[m] || m;
 
   const exportInput: QualityExportInput = useMemo(
     () => ({
@@ -132,11 +143,18 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
   const doExportCsv = () => {
     try {
       const csv = buildQualityExportCsv(exportInput);
+      const name = `quality-${division}-${Date.now()}.csv`;
+      if (isCapacitorNative()) {
+        saveTextFile(name, csv)
+          .then((ok) => say(ok ? '📥 CSV сохранён / открыт Share' : '⚠ Не удалось сохранить CSV'))
+          .catch(() => say('⚠ Не удалось выгрузить CSV'));
+        return;
+      }
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `quality-${division}-${Date.now()}.csv`;
+      a.download = name;
       a.click();
       URL.revokeObjectURL(url);
       say('📥 CSV выгружен');
@@ -148,12 +166,19 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
   const doPrint = (asHtmlFile: boolean) => {
     try {
       const html = buildQualityExportHtml(exportInput);
-      if (asHtmlFile) {
+      const name = `quality-${division}-${Date.now()}.html`;
+      if (asHtmlFile || isCapacitorNative()) {
+        if (isCapacitorNative()) {
+          saveTextFile(name, html)
+            .then((ok) => say(ok ? '📥 HTML сохранён / открыт Share' : '⚠ Не удалось сохранить HTML'))
+            .catch(() => say('⚠ Не удалось выгрузить HTML'));
+          return;
+        }
         const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `quality-${division}-${Date.now()}.html`;
+        a.download = name;
         a.click();
         URL.revokeObjectURL(url);
         say('📥 HTML выгружен');
@@ -256,7 +281,7 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
                 </div>
               );
             })}
-            <div style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>
+            <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>
               {v2.meta.hasDiary ? 'Нагрузка: по дневнику' : 'Нагрузка: нет дневника — не штрафуется'} · Сетов/нед:{' '}
               <span style={NUM}>{v2.meta.totalSets}</span>
             </div>
@@ -297,17 +322,18 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
               • {i.message}
             </div>
           ))}
-          {v2.issues.length > 8 && <div style={{ fontSize: 9, color: '#fff' }}>…и ещё {v2.issues.length - 8}</div>}
+          {v2.issues.length > 8 && <div style={{ fontSize: 10, color: '#fff' }}>…и ещё {v2.issues.length - 8}</div>}
         </div>
       )}
 
       {/* Фиксы в конструкторы */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         <button
+          type="button"
           data-q="fix-volume"
           disabled={!overMuscles.length}
           onClick={() => {
-            sendQualityVolumeFix(overloadFix, `Качество V2: снизить до MAV (${overMuscles.join(', ')})`)
+            sendQualityVolumeFix(overloadFix, `Качество V2: снизить до MAV (${overMuscles.map(ruMuscle).join(', ')})`)
               ? say('✅ Объём отправлен в планировщик')
               : say('⚠ Не удалось отправить');
           }}
@@ -324,6 +350,7 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
           ⬇ Снизить до MAV{overMuscles.length ? ` (${overMuscles.length})` : ''}
         </button>
         <button
+          type="button"
           data-q="fix-deload"
           disabled={!needsDeload}
           onClick={() => {
@@ -344,10 +371,11 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
           🧘 Добавить делод
         </button>
         <button
+          type="button"
           data-q="fix-weakpoints"
           disabled={!weakGroups.length}
           onClick={() => {
-            sendQualityWeakpointsFix(weakGroups, `Качество V2: добить ${weakGroups.join(', ')}`)
+            sendQualityWeakpointsFix(weakGroups, `Качество V2: добить ${weakGroups.map(ruMuscle).join(', ')}`)
               ? say('✅ Группы отправлены в планировщик')
               : say('⚠ Не удалось отправить');
           }}
@@ -364,12 +392,13 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
           ➕ Добить слабые{weakGroups.length ? ` (${weakGroups.length})` : ''}
         </button>
         <button
+          type="button"
           data-q="fix-split"
           disabled={!splitCandidates?.length}
           onClick={() => {
             try {
               const text = buildSplitFixText(splitCandidates || []);
-              navigator.clipboard?.writeText(text).catch(() => {});
+              void copyOrShareText(text, 'План разбиения');
               say(
                 `📋 План разбиения скопирован (${splitCandidates?.length}) — мост «разбить» конструкторы не умеют, вставьте вручную`,
               );
@@ -405,7 +434,7 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
           <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
             📸 История ({history.length}/{QUALITY_HISTORY_CAP})
           </span>
-          <button data-q="q-save" onClick={doSave} style={{ ...BTN, minHeight: 44, padding: '8px 12px' }}>
+          <button type="button" data-q="q-save" onClick={doSave} style={{ ...BTN, minHeight: 44, padding: '8px 12px' }}>
             💾 Сохранить снапшот
           </button>
         </div>
@@ -432,6 +461,7 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
               {h.title} · {h.division.toUpperCase()} · {new Date(h.ts).toLocaleDateString('ru-RU')}
             </span>
             <button
+              type="button"
               data-q="q-del"
               onClick={() => setHistory(removeQualitySnapshot(h.id))}
               style={{ ...BTN, minHeight: 44, padding: '6px 10px' }}
@@ -503,7 +533,7 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
               .slice(0, 6)
               .map((m) => (
                 <div key={m.muscle} style={NUM}>
-                  {m.muscle}: {m.a} → {m.b} ({m.delta >= 0 ? `+${m.delta}` : m.delta})
+                  {ruMuscle(m.muscle)}: {m.a} → {m.b} ({m.delta >= 0 ? `+${m.delta}` : m.delta})
                 </div>
               ))}
           </div>
@@ -512,13 +542,13 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
 
       {/* Экспорт */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <button data-q="export-csv" onClick={doExportCsv} style={{ ...BTN, flex: 1, minWidth: 120 }}>
+        <button type="button" data-q="export-csv" onClick={doExportCsv} style={{ ...BTN, flex: 1, minWidth: 120 }}>
           📥 CSV
         </button>
-        <button data-q="export-html" onClick={() => doPrint(true)} style={{ ...BTN, flex: 1, minWidth: 120 }}>
+        <button type="button" data-q="export-html" onClick={() => doPrint(true)} style={{ ...BTN, flex: 1, minWidth: 120 }}>
           📄 HTML
         </button>
-        <button data-q="export-print" onClick={() => doPrint(false)} style={{ ...BTN, flex: 1, minWidth: 120 }}>
+        <button type="button" data-q="export-print" onClick={() => doPrint(false)} style={{ ...BTN, flex: 1, minWidth: 120 }}>
           🖨 Печать
         </button>
       </div>
