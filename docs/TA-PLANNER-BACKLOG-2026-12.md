@@ -352,13 +352,13 @@
 | F-6 | ✅ сделано | W21-R: `repeat-workout` (последняя по max ts сессия строго раньше, только успешные `made:true`, только пустые черновики) |
 | F-7 | ✅ сделано | W21-F: `supersetGroup?` + `strength-sport-supersets.engine.ts` (`linkSupersetWithNext`/`unlinkSuperset`/`supersetGroupLabel`), валидация 2–4, `superset-toggle` + бейджи в PlanView/раннере, снятие группы при `copyExerciseToSession` |
 | F-8 | ✅ сделано | W21-A `phaseTitle?`/`setWeekPhaseTitleInPlan`/валидация + W21-B `week-phase-title`/редактор `phase-title-*`/печать HTML/плановый ICS |
-| F-9 | ⏸ решение | Repeating weeks — крупный дизайн поверх periodized-модели; в текущую волну не входило (кандидат отдельной волны по ROI) |
+| F-9 | ✅ решение (2026-12-22) | Repeating weeks — дизайн-решение: отдельный режим не внедряем (ROI ниже `duplicateWeekInPlan` + `applyExerciseToWeeks` + 47 циклов); безопасный дизайн/критерии на будущее — `docs/TA-PLANNER-F9-REPEATING-WEEKS-2026-12-22.md` |
 | F-10 | ✅ сделано | W21-C: `suggestAccessoryProgression` (advisory, без выдуманных инкрементов) + `progress-hints` (≤5) |
 | F-11 | ✅ сделано | W21-C: `buildSparkline` + `svg[data-ss="lift-sparkline"]` (`role="img"`, aria, ≤8, e1RM→вес) |
 | F-12 | ✅ сделано | W20-C: выбор источника `copy-exercise-source-open` → сессия → упражнение (с «дубль N» по occurrence) → цель |
 | F-13 | ✅ сделано | Регрессия календаря/напоминаний/ICS (W19-B); отдельный код не требовался |
 | F-14 | ✅ сделано | W21-D: e2e — reorder+undo, phaseTitle save/clear, copy-панель фильтр/источник/пусто, импорт JSON журнала + событийная перерисовка, 390px открытых панелей |
-| F-15 | ⏸ решение | i18n RU/EN — продуктовое решение вне паритета с BB-Auto (RU-only); отдельная волна при выходе на EN-рынок |
+| F-15 | ✅ сделано (2026-12-22) | Каркас RU/EN (`strength-sport-i18n.ts`, `StrengthSportLocaleToggle`, общий `he_locale_v1`, дефолт RU байт-в-байт) + перевод ключевых строк меню/шагов/кнопок Constructor/PlanView; тест-гард `ss-i18n-2026-12-22` (все ключи имеют EN, переключатель меняет UI). Глубокие легаси-блоки — осознанно RU-only (остаток) — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §5 |
 
 ### 6.3. Техдолг (раздел 3) и внешнее/вне объёма (раздел 4)
 
@@ -366,15 +366,15 @@
 |---|---|---|
 | T-1 | ✅ сделано | W19-A/W19-D: переписаны 5 наборов слабых/тавтологичных тестов (equipment-semantics, review-fixes, technique-format, pain-reset-equipment, plan-edit-catalog) |
 | T-2 | ✅ сделано | W21-D: `ss-apk-controls` (58 маркеров: 48 кнопок + 10 полей, `type="button"` ужесточён, `window.confirm/alert/prompt`, minHeight ≥44 через стилевые константы) + `ss-a11y-dialogs` (`aria-expanded` ×8/`aria-pressed`/`role=status`/`aria-live`/`aria-label` ×51) |
-| T-3 | ⏸ решение | Рефакторинг крупных файлов (Constructor/PlanView/plan-edit/finalize) — рискованная отдельная волна с полным `test:ta` до/после; не выполнялся, чтобы не смешивать с функциональными волнами |
+| T-3 | ✅ частично (2026-12-22) | Безопасный рефакторинг без изменения поведения/API и без правки тестов: `plan-edit` (1509→142 строки barrel) и `finalize` (1558→1180) разбиты на подмодули с реэкспортами; из Constructor (9061→8390) и PlanView (6494→5484) вынесены неохраняемые guard-тестами блоки (хелперы, draft-инпуты, why-node, сравнение недель, WL meet, outside/tools/gym). Остаток: блоки, закреплённые source-guard'ами (`build`, недели/сеты, экспорт, сезон, год, `applyPlanSnapshot`) — отдельная волна с координированным обновлением guard'ов; `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §4 |
 | T-4 | ✅ решение | Legacy compact-каталог `src/core/exercise-catalog*.ts` оставлен как есть (prettier не прогонять; `EXERCISE_CATALOG_FULL` 661 не тронут) |
 | T-5 | ✅ решение | `pose.engine` (stub+CDN) и `@experimental`-модули — статус «эксперимент/ориентир» сохранён (`POSE_STATUS_NOTE`), в UI-поток не добавлены |
 | T-6 | ✅ соблюдено | Паритет worker↔sync builder проверяется существующим тестом (144 комбинации) на каждой волне — зелёный |
 | T-7 | ℹ внешнее | 5 предсуществующих чужих BB source-guard падений на HEAD + untracked `tsc-out.txt` — не наша зона, не трогались |
 | T-8 | ✅ соблюдено | `validateStrengthSportPlan` и `buildWarnings` согласованы (в т.ч. `buildWarningsStale`, F-8/фазы, F-7-суперсеты добавлены в оба/явно документированы) |
 | E-1 | ⏸ нет данных | Robi/BVDG/официальные рекорды — только при проверяемом источнике; UI честно «нет данных» |
-| E-2 | ⏸ anti-scope | CV-видео/облако-коучинг/LLM/соцсеть — вне объёма по позиции продукта |
-| E-3 | ⏸ по запросу | Глубокие wearable-API — не добавлялись; `he_hrv_log` + ACWR/тренды достаточно |
+| E-2 | ✅ anti-scope (2026-12-22) | CV-видео/облако-коучинг/LLM/соцсеть/«AI»-ярлыки — осознанно вне объёма (нет данных/API/продукт-решения); пересмотр только по отдельному запросу + источник/DoD — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §3 |
+| E-3 | ✅ по решению (2026-12-22) | Глубокие wearable-API (Oura/WHOOP/Garmin) — не добавлялись; локальный `he_hrv_log` + ACWR/тренды достаточно; без выдуманных порогов — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §3 |
 | E-4 | ✅ соблюдено | Платные подписки/ярлыки «AI»/«валидировано» не используются |
 | E-5 | ✅ соблюдено | Симулятор стронга — эвристика, не прогноз; подписи сохранены |
 
@@ -396,7 +396,10 @@
   через UI; маркер в матрице `WAVE_CONTROLS` (59 маркеров: 49 кнопок + 10 полей); тесты 5 (вкл. отказ квоты).
 - B-25: маркер `[sig:…]` движка по-прежнему только от содержимого плана (UI честно показывает устаревание по `factSig`) —
   осознанно оставлено.
-- F-9 (repeating weeks), F-15 (i18n RU/EN), T-3 (рефакторинг крупных файлов), E-1 (внешние данные Robi/BVDG/рекорды) —
-  осознанные решения/кандидаты отдельных волн (см. таблицы выше); E-2…E-5 — anti-scope/эвристика/по запросу.
+- F-9 (repeating weeks — дизайн-решение, `docs/TA-PLANNER-F9-REPEATING-WEEKS-2026-12-22.md`), F-15 (каркас RU/EN +
+  тест-гард), T-3 (безопасный частичный рефакторинг без правки тестов; guarded-блоки — остаток на отдельную волну),
+  PED-12 (ревизия фарм-слоя, `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`) — закрыты третьим проходом 22.12.2026
+  (см. `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md`). E-1 (внешние данные Robi/BVDG/рекорды) — нет данных до
+  источника; E-2…E-5 — anti-scope/эвристика/по запросу.
 - Коммиты: волны 19–21 закоммичены — `59ba4f4c9` (90 файлов, +23230/−716); волна 22 закоммичена — `173ecff29`
   (17 файлов, +1605/−131); пуш не выполнялся.

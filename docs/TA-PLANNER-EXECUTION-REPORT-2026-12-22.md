@@ -120,7 +120,8 @@
   в «Обычном»/«Про»; ack сбрасываются при изменении соответствующих полей. Онбординг неблокирующий.
 - **PM-подсказка:** берёт записи последнего `planId` из журнала; без `planId` не показывается; применение только по клику.
 - **Осознанно вне/следующий горизонт:** T-3 (разбиение Constructor/PlanView), F-9, F-15, PAR-7 (+20–40 id), CV/LLM/wearable,
-  ревизия `repo_pharma` (`PED-12`). **W9B-решения:** `C-3` (source на уровне упражнений) — не добавляли, проверяемых данных нет
+  ревизия `repo_pharma` (`PED-12`). **Статус на 22.12.2026:** закрыто третьим проходом — см. §7
+  (`TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md`, `PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`). **W9B-решения:** `C-3` (source на уровне упражнений) — не добавляли, проверяемых данных нет
   («нет данных»); `TP-A-09` — новые 15 циклов честно `not_stated` в `provenance` (итог 26 explicit / 21 `not_stated`, авторы/URL
   не выдумывались); `PED-11` — ПЭД-док актуален на 21.12.2026 (WADA List 2026 проверен 21.12.2026, 66 источников); `PAR-4` — 24 новых
   тест-файла W23 + parity-тесты shared guards + расширенная матрица `ss-apk-controls`.
@@ -179,3 +180,57 @@
   fast-forward: 6 движков `src/engines/strength-sport`, 4 тест-файла (`ss-w23-safety-preflight`, `ss-w23-program-gates`,
   `ss-w23-export-explanations`, `strength-sport-ss-cycles`), `strength-sport-params-schema.ts` + его тест,
   `.github/workflows/ci.yml` (144 файла), 3 TA-дока. Посторонние WIP-файлы в оба коммита не входили.
+
+## 7. Третий проход — закрытие остаточных пунктов (2026-12-22)
+
+> Детали решений и остаточных ограничений — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md`;
+> PED-12 — `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`; F-9 — `docs/TA-PLANNER-F9-REPEATING-WEEKS-2026-12-22.md`.
+
+- **PED-12 (фарм-слой, вне планировщика):** ревизия по §4.7 PED-LAYER: `support-dosing` — уровень `C` + маркеры
+  off-label/низкого качества для 8 ПКТ/гормональных препаратов (дозы не менялись); `aas-support-protocols` —
+  `pct-serm`/`pct-hcg-bridge` уровень `C` с верифицированными PMID §8; `pharma-db` — убраны «укрепление
+  суставов/синтез коллагена» (нандролон, включая `COLLAGEN_SYNTHESIS`), «экстремальный рост» (тренболон), каберголин
+  как routine synergy/conflict, недоказанные интервалы/пороги/длительности; `trena.name` содержит `Turinabol`
+  (алиас `turinabol`→`trena`, файлы оставлены в однострочном формате для парсера `repo_pharma`); `evidence-dosage-db`
+  — off-label-оговорки у hCG/тамоксифена/анастрозола/каберголина без изменения чисел/ссылок; `ped-class-matrix`,
+  `drug-interactions`, `pharma-interactions.engine.ts` — интервалы/пороги/дозы в алертах 19-нор и HCT заменены
+  на «по назначению врача»; новый тест-гард `src/data/__tests__/pharma-layer-ped12.test.ts` (29 тестов).
+  По ревью дополнительно: классовые инструкции нандролона/тренболона в `pharma-interactions.engine.ts` без
+  «суставов/коллагена» и PRL-интервалов/доз; `dht_inject`/`testosterone`/`oral_17aa`/`trenbolone` описания без
+  точных T½/порогов/длительностей; `mesterolone`/`sarm`/`hCG timing`/`ped-class-matrix` пороги и
+  `drug-interactions` anastrozole+statin без недоказанных интервалов; `support-category-data.ts` (deca) без
+  «синтез коллагена»; описания всех записей `PHARMA_DB` проверяются тестом.
+- **T-3 (безопасный рефакторинг):** `strength-sport-plan-edit.engine.ts` 1509→142 (barrel + 5 подмодулей),
+  `strength-sport-finalize.engine.ts` 1558→1180 (+ `classification`/`report`/`finalize-measure`/`finalize-week`),
+  `StrengthSportConstructor.tsx` 9061→8390 и `StrengthSportPlanView.tsx` 6494→5484 (вынесены неохраняемые
+  guard-тестами хелперы/компоненты/шаги). Публичные API/поведение/тесты не менялись; блоки под source-guard'ами
+  оставлены осознанно (остаток на отдельную волну).
+- **F-15 (RU/EN):** `strength-sport-i18n.ts` (словарь RU→EN, `SS_I18N_KEY_STRINGS`, `ssT`, `useSsT`),
+  `StrengthSportLocaleToggle.tsx` (RU/EN, `data-ss="ss-locale-*"`, `aria-pressed`, ≥44px), перевод ключевых строк
+  шапки/шагов/режимов/кнопок/заголовков плана (дефолт RU байт-в-байт); тест `ss-i18n-2026-12-22.test.tsx` (5 тестов).
+- **F-9 / PAR-7 / CV/LLM/wearable:** F-9 — дизайн-решение (repeating weeks не внедряем, дизайн/критерии на будущее);
+  PAR-7 — 101 SS-id зафиксировано как ядро (расширение +20–40 не выполнялось); E-2/E-3 — подтверждён anti-scope
+  (CV/облако/LLM/wearable без данных/продукт-решения не добавлялись).
+- **Визуальный QA (Playwright, temp):** 390×844 / 1440×900 — 6 скриншотов (`01-split-390`, `02-plan-390`,
+  `03-plan-explain-390`, `04-plan-exports-390`, `05-plan-1440`, `06-split-1440`) + `report.json` в
+  `%TEMP%\opencode\ta-visual-2026-12-22\`: `ok: true`, overflow 0, `pageErrors: 0`, `fatalConsole: 0`,
+  EN-заголовок меняется (`hasEnglishTitle: true`).
+- **Точечные проверки третьего прохода:** `npm run type-check` → **EXIT 0**; PED-12: 29 тестов + 16 связанных
+  файлов/514 тестов + 11 файлов/157 тестов + `src/data` 40 файлов/474 теста + `src/core` 107 файлов/1469 тестов
+  passed; T-3: движки 23/400 + UI 24/284 + 2/18 + после F-15 18/221 passed; `node e2e/ta-planner-smoke.mjs` →
+  **EXIT 0** (`TA plan flow ... passed, 0 page/React errors`); `npm run verify:apk-design` → OK; `npm run verify:apk-ci`
+  → OK; Prettier по изменённым файлам (кроме legacy-однострочных `pharma-db/*.ts`, сохранённых для `repo_pharma`) →
+  clean; `git diff --check` → 0; CI-список TA/Strong расширен двумя тестами (146 файлов).
+- **Финальный полный прогон:** `npm run test:ta` (333 файла, `--maxForks=1`, лог
+  `%TEMP%\opencode\ta-pass3b-testta.log`, после правок ревью) → **333 passed / 4223 tests passed, EXIT 0** (1030 с);
+  первый прогон третьего прохода до правок ревью — тоже 333/4223, EXIT 0 (876 с). Новый
+  `ss-i18n-2026-12-22.test.tsx` вошёл в зону `test:ta` (332→333 файла), `pharma-layer-ped12.test.ts` — в `src/data`
+  (29 тестов); после финальной чистки словаря `ss-i18n-2026-12-22.test.tsx` перепроверен точечно — 5/5 passed.
+- **Ревью/независимая проверка:** `reviewer` (read-only): P0/P1 нет; P2/P3 (T½/курсы в `pharma-db`, `Благоприятен для
+  суставов/коллаген` в `pharma-interactions.engine.ts`, узкое подключение F-15/мёртвые ключи, числа в доках, лишние
+  импорты, недоказанные пороги, тесты на алерты, range hitbox 44px) — исправлены. `verifier` (read-only): после правок
+  **PASS** (type-check, APK-гейты, 4 файла/59 тестов, Prettier, diff-check; замечания P3 — конвенция подсчёта строк
+  исправлена в доках, остаточные легаси-числа перечислены в `PHARMA-LAYER-PED12-AUDIT` §4, лишние импорты при
+  выключенном `noUnusedLocals` — гигиена на будущее).
+- **Коммит и пуш:** только файлы третьего прохода (PED-12, T-3, F-15, F-9/PAR-7/CV-LLM-wearable docs, CI-список 146,
+  тесты); чужие WIP-файлы не включались; хэш и вывод push — в `git log -1` / `git show --stat HEAD`.

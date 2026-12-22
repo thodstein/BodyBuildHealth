@@ -14,7 +14,8 @@ export const AAS_PROTOCOLS: AASProtocol[] = [
     id: 'liver-hepatoprotection',
     title: 'Гепатопротекция на курсе',
     evidenceLevel: 'B',
-    evidenceNote: 'NAC и TUDCA имеют данные RCT на людях при лекарственном поражении печени; для оральных ААС — косвенные данные.',
+    evidenceNote:
+      'NAC и TUDCA имеют данные RCT на людях при лекарственном поражении печени; для оральных ААС — косвенные данные.',
     substances: [
       { id: 'nac', name: 'NAC', dose: '1200-2400 мг/сут', timing: '2 раза/день' },
       { id: 'tudca', name: 'TUDCA', dose: '250-500 мг/сут', timing: '2-3 раза/день' },
@@ -28,7 +29,8 @@ export const AAS_PROTOCOLS: AASProtocol[] = [
     id: 'cardio-protection',
     title: 'Кардиопротекция на курсе',
     evidenceLevel: 'B',
-    evidenceNote: 'Омега-3 и CoQ10 имеют RCT при сердечно-сосудистых заболеваниях; для ААС-индуцированной дислипидемии — косвенные данные.',
+    evidenceNote:
+      'Омега-3 и CoQ10 имеют RCT при сердечно-сосудистых заболеваниях; для ААС-индуцированной дислипидемии — косвенные данные.',
     substances: [
       { id: 'omega3', name: 'Омега-3 (EPA+DHA)', dose: '2-4 г/сут', timing: 'с едой' },
       { id: 'coq10', name: 'CoQ10', dose: '200-400 мг/сут', timing: 'утром' },
@@ -42,33 +44,41 @@ export const AAS_PROTOCOLS: AASProtocol[] = [
   {
     id: 'pct-serm',
     title: 'ПКТ: SERM-протокол',
-    evidenceLevel: 'A',
-    evidenceNote: 'Кломифен и тамоксифен имеют RCT при мужском гипогонадизме и восстановлении HPTA после ААС.',
+    evidenceLevel: 'C',
+    evidenceNote:
+      'Доказательства низкого качества: РКИ/мета-анализы кломифена относятся к мужскому гипогонадизму, а не к ПКТ после ААС; рутинная ПКТ не рекомендуется (Grant 2026; Smit 2026; Rahnema 2014; Huijben 2022; Hohl 2025).',
     substances: [
       { id: 'clomi', name: 'Кломифен', dose: '25-50 мг/сут', timing: 'ежедневно' },
       { id: 'tamoxifen', name: 'Тамоксифен', dose: '10-20 мг/сут', timing: 'ежедневно' },
     ],
     monitoring: ['ЛГ', 'ФСГ', 'общий Т', 'свободный Т', 'эстрадиол', 'SHBG'],
-    warnings: ['Нарушение зрения — отмена кломифена; тромбоэмболия — отмена; депрессия — отмена'],
-    source: 'Bandura 2024 (Andrology): 45-дневный протокол; Rahnema 2014: кломифен при ASIH',
+    warnings: [
+      'Off-label, не является рекомендацией; решение о применении и мониторинге — только с врачом',
+      'Нарушение зрения — отмена кломифена; тромбоэмболия — отмена; депрессия — отмена',
+    ],
+    source:
+      'Grant 2026 PMID 42696286; Smit 2026 PMID 42644333; Rahnema 2014 PMID 24636400; Huijben 2022 PMID 34933414; Hohl 2025 PMID 41066380',
   },
   {
     id: 'pct-hcg-bridge',
     title: 'ПКТ: HCG-мост',
-    evidenceLevel: 'B',
-    evidenceNote: 'HCG имеет данные при гипогонадизме; для восстановления после ААС — косвенные данные, требует осторожности.',
-    substances: [
-      { id: 'hcg', name: 'ХГЧ', dose: '500-1500 МЕ 2-3×/нед', timing: 'подкожно' },
-    ],
+    evidenceLevel: 'C',
+    evidenceNote:
+      'HCG имеет данные при гипогонадизме (одобренные показания), для восстановления после ААС — косвенные данные низкого качества; рутинная ПКТ не рекомендуется (Grant 2026; Smit 2026).',
+    substances: [{ id: 'hcg', name: 'ХГЧ', dose: '500-1500 МЕ 2-3×/нед', timing: 'подкожно' }],
     monitoring: ['ЛГ', 'ФСГ', 'общий Т', 'эстрадиол', 'размер яичек'],
-    warnings: ['Не использовать дольше 4 нед; не совмещать с кломифеном; риск гинекомастии'],
-    source: 'HCG: клинические руководства по гипогонадизму; для ПКТ — косвенные данные',
+    warnings: [
+      'Off-label; длительность и мониторинг — только по назначению врача (интервалы не установлены)',
+      'Не совмещать с кломифеном без врача; риск гинекомастии',
+    ],
+    source: 'Grant 2026 PMID 42696286; Smit 2026 PMID 42644333; одобренные показания HCG — гипогонадизм/фертильность',
   },
   {
     id: 'insulin-management',
     title: 'Управление инсулином на курсе',
     evidenceLevel: 'B',
-    evidenceNote: 'Инсулин на курсе требует индивидуального подхода; дозировки зависят от типа инсулина, диеты и активности.',
+    evidenceNote:
+      'Инсулин на курсе требует индивидуального подхода; дозировки зависят от типа инсулина, диеты и активности.',
     substances: [
       { id: 'insulin_rapid', name: 'Инсулин короткий', dose: 'по углеводам (1:10-1:15)', timing: 'перед едой' },
       { id: 'insulin_long', name: 'Инсулин длинный', dose: '0.2-0.4 ЕД/кг/сут', timing: '1-2 раза/день' },
@@ -103,12 +113,43 @@ export const AAS_MEDICAL_DISCLAIMER =
   'Не использовать для самолечения.';
 
 const AAS_DRUG_IDS = new Set([
-  'test_enan', 'test_enant', 'test_prop', 'test_cyp', 'test_undec', 'sust_250', 'sustanon',
-  'tren_acet', 'tren_enan', 'tren_hex', 'nand_deca', 'nand_phenyl', 'npp', 'deca',
-  'oxan', 'oxandrolone', 'stan', 'stanozolol', 'methand', 'methandienone', 'dbol',
-  'anadrol', 'oxymetholone', 'prim_enan', 'prim_methen', 'masteron', 'drosta',
-  'drostanolone_prop', 'drostanolone_enan', 'trest_enan', 'trestolone', 'dhb',
-  'superdrol', 'methyltest', 'fluoxymesterone', 'turinabol', 'trena',
+  'test_enan',
+  'test_enant',
+  'test_prop',
+  'test_cyp',
+  'test_undec',
+  'sust_250',
+  'sustanon',
+  'tren_acet',
+  'tren_enan',
+  'tren_hex',
+  'nand_deca',
+  'nand_phenyl',
+  'npp',
+  'deca',
+  'oxan',
+  'oxandrolone',
+  'stan',
+  'stanozolol',
+  'methand',
+  'methandienone',
+  'dbol',
+  'anadrol',
+  'oxymetholone',
+  'prim_enan',
+  'prim_methen',
+  'masteron',
+  'drosta',
+  'drostanolone_prop',
+  'drostanolone_enan',
+  'trest_enan',
+  'trestolone',
+  'dhb',
+  'superdrol',
+  'methyltest',
+  'fluoxymesterone',
+  'turinabol',
+  'trena',
 ]);
 
 /** Является ли препарат (по id/алиасу) анаболическим стероидом. */

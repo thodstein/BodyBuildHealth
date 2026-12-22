@@ -7,6 +7,8 @@ import { ruCount, RU_BLOCKS, RU_EVENTS } from '../../../engines/ru-plural';
 import { useStrengthSportWizard, type StrengthSportStep } from './useStrengthSportWizard';
 import { StrengthSportPlanView } from './StrengthSportPlanView';
 import { StrengthExportActions } from './StrengthExportActions';
+import { StrengthSportLocaleToggle } from './StrengthSportLocaleToggle';
+import { useSsT } from './strength-sport-i18n';
 import { StrengthGlossaryCard } from './StrengthGlossaryCard';
 import { StrengthGlossaryProCard } from './StrengthGlossaryProCard';
 import { StrengthMethodologyGuideCard } from './StrengthMethodologyGuideCard';
@@ -30,13 +32,7 @@ import {
 import { buildStrengthDigestWithHash } from '../../../engines/strength-sport/strength-sport-export';
 import { printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { copyText } from './clipboard';
-import {
-  basePmFallbackKey,
-  hasSpecialtyEquipment,
-  SS_EX_META,
-  usedPlaceholderKeysForPlan,
-} from '../../../engines/strength-sport/strength-sport-pool.engine';
-import { isBodyweightExerciseSS } from '../../../engines/strength-sport/strength-sport-load-model';
+import { hasSpecialtyEquipment } from '../../../engines/strength-sport/strength-sport-pool.engine';
 import { defaultOutsideLoadFor } from '../../../engines/outside-load.engine';
 import { WL_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-weakpoint';
 import { SM_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-sm-biomechanics.engine';
@@ -87,12 +83,7 @@ import {
 } from '../../../engines/strength-sport/strength-sport-storage';
 import {
   loadGymProfiles,
-  saveGymProfiles,
-  upsertGymProfile,
-  deleteGymProfile,
   gymProfilesForDisplay,
-  gymProfileMatchesEquipment,
-  equipmentForGymProfile,
   normalizeRestoredEquipment,
   type SSGymProfile,
 } from '../../../engines/strength-sport/strength-sport-gym-profiles.engine';
@@ -268,406 +259,42 @@ import {
 } from '../TrainingScreen_parts/training-ui';
 import { loadTrainingProfile } from '../TrainingScreen_parts/training-profile';
 
-type Step = StrengthSportStep;
+import {
+  WM_LABEL_RU,
+  CHECKIN_LABEL_RU,
+  type Step,
+  buzzStep,
+  startDateLabel,
+  safeWorkMaxPatch,
+  safeStringList,
+  safeBodyweightCapability,
+  bodyweightCapabilityForInput,
+  sessionDurationCapForInput,
+  SS_SCHEMA_DEFAULTS,
+  safeIsoDate,
+  SS_DEMO_ACK_KEY,
+  readDemoAckKey,
+  draftNumberInRange,
+  draftIsoDate,
+  draftStringOrNumber,
+  draftOneOf,
+  readProfilePedSubstances,
+  minusDays,
+  collectPlaceholderWorkMax,
+  recomputePlaceholderField,
+  applyMedleyPreviewLabel,
+  recomputeMedleyComment,
+  contestMedleyImplementIds,
+  patternFrequencyLabel,
+  buildReadinessSafetySS,
+  MEDLEY_CARRY_IDS,
+} from './strength-sport-constructor-helpers';
+import { createStrengthSportGymProfileHandlers } from './strength-sport-gym-profiles-handlers';
+import { StrengthSportOutsideStep } from './StrengthSportOutsideStep';
+import { StrengthSportToolsStep } from './StrengthSportToolsStep';
+import { StrengthSportGymProfilesBlock } from './StrengthSportGymProfilesBlock';
 
-/* Лёгкий haptic на навигации (guard — тишина вне устройства) */
-function buzzStep(): void {
-  try {
-    (navigator as any)?.vibrate?.(8);
-  } catch {
-    /* no-op */
-  }
-}
-/** Подписи ПМ/стронг-ивентов. Экспорт — для теста полноты карты (tire/sled). */
-export const WM_LABEL_RU: Record<string, string> = {
-  backSquat: 'Присед',
-  frontSquat: 'Фронт. присед',
-  deadlift: 'Тяга',
-  snatch: 'Рывок',
-  cleanJerk: 'Толчок',
-  overheadPress: 'Жим стоя',
-  yokeWalk: 'Йок',
-  farmersWalk: 'Фермер',
-  frameCarry: 'Рама',
-  husafellCarry: 'Хусафелл',
-  sandbagLoad: 'Мешок загр.',
-  kegToss: 'Бочка',
-  carDeadlift: 'Автотяга',
-  axlePress: 'Аксель-жим',
-  atlasStone: 'Камень',
-  axleDeadlift: 'Аксель',
-  logPress: 'Лог',
-  tire: 'Покрышка (снаряд)',
-  sled: 'Сани (снаряд)',
-};
-
-/** Подписи 5 шкал недельного чек-ина (Field + aria-label слайдеров). */
-const CHECKIN_LABEL_RU: Record<'eventFatigue' | 'grip' | 'back' | 'sleep' | 'appetite', string> = {
-  eventFatigue: 'Усталость event-дня',
-  grip: 'Хват',
-  back: 'Поясница',
-  sleep: 'Сон',
-  appetite: 'Аппетит',
-};
-
-const RU_DOW = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-/** Фактическая дата старта для UI: ISO + день недели (пн — начало недели плана). */
-function startDateLabel(iso: string): string {
-  const d = parseLocalIsoDate(iso);
-  return d ? `${iso} · ${RU_DOW[d.getDay()]}` : iso;
-}
-
-function safeWorkMaxPatch(raw: unknown): Record<string, number> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000) out[k] = v;
-  }
-  return out;
-}
-
-function safeStringList(raw: unknown): string[] | null {
-  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string').slice(0, 40) : null;
-}
-
-function safeBodyweightCapability(raw: unknown): { pullUpsStrict?: number; dipsStrict?: number } | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const out: { pullUpsStrict?: number; dipsStrict?: number } = {};
-  for (const k of ['pullUpsStrict', 'dipsStrict'] as const) {
-    const n = Number((raw as any)[k]);
-    if (Number.isFinite(n) && n > 0) out[k] = Math.max(0, Math.min(50, Math.trunc(n)));
-  }
-  return out.pullUpsStrict || out.dipsStrict ? out : null;
-}
-
-/** TP-B-02: bodyweightCapability в input — только ключи > 0 (0/пусто не передаём). */
-function bodyweightCapabilityForInput(raw: unknown): { pullUpsStrict?: number; dipsStrict?: number } | undefined {
-  const cap = safeBodyweightCapability(raw);
-  return cap || undefined;
-}
-
-/** TP-B-08: sessionDurationCapMin в input — кламп 20..300 (валидация до клампа — в build()). */
-function sessionDurationCapForInput(raw: number | null | undefined): number | undefined {
-  const n = Number(raw);
-  if (raw === null || raw === undefined || !Number.isFinite(n) || n <= 0) return undefined;
-  return Math.max(20, Math.min(300, Math.round(n)));
-}
-
-/** Дефолты схемы параметров (для фильтра live-валидации скрытых в режиме дефолтов). */
-const SS_SCHEMA_DEFAULTS: Record<string, unknown> = (() => {
-  const out: Record<string, unknown> = {};
-  for (const spec of STRENGTH_SPORT_PARAM_SPECS) {
-    if (spec.defaultValue !== undefined) out[spec.key] = spec.defaultValue;
-  }
-  return out;
-})();
-
-function safeIsoDate(raw: unknown): string | null {
-  return typeof raw === 'string' && isIsoDate(raw) ? raw : null;
-}
-
-/** Общий с PlanView ключ подтверждения демо-весов: значение — plan.id. */
-const SS_DEMO_ACK_KEY = 'he_ss_demo_ack_v1';
-
-function readDemoAckKey(): string | null {
-  try {
-    return localStorage.getItem(SS_DEMO_ACK_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** Число из черновика мастера в допустимом диапазоне (иначе null). */
-function draftNumberInRange(raw: unknown, min: number, max: number, integer = false): number | null {
-  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
-  if (!Number.isFinite(n)) return null;
-  const v = integer ? Math.trunc(n) : n;
-  return v >= min && v <= max ? v : null;
-}
-
-/** ISO-дата из черновика мастера (строгий формат проекта). */
-function draftIsoDate(raw: unknown): string | null {
-  return safeIsoDate(raw);
-}
-
-/** Строка или число → строка (для weightCutKg/entryTotalKg в состоянии-строке). */
-function draftStringOrNumber(raw: unknown, maxLen = 16): string | null {
-  if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw).slice(0, maxLen);
-  if (typeof raw === 'string') return raw.trim().slice(0, maxLen);
-  return null;
-}
-
-function draftOneOf<T extends string>(raw: unknown, allowed: readonly T[]): T | null {
-  return typeof raw === 'string' && (allowed as readonly string[]).includes(raw) ? (raw as T) : null;
-}
-
-/**
- * Названия веществ из профиля (`he_profile_v2.pharma.currentSubstances`) — только имена,
- * без доз: ПЭД-карточка read-only. Битый/отсутствующий профиль → пустой список.
- */
-function readProfilePedSubstances(): string[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem('he_profile_v2');
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    const pharma = parsed?.settings?.pharma ?? parsed?.pharma;
-    const list = Array.isArray(pharma?.currentSubstances) ? pharma.currentSubstances : [];
-    const out: string[] = [];
-    for (const s of list) {
-      const label = typeof s === 'string' ? s.trim() : String(s?.name || s?.id || '').trim();
-      if (label && !out.includes(label)) out.push(label);
-      if (out.length >= 20) break;
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
-/** Сдвиг ISO-даты на N дней назад в локальном календаре. */
-function minusDays(dateISO: string, n: number): string {
-  const d = parseLocalIsoDate(dateISO);
-  if (!d) return dateISO;
-  d.setDate(d.getDate() - Math.trunc(n));
-  return localIsoDate(d);
-}
-
-/**
- * Фактический список placeholder-ПМ плана по упражнениям недель (устаревшее
- * поле `usedPlaceholderWorkMax` не переживает правки). Без недель — доверяем полю.
- */
-function collectPlaceholderWorkMax(p: StrengthSportPlan | null): string[] {
-  if (!p) return [];
-  const out = new Set<string>();
-  let sawWeek = false;
-  for (const wk of p.weeksData || []) {
-    sawWeek = true;
-    for (const s of wk.sessions || []) {
-      for (const ex of s.exercises || []) {
-        if (isBodyweightExerciseSS(ex.id)) continue;
-        if (!Object.prototype.hasOwnProperty.call(SS_EX_META, ex.id)) continue;
-        const k = basePmFallbackKey(ex.id, p.workMax || {});
-        if (k) out.add(k);
-      }
-    }
-  }
-  if (sawWeek) return [...out].sort();
-  const field = Array.isArray((p as any).usedPlaceholderWorkMax)
-    ? ((p as any).usedPlaceholderWorkMax as unknown[]).filter((x): x is string => typeof x === 'string')
-    : [];
-  return field;
-}
-
-/** Пересчитать поле плана по факту (после инъекций/замен) — печать/XLSX берут поле. */
-function recomputePlaceholderField<T extends object>(p: T): T {
-  try {
-    const keys = usedPlaceholderKeysForPlan((p as any)?.weeksData, (p as any)?.workMax || {});
-    return { ...(p as any), usedPlaceholderWorkMax: keys.length ? keys : undefined } as T;
-  } catch {
-    return p;
-  }
-}
-
-/**
- * Цель кнопки «расширить горизонт» — из движка (`strength-sport-season-planner`):
- * единая функция для UI и тестов, без второго определения. Реэкспорт сохранён,
- * чтобы существующие потребители/тест конструктора не зависели от пути движка.
- */
-export { seasonExtendTarget };
-
-/**
- * Правка medley в собранном плане: дистанция/cap уходят во все workSets,
- * подпись переноски синхронизируется с форматом билдера (`${sets}×${distanceM}м`).
- * Комментарий здесь не переписывается regex-догадками — его пересчитывает
- * `recomputeMedleyComment` по фактическим workSets всей медли-группы сессии.
- * `sets` не трогаем — инвариант sets === workSets.length; у камней/загрузок
- * (не carry) диапазон повторов не переписываем.
- */
-export function applyMedleyPreviewLabel(
-  ex: Pick<StrengthSportExercise, 'id' | 'sets' | 'reps' | 'workSets'> & { comment?: string },
-  distanceM?: number,
-  timeCapS?: number,
-): void {
-  for (const ws of ex.workSets) {
-    if (distanceM != null) ws.distanceM = distanceM;
-    if (timeCapS != null) ws.timeCapS = timeCapS;
-  }
-  const carry = isCarry(ex.id);
-  const d = distanceM ?? ex.workSets[0]?.distanceM;
-  if (carry && d != null) ex.reps = `${ex.sets}×${d}м`;
-}
-
-const MEDLEY_NOTE_SEG_RE = /^(?:Contest\s+)?Medley\s*:/i;
-const MEDLEY_CONTEST_SEG_RE = /^Contest\s+Medley\s*:/i;
-const MEDLEY_CARRY_IDS = [
-  'yoke_walk',
-  'farmers_walk_heavy',
-  'frame_carry',
-  'husafell_carry',
-  'sandbag_carry',
-  'zercher_carry',
-];
-
-/**
- * Пересчитать итоговый комментарий медли по фактическим workSets медли-группы
- * сессии (имена звеньев через ` → `, сумма дистанций, max cap серии) в формате
- * билдера: `Medley: {names} {dist}м (90с переход, cap {cap}с)`.
- * Префикс `Contest Medley:` сохраняется, если он был у группы до правки.
- * Комментарий ставится только на первом упражнении группы; старые Medley-сегменты
- * с остальных упражнений снимаются (прочие сегменты комментария сохраняются).
- */
-export function recomputeMedleyComment(
-  exercises: Array<Pick<StrengthSportExercise, 'id' | 'name' | 'comment' | 'workSets'>>,
-  preferredIds?: readonly string[] | null,
-): void {
-  if (!Array.isArray(exercises) || !exercises.length) return;
-  const byId = new Map(exercises.map((e) => [e.id, e]));
-  let group: Array<Pick<StrengthSportExercise, 'id' | 'name' | 'comment' | 'workSets'>> = [];
-  const pref: readonly string[] | null = Array.isArray(preferredIds) ? preferredIds : null;
-  if (pref && pref.length >= 2) {
-    for (const id of pref) {
-      const ex = byId.get(id);
-      if (ex && !group.includes(ex)) group.push(ex);
-      if (group.length >= 4) break;
-    }
-  }
-  if (group.length < 2) {
-    group = exercises.filter((e) => isCarry(e.id)).slice(0, 2);
-  }
-  if (group.length < 2) return;
-  const hadContestPrefix = exercises.some(
-    (e) => typeof e.comment === 'string' && e.comment.split(' · ').some((p) => MEDLEY_CONTEST_SEG_RE.test(p.trim())),
-  );
-  for (const ex of exercises as Array<{ comment?: string }>) {
-    if (typeof ex.comment !== 'string' || !ex.comment) continue;
-    const kept = ex.comment
-      .split(' · ')
-      .filter((p) => !MEDLEY_NOTE_SEG_RE.test(p.trim()))
-      .join(' · ');
-    if (kept) ex.comment = kept;
-    else delete ex.comment;
-  }
-  const names = group.map((e) => e.name || e.id).join(' → ');
-  const totalDist = group.reduce((sum, e) => {
-    const dm = Number((e.workSets?.[0] as any)?.distanceM);
-    return sum + (Number.isFinite(dm) && dm > 0 ? Math.round(dm) : 20);
-  }, 0);
-  let cap = 0;
-  for (const e of group) {
-    for (const ws of e.workSets || []) {
-      const n = Number((ws as any)?.timeCapS);
-      if (Number.isFinite(n) && n > 0 && n > cap) cap = Math.round(n);
-    }
-  }
-  if (!cap) cap = 60;
-  const note = `${hadContestPrefix ? 'Contest Medley' : 'Medley'}: ${names} ${totalDist}м (90с переход, cap ${cap}с)`;
-  const first = group[0] as { comment?: string };
-  first.comment = first.comment ? `${first.comment} · ${note}` : note;
-}
-
-/** id медли-цепи из контест-пакета (implements medley-ивента), если заданы. */
-function contestMedleyImplementIds(inputSnapshot: any): string[] | null {
-  const events = Array.isArray(inputSnapshot?.contest?.events) ? inputSnapshot.contest.events : null;
-  if (!events) return null;
-  const ceMed = events.find(
-    (e: any) => e?.format === 'medley_distance' && Array.isArray(e?.implements) && e.implements.length >= 2,
-  );
-  if (ceMed) {
-    return (ceMed.implements as unknown[]).filter((x: unknown): x is string => typeof x === 'string');
-  }
-  const med = events
-    .filter((e: any) => ['medley_distance', 'medley_time'].includes(e?.format) && Array.isArray(e?.implements))
-    .flatMap((e: any) => e.implements as unknown[])
-    .filter((x: unknown): x is string => typeof x === 'string');
-  return med.length >= 2 ? med.slice(0, 4) : null;
-}
-
-/** Подпись частоты: у rolling-цикла «N×/нед» неверна — показываем «N / M дня». */
-function patternFrequencyLabel(p: StrengthSportPattern): string {
-  return isRollingPattern(p) ? `${p.sessionsPerRotation} / ${p.rotationDays} дня` : `${p.sessionsPerRotation}×/нед`;
-}
-
-/**
- * TP-B-03: снимок готовности/боли для build path из сохранённой отметки боли
- * (SS_PAIN_LOG_KEY) — пороги/правила берутся из safety-advisory.engine, не дублируются.
- * Нет лога/данных → `{ checked: false }` (честное «не проверялось», не блок).
- */
-function buildReadinessSafetySS(): NonNullable<StrengthSportInput['readinessSafety']> {
-  try {
-    if (typeof localStorage === 'undefined') return { checked: false };
-    const raw = localStorage.getItem(SS_PAIN_LOG_KEY);
-    if (!raw) return { checked: false };
-    const o = JSON.parse(raw);
-    if (!o || typeof o !== 'object' || Array.isArray(o)) return { checked: false };
-    const inputSrc: any = o.input && typeof o.input === 'object' && !Array.isArray(o.input) ? o.input : o;
-    const f: any = o.flags && typeof o.flags === 'object' && !Array.isArray(o.flags) ? o.flags : {};
-    const painInput: PainCheckInputSS = {
-      location: inputSrc.location,
-      during010: inputSrc.during010 ?? null,
-      nextMorning010: inputSrc.nextMorning010 ?? null,
-      nightPain: inputSrc.nightPain === true,
-      sharp: inputSrc.sharp === true,
-      weeksRising: inputSrc.weeksRising === true,
-    };
-    const flags: RedFlagsSS = {
-      acutePain: f.acutePain === true,
-      swelling: f.swelling === true,
-      numbness: f.numbness === true,
-      jointClickPain: f.jointClickPain === true,
-    };
-    const criteriaInput: ReturnCriteriaSSInput = {
-      painDuringLoad: painInput.during010 ?? null,
-      painNextMorning: painInput.nextMorning010 ?? null,
-      morningStiffness:
-        inputSrc.morningStiffness === 'better' ||
-        inputSrc.morningStiffness === 'same' ||
-        inputSrc.morningStiffness === 'worse'
-          ? inputSrc.morningStiffness
-          : null,
-      plyoTolerated: inputSrc.plyoTolerated === true ? true : inputSrc.plyoTolerated === false ? false : null,
-    };
-    const pain = assessPainSS(painInput);
-    const flagsRes = assessRedFlagsSS(flags);
-    const criteria = evaluateReturnCriteriaSS(criteriaInput);
-    if (!(pain.tested || flagsRes.active || criteria.filled > 0)) return { checked: false };
-    const gate = scaleUpGateSS({ pain: painInput, flags, returnCriteria: criteriaInput });
-    const morningRaw = painInput.nextMorning010;
-    const morningUnmeasured =
-      morningRaw == null ||
-      (typeof morningRaw === 'number'
-        ? !Number.isFinite(morningRaw)
-        : String(morningRaw).trim() === '' || !Number.isFinite(Number(morningRaw)));
-    const stop = gate.level === 'stop' || flagsRes.blocked || pain.level === 'red' || criteria.blocked;
-    const caution =
-      !stop && (pain.level === 'yellow' || (pain.level === 'green' && morningUnmeasured) || flagsRes.active);
-    const reasons: string[] = [];
-    if (stop) {
-      if (flagsRes.blocked) reasons.push(flagsRes.items.join(', '));
-      if (pain.level === 'red') reasons.push(pain.text);
-      if (criteria.blocked) {
-        const failed = criteria.criteria
-          .filter((c) => c.state === 'not_met')
-          .map((c) => c.label)
-          .join(', ');
-        if (failed) reasons.push(`критерии возврата: ${failed}`);
-      }
-    } else if (caution) {
-      if (pain.level === 'yellow') reasons.push(pain.text);
-      else if (pain.level === 'green' && morningUnmeasured) reasons.push('утро не замерено');
-      if (flagsRes.active) reasons.push(`красный флаг: ${flagsRes.items.join(', ')}`);
-    }
-    return {
-      checked: true,
-      ...(stop ? { stop: true } : {}),
-      ...(caution ? { caution: true } : {}),
-      ...(flagsRes.active ? { redFlags: true } : {}),
-      ...(reasons.length ? { note: reasons.join(' · ') } : {}),
-    };
-  } catch {
-    return { checked: false };
-  }
-}
+export { WM_LABEL_RU, seasonExtendTarget, applyMedleyPreviewLabel, recomputeMedleyComment };
 
 export const StrengthSportConstructor: React.FC = () => {
   // Волна 5 (fix ревью): хаб мог передать режим ключом `he_strength_sport_mode` (хук
@@ -843,6 +470,7 @@ export const StrengthSportConstructor: React.FC = () => {
     rankedCycles,
   } = useStrengthSportWizard();
   usePlannerStepScroll('ss', [step]);
+  const { L } = useSsT();
   // Тост-таймер: один активный (как doMsg в PlanView), новый msg сбрасывает старый;
   // при unmount чистим, иначе колбэк после teardown дёргает setMsg размонтированного.
   const msgTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -4091,7 +3719,7 @@ export const StrengthSportConstructor: React.FC = () => {
   // а не фиксированным списком из 7. Подписи в «Быстром» — Старт/Сборка/План.
   const stepList: Step[] = visibleStepsForWorkMode(workMode);
   const stepIndex = Math.max(1, stepList.indexOf(step) + 1);
-  const stepLabel = (s: Step): string => quickStepLabel(s, workMode);
+  const stepLabel = (s: Step): string => L(quickStepLabel(s, workMode));
   const nextVisibleStep = (s: Step): Step | null => {
     const i = stepList.indexOf(s);
     return i >= 0 && i + 1 < stepList.length ? stepList[i + 1] : null;
@@ -4245,12 +3873,12 @@ export const StrengthSportConstructor: React.FC = () => {
     <div data-ss="wizard-nav" style={{ display: 'flex', gap: 8 }}>
       {prev && (
         <button type="button" onClick={() => go(prev)} style={{ ...T_BTN_GHOST, flex: 1 }}>
-          ← Назад
+          {L('← Назад')}
         </button>
       )}
       {next && (
         <button type="button" onClick={() => go(next)} style={{ ...T_BTN, flex: 1.4 }}>
-          {nextLabel || `Далее → ${stepLabel(next)}`}
+          {nextLabel || `${L('Далее →')} ${stepLabel(next)}`}
         </button>
       )}
     </div>
@@ -4425,64 +4053,17 @@ export const StrengthSportConstructor: React.FC = () => {
     clearMsgLater(2400);
   };
   /** Волна 16: применить профиль зала (набор оборудования) к текущему инвентарю. */
-  const applyGymProfile = (profile: SSGymProfile) => {
-    const nextEquipment = equipmentForGymProfile(profile);
-    if (!nextEquipment.length) {
-      setMsg('⚠ Профиль без доступных снарядов — не применён');
-      clearMsgLater(2600);
-      return;
-    }
-    setEquipment(nextEquipment);
-    setGymDeleteConfirmId(null);
-    setMsg(`✦ Профиль зала применён: ${profile.name}`);
-    clearMsgLater(2200);
-  };
-  /** Сохранить текущий набор оборудования как пользовательский профиль (честно о квоте). */
-  const saveCurrentGymProfile = () => {
-    let stored: SSGymProfile[] = [];
-    try {
-      stored = loadGymProfiles();
-    } catch {
-      stored = [];
-    }
-    const res = upsertGymProfile(stored, { name: gymProfileName, equipment });
-    const saved = res.profile;
-    if (!res.ok || !saved) {
-      setMsg(`⚠ ${res.error || 'Профиль не сохранён'}`);
-      clearMsgLater(3000);
-      return;
-    }
-    if (!saveGymProfiles(res.profiles)) {
-      setMsg('⚠ Профиль не сохранён (квота/хранилище недоступно)');
-      clearMsgLater(3200);
-      return;
-    }
-    setGymProfiles(res.profiles);
-    setGymProfileName('');
-    setGymDeleteConfirmId(null);
-    setMsg(`✦ Профиль сохранён: ${saved.name}`);
-    clearMsgLater(2200);
-  };
-  /** Удалить пользовательский профиль после inline-подтверждения (без window.confirm). */
-  const confirmDeleteGymProfile = (id: string) => {
-    const res = deleteGymProfile(gymProfiles, id);
-    if (!res.ok) {
-      setGymDeleteConfirmId(null);
-      setMsg(`⚠ ${res.error || 'Профиль не удалён'}`);
-      clearMsgLater(3000);
-      return;
-    }
-    if (!saveGymProfiles(res.profiles)) {
-      setGymDeleteConfirmId(null);
-      setMsg('⚠ Профиль не удалён (квота/хранилище недоступно)');
-      clearMsgLater(3200);
-      return;
-    }
-    setGymProfiles(res.profiles);
-    setGymDeleteConfirmId(null);
-    setMsg('✦ Профиль зала удалён');
-    clearMsgLater(2200);
-  };
+  const { applyGymProfile, saveCurrentGymProfile, confirmDeleteGymProfile } = createStrengthSportGymProfileHandlers({
+    equipment,
+    setEquipment,
+    gymProfiles,
+    setGymProfiles,
+    gymProfileName,
+    setGymProfileName,
+    setGymDeleteConfirmId,
+    setMsg,
+    clearMsgLater,
+  });
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
   const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId && cycleMode !== 'adapt' ? 'цикл faithful: волна выкл' : waveMode === 'byLift' ? 'волна по лифтам' : volumeWavePct > 0 ? `волна ±${volumeWavePct}%` : 'объём ровный'}`;
   const renderDemoBanner = () =>
@@ -4563,11 +4144,12 @@ export const StrengthSportConstructor: React.FC = () => {
         <div style={PLANNER_HEAD_BAR}>
           <span style={PLANNER_HEAD_TITLE}>
             {mode === 'weightlifting'
-              ? '🏋️ Тяжёлая атлетика — PRO'
+              ? L('🏋️ Тяжёлая атлетика — PRO')
               : mode === 'strongman'
-                ? '🪨 Силовой экстрим — PRO'
-                : '🔀 Гибрид — PRO'}
+                ? L('🪨 Силовой экстрим — PRO')
+                : L('🔀 Гибрид — PRO')}
           </span>
+          <StrengthSportLocaleToggle />
         </div>
         <StrengthProgramCatalogScreen
           profile={catalogGateProfile}
@@ -4587,16 +4169,19 @@ export const StrengthSportConstructor: React.FC = () => {
         style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
       >
         <div style={PLANNER_HEAD_BAR}>
-          <span style={PLANNER_HEAD_TITLE}>📋 Мои планы</span>
-          <button
-            type="button"
-            data-ss="saved-back"
-            aria-label="Назад"
-            onClick={closeSavedView}
-            style={{ ...BTN_SMALL, minHeight: 44 }}
-          >
-            ← Назад
-          </button>
+          <span style={PLANNER_HEAD_TITLE}>{L('📋 Мои планы')}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <StrengthSportLocaleToggle />
+            <button
+              type="button"
+              data-ss="saved-back"
+              aria-label={L('Назад')}
+              onClick={closeSavedView}
+              style={{ ...BTN_SMALL, minHeight: 44 }}
+            >
+              {L('← Назад')}
+            </button>
+          </div>
         </div>
         <StrengthPlansLibraryCard defaultOpen onLoad={handleLibraryLoad} onDeleted={handleLibraryDeleted} />
       </div>
@@ -4620,15 +4205,16 @@ export const StrengthSportConstructor: React.FC = () => {
       <div style={PLANNER_HEAD_BAR}>
         <span style={PLANNER_HEAD_TITLE}>
           {mode === 'weightlifting'
-            ? '🏋️ Тяжёлая атлетика — PRO'
+            ? L('🏋️ Тяжёлая атлетика — PRO')
             : mode === 'strongman'
-              ? '🪨 Силовой экстрим — PRO'
-              : '🔀 Гибрид — PRO'}
+              ? L('🪨 Силовой экстрим — PRO')
+              : L('🔀 Гибрид — PRO')}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <Badge color={modeColor} bg={`${modeColor}14`} border={`${modeColor}30`}>
             {stepIndex}/{stepList.length} · {stepLabel(step)}
           </Badge>
+          <StrengthSportLocaleToggle />
           {workMode !== 'quick' &&
             SS_QUICK_STARTS.map((p) => (
               <button
@@ -4653,7 +4239,7 @@ export const StrengthSportConstructor: React.FC = () => {
           <button
             type="button"
             data-ss="open-saved"
-            aria-label="Открыть мои планы"
+            aria-label={L('Открыть мои планы')}
             onClick={openSavedView}
             style={{
               ...BTN_SMALL,
@@ -4664,12 +4250,12 @@ export const StrengthSportConstructor: React.FC = () => {
               color: '#fff',
             }}
           >
-            📋 Мои планы
+            {L('📋 Мои планы')}
           </button>
           <button
             type="button"
             data-ss="reset-all"
-            aria-label="Начать заново — сбросить текущий план, год и сезон"
+            aria-label={L('Начать заново — сбросить текущий план, год и сезон')}
             onClick={() => setResetAsk(true)}
             style={{
               ...BTN_SMALL,
@@ -4680,7 +4266,7 @@ export const StrengthSportConstructor: React.FC = () => {
               color: '#fff',
             }}
           >
-            🔄 Начать заново
+            {L('🔄 Начать заново')}
           </button>
         </div>
       </div>
@@ -4688,7 +4274,7 @@ export const StrengthSportConstructor: React.FC = () => {
       <div
         data-ss="work-mode"
         role="group"
-        aria-label="Режим работы"
+        aria-label={L('Режим работы')}
         style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}
       >
         {SS_WORK_MODES.map((id) => {
@@ -4699,7 +4285,7 @@ export const StrengthSportConstructor: React.FC = () => {
               type="button"
               data-ss={`work-mode-${id}`}
               aria-pressed={active}
-              aria-label={`Режим работы: ${SS_WORK_MODE_LABELS_RU[id]}`}
+              aria-label={L(`Режим работы: ${SS_WORK_MODE_LABELS_RU[id]}`)}
               onClick={() => handleSelectWorkMode(id)}
               style={{
                 ...BTN_SMALL,
@@ -4718,7 +4304,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.92)' }),
               }}
             >
-              {SS_WORK_MODE_LABELS_RU[id]}
+              {L(SS_WORK_MODE_LABELS_RU[id])}
             </button>
           );
         })}
@@ -4729,7 +4315,7 @@ export const StrengthSportConstructor: React.FC = () => {
         aria-live="polite"
         style={{ fontSize: 12, color: TEXT_2, opacity: 0.86, lineHeight: 1.45 }}
       >
-        {SS_WORK_MODE_NOTE_RU[workMode]}
+        {L(SS_WORK_MODE_NOTE_RU[workMode])}
       </div>
       {workMode !== 'quick' && (
         <div data-ss="quick-starts-note" style={{ fontSize: 12, color: TEXT_2, opacity: 0.86, lineHeight: 1.45 }}>
@@ -6379,123 +5965,16 @@ export const StrengthSportConstructor: React.FC = () => {
       )}
 
       {step === 'outside' && workMode !== 'quick' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <SectionCard
-            icon="🏃"
-            title="Вне зала — поле / кроссфит"
-            subtitle="ACWR и объём зала ×"
-            accent={outsideEnabled}
-          >
-            <GroupHeading icon="📊" text="Нагрузка вне зала" desc="Поле, кроссфит, GPP — декремент объёма зала" />
-            <BbRowSwitch
-              checked={outsideEnabled}
-              onChange={setOutsideEnabled}
-              icon="🏃"
-              accent="#30d158"
-              ariaLabel="Учитывать внезальную нагрузку"
-              title="Учитывать внезальную нагрузку"
-              desc={outsideEnabled ? 'включено — объём зала корректируется' : 'выкл — только зал'}
-            />
-            {outsideEnabled && outside && (
-              <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px,1fr))', gap: 10 }}>
-                  <Field label="Сессий / нед" hint={`${outside.sessionsPerWeek}×`}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <input
-                        type="range"
-                        aria-label="Вне зала: сессий в неделю"
-                        min={0}
-                        max={6}
-                        value={outside.sessionsPerWeek}
-                        onChange={(e) => setOutside((o) => (o ? { ...o, sessionsPerWeek: Number(e.target.value) } : o))}
-                        style={{ flex: 1 }}
-                      />
-                      <Highlight>{outside.sessionsPerWeek}×</Highlight>
-                    </div>
-                  </Field>
-                  <Field label="Длительность" hint={`${outside.avgDurationMin} мин`}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <input
-                        type="range"
-                        aria-label="Вне зала: длительность, мин"
-                        min={30}
-                        max={180}
-                        step={10}
-                        value={outside.avgDurationMin}
-                        onChange={(e) => setOutside((o) => (o ? { ...o, avgDurationMin: Number(e.target.value) } : o))}
-                        style={{ flex: 1 }}
-                      />
-                      <Highlight>{outside.avgDurationMin}′</Highlight>
-                    </div>
-                  </Field>
-                  <Field label="RPE" hint={`RPE ${outside.avgSRPE}`}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <input
-                        type="range"
-                        aria-label="Вне зала: RPE"
-                        min={1}
-                        max={10}
-                        value={outside.avgSRPE}
-                        onChange={(e) => setOutside((o) => (o ? { ...o, avgSRPE: Number(e.target.value) } : o))}
-                        style={{ flex: 1 }}
-                      />
-                      <Highlight
-                        color={outside.avgSRPE >= 8 ? '#ff3b30' : outside.avgSRPE >= 6 ? '#ff9f0a' : '#30d158'}
-                      >
-                        RPE {outside.avgSRPE}
-                      </Highlight>
-                    </div>
-                  </Field>
-                </div>
-                <InfoBanner
-                  tone={
-                    outsideMetrics?.interference === 'high'
-                      ? 'warn'
-                      : outsideMetrics?.interference === 'medium'
-                        ? 'info'
-                        : 'ok'
-                  }
-                >
-                  {outsideMetrics ? (
-                    <span>
-                      <Highlight color={outsideMetrics.interference === 'high' ? '#ff9f0a' : '#30d158'}>
-                        {outsideMetrics.weeklyLoad} load
-                      </Highlight>{' '}
-                      → объём <Highlight>×{outsideMetrics.volumeMultiplier}</Highlight> ({outsideMetrics.interference})
-                    </span>
-                  ) : (
-                    'Вне зала: нет данных — объём 100%'
-                  )}
-                </InfoBanner>
-              </>
-            )}
-          </SectionCard>
-          {diaryLoad != null &&
-            (() => {
-              // Волна 15: «высоко» — относительный сигнал ACWR (caution/dangerous),
-              // а не абсолютный порог 30 (с v2 `load` — кг тоннажа, 7д почти всегда >30).
-              const diaryHigh = acwr?.zone === 'caution' || acwr?.zone === 'dangerous';
-              const diaryColor = diaryHigh ? '#ff9f0a' : acwr ? '#30d158' : TEXT_2;
-              return (
-                <div data-ss="diary-load">
-                  <InfoBanner tone={diaryHigh ? 'warn' : 'info'}>
-                    Дневник: нагрузка 7д ≈ <Highlight color={diaryColor}>{diaryLoad}</Highlight> кг тоннажа{' '}
-                    {diaryHigh
-                      ? '— высоко относительно обычного, лёгкую неделю?'
-                      : acwr
-                        ? '— в пределах обычного'
-                        : '— мало данных для ACWR'}{' '}
-                    {acwr && (
-                      <span>
-                        · ACWR <Highlight>{acwr.ratio}</Highlight> · {ruLabel(ZONE_RU, acwr.zone)}
-                      </span>
-                    )}
-                  </InfoBanner>
-                </div>
-              );
-            })()}
-          {renderNavRow(prevVisibleStep('outside'), nextVisibleStep('outside'))}
-        </div>
+        <StrengthSportOutsideStep
+          outsideEnabled={outsideEnabled}
+          setOutsideEnabled={setOutsideEnabled}
+          outside={outside}
+          setOutside={setOutside}
+          outsideMetrics={outsideMetrics}
+          diaryLoad={diaryLoad}
+          acwr={acwr}
+          navRow={renderNavRow(prevVisibleStep('outside'), nextVisibleStep('outside'))}
+        />
       )}
 
       {step === 'split' && (
@@ -7597,7 +7076,7 @@ export const StrengthSportConstructor: React.FC = () => {
               opacity: building || quickBuildBlocked ? 0.6 : 1,
             }}
           >
-            ✦ Собрать план{' '}
+            {L('✦ Собрать план')}{' '}
             {cycleId
               ? `· 📚 ${cycleId} (${cycleMode === 'faithful' ? 'дословно' : 'adapt'})`
               : patternId
@@ -7865,98 +7344,17 @@ export const StrengthSportConstructor: React.FC = () => {
                 </ChipToggle>
               ))}
             </div>
-            <div data-ss="gym-profiles" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-              <GroupHeading icon="🏷️" text="Профили зала" desc="Пресеты и свои наборы — клик применяет инвентарь" />
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                {gymProfileList.map((gp) => {
-                  const active = gymProfileMatchesEquipment(gp, equipment);
-                  return (
-                    <div
-                      key={gp.id}
-                      data-ss="gym-profile-item"
-                      data-profile-id={gp.id}
-                      data-builtin={gp.builtin ? 'true' : 'false'}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}
-                    >
-                      <button
-                        type="button"
-                        data-ss="gym-profile-apply"
-                        aria-pressed={active}
-                        title={gp.equipment.map((eq) => (EQUIP_RU as any)[eq] || eq).join(', ')}
-                        onClick={() => applyGymProfile(gp)}
-                        style={{
-                          ...BTN_SMALL,
-                          minHeight: 44,
-                          ...(active
-                            ? { border: '0.5px solid rgba(0,230,138,0.55)', background: 'rgba(0,230,138,0.14)' }
-                            : {}),
-                        }}
-                      >
-                        {gp.builtin ? '★ ' : ''}
-                        {gp.name}
-                      </button>
-                      {!gp.builtin &&
-                        (gymDeleteConfirmId === gp.id ? (
-                          <>
-                            <span style={{ fontSize: 11, color: '#fff' }}>Удалить?</span>
-                            <button
-                              type="button"
-                              data-ss="gym-profile-delete-confirm"
-                              onClick={() => confirmDeleteGymProfile(gp.id)}
-                              style={{
-                                ...BTN_SMALL,
-                                minHeight: 44,
-                                background: 'rgba(255,59,48,0.18)',
-                                color: '#ff6b60',
-                              }}
-                            >
-                              Да
-                            </button>
-                            <button
-                              type="button"
-                              data-ss="gym-profile-delete-cancel"
-                              onClick={() => setGymDeleteConfirmId(null)}
-                              style={{ ...BTN_SMALL, minHeight: 44 }}
-                            >
-                              Отмена
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            data-ss="gym-profile-delete"
-                            aria-label={`Удалить профиль: ${gp.name}`}
-                            onClick={() => setGymDeleteConfirmId(gp.id)}
-                            style={{ ...BTN_SMALL, minHeight: 44 }}
-                          >
-                            Удалить
-                          </button>
-                        ))}
-                    </div>
-                  );
-                })}
-              </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <input
-                  type="text"
-                  data-ss="gym-profile-name"
-                  aria-label="Название профиля зала"
-                  placeholder="напр.: Мой зал"
-                  maxLength={40}
-                  value={gymProfileName}
-                  onChange={(e) => setGymProfileName(e.target.value)}
-                  style={{ ...INPUT, flex: 1, minWidth: 160 }}
-                />
-                <button
-                  type="button"
-                  data-ss="gym-profile-save"
-                  onClick={saveCurrentGymProfile}
-                  style={{ ...BTN_SMALL, minHeight: 44 }}
-                >
-                  💾 Сохранить профиль
-                </button>
-              </div>
-            </div>
+            <StrengthSportGymProfilesBlock
+              gymProfileList={gymProfileList}
+              equipment={equipment}
+              gymDeleteConfirmId={gymDeleteConfirmId}
+              setGymDeleteConfirmId={setGymDeleteConfirmId}
+              gymProfileName={gymProfileName}
+              setGymProfileName={setGymProfileName}
+              applyGymProfile={applyGymProfile}
+              saveCurrentGymProfile={saveCurrentGymProfile}
+              confirmDeleteGymProfile={confirmDeleteGymProfile}
+            />
             <Divider />
             <GroupHeading icon="🩹" text="Травмы — щадящий режим" desc="Снижает вес ×0.6 и RIR+1, прячет осевые" />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -8198,7 +7596,7 @@ export const StrengthSportConstructor: React.FC = () => {
             <>
               <SectionCard
                 icon="📤"
-                title="Экспорт и шаринг"
+                title={L('Экспорт и шаринг')}
                 subtitle={plan ? `${plan.weeks}нед · ${plan.patternId}` : `${(annual as any)?.totalWeeks ?? 0}нед год`}
                 summary={plan ? 'CSV · XLSX · ICS · печать' : 'Год · сезон · ICS'}
               >
@@ -8746,87 +8144,18 @@ export const StrengthSportConstructor: React.FC = () => {
       )}
 
       {step === 'tools' && workMode === 'pro' && (
-        <div
-          className="ss-pane"
-          data-pane="tools"
-          data-ss="tools"
-          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-        >
-          <SectionCard
-            icon="🧰"
-            title="Инструменты"
-            subtitle="Про-режим: методика, источники, экспорт и диагностика"
-            summary={`${SS_WORK_MODE_LABELS_RU[workMode]} · ${cycleId ? `цикл ${cycleId}` : 'без цикла'} · ${weeks}н × ${days}д`}
-          >
-            <div data-ss="tools-summary" style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.5 }}>
-              Режим: {SS_WORK_MODE_LABELS_RU[workMode]} · Цикл: {cycleId || 'не выбран'} · {weeks} нед × {days} дн/нед ·
-              ПМ:{' '}
-              {demoWorkMaxKeys(workMax as any, userWorkMaxKeys).length
-                ? `демо/частично (${demoWorkMaxKeys(workMax as any, userWorkMaxKeys).length})`
-                : 'свои'}
-              {plan ? ` · план: ${plan.id}` : ' · план ещё не собран'}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <button
-                type="button"
-                data-ss="tools-open-methodology"
-                aria-label="Открыть методику и доказательность"
-                onClick={() => go('quality')}
-                disabled={!plan}
-                title={!plan ? 'Сначала собери план' : undefined}
-                style={{ ...BTN_SMALL, minHeight: 44, textAlign: 'left' }}
-              >
-                Методика и доказательность →
-              </button>
-              <button
-                type="button"
-                data-ss="tools-open-quality"
-                aria-label="Открыть глоссарий PRO, правила IWF и слабые точки"
-                onClick={() => go('quality')}
-                disabled={!plan}
-                title={!plan ? 'Сначала собери план' : undefined}
-                style={{ ...BTN_SMALL, minHeight: 44, textAlign: 'left' }}
-              >
-                Глоссарий PRO · Правила IWF · Слабые точки →
-              </button>
-              <button
-                type="button"
-                data-ss="tools-open-export"
-                aria-label="Открыть экспорт, печать и мои планы"
-                onClick={() => go('export')}
-                disabled={exportLocked}
-                title={exportLocked ? 'Сначала собери план или год' : undefined}
-                style={{ ...BTN_SMALL, minHeight: 44, textAlign: 'left' }}
-              >
-                Экспорт, печать и «Мои планы» →
-              </button>
-              <button
-                type="button"
-                data-ss="tools-open-diagnostics"
-                aria-label="Диагностика и инструменты на шаге Качество"
-                onClick={() => go('quality')}
-                disabled={!plan}
-                title={!plan ? 'Сначала собери план' : undefined}
-                style={{ ...BTN_SMALL, minHeight: 44, textAlign: 'left' }}
-              >
-                Диагностика и инструменты (Exercise Lab и хабы) →
-              </button>
-            </div>
-            {!plan && (
-              <InfoBanner tone="info">
-                Соберите план — разделы «Качество» и «Экспорт» откроются после сборки. Диагностика доступна на шаге
-                «Качество».
-              </InfoBanner>
-            )}
-            {plan && (
-              <InfoBanner tone="info">
-                Источники и доказательность — в листе «Почему?» на шаге «План» и в карточках «Качество» (реестр
-                strength-sport-evidence.ts).
-              </InfoBanner>
-            )}
-          </SectionCard>
-          {renderNavRow(prevVisibleStep('tools'), null)}
-        </div>
+        <StrengthSportToolsStep
+          workMode={workMode}
+          cycleId={cycleId}
+          weeks={weeks}
+          days={days}
+          workMax={workMax}
+          userWorkMaxKeys={userWorkMaxKeys}
+          plan={plan}
+          go={go}
+          exportLocked={exportLocked}
+          navRow={renderNavRow(prevVisibleStep('tools'), null)}
+        />
       )}
 
       {step === 'plan' && plan && (
@@ -9034,7 +8363,7 @@ export const StrengthSportConstructor: React.FC = () => {
                 opacity: building || quickBuildBlocked ? 0.6 : 1,
               }}
             >
-              ✦ Собрать план
+              {L('✦ Собрать план')}
             </button>
           </div>
           {building && (

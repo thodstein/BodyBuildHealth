@@ -208,6 +208,12 @@ const WAVE_CONTROLS: Array<{ file: string; buttons: string[]; fields: string[] }
     fields: [],
   },
   {
+    // F-15: переключатель RU/EN в шапке мастера/плана.
+    file: 'StrengthSportLocaleToggle.tsx',
+    buttons: ['ss-locale-ru', 'ss-locale-en'],
+    fields: [],
+  },
+  {
     // W23: режимы, мини-скрин «Быстрого», инструменты, мост в каталог, «Мои планы».
     file: 'StrengthSportConstructor.tsx',
     buttons: [

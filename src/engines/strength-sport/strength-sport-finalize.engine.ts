@@ -2,91 +2,33 @@
  * strength-sport-finalize.engine.ts — финальные проверки/баланс.
  * Аналог bb-finalize: капы, баланс, недели делода, outside-конфликты.
  */
+
 import type { StrengthSportPlan } from './strength-sport.types';
-import { ruCount, RU_SESSIONS, RU_SETS } from '../ru-plural';
 import { getWL, getStrong } from './strength-sport-volume';
 import { sessionLimitsFor, validateSync } from './strength-sport-limits';
-import { calcDOTS, calcWilks } from '../pl-points.engine';
 import { outsideVolumeMultiplier } from '../outside-load.engine';
 import { validateContestPassports } from './strength-sport-passport.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
-import { calcGAMX } from './strength-sport-gamx.engine';
 import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
 import { getExerciseMeta, hasSpecialtyEquipment, usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import { recomputeAllWeekTotals, recomputeWeekTotals } from './strength-sport-aggregates';
-import { formatPlanSourceText } from './strength-sport-plan-source.engine';
 import { evaluateExerciseSafetyForProfile, type StrengthSportGateProfile } from './strength-sport-program-gates.engine';
+import { CARRY_DIST, carryIds, measureWeek, stoneIds } from './strength-sport-finalize-measure';
+import { computeWeeklyAxialLoad, weeklyAxialWarning } from './strength-sport-finalize-week';
 
-// Sinclair: текущий цикл 01.01.2025-31.12.2028 (M. Poretti, Rev 1.0, 03.03.2025) —
-// это те же константы, что в strength-sport-ta-progress.engine.ts (один канон).
-// 2021-2024 и 2017 оставлены только для сравнения/истории. С 22.04.2026 IWF
-// официально ведёт GAMX + Robi; Sinclair — привычная метрика сравнения, не «текущий
-// официальный» показатель.
-export const SINCLAIR_2528 = {
-  male: { A: 0.700767819, b: 201.159 },
-  female: { A: 0.674107991, b: 163.918 },
-};
-export const SINCLAIR_2024 = {
-  male: { A: 0.722762521, b: 193.609 },
-  female: { A: 0.787004341, b: 153.757 },
-};
-export const SINCLAIR_2017 = {
-  male: { A: 0.75194503, b: 175.508 },
-  female: { A: 0.783497476, b: 153.655 },
-};
-export const SINCLAIR = SINCLAIR_2528;
-// Robi points (IWF) — A_m 1000, B_m, C_m для сравнения
-export const ROBI_COEFF = {
-  male: { A: 1000, B: 1.038, C: 0.009 },
-  female: { A: 1000, B: 0.829, C: 0.011 },
-};
-export function calcSinclair(total: number, bw: number, sex: string, use2024 = false): number {
-  if (total <= 0 || bw <= 0) return 0;
-  const s = (use2024 ? SINCLAIR_2024 : SINCLAIR_2528)[sex === 'female' ? 'female' : 'male'];
-  if (bw > s.b) return Math.round(total); // IWF: выше b коэффициент = 1
-  const log = Math.log10(bw / s.b);
-  const coeff = Math.pow(10, s.A * log * log);
-  return Math.round(total * coeff);
-}
-/**
- * @deprecated НЕ официальная формула IWF Robi: это custom/simplified оценка
- * A * total / (B*BW + C*BW^2) только для сравнения. Официальные Robi points
- * считает IWF по своим таблицам/коэффициентам; не выдавать это число за них
- * и не использовать в отчётах.
- */
-export function calcRobi(total: number, bw: number, sex: string): number {
-  if (total <= 0 || bw <= 0) return 0;
-  // Custom simplified (не IWF Robi): A * total / (B*BW + C*BW^2) — только сравнение
-  const c = sex === 'female' ? ROBI_COEFF.female : ROBI_COEFF.male;
-  const denom = c.B * bw + c.C * bw * bw;
-  return Math.round((c.A * total) / denom);
-}
-export function getIWFCategory(bw: number, sex: string): string {
-  // IWF senior/junior категории с 01.08.2026 (TCRR 2025 §1.2.1-1.2.2; IWF «Bodyweight
-  // categories for LA28», 03.11.2025): M 60/65/70/75/85/95/110/+110,
-  // W 49/53/57/61/69/77/86/+86. Набор 60/65/71/79/88/94/110 действовал
-  // 01.06.2025-31.07.2026 и устарел.
-  const catsM = [60, 65, 70, 75, 85, 95, 110];
-  const catsF = [49, 53, 57, 61, 69, 77, 86];
-  const cats = sex === 'female' ? catsF : catsM;
-  for (const c of cats) if (bw <= c) return `${c}`;
-  return `+${cats[cats.length - 1]}`;
-}
+export {
+  SINCLAIR_2528,
+  SINCLAIR_2024,
+  SINCLAIR_2017,
+  SINCLAIR,
+  ROBI_COEFF,
+  calcSinclair,
+  calcRobi,
+  getIWFCategory,
+  getIWFCategoryForAge,
+} from './strength-sport-classification.engine';
+export { buildStrengthSportReport } from './strength-sport-report.engine';
 
-/**
- * Категория с учётом youth 13-17 (IWF TCRR 2025 §1.2.3-1.2.4):
- * M 55/60/65/70/75/85/95/+95; W 45/49/53/57/61/69/77/+77.
- * Взрослые/юниоры — обычная шкала getIWFCategory.
- */
-export function getIWFCategoryForAge(bw: number, sex: string, age?: number | null): string {
-  const a = Number(age);
-  if (Number.isFinite(a) && a >= 13 && a <= 17) {
-    const cats = sex === 'female' ? [45, 49, 53, 57, 61, 69, 77] : [55, 60, 65, 70, 75, 85, 95];
-    for (const c of cats) if (bw <= c) return `${c}`;
-    return `+${cats[cats.length - 1]}`;
-  }
-  return getIWFCategory(bw, sex);
-}
 export interface FinalizeOptions {
   outsideLoad?: any;
 }
@@ -301,162 +243,6 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   }
 
   // Объём per-lift vs landmarks (зальный) — P0-4 расширение
-  const CARRY_DIST: Record<string, number> = {
-    yoke_walk: 20,
-    farmers_walk_heavy: 40,
-    frame_carry: 20,
-    husafell_carry: 40,
-    conan_wheel: 30,
-    shield_carry: 20,
-    duck_walk: 20,
-    truck_pull: 20,
-    arm_over_arm: 20,
-    zercher_carry: 20,
-    sled_push_sprint: 25,
-    sled_push: 20,
-    tire_flip: 15,
-    sandbag_shoulder: 15,
-    sandbag_carry: 30,
-    sandbag_load: 0,
-    sandbag_over_bar: 0,
-    keg_toss: 0,
-    keg_over_bar: 0,
-    car_deadlift_18: 0,
-    car_deadlift_side: 0,
-  };
-  const carryIds = [
-    'farmers_walk_heavy',
-    'yoke_walk',
-    'frame_carry',
-    'husafell_carry',
-    'conan_wheel',
-    'shield_carry',
-    'duck_walk',
-    'truck_pull',
-    'arm_over_arm',
-    'zercher_carry',
-    'sled_push_sprint',
-    'tire_flip',
-    'sandbag_shoulder',
-    'sandbag_carry',
-    'sandbag_over_bar',
-    'sled_push',
-    'sled_drag',
-  ];
-  // Камни = loading_race (Winwood: загрузка/через планку/на плечо).
-  // P1: `circus_db_medley` здесь был ошибкой — это overhead-ивент (гантели-лестница,
-  // жим), он уже считается в liftsOverhead. Двойной счёт завышал «камни» примерно
-  // на 16 подъёмов и давал ложный перебор MRV каждую неделю.
-  const stoneIds = [
-    'atlas_stone_load',
-    'atlas_stone_over_bar',
-    'natural_stone_shoulder',
-    'stone_lift',
-    'sandbag_shoulder',
-    'sandbag_load',
-    'sandbag_over_bar',
-    'tire_flip',
-    'keg_toss',
-    'keg_over_bar',
-    'keg_load',
-  ];
-  const holdIds = ['conan_wheel', 'shield_carry', 'sandbag_carry'];
-  const dragIds = ['truck_pull', 'arm_over_arm', 'sled_drag', 'sled_push'];
-  const gripIds = [
-    'farmers_walk_heavy',
-    'yoke_walk',
-    'frame_carry',
-    'husafell_carry',
-    'zercher_carry',
-    'sandbag_carry',
-    'conan_wheel',
-    'shield_carry',
-  ];
-  // PRO: метрики считаются ПОСЛЕ enforce (раньше warning печатался на значениях
-  // ДО резки и врал: «385м > MRV 380» при уже разрезанном плане) — метрика и
-  // подпись теперь описывают один и тот же план.
-  const measureWeek = (wk: any) => ({
-    liftsSnatch: wk.sessions
-      .flatMap((s: any) =>
-        s.exercises.filter((e: any) =>
-          [
-            'snatch',
-            'hang_snatch',
-            'power_snatch',
-            'muscle_snatch',
-            'deficit_snatch',
-            'block_snatch',
-            'pause_snatch',
-            'high_hang_snatch',
-          ].includes(e.id),
-        ),
-      )
-      .reduce((a: number, e: any) => a + e.workSets.reduce((x: number, s: any) => x + s.reps, 0), 0),
-    liftsClean: wk.sessions
-      .flatMap((s: any) =>
-        s.exercises.filter((e: any) =>
-          ['clean_and_jerk', 'hang_clean', 'power_clean', 'muscle_clean', 'push_jerk', 'split_jerk'].includes(e.id),
-        ),
-      )
-      .reduce((a: number, e: any) => a + e.workSets.reduce((x: number, s: any) => x + s.reps, 0), 0),
-    liftsSquat: wk.sessions
-      .flatMap((s: any) =>
-        s.exercises.filter((e: any) =>
-          ['back_squat', 'front_squat', 'squat', 'hack_squat', 'front_squat_clean_grip', 'overhead_squat_v2'].includes(
-            e.id,
-          ),
-        ),
-      )
-      .reduce((a: number, e: any) => a + e.sets, 0),
-    liftsPull: wk.sessions
-      .flatMap((s: any) =>
-        s.exercises.filter((e: any) =>
-          ['snatch_pull', 'clean_pull', 'rdl', 'deadlift', 'sumo_dl', 'axle_deadlift'].includes(e.id),
-        ),
-      )
-      .reduce((a: number, e: any) => a + e.sets, 0),
-    liftsOverhead: wk.sessions
-      .flatMap((s: any) =>
-        s.exercises.filter((e: any) =>
-          [
-            'log_press',
-            'axle_press',
-            'push_press',
-            'ohp',
-            'circus_db_press',
-            'push_jerk',
-            'split_jerk',
-            'db_press',
-            'bench_bar',
-          ].includes(e.id),
-        ),
-      )
-      .reduce((a: number, e: any) => a + e.sets, 0),
-    carrySets: wk.sessions
-      .flatMap((s: any) => s.exercises.filter((e: any) => carryIds.includes(e.id)))
-      .reduce((a: number, e: any) => a + e.sets, 0),
-    carryMeters: wk.sessions
-      .flatMap((s: any) => s.exercises.filter((e: any) => carryIds.includes(e.id)))
-      .reduce((a: number, e: any) => {
-        const d = (e.workSets[0] as any)?.distanceM ?? CARRY_DIST[e.id] ?? 20;
-        return a + e.sets * d;
-      }, 0),
-    stoneLifts: wk.sessions
-      .flatMap((s: any) => s.exercises.filter((e: any) => stoneIds.includes(e.id)))
-      .reduce((a: number, e: any) => a + e.workSets.reduce((x: number, s: any) => x + s.reps, 0), 0),
-    holdSets: wk.sessions
-      .flatMap((s: any) => s.exercises.filter((e: any) => holdIds.includes(e.id)))
-      .reduce((a: number, e: any) => a + e.sets, 0),
-    dragMeters: wk.sessions
-      .flatMap((s: any) => s.exercises.filter((e: any) => dragIds.includes(e.id)))
-      .reduce((a: number, e: any) => {
-        const d = (e.workSets[0] as any)?.distanceM ?? 20;
-        return a + e.sets * d;
-      }, 0),
-    gripSets: wk.sessions
-      .flatMap((s: any) => s.exercises.filter((e: any) => gripIds.includes(e.id)))
-      .reduce((a: number, e: any) => a + e.sets, 0),
-  });
   for (const wk of plan.weeksData) {
     if (wk.deload) continue;
     const lvl = plan.level;
@@ -737,77 +523,16 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     const carrySets = m1.carrySets;
     // Weekly axial load score (High axial: yoke, stone, squat, dead) — Winwood
     // QL mandate: yoke/frame heavy → suitcase 1× + side plank if missing (McGill QL)
-    const maxYokeAll = Math.max(
-      0,
-      ...wk.sessions.flatMap((s) =>
-        s.exercises
-          .filter((e) => ['yoke_walk', 'frame_carry', 'conan_wheel', 'shield_carry'].includes(e.id))
-          .flatMap((e) => e.workSets.map((ws) => ws.weight)),
-      ),
-    );
-    const maxStoneAll = Math.max(
-      0,
-      ...wk.sessions.flatMap((s) =>
-        s.exercises
-          .filter((e) =>
-            [
-              'atlas_stone_load',
-              'atlas_stone_over_bar',
-              'natural_stone_shoulder',
-              'sandbag_load',
-              'sandbag_over_bar',
-              'stone_lift',
-            ].includes(e.id),
-          )
-          .flatMap((e) => e.workSets.map((ws) => ws.weight)),
-      ),
-    );
-    const axialSets = wk.sessions
-      .flatMap((s) =>
-        s.exercises.filter((e) =>
-          [
-            'yoke_walk',
-            'frame_carry',
-            'conan_wheel',
-            'shield_carry',
-            'atlas_stone_load',
-            'atlas_stone_over_bar',
-            'natural_stone_shoulder',
-            'sandbag_load',
-            'sandbag_over_bar',
-            'back_squat',
-            'deadlift',
-            'car_deadlift_18',
-            'car_deadlift_side',
-            'truck_pull',
-          ].includes(e.id),
-        ),
-      )
-      .reduce((a, e) => a + e.sets, 0);
-    // P2: дифференцированная компрессия — yoke 1.5×, stone 1.3×, squat 1.2×, farmers 1.0× (показывает разницу yoke 350×2 vs farmers 140×6)
-    let axialLoad = 0;
-    for (const sess of wk.sessions)
-      for (const ex of sess.exercises) {
-        const w = ex.workSets[0]?.weight || ex.weight || 0;
-        const s = ex.sets;
-        let k = 1;
-        if (['yoke_walk', 'frame_carry', 'conan_wheel'].includes(ex.id)) k = 1.5;
-        else if (['atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'stone_lift'].includes(ex.id))
-          k = 1.3;
-        else if (['back_squat', 'front_squat', 'squat'].includes(ex.id)) k = 1.2;
-        else if (['farmers_walk_heavy', 'husafell_carry', 'sandbag_carry'].includes(ex.id)) k = 1.0;
-        axialLoad += w * s * k;
-      }
-    axialLoad = Math.round(axialLoad);
-    if (axialSets >= 12 && (carryMeters > 300 || stoneLifts > 18 || axialLoad > 3500)) {
-      // Текст зависит от режима: в ТА-плане не может быть «йока» и «камней»,
-      // раньше предупреждение печаталось одной строкой для всех режимов.
-      const axWarn =
-        plan.mode === 'weightlifting'
-          ? `Нед ${wk.week}: осевая нагрузка ${axialSets} сетов (присед/тяга) · load ${axialLoad} — высокая компрессия, добавьте кор 2× и +1 отдых.`
-          : `Нед ${wk.week}: осевая ${axialSets} сетов + ${carryMeters}м + ${stoneLifts} камней · load ${axialLoad} (yoke 1.5×) — высокая компрессия, добавьте кор 2× и +1 отдых.`;
-      if (!warnings.includes(axWarn)) warnings.push(axWarn);
-    }
+    const { axialSets, axialLoad } = computeWeeklyAxialLoad(wk);
+    const axWarn = weeklyAxialWarning({
+      mode: plan.mode,
+      week: wk.week,
+      axialSets,
+      axialLoad,
+      carryMeters,
+      stoneLifts,
+    });
+    if (axWarn && !warnings.includes(axWarn)) warnings.push(axWarn);
     // Grip prehab auto — резка accessory как combat face_pull, без maxSets блока.
     // Волна 17 (ревью): без спецснарядов не инжектим plate_pinch (вес 5) / вис — хват-сеты
     // приходят только из спец-ивентов; при отсутствии снарядов авто-инъекция не честна.
@@ -1452,107 +1177,4 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   const placeholderKeys = usedPlaceholderKeysForPlan(plan.weeksData, plan.workMax);
   plan.usedPlaceholderWorkMax = placeholderKeys.length ? placeholderKeys : undefined;
   return plan;
-}
-
-export function buildStrengthSportReport(plan: StrengthSportPlan): string {
-  const lines: string[] = [];
-  const sexRu = (s?: string) => (s === 'female' ? 'жен' : s === 'male' ? 'муж' : s || '');
-  lines.push(`Силовой экстрим/ТА: ${plan.mode} · ${plan.goal} · ${plan.level} · ${plan.weeks} нед · ${plan.patternId}`);
-  // Волна 2A (TP-C-10): происхождение плана; legacy без source → «Происхождение не записано (старый план)».
-  lines.push(formatPlanSourceText(plan.source));
-  if (plan.inputSnapshot?.focus)
-    lines.push(
-      `Фокус: ${plan.inputSnapshot.focus} · Методика: ${plan.inputSnapshot.methodology || 'compound_first'} · DUP: ${plan.inputSnapshot.dupMode || 'off'} · Техника: ${plan.inputSnapshot.intensityTech || 'none'}`,
-    );
-  // P1/P3: Wilks/DOTS/IPF GL + Sinclair для ТА + IWF категория + Masters
-  const bw = (plan.inputSnapshot as any)?.bodyweight as number | undefined;
-  const age = (plan.inputSnapshot as any)?.age as number | undefined;
-  const sex = (plan.inputSnapshot as any)?.sex as string | undefined;
-  if (typeof bw === 'number' && bw > 30) {
-    const wm = plan.workMax || {};
-    let total = 0;
-    if (plan.mode === 'weightlifting') total = (wm.snatch || 0) + (wm.cleanJerk || wm.clean || 0);
-    else if (plan.mode === 'strongman')
-      total = (wm.deadlift || 0) + (wm.logPress || wm.overheadPress || 0) + (wm.backSquat || 0);
-    else total = (wm.snatch || 0) + (wm.cleanJerk || 0) + (wm.backSquat || 0);
-    if (total > 0) {
-      if (plan.mode === 'weightlifting') {
-        const dots = calcDOTS(bw, total);
-        const wilks = calcWilks(bw, total);
-        const sinclair = calcSinclair(total, bw, sex || 'male');
-        const gamx = calcGAMX(total, bw, sex || 'male');
-        const cat = getIWFCategoryForAge(bw, sex || 'male', age);
-        // Sinclair/GAMX здесь — по ПМ плана, не по заявкам: подпись «ПМ» снимает
-        // расхождение с карточкой попыток, где очки считаются от тотала заявок.
-        lines.push(
-          `Вес: ${bw}кг ${sexRu(sex)} кат. ${cat} · Тотал ~${total}кг · Sinclair ${sinclair} (ПМ) · GAMX ${gamx ?? '—'} · DOTS ${dots} · Wilks ${wilks}`,
-        );
-      } else {
-        // DOTS/Wilks/IPF GL — пауэрлифтерские метрики от SBD-тотала. У стронга/гибрида
-        // тут сумма ПМ разных ивентов, а не соревновательный тотал: очки не считаем.
-        lines.push(
-          `Вес: ${bw}кг ${sexRu(sex)} · Сумма ПМ ~${total}кг (не соревновательный тотал) · DOTS/Wilks/IPF GL — не применимо (метрики пауэрлифтинга)`,
-        );
-      }
-    }
-  }
-  // Masters: Q-Masters считается IMWA, а не Sinclair; тейпер/частота — ориентиры
-  // практики (Huebner 2022, Winwood 2026), а не медицинское предписание.
-  if (plan.masters) {
-    lines.push(
-      `Masters ${plan.masters.ageGroup}: Q-Masters — IMWA (не Sinclair); практика 3-4 сессии/нед; тейпер 5-9 дней, объём −40-45% (Winwood 2026)`,
-    );
-  }
-  if (plan.mockMeet)
-    lines.push(
-      `Mock-старт: рывок ${plan.mockMeet.snatch.join('/')} · толчок ${plan.mockMeet.cleanJerk.join('/')} · тотал ${plan.mockMeet.total}кг (симуляция 3+3, 1 кг, 20-кг правило)`,
-    );
-  if (plan.strongmanMock) {
-    const ev = plan.strongmanMock.events.map((e) => {
-      if (e.kind === 'max' && e.attempts?.length) return `${e.label} ${e.attempts.join('/')}`;
-      if (e.kind === 'ladder' && e.ladder?.length) return `${e.label} ${e.ladder.join('→')}`;
-      if (e.kind === 'medley' && e.medley)
-        return `${e.label} (${e.medley.events.map((x) => `${x.id} ${x.weight}кг`).join(' → ')})`;
-      const reps = e.reps && e.reps > 1 ? `×${e.reps}` : '';
-      return `${e.label} ${e.weight ?? '—'}${reps}`;
-    });
-    lines.push(
-      `Mock-старт (стронг): ${ev.join(' · ')} · сумма ${plan.strongmanMock.totalLoadKg}кг (${
-        plan.strongmanMock.week
-          ? `симуляция ивентов по факту mock-недели ${plan.strongmanMock.week}`
-          : 'проекция по ПМ: mock-недели с фактическими весами нет'
-      }, не IWF)`,
-    );
-  }
-  lines.push(
-    `Сеты/нед: ${plan.weeksData.map((w) => `Н${w.week}:${w.totalSets}${w.deload ? ' (делод)' : ''}`).join(' | ')}`,
-  );
-  lines.push(
-    `Тоннаж/нед: ${plan.weeksData.map((w) => `Н${w.week}:${Math.round((w.totalTonnage || 0) / 1000)}т`).join(' | ')}`,
-  );
-  // heatmap per lift
-  for (const wk of plan.weeksData) {
-    const sn = wk.sessions
-      .flatMap((s) =>
-        s.exercises.filter((e) => ['snatch', 'hang_snatch', 'power_snatch', 'muscle_snatch'].includes(e.id)),
-      )
-      .reduce((a, e) => a + e.workSets.reduce((x, s) => x + s.reps, 0), 0);
-    const sq = wk.sessions
-      .flatMap((s) => s.exercises.filter((e) => ['back_squat', 'front_squat', 'squat', 'hack_squat'].includes(e.id)))
-      .reduce((a, e) => a + e.sets, 0);
-    lines.push(
-      `Нед ${wk.week} ${wk.phase}: рывок ${sn} подъёмов, присед ${ruCount(sq, RU_SETS)}, ${ruCount(wk.sessions.length, RU_SESSIONS)}`,
-    );
-  }
-  if (plan.outsideMetrics)
-    lines.push(
-      `Вне зала: ${plan.outsideMetrics.weeklyLoad} load → ×${plan.outsideMetrics.volumeMultiplier} (${plan.outsideMetrics.interference}) ${plan.outsideMetrics.rationale.join(' | ')}`,
-    );
-  lines.push(`Rationale: ${plan.rationale.slice(0, 5).join(' | ')}`);
-  if (plan.validation?.warnings.length)
-    lines.push(
-      `Предупреждения (${plan.validation.warnings.length}): ${plan.validation.warnings.slice(0, 5).join(' | ')}`,
-    );
-  if (plan.validation && !plan.validation.ok) lines.push(`Ошибки: ${plan.validation.errors.join(' | ')}`);
-  return lines.join('\n');
 }

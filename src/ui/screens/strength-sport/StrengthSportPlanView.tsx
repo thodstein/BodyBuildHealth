@@ -12,13 +12,8 @@ import type { StrengthSportPlan } from '../../../engines/strength-sport/strength
 import type { OutsideLoad } from '../../../engines/outside-load.engine';
 import { buildStrengthSportReport } from '../../../engines/strength-sport/strength-sport-finalize.engine';
 import { copyText } from './clipboard';
-import {
-  buildWLMeetPlan,
-  wlAttemptRationale,
-  WL_STRATEGY_PCT_LABEL,
-} from '../../../engines/strength-sport/strength-sport-attempts.engine';
-import { calcGAMX } from '../../../engines/strength-sport/strength-sport-gamx.engine';
-import { attemptCardLine } from '../../../engines/strength-sport/strength-sport-ta-card.engine';
+import { StrengthSportLocaleToggle } from './StrengthSportLocaleToggle';
+import { useSsT } from './strength-sport-i18n';
 import { SM_STRATEGY_PCT } from '../../../engines/strength-sport/strength-sport-strongman-attempts.engine';
 import { EVENT_META } from '../../../engines/strength-sport/strength-sport-event-types';
 import { CONTEST_FORMAT_RU } from '../../../engines/strength-sport/strength-sport-contest.types';
@@ -42,8 +37,7 @@ import {
   type AnnualSS,
   type AnnualSSHistory,
 } from '../../../engines/strength-sport/strength-sport-annual';
-import { basePmFor, basePmFallbackKey, SS_EX_META } from '../../../engines/strength-sport/strength-sport-pool.engine';
-import { isBodyweightExerciseSS } from '../../../engines/strength-sport/strength-sport-load-model';
+import { basePmFor, basePmFallbackKey } from '../../../engines/strength-sport/strength-sport-pool.engine';
 import {
   suggestExerciseAlternativesForPlan,
   replaceExerciseInPlan,
@@ -180,226 +174,25 @@ import {
 } from '../../../engines/ru-plural';
 import { demoWorkMaxKeys, SS_SM_EVENT_KEYS, SS_WL_ALL_LIFTS } from './strength-sport-wizard-nav';
 
-const sessionTagRu = (t: string) => SESSION_TAG_RU[t] || t;
-
-const CONTEST_STRATEGY_RU: Record<string, string> = {
-  conservative: 'осторожная',
-  balanced: 'сбалансированная',
-  aggressive: 'агрессивная',
-};
-const contestStrategyRu = (s: unknown): string => {
-  const key = String(s ?? 'balanced');
-  return CONTEST_STRATEGY_RU[key] || key;
-};
-
-/** Волна 6: подпись фазы/типа недели для таблицы сравнения. */
-function weekComparePhaseLabel(row: { phase: string; deload: boolean; taper: boolean }): string {
-  const base = ruLabel(PHASE_RU, row.phase) || '—';
-  const extras: string[] = [];
-  if (row.deload) extras.push('разгрузка');
-  if (row.taper) extras.push('тапер');
-  return extras.length ? `${base} · ${extras.join(' · ')}` : base;
-}
-
-function signedDelta(n: number): string {
-  const v = Math.round((Number(n) || 0) * 10) / 10;
-  return `${v > 0 ? '+' : ''}${v}`;
-}
-
-/** Волна 14 (ревью): сигнатура недель плана — отличить нашу пересборку остатка от внешней правки. */
-function planWeeksSignature(p: StrengthSportPlan): string {
-  return JSON.stringify([p.id, p.weeksData]);
-}
-
-/** Волна 15 (ревью): общий ключ подтверждения демо-весов PlanView ↔ Constructor (значение — plan.id). */
-const SS_DEMO_ACK_STORAGE_KEY = 'he_ss_demo_ack_v1';
-/** Волна 15 (ревью): честная строка после явного применения калибровки ПМ. */
-const PM_CALIBRATION_APPLIED_TEXT = 'ПМ применены к текущему плану и синхронизируются с мастером.';
-/** Волна 20 (B-25): честный статус, если факт журнала изменился после применённой пересборки. */
-const REPLAN_FACT_STALE_TEXT = 'Факт журнала изменился после пересборки — можно пересобрать остаток ещё раз.';
-
-/**
- * Волна 20 (B-25): детерминированный отпечаток факта журнала плана.
- * Берёт канонические записи этого planId (canonicalPlanLogs) и смешивает число записей,
- * max ts и состав (id/ts/нагрузка/made/порядок): новый, исправленный или удалённый лог
- * меняет отпечаток, чужие planId и проигравшие дубли — нет. План-маркер [sig:…] не трогается.
- */
-function planLogsFactSig(plan: StrengthSportPlan, logs: SSessionSetLog[]): string {
-  try {
-    const rows = canonicalPlanLogs(plan, logs);
-    let maxTs = -Infinity;
-    let hash = 0;
-    for (let i = 0; i < rows.length; i++) {
-      const row: any = rows[i];
-      if (!row || typeof row !== 'object') continue;
-      const rawTs = Number(row.ts);
-      const ts = Number.isFinite(rawTs) ? rawTs : null;
-      if (ts !== null && ts > maxTs) maxTs = ts;
-      const seed = `${ts ?? ''}|${String(row.id ?? '')}|${String(row.exerciseId ?? '')}|${Number(
-        row.setIndex ?? 0,
-      )}|${Number(row.actualWeightKg ?? 0)}|${Number(row.actualReps ?? 0)}|${row.made ? 1 : 0}|${i}`;
-      for (let c = 0; c < seed.length; c++) hash = (Math.imul(hash, 31) + seed.charCodeAt(c)) | 0;
-      hash = (Math.imul(hash, 31) + i) | 0;
-    }
-    return `${rows.length}:${Number.isFinite(maxTs) ? maxTs : 'x'}:${hash}`;
-  } catch {
-    return 'err';
-  }
-}
-
-/**
- * Волна 20 (B-17): фильтр сессий в панели копирования упражнения.
- * Понимает «нед 2»/«неделя 2»/«week 2»/«w2», «день 3»/«дн 3»/«day 3»/«d3», тег (raw и RU-подпись);
- * пустой запрос — все сессии; несколько токенов — каждый должен совпасть.
- */
-function copySessionMatchesFilter(week: number, day: number, tag: string, query: string): boolean {
-  const raw = String(query ?? '')
-    .trim()
-    .toLowerCase();
-  if (!raw) return true;
-  const tagStr = String(tag ?? '');
-  const tokens = raw.split(/\s+/).filter(Boolean);
-  let wantWeek: number | null = null;
-  let wantDay: number | null = null;
-  const rest: string[] = [];
-  const stripNum = (s: string) => s.replace(/[.,;:]/g, '');
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = stripNum(tokens[i]);
-    if (!tok) continue;
-    const nextRaw = i + 1 < tokens.length ? stripNum(tokens[i + 1]) : '';
-    if (/^(?:нед|неделя|неделю|недели|week|wk)$/.test(tok)) {
-      if (/^\d+$/.test(nextRaw)) {
-        wantWeek = Number(nextRaw);
-        i += 1;
-        continue;
-      }
-      rest.push('нед');
-      continue;
-    }
-    if (/^(?:день|дня|дней|дню|дн|day)$/.test(tok)) {
-      if (/^\d+$/.test(nextRaw)) {
-        wantDay = Number(nextRaw);
-        i += 1;
-        continue;
-      }
-      rest.push('день');
-      continue;
-    }
-    const wOnly = /^(?:нед|неделя|w|week|wk)(\d+)$/.exec(tok);
-    if (wOnly) {
-      wantWeek = Number(wOnly[1]);
-      continue;
-    }
-    const dOnly = /^(?:день|дня|дн|d|day)(\d+)$/.exec(tok);
-    if (dOnly) {
-      wantDay = Number(dOnly[1]);
-      continue;
-    }
-    rest.push(tok);
-  }
-  if (wantWeek !== null && wantWeek !== week) return false;
-  if (wantDay !== null && wantDay !== day) return false;
-  if (rest.length === 0) return true;
-  const hay = `нед ${week} неделя ${week} день ${day} дн ${day} ${tagStr} ${sessionTagRu(tagStr)}`.toLowerCase();
-  return rest.every((t) => hay.includes(t));
-}
-/** Волна 17 (P2-5): почему кнопки повышения заблокированы safety-сигналом (стоп/осторожно). */
-const SAFETY_RAISE_HINT = 'Повышение отложено по безопасности/боли — см. блок Закрытый цикл';
-
-/**
- * Волна 16 (P2-3): сохранённая отметка боли/красные флаги (SS_PAIN_LOG_KEY) →
- * safety для closed-loop. Поддерживает формат PainLogState (плоский объект) и
- * { input, flags }; битый/пустой JSON → null (отметки нет — safety не передаём).
- */
-function savedPainSafetySS(): { level: 'ok' | 'caution' | 'stop'; reason: string } | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(SS_PAIN_LOG_KEY);
-    if (!raw) return null;
-    const o = JSON.parse(raw);
-    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
-    const inputSrc: any = o.input && typeof o.input === 'object' && !Array.isArray(o.input) ? o.input : o;
-    const f: any = o.flags && typeof o.flags === 'object' && !Array.isArray(o.flags) ? o.flags : {};
-    const painInput: PainCheckInputSS = {
-      location: inputSrc.location,
-      during010: inputSrc.during010 ?? null,
-      nextMorning010: inputSrc.nextMorning010 ?? null,
-      nightPain: inputSrc.nightPain === true,
-      sharp: inputSrc.sharp === true,
-      weeksRising: inputSrc.weeksRising === true,
-    };
-    const flags: RedFlagsSS = {
-      acutePain: f.acutePain === true,
-      swelling: f.swelling === true,
-      numbness: f.numbness === true,
-      jointClickPain: f.jointClickPain === true,
-    };
-    const criteriaInput: ReturnCriteriaSSInput = {
-      painDuringLoad: painInput.during010 ?? null,
-      painNextMorning: painInput.nextMorning010 ?? null,
-      morningStiffness:
-        inputSrc.morningStiffness === 'better' ||
-        inputSrc.morningStiffness === 'same' ||
-        inputSrc.morningStiffness === 'worse'
-          ? inputSrc.morningStiffness
-          : null,
-      plyoTolerated: inputSrc.plyoTolerated === true ? true : inputSrc.plyoTolerated === false ? false : null,
-    };
-    const pain = assessPainSS(painInput);
-    const flagsRes = assessRedFlagsSS(flags);
-    const criteria = evaluateReturnCriteriaSS(criteriaInput);
-    // Стоп по безопасности/боли: red-боль, hard red flags или проваленные критерии
-    // возврата (утренняя скованность растёт / плиометрика не переносится) — как в
-    // StrengthPainAdvisoryCard, без дублирования порогов.
-    const gate = scaleUpGateSS({ pain: painInput, flags, returnCriteria: criteriaInput });
-    if (gate.level === 'stop' || flagsRes.blocked || pain.level === 'red' || criteria.blocked) {
-      const reasons: string[] = [];
-      if (flagsRes.blocked) reasons.push(flagsRes.text);
-      if (pain.level === 'red') reasons.push(pain.text);
-      if (criteria.blocked) {
-        const failed = criteria.criteria
-          .filter((c) => c.state === 'not_met')
-          .map((c) => c.label)
-          .join(', ');
-        reasons.push(`критерии возврата не выполнены${failed ? `: ${failed}` : ''}`);
-      }
-      return { level: 'stop', reason: reasons.filter(Boolean).join(' · ') };
-    }
-    if (pain.level === 'yellow') return { level: 'caution', reason: pain.text };
-    const morningRaw = painInput.nextMorning010;
-    const morningUnmeasured =
-      morningRaw == null ||
-      (typeof morningRaw === 'number'
-        ? !Number.isFinite(morningRaw)
-        : String(morningRaw).trim() === '' || !Number.isFinite(Number(morningRaw)));
-    // Зелёная боль без замера утра — прогрессию не разрешаем «вслепую» (правило Silbernagel).
-    if (pain.level === 'green' && morningUnmeasured) {
-      return { level: 'caution', reason: `утро не замерено — ${pain.text}` };
-    }
-    // Мягкий красный флаг (например, щелчки с болью) не даёт stop, но повышение откладываем.
-    if (flagsRes.active) {
-      const itemsText = flagsRes.items.join(', ');
-      return { level: 'caution', reason: `красный флаг: ${itemsText} — повышение отложить` };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-const compareRowStyle: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '1.3fr 1fr 1fr 0.9fr',
-  gap: 6,
-  alignItems: 'center',
-  fontSize: 11.5,
-  color: TEXT_2,
-  background: 'rgba(255,255,255,0.04)',
-  border: '0.5px solid rgba(255,255,255,0.08)',
-  borderRadius: 8,
-  padding: '8px 10px',
-  fontVariantNumeric: 'tabular-nums',
-};
+import {
+  sessionTagRu,
+  contestStrategyRu,
+  planWeeksSignature,
+  SS_DEMO_ACK_STORAGE_KEY,
+  PM_CALIBRATION_APPLIED_TEXT,
+  REPLAN_FACT_STALE_TEXT,
+  planLogsFactSig,
+  copySessionMatchesFilter,
+  SAFETY_RAISE_HINT,
+  savedPainSafetySS,
+  collectPlaceholderWorkMax,
+  isModeWorkMaxKey,
+  medleyEventsForPlan,
+} from './strength-sport-planview-helpers';
+import { DraftNumberInput, DraftRepsInput } from './PlanDraftInputs';
+import { SsWhyNodeView, safeExplainNode } from './SsWhyNodeView';
+import { PlanWeeksCompareCard } from './PlanWeeksCompareCard';
+import { PlanWlMeetCard } from './PlanWlMeetCard';
 
 /** Волна 21: компактная кнопка действий недели (≥44px, как duplicate-week). */
 const weekActionBtnStyle: React.CSSProperties = {
@@ -411,285 +204,6 @@ const weekActionBtnStyle: React.CSSProperties = {
   color: '#fff',
   border: '0.5px solid rgba(255,255,255,0.08)',
 };
-
-/**
- * Фактический список placeholder-ПМ по упражнениям недель; без недель —
- * fallback на устаревшее поле плана. Поле плана не мутируется.
- */
-function collectPlaceholderWorkMax(p: StrengthSportPlan | null | undefined): string[] {
-  if (!p) return [];
-  const out = new Set<string>();
-  let sawWeek = false;
-  for (const wk of p.weeksData || []) {
-    sawWeek = true;
-    for (const s of wk.sessions || []) {
-      for (const ex of s.exercises || []) {
-        if (isBodyweightExerciseSS(ex.id)) continue;
-        if (!Object.prototype.hasOwnProperty.call(SS_EX_META, ex.id)) continue;
-        const k = basePmFallbackKey(ex.id, p.workMax || {});
-        if (k) out.add(k);
-      }
-    }
-  }
-  if (sawWeek) return [...out].sort();
-  return Array.isArray((p as any).usedPlaceholderWorkMax)
-    ? ((p as any).usedPlaceholderWorkMax as unknown[]).filter((x): x is string => typeof x === 'string')
-    : [];
-}
-
-/** Режимная релевантность ключа ПМ — как в buildSSReadinessChecks (wizard-nav). */
-function isModeWorkMaxKey(mode: 'weightlifting' | 'strongman' | 'hybrid', key: string): boolean {
-  const wl = (SS_WL_ALL_LIFTS as readonly string[]).includes(key);
-  const sm = (SS_SM_EVENT_KEYS as readonly string[]).includes(key) || key === 'backSquat' || key === 'deadlift';
-  if (mode === 'strongman') return sm;
-  if (mode === 'hybrid') return wl || sm;
-  return wl;
-}
-
-const MEDLEY_CARRY_IDS = [
-  'yoke_walk',
-  'farmers_walk_heavy',
-  'frame_carry',
-  'husafell_carry',
-  'sandbag_carry',
-  'zercher_carry',
-];
-const MEDLEY_STONE_IDS = ['atlas_stone_load', 'sandbag_load', 'stone_lift', 'sandbag_shoulder', 'keg_toss'];
-
-/**
- * События/медли для EventCard: первая неделя, где есть event_day с переносками/камнем;
- * уникальные id (не дублируются). Раньше бралась только weeksData[0] — при event_day
- * в другой неделе карточка оставалась пустой.
- */
-function medleyEventsForPlan(plan: StrengthSportPlan): Array<{
-  id: string;
-  label: string;
-  distanceM: number;
-  timeCapS: number;
-  weight?: number;
-}> {
-  for (const wk of plan?.weeksData || []) {
-    const ev = (wk.sessions || []).find(
-      (s) =>
-        s.sessionTag === 'event_day' &&
-        (s.exercises || []).some((e) => MEDLEY_CARRY_IDS.includes(e.id) || MEDLEY_STONE_IDS.includes(e.id)),
-    );
-    if (!ev) continue;
-    const carries = (ev.exercises || []).filter((e) => MEDLEY_CARRY_IDS.includes(e.id)).slice(0, 2);
-    const stones = (ev.exercises || []).filter((e) => MEDLEY_STONE_IDS.includes(e.id)).slice(0, 1);
-    const seen = new Set<string>();
-    const out: Array<{ id: string; label: string; distanceM: number; timeCapS: number; weight?: number }> = [];
-    for (const e of [...carries, ...stones]) {
-      if (seen.has(e.id)) continue;
-      seen.add(e.id);
-      out.push({
-        id: e.id,
-        label: e.name,
-        distanceM: (e.workSets?.[0] as any)?.distanceM ?? (e.id.includes('yoke') ? 20 : 40),
-        timeCapS: (e.workSets?.[0] as any)?.timeCapS ?? 60,
-        weight: e.weight,
-      });
-    }
-    if (out.length > 0) return out;
-  }
-  return [];
-}
-
-type DraftParseResult<T> = { ok: true; value: T } | { ok: false; msg: string };
-
-/**
- * Локальный черновик поля: хранит строку, синхронизируется с prop вне фокуса, коммитит
- * на blur/Enter (пусто/невалидно → откат к prop + честное сообщение, без 0/мусора),
- * не коммитит при неизменном значении. Программный ввод без фокуса коммитится сразу.
- */
-function DraftField<T>({
-  value,
-  toText,
-  parse,
-  same,
-  onCommit,
-  onMsg,
-  type = 'number',
-  inputMode,
-  placeholder,
-  title,
-  ariaLabel,
-  style,
-}: {
-  value: T;
-  toText: (value: T) => string;
-  parse: (raw: string) => DraftParseResult<T>;
-  same: (a: T, b: T) => boolean;
-  onCommit: (value: T) => void;
-  onMsg: (msg: string) => void;
-  type?: 'number' | 'text';
-  inputMode?: 'decimal' | 'numeric';
-  placeholder?: string;
-  title?: string;
-  ariaLabel: string;
-  style: React.CSSProperties;
-}) {
-  const [draft, setDraft] = React.useState<string | null>(null);
-  const focusedRef = React.useRef(false);
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  const valueRef = React.useRef(value);
-  valueRef.current = value;
-  const isFocused = () =>
-    focusedRef.current ||
-    (typeof document !== 'undefined' && !!inputRef.current && document.activeElement === inputRef.current);
-  React.useEffect(() => {
-    if (!isFocused()) setDraft(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-  // Нативные focus/blur слушатели: фокус мог прийти не через React-событие
-  // (fireEvent.focus в тестах/автофокус), а черновик обязан ждать blur/Enter.
-  React.useEffect(() => {
-    const el = inputRef.current;
-    if (!el || typeof el.addEventListener !== 'function') return;
-    const onFocus = () => {
-      focusedRef.current = true;
-    };
-    const onBlur = () => {
-      focusedRef.current = false;
-    };
-    el.addEventListener('focus', onFocus);
-    el.addEventListener('blur', onBlur);
-    return () => {
-      el.removeEventListener('focus', onFocus);
-      el.removeEventListener('blur', onBlur);
-    };
-  }, []);
-  const text = draft ?? toText(value);
-  const commit = (raw: string) => {
-    const res = parse(raw);
-    setDraft(null);
-    if (!res.ok) {
-      onMsg(res.msg);
-      return;
-    }
-    if (same(res.value, valueRef.current)) return;
-    onCommit(res.value);
-  };
-  return (
-    <input
-      ref={inputRef}
-      type={type}
-      inputMode={inputMode}
-      value={text}
-      placeholder={placeholder}
-      title={title}
-      aria-label={ariaLabel}
-      onFocus={() => {
-        focusedRef.current = true;
-      }}
-      onChange={(e) => {
-        const next = e.target.value;
-        const wasDrafting = draft != null;
-        setDraft(next);
-        // Программный ввод без фокуса (скрипт/старое e2e-ожидание) коммитим сразу,
-        // но начатую серию правок (стёрли → перенабрали) доводим до blur/Enter.
-        if (!isFocused() && !wasDrafting && next.trim() !== '') commit(next);
-      }}
-      onBlur={() => {
-        focusedRef.current = false;
-        if (draft != null) commit(draft);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          if (draft != null) commit(draft);
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          setDraft(null);
-        }
-      }}
-      style={style}
-    />
-  );
-}
-
-type DraftNumberInputProps = {
-  value: number | undefined;
-  commit: (next: number) => void;
-  min: number;
-  max: number;
-  msg: string;
-  integer?: boolean;
-  inputMode?: 'decimal' | 'numeric';
-  type?: 'number' | 'text';
-  placeholder?: string;
-  title?: string;
-  ariaLabel: string;
-  style: React.CSSProperties;
-  doMsg: (msg: string) => void;
-};
-
-function DraftNumberInput(props: DraftNumberInputProps) {
-  const { value, commit, min, max, msg, integer, doMsg, ...rest } = props;
-  const parse = (raw: string): DraftParseResult<number | undefined> => {
-    const s = String(raw ?? '')
-      .trim()
-      .replace(',', '.');
-    if (s === '') return { ok: false, msg };
-    const n = Number(s);
-    if (!Number.isFinite(n) || (integer && !Number.isInteger(n)) || n < min || n > max) {
-      return { ok: false, msg };
-    }
-    return { ok: true, value: n };
-  };
-  return (
-    <DraftField<number | undefined>
-      value={value}
-      toText={(v) => (v == null ? '' : String(v))}
-      parse={parse}
-      same={(a, b) => a === b}
-      onCommit={(n) => commit(n as number)}
-      onMsg={doMsg}
-      {...rest}
-    />
-  );
-}
-
-function DraftRepsInput(props: {
-  value: string;
-  commit: (next: string) => void;
-  doMsg: (msg: string) => void;
-  inputMode?: 'decimal' | 'numeric';
-  placeholder?: string;
-  title?: string;
-  ariaLabel: string;
-  style: React.CSSProperties;
-}) {
-  const { value, commit, doMsg, ...rest } = props;
-  const parse = (raw: string): DraftParseResult<string> => {
-    const s = String(raw ?? '')
-      .replace(/[–—]/g, '-')
-      .replace(/\s*-\s*/g, '-')
-      .trim();
-    const parts = s === '' ? [] : s.split('-');
-    if (parts.length < 1 || parts.length > 2 || parts.some((p) => !/^\d+$/.test(p))) {
-      return { ok: false, msg: '⚠ Повторы 1–20' };
-    }
-    const nums = parts.map(Number);
-    if (nums.some((n) => !Number.isInteger(n) || n < 1 || n > 20)) {
-      return { ok: false, msg: '⚠ Повторы 1–20' };
-    }
-    if (nums.length === 2 && nums[1] < nums[0]) return { ok: false, msg: '⚠ Повторы 1–20' };
-    return { ok: true, value: s };
-  };
-  return (
-    <DraftField<string>
-      value={String(value ?? '')}
-      toText={(v) => v}
-      parse={parse}
-      same={(a, b) => a === b}
-      onCommit={commit}
-      onMsg={doMsg}
-      type="text"
-      {...rest}
-    />
-  );
-}
 
 type Props = {
   plan: StrengthSportPlan;
@@ -746,230 +260,6 @@ type Props = {
   workMode?: StrengthSportWorkMode;
 };
 
-const WHY_EVIDENCE_LEVEL_RU: Record<string, string> = {
-  high: 'высокий',
-  moderate: 'средний',
-  low: 'низкий',
-  very_low: 'очень низкий',
-  expert: 'экспертное/правила',
-  heuristic: 'эвристика',
-  no_data: 'нет данных',
-};
-
-const WHY_PROVENANCE_RU: Record<string, string> = {
-  trace: 'trace · decisionTrace',
-  derived: 'derived · по фактам плана',
-  manual: 'manual · ручная правка',
-};
-
-/** В «Быстром» детали сокращаются, но safety/предупреждения/пробелы не скрываются. */
-const WHY_SAFETY_DETAIL_RE =
-  /(safety|безопасн|травм|исключ|боль|красн|placeholder|демо|предупрежд|пробел|\bgap\b|ручн)/i;
-
-function whyUncertaintyRu(level: string): string {
-  if (level === 'derived') return 'производное (расчёт)';
-  return WHY_EVIDENCE_LEVEL_RU[level] || level;
-}
-
-/** Безопасное построение узла пояснения: ошибка движка не должна ломать PlanView. */
-function safeExplainNode(
-  build: () => StrengthSportExplanationNode,
-  fallbackTitle: string,
-): StrengthSportExplanationNode {
-  try {
-    return build();
-  } catch {
-    return {
-      id: 'why-unavailable',
-      level: 'plan',
-      title: fallbackTitle,
-      summary: 'Пояснение недоступно: нет данных.',
-      details: [],
-      source: ['источник не указан'],
-      provenance: 'derived',
-      dataGaps: ['не удалось построить пояснение'],
-    };
-  }
-}
-
-/** Рендер узла L0–L5 в листе «Почему?» (summary всегда видим, детали по workMode). */
-const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workMode: StrengthSportWorkMode }> = ({
-  node,
-  workMode,
-}) => {
-  const isQuick = workMode === 'quick';
-  const allDetails = Array.isArray(node.details) ? node.details.filter((d) => typeof d === 'string' && d.trim()) : [];
-  let shownDetails: string[] = allDetails;
-  if (isQuick) {
-    const picked: string[] = [];
-    for (const d of allDetails.slice(0, 2)) if (!picked.includes(d)) picked.push(d);
-    for (const d of allDetails) {
-      if (WHY_SAFETY_DETAIL_RE.test(d) && !picked.includes(d)) picked.push(d);
-    }
-    shownDetails = picked.slice(0, 8);
-  }
-  const hiddenDetails = allDetails.length - shownDetails.length;
-  const handEdited = node.handEdited === true || node.provenance === 'manual';
-  const sources = Array.isArray(node.source) ? node.source.filter((s) => typeof s === 'string' && s.trim()) : [];
-  const shownSources = isQuick ? sources.slice(0, 1) : sources;
-  const gaps = Array.isArray(node.dataGaps) ? node.dataGaps.filter((g) => typeof g === 'string' && g.trim()) : [];
-  return (
-    <div
-      data-ss="why-node"
-      data-node-id={node.id}
-      data-level={node.level}
-      data-provenance={node.provenance}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-        padding: '10px 12px',
-        borderRadius: 12,
-        background: 'var(--ss-neutral-soft, rgba(255,255,255,0.06))',
-        border: '1px solid var(--ss-neutral-border, rgba(255,255,255,0.12))',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <div
-          data-ss="why-node-title"
-          style={{
-            flex: '1 1 160px',
-            minWidth: 0,
-            fontSize: 14,
-            fontWeight: 800,
-            color: '#fff',
-            lineHeight: 1.3,
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-word',
-          }}
-        >
-          {node.title}
-        </div>
-        {handEdited && (
-          <span
-            data-ss="why-hand-edited"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: 'var(--ss-warn)',
-              border: '1px solid var(--ss-warn-border)',
-              borderRadius: 999,
-              padding: '2px 8px',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            изменено вручную
-          </span>
-        )}
-        <span
-          data-ss="why-node-provenance"
-          style={{ fontSize: 12, color: TEXT_2, lineHeight: 1.4, opacity: 0.86, whiteSpace: 'nowrap' }}
-        >
-          {WHY_PROVENANCE_RU[node.provenance] || node.provenance}
-        </span>
-      </div>
-      <div
-        data-ss="why-node-summary"
-        style={{ fontSize: 13.5, color: '#fff', lineHeight: 1.5, overflowWrap: 'anywhere' }}
-      >
-        {node.summary}
-      </div>
-      {handEdited && (
-        <div data-ss="why-hand-edited-note" style={{ fontSize: 12.5, color: 'var(--ss-warn)', lineHeight: 1.45 }}>
-          Значение изменено вручную относительно расчётного — формула может не совпадать с фактом сета.
-        </div>
-      )}
-      {shownDetails.length > 0 && (
-        <div data-ss="why-node-details" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {shownDetails.map((d, i) => (
-            <div key={i} style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-              {d}
-            </div>
-          ))}
-          {hiddenDetails > 0 && (
-            <div style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, opacity: 0.86 }}>
-              Кратко: ещё {hiddenDetails} деталей — переключите режим «Про», чтобы увидеть всё.
-            </div>
-          )}
-        </div>
-      )}
-      {node.evidence && (
-        <div
-          data-ss="why-node-evidence"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-            fontSize: 12.5,
-            color: TEXT_2,
-            lineHeight: 1.45,
-            overflowWrap: 'anywhere',
-          }}
-        >
-          <div data-ss="why-node-evidence-level">
-            Уровень: {WHY_EVIDENCE_LEVEL_RU[node.evidence.level] || node.evidence.level}
-            {node.evidence.tag ? ` · тег ${node.evidence.tag}` : ''}
-          </div>
-          {node.evidence.source ? <div>Источник: {node.evidence.source}</div> : null}
-          {node.evidence.design ? <div>Дизайн: {node.evidence.design}</div> : null}
-          {node.evidence.note ? <div>Оговорка: {node.evidence.note}</div> : null}
-        </div>
-      )}
-      {node.uncertainty && (
-        <div
-          data-ss="why-node-uncertainty"
-          style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, overflowWrap: 'anywhere' }}
-        >
-          Уровень/оговорка: {whyUncertaintyRu(node.uncertainty.level)}
-          {node.uncertainty.note ? ` · ${node.uncertainty.note}` : ''}
-        </div>
-      )}
-      {shownSources.length > 0 && (
-        <div
-          data-ss="why-node-sources"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-            fontSize: 12,
-            color: TEXT_2,
-            lineHeight: 1.45,
-            opacity: 0.86,
-            overflowWrap: 'anywhere',
-          }}
-        >
-          <div style={{ fontWeight: 700 }}>Источники (репозиторий):</div>
-          {shownSources.map((s, i) => (
-            <div key={i}>· {s}</div>
-          ))}
-          {isQuick && sources.length > shownSources.length && (
-            <div>Кратко: ещё {sources.length - shownSources.length} источников — режим «Про».</div>
-          )}
-        </div>
-      )}
-      {gaps.length > 0 && (
-        <div
-          data-ss="why-node-gaps"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-            fontSize: 12.5,
-            color: 'var(--ss-warn)',
-            lineHeight: 1.45,
-            overflowWrap: 'anywhere',
-          }}
-        >
-          <div style={{ fontWeight: 700 }}>Пробелы / нет данных:</div>
-          {gaps.map((g, i) => (
-            <div key={i}>· {g}</div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
 /** Тон сообщения: явный ⚠/⛔ (в любом месте строки) или валидационная/ошибочная фраза в начале. */
 export function isSSWarnMsg(msg: string): boolean {
   const s = String(msg || '');
@@ -1017,6 +307,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   // для совместимости: мастер мог не успеть синхронизироваться с загруженным/импортированным планом).
   const mode = plan.mode ?? modeProp;
   const modeColor = MODE_COLOR[mode] ?? modeColorProp;
+  const { L } = useSsT();
   /** Волна 19 (B-11/B-20): фактическое число недель плана — weeksData приоритетнее устаревшего plan.weeks. */
   const weeksCount = Array.isArray(plan.weeksData) ? plan.weeksData.length : Number(plan.weeks) || 0;
   // Тост-таймер: один активный, чистим при unmount (иначе колбэк после teardown
@@ -2258,11 +1549,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 type="button"
                 data-ss="plan-build-warnings-toggle"
                 aria-expanded={buildWarningsExpanded}
-                aria-label={buildWarningsExpanded ? 'Свернуть' : `Показать все (${buildWarningsUnique.length})`}
+                aria-label={
+                  buildWarningsExpanded ? L('Свернуть') : `${L('Показать все')} (${buildWarningsUnique.length})`
+                }
                 onClick={() => setBuildWarningsExpanded((v) => !v)}
                 style={{ ...BTN_SMALL, minHeight: 44, marginTop: 6 }}
               >
-                {buildWarningsExpanded ? 'Свернуть' : `Показать все (${buildWarningsUnique.length})`}
+                {buildWarningsExpanded ? L('Свернуть') : `${L('Показать все')} (${buildWarningsUnique.length})`}
               </button>
             )}
           </InfoBanner>
@@ -2300,11 +1593,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 type="button"
                 data-ss="plan-validation-toggle"
                 aria-expanded={validationExpanded}
-                aria-label={validationExpanded ? 'Свернуть' : `Показать все (${validationItems.length})`}
+                aria-label={validationExpanded ? L('Свернуть') : `${L('Показать все')} (${validationItems.length})`}
                 onClick={() => setValidationExpanded((v) => !v)}
                 style={{ ...BTN_SMALL, minHeight: 44, marginTop: 6 }}
               >
-                {validationExpanded ? 'Свернуть' : `Показать все (${validationItems.length})`}
+                {validationExpanded ? L('Свернуть') : `${L('Показать все')} (${validationItems.length})`}
               </button>
             )}
           </InfoBanner>
@@ -2313,7 +1606,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       {/* Сводка — Apple glass + Highlights + StatTiles */}
       <SectionCard
         icon="📋"
-        title="Сводка плана"
+        title={L('Сводка плана')}
         subtitle={`${ruLabel(MODE_RU, plan.mode)} · ${ruLabel(PHASE_RU, plan.weeksData[0]?.phase || 'accumulation')} · ${plan.weeks} нед`}
         accent
       >
@@ -2321,7 +1614,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           <button
             type="button"
             data-ss="plan-undo"
-            aria-label="Отменить правку"
+            aria-label={L('Отменить правку')}
             disabled={!canUndoHistory}
             onClick={handleUndo}
             style={{
@@ -2331,12 +1624,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               cursor: canUndoHistory ? 'pointer' : 'not-allowed',
             }}
           >
-            ↶ Отменить правку
+            {L('↶ Отменить правку')}
           </button>
           <button
             type="button"
             data-ss="plan-redo"
-            aria-label="Повторить правку"
+            aria-label={L('Повторить правку')}
             disabled={!canRedoHistory}
             onClick={handleRedo}
             style={{
@@ -2346,8 +1639,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               cursor: canRedoHistory ? 'pointer' : 'not-allowed',
             }}
           >
-            ↷ Повторить
+            {L('↷ Повторить')}
           </button>
+          <StrengthSportLocaleToggle />
           {historyMsg && (
             <span data-ss="history-msg" role="status" style={{ fontSize: 11.5, color: TEXT_2 }}>
               {historyMsg}
@@ -2950,199 +2244,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
 
       <StrengthPlanVisualsCard plan={plan} />
 
-      {plan.mode === 'weightlifting' &&
-        (plan.workMax.snatch || 0) > 0 &&
-        (plan.workMax.cleanJerk || (plan.workMax as any).clean || 0) > 0 &&
-        (() => {
-          // Стратегия из сборки (раньше всегда 'balanced' — выбор пользователя игнорировался).
-          const wlStrategy = ((plan.inputSnapshot as any)?.contestStrategy || 'balanced') as
-            'conservative' | 'balanced' | 'aggressive';
-          const pctLabel = WL_STRATEGY_PCT_LABEL[wlStrategy] || WL_STRATEGY_PCT_LABEL.balanced;
-          const entryTotalKg =
-            Number((plan.inputSnapshot as any)?.entryTotalKg) > 0
-              ? Number((plan.inputSnapshot as any).entryTotalKg)
-              : undefined;
-          // Один канон: сначала план, который уже посчитал движок; иначе — тот же движок с теми же входами.
-          const meet =
-            (plan as any).wlMeetPlan ||
-            buildWLMeetPlan(
-              plan.workMax.snatch as number,
-              (plan.workMax.cleanJerk || (plan.workMax as any).clean) as number,
-              wlStrategy,
-              {
-                bodyweight,
-                sex,
-                entryTotalKg,
-                weighInHours:
-                  (plan.inputSnapshot as any)?.weightCutProtocolSS?.weighInType === 'same_day_2h' ? 2 : undefined,
-              },
-            );
-          return meet ? (
-            <div data-ss="attempts">
-              <SectionCard
-                icon="🏋️"
-                title="Попытки ТА · IWF 1кг"
-                subtitle={`Тотал ${meet.total}кг`}
-                accent
-                collapsible
-                defaultOpen={false}
-                summary={`Тотал ${meet.total}кг · ${pctLabel}`}
-              >
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">
-                    Тотал <Highlight color="#0a84ff">{meet.total}кг</Highlight>
-                  </Badge>
-                  {meet.sinclair && (
-                    <Badge color="#30d158" bg="rgba(48,209,88,0.10)" border="rgba(48,209,88,0.18)">
-                      Sinclair заявок <Highlight color="#30d158">{meet.sinclair}</Highlight>
-                    </Badge>
-                  )}
-                  {(() => {
-                    const g = calcGAMX(meet.total, bodyweight, sex);
-                    return g != null ? (
-                      <Badge color="#7dd3fc" bg="rgba(125,211,252,0.10)" border="rgba(125,211,252,0.20)">
-                        GAMX заявок <Highlight color="#7dd3fc">{g}</Highlight>
-                      </Badge>
-                    ) : null;
-                  })()}
-                  <Badge>вес {bodyweight}кг</Badge>
-                </div>
-                <div style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.5 }}>
-                  ⏱ {attemptCardLine()} · 2:00 при двух подряд · уменьшение веса — только до старта таймера (TCRR
-                  6.6.7-6.6.12)
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div
-                    style={{
-                      background: 'rgba(255,255,255,0.035)',
-                      padding: '14px 16px',
-                      borderRadius: 16,
-                      border: '0.5px solid rgba(255,255,255,0.07)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: '#fff',
-                        marginBottom: 6,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      ⚡️ Рывок{' '}
-                      <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">
-                        {meet.total ? Math.round((meet.snatch.opener / meet.total) * 100) + '%' : ''}
-                      </Badge>
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        fontSize: 15,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      <Highlight color="#30d158">{meet.snatch.opener}кг</Highlight>
-                      <span style={{ color: TEXT_3 }}>→</span>
-                      <Highlight color="#ff9f0a">{meet.snatch.second}кг</Highlight>
-                      <span style={{ color: TEXT_3 }}>→</span>
-                      <Highlight color="#ff3b30">{meet.snatch.third}кг</Highlight>
-                    </div>
-                    <div style={{ fontSize: 12, color: TEXT_3, marginTop: 6, lineHeight: 1.5 }}>{pctLabel} от ПМ</div>
-                  </div>
-                  <div
-                    style={{
-                      background: 'rgba(255,255,255,0.035)',
-                      padding: '14px 16px',
-                      borderRadius: 16,
-                      border: '0.5px solid rgba(255,255,255,0.07)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: '#fff',
-                        marginBottom: 6,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      🏋️ Толчок{' '}
-                      <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">
-                        {meet.total ? Math.round((meet.cleanJerk.opener / meet.total) * 100) + '%' : ''}
-                      </Badge>
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        fontSize: 15,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      <Highlight color="#30d158">{meet.cleanJerk.opener}кг</Highlight>
-                      <span style={{ color: TEXT_3 }}>→</span>
-                      <Highlight color="#ff9f0a">{meet.cleanJerk.second}кг</Highlight>
-                      <span style={{ color: TEXT_3 }}>→</span>
-                      <Highlight color="#ff3b30">{meet.cleanJerk.third}кг</Highlight>
-                    </div>
-                    <div style={{ fontSize: 12, color: TEXT_3, marginTop: 6, lineHeight: 1.5 }}>{pctLabel} от ПМ</div>
-                  </div>
-                </div>
-                {meet.entryRuleWarning && (
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: '#ff9f0a',
-                      background: 'rgba(255,159,10,0.08)',
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      border: '0.5px solid rgba(255,159,10,0.22)',
-                      marginBottom: 8,
-                    }}
-                  >
-                    ⚠ {meet.entryRuleWarning}
-                  </div>
-                )}
-                <div
-                  style={{
-                    fontSize: 13,
-                    color: '#fff',
-                    background: 'rgba(0,0,0,0.16)',
-                    padding: '12px 14px',
-                    borderRadius: 14,
-                    border: '0.5px solid rgba(255,255,255,0.07)',
-                    lineHeight: 1.5,
-                  }}
-                >
-                  {wlAttemptRationale(meet)
-                    .slice(0, 3)
-                    .map((t, i) => (
-                      <span key={i} style={{ marginRight: 8 }}>
-                        {t.includes('кг')
-                          ? t.split(' ').map((w, j) =>
-                              /[0-9]/.test(w) ? (
-                                <Highlight key={j} color="#0a84ff">
-                                  {w}
-                                </Highlight>
-                              ) : (
-                                w + ' '
-                              ),
-                            )
-                          : t}
-                      </span>
-                    ))}
-                </div>
-              </SectionCard>
-            </div>
-          ) : null;
-        })()}
+      <PlanWlMeetCard plan={plan} bodyweight={bodyweight} sex={sex} />
       {(plan as any).mockMeet ? (
         <SectionCard
           icon="🏁"
@@ -5843,128 +4945,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         );
       })}
 
-      <div data-ss="weeks-compare">
-        <SectionCard
-          icon="⚖️"
-          title="Сравнение недель"
-          subtitle="Сеты · тоннаж · топ-вес по workSets + факт журнала"
-          collapsible
-          defaultOpen
-          summary={
-            plan.weeksData.length >= 2
-              ? `Неделя ${compareA} vs ${compareB} · Δ сеты ${weekCompare.deltas ? signedDelta(weekCompare.deltas.sets) : '—'}`
-              : 'Нужно минимум 2 недели'
-          }
-        >
-          {plan.weeksData.length < 2 || !weekCompare.a || !weekCompare.b || !weekCompare.deltas ? (
-            <div style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.5 }}>Нужно минимум 2 недели</div>
-          ) : (
-            <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <StrengthPopupSelect
-                  label="Неделя A"
-                  value={compareA}
-                  options={weekOptions}
-                  onChange={(v) => setCmpWeekA(v)}
-                />
-                <StrengthPopupSelect
-                  label="Неделя B"
-                  value={compareB}
-                  options={weekOptions}
-                  onChange={(v) => setCmpWeekB(v)}
-                />
-              </div>
-              <div
-                data-ss="weeks-compare-result"
-                style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}
-              >
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1.3fr 1fr 1fr 0.9fr',
-                    gap: 6,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: TEXT_3,
-                  }}
-                >
-                  <span>Метрика</span>
-                  <span>Неделя A · {weekCompare.a.week}</span>
-                  <span>Неделя B · {weekCompare.b.week}</span>
-                  <span>Δ (B−A)</span>
-                </div>
-                <div data-ss="compare-row" data-metric="phase" style={compareRowStyle}>
-                  <span style={{ color: TEXT_3 }}>Фаза/тип</span>
-                  <span>{weekComparePhaseLabel(weekCompare.a)}</span>
-                  <span>{weekComparePhaseLabel(weekCompare.b)}</span>
-                  <span>—</span>
-                </div>
-                <div data-ss="compare-row" data-metric="sets" style={compareRowStyle}>
-                  <span style={{ color: TEXT_3 }}>Сеты</span>
-                  <span>{weekCompare.a.sets}</span>
-                  <span>{weekCompare.b.sets}</span>
-                  <span>{signedDelta(weekCompare.deltas.sets)}</span>
-                </div>
-                <div data-ss="compare-row" data-metric="tonnage" style={compareRowStyle}>
-                  <span style={{ color: TEXT_3 }}>Тоннаж, кг</span>
-                  <span>{weekCompare.a.tonnageKg} кг</span>
-                  <span>{weekCompare.b.tonnageKg} кг</span>
-                  <span>{signedDelta(weekCompare.deltas.tonnageKg)} кг</span>
-                </div>
-                <div data-ss="compare-row" data-metric="topWeight" style={compareRowStyle}>
-                  <span style={{ color: TEXT_3 }}>Топ вес, кг</span>
-                  <span>{weekCompare.a.topWeightKg} кг</span>
-                  <span>{weekCompare.b.topWeightKg} кг</span>
-                  <span>{signedDelta(weekCompare.deltas.topWeightKg)} кг</span>
-                </div>
-                <div
-                  data-ss="compare-actual"
-                  style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 700, color: TEXT_3 }}>Факт по журналу</div>
-                  {weekCompareActual.a &&
-                  weekCompareActual.b &&
-                  weekCompareActual.deltas &&
-                  (weekCompareActual.a.doneSets > 0 || weekCompareActual.b.doneSets > 0) ? (
-                    <>
-                      <div data-ss="compare-row" data-metric="actualSets" style={compareRowStyle}>
-                        <span style={{ color: TEXT_3 }}>Сеты факт / план</span>
-                        <span>
-                          {weekCompareActual.a.doneSets}/{weekCompareActual.a.plannedSets}
-                        </span>
-                        <span>
-                          {weekCompareActual.b.doneSets}/{weekCompareActual.b.plannedSets}
-                        </span>
-                        <span>{signedDelta(weekCompareActual.deltas.doneSets)}</span>
-                      </div>
-                      <div data-ss="compare-row" data-metric="actualMade" style={compareRowStyle}>
-                        <span style={{ color: TEXT_3 }}>Сделано (make)</span>
-                        <span>
-                          {weekCompareActual.a.madeSets} · {weekCompareActual.a.madePct}%
-                        </span>
-                        <span>
-                          {weekCompareActual.b.madeSets} · {weekCompareActual.b.madePct}%
-                        </span>
-                        <span>{signedDelta(weekCompareActual.deltas.madeSets)}</span>
-                      </div>
-                      <div data-ss="compare-row" data-metric="actualTonnage" style={compareRowStyle}>
-                        <span style={{ color: TEXT_3 }}>Тоннаж факт, кг</span>
-                        <span>{weekCompareActual.a.tonnageDoneKg} кг</span>
-                        <span>{weekCompareActual.b.tonnageDoneKg} кг</span>
-                        <span>{signedDelta(weekCompareActual.deltas.tonnageDoneKg)} кг</span>
-                      </div>
-                    </>
-                  ) : (
-                    <div data-ss="compare-actual-empty" style={{ fontSize: 11.5, color: TEXT_3, lineHeight: 1.45 }}>
-                      За эти недели записей в журнале нет — факт появится после отметки подходов в «Тренировке».
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-        </SectionCard>
-      </div>
+      <PlanWeeksCompareCard
+        plan={plan}
+        compareA={compareA}
+        compareB={compareB}
+        weekOptions={weekOptions}
+        setCmpWeekA={setCmpWeekA}
+        setCmpWeekB={setCmpWeekB}
+        weekCompare={weekCompare}
+        weekCompareActual={weekCompareActual}
+      />
 
       <div data-ss="plan-intensity-host">
         <StrengthPlanIntensityCard plan={plan} logs={sessionLogs} defaultOpen={false} />
@@ -6370,7 +5360,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       <div data-ss="exports">
         <SectionCard
           icon="📤"
-          title="Экспорт и шаринг"
+          title={L('Экспорт и шаринг')}
           subtitle="Печать · CSV/XLSX · ICS · дайджест · в программу"
           collapsible
           defaultOpen={false}

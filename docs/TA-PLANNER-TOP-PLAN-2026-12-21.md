@@ -542,3 +542,22 @@ HRV-паритет `cycle↔builder` (`ssRecoveryMultWithHrv`), `mockMeet` ци�
 замены нет) + warning для неизвестного упражнения при заданном инвентаре (fail-open сохранён), ПЭД-блок с предупреждениями
 в печати/XLSX/дайджесте/Telegram. Осознанно вне: `PED-12` (фарм-зона), `scripts/check-apk-markers.mjs` (чужой WIP),
 T-3/F-9/F-15/PAR-7, CV/LLM/wearable.
+
+**Третий проход (2026-12-22, закрытие остаточных пунктов):**
+- **PED-12** — ревизия фарм-слоя по §4.7: уровни `A` у ПКТ-препаратов → `C`, убраны «суставы/коллаген» у нандролона и
+  «экстремальный рост» у тренболона, алиас `turinabol` виден через имя `trena` (`Turinabol`), недоказанные интервалы/пороги
+  заменены на «по назначению врача», добавлены верифицированные PMID из §8 PED-LAYER; 29 тест-гардов
+  (`pharma-layer-ped12.test.ts`) — `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`.
+- **T-3** — безопасный рефакторинг: `plan-edit` (1509→142) и `finalize` (1558→1180) разбиты на подмодули с реэкспортами;
+  из `Constructor` (9061→8390) и `PlanView` (6494→5484) вынесены неохраняемые guard-тестами блоки; поведение/API/тесты не
+  менялись; блоки под source-guard'ами оставлены (остаток, отдельная волна с обновлением guard'ов).
+- **F-9** — дизайн-решение (не внедряем отдельный repeating weeks; `docs/TA-PLANNER-F9-REPEATING-WEEKS-2026-12-22.md`).
+- **F-15** — каркас RU/EN (`strength-sport-i18n.ts`, `StrengthSportLocaleToggle`, общий `he_locale_v1`, дефолт RU) +
+  перевод ключевых строк меню/шагов/кнопок Constructor/PlanView, тест-гард `ss-i18n-2026-12-22.test.tsx` (5 тестов).
+- **PAR-7** — зафиксировано: **101 SS-id — ядро** (+20–40 не добавляем: нет полного проверяемого контента/ROI; условие
+  будущего расширения — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §2).
+- **CV/LLM/wearable (E-2/E-3)** — подтверждён anti-scope (`docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §3).
+- **Визуальный QA** — 390×844/1440×900: 6 скриншотов, overflow 0, 0 page/React errors, EN-переключатель меняет заголовок
+  (отчёт в `%TEMP%\opencode\ta-visual-2026-12-22\report.json`).
+- **CI:** в TA/Strong-список добавлены `src/data/__tests__/pharma-layer-ped12.test.ts` и
+  `src/ui/screens/strength-sport/__tests__/ss-i18n-2026-12-22.test.tsx` (146 файлов).
