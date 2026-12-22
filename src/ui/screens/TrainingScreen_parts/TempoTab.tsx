@@ -103,6 +103,7 @@ const TEMPO_HUB_KEY = 'he_tempo_hub_v1';
 
 interface TempoHubPersist {
   customTempo: TempoPhase;
+  explosive?: boolean;
   filterGoal: TempoGoal | 'all';
   tutReps: number;
   tutSets: number;
@@ -121,45 +122,101 @@ function loadTempoHubPersist(): TempoHubPersist | null {
   }
 }
 
+function mapLinkedGoal(raw: unknown): TempoGoal {
+  const s = String(raw || '').toLowerCase();
+  if (s.includes('strength') || s.includes('сил')) return 'strength';
+  if (s.includes('power') || s.includes('мощ') || s.includes('взрыв')) return 'power';
+  if (s.includes('tech') || s.includes('техн') || s.includes('rehab')) return 'technique';
+  return 'hypertrophy';
+}
+
 export const TempoTab: React.FC = () => {
   const linked = useDataLink();
-  const [selectedGoal, setSelectedGoal] = useState<TempoGoal>('hypertrophy');
+  const [selectedGoal, setSelectedGoal] = useState<TempoGoal>(() =>
+    mapLinkedGoal((linked as unknown as { goal?: string; trainingGoal?: string })?.trainingGoal ?? (linked as unknown as { goal?: string })?.goal),
+  );
   const [persisted] = useState<TempoHubPersist | null>(() => loadTempoHubPersist());
   const [customTempo, setCustomTempo] = useState<TempoPhase>(
     persisted?.customTempo ?? { eccentric: 3, bottomPause: 1, concentric: 1, topPause: 0 },
   );
+  const [explosive, setExplosive] = useState<boolean>(persisted?.explosive ?? false);
   const [filterGoal, setFilterGoal] = useState<TempoGoal | 'all'>(persisted?.filterGoal ?? 'all');
-  const [showPresets, setShowPresets] = useState(true);
   const [tutReps, setTutReps] = useState<number>(persisted?.tutReps ?? 10);
   const [tutSets, setTutSets] = useState<number>(persisted?.tutSets ?? 3);
   const [exName, setExName] = useState<string>('');
   const [bridgeMode, setBridgeMode] = useState<TempoApplyMode>(persisted?.mode ?? 'all');
   const [snapInfo, setSnapInfo] = useState(loadTempoPrevSnapshot);
 
+  // Живой темпо-метроном (pacer)
+  const [pacerRunning, setPacerRunning] = useState(false);
+  const [pacerSec, setPacerSec] = useState(0);
+
   React.useEffect(() => {
     try {
       localStorage.setItem(
         TEMPO_HUB_KEY,
-        JSON.stringify({ customTempo, filterGoal, tutReps, tutSets, mode: bridgeMode } satisfies TempoHubPersist),
+        JSON.stringify({ customTempo, explosive, filterGoal, tutReps, tutSets, mode: bridgeMode } satisfies TempoHubPersist),
       );
     } catch {
       /* ignore */
     }
-  }, [customTempo, filterGoal, tutReps, tutSets, bridgeMode]);
+  }, [customTempo, explosive, filterGoal, tutReps, tutSets, bridgeMode]);
+
+  const totalRepTime = calculateRepDuration(customTempo);
+
+  React.useEffect(() => {
+    if (!pacerRunning || totalRepTime <= 0) return;
+    const id = window.setInterval(() => {
+      setPacerSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [pacerRunning, totalRepTime]);
+
+  React.useEffect(() => {
+    if (pacerRunning && totalRepTime <= 0) {
+      setPacerRunning(false);
+      setPacerSec(0);
+    }
+  }, [pacerRunning, totalRepTime]);
+
+  const pacerState = useMemo(() => {
+    if (totalRepTime <= 0) return null;
+    const repIndex = Math.floor(pacerSec / totalRepTime) + 1;
+    const inRep = pacerSec % totalRepTime;
+    const order: { key: keyof TempoPhase; dur: number }[] = [
+      { key: 'eccentric', dur: customTempo.eccentric },
+      { key: 'bottomPause', dur: customTempo.bottomPause },
+      { key: 'concentric', dur: customTempo.concentric },
+      { key: 'topPause', dur: customTempo.topPause },
+    ];
+    let acc = 0;
+    for (const seg of order) {
+      if (seg.dur <= 0) continue;
+      if (inRep < acc + seg.dur) {
+        const rem = acc + seg.dur - inRep;
+        return { rep: repIndex, phase: seg.key, left: rem, total: seg.dur, inRep };
+      }
+      acc += seg.dur;
+    }
+    return { rep: repIndex, phase: 'eccentric' as keyof TempoPhase, left: 1, total: 1, inRep };
+  }, [pacerSec, totalRepTime, customTempo]);
 
   const tutCalc = useMemo(() => {
+    if (totalRepTime <= 0) return null;
     const parsed = parseTempoCanon(formatTempo(customTempo));
     if (!parsed) return null;
     const r = tutSecsForTempo(parsed, tutReps, tutSets);
     if (!r) return null;
     return { ...r, zone: tutZoneForSecs(r.perSet, r.perRep) };
-  }, [customTempo, tutReps, tutSets]);
+  }, [customTempo, tutReps, tutSets, totalRepTime]);
 
-  const exPick = useMemo(() => (exName.trim() ? tempoForExerciseName(exName.trim()) : null), [exName]);
+  const exPick = useMemo(
+    () => (exName.trim() ? tempoForExerciseName(exName.trim(), selectedGoal) : null),
+    [exName, selectedGoal],
+  );
 
   const filteredPresets = MANUAL_TEMPOS.filter((p) => filterGoal === 'all' || p.goal === filterGoal);
 
-  const totalRepTime = calculateRepDuration(customTempo);
   const maxPhase = Math.max(
     customTempo.eccentric,
     customTempo.bottomPause,
@@ -177,6 +234,21 @@ export const TempoTab: React.FC = () => {
     return base;
   }, []);
 
+  const applyGoalTempo = (g: TempoGoal) => {
+    setSelectedGoal(g);
+    const preview = goalPreviewFor(g);
+    const parsed = parseTempoCanon(preview.compound);
+    if (parsed) {
+      setCustomTempo({ eccentric: parsed.ecc, bottomPause: parsed.bot, concentric: parsed.conc, topPause: parsed.top });
+      setExplosive(parsed.explosive);
+      setPacerSec(0);
+    }
+  };
+
+  const displayTempoNotation = explosive
+    ? `${customTempo.eccentric}-${customTempo.bottomPause}-X-${customTempo.topPause}`
+    : formatTempo(customTempo);
+
   return (
     <div className="train-tempo" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: '#fff' }}>
       <div style={{ fontSize: 16, fontWeight: 800, color: ACCENT, marginBottom: 4 }}>⏱️ Темп повторений</div>
@@ -192,10 +264,12 @@ export const TempoTab: React.FC = () => {
           {GOALS.map((g) => (
             <button
               key={g}
+              type="button"
               data-testid={`goal-${g}`}
-              onClick={() => setSelectedGoal(g)}
+              onClick={() => applyGoalTempo(g)}
               style={{
                 padding: '6px 4px',
+                minHeight: 44,
                 borderRadius: 8,
                 border: '1px solid ' + (selectedGoal === g ? ACCENT : 'rgba(255,255,255,0.08)'),
                 background: selectedGoal === g ? 'rgba(0,230,138,0.1)' : 'rgba(255,255,255,0.03)',
@@ -225,10 +299,47 @@ export const TempoTab: React.FC = () => {
 
       {/* Визуальная схема темпа */}
       <div style={CARD}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 8 }}>
-          🎨 Визуальная схема темпа:{' '}
-          <span style={{ color: ACCENT, fontFamily: 'monospace', fontSize: 15 }}>{formatTempo(customTempo)}</span>
-          <span style={{ fontSize: 10, color: '#fff', marginLeft: 8 }}>TUT: {totalRepTime}с</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+            🎨 Визуальная схема темпа:{' '}
+            <span style={{ color: ACCENT, fontFamily: 'monospace', fontSize: 15 }}>{formatTempo(customTempo)}</span>
+            {explosive && (
+              <span
+                data-testid="tempo-explosive-badge"
+                style={{
+                  marginLeft: 6,
+                  padding: '2px 6px',
+                  borderRadius: 6,
+                  fontSize: 10,
+                  fontWeight: 800,
+                  background: 'rgba(34,197,94,0.16)',
+                  color: '#4ade80',
+                  border: '1px solid rgba(34,197,94,0.35)',
+                }}
+              >
+                ⚡ X
+              </span>
+            )}
+            <span style={{ fontSize: 10, color: '#fff', marginLeft: 8 }}>TUT: {totalRepTime}с</span>
+          </div>
+          <button
+            type="button"
+            aria-pressed={explosive}
+            onClick={() => setExplosive((v) => !v)}
+            style={{
+              padding: '6px 10px',
+              minHeight: 44,
+              borderRadius: 8,
+              border: '1px solid ' + (explosive ? '#4ade80' : 'rgba(255,255,255,0.12)'),
+              background: explosive ? 'rgba(34,197,94,0.14)' : 'rgba(255,255,255,0.04)',
+              color: explosive ? '#4ade80' : '#fff',
+              cursor: 'pointer',
+              fontSize: 10,
+              fontWeight: 700,
+            }}
+          >
+            ⚡ Взрывная X
+          </button>
         </div>
 
         <div style={{ display: 'flex', gap: 1, height: 40, marginBottom: 8, borderRadius: 8, overflow: 'hidden' }}>
@@ -269,7 +380,9 @@ export const TempoTab: React.FC = () => {
                 justifyContent: 'center',
               }}
             >
-              <span style={{ fontSize: 10, fontWeight: 800, color: '#000' }}>↑{customTempo.concentric}с</span>
+              <span style={{ fontSize: 10, fontWeight: 800, color: '#000' }}>
+                ↑{explosive ? 'X' : `${customTempo.concentric}с`}
+              </span>
             </div>
           )}
           {customTempo.topPause > 0 && (
@@ -285,6 +398,22 @@ export const TempoTab: React.FC = () => {
               <span style={{ fontSize: 10, fontWeight: 800, color: '#000' }}>⊤{customTempo.topPause}с</span>
             </div>
           )}
+          {totalRepTime === 0 && (
+            <div
+              style={{
+                flex: 1,
+                background: 'rgba(245,158,11,0.16)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#fbbf24',
+                fontSize: 10,
+                fontWeight: 700,
+              }}
+            >
+              Темп 0-0-0-0 невалиден
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6, marginBottom: 4 }}>
@@ -295,16 +424,97 @@ export const TempoTab: React.FC = () => {
               </div>
               <input
                 type="range"
+                aria-label={PHASE_NAMES[phase]}
                 min={0}
                 max={5}
                 step={1}
                 value={customTempo[phase]}
-                onChange={(e) => setCustomTempo((prev) => ({ ...prev, [phase]: +e.target.value }))}
+                onChange={(e) => {
+                  const val = +e.target.value;
+                  setCustomTempo((prev) => ({ ...prev, [phase]: val }));
+                  if (phase === 'concentric' && val !== 1) setExplosive(false);
+                }}
                 style={{ width: '100%', accentColor: PHASE_COLORS[phase] }}
               />
-              <div style={{ fontSize: 10, color: '#fff' }}>{customTempo[phase]}с</div>
+              <div style={{ fontSize: 10, color: '#fff' }}>
+                {phase === 'concentric' && explosive ? 'X (~1с)' : `${customTempo[phase]}с`}
+              </div>
             </div>
           ))}
+        </div>
+
+        {/* Живой темпо-метроном */}
+        <div
+          style={{
+            marginTop: 10,
+            padding: 10,
+            borderRadius: 10,
+            background: 'rgba(255,255,255,0.03)',
+            border: '1px solid ' + (pacerRunning && pacerState ? PHASE_COLORS[pacerState.phase] : 'rgba(255,255,255,0.06)'),
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 160 }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginBottom: 2 }}>
+              🎼 Метроном темпа {displayTempoNotation}
+            </div>
+            {pacerRunning && pacerState ? (
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span style={{ fontSize: 15, fontWeight: 800, color: PHASE_COLORS[pacerState.phase] }}>
+                  {pacerState.phase === 'concentric' && explosive ? 'Взрыв вверх' : PHASE_NAMES[pacerState.phase]}
+                </span>
+                <span style={{ fontSize: 18, fontWeight: 900, fontFamily: 'monospace', color: '#fff' }}>
+                  {pacerState.left}с
+                </span>
+                <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)' }}>
+                  повтор {pacerState.rep}/{tutReps}
+                </span>
+              </div>
+            ) : (
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+                {totalRepTime === 0
+                  ? 'Задайте хотя бы 1 секунду в любой фазе.'
+                  : `Повтор ${totalRepTime}с · нажмите «Старт» для отсчёта фаз.`}
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              data-testid="tempo-pacer-toggle"
+              disabled={totalRepTime === 0}
+              onClick={() => {
+                if (pacerRunning) {
+                  setPacerRunning(false);
+                } else {
+                  setPacerSec(0);
+                  setPacerRunning(true);
+                }
+              }}
+              style={{
+                padding: '8px 14px',
+                minHeight: 44,
+                borderRadius: 8,
+                border: 'none',
+                cursor: totalRepTime === 0 ? 'default' : 'pointer',
+                background:
+                  totalRepTime === 0
+                    ? 'rgba(255,255,255,0.08)'
+                    : pacerRunning
+                      ? 'rgba(239,68,68,0.2)'
+                      : 'rgba(0,230,138,0.16)',
+                color: totalRepTime === 0 ? 'rgba(255,255,255,0.4)' : pacerRunning ? '#f87171' : ACCENT,
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              {pacerRunning ? '⏹ Стоп' : '▶ Старт'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -355,11 +565,15 @@ export const TempoTab: React.FC = () => {
             />
           </label>
         </div>
-        {tutCalc ? (
+        {totalRepTime === 0 ? (
+          <div style={{ fontSize: 11, color: '#f59e0b', fontWeight: 700 }}>
+            ⚠ Темп 0-0-0-0 не имеет длительности повтора — увеличьте любую фазу минимум до 1с.
+          </div>
+        ) : tutCalc ? (
           <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6 }}>
             <div>
               Повтор: <b style={{ color: ACCENT }}>{tutCalc.perRep}с</b> · TUT сета:{' '}
-              <b style={{ color: ACCENT }}>{tutCalc.perSet}с</b> · Сессия ({tutSets}):{' '}
+              <b style={{ color: ACCENT }}>{tutCalc.perSet}с</b> · Сессия ({ruCount(tutSets, RU_SETS)}):{' '}
               <b style={{ color: ACCENT }}>{tutCalc.total}с</b>
             </div>
             <div style={{ marginTop: 2 }}>📊 {tutCalc.zone.label}</div>
@@ -406,10 +620,15 @@ export const TempoTab: React.FC = () => {
               {exPick.estimated ? ' (ориентир)' : ''}
             </span>
             <button
+              type="button"
               data-testid="tempo-exercise-take"
               onClick={() => {
                 const t = parseTempoCanon(exPick.notation);
-                if (t) setCustomTempo({ eccentric: t.ecc, bottomPause: t.bot, concentric: t.conc, topPause: t.top });
+                if (t) {
+                  setCustomTempo({ eccentric: t.ecc, bottomPause: t.bot, concentric: t.conc, topPause: t.top });
+                  setExplosive(t.explosive);
+                  setPacerSec(0);
+                }
               }}
               style={{
                 padding: '8px 12px',
@@ -420,7 +639,7 @@ export const TempoTab: React.FC = () => {
                 color: ACCENT,
                 fontWeight: 800,
                 fontSize: 11,
-                minHeight: 40,
+                minHeight: 44,
               }}
             >
               Взять темп
@@ -431,15 +650,26 @@ export const TempoTab: React.FC = () => {
 
       {/* Библиотека пресетов */}
       <div style={CARD}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 6,
+            marginBottom: 8,
+          }}
+        >
           <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
             📚 Библиотека темпов ({filteredPresets.length})
           </div>
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             <button
+              type="button"
               onClick={() => setFilterGoal('all')}
               style={{
-                padding: '3px 8px',
+                padding: '6px 10px',
+                minHeight: 44,
                 borderRadius: 6,
                 border: '1px solid ' + (filterGoal === 'all' ? ACCENT : 'rgba(255,255,255,0.1)'),
                 background: filterGoal === 'all' ? 'rgba(0,230,138,0.1)' : 'transparent',
@@ -454,9 +684,11 @@ export const TempoTab: React.FC = () => {
             {GOALS.map((g) => (
               <button
                 key={g}
+                type="button"
                 onClick={() => setFilterGoal(g)}
                 style={{
-                  padding: '3px 8px',
+                  padding: '6px 10px',
+                  minHeight: 44,
                   borderRadius: 6,
                   border: '1px solid ' + (filterGoal === g ? ACCENT : 'rgba(255,255,255,0.1)'),
                   background: filterGoal === g ? 'rgba(0,230,138,0.1)' : 'transparent',
@@ -476,6 +708,11 @@ export const TempoTab: React.FC = () => {
           {filteredPresets.map((preset) => {
             const t = preset.tempo;
             const repTime = t.eccentric + t.bottomPause + t.concentric + t.topPause;
+            const isExact =
+              customTempo.eccentric === t.eccentric &&
+              customTempo.bottomPause === t.bottomPause &&
+              customTempo.concentric === t.concentric &&
+              customTempo.topPause === t.topPause;
             const phases: { key: keyof TempoPhase; val: number }[] = (
               [
                 { key: 'eccentric' as const, val: t.eccentric },
@@ -487,31 +724,28 @@ export const TempoTab: React.FC = () => {
             const maxV = Math.max(...phases.map((p) => p.val), 1);
 
             return (
-              <div
+              <button
                 key={preset.id}
-                onClick={() =>
+                type="button"
+                aria-pressed={isExact}
+                onClick={() => {
                   setCustomTempo({
                     eccentric: t.eccentric,
                     bottomPause: t.bottomPause,
                     concentric: t.concentric,
                     topPause: t.topPause,
-                  })
-                }
+                  });
+                  setExplosive(preset.goal === 'power' || preset.goal === 'strength');
+                  setPacerSec(0);
+                }}
                 style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  minHeight: 44,
                   padding: '10px',
                   borderRadius: 8,
-                  border:
-                    '1px solid ' +
-                    (customTempo.eccentric === t.eccentric &&
-                    customTempo.bottomPause === t.bottomPause &&
-                    customTempo.concentric === t.concentric &&
-                    customTempo.topPause === t.topPause
-                      ? ACCENT
-                      : 'rgba(255,255,255,0.08)'),
-                  background:
-                    customTempo.eccentric === t.eccentric && customTempo.bottomPause === t.bottomPause
-                      ? 'rgba(0,230,138,0.06)'
-                      : 'rgba(255,255,255,0.03)',
+                  border: '1px solid ' + (isExact ? ACCENT : 'rgba(255,255,255,0.08)'),
+                  background: isExact ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.03)',
                   cursor: 'pointer',
                   transition: 'all 0.2s',
                 }}
@@ -544,7 +778,7 @@ export const TempoTab: React.FC = () => {
                   ))}
                 </div>
                 <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>{preset.description}</div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -598,9 +832,9 @@ export const TempoTab: React.FC = () => {
           💡 Как применять темп в плане
         </div>
         <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.6 }}>
-          • <b>Сила (2-1-1-0):</b> контролируй эксцентрику, пауза для снятия инерции, взрывной подъём.
-          <br />• <b>Гипертрофия (3-1-1-0):</b> медленный негатив + пауза в растяжении = макс. микротравмы.
-          <br />• <b>Мощность (1-0-0-0):</b> компенсаторное ускорение, никаких пауз, макс. скорость.
+          • <b>Сила (2-0-X-0):</b> контролируй эксцентрику, снимай инерцию внизу, концентрика — взрывно (X ≈ 1с в TUT).
+          <br />• <b>Гипертрофия (3-1-1-0 / 3-2-1-0):</b> медленный негатив + пауза в растяжении = макс. стимул.
+          <br />• <b>Мощность (1-0-X-0):</b> компенсаторное ускорение (CAT), никаких пауз, макс. скорость.
           <br />• <b>Техника (4-2-2-1):</b> медленно во всех фазах. Идеально для обучения новому движению.
           <br />• Нажми на чип темпа в ручном конструкторе, чтобы сменить темп упражнения.
         </div>
@@ -615,7 +849,7 @@ export const TempoTab: React.FC = () => {
         }}
       >
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
-          🔗 Применить темп <b style={{ color: '#00e68a' }}>{formatTempo(customTempo)}</b> к активному планировщику —
+          🔗 Применить темп <b style={{ color: '#00e68a' }}>{displayTempoNotation}</b> к активному планировщику —
           упражнения плана получат этот темп (эксцентрика/пауза/концентрика/пауза).
         </div>
         <div style={{ display: 'block', fontSize: 10, color: '#fff', marginBottom: 8 }}>
@@ -643,11 +877,13 @@ export const TempoTab: React.FC = () => {
           />
         </div>
         <button
+          type="button"
+          disabled={totalRepTime === 0}
           onClick={() => {
             applyToPlanner({
               kind: 'tempo',
-              label: 'Темп ' + formatTempo(customTempo),
-              data: { ...customTempo, label: formatTempo(customTempo), mode: bridgeMode },
+              label: 'Темп ' + displayTempoNotation,
+              data: { ...customTempo, explosive, label: displayTempoNotation, mode: bridgeMode },
             });
             setSnapInfo(loadTempoPrevSnapshot());
           }}
@@ -656,9 +892,9 @@ export const TempoTab: React.FC = () => {
             padding: 12,
             borderRadius: 10,
             border: 'none',
-            cursor: 'pointer',
-            background: 'linear-gradient(135deg,#00e68a,#00c853)',
-            color: '#000',
+            cursor: totalRepTime === 0 ? 'default' : 'pointer',
+            background: totalRepTime === 0 ? 'rgba(255,255,255,0.1)' : 'linear-gradient(135deg,#00e68a,#00c853)',
+            color: totalRepTime === 0 ? 'rgba(255,255,255,0.4)' : '#000',
             fontWeight: 800,
             fontSize: 13,
             minHeight: 44,
@@ -675,8 +911,12 @@ export const TempoTab: React.FC = () => {
             <span>📸 Снимка пока нет — появится после применения темпа. </span>
           )}
           <button
+            type="button"
             data-testid="tempo-rollback"
-            onClick={() => applyToPlanner({ kind: 'tempo_rollback', label: 'Откат темпа', data: {} })}
+            onClick={() => {
+              applyToPlanner({ kind: 'tempo_rollback', label: 'Откат темпа', data: {} });
+              setSnapInfo(loadTempoPrevSnapshot());
+            }}
             disabled={!snapInfo}
             style={{
               marginLeft: 6,
@@ -688,7 +928,7 @@ export const TempoTab: React.FC = () => {
               cursor: snapInfo ? 'pointer' : 'default',
               fontWeight: 800,
               fontSize: 11,
-              minHeight: 40,
+              minHeight: 44,
             }}
           >
             ↩ Откатить темп

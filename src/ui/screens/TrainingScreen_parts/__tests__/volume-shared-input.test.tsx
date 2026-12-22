@@ -1,12 +1,22 @@
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, screen, within, cleanup } from '@testing-library/react';
 import { VolumeHub } from '../VolumeHub';
 import { VolumeOptimizerTab } from '../VolumeOptimizerTab';
 import { TonnageCalcTab } from '../TonnageCalcTab';
 import { PlateCalcTab } from '../PlateCalcTab';
 
-afterEach(cleanup);
+beforeEach(() => {
+  try {
+    localStorage.removeItem('he_volume_hub_rows_v1');
+  } catch { /* ignore */ }
+});
+afterEach(() => {
+  cleanup();
+  try {
+    localStorage.removeItem('he_volume_hub_rows_v1');
+  } catch { /* ignore */ }
+});
 
 function tonnageDeleteCount(container: HTMLElement): number {
   const root = container.querySelector('.train-tonnage');

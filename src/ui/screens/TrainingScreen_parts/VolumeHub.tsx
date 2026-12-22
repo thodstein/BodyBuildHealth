@@ -1,15 +1,18 @@
 /** VolumeHub.tsx — ЕДИНЫЙ хаб объёма без дублей (полированный, как Интеллект).
  *  Объединяет VolumeOptimizerTab (MEV/MAV/MRV), TonnageCalcTab (тоннаж/КПШ/УОИ) и PlateCalcTab (блины).
- *  Без дублей: объём считался в 3 местах — теперь единый расчёт. Белый текст, стекло, градиенты.
+ *  Единый персистентный VolumeInput (localStorage), живые KPI на карточках, 44px тачи.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { VolumeOptimizerTab, DEFAULT_VOLUME_ROWS, type VolumeDivision } from './VolumeOptimizerTab';
 import { TonnageCalcTab } from './TonnageCalcTab';
 import { PlateCalcTab } from './PlateCalcTab';
 import { getExerciseById } from '../../../core/exercise-catalog';
 import type { ProExerciseRow } from '../../../engines/volume-optimizer-pro.engine';
+import { ruCount } from '../../../engines/ru-plural';
 
 const ACCENT = '#00e68a';
+const ROWS_KEY = 'he_volume_hub_rows_v1';
+const RU_ROWS: readonly [string, string, string] = ['строка', 'строки', 'строк'];
 const GLASS: React.CSSProperties = {
   background: 'rgba(24,24,27,0.42)',
   border: '1px solid rgba(255,255,255,0.07)',
@@ -23,8 +26,6 @@ const CARD: React.CSSProperties = {
   marginBottom: 10,
   transition: 'all 0.18s ease',
 };
-const DIM = '#fff';
-const SMALL: React.CSSProperties = { fontSize: 10, color: '#fff', lineHeight: 1.45 };
 
 type HubMode = 'volume' | 'tonnage' | 'plates';
 
@@ -69,6 +70,17 @@ function queryHubInit(initialMode?: HubMode, initialWeight?: number): { mode: Hu
   }
 }
 
+function loadSavedRows(): ProExerciseRow[] {
+  try {
+    const raw = localStorage.getItem(ROWS_KEY);
+    if (!raw) return DEFAULT_VOLUME_ROWS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_VOLUME_ROWS;
+  } catch {
+    return DEFAULT_VOLUME_ROWS;
+  }
+}
+
 export const VolumeHub: React.FC<{
   initialMode?: HubMode;
   initialWeight?: number;
@@ -79,10 +91,31 @@ export const VolumeHub: React.FC<{
     queryHubInit(initialMode ?? (division === 'pl' ? 'tonnage' : undefined), initialWeight),
   );
   const [mode, setMode] = useState<HubMode>(queryInit.mode);
+  const [rowsEdited, setRowsEdited] = useState(false);
+
+  useEffect(() => {
+    if (initialMode) setMode(initialMode);
+  }, [initialMode]);
+
   const active = MODE_DEFS.find((d) => d.m === mode)!;
 
-  // Д3: единый VolumeInput — строки вводятся ОДИН раз в хабе, табы — три проекции.
-  const [hubRows, setHubRows] = useState<ProExerciseRow[]>(DEFAULT_VOLUME_ROWS);
+  const [hubRows, setHubRows] = useState<ProExerciseRow[]>(loadSavedRows);
+  useEffect(() => {
+    try {
+      localStorage.setItem(ROWS_KEY, JSON.stringify(hubRows));
+    } catch { /* ignore */ }
+  }, [hubRows]);
+
+  const updateRows: React.Dispatch<React.SetStateAction<ProExerciseRow[]>> = (next) => {
+    setRowsEdited(true);
+    setHubRows(next);
+  };
+
+  const totalSets = useMemo(() => hubRows.reduce((s, r) => s + (Number(r.sets) || 0), 0), [hubRows]);
+  const totalTonnage = useMemo(
+    () => Math.round(hubRows.reduce((s, r) => s + (Number(r.weight) || 0) * (Number(r.reps) || 0) * (Number(r.sets) || 0), 0)),
+    [hubRows],
+  );
   const topWeight = useMemo(() => hubRows.reduce((m, r) => Math.max(m, r.weight || 0), 0), [hubRows]);
   const plateExercises = useMemo(
     () =>
@@ -92,11 +125,20 @@ export const VolumeHub: React.FC<{
       }),
     [hubRows],
   );
-  // Блины → назад в строки: собираемый вес возвращается в строку упражнения
+
   const handlePlateApply = (actualWeight: number, exerciseId?: string) => {
     if (!exerciseId) return;
-    setHubRows((prev) => prev.map((r) => (r.id === exerciseId ? { ...r, weight: actualWeight } : r)));
+    updateRows((prev) => prev.map((r) => (r.id === exerciseId ? { ...r, weight: actualWeight } : r)));
   };
+
+  const kpiText = (m: HubMode) =>
+    m === 'volume'
+      ? `${totalSets} сет. · ${hubRows.length} упр.`
+      : m === 'tonnage'
+        ? `${totalTonnage.toLocaleString('ru-RU')} кг`
+        : topWeight > 0
+          ? `пик ${topWeight} кг`
+          : '—';
 
   return (
     <div
@@ -151,7 +193,7 @@ export const VolumeHub: React.FC<{
           </div>
           <span
             style={{
-              fontSize: 9,
+              fontSize: 10,
               padding: '4px 8px',
               borderRadius: 20,
               background: 'rgba(34,197,94,0.12)',
@@ -175,36 +217,40 @@ export const VolumeHub: React.FC<{
             lineHeight: 1.45,
           }}
         >
-          <b style={{ color: '#fff' }}>Как читать:</b> <span style={{ color: '#fff' }}>«Объём»</span> — по мышцам (сеты
-          vs MEV/MAV/MRV, MV-плашка, частота). <span style={{ color: '#fff' }}>«Тоннаж»</span> — вес×репы×сеты + INOL +
-          зоны Прилепина. <span style={{ color: '#fff' }}>«Блины»</span> — подбор блинов под гриф/вес, 1RM-% пресеты,
-          SVG. Строки общие: правка в любом табе видна везде; вес из «Блинов» возвращается в строки. Источники: Israetel
-          MEV/MAV/MRV, Helms 2019, Schoenfeld 2017, Prilepin 1974 + Hristov INOL.
+          <b style={{ color: '#fff' }}>Как читать:</b> «Объём» — по мышцам (сеты vs MEV/MAV/MRV, частота). «Тоннаж» —
+          вес×репы×сеты + INOL + зоны Прилепина. «Блины» — подбор блинов под гриф/вес, 1RM-% пресеты, SVG. Строки
+          сохраняются автоматически и общие для всех 3 вкладок. Источники: Israetel MEV/MAV/MRV, Helms 2019,
+          Schoenfeld 2017, Prilepin 1974 + Hristov INOL.
         </div>
       </div>
 
-      {/* summary strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 10 }}>
+      {/* summary strip — семантические кнопки с живыми KPI */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 6, marginBottom: 10 }}>
         {MODE_DEFS.map((d) => {
           const isActive = mode === d.m;
           return (
-            <div
+            <button
               key={d.m}
+              type="button"
               onClick={() => setMode(d.m)}
+              aria-pressed={isActive}
               style={{
                 ...CARD,
                 marginBottom: 0,
                 padding: 10,
+                textAlign: 'left',
                 cursor: 'pointer',
+                borderTop: isActive ? `1px solid ${d.accent}55` : '1px solid rgba(255,255,255,0.07)',
+                borderRight: isActive ? `1px solid ${d.accent}55` : '1px solid rgba(255,255,255,0.07)',
+                borderBottom: isActive ? `1px solid ${d.accent}55` : '1px solid rgba(255,255,255,0.07)',
                 borderLeft: `3px solid ${d.accent}`,
                 background: isActive ? `${d.accent}12` : 'rgba(24,24,27,0.42)',
-                border: isActive ? `1px solid ${d.accent}55` : '1px solid rgba(255,255,255,0.07)',
                 minHeight: 72,
               }}
             >
               <div
                 style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: 800,
                   color: d.accent,
                   letterSpacing: 0.4,
@@ -213,23 +259,21 @@ export const VolumeHub: React.FC<{
               >
                 {d.icon} {d.label}
               </div>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', lineHeight: 1.2, marginTop: 4 }}>
-                {d.desc}
+              <div style={{ fontSize: 12, fontWeight: 900, color: '#fff', lineHeight: 1.2, marginTop: 4 }}>
+                {kpiText(d.m)}
               </div>
-              <div style={{ fontSize: 9, color: '#fff', marginTop: 4, lineHeight: 1.3 }}>{d.hint}</div>
-            </div>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)', marginTop: 4, lineHeight: 1.3 }}>{d.desc}</div>
+            </button>
           );
         })}
       </div>
 
-      {/* навигация по блокам — обычный ряд в потоке (не липкая шапка) */}
+      {/* навигация по блокам */}
       <div
         style={{
           position: 'static',
-          top: 0,
-          zIndex: 5,
           margin: '-2px -8px 10px',
-          padding: '8px 8px 8px',
+          padding: '8px',
           background: 'rgba(10,10,12,0.72)',
           backdropFilter: 'blur(10px)',
           borderBottom: '1px solid rgba(255,255,255,0.06)',
@@ -245,14 +289,16 @@ export const VolumeHub: React.FC<{
           return (
             <button
               key={m}
+              type="button"
               onClick={() => setMode(m)}
               title={desc}
               style={{
                 flex: '0 0 auto',
+                minHeight: 44,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
-                padding: '7px 11px',
+                padding: '8px 12px',
                 borderRadius: 20,
                 cursor: 'pointer',
                 fontSize: 11,
@@ -305,12 +351,12 @@ export const VolumeHub: React.FC<{
         </div>
         <div style={{ padding: 10 }}>
           {mode === 'volume' && (
-            <VolumeOptimizerTab rows={hubRows} onRowsChange={setHubRows} division={division} calVersion={calVersion} />
+            <VolumeOptimizerTab rows={hubRows} onRowsChange={updateRows} division={division} calVersion={calVersion} />
           )}
-          {mode === 'tonnage' && <TonnageCalcTab sharedRows={hubRows} onSharedRowsChange={setHubRows} />}
+          {mode === 'tonnage' && <TonnageCalcTab sharedRows={hubRows} onSharedRowsChange={updateRows} />}
           {mode === 'plates' && (
             <PlateCalcTab
-              initialWeight={queryInit.weight ?? (topWeight > 0 ? topWeight : undefined)}
+              initialWeight={!rowsEdited && queryInit.weight ? queryInit.weight : topWeight > 0 ? topWeight : undefined}
               exerciseOptions={plateExercises}
               onApply={handlePlateApply}
               applyLabel="✅ Вернуть вес в строки"
@@ -319,10 +365,11 @@ export const VolumeHub: React.FC<{
         </div>
       </div>
 
-      {/* P6: конвейер-навигация между тремя проекциями */}
+      {/* конвейер-навигация */}
       <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
         {mode !== 'volume' && (
           <button
+            type="button"
             onClick={() => setMode('volume')}
             style={{
               flex: 1,
@@ -342,6 +389,7 @@ export const VolumeHub: React.FC<{
         )}
         {mode !== 'tonnage' && (
           <button
+            type="button"
             onClick={() => setMode('tonnage')}
             style={{
               flex: 1,
@@ -361,6 +409,7 @@ export const VolumeHub: React.FC<{
         )}
         {mode !== 'plates' && (
           <button
+            type="button"
             onClick={() => setMode('plates')}
             style={{
               flex: 1,
@@ -381,7 +430,7 @@ export const VolumeHub: React.FC<{
       </div>
 
       <div style={{ fontSize: 10, color: '#fff', textAlign: 'center', marginTop: 10, lineHeight: 1.45, opacity: 0.9 }}>
-        Строки общие: «Объём», «Тоннаж» и «Блины» — три проекции одного VolumeInput ({hubRows.length} строк). Deep-link:
+        Строки общие: «Объём», «Тоннаж» и «Блины» — три проекции одного VolumeInput ({ruCount(hubRows.length, RU_ROWS)}). Deep-link:
         ?volmode=volume|tonnage|plates&amp;weight=КГ.
       </div>
     </div>
