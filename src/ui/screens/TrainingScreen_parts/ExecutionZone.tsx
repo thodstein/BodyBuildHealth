@@ -1414,6 +1414,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                           focus={plRuntime?.focus ?? ''}
                           initialDayIndex={initialPlanDay}
                           onSaved={handlePlanSaved}
+                          track={plRuntime?.track}
                         />
                       )}
                     </div>

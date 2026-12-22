@@ -6,6 +6,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { diagnoseArmWeakPoint } from '../../../engines/arm/arm-weakpoint.engine';
 import { gripVolumeFor } from '../../../engines/arm/arm-grip.engine';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
+import {
+  seedArmFieldsFromMeasurements,
+  syncHubFieldsToArmMeasurements,
+} from '../../../engines/arm/arm-measurements-bridge';
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { ruCount, RU_MUSCLES } from '../../../engines/ru-plural';
 import { AdCard, AdGrid, AdField, AdBtn, AdSec } from './arm-design-system';
@@ -20,7 +24,14 @@ function loadGripValues(): GripValues {
   try {
     if (typeof localStorage === 'undefined') return EMPTY_GRIP;
     if (!armConsentGranted()) return EMPTY_GRIP;
-    const j = JSON.parse(localStorage.getItem(GRIP_KEY) || '{}');
+    const raw = localStorage.getItem(GRIP_KEY);
+    // ARM-R15: если карточка ещё не сохранялась, пустые поля берём из единого профиля замеров;
+    // сохранённые (включая намеренно очищенные) значения не перетираются.
+    if (!raw) {
+      const seeded = seedArmFieldsFromMeasurements(EMPTY_GRIP as Record<string, any>);
+      return { rt: seeded.rt || '', pinch: seeded.pinch || '', side: seeded.side || '', back: seeded.back || '' };
+    }
+    const j = JSON.parse(raw || '{}');
     const str = (v: unknown): string => (typeof v === 'string' ? v : '');
     return { rt: str(j?.rt), pinch: str(j?.pinch), side: str(j?.side), back: str(j?.back) };
   } catch {
@@ -33,9 +44,28 @@ function saveGripValues(values: GripValues): boolean {
   try {
     if (typeof localStorage === 'undefined') return false;
     if (!armConsentGranted()) return false;
+    let prev: any = {};
+    try {
+      const raw = localStorage.getItem(GRIP_KEY);
+      prev = raw ? JSON.parse(raw) : {};
+    } catch {
+      prev = {};
+    }
     localStorage.setItem(
       GRIP_KEY,
       JSON.stringify({ rt: values.rt, pinch: values.pinch, side: values.side, back: values.back }),
+    );
+    // ARM-R15: RT/Side/Back синхронизируются с единым профилем замеров (pinch здесь — секунды, не кг);
+    // очищенное пользователем поле удаляется из профиля и не воскресает.
+    syncHubFieldsToArmMeasurements(
+      { rt: values.rt, side: values.side, back: values.back },
+      {
+        previous: {
+          rt: typeof prev?.rt === 'string' ? prev.rt : '',
+          side: typeof prev?.side === 'string' ? prev.side : '',
+          back: typeof prev?.back === 'string' ? prev.back : '',
+        },
+      },
     );
     return true;
   } catch {

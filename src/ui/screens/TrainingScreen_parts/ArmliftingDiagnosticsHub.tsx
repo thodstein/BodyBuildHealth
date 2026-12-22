@@ -7,7 +7,7 @@
  * last-man-standing, тренд, рецепт.
  */
 import { localIsoDate } from '../../../core/local-date';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildArmliftingReport,
   liftTrendFromLog,
@@ -23,6 +23,10 @@ import { buildArmliftingHtml, buildArmliftingCsv } from '../../../engines/arm/ar
 import { buildArmliftIcs } from '../../../engines/arm/armlift-ics.engine';
 import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk } from '../../../core/apk-share';
 import { ARM_CONSENT_KEY, armConsentGranted, clearArmHealthStorage } from '../../../engines/arm/arm-consent';
+import {
+  seedArmFieldsFromMeasurements,
+  syncHubFieldsToArmMeasurements,
+} from '../../../engines/arm/arm-measurements-bridge';
 import { armliftClassFor, armliftClassLine } from '../../../engines/arm/armlift-weight-class.engine';
 import { loadPlatformLog, planLastManStanding } from '../../../engines/arm/arm-platform.engine';
 import {
@@ -502,7 +506,7 @@ function safeDiagState(raw: any): DiagState {
  *  Односторонний (сюда, не обратно — петель нет): только если своего ключа ещё нет. */
 const ARM_HUB_KEY = 'he_arm_diagnostics_hub_v4';
 
-function loadState(): LiftState {
+function loadStateRaw(): LiftState {
   const pick = (j: any, k: string, fb: string): string => (j && typeof j[k] === 'string' ? (j as any)[k] : fb);
   // Явное согласие ('1') обязательно: без него (и при отказе '0') сохранённые
   // данные здоровья не читаются — после reload замеры не всплывают.
@@ -576,6 +580,38 @@ function loadState(): LiftState {
   }
 }
 
+/** Legacy-поле `axleKg` зависит от исполнения: apollon → axleKg, иначе Saxon → saxonKg. */
+function armliftMeasurementsView(s: LiftState): Record<string, any> {
+  const out: Record<string, any> = { ...s };
+  if (s.axleImpl !== 'apollon') {
+    out.saxonKg = s.axleKg;
+    delete out.axleKg;
+  } else {
+    out.saxonKg = '';
+  }
+  return out;
+}
+
+/**
+ * Загрузка состояния + seed замеров из единого профиля ARM-R15 (только при согласии).
+ * Seed только если своего сохранения ещё нет: пустые поля в сохранённом состоянии —
+ * осознанная очистка, не воскрешаем.
+ */
+function loadState(): LiftState {
+  const base = loadStateRaw();
+  if (!armliftConsentGranted()) return base;
+  let hasOwnStored = false;
+  try {
+    hasOwnStored = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY) != null;
+  } catch {
+    hasOwnStored = false;
+  }
+  if (hasOwnStored) return base;
+  const seeded = seedArmFieldsFromMeasurements(armliftMeasurementsView(base));
+  const axle = base.axleImpl !== 'apollon' ? seeded.saxonKg || base.axleKg : seeded.axleKg || base.axleKg;
+  return { ...base, axleKg: axle };
+}
+
 const f = (s: string): number | undefined => {
   const v = parseFloat(s);
   return Number.isFinite(v) && v > 0 ? v : undefined;
@@ -583,6 +619,8 @@ const f = (s: string): number | undefined => {
 
 export const ArmliftingDiagnosticsHub: React.FC = () => {
   const [state, setState] = useState<LiftState>(loadState);
+  // ARM-R15: предыдущее сохранённое состояние — для удаления очищенных полей из профиля.
+  const prevMeasureStateRef = useRef<LiftState | null>(null);
   // Маркер — источник истины для чипа: другой хаб/сессия может сменить его при смонтированном.
   const consentOn = armliftConsentGranted();
   const [toast, setToast] = useState('');
@@ -665,6 +703,13 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       if (typeof localStorage !== 'undefined' && s.consent && armliftConsentGranted()) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
         localStorage.setItem(CONSENT_KEY, '1');
+        // ARM-R15: непустые замеры хаба попадают в единый профиль (axle по исполнению),
+        // явно очищенные — удаляются из профиля.
+        const prev = prevMeasureStateRef.current;
+        syncHubFieldsToArmMeasurements(armliftMeasurementsView(s), {
+          previous: prev ? armliftMeasurementsView(prev) : null,
+        });
+        prevMeasureStateRef.current = s;
       } else if (typeof localStorage !== 'undefined' && s.consent) {
         showConsentLost();
       }

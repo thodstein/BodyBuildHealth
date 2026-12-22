@@ -146,6 +146,10 @@ import type { ArmPoseSummary } from '../../../engines/cv/pose-angles.engine';
 import { hasArmPoseSummaryCore } from '../../../engines/cv/pose-angles.engine';
 import { ARM_CONSENT_KEY, armConsentGranted, clearArmHealthStorage } from '../../../engines/arm/arm-consent';
 import {
+  seedArmFieldsFromMeasurements,
+  syncHubFieldsToArmMeasurements,
+} from '../../../engines/arm/arm-measurements-bridge';
+import {
   armPainMonitor,
   armPainMonitorNote,
   ARM_PAIN_MONITOR_DISCLAIMER,
@@ -392,7 +396,7 @@ const DEFAULT_STATE: ArmDiagState = {
 };
 
 /** Загрузка v4/v3/v2 состояния (только при явном согласии '1'). */
-function loadDiagnosticsState(): ArmDiagState {
+function loadDiagnosticsStateRaw(): ArmDiagState {
   try {
     // Явное согласие '1': без marker или при отказе '0' старые замеры (включая
     // legacy v2/v3) не читаем — после reload скрытые значения не всплывают.
@@ -428,6 +432,42 @@ function loadDiagnosticsState(): ArmDiagState {
   return DEFAULT_STATE;
 }
 
+/** Legacy-поле `axleKg` зависит от исполнения: apollon → axleKg, иначе Saxon → saxonKg. */
+function armDiagMeasurementsView(s: ArmDiagState): Record<string, any> {
+  const out: Record<string, any> = { ...s };
+  if (s.axleImpl !== 'apollon') {
+    out.saxonKg = s.axleKg;
+    delete out.axleKg;
+  } else {
+    out.saxonKg = '';
+  }
+  return out;
+}
+
+/**
+ * Загрузка v4/v3/v2 + seed замеров из единого профиля ARM-R15 (только при согласии).
+ * Seed только для чистого хаба (без своего сохранения): сохранённые пустые поля —
+ * это осознанно очищенные значения, их не воскрешаем.
+ */
+function loadDiagnosticsState(): ArmDiagState {
+  const base = loadDiagnosticsStateRaw();
+  if (!armConsentGranted()) return base;
+  let hasStored = false;
+  try {
+    hasStored = !!(
+      localStorage.getItem(STORAGE_KEY) ||
+      localStorage.getItem('he_arm_diagnostics_hub_v3') ||
+      localStorage.getItem('he_arm_diagnostics_hub_v2')
+    );
+  } catch {
+    hasStored = false;
+  }
+  if (hasStored) return base;
+  const seeded = seedArmFieldsFromMeasurements(armDiagMeasurementsView(base));
+  const axle = base.axleImpl !== 'apollon' ? seeded.saxonKg || base.axleKg : seeded.axleKg || base.axleKg;
+  return { ...base, axleKg: axle };
+}
+
 /** Русские подписи вердикта болевого монитора (data-verdict остаётся машинным). */
 const PAIN_VERDICT_RU: Record<string, string> = {
   ok: 'норма',
@@ -442,6 +482,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
   // Внешний грант согласия (другой хаб/вкладка): не перезаписываем его свежие
   // сохранённые данные нашими дефолтами, загруженными пока consent был '0'.
   const skipExternalGrantPersistRef = React.useRef(0);
+  // ARM-R15: предыдущее сохранённое состояние — чтобы отличать очистку поля от первого рендера.
+  const prevMeasureStateRef = React.useRef<ArmDiagState | null>(null);
   // Маркер — источник истины для чипа: другой хаб/сессия может сменить его при смонтированном.
   const consentOn = armConsentGranted();
   const [tab, setTab] = useState<HubTab>('grip');
@@ -908,6 +950,13 @@ export const ArmDiagnosticsHub: React.FC = () => {
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      // ARM-R15: единый профиль замеров получает непустые значения хаба (axle по исполнению),
+      // а явно очищенные поля удаляются из профиля.
+      const prev = prevMeasureStateRef.current;
+      syncHubFieldsToArmMeasurements(armDiagMeasurementsView(state), {
+        previous: prev ? armDiagMeasurementsView(prev) : null,
+      });
+      prevMeasureStateRef.current = state;
     } catch {}
   }, [state, consent]);
 

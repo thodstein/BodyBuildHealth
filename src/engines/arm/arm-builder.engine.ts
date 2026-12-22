@@ -66,7 +66,7 @@ import {
   armVolumeStatus,
   armDeloadMultiplier,
 } from './arm-volume-allocation.engine';
-import { applyArmSelectionConstraintsToPlan } from './arm-exercise-selector.engine';
+import { applyArmSelectionConstraintsToPlan, scoreArmExerciseCandidate } from './arm-exercise-selector.engine';
 import { applyArmLoadIncrementToPlan } from './arm-load-prescription';
 import { buildArmPedContext, applyArmPedContext, armPedHonestyLine } from './arm-ped-context.engine';
 import { attachArmExplanations } from './arm-rationale.engine';
@@ -504,6 +504,9 @@ function pickExerciseForMuscle(
   rotationOn: boolean = false,
   implementBias?: Set<string>,
   bicepsEmphasis: boolean = false,
+  useV2Selection: boolean = false,
+  avoidAxialLoad: boolean = false,
+  fewerCompound: boolean = false,
 ): (typeof ARM_EXERCISES)[number] | null {
   const mLow = muscle.toLowerCase();
   if (armInjuryVolumeFactor(injuries, mLow) <= 0) return null;
@@ -569,6 +572,13 @@ function pickExerciseForMuscle(
     if (usedIds.has(e.id)) return false;
     if (mobilityBlockReason(e, mobilityRestrictions)) return false;
     if (!armEquipmentAllows(String(e.equipment || ''), equipment)) return false;
+    if (
+      avoidAxialLoad &&
+      /squat|deadlift|good_morning|rdl|leg_press|hip_thrust|back_ext|legs_core|anchor|yoke|carry|farmer/i.test(
+        `${e.id} ${e.name} ${e.movementPattern || ''} ${e.substitutionGroup || ''}`,
+      )
+    )
+      return false;
     return true;
   });
   if (pool.length === 0) return null;
@@ -597,7 +607,23 @@ function pickExerciseForMuscle(
       .includes('shoulder_ext')
       ? 3
       : 0;
+  const selectorOpts = { style: technique || '', level, avoidAxialLoad, fewerCompound };
   usable.sort((a, b) => {
+    // ARM-R02: селектор v2 (скоринг стиля/SFR/усталости) в режимах/новых флагах;
+    // legacy-вызовы без mode/path/флагов сохраняют прежний порядок байт-в-байт.
+    // Приоритеты плечевой наружной ротации и выбранного снаряда платформы
+    // (erBoost/implementBias) остаются выше скоринга v2.
+    if (useV2Selection) {
+      const erA = erBoost(a);
+      const erB = erBoost(b);
+      if (erB !== erA) return erB - erA;
+      const biasA = implementBias?.has(a.id) ? 1 : 0;
+      const biasB = implementBias?.has(b.id) ? 1 : 0;
+      if (biasB !== biasA) return biasB - biasA;
+      const sa = scoreArmExerciseCandidate(a, selectorOpts);
+      const sb = scoreArmExerciseCandidate(b, selectorOpts);
+      if (sb !== sa) return sb - sa;
+    }
     const boostA = techniqueBoost(a);
     const boostB = techniqueBoost(b);
     if (boostB !== boostA) return boostB - boostA;
@@ -888,6 +914,11 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   const selectionWarnings: string[] = resolved.warnings.slice();
   const v2Rules: string[] = [...resolved.appliedRules, ...allocation.appliedRules];
   const v2Factors: string[] = [...allocation.factors];
+  const useV2Selection = !!(eff.mode || eff.path || eff.fewerCompound || eff.avoidAxialLoad);
+  if (useV2Selection) {
+    v2Rules.push('selectorV2');
+    v2Factors.push('выбор упражнений: скоринг v2 (стиль/уровень/SFR/усталость; эвристика)');
+  }
   const pedContextLines: string[] = [];
   let armPedContext: any = null;
   let pedApply: ReturnType<typeof applyArmPedContext> | null = null;
@@ -2070,6 +2101,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           (input as any).rotationMode === true,
           implementBias,
           (input as any).bicepsEmphasis === true,
+          useV2Selection,
+          !!eff.avoidAxialLoad,
+          !!eff.fewerCompound,
         );
         if (!exTpl) {
           // Соседняя мышца того же семейства (biceps_long/short) в этой сессии уже

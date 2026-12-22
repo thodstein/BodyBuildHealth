@@ -187,6 +187,7 @@ import {
   shareText,
 } from '../../../core/native-bridge';
 import { RestAlarmBanner, type RestAlarmIssue } from './session-player/RestAlarmBanner';
+import { ArmLiveLogCard } from '../TrainingScreen_parts/arm-live-log-card';
 import {
   ARCHIVE_FAIL_MESSAGE,
   AUTOSAVE_FAIL_MESSAGE,
@@ -430,6 +431,8 @@ export interface SessionPlayerProps {
    * BB-цикле плеер открывается на «сегодня», а не всегда на первом дне.
    */
   initialDayIndex?: number;
+  /** Трек runtime (`he_pl_runtime.track`): 'arm' включает ARM live-лог (подходы + боль). */
+  track?: string;
 }
 
 /**
@@ -451,6 +454,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   focus,
   onSaved,
   initialDayIndex = 0,
+  track,
 }) => {
   const units = getProfileUnits();
   const [profile] = useTrainingProfile();
@@ -4723,6 +4727,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           </div>
         );
       })()}
+      {track === 'arm' ? (
+        <ArmLiveLogCard days={days as any} dayIdx={dayIdx} weekNumber={weekNumber} focus={focus} onSaved={onSaved} />
+      ) : null}
       {/* Выбор дня — только когда есть из чего выбирать. */}
       {days.length > 1 && (
         <div

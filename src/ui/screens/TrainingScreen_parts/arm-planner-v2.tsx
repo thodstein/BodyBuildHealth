@@ -14,6 +14,7 @@ import { ArmAnnualTimelineV2 } from './arm-annual-timeline-v2';
 import { ArmPedCard, ArmPedConsole, type ArmPedUiPatch } from './arm-ped-ui';
 import { ArmPlanViewerV2 } from './arm-plan-viewer-v2';
 import { ArmProgramLibraryV2 } from './arm-program-library-v2';
+import { ArmBackupRestoreCard, ArmCoachWorkspaceCard, ArmProtocolImportCard } from './arm-v3-tools';
 import { ArmMeasurementsCard, ArmMevV2Card, ArmPlateauCard, ArmRecalibrateCard } from './arm-advanced-cards';
 import {
   ArmErrorBoundary,
@@ -177,7 +178,9 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [step, setStep] = useState(0);
-  const [proTab, setProTab] = useState<'data' | 'generation' | 'ped' | 'plan' | 'library' | 'year' | 'export'>('data');
+  const [proTab, setProTab] = useState<
+    'data' | 'generation' | 'ped' | 'plan' | 'library' | 'year' | 'export' | 'coach' | 'import' | 'backup'
+  >('data');
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [proWorkMaxText, setProWorkMaxText] = useState('{}');
   const [proBenchText, setProBenchText] = useState('{}');
@@ -885,6 +888,9 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             ['library', 'Библиотека'],
             ['year', 'Год'],
             ['export', 'Экспорт'],
+            ['coach', 'Тренер'],
+            ['import', 'Протокол'],
+            ['backup', 'Бэкап'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -1265,6 +1271,9 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         </div>
       ) : null}
       {proTab === 'ped' ? <ArmPedConsole ageYears={form.ageYears} sex={form.sex} onChange={applyPedPatch} /> : null}
+      {proTab === 'coach' ? <ArmCoachWorkspaceCard plan={activePlan} onToast={flash} /> : null}
+      {proTab === 'import' ? <ArmProtocolImportCard onToast={flash} /> : null}
+      {proTab === 'backup' ? <ArmBackupRestoreCard /> : null}
       {proTab === 'library' ? <ArmProgramLibraryV2 onPickPlan={applyProgramPlan} onToast={flash} /> : null}
       {proTab === 'year' ? (
         <ArmAnnualTimelineV2

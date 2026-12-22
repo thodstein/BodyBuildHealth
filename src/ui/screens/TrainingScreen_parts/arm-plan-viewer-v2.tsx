@@ -3,8 +3,32 @@ import type { ArmPlan, ArmWeek, ArmExercise } from '../../../engines/arm/arm-typ
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { armExerciseWhy, armExerciseWhyText } from '../../../engines/arm/arm-exercise-why';
 import { armExerciseQuality } from '../../../engines/arm/arm-exercise-quality';
-import { buildArmPlanCsv, buildArmCoachReportMd } from '../../../engines/arm/arm-export.engine';
+import {
+  armCoachReportFileName,
+  armPlanExportBlockReasons,
+  assertArmPlanExportable,
+  buildArmCoachReportMd,
+  buildArmIcs,
+  buildArmPlanCsv,
+  buildArmPrintHtml,
+} from '../../../engines/arm/arm-export.engine';
 import { writeArmRuntimeForWeek } from '../../../engines/arm/arm-plan-runtime-bridge';
+import { localIsoDate } from '../../../core/local-date';
+import { copyOrShareText, printHtmlApk, saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import {
+  evaluateArmClosedLoop,
+  applyArmClosedLoopDecision,
+  armClosedLoopSignature,
+} from '../../../engines/arm/arm-closed-loop.engine';
+import { loadHubDiarySessions } from '../../../engines/hub-diary.engine';
+import { loadArmCheckins } from '../../../engines/arm/arm-weekly-checkin.engine';
+import {
+  armAnnotationLines,
+  loadArmAnnotations,
+  type ArmAnnotation,
+} from '../../../engines/arm/arm-annotations.engine';
+import { ArmAnnotationsPanel } from './arm-annotations-panel';
+import { ArmVideoTracker } from './arm-video-tracker';
 import { ArmBadge, ArmNotice, ArmSheet } from './arm-ui-states';
 
 const VARIANT_KEY = 'he_arm_plan_variants_v2';
@@ -322,10 +346,20 @@ export function ArmPlanViewerV2(props: {
   const { plan } = props;
   const weeks = plan.weeks || [];
   const [week, setWeek] = useState<number>(() => Number(weeks[0]?.week) || 1);
-  const [tab, setTab] = useState<'plan' | 'analysis' | 'edit' | 'export'>('plan');
+  const [tab, setTab] = useState<'plan' | 'analysis' | 'edit' | 'export' | 'notes'>('plan');
   const [whyTarget, setWhyTarget] = useState<any>(null);
   const [exportKind, setExportKind] = useState<'md' | 'csv' | 'json'>('md');
+  const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [runtimeMsg, setRuntimeMsg] = useState<string | null>(null);
+  const [closedMsg, setClosedMsg] = useState<string | null>(null);
+  const [annotations, setAnnotations] = useState<ArmAnnotation[]>(() => {
+    try {
+      return loadArmAnnotations();
+    } catch {
+      return [];
+    }
+  });
+
   const [variants, setVariants] = useState<Array<{ id: string; name: string; sets: number; week: number }>>(() => {
     try {
       const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(VARIANT_KEY) : null;
@@ -338,15 +372,118 @@ export function ArmPlanViewerV2(props: {
   const wk: ArmWeek | undefined = weeks.find((w) => Number(w.week) === Number(week)) || weeks[0];
   const mSets = useMemo(() => muscleSets(plan, Number(wk?.week) || 1), [plan, wk]);
   const maxSets = useMemo(() => Math.max(1, ...weeks.map((w) => allWeekSets(plan, Number(w.week)))), [plan, weeks]);
-  const exportText = useMemo(() => {
+  const annotationLines = useMemo(() => {
     try {
-      if (exportKind === 'json') return JSON.stringify(plan, null, 2);
-      if (exportKind === 'csv') return buildArmPlanCsv(plan);
-      return buildArmCoachReportMd(plan);
+      return armAnnotationLines(annotations);
+    } catch {
+      return [];
+    }
+  }, [annotations]);
+  const mdText = useMemo(() => {
+    try {
+      const md = buildArmCoachReportMd(plan);
+      return annotationLines.length
+        ? `${md}\n## Заметки и видео\n\n${annotationLines.map((l) => `- ${l}`).join('\n')}\n`
+        : md;
     } catch (e: any) {
       return `Ошибка экспорта: ${String(e?.message || e)}`;
     }
-  }, [plan, exportKind]);
+  }, [plan, annotationLines]);
+  const exportText = useMemo(() => {
+    try {
+      if (exportKind === 'json') return JSON.stringify({ version: 2, plan, annotations: annotationLines }, null, 2);
+      if (exportKind === 'csv') return buildArmPlanCsv(plan);
+      return mdText;
+    } catch (e: any) {
+      return `Ошибка экспорта: ${String(e?.message || e)}`;
+    }
+  }, [plan, exportKind, mdText, annotationLines]);
+  const exportBlockReasons = useMemo(() => {
+    try {
+      return armPlanExportBlockReasons(plan);
+    } catch {
+      return ['Не удалось проверить безопасность плана для экспорта.'];
+    }
+  }, [plan]);
+  const exportBlocked = exportBlockReasons.length > 0;
+  const closedLoop = useMemo(() => {
+    try {
+      const facts = loadHubDiarySessions() as any[];
+      const checkins = loadArmCheckins();
+      return evaluateArmClosedLoop({
+        plan,
+        facts,
+        checkins,
+        week1Iso: String((plan.inputSnapshot as any)?.planStartWeek || ''),
+        todayIso: localIsoDate(),
+      });
+    } catch {
+      return null;
+    }
+  }, [plan]);
+
+  const exportOutcome = async (kind: 'file' | 'csv' | 'json' | 'print' | 'ics' | 'copy') => {
+    try {
+      assertArmPlanExportable(plan);
+      const today = localIsoDate();
+      let out;
+      if (kind === 'csv') out = await saveCsvApk(`arm-plan-${weeks.length}w.csv`, buildArmPlanCsv(plan));
+      else if (kind === 'json')
+        out = await saveTextFileApk(
+          `arm-plan-${weeks.length}w.json`,
+          JSON.stringify({ version: 2, exportedAt: today, plan, annotations: annotationLines }, null, 2),
+          'application/json;charset=utf-8',
+        );
+      else if (kind === 'ics')
+        out = await saveTextFileApk(
+          `arm-plan-${weeks.length}w.ics`,
+          buildArmIcs(plan, String((plan.inputSnapshot as any)?.planStartWeek || '') || undefined),
+          'text/calendar;charset=utf-8',
+        );
+      else if (kind === 'print') {
+        let html = buildArmPrintHtml(plan);
+        if (annotationLines.length) {
+          html = html.replace(
+            '</body>',
+            `<div style="font-size:11px;margin-top:12px"><b>Заметки и видео:</b><br/>${annotationLines.map((l) => l.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] as string)).join('<br/>')}</div></body>`,
+          );
+        }
+        out = await printHtmlApk(html, `arm-plan-${weeks.length}w.html`, mdText);
+      } else if (kind === 'copy') out = await copyOrShareText(exportText, 'ARM план');
+      else
+        out = await saveTextFileApk(
+          armCoachReportFileName(plan, today) || `arm-plan-${weeks.length}w.md`,
+          mdText,
+          'text/markdown;charset=utf-8',
+        );
+      setExportMsg(`Экспорт: ${shareOutcomeLabel(out)}.`);
+    } catch (e: any) {
+      setExportMsg(`Ошибка экспорта: ${String(e?.message || e)}`);
+    }
+  };
+
+  const closedLoopSig = closedLoop ? armClosedLoopSignature(closedLoop) : '';
+  const closedLoopApplied = !!closedLoopSig && (plan.generationMeta as any)?.closedLoopSig === closedLoopSig;
+
+  const applyClosed = () => {
+    if (!closedLoop || !closedLoop.actions.some((a) => a.applyable)) {
+      setClosedMsg('Нет применимых корректировок (нужен факт последней завершённой недели и следующая неделя плана).');
+      return;
+    }
+    if (closedLoopApplied) {
+      setClosedMsg('Эти корректировки уже применены к плану — повторно не применяются.');
+      return;
+    }
+    const next = applyArmClosedLoopDecision(plan, closedLoop);
+    const changed = (next.generationMeta as any)?.closedLoopSig !== (plan.generationMeta as any)?.closedLoopSig;
+    if (changed) props.onUpdatePlan?.(next);
+    setClosedMsg(
+      changed
+        ? 'Корректировки замкнутого цикла применены к следующей неделе.'
+        : 'Корректировки не изменили план (нет подходящих упражнений/уже применены).',
+    );
+    if (changed) props.onToast?.('Замкнутый цикл: корректировки применены.');
+  };
 
   const handleRuntime = () => {
     const res = writeArmRuntimeForWeek(plan, {
@@ -417,6 +554,7 @@ export function ArmPlanViewerV2(props: {
             ['plan', 'План'],
             ['analysis', 'Объём и графики'],
             ['edit', 'Правка'],
+            ['notes', 'Заметки и видео'],
             ['export', 'Экспорт'],
           ] as const
         ).map(([id, label]) => (
@@ -637,6 +775,33 @@ export function ArmPlanViewerV2(props: {
               </table>
             </div>
           </div>
+          <div className="av2-card" data-arm="v3-closed-loop">
+            <h3 className="av2-card-title">Замкнутый цикл: план → факт → следующая неделя</h3>
+            <p className="av2-sub">
+              Оценка факта дневника/чек-инов против плана. Корректировки ограничены (не более 3) и применяются только по
+              кнопке; при боли/низкой энергии — рекомендация без авто-изменения (эвристика/практика).
+            </p>
+            {closedLoop ? (
+              <>
+                <ul className="av2-sub">
+                  {closedLoop.summary.map((l, i) => (
+                    <li key={i}>{l}</li>
+                  ))}
+                </ul>
+                {closedMsg ? <ArmNotice>{closedMsg}</ArmNotice> : null}
+                <button
+                  type="button"
+                  className="av2-btn av2-btn-primary"
+                  onClick={applyClosed}
+                  disabled={!closedLoop.actions.some((a) => a.applyable) || closedLoopApplied}
+                >
+                  {closedLoopApplied ? 'Корректировки уже применены' : 'Применить корректировки следующей недели'}
+                </button>
+              </>
+            ) : (
+              <p className="av2-sub">Нет данных для оценки.</p>
+            )}
+          </div>
         </div>
       ) : null}
 
@@ -706,8 +871,58 @@ export function ArmPlanViewerV2(props: {
         </div>
       ) : null}
 
+      {tab === 'notes' ? (
+        <div className="av2-stack" data-arm="v3-plan-notes">
+          <ArmAnnotationsPanel
+            plan={plan}
+            lines={annotationLines}
+            onChanged={() => {
+              try {
+                setAnnotations(loadArmAnnotations());
+              } catch {
+                setAnnotations([]);
+              }
+            }}
+          />
+          <div className="av2-card">
+            <h3 className="av2-card-title">Видео‑трек (локально, без загрузки в облако)</h3>
+            <p className="av2-sub">
+              Покадровый разбор видео по движению (canvas, офлайн): циклы и траектория — ориентир, не диагноз. Файл не
+              покидает устройство.
+            </p>
+            <ArmVideoTracker />
+          </div>
+        </div>
+      ) : null}
+
       {tab === 'export' ? (
         <div className="av2-stack">
+          {exportBlocked ? (
+            <ArmNotice tone="danger">Экспорт заблокирован: {exportBlockReasons.join('; ')}</ArmNotice>
+          ) : null}
+          <div className="av2-row">
+            {(
+              [
+                ['file', 'Сохранить MD'],
+                ['csv', 'Сохранить CSV'],
+                ['json', 'Сохранить JSON'],
+                ['print', 'Печать / PDF'],
+                ['ics', 'Календарь ICS'],
+                ['copy', 'Поделиться/копировать'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className="av2-btn"
+                onClick={() => void exportOutcome(id)}
+                disabled={exportBlocked}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {exportMsg ? <ArmNotice tone={/ошибк/i.test(exportMsg) ? 'warn' : 'ok'}>{exportMsg}</ArmNotice> : null}
           <div className="av2-row">
             {(
               [
@@ -728,8 +943,8 @@ export function ArmPlanViewerV2(props: {
             ))}
           </div>
           <ArmNotice>
-            Предпросмотр экспорта: объяснения и источники включены в Markdown/JSON. Для печати/файлов используйте
-            существующие средства экспорта устройства.
+            Предпросмотр экспорта: объяснения, источники и заметки включены в Markdown/JSON/печать. Сохранение и печать
+            идут через APK-safe средства устройства (файл / Share / печать WebView).
           </ArmNotice>
           <textarea
             className="av2-textarea"

@@ -43,6 +43,7 @@ export const ARM_HEALTH_STORAGE_KEYS = [
   'he_arm_diag_redflags',
   'he_arm_diag_scenarios',
   'he_arm_checkins_v1',
+  'he_arm_live_pain_v1',
   'he_arm_annotations_v1',
   'he_arm_preferred_corr_v1',
   'he_arm_last_diagnostics',

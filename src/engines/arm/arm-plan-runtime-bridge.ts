@@ -77,33 +77,43 @@ export function buildArmRuntimePayload(
         muscleGroup: String(ex.muscle || ''),
         exerciseId: ex.exerciseId,
         restSeconds: ex.restSeconds,
+        // Алиасы под SessionPlayer.PlayerExercise (restSec/notes) + ARM-исходные поля.
+        restSec: ex.restSeconds,
         note: ex.comment || ex.rationale,
+        notes: ex.comment || ex.rationale,
         targetSets: (ex.workSets && ex.workSets.length
           ? ex.workSets
-          : Array.from({ length: Math.max(0, ex.sets || 0) }, () => null)
+          : Array.from({ length: Math.max(0, ex.sets || 0) }, () => ({
+              weight: 0,
+              reps: ex.repsRange?.[0] || 5,
+              rir: Number(ex.rir) || 0,
+            }))
         )
           .filter(Boolean)
-          .map((s: any) => ({
-            weight: Number(s.weight) || 0,
-            reps: typeof s.reps === 'number' ? s.reps : ex.repsRange?.[0] || 1,
-            rir: Number.isFinite(Number(s.rir)) ? Number(s.rir) : Number(ex.rir) || 0,
-            ...(s.holdSeconds != null ? { holdSeconds: Number(s.holdSeconds) } : {}),
-          })),
+          .map((s: any) => {
+            const holdSec = Number(s.holdSeconds ?? s.holdSec);
+            return {
+              weight: Number(s.weight) || 0,
+              reps: typeof s.reps === 'number' ? s.reps : ex.repsRange?.[0] || 1,
+              rir: Number.isFinite(Number(s.rir)) ? Number(s.rir) : Number(ex.rir) || 0,
+              ...(s.holdSeconds != null ? { holdSeconds: Number(s.holdSeconds) } : {}),
+              ...(Number.isFinite(holdSec) && holdSec > 0 ? { holdSec } : {}),
+            };
+          }),
       })),
     });
     idx++;
   }
   const baseDate = options.startDate;
-  const weekStartOffset = (Math.max(1, Number(week.week) || 1) - 1) * 7;
-  if (baseDate) {
-    for (const d of days) d.dayOfWeek = d.dayOfWeek; // даты вычисляются календарём от startDate/week
-  }
-  void weekStartOffset;
+  const weekNo = Math.max(1, Number(week.week) || 1);
+  // Календарь якорит дни недели от startDate — сдвигаем старт на (week-1)*7,
+  // иначе неделя 3 вставала бы на даты недели 1.
+  const effectiveStartDate = baseDate ? isoAddDays(baseDate, (weekNo - 1) * 7) : undefined;
   return {
     track: 'arm',
-    week: Number(week.week) || 1,
+    week: weekNo,
     focus: `ARM · ${String(week.phase || '')}`.trim(),
-    ...(baseDate ? { startDate: baseDate } : {}),
+    ...(effectiveStartDate ? { startDate: effectiveStartDate } : {}),
     ...(options.generatedAt ? { generatedAt: options.generatedAt } : {}),
     days,
   };

@@ -113,30 +113,89 @@
 | E2E | `node e2e/arm-auto-smoke.mjs` | **PASS** (home/library/detail/fast/plan/why/analysis/export/pro/ped; overflow 390×844 OK) |
 | Git | commit `5f425bc88`, staged только ARM-файлы (71), чужие WIP не включены | **OK** |
 
-## 3. Остаток / честные границы
+## 3. Остаток / честные границы (обновлено волной закрытия §5)
 
-1. **P3 (ARM-R24–R27)** — коуч/командный воркфлоу, расширенное видео/поза, OCR-импорт протоколов
-   соревнований, облачный синк/бэкап — **не реализованы** (продуктовые решения/внешние доступы; в плане были
-   помечены P3 и вынесены за W22–W33).
-2. **Старые интерфейсы**: классический `ArmAutoConstructor` и диагностические хабы сохранены и доступны;
-   они не переписаны полностью на новые v2-компоненты. Единый профиль замеров и новые карточки добавлены в
-   v2-планировщик; старые хабы продолжают использовать собственные поля (дублирование ввода снижено, но не
-   устранено полностью в legacy-хабах).
-3. **Runtime**: запись `he_pl_runtime` (`track:'arm'`) + событие + преобразование live-лога в факты
-   реализованы и покрыты тестами; отдельный новый live-логгер внутри существующего `SessionPlayer` не
-   переписывался (используется существующий runtime-контур/календарь).
-4. **Экспорт из нового UI**: экран экспорта показывает Markdown/CSV/JSON-предпросмотр с объяснениями и
-   источниками; файловые операции/печать остаются через существующие средства (legacy-экспорт/устройство).
-5. **Селектор v2**: модуль скоринга/ранжирования и ограничения (`avoidAxialLoad`, `fewerCompound`,
-   `gymProfileId`, `maxSessionMinutes`) работают и протестированы; базовый выбор упражнений в builder остаётся
-   существующим rule-based `pickExerciseForMuscle` (не заменён целиком на скоринг).
-6. **Авторегуляция/closed-loop**: реализованы движки/карточки перекалибровки весов, MEV v2, замены на плато,
-   преобразование лога в факты и replan-хуки; фоновый автономный цикл без действий пользователя не добавлялся
-   (все применения — по явному нажатию/вызову).
+1. **P3 (ARM-R24–R27)** — закрыто локально-первым контуром (§5): коуч-воркспейс, заметки/видео в v2-планировщике,
+   OCR/PDF-импорт протоколов, локальный бэкап/восстановление + явная синхронизация через общий `cloud-kv`.
+   Серверной ролевой модели тренера/команд и отдельной таблицы планов нет — это внешний продуктовый контур.
+2. **Старые интерфейсы**: `ArmAutoConstructor` и диагностические хабы сохранены; legacy-хабы теперь
+   синхронизируют замеры с единым профилем `he_arm_measurements_v1` (seed пустых полей + запись непустых,
+   с учётом `axleImpl`: `apollon→axleKg`, иначе `saxonKg`), но их UI не переписан на v2-кит полностью.
+3. **Runtime**: запись `he_pl_runtime` (`track:'arm'`), алиасы под `SessionPlayer` (`restSec/notes/holdSec`,
+   синтез `targetSets` при пустых `workSets`), и ARM live-лог в `SessionPlayer` (`track==='arm'`) — подходы
+   пишутся в общий дневник через `workout-logger`, боль локтя/запястья — в `he_arm_live_pain_v1` под согласием ARM.
+4. **Экспорт из нового UI**: реальные файлы/печать/Share/CSV/JSON/MD/ICS через `core/apk-share` + safety-гейт
+   `assertArmPlanExportable`; XLSX остаётся только в legacy-экспорте.
+5. **Селектор v2**: скоринг `scoreArmExerciseCandidate` встроен в `pickExerciseForMuscle` при `mode/path/
+   fewerCompound/avoidAxialLoad`; legacy-входы без этих полей сохраняют прежний порядок выбора.
+6. **Авторегуляция/closed-loop**: движок замкнутого цикла + карточка в `ArmPlanViewerV2` (применение ≤3
+   корректировок следующей недели только по кнопке); фонового автономного цикла без действий пользователя нет.
 7. **Внешние ограничения**: тип-чек и сборка зависят от состояния чужих WIP-файлов в общем рабочем дереве
-   (на момент финальных прогонов они были зелёными); в коммит включены только ARM-файлы.
+   (на момент прогонов они были зелёными); в коммит включаются только ARM-файлы.
 
 ## 4. Следующий шаг
 
-- При необходимости — отдельные волны по P3 (коуч-воркфлоу/видео/OCR/облако) и полная миграция legacy-хабов
-  на единый профиль замеров/v2-кит; для релиза — `npm run verify:apk-design` + CI/APK workflow по `apk-release`.
+- Для релиза — `npm run verify:apk-design` + CI/APK workflow по `apk-release`; при развитии P3 — серверный
+  коуч-контур (роли/команды) и слияние планов при конфликте вместо per-key LWW.
+
+## 5. Волна закрытия остатков P3 + пункты 2–6 (2026-12-22, вечер)
+
+**Новые движки/модули**
+- `arm-closed-loop.engine.ts` — `evaluateArmClosedLoop` (факт дневника + чек-ины → ≤3 безопасных действий
+  следующей недели, recovery-рекомендация без авто-изменений) и `applyArmClosedLoopDecision` (сохраняет
+  инвариант `sets === workSets.length`, пишет rationale/`appliedRules: closedLoop`).
+- `arm-coach-workspace.engine.ts` — локальный мульти-атлет коуч-воркспейс (`he_arm_coach_workspace_v1`):
+  атлеты, привязка планов, сводка, экспорт/импорт JSON; лимиты и нормализация.
+- `arm-backup.engine.ts` — бэкап только ARM-ключей (`he_arm_*` + `he_pl_runtime` для `track=arm`), лимиты
+  8 МБ/250 записей, `parseArmBackup`, `restoreArmBackup` (merge/replace/dryRun, consent-флаги не удаляются).
+- `arm-protocol-import.engine.ts` — разбор JSON/CSV/свободного текста/таблиц протоколов соревнований
+  (попытка/вес/результат, «взял/не взял»), OCR/PDF-обёртка с явной пометкой «черновик — сверьте с оригиналом»;
+  использует существующие `arm-result-import`/OCR/PDF пайплайн, ничего не сохраняет само.
+- `arm-live-log.engine.ts` — live-лог ARM: подходы (вес/повторы/RIR/холд) → `workout-logger` (общий дневник,
+  его читает `loadHubDiarySessions`), боль локтя/запястья → `he_arm_live_pain_v1` под согласием ARM.
+- `arm-measurements-bridge.ts` — seed/sync между legacy-хабами и `he_arm_measurements_v1`, очистка ключей.
+
+**Интеграция**
+- `arm-builder.engine.ts`: v2-селектор в `pickExerciseForMuscle` (скоринг + `avoidAxialLoad`/`fewerCompound`),
+  legacy-поведение без новых флагов не меняется; правило `selectorV2` в `generationMeta.appliedRules`.
+- `arm-plan-runtime-bridge.ts`: алиасы `restSec/notes/holdSec` для `SessionPlayer`, синтез `targetSets` при
+  пустых `workSets`.
+- `ArmDiagnosticsHub.tsx`, `ArmliftingDiagnosticsHub.tsx`, `ArmGripCard.tsx`: seed пустых полей из профиля
+  и запись непустых обратно (только при согласии, в существующих persist-путях; `pinch` в карточке хвата —
+  секунды, в кг не пишется; `axleKg` в армлифтинге зависит от `axleImpl`).
+- `SessionPlayer.tsx` + `ExecutionZone.tsx`: проп `track`, при `track==='arm'` — карточка `ArmLiveLogCard`.
+- `arm-plan-viewer-v2.tsx`: вкладка «Заметки и видео» (`ArmAnnotationsPanel` + `ArmVideoTracker`), реальные
+  экспорт/печать/Share/ICS с гейтом `assertArmPlanExportable`, карточка замкнутого цикла в «Объём и графики».
+- `arm-planner-v2.tsx`: PRO-вкладки «Тренер», «Протокол», «Бэкап».
+- `arm-v3-tools.tsx`: коуч-воркспейс, импорт протокола (текст/файл/OCR/PDF), бэкап/восстановление и явная
+  кнопка синхронизации ARM-ключей через `cloud-kv` (без авторизации/сети честно сообщает, что синк включается
+  после входа; ограничения per-key LWW/без медиа указаны в UI).
+- `arm-consent.ts`: `he_arm_live_pain_v1` добавлен в `ARM_HEALTH_STORAGE_KEYS`; `he_arm_measurements_v1`
+  классифицирован как силовые метрики (не health-ключ), store не гейтит consent — seed/sync вызываются
+  экранами только внутри их consent-гейтов.
+- **Правки по ревью**: бэкап не экспортирует/не восстанавливает маркер согласия и не пишет health-ключи без
+  согласия (пустой `replace` отменяется, при ошибке записи — откат, в UI двухшаговое подтверждение замены);
+  `axleKg` в обоих хабах маппится по `axleImpl` (`apollon→axleKg`, иначе `saxonKg`), seed только для чистого
+  хаба, явная очистка поля удаляет ключ из профиля; `buildArmRuntimePayload` сдвигает `startDate` на
+  `(week−1)*7`; импорт протоколов понимает запятая-CSV и `lb→кг`, «не удалось» не считается успехом,
+  JSON-fallback берёт снаряд/дату из формы; live-лог: детерминированный `sessionId` (повторное сохранение
+  мержится в ту же сессию), подходы с весом 0/холдом, строки привязаны к упражнению, боль мержится по полям,
+  сводка обновляется сразу; closed-loop идемпотентен (подпись в `generationMeta.closedLoopSig`), инвариант
+  `sets === workSets.length` защищён; экспорт MD/JSON учитывает заметки и выбранный формат; импорт
+  платформенного журнала требует согласие и отключает повторную запись; импорт коуч-воркспейса — слияние
+  без потери текущих данных; синк в облако не отправляет health-ключи без согласия; в v2-селекторе
+  `erBoost`/`implementBias` остаются приоритетнее скоринга.
+
+**Проверки волны**
+| Проверка | Результат |
+|---|---|
+| `npm run type-check` | EXIT=0 |
+| Движок ARM (полный, 3 чанка по 60 файлов; повтор после правок ревью) | **180 files / 2560 tests passed**, EXIT=0 |
+| ARM UI (96 файлов: 95 прежних + `arm-v3-tools.test.tsx`; повтор после правок ревью) | **96 files / 855 tests passed**, EXIT=0 |
+| Новые тесты волны | `arm-v3-residuals.test.ts` 13 tests + `arm-v3-tools.test.tsx` 6 tests passed |
+| Дополнительно после ревью | SessionPlayer/execution/hub-print/export-MD/варианты/pl-runtime: 8 files / 161 tests passed |
+| `npm run verify:apk-design` | OK: all APK design markers in place |
+| `npx prettier --check` (ARM-файлы волны) | All matched files use Prettier code style |
+| `npm run build` | EXIT=0 (55.12s); `arm-planner-entry-*.js` 744.22 kB (gzip 204.81 kB) |
+| `node e2e/arm-auto-smoke.mjs` | PASS (home/library/detail/fast/plan/why/analysis/export/pro/ped) |
+| Ревью/верификация | reviewer: findings закрыты (см. выше); verifier: PASS на финальном снимке |

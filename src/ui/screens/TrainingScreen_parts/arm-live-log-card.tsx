@@ -1,0 +1,345 @@
+import React, { useMemo, useState } from 'react';
+import { localIsoDate } from '../../../core/local-date';
+import {
+  armLivePainSummary,
+  loadArmLivePain,
+  saveArmLiveLogToDiary,
+  type ArmLiveSetInput,
+} from '../../../engines/arm/arm-live-log.engine';
+import { armConsentGranted } from '../../../engines/arm/arm-consent';
+
+interface LiveDayExercise {
+  name: string;
+  muscleGroup?: string;
+  targetSets?: Array<{ weight?: number; reps?: number; rir?: number; holdSec?: number; holdSeconds?: number }>;
+}
+
+/**
+ * ARM live-лог внутри SessionPlayer (track === 'arm'):
+ * подходы (вес/повторы/RIR/холд) → общий дневник (workout-logger → loadHubDiarySessions),
+ * боль локтя/запястья (0..10) → `he_arm_live_pain_v1` под согласием ARM.
+ * Карточка компактная и необязательная: обычный плеер продолжает работать сам.
+ */
+export function ArmLiveLogCard(props: {
+  days: Array<{ label?: string; exercises?: LiveDayExercise[] }>;
+  dayIdx: number;
+  weekNumber: number;
+  focus: string;
+  onSaved?: () => void;
+}) {
+  const day = props.days?.[props.dayIdx] || props.days?.[0];
+  const exercises = useMemo(
+    () => (Array.isArray(day?.exercises) ? day!.exercises! : []).filter((e) => e && e.name),
+    [day],
+  );
+  const [open, setOpen] = useState(false);
+  const [exIdx, setExIdx] = useState(0);
+  const [rows, setRows] = useState<
+    Array<{
+      weightKg: string;
+      reps: string;
+      rir: string;
+      holdSec: string;
+      exerciseName: string;
+      muscleGroup: string;
+    }>
+  >([]);
+  const [weight, setWeight] = useState('');
+  const [reps, setReps] = useState('');
+  const [rir, setRir] = useState('');
+  const [holdSec, setHoldSec] = useState('');
+  const [elbow, setElbow] = useState('');
+  const [wrist, setWrist] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const consent = armConsentGranted();
+  // Не мемоизируем: после сохранения боли сводка должна обновиться сразу.
+  const painSummary = armLivePainSummary(loadArmLivePain());
+
+  const current = exercises[Math.min(exIdx, Math.max(0, exercises.length - 1))];
+  const target = current?.targetSets?.[0];
+  const prefill = () => {
+    if (!target) return;
+    setWeight(target.weight != null ? String(target.weight) : '');
+    setReps(target.reps != null ? String(target.reps) : '');
+    setRir(target.rir != null ? String(target.rir) : '');
+    const h = target.holdSec ?? target.holdSeconds;
+    setHoldSec(h != null ? String(h) : '');
+  };
+  const addRow = () => {
+    if (!current) return;
+    const w = Number(weight.replace(',', '.'));
+    const r = Number(reps);
+    const h = holdSec.trim() !== '' ? Number(holdSec) : undefined;
+    if (!Number.isFinite(w) || w < 0 || w > 500) {
+      setMsg('Вес должен быть 0..500 кг (0 — собственный вес/изометрия).');
+      return;
+    }
+    if ((!Number.isFinite(r) || r <= 0 || r > 100) && !(w === 0 && h != null && Number.isFinite(h) && h >= 1)) {
+      setMsg('Повторы должны быть 1..100 (или вес 0 + холд ≥1 с).');
+      return;
+    }
+    setRows((prev) => [
+      ...prev,
+      {
+        weightKg: weight,
+        reps: Number.isFinite(r) && r > 0 ? reps : '1',
+        rir,
+        holdSec,
+        exerciseName: current.name,
+        muscleGroup: current.muscleGroup || 'arm',
+      },
+    ]);
+    setMsg(null);
+  };
+  const save = () => {
+    const byExercise = new Map<string, ArmLiveSetInput>();
+    for (const r of rows) {
+      if (!r.exerciseName) continue;
+      const list = byExercise.get(r.exerciseName) || {
+        exerciseName: r.exerciseName,
+        muscleGroup: r.muscleGroup || 'arm',
+        sets: [],
+      };
+      list.sets.push({
+        weightKg: Number(r.weightKg.replace(',', '.')),
+        reps: Number(r.reps),
+        ...(r.rir.trim() !== '' && Number.isFinite(Number(r.rir)) ? { rir: Number(r.rir) } : {}),
+        ...(r.holdSec.trim() !== '' && Number.isFinite(Number(r.holdSec)) ? { holdSec: Number(r.holdSec) } : {}),
+      });
+      byExercise.set(r.exerciseName, list);
+    }
+    const e = elbow.trim() !== '' && Number.isFinite(Number(elbow)) ? Number(elbow) : undefined;
+    const w = wrist.trim() !== '' && Number.isFinite(Number(wrist)) ? Number(wrist) : undefined;
+    if (rows.length === 0 && e === undefined && w === undefined) {
+      setMsg('Добавьте хотя бы подход или отметьте боль.');
+      return;
+    }
+    const res = saveArmLiveLogToDiary({
+      weekNumber: props.weekNumber,
+      focus: props.focus,
+      dateIso: localIsoDate(),
+      dayLabel: day?.label || '',
+      exercises: Array.from(byExercise.values()),
+      ...(e !== undefined ? { elbowPain010: e } : {}),
+      ...(w !== undefined ? { wristPain010: w } : {}),
+    });
+    const parts: string[] = [];
+    if (res.setsLogged > 0) parts.push(`подходов в дневник: ${res.setsLogged}`);
+    if (res.skippedSets > 0) parts.push(`пропущено: ${res.skippedSets}`);
+    if (res.painSaved) parts.push('боль сохранена');
+    if (res.errors.length) parts.push(res.errors.slice(0, 2).join('; '));
+    setMsg(parts.join(' · ') || 'Нет данных для сохранения.');
+    if (res.saved) {
+      setRows([]);
+      setElbow('');
+      setWrist('');
+      props.onSaved?.();
+    }
+  };
+
+  if (exercises.length === 0) return null;
+
+  return (
+    <div
+      data-arm="live-log"
+      style={{
+        marginBottom: 10,
+        borderRadius: 14,
+        border: '1px solid rgba(0,230,138,0.25)',
+        background: 'rgba(0,230,138,0.05)',
+        padding: '8px 10px',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <strong style={{ fontSize: 12 }}>ARM live-лог</strong>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          style={{
+            minHeight: 44,
+            padding: '6px 10px',
+            borderRadius: 20,
+            border: '1px solid rgba(255,255,255,0.16)',
+            background: 'rgba(255,255,255,0.04)',
+            color: 'var(--text)',
+            fontSize: 11,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {open ? 'Свернуть' : 'Открыть'}
+        </button>
+      </div>
+      {!open ? (
+        <div style={{ fontSize: 10, opacity: 0.8, marginTop: 2 }}>
+          {painSummary.lastElbow != null || painSummary.lastWrist != null
+            ? `Последняя боль: локоть ${painSummary.lastElbow ?? '—'}/10 · запястье ${painSummary.lastWrist ?? '—'}/10`
+            : 'Подходы (вес/повторы/RIR/холд) и боль локтя/запястья — по желанию.'}
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+            {exercises.map((e, i) => (
+              <button
+                key={`${e.name}-${i}`}
+                type="button"
+                aria-pressed={i === exIdx}
+                onClick={() => {
+                  setExIdx(i);
+                  setMsg(null);
+                }}
+                style={{
+                  minHeight: 44,
+                  padding: '6px 10px',
+                  borderRadius: 20,
+                  border: i === exIdx ? '1px solid rgba(0,230,138,0.5)' : '1px solid rgba(255,255,255,0.14)',
+                  background: i === exIdx ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                  color: 'var(--text)',
+                  fontSize: 11,
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                }}
+              >
+                {e.name}
+              </button>
+            ))}
+          </div>
+          <div style={{ fontSize: 10, opacity: 0.8 }}>
+            {current?.name}
+            {target ? ` · цель: ${target.weight ?? 0} кг × ${target.reps ?? 0}, RIR ${target.rir ?? '—'}` : ''}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            {(
+              [
+                ['Вес, кг', weight, setWeight, 'decimal'],
+                ['Повторы', reps, setReps, 'numeric'],
+                ['RIR', rir, setRir, 'numeric'],
+                ['Холд, с', holdSec, setHoldSec, 'numeric'],
+              ] as const
+            ).map(([label, val, set, mode]) => (
+              <label key={label} style={{ display: 'grid', gap: 2, fontSize: 10, minWidth: 68 }}>
+                <span>{label}</span>
+                <input
+                  value={val}
+                  inputMode={mode as any}
+                  onChange={(e) => set(e.target.value.replace(/[^\d.,]/g, ''))}
+                  aria-label={label}
+                  style={{
+                    minHeight: 44,
+                    width: 72,
+                    borderRadius: 10,
+                    border: '1px solid rgba(255,255,255,0.16)',
+                    background: 'rgba(0,0,0,0.25)',
+                    color: 'var(--text)',
+                    padding: '6px 8px',
+                    fontSize: 13,
+                  }}
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              onClick={prefill}
+              style={{
+                minHeight: 44,
+                padding: '6px 10px',
+                borderRadius: 12,
+                border: '1px solid rgba(255,255,255,0.16)',
+                background: 'rgba(255,255,255,0.04)',
+                color: 'var(--text)',
+                fontSize: 11,
+                cursor: 'pointer',
+              }}
+            >
+              Цель
+            </button>
+            <button
+              type="button"
+              onClick={addRow}
+              style={{
+                minHeight: 44,
+                padding: '6px 12px',
+                borderRadius: 12,
+                border: '1px solid rgba(0,230,138,0.4)',
+                background: 'rgba(0,230,138,0.16)',
+                color: 'var(--text)',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              + подход
+            </button>
+          </div>
+          {rows.length > 0 ? (
+            <div style={{ fontSize: 11 }}>
+              Записано:{' '}
+              {rows
+                .map(
+                  (r, i) =>
+                    `${i + 1}) ${r.exerciseName}: ${r.weightKg}×${r.reps}${r.rir ? ` RIR${r.rir}` : ''}${r.holdSec ? ` ${r.holdSec}с` : ''}`,
+                )
+                .join(', ')}
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            {(
+              [
+                ['Боль локтя 0–10', elbow, setElbow],
+                ['Боль запястья 0–10', wrist, setWrist],
+              ] as const
+            ).map(([label, val, set]) => (
+              <label key={label} style={{ display: 'grid', gap: 2, fontSize: 10 }}>
+                <span>{label}</span>
+                <input
+                  value={val}
+                  inputMode="numeric"
+                  onChange={(e) => set(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
+                  aria-label={label}
+                  style={{
+                    minHeight: 44,
+                    width: 96,
+                    borderRadius: 10,
+                    border: '1px solid rgba(255,255,255,0.16)',
+                    background: 'rgba(0,0,0,0.25)',
+                    color: 'var(--text)',
+                    padding: '6px 8px',
+                    fontSize: 13,
+                  }}
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              onClick={save}
+              style={{
+                minHeight: 44,
+                padding: '6px 12px',
+                borderRadius: 12,
+                border: '1px solid rgba(0,230,138,0.5)',
+                background: 'rgba(0,230,138,0.22)',
+                color: 'var(--text)',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Сохранить live-лог
+            </button>
+          </div>
+          {!consent ? (
+            <div style={{ fontSize: 10, opacity: 0.75 }}>
+              Боль локтя/запястья сохраняется только при согласии ARM на health-данные; подходы в дневник — без гейта.
+            </div>
+          ) : null}
+          {msg ? (
+            <div role="status" style={{ fontSize: 11 }}>
+              {msg}
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
