@@ -147,6 +147,8 @@ import {
   ensureStrictGroupCoverage,
 } from './bb-exercise-selection.engine';
 import { sfrSelectionBonus, sfrOf } from './bb-sfr-db';
+import { personalSfrScoringPenalty } from './bb-personal-sfr.engine';
+import { mastersAdjust } from './bb-demographics';
 import { loadSRPESessions } from '../../engines/pro/srpe-store';
 import { acuteChronicRatio, toDailyLoads } from '../../engines/pro/training-load.engine';
 import type { Macrocycle, MacroPhase, BBMacrocycle } from '../lms/macrocycle.engine';
@@ -2735,6 +2737,7 @@ function buildExercisePoolUncached(muscle: string, role: string, opts: BuildExer
       // бонус (данные 60 записей раньше влияли только на тай-брейк жёстких групп
       // с захардкоженной фазой 'accumulation'). Сеты не меняются.
       if (opts.phase) score += sfrSelectionBonus(ex, opts.phase);
+      score += personalSfrScoringPenalty(ex);
       return { ...ex, _score: score };
     })
     .sort((a: any, b: any) => (b._score || 0) - (a._score || 0));
@@ -6466,6 +6469,12 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
           return [
             `Женский профиль (femaleAdjust): MRV ×${fa.mrvMultiplier.toFixed(2)}, прехаб: ${fa.extraPrehab.join(', ')}.`,
           ];
+        })()
+      : []),
+    ...(typeof input.age === 'number' && Number.isFinite(input.age) && input.age >= 40
+      ? (() => {
+          const mAdj = mastersAdjust(Math.round(input.age));
+          return [`🧑‍🦳 Masters (${Math.round(input.age)}+): ${mAdj.notes[0]} · Прехаб: ${mAdj.extraPrehab.join(', ')}.`];
         })()
       : []),
     ...(injuries.length > 0

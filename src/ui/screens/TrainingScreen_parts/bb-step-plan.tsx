@@ -7,6 +7,7 @@
  */
 import React, { useMemo } from 'react';
 import { localIsoDate } from '../../../core/local-date';
+import { writePlanDaySelection, todayPlanDate } from '../../../core/plan-day-selection';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import type { BBPlan } from '../../../engines/bb/bb-builder.engine';
 import { buildWarmup } from '../../../engines/bb/bb-builder.engine';
@@ -1636,6 +1637,32 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                     >
                       ▼
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-bb={`start-day-${si}`}
+                    onClick={() => {
+                      try {
+                        writePlanDaySelection(todayPlanDate(), si);
+                      } catch {
+                        /* ignore */
+                      }
+                      handleSendToExecution();
+                    }}
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 12px',
+                      borderRadius: 10,
+                      border: '1px solid var(--accent, #00e68a)',
+                      background: 'rgba(0,230,138,0.14)',
+                      color: 'var(--accent, #00e68a)',
+                      fontWeight: 800,
+                      fontSize: 11,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    ▶ Начать день {si + 1}
                   </button>
                   {onApplySupersetsToSession && (
                     <button

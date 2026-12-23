@@ -948,7 +948,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--success, #22c55e)', marginBottom: 6 }}>
                       🔋 Разгрузка — активное восстановление (протокол «{QL_DELOAD_RU[deloadType] || deloadType}»)
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6, fontSize: 11 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6, fontSize: 11 }}>
                       <div
                         style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'rgba(34,197,94,0.06)' }}
                       >

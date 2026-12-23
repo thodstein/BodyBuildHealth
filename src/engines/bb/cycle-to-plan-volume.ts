@@ -15,6 +15,8 @@ import {
   weeklyCapFor,
   type BBVolumeTarget,
 } from './bb-volume.engine';
+import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
+import { trueMuscleOf } from '../movement-pattern';
 
 export const COMPOSITE_TARGET_KEYS: ReadonlySet<string> = new Set(['shoulders', 'arms', 'legs', 'core', 'delts']);
 
@@ -202,7 +204,53 @@ export function expandPlanToTargets(
           (e) => !(e as any).warmupActivator && e.muscle === muscle && !/FST-7/.test(String((e as any).comment || '')),
         ),
       );
-      if (!exs.length) continue;
+      if (!exs.length) {
+        // Автодобор пропущенной мышцы (если в исходной программе не было ни одного слота для неё).
+        if (!COMPOSITE_TARGET_KEYS.has(muscle) && week.sessions.length > 0) {
+          const eqFilter = Array.isArray((opts as any).equipment) ? (opts as any).equipment.map((x: any) => String(x).toLowerCase()) : [];
+          const pick = (EXERCISE_CATALOG as any[]).find((c) => {
+            if (!c || !c.name) return false;
+            const tm = String(trueMuscleOf(c) || c.group || '').toLowerCase();
+            if (tm !== muscle && String(c.group || '').toLowerCase() !== muscle) return false;
+            if (String(c.jointStress || '') === 'high') return false;
+            if (eqFilter.length > 0) {
+              const cEq = Array.isArray(c.equipment) ? c.equipment : [String(c.equipment || '')];
+              const ok = cEq.some((q: string) => q === 'bodyweight' || eqFilter.includes(String(q).toLowerCase()));
+              if (!ok) return false;
+            }
+            return true;
+          });
+          if (pick) {
+            const targetSess = [...week.sessions].sort(
+              (a, b) => (a.exercises?.length || 0) - (b.exercises?.length || 0),
+            )[0];
+            const backfillSets = Math.max(1, Math.min(3, Math.round(t)));
+            const workSets = Array.from({ length: backfillSets }, () => ({
+              reps: 12,
+              rir: 2,
+              weight: 20,
+              tempo: '3-1-1-0',
+              restSeconds: 75,
+            }));
+            targetSess.exercises.push({
+              muscle,
+              name: pick.name,
+              exerciseName: pick.name,
+              role: 'accessory',
+              sets: backfillSets,
+              repsRange: [10, 15],
+              rir: 2,
+              tempoSpec: '3-1-1-0',
+              restSeconds: 75,
+              warmupSets: [],
+              workSets,
+              comment: 'Auto-backfill: закрытие пропущенной мышцы',
+            } as any);
+            recompute();
+          }
+        }
+        continue;
+      }
       const exCap = perExerciseCap(opts.level, muscle, yrs, onCourse);
       const sessList = week.sessions.filter((s) =>
         s.exercises.some((e) => !(e as any).warmupActivator && e.muscle === muscle),

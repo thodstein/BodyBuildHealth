@@ -21,6 +21,7 @@ import type { BBTrainingFocus } from './bb-goal-types';
 import { derivePattern } from '../movement-pattern';
 import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
 import { sfrSelectionBonus } from './bb-sfr-db';
+import { personalSfrScoringPenalty } from './bb-personal-sfr.engine';
 
 export interface AngleClass {
   name: string;
@@ -539,7 +540,8 @@ export function ensureStrictGroupCoverage(
     // Без явной фазы поведение остаётся прежним (accumulation) — обратная совместимость.
     const sfrPhase = opts?.phase || 'accumulation';
     const best = candidates.slice().sort((a, b) => {
-      const sa = (a._score ?? 0), sb = (b._score ?? 0);
+      const sa = (a._score ?? 0) + personalSfrScoringPenalty(a);
+      const sb = (b._score ?? 0) + personalSfrScoringPenalty(b);
       if (sa !== sb) return sb - sa;
       return sfrSelectionBonus(b, sfrPhase) - sfrSelectionBonus(a, sfrPhase);
     })[0];

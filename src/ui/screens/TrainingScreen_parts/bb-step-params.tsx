@@ -522,7 +522,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             data-bb="params-mode-basic"
             onClick={() => toggleParamsDepth('basic')}
             style={{
-              minHeight: 34,
+              minHeight: 44,
               padding: '4px 10px',
               borderRadius: 8,
               fontSize: 11,
@@ -540,7 +540,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             data-bb="params-mode-pro"
             onClick={() => toggleParamsDepth('pro')}
             style={{
-              minHeight: 34,
+              minHeight: 44,
               padding: '4px 10px',
               borderRadius: 8,
               fontSize: 11,
@@ -1747,7 +1747,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                         fontSize: 10,
                         fontWeight: 700,
                         cursor: 'pointer',
-                        minHeight: 26,
+                        minHeight: 44,
                         background: on ? 'rgba(34,211,238,0.15)' : 'var(--surface-subtle, rgba(255,255,255,0.03))',
                         border: on
                           ? '1px solid rgba(34,211,238,0.4)'
@@ -2167,7 +2167,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     fontSize: 10.5,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    minHeight: 34,
+                    minHeight: 44,
                     border: '1px solid rgba(96,165,250,0.35)',
                     background: 'rgba(96,165,250,0.1)',
                     color: 'var(--text, #fff)',
@@ -2204,7 +2204,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     fontSize: 10,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    minHeight: 38,
+                    minHeight: 44,
                     border: on ? '1px solid var(--info, #60a5fa)' : '1px solid rgba(255,255,255,0.08)',
                     background: on ? 'rgba(96,165,250,0.15)' : 'rgba(255,255,255,0.02)',
                     color: on ? 'var(--info, #60a5fa)' : 'var(--text, #fff)',
@@ -2302,7 +2302,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   fontSize: 11,
                   padding: '6px 8px',
                   width: 115,
-                  minHeight: 36,
+                  minHeight: 44,
                 }}
               />
               <NullableNumInput
@@ -2332,7 +2332,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   fontSize: 11,
                   padding: '6px 8px',
                   width: 95,
-                  minHeight: 36,
+                  minHeight: 44,
                 }}
               />
               {(wearableData?.morningHRV != null || wearableData?.sleepHours != null) && (
@@ -2354,7 +2354,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     color: 'var(--danger, #f87171)',
                     fontSize: 11,
                     cursor: 'pointer',
-                    minHeight: 36,
+                    minHeight: 44,
                   }}
                 >
                   ✕ Сбросить
@@ -2506,7 +2506,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
-                      minHeight: 28,
+                      minHeight: 44,
                       background: on ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.03)',
                       border: on ? '1px solid rgba(16,185,129,0.4)' : '1px solid var(--border, rgba(255,255,255,0.08))',
                       color: on ? 'var(--success, #34d399)' : 'var(--text, #fff)',

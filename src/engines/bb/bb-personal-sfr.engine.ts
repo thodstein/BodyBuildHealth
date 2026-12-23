@@ -192,3 +192,46 @@ export function computeBlendedSfr(
     return baseSfr;
   }
 }
+
+/**
+ * Авторегуляция объёма на следующую неделю по ощущениям после упражнения:
+ * памп (1..5), крепатура/усталость (1..5), суставной дискомфорт (0..3).
+ */
+export function suggestNextWeekSetDelta(input: {
+  pumpScore: number;
+  sorenessScore: number;
+  jointDiscomfort: number;
+}): { delta: -1 | 0 | 1; reason: string } {
+  const pump = clamp(Number(input.pumpScore) || 3, 1, 5);
+  const soreness = clamp(Number(input.sorenessScore) || 3, 1, 5);
+  const joint = clamp(Number(input.jointDiscomfort) || 0, 0, 3);
+  if (joint >= 2) {
+    return { delta: -1, reason: 'Дискомфорт в суставе (≥2/3): −1 сет или замена упражнения' };
+  }
+  if (soreness >= 4) {
+    return { delta: -1, reason: 'Сильная крепатура/усталость (≥4/5): −1 сет на следующей неделе' };
+  }
+  if (pump >= 4 && soreness <= 2 && joint === 0) {
+    return { delta: 1, reason: 'Отличный памп (≥4/5) и быстрое восстановление: +1 сет на следующей неделе' };
+  }
+  return { delta: 0, reason: 'Оптимальный стимул: сохранить текущий объём' };
+}
+
+/**
+ * Штраф/бонус в скоринге подбора упражнений на основе личного SFR и боли в суставах.
+ */
+export function personalSfrScoringPenalty(
+  ex: { id?: string; name?: string; exerciseKey?: string },
+  store?: PersonalSfrStore,
+): number {
+  try {
+    const summary = getPersonalSfrSummary(ex, store);
+    if (!summary || summary.samples < 2) return 0;
+    if (summary.avgJointDiscomfort >= 2 || summary.personalSfr <= 2) return -12;
+    if (summary.avgJointDiscomfort >= 1.2) return -5;
+    if (summary.personalSfr >= 4 && summary.avgJointDiscomfort < 0.5) return 3;
+    return 0;
+  } catch {
+    return 0;
+  }
+}

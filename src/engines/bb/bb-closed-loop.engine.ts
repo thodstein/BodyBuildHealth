@@ -315,6 +315,51 @@ export function applyClosedLoopToRuntime<T extends { days?: any[] }>(
 }
 
 /**
+ * Сжимает выбранный день рантайм-плана для «Экспресс-режима (35–45 мин)»:
+ * объединяет оставшиеся неспаренные изоляции в суперсеты и сокращает отдых до 60с.
+ */
+export function compressRuntimeForExpressMode<T extends { days?: any[] }>(
+  runtime: T | null | undefined,
+  dayIndex: number,
+): T | null {
+  if (!runtime || !Array.isArray(runtime.days)) return null;
+  const clone = JSON.parse(JSON.stringify(runtime)) as T & { days: any[] };
+  const day = clone.days[dayIndex];
+  if (!day || !Array.isArray(day.exercises)) return clone;
+  const exs = day.exercises as any[];
+  const freeAccessoryIdxs: number[] = [];
+  for (let i = 0; i < exs.length; i++) {
+    const ex = exs[i];
+    if (!ex || ex.warmupActivator) continue;
+    const isCompound = ex.role === 'primary' || String(ex.type || '').toLowerCase() === 'compound';
+    if (!isCompound) {
+      if (typeof ex.restSeconds === 'number' && ex.restSeconds > 60) ex.restSeconds = 60;
+      if (typeof ex.rest === 'number' && ex.rest > 60) ex.rest = 60;
+      if (Array.isArray(ex.targetSets)) {
+        ex.targetSets = ex.targetSets.map((st: any) =>
+          st && typeof st.rest === 'number' && st.rest > 60 ? { ...st, rest: 60 } : st,
+        );
+      }
+      if (!ex.supersetGroup) freeAccessoryIdxs.push(i);
+    }
+  }
+  let groupNum = exs.reduce((m: number, e: any) => Math.max(m, Number(e?.supersetGroup) || 0), 0) + 1;
+  for (let k = 0; k + 1 < freeAccessoryIdxs.length; k += 2) {
+    const a = exs[freeAccessoryIdxs[k]];
+    const b = exs[freeAccessoryIdxs[k + 1]];
+    a.supersetGroup = groupNum;
+    a.supersetSlot = 0;
+    a.supersetWith = b.name || b.exerciseName || '';
+    b.supersetGroup = groupNum;
+    b.supersetSlot = 1;
+    b.supersetWith = a.name || a.exerciseName || '';
+    groupNum += 1;
+  }
+  day.expressMode = true;
+  return clone;
+}
+
+/**
  * Безопасно сохраняет обновлённый `he_pl_runtime`, сохраняя `startDate`-якорь плана
  * при неизменной структуре дней и уведомляя все экраны через `notifyPlRuntimeSaved()`.
  */

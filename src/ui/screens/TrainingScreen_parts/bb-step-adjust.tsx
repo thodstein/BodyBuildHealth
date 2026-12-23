@@ -27,6 +27,8 @@ import {
 } from '../../../engines/bb/bb-visual.engine';
 import { buildBBPlanFact, bbPlanFactSummary, bbAdherenceBadge } from '../../../engines/bb/bb-plan-fact.engine';
 import { MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
+import { extractMesocycleProgression } from '../../../engines/bb/bb-mesocycle-progression.engine';
+import { TOUCH_LONG_PRESS_MS, TOUCH_MOVE_CANCEL_PX, nearestIndex } from './touch-reorder';
 import type { BBContestCategory, ContestSpecialization } from '../../../engines/bb/bb-contest-prep.engine';
 import { PlanFeedbackCard } from './PlanFeedbackCard';
 import { BbWhySourcesCard } from './BbWhySourcesCard';
@@ -837,7 +839,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     color: 'var(--text, #fff)',
                     fontSize: 11,
                     padding: '4px 6px',
-                    minHeight: 34,
+                    minHeight: 44,
                   }}
                 />
               </label>
@@ -1389,6 +1391,96 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   </tbody>
                 </table>
               </div>
+              {savedPlans.length >= 2 && (() => {
+                const maxSets = Math.max(1, ...savedPlans.map((v) => Number(v.metrics.totalSets) || 0));
+                return (
+                  <div
+                    data-bb="variant-volume-bars"
+                    style={{
+                      marginTop: 8,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.03))',
+                      border: '1px solid var(--border, rgba(255,255,255,0.08))',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
+                    }}
+                  >
+                    <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--warning, #f59e0b)' }}>
+                      📊 Визуальное сравнение объёма вариантов
+                    </div>
+                    {savedPlans.map((v) => {
+                      const pct = Math.round(((Number(v.metrics.totalSets) || 0) / maxSets) * 100);
+                      return (
+                        <div key={`bar-${v.id}`} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10 }}>
+                          <span style={{ minWidth: 96, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text, #fff)' }}>
+                            {v.name}
+                          </span>
+                          <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent, #00e68a)', borderRadius: 4 }} />
+                          </div>
+                          <span style={{ minWidth: 36, textAlign: 'right', color: 'var(--accent, #00e68a)', fontWeight: 700 }}>
+                            {v.metrics.totalSets}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+              {builtPlan && (() => {
+                const priors = savedPlans.map((sp) => sp.plan).filter((p): p is BBPlan => Boolean(p && p !== builtPlan));
+                const prog = extractMesocycleProgression(builtPlan, 'intermediate', 'mass', priors);
+                const stale = Object.entries(prog.exerciseStaleness || {})
+                  .filter(([, cnt]) => cnt >= 2)
+                  .sort((a, b) => b[1] - a[1])
+                  .slice(0, 5);
+                return (
+                  <div
+                    data-bb="post-meso-wizard"
+                    style={{
+                      marginTop: 8,
+                      padding: 10,
+                      borderRadius: 10,
+                      background: 'var(--card-bg, rgba(24,24,27,0.5))',
+                      border: '1px solid var(--border, rgba(255,255,255,0.12))',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                    }}
+                  >
+                    <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
+                      🏁 Итоги мезоцикла → Следующий мезо
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.4 }}>
+                      {prog.needsDeload
+                        ? 'Рекомендуется разгрузочная неделя перед следующим мезоциклом.'
+                        : 'Восстановление в норме — можно наращивать объём и веса.'}
+                      {stale.length > 0
+                        ? ` · Повторяются ≥2 мезо (кандидаты на ротацию): ${stale.map(([n, c]) => `${n} (×${c})`).join(', ')}.`
+                        : ' · Застоявшихся упражнений (≥2 мезо подряд) нет.'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setStep('params')}
+                      style={{
+                        minHeight: 44,
+                        padding: '8px 12px',
+                        borderRadius: 10,
+                        border: '1px solid var(--accent, #00e68a)',
+                        background: 'rgba(0,230,138,0.14)',
+                        color: 'var(--accent, #00e68a)',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🚀 Собрать следующий мезоцикл
+                    </button>
+                  </div>
+                );
+              })()}
               {diffPlan &&
                 builtPlan &&
                 (() => {
@@ -2001,10 +2093,71 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                             📌 На все недели
                           </button>
                           <button
+                            type="button"
+                            aria-label="Перетащить упражнение"
+                            title="Удерживайте и потяните для перестановки"
+                            data-bb={`ex-drag-${si}-${ei}`}
+                            onTouchStart={(ev) => {
+                              const t = ev.touches[0];
+                              if (!t) return;
+                              const el = ev.currentTarget;
+                              const listRoot = el.closest('[data-bb-session-list]') || el.parentElement?.parentElement?.parentElement?.parentElement;
+                              (el as any).__dragState = {
+                                startY: t.clientY,
+                                startAt: Date.now(),
+                                listRoot,
+                              };
+                            }}
+                            onTouchEnd={(ev) => {
+                              const el = ev.currentTarget;
+                              const st = (el as any).__dragState;
+                              delete (el as any).__dragState;
+                              const t = ev.changedTouches[0];
+                              if (!st || !t) return;
+                              const dy = t.clientY - st.startY;
+                              if (Date.now() - st.startAt < TOUCH_LONG_PRESS_MS && Math.abs(dy) < TOUCH_MOVE_CANCEL_PX * 3) return;
+                              if (st.listRoot) {
+                                const nodes = Array.from(st.listRoot.querySelectorAll('[data-bb-ex-row]')) as HTMLElement[];
+                                if (nodes.length >= 2) {
+                                  const rects = nodes.map((n) => {
+                                    const r = n.getBoundingClientRect();
+                                    return { top: r.top, height: r.height };
+                                  });
+                                  const targetIdx = nearestIndex(rects, t.clientY);
+                                  if (targetIdx >= 0 && targetIdx !== ei) {
+                                    const dir: -1 | 1 = targetIdx < ei ? -1 : 1;
+                                    handleMoveExercise(si, ei, dir);
+                                    return;
+                                  }
+                                }
+                              }
+                              if (Math.abs(dy) >= 24) {
+                                handleMoveExercise(si, ei, dy < 0 ? -1 : 1);
+                              }
+                            }}
+                            style={{
+                              minHeight: 44,
+                              minWidth: 44,
+                              padding: '6px 8px',
+                              borderRadius: 8,
+                              fontSize: 12,
+                              cursor: 'grab',
+                              border: '1px solid var(--border, rgba(255,255,255,0.14))',
+                              background: 'var(--surface-subtle, rgba(255,255,255,0.04))',
+                              color: 'var(--text, #fff)',
+                              touchAction: 'none',
+                            }}
+                          >
+                            ⋮⋮
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleMoveExercise(si, ei, -1)}
                             disabled={ei === 0}
                             style={{
-                              padding: '3px 8px',
+                              minHeight: 44,
+                              minWidth: 44,
+                              padding: '6px 10px',
                               borderRadius: 8,
                               fontSize: 11,
                               cursor: ei === 0 ? 'default' : 'pointer',
@@ -2016,10 +2169,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                             ↑
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleMoveExercise(si, ei, 1)}
                             disabled={ei === s.exercises.length - 1}
                             style={{
-                              padding: '3px 8px',
+                              minHeight: 44,
+                              minWidth: 44,
+                              padding: '6px 10px',
                               borderRadius: 8,
                               fontSize: 11,
                               cursor: ei === s.exercises.length - 1 ? 'default' : 'pointer',
@@ -2032,10 +2188,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                           </button>
                           {handleRemoveExercise && s.exercises.length > 1 && (
                             <button
+                              type="button"
                               onClick={() => handleRemoveExercise(si, ei)}
                               title="Удалить упражнение"
                               style={{
-                                padding: '3px 8px',
+                                minHeight: 44,
+                                minWidth: 44,
+                                padding: '6px 10px',
                                 borderRadius: 8,
                                 fontSize: 11,
                                 cursor: 'pointer',

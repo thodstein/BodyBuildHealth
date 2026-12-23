@@ -47,6 +47,7 @@ import { onPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { ruCount, RU_APPROACHES, RU_SESSIONS, RU_SETS, RU_TRAININGS, RU_WEEKS } from '../../../engines/ru-plural';
 import { BbClosedLoopBanner } from './BbClosedLoopBanner';
+import { BbExecutionProBar } from './BbExecutionProBar';
 import { applyToPlanner } from './planner-bridge';
 import {
   actualByDateFromWorkouts,
@@ -1224,7 +1225,10 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
               {hasPlan ? (
                 /* ── Проведение по построенному плану ПЛ/ББ ── */
                 <>
-                  {plRuntime?.track === 'bb' && <BbClosedLoopBanner compact onApplied={loadDiaryStats} />}
+                  {plRuntime?.track === 'bb' && <BbClosedLoopBanner key={factRev} compact onApplied={loadDiaryStats} />}
+                  {plRuntime?.track === 'bb' && (
+                    <BbExecutionProBar runtime={plRuntime} dayIndex={planDay} onRuntimeUpdated={loadDiaryStats} />
+                  )}
                   {!plRunOpen && (
                     <div className="card" style={cardBase}>
                       <button

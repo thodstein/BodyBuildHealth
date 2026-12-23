@@ -358,7 +358,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
               <span style={{ color: 'var(--text, #fff)' }}>{c.date}</span>
               <button
                 onClick={() => setPrepMainId(c.id)}
-                style={{ ...chipBtn('', prepMainId === c.id), padding: '2px 6px', minHeight: 24, fontSize: 10 }}
+                style={{ ...chipBtn('', prepMainId === c.id), padding: '2px 6px', minHeight: 44, fontSize: 10 }}
               >
                 ★ главный
               </button>
@@ -370,7 +370,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 style={{
                   ...chipBtn('', false),
                   padding: '2px 6px',
-                  minHeight: 24,
+                  minHeight: 44,
                   fontSize: 10,
                   color: 'var(--danger, #f87171)',
                 }}
@@ -517,7 +517,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                   <button
                     key={mode}
                     onClick={() => setPrepMinMode(mode)}
-                    style={{ ...chipBtn(mode, on), minHeight: 36, fontSize: 10 }}
+                    style={{ ...chipBtn(mode, on), minHeight: 44, fontSize: 10 }}
                   >
                     ⚖ {PREP_MINIMAL_MODE_LABELS[mode]}
                   </button>
@@ -647,7 +647,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     key={id}
                     type="button"
                     onClick={() => setPrepVolumeStrategy(id)}
-                    style={{ ...chipBtn(id, on), minHeight: 36, fontSize: 10 }}
+                    style={{ ...chipBtn(id, on), minHeight: 44, fontSize: 10 }}
                   >
                     {label}
                   </button>
@@ -680,7 +680,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     key={id}
                     type="button"
                     onClick={() => setPrepDeloadEvery(id)}
-                    style={{ ...chipBtn(String(id), on), minHeight: 36, fontSize: 10 }}
+                    style={{ ...chipBtn(String(id), on), minHeight: 44, fontSize: 10 }}
                   >
                     {label}
                   </button>

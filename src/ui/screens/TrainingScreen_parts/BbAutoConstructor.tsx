@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import { useDataLink } from '../../../core/data-link';
 import { printHtmlApk, saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
+import { BbPreBuildPreviewBar } from './BbPreBuildPreviewBar';
 import { saveNativeJsonBackup, loadNativeJsonBackup } from '../../../core/native-bridge';
 import { EXERCISE_CATALOG, getExerciseById } from '../../../core/exercise-catalog';
 import { isAxialLoadExercise } from '../../../engines/exercise-selector.engine';
@@ -670,7 +671,7 @@ export const BbAutoConstructor: React.FC = () => {
           fontSize: 10,
           fontWeight: 700,
           cursor: 'pointer',
-          minHeight: 30,
+          minHeight: 44,
           background: 'rgba(34,211,238,0.12)',
           border: '1px solid rgba(34,211,238,0.35)',
           color: 'var(--bb-tint-22d3ee, #22d3ee)',
@@ -3063,6 +3064,26 @@ export const BbAutoConstructor: React.FC = () => {
           else if (d.peakWeek.carbMode === 'moderate') setPrepCarbMode('moderate');
         }
         flash(`🏁 ${payload.label || 'Шоу-пик применён в Contest prep ББ-авто'}`, 5000);
+      } else if (
+        src === 'bb-auto' &&
+        (payload.kind === 'deload' ||
+          payload.kind === 'tempo' ||
+          payload.kind === 'split' ||
+          payload.kind === 'pri' ||
+          payload.kind === 'rir' ||
+          payload.kind === 'volume' ||
+          payload.kind === 'limiter')
+      ) {
+        const d: any = payload.data || {};
+        if (payload.kind === 'deload') {
+          setAutoDeload(true);
+          if (typeof d.deloadType === 'string') setDeloadType(d.deloadType as any);
+        } else if (payload.kind === 'tempo' && typeof d.tempoProfile === 'string') {
+          setTempoProfile(d.tempoProfile as TempoProfile);
+        } else if (payload.kind === 'split' && typeof d.patternId === 'string') {
+          setSelectedSplitId(d.patternId);
+        }
+        flash(`🔗 ${payload.label || `Параметр (${payload.kind}) передан в ББ-авто`}`, 4500);
       }
     };
     const unsub = subscribePlannerApply((p) => {
@@ -3083,7 +3104,15 @@ export const BbAutoConstructor: React.FC = () => {
           pending.kind === 'program' ||
           pending.kind === 'weakpoints' ||
           pending.kind === 'pm' ||
-          pending.kind === 'peak';
+          pending.kind === 'peak' ||
+          (pending.source === 'bb-auto' &&
+            (pending.kind === 'split' ||
+              pending.kind === 'pri' ||
+              pending.kind === 'tempo' ||
+              pending.kind === 'rir' ||
+              pending.kind === 'deload' ||
+              pending.kind === 'volume' ||
+              pending.kind === 'limiter'));
         if (!isPl && kindOk) {
           routeApply(pending);
           clearPlannerApply();
@@ -6801,7 +6830,7 @@ export const BbAutoConstructor: React.FC = () => {
                       cursor: disabled ? 'default' : 'pointer',
                       fontSize: 10,
                       fontWeight: 700,
-                      minHeight: 32,
+                      minHeight: 44,
                       background: on ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
                       border: on ? '1px solid rgba(245,158,11,0.4)' : '1px solid rgba(255,255,255,0.08)',
                       color: on ? 'var(--warning, #fbbf24)' : disabled ? 'rgba(255,255,255,0.25)' : 'var(--text, #fff)',
@@ -6833,7 +6862,7 @@ export const BbAutoConstructor: React.FC = () => {
                         fontSize: 10,
                         fontWeight: 700,
                         cursor: 'pointer',
-                        minHeight: 30,
+                        minHeight: 44,
                         border: b.tradeoffMode === mode ? '1px solid var(--accent-pink, #ec4899)' : '1px solid rgba(255,255,255,0.08)',
                         background: b.tradeoffMode === mode ? 'rgba(236,72,153,0.15)' : 'rgba(255,255,255,0.03)',
                         color: b.tradeoffMode === mode ? 'var(--accent-pink, #ec4899)' : 'var(--text, #fff)',
@@ -6875,7 +6904,7 @@ export const BbAutoConstructor: React.FC = () => {
                               cursor: disabled ? 'default' : 'pointer',
                               fontSize: 10,
                               fontWeight: 700,
-                              minHeight: 30,
+                              minHeight: 44,
                               background: on ? 'rgba(236,72,153,0.15)' : 'rgba(255,255,255,0.03)',
                               border: on ? '1px solid rgba(236,72,153,0.4)' : '1px solid rgba(255,255,255,0.08)',
                               color: on ? 'var(--accent-pink, #ec4899)' : disabled ? 'rgba(255,255,255,0.25)' : 'var(--text, #fff)',
@@ -7021,6 +7050,19 @@ export const BbAutoConstructor: React.FC = () => {
           onStandalone={handleStandaloneWorkout}
         />
       ) : (
+        <>
+        <BbPreBuildPreviewBar
+          bbDays={bbDays}
+          bbLevel={bbLevel}
+          bbGoal={bbGoal}
+          specBlocks={specBlocks}
+          onApplySpecPreset={(targets, label) => {
+            setSpecBlocks([
+              { id: 'spec-preset-1', weeks: 6, targets, tradeoffMode: 'reduce_direct_to_floor', donors: [] },
+            ]);
+            flash(`★ Шаблон специализации применён: ${label}`, 3500);
+          }}
+        />
         <BbParamsStep
           planMode={planMode}
           setPlanMode={setPlanMode}
@@ -7157,6 +7199,7 @@ export const BbAutoConstructor: React.FC = () => {
           setStep={setStep}
           onQuickBuild={handleQuickBuild}
         />
+        </>
       )}
     </div>
   );
@@ -8297,7 +8340,7 @@ export const BbAutoConstructor: React.FC = () => {
               border: '1px solid rgba(236,72,153,0.4)',
               background: prepMode ? 'linear-gradient(135deg,var(--accent-pink, #ec4899),var(--bb-tint-be185d, #be185d))' : 'rgba(236,72,153,0.1)',
               color: prepMode ? 'var(--text, #fff)' : 'var(--accent-pink, #ec4899)',
-              minHeight: 30,
+              minHeight: 44,
             }}
           >
             🏁 Prep-цикл
@@ -8315,7 +8358,7 @@ export const BbAutoConstructor: React.FC = () => {
               border: '1px solid rgba(244,63,94,0.35)',
               background: 'rgba(244,63,94,0.08)',
               color: 'var(--bb-tint-fb7185, #fb7185)',
-              minHeight: 30,
+              minHeight: 44,
               flexShrink: 0,
             }}
           >
@@ -8469,10 +8512,10 @@ export const BbAutoConstructor: React.FC = () => {
               <div
                 style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}
               >
-                <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setStep('annual')}>
+                <button style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setStep('annual')}>
                   ← 🗓 Годовой план
                 </button>
-                <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setStep('params')}>
+                <button style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setStep('params')}>
                   1 Параметры →
                 </button>
               </div>

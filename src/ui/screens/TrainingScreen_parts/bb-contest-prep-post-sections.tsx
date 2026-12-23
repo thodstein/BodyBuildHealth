@@ -182,7 +182,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                     onClick={() => setTestRatings((r: any) => ({ ...r, [key]: v }))}
                     style={{
                       minWidth: 28,
-                      minHeight: 32,
+                      minHeight: 44,
                       borderRadius: 6,
                       fontSize: 10,
                       cursor: 'pointer',
