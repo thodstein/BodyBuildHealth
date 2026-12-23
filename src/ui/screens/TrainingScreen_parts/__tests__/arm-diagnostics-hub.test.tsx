@@ -86,10 +86,8 @@ describe('ArmDiagnosticsHub PRO', () => {
     // правила используют токены, а не raw hex — значения заданы выше/в root).
     expect(sec).toMatch(/\.ad-step\[data-active='true'\][\s\S]{0,240}var\(--ad-blue\)/);
     expect(sec).toMatch(/\.ad-chip\[data-active='true'\][\s\S]{0,240}var\(--ad-blue\)/);
-    // «Применить» (variant=amber) = градиент ТА 135° синий→фиолетовый
-    expect(sec).toMatch(
-      /data-variant='amber'[\s\S]{0,180}linear-gradient\(135deg, var\(--ad-blue\), var\(--ad-c-purple\)\)/,
-    );
+    // «Применить» (variant=amber) = плоская синяя кнопка ТА (Athletic Precision: без neon-градиента)
+    expect(sec).toMatch(/data-variant='amber'[\s\S]{0,180}background: var\(--ad-blue\)/);
     // НИЗ = обычный flex-ряд без подложки (как в ТА): моя прежняя «панель действий» с кромкой — выдумка
     expect(sec).toMatch(/\[data-arm='hub-action-bar'\] \{[^}]*background: none;[^}]*border: 0/);
     expect(sec).toMatch(/:is\(\.train-armdiag\) \.ad-cta \{[^}]*position: static/);

@@ -47,16 +47,16 @@ export const SupportProtocols: React.FC<{ s: Record<string, any> }> = ({ s }) =>
     <div className="sup-protocols" style={{ padding:'0 0 24px' }}>
       {protocolView === 'menu' ? (
         <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-          <div style={{ padding:'16px', borderRadius:16, background:'linear-gradient(135deg, rgba(139,92,246,0.10), rgba(59,130,246,0.08))', border:'1px solid rgba(139,92,246,0.18)', backdropFilter:'blur(14px)' }}>
+          <div style={{ padding:'16px', borderRadius:'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
             <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:6 }}>
-              <span style={{ width:36, height:36, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#8b5cf6,#6366f1)', fontSize:18, boxShadow:'0 4px 16px rgba(139,92,246,0.3)' }}>📋</span>
+              <span style={{ width:36, height:36, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--accent-purple, #a78bfa)', color:'var(--accent-contrast, #06281c)', fontSize:18, boxShadow:'none' }}>📋</span>
               <div style={{ flex:1 }}>
-                <div style={{ fontSize:16, fontWeight:850, color:'#fff', letterSpacing:'-0.3px' }}>Выберите протокол поддержки</div>
-                <div style={{ fontSize:11, color:'rgba(255,255,255,0.6)', marginTop:1 }}>Фазовые модели 1→4 по анализам · справочники по показаниям</div>
+                <div style={{ fontSize:16, fontWeight:850, color:'var(--text, #f8fafc)', letterSpacing:'-0.3px' }}>Выберите протокол поддержки</div>
+                <div style={{ fontSize:11, color:'var(--text-secondary, rgba(248,250,252,0.82))', marginTop:1 }}>Фазовые модели 1→4 по анализам · справочники по показаниям</div>
               </div>
               <span style={{ fontSize:12, fontWeight:800, color:'#a78bfa', background:'rgba(139,92,246,0.12)', border:'1px solid rgba(139,92,246,0.20)', padding:'6px 10px', borderRadius:12 }}>{PROTOCOL_CARDS.length}</span>
             </div>
-            <div style={{ fontSize:11, color:'rgba(255,255,255,0.65)', lineHeight:1.5 }}>Органные протоколы — по лабораторным порогам. Справочники — по показаниям. Все назначения — только врачом.</div>
+            <div style={{ fontSize:11, color:'var(--text-secondary, rgba(248,250,252,0.82))', lineHeight:1.5 }}>Органные протоколы — по лабораторным порогам. Справочники — по показаниям. Все назначения — только врачом.</div>
           </div>
           <div style={{ borderRadius:14, padding:'12px 14px', background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.22)', display:'flex', gap:10, alignItems:'flex-start' }}>
             <span style={{ fontSize:18, flexShrink:0, marginTop:1 }}>⚠️</span>
@@ -73,14 +73,14 @@ export const SupportProtocols: React.FC<{ s: Record<string, any> }> = ({ s }) =>
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)'; (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 20px rgba(0,0,0,0.25)'; (e.currentTarget as HTMLButtonElement).style.borderColor = p.color+'33'; }}
                 style={{ display:'flex', flexDirection:'column', alignItems:'flex-start', textAlign:'left', gap:8,
                   padding:'14px', borderRadius:16, cursor:'pointer', border:'1px solid '+p.color+'33',
-                  background:'rgba(24,24,27,0.6)', backdropFilter:'blur(14px)', WebkitBackdropFilter:'blur(14px)',
-                  transition:'all 0.2s cubic-bezier(0.25,0.46,0.45,0.94)', boxShadow:'0 4px 20px rgba(0,0,0,0.25)', minHeight:108
+                  background:'var(--surface-1, #12161d)',
+                  transition:'all 0.2s cubic-bezier(0.25,0.46,0.45,0.94)', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', minHeight:108
                 }}>
                 <div style={{ display:'flex', alignItems:'center', gap:9, width:'100%' }}>
                   <span style={{ width:36, height:36, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', background:`${p.color}14`, border:`1px solid ${p.color}22`, fontSize:18, flexShrink:0 }}>{p.icon}</span>
                   <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ fontSize:13, fontWeight:800, color:'#fff', letterSpacing:'-0.2px', lineHeight:1.2 }}>{p.label}</div>
-                    <div style={{ fontSize:11, color:'rgba(255,255,255,0.55)', lineHeight:1.35, marginTop:2, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden' }}>{p.desc}</div>
+                    <div style={{ fontSize:13, fontWeight:800, color:'var(--text, #f8fafc)', letterSpacing:'-0.2px', lineHeight:1.2 }}>{p.label}</div>
+                    <div style={{ fontSize:11, color:'var(--text-muted, rgba(248,250,252,0.58))', lineHeight:1.35, marginTop:2, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden' }}>{p.desc}</div>
                   </div>
                 </div>
                 <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:'auto' }}>
@@ -101,7 +101,7 @@ export const SupportProtocols: React.FC<{ s: Record<string, any> }> = ({ s }) =>
         <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
           <button onClick={() => setProtocolView('menu')} style={{ display:'inline-flex', alignItems:'center', gap:6, alignSelf:'flex-start',
             padding:'9px 14px', borderRadius:12, fontSize:13, fontWeight:700, cursor:'pointer',
-            background:'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(255,255,255,0.08)', backdropFilter:'blur(10px)'
+            background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))'
           }}>← К списку протоколов</button>
 
           {/* ── ГЛОБАЛЬНЫЙ БАННЕР: ПРИМЕРНЫЕ ПРОТОКОЛЫ, ТОЛЬКО ВРАЧ ── */}

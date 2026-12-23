@@ -1,27 +1,23 @@
 /* ═══════════════════════════════════════════════════════════════════
- * styles-native-strongman.css — APK PRO-оформление стронг-планировщика
- * (ТА + силовой экстрим: StrengthSportConstructor + StrengthUI).
+ * styles-native-strongman.css — APK-слой стронг-планировщика (ТА + strongman)
+ * в стиле Athletic Precision (flat): без стекла/blur, неоновых теней и
+ * липких верхних шапок; шапки и лента шагов — в потоке.
  *
- * Правила слоя (как в styles-native.css / styles-native-arm.css):
- *  1. КАЖДЫЙ селектор начинается с `html.app-native` — в TG Mini App
- *     и web ни одно правило не матчится (TG 1-в-1, проверено тестом
- *     apk-strongman-pack: изоляция + отсутствие прячущих hero правил).
- *  2. Файл грузится ТОЛЬКО в native через strongman-apk-loader
- *     (динамический import за гейтом isNativeApp) — в TG-бандл не
- *     попадает вообще.
- *  3. Цвета — только var() + числовые rgb/rgba (hex нет) — акцент
- *     и темы APK подхватываются бесплатно, включая системный чип.
- *  4. Инлайн-стили TSX не трогаем: переопределения — через понятные
- *     data-ss хуки и класс ss-apk на корне, всё аддитивно за
- *     isNativeApp(). Янтарь стронга — через --ss-amber-rgb.
+ * Правила слоя:
+ *  1. КАЖДЫЙ селектор начинается с `html.app-native` — в TG Mini App и web
+ *     ни одно правило не матчится.
+ *  2. Файл грузится ТОЛЬКО в native через strongman-apk-loader.
+ *  3. Цвета — только var() + числовые rgb/rgba (hex-литералов нет).
+ *  4. Слой плоский: поверхности --surface-1/2/3, рамки --border-subtle/strong,
+ *     тени — --ath-shadow-card; скругления — --ath-radius(--sm).
  * ═══════════════════════════════════════════════════════════════════ */
 
-/* ─── 0. SS-TOKENS ПЛАНИРОВЩИКА (алиасы web-токенов; только native, без hex) ─── */
+/* ─── 0. SS-TOKENS ПЛАНИРОВЩИКА (алиасы web-токенов; только native) ─── */
 html.app-native .train-strong.ss-apk {
-  --ss-wl: var(--accent-2);
-  --ss-wl-rgb: var(--accent-2-rgb);
-  --ss-wl-soft: rgba(var(--accent-2-rgb), 0.12);
-  --ss-wl-border: rgba(var(--accent-2-rgb), 0.35);
+  --ss-wl: var(--accent-2, rgb(0, 230, 138));
+  --ss-wl-rgb: var(--accent-2-rgb, 0, 230, 138);
+  --ss-wl-soft: rgba(var(--ss-wl-rgb), 0.12);
+  --ss-wl-border: rgba(var(--ss-wl-rgb), 0.35);
   --ss-strong: rgb(245, 158, 11);
   --ss-strong-rgb: 245, 158, 11;
   --ss-strong-soft: rgba(245, 158, 11, 0.12);
@@ -64,18 +60,18 @@ html.app-native {
   --ss-green-rgb: 48, 209, 88;
   --ss-red-rgb: 255, 59, 48;
   --ss-navy-1: rgba(21, 38, 66, 0.82);
-  --ss-navy-2: rgba(12, 23, 40, 0.82);
-  --ss-field: rgba(6, 13, 29, 0.9);
+  --ss-navy-2: var(--surface-2, rgb(23, 32, 51));
+  --ss-field: var(--surface-2, rgb(23, 32, 51));
 }
 
 /* ─── 2. КОРЕНЬ ПЛАНИРОВЩИКА ───────────────────────────────────────── */
 html.app-native .train-strong.ss-apk {
   position: relative;
-  animation: ssApkIn 0.38s cubic-bezier(0.22, 0.68, 0, 1);
+  animation: ssApkIn 0.3s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ─── 3. HERO — статусная строка, как в ББ-авто (без стеклянной карточки) ── */
+/* ─── 3. HERO — статусная строка в потоке (без карточки и стекла) ──── */
 html.app-native .train-strong.ss-apk [data-ss='hero'] {
   border: 0 !important;
   border-radius: 0 !important;
@@ -88,43 +84,47 @@ html.app-native .train-strong.ss-apk [data-ss='hero'] {
 
 html.app-native .train-strong.ss-apk [data-ss='hero-cta'] {
   min-height: 44px !important;
-  border-radius: 14px !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: none !important;
 }
 
-/* ─── 4. ШАГИ — липкая стеклянная лента с пилюлями ─────────────────── */
+/* ─── 4. ШАГИ — плоская лента в потоке (Athletic Precision: без липкой шапки) ── */
 html.app-native .train-strong.ss-apk [data-ss='steps'] {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 5 !important;
-  padding: 8px !important;
-  margin: 0 -4px 12px !important;
-  border-radius: 18px !important;
-  background: rgba(9, 18, 34, 0.8) !important;
-  border: 1px solid var(--ss-edge) !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
-  -webkit-backdrop-filter: blur(18px) !important;
-  backdrop-filter: blur(18px) !important;
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  padding: 6px !important;
+  margin: 0 0 10px !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  background: var(--surface-1, rgb(17, 24, 39)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='steps'] button {
   min-height: 44px !important;
-  padding: 10px 14px !important;
+  padding: 8px 12px !important;
   font-size: 12px !important;
   font-weight: 700 !important;
-  border-radius: 14px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
   flex-shrink: 0 !important;
+  box-shadow: none !important;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease !important;
+    transform 0.12s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='steps'] button:active {
-  transform: scale(0.94) !important;
+  transform: scale(0.97) !important;
 }
 
 /* ─── 5. FLASH-СООБЩЕНИЕ — плоский флеш кита (PLANNER_FLASH) ────────── */
 html.app-native .train-strong.ss-apk [data-ss='msg'] {
-  border-radius: 10px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
   padding: 8px 12px !important;
   font-size: 11px !important;
   font-weight: 700 !important;
@@ -136,27 +136,28 @@ html.app-native .train-strong.ss-apk [data-ss='msg'] {
   animation: none !important;
 }
 
-/* ─── 6. СЕКЦИИ — кит ББ-авто поверх APK-слоя (радиус 14, без тяжёлой тени) ── */
+/* ─── 6. СЕКЦИИ — плоские поверхности кита (радиус 14) ─────────────── */
 html.app-native .train-strong.ss-apk [data-ss='section'] {
-  border-radius: 14px !important;
-  background: rgba(255, 255, 255, 0.025) !important;
-  box-shadow: none !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  background: var(--surface-1, rgb(17, 24, 39)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
   animation: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='section-strong'] {
-  border-radius: 14px !important;
-  border-color: var(--ss-amber-edge) !important;
-  background: rgba(255, 255, 255, 0.025) !important;
-  box-shadow: none !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  border: 1px solid var(--ss-strong-border, rgba(245, 158, 11, 0.35)) !important;
+  background: var(--surface-1, rgb(17, 24, 39)) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
   animation: none !important;
 }
 
 /* Вложенная секция — плоский под-блок кита, а не вторая карточка. */
 html.app-native .train-strong.ss-apk .kit-section--nested {
-  border-radius: 10px !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  background: rgba(0, 0, 0, 0.18) !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
   box-shadow: none !important;
   animation: none !important;
 }
@@ -181,13 +182,12 @@ html.app-native .ss-apk-sheet {
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
-  border-radius: 16px !important;
-  background: rgb(24, 24, 27) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  background: var(--surface-1, rgb(17, 24, 39)) !important;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16)) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
   padding-bottom: 0 !important;
-  animation: ssApkFade 0.2s ease !important;
+  animation: ssApkSheetUp 0.22s ease !important;
 }
 
 html.app-native .ss-apk-sheet::-webkit-scrollbar {
@@ -197,18 +197,18 @@ html.app-native .ss-apk-sheet::-webkit-scrollbar {
 html.app-native .ss-apk-option {
   min-height: 44px !important;
   padding: 10px 12px !important;
-  border-radius: 10px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
   gap: 2px !important;
 }
 
 html.app-native .ss-apk-option:active {
   transform: scale(0.98) !important;
-  background: var(--ss-wash) !important;
+  background: var(--surface-3, rgb(31, 42, 66)) !important;
 }
 
 html.app-native .ss-apk-done {
   min-height: 44px !important;
-  border-radius: 8px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
   font-size: 12px !important;
   font-weight: 700 !important;
 }
@@ -225,61 +225,60 @@ html.app-native .train-strong.ss-apk [data-ss='presets'] {
 html.app-native .train-strong.ss-apk [data-ss='presets'] button {
   min-height: 44px !important;
   padding: 10px 14px !important;
-  border-radius: 14px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   font-size: 12px !important;
   font-weight: 700 !important;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease !important;
+    transform 0.12s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='presets'] button:active {
-  transform: scale(0.94) !important;
+  transform: scale(0.97) !important;
 }
 
-/* ─── 9. КОНТЕСТ-БОКС — янтарное стекло + крупные поля ─────────────── */
+/* ─── 9. КОНТЕСТ-БОКС — янтарная плоская поверхность + поля ────────── */
 html.app-native .train-strong.ss-apk [data-ss='contest'] {
-  border-radius: 18px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   padding: 14px !important;
-  background: linear-gradient(180deg, rgba(52, 36, 10, 0.5), rgba(28, 20, 8, 0.5)) !important;
-  border: 1px solid var(--ss-amber-edge) !important;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--ss-strong-border, rgba(245, 158, 11, 0.35)) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='contest'] input:not([type='checkbox']) {
   min-height: 48px !important;
   box-sizing: border-box !important;
-  border-radius: 14px !important;
-  background: var(--ss-field) !important;
-  border: 1px solid rgba(140, 190, 255, 0.2) !important;
-  color: rgb(255, 255, 255) !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text, rgb(244, 247, 255)) !important;
   padding: 10px 12px !important;
   font-size: 16px !important;
   outline: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='contest'] input:focus {
-  border-color: rgba(245, 158, 11, 0.6) !important;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16) !important;
+  border-color: var(--ss-strong-border, rgba(245, 158, 11, 0.35)) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='contest'] select {
   min-height: 48px !important;
   box-sizing: border-box !important;
-  border-radius: 14px !important;
-  background: var(--ss-field) !important;
-  border: 1px solid rgba(140, 190, 255, 0.2) !important;
-  color: rgb(255, 255, 255) !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text, rgb(244, 247, 255)) !important;
   padding: 10px 12px !important;
   font-size: 15px !important;
   outline: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='contest'] select option {
-  background-color: rgb(10, 20, 36);
-  color: rgb(255, 255, 255);
+  background-color: var(--surface-2, rgb(23, 32, 51));
+  color: var(--text, rgb(244, 247, 255));
 }
 
 html.app-native .train-strong.ss-apk [data-ss='contest'] input[type='checkbox'] {
@@ -290,40 +289,43 @@ html.app-native .train-strong.ss-apk [data-ss='contest'] input[type='checkbox'] 
   cursor: pointer !important;
 }
 
-/* ─── 10. СПЛИТ-КАРТОЧКИ — PRO-плитки с активной кромкой ───────────── */
+/* ─── 10. СПЛИТ-КАРТОЧКИ — плоские плитки с акцентной кромкой ──────── */
 html.app-native .train-strong.ss-apk [data-ss='split-list'] {
   gap: 10px !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='split-list'] > button {
-  border-radius: 20px !important;
-  padding: 16px !important;
-  min-height: 76px !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  padding: 14px !important;
+  min-height: 72px !important;
   text-align: left !important;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  backdrop-filter: blur(16px) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease !important;
+    transform 0.12s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='split-list'] > button:active {
   transform: scale(0.98) !important;
+  background: var(--surface-3, rgb(31, 42, 66)) !important;
 }
 
-/* ─── 11. КНОПКА СБОРКИ — hero-CTA на всю ширину ───────────────────── */
+/* ─── 11. КНОПКА СБОРКИ — плоская акцентная CTA на всю ширину ──────── */
 html.app-native .train-strong.ss-apk [data-ss='build'] {
-  min-height: 56px !important;
-  border-radius: 18px !important;
+  min-height: 52px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   font-size: 15px !important;
   font-weight: 800 !important;
   letter-spacing: 0.2px !important;
-  box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.5),
-    0 8px 24px var(--ss-glow) !important;
+  background: var(--accent-gradient, linear-gradient(135deg, var(--accent), var(--accent-2))) !important;
+  color: var(--accent-contrast) !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='build']:active {
@@ -337,25 +339,25 @@ html.app-native .train-strong.ss-apk [data-ss='attempts'] {
 
 html.app-native .train-strong.ss-apk [data-ss='attempts'] [data-ss='attempt-pill'] {
   min-height: 44px !important;
-  border-radius: 14px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   padding: 10px 14px !important;
   font-weight: 800 !important;
   font-variant-numeric: tabular-nums !important;
 }
 
-/* ─── 13. НЕДЕЛИ — аккордеон с крупной шапкой ──────────────────────── */
+/* ─── 13. НЕДЕЛИ — аккордеон на плоской поверхности ────────────────── */
 html.app-native .train-strong.ss-apk [data-ss='week'] {
-  border-radius: 20px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   overflow: hidden !important;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
-  animation: ssApkIn 0.35s cubic-bezier(0.22, 0.68, 0, 1) !important;
+  background: var(--surface-1, rgb(17, 24, 39)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+  animation: ssApkIn 0.3s ease !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='week'] > button:first-child {
-  min-height: 72px !important;
-  padding: 16px 18px !important;
+  min-height: 64px !important;
+  padding: 14px 16px !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='week'] > button:first-child:active {
@@ -365,60 +367,64 @@ html.app-native .train-strong.ss-apk [data-ss='week'] > button:first-child:activ
 html.app-native .train-strong.ss-apk [data-ss='week'] input:not([type='checkbox']) {
   min-height: 48px !important;
   box-sizing: border-box !important;
-  border-radius: 12px !important;
-  background: var(--ss-field) !important;
-  border: 1px solid rgba(140, 190, 255, 0.2) !important;
-  color: rgb(255, 255, 255) !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text, rgb(244, 247, 255)) !important;
   font-size: 16px !important;
   outline: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='week'] input:focus {
-  border-color: rgba(var(--accent-rgb), 0.6) !important;
-  box-shadow: 0 0 0 3px var(--ss-ring) !important;
+  border-color: var(--accent-line, rgba(var(--accent-rgb), 0.45)) !important;
+  box-shadow: none !important;
 }
 
-/* ─── 14. УПРАЖНЕНИЯ — карточки с топ-кромкой ──────────────────────── */
+/* ─── 14. УПРАЖНЕНИЯ — плоские карточки с акцентной кромкой ────────── */
 html.app-native .train-strong.ss-apk [data-ss='exercise'] {
-  border-radius: 16px !important;
-  border-top: 2px solid rgba(var(--accent-rgb), 0.35) !important;
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-top: 2px solid var(--accent-line, rgba(var(--accent-rgb), 0.45)) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='set-row'] {
   min-height: 52px !important;
-  border-radius: 12px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
   font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='set-row'] input {
   min-height: 44px !important;
-  border-radius: 10px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
   font-size: 15px !important;
   text-align: center !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text, rgb(244, 247, 255)) !important;
 }
 
 /* ─── 15. ЭКСПОРТ — сетка крупных кнопок ───────────────────────────── */
 html.app-native .train-strong.ss-apk [data-ss='exports'] button {
   min-height: 52px !important;
-  border-radius: 16px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   font-size: 14px !important;
   font-weight: 800 !important;
-  transition: transform 0.15s ease !important;
+  box-shadow: none !important;
+  transition: transform 0.12s ease !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='exports'] button:active {
-  transform: scale(0.96) !important;
+  transform: scale(0.97) !important;
 }
 
 /* ─── 16. GANTT / HEATMAP / MEDLEY — дыхание и крупные чипы ────────── */
 html.app-native .train-strong.ss-apk [data-ss='gantt'] {
-  border-radius: 16px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   padding: 12px !important;
-  background: rgba(6, 13, 29, 0.6) !important;
-  border: 1px solid var(--ss-edge-soft) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='heatmap'] {
@@ -426,21 +432,22 @@ html.app-native .train-strong.ss-apk [data-ss='heatmap'] {
 }
 
 html.app-native .train-strong.ss-apk [data-ss='medley'] {
-  border-radius: 20px !important;
-  border-color: var(--ss-amber-edge) !important;
-  box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.45),
-    inset 0 2px 0 rgba(245, 158, 11, 0.4) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--ss-strong-border, rgba(245, 158, 11, 0.35)) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='cycle-note'] {
-  border-radius: 14px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   padding: 10px 12px !important;
   font-size: 12px !important;
   line-height: 1.5 !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
 }
 
-/* ─── 17. RANGE — палец 28px, светящийся трек ──────────────────────── */
+/* ─── 17. RANGE — крупный палец, акцентный трек ────────────────────── */
 html.app-native .train-strong.ss-apk input[type='range'] {
   min-height: 28px !important;
   accent-color: var(--accent) !important;
@@ -469,30 +476,30 @@ html.app-native .train-strong.ss-apk input[type='checkbox'] {
 }
 
 html.app-native .train-strong.ss-apk select option {
-  background-color: rgb(10, 20, 36);
-  color: rgb(255, 255, 255);
+  background-color: var(--surface-2, rgb(23, 32, 51));
+  color: var(--text, rgb(244, 247, 255));
 }
 
-/* ─── 19. MOTION — пружина шита, каскад секций ─────────────────────── */
+/* ─── 19. MOTION — короткие плоские переходы ───────────────────────── */
 @keyframes ssApkIn {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.99);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 @keyframes ssApkSheetUp {
   from {
-    opacity: 0.4;
-    transform: translateY(64px) scale(0.98);
+    opacity: 0.6;
+    transform: translateY(24px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -508,32 +515,28 @@ html.app-native .train-strong.ss-apk select option {
 @keyframes ssApkPop {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.98);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
-html.app-native .train-strong.ss-apk [data-ss='section'] {
+html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(2) {
   animation-delay: 0.02s;
 }
 
-html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(2) {
+html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(3) {
   animation-delay: 0.04s;
 }
 
-html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(3) {
-  animation-delay: 0.08s;
-}
-
 html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(4) {
-  animation-delay: 0.12s;
+  animation-delay: 0.06s;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(n + 5) {
-  animation-delay: 0.16s;
+  animation-delay: 0.08s;
 }
 
 /* ─── 20. УЗКИЕ ЭКРАНЫ — всё в одну колонку ────────────────────────── */
@@ -560,10 +563,10 @@ html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(n + 5) {
   }
 }
 
-/* ─── 21. АККОРДЕОНЫ СЕКЦИЙ (BB-стиль) — шапка 52px, шеврон, саммари ── */
+/* ─── 21. АККОРДЕОНЫ СЕКЦИЙ — шапка 52px, шеврон, саммари ──────────── */
 html.app-native .train-strong.ss-apk .ss-sec-head {
   min-height: 52px !important;
-  border-radius: 12px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
   -webkit-tap-highlight-color: transparent !important;
 }
 
@@ -572,16 +575,16 @@ html.app-native .train-strong.ss-apk .ss-sec-head:active {
 }
 
 html.app-native .train-strong.ss-apk .ss-sec-head:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
 html.app-native .train-strong.ss-apk .ss-sec-chev {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk .ss-sec-chev[data-open='true'] {
-  box-shadow: 0 0 12px var(--ss-glow) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk .ss-sec-sum {
@@ -589,11 +592,11 @@ html.app-native .train-strong.ss-apk .ss-sec-sum {
 }
 
 html.app-native .train-strong.ss-apk .ss-sec-dot[data-s='ok'] {
-  box-shadow: 0 0 12px var(--ss-glow) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk .ss-sec-dot[data-s='warn'] {
-  box-shadow: 0 0 12px rgba(var(--ss-amber-rgb), 0.55) !important;
+  box-shadow: none !important;
 }
 
 /* ─── 22. ВИЗАРД-НАВИГАЦИЯ — ряд Далее/Назад, press + focus ─────────── */
@@ -603,8 +606,9 @@ html.app-native .train-strong.ss-apk [data-ss='wizard-nav'] {
 
 html.app-native .train-strong.ss-apk [data-ss='wizard-nav'] button {
   min-height: 52px !important;
-  border-radius: 14px !important;
+  border-radius: var(--ath-radius, 14px) !important;
   font-variant-numeric: tabular-nums !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='wizard-nav'] button:active {
@@ -612,29 +616,31 @@ html.app-native .train-strong.ss-apk [data-ss='wizard-nav'] button:active {
 }
 
 html.app-native .train-strong.ss-apk [data-ss='wizard-nav'] button:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
-/* ─── 23. ТОГЛЫ КИТА — press + focus + glow активного ─────────────── */
+/* ─── 23. ТОГЛЫ КИТА — press + focus, плоский активный ─────────────── */
 html.app-native .train-strong.ss-apk .kit-chiptoggle {
   -webkit-tap-highlight-color: transparent !important;
   font-variant-numeric: tabular-nums !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-strong.ss-apk .kit-chiptoggle:active {
-  transform: scale(0.94) !important;
+  transform: scale(0.97) !important;
 }
 
 html.app-native .train-strong.ss-apk .kit-chiptoggle:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
 html.app-native .train-strong.ss-apk .kit-chiptoggle[data-active='true'] {
-  box-shadow:
-    0 6px 18px var(--ss-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  background: var(--accent-soft, rgba(var(--accent-rgb), 0.14)) !important;
+  border-color: var(--accent-line, rgba(var(--accent-rgb), 0.45)) !important;
+  color: var(--accent) !important;
+  box-shadow: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -690,16 +696,16 @@ html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-vis
 }
 
 html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-week'] {
-  border-radius: 14px !important;
-  background: var(--ss-navy-2) !important;
-  border: 1px solid var(--ss-edge-soft) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-week-bar'] {
   height: 8px !important;
   min-height: 8px !important;
   border-radius: 4px !important;
-  background: var(--ss-neutral-soft) !important;
+  background: var(--surface-3, rgb(31, 42, 66)) !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-week-bar-fill'] {
@@ -709,7 +715,7 @@ html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-vis
 }
 
 html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-evidence-row'] {
-  border-radius: 10px !important;
-  background: var(--ss-navy-2) !important;
-  border: 1px solid var(--ss-edge-soft) !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  background: var(--surface-2, rgb(23, 32, 51)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
 }

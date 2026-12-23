@@ -20,7 +20,7 @@ import { notifyDataChange } from '../../../core/data-link';
 
 const GLASS: React.CSSProperties = {
   ...LABS_CARD,
-  background: 'rgba(20,22,30,0.42)', backdropFilter:'blur(10px)',
+  background: 'var(--surface-1, #12161d)',
 };
 
 export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }> = ({ labs, sex }) => {
@@ -118,14 +118,14 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
         <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:10 }}>
           <div style={{ width:36, height:36, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(var(--labs-accent-rgb, 0,230,138),0.14)', border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.18)', color: LABS_ACCENT }}><NativeIcon name="notebook" size={17} /></div>
           <div style={{ flex:1 }}>
-            <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>Дневник анализов</div>
-            <div style={{ fontSize:11, color:'#fff', marginTop:2, lineHeight:1.4 }}>{ruCount(stats.totalDays, RU_DAYS)} • {ruCount(stats.totalMarkers, RU_MARKERS)} • {ruCount(abnormalMarkers.length, RU_ANOMALIES)}</div>
+            <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)' }}>Дневник анализов</div>
+            <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:2, lineHeight:1.4 }}>{ruCount(stats.totalDays, RU_DAYS)} • {ruCount(stats.totalMarkers, RU_MARKERS)} • {ruCount(abnormalMarkers.length, RU_ANOMALIES)}</div>
           </div>
-          {stats.firstDate && <span style={{ fontSize:11, padding:'6px 10px', borderRadius:999, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontWeight:700, flexShrink:0 }}>📅 {stats.firstDate} → {stats.lastDate}</span>}
+          {stats.firstDate && <span style={{ fontSize:11, padding:'6px 10px', borderRadius:999, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', fontWeight:700, flexShrink:0 }}>📅 {stats.firstDate} → {stats.lastDate}</span>}
         </div>
         {/* Л10: пометка женских порогов (только sex=female) */}
         {sex === 'female' && (
-          <div data-female-labs-note style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', fontSize:11, color:'#fff', lineHeight:1.45 }}>
+          <div data-female-labs-note style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.45 }}>
             {FEMALE_LABS_TAB_NOTE}
           </div>
         )}
@@ -148,9 +148,9 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
           return (
             <button key={id} onClick={() => setMode(id as any)} aria-pressed={active}
               style={{
-                padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, display:'flex', alignItems:'center', gap:6, minHeight:44,
-                background: active? `linear-gradient(135deg, ${LABS_ACCENT}, var(--accent-2, ${LABS_ACCENT}))` : 'rgba(21,38,66,0.60)', color: active?'#0a1a08':'#fff', border: active?'1px solid transparent':'1px solid rgba(140,190,255,0.14)', boxShadow: active?'0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)':'none',
-              }}>{label} {id==='abnormal' && abnormalMarkers.length>0 && <span style={{ fontSize:10, padding:'2px 7px', borderRadius:999, background: active?'#000':'#ef4444', color:'#fff', fontWeight:800 }}>{abnormalMarkers.length}</span>}</button>
+                padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, display:'flex', alignItems:'center', gap:6, minHeight:48,
+                background: active? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)', color: active? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))', border: active?'1px solid transparent':'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow: active?'none':'none',
+              }}>{label} {id==='abnormal' && abnormalMarkers.length>0 && <span style={{ fontSize:10, padding:'2px 7px', borderRadius:999, background: active?'var(--accent-contrast, #06281c)':'#ef4444', color: 'var(--text, #f8fafc)', fontWeight:800 }}>{abnormalMarkers.length}</span>}</button>
           );
         })}
       </div>
@@ -160,27 +160,27 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
         <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
           {/* Top tested markers */}
           <div style={{ ...GLASS, padding:14 }}>
-            <div style={{ fontSize:15, fontWeight:800, color:'#fff', marginBottom:8, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>
+            <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:8, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>
               🔬 Чаще всего измеряемые
             </div>
             {topMarkers.length === 0 ? (
               <div style={{ textAlign:'center', padding:24 }}>
                 <div style={{ fontSize:32, marginBottom:8 }}>🔬</div>
-                <div style={{ fontSize:14, fontWeight:800, color:'#fff', marginBottom:4 }}>Нет данных</div>
-                <div style={{ fontSize:12, color:'#fff', lineHeight:1.5 }}>Импортируйте результаты анализов, чтобы увидеть статистику</div>
+                <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:4 }}>Нет данных</div>
+                <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>Импортируйте результаты анализов, чтобы увидеть статистику</div>
               </div>
             ) : (
               <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
                 {topMarkers.map((m, i) => (
                   <div key={m.code} style={{
                     display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:12, minHeight:52,
-                    background:'rgba(255,255,255,0.03)', border:'1px solid rgba(140,190,255,0.10)',
+                    background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     cursor:'pointer',
                   }} onClick={() => { setSelectedMarker(m.code); setMode('chart'); }}>
-                    <span style={{ width:28, height:28, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', fontSize:12, fontWeight:800, color:'#fff', flexShrink:0 }}>{i + 1}</span>
-                    <span style={{ flex:1, fontSize:13, fontWeight:700, color:'#fff', minWidth:0 }}>{m.name}</span>
+                    <span style={{ width:28, height:28, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', flexShrink:0 }}>{i + 1}</span>
+                    <span style={{ flex:1, fontSize:13, fontWeight:700, color: 'var(--text, #f8fafc)', minWidth:0 }}>{m.name}</span>
                     <span style={{ fontSize:12, color:'#3b82f6', fontWeight:800, fontVariantNumeric:'tabular-nums' }}>{m.count}×</span>
-                    <span style={{ fontSize:13, color:'#fff' }}>→</span>
+                    <span style={{ fontSize:13, color: 'var(--text, #f8fafc)' }}>→</span>
                   </div>
                 ))}
               </div>
@@ -190,7 +190,7 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
           {/* Abnormal pie-like summary */}
           {summary.length > 0 && (
             <div style={{ ...GLASS, padding:14 }}>
-              <div style={{ fontSize:15, fontWeight:800, color:'#fff', marginBottom:8, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>
+              <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:8, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>
                 📊 Аномалии по дням
               </div>
               <div style={{ display:'flex', gap:4, alignItems:'flex-end', minHeight:56, padding:'6px 0' }}>
@@ -200,10 +200,10 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                     <div key={d.date} style={{ flex:1, display:'flex', flexDirection:'column', alignItems:'center', gap:2 }}>
                       <div style={{
                         width:'100%', borderRadius:'3px 3px 0 0',
-                        height: h, background: d.pct > 30 ? '#ef4444' : d.pct > 10 ? '#f59e0b' : '#00e68a',
+                        height: h, background: d.pct > 30 ? '#ef4444' : d.pct > 10 ? '#f59e0b' : 'var(--accent, #00e68a)',
                         opacity: 0.85,
                       }} />
-                      <div style={{ fontSize:10, color:'#fff', writingMode:'vertical-lr' as any, fontWeight:700 }}>
+                      <div style={{ fontSize:10, color: 'var(--text, #f8fafc)', writingMode:'vertical-lr' as any, fontWeight:700 }}>
                         {d.date.slice(5)}
                       </div>
                     </div>
@@ -216,9 +216,9 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
           {/* Import button — TOP APK 52px */}
           {labs.length > 0 && (
             <button onClick={handleImportNow} style={{
-              width:'100%', padding:'14px', borderRadius:16, cursor:'pointer', fontFamily:'inherit', minHeight:52,
-              border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.30)', borderLeft:`3px solid ${LABS_ACCENT}`, background:'linear-gradient(180deg, rgba(21,38,66,0.72), rgba(12,23,40,0.72))', color:'#fff',
-              fontWeight:800, fontSize:13, boxShadow:'0 8px 22px rgba(0,0,0,0.35)',
+              width:'100%', padding:'14px', borderRadius: 'var(--ath-radius, 14px)', cursor:'pointer', fontFamily:'inherit', minHeight:52,
+              border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.30)', borderLeft:`3px solid ${LABS_ACCENT}`, background:'var(--surface-1, #12161d)', color: 'var(--text, #f8fafc)',
+              fontWeight:800, fontSize:13, boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
             }}>
               🔄 Импортировать результаты из лаборатории ({ruCount(labs.length, RU_ENTRIES)})
             </button>
@@ -231,7 +231,7 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {/* Marker selector — TOP APK чипы 40px */}
           <div style={{ ...GLASS, padding:14 }}>
-            <div style={{ fontSize:13, fontWeight:800, color:'#fff', marginBottom:8, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>
+            <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:8, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>
               Выберите маркер
             </div>
             <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:6 }}>
@@ -240,18 +240,18 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                 return (
                   <button key={m.code} onClick={() => setSelectedMarker(m.code)} aria-pressed={active}
                     style={{
-                      padding:'8px 14px', borderRadius:999, fontSize:12, cursor:'pointer', fontFamily:'inherit', minHeight:40,
-                      border: active ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid rgba(140,190,255,0.14)',
-                      background: active ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)' : 'rgba(21,38,66,0.60)',
-                      color: active ? LABS_ACCENT : '#fff',
+                      padding:'8px 14px', borderRadius:999, fontSize:12, cursor:'pointer', fontFamily:'inherit', minHeight:48,
+                      border: active ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: active ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)' : 'var(--surface-2, #181d26)',
+                      color: active ? LABS_ACCENT : 'var(--text, #f8fafc)',
                       fontWeight: active ? 800 : 600,
-                      boxShadow: active ? '0 4px 14px rgba(var(--labs-accent-rgb, 0,230,138),0.25)' : 'none',
+                      boxShadow: active ? 'none' : 'none',
                     }}>{m.name}</button>
                 );
               })}
             </div>
             {markerOptions.length > 30 && (
-              <div style={{ fontSize:11, color:'#fff', fontWeight:600 }}>
+              <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', fontWeight:600 }}>
                 + ещё {markerOptions.length - 30} маркеров
               </div>
             )}
@@ -265,12 +265,12 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                 return (
                   <button key={d} onClick={() => setChartDays(d as any)} aria-pressed={active}
                     style={{
-                      padding:'10px 16px', borderRadius:999, fontSize:12, cursor:'pointer', fontFamily:'inherit', minHeight:44, flexShrink:0,
-                      border: active ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-                      background: active ? `linear-gradient(135deg, ${LABS_ACCENT}, var(--accent-2, ${LABS_ACCENT}))` : 'rgba(21,38,66,0.60)',
-                      color: active ? '#0a1a08' : '#fff',
+                      padding:'10px 16px', borderRadius:999, fontSize:12, cursor:'pointer', fontFamily:'inherit', minHeight:48, flexShrink:0,
+                      border: active ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: active ? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)',
+                      color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                       fontWeight:800,
-                      boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                      boxShadow: active ? 'none' : 'none',
                     }}>{d} дн.</button>
                 );
               })}
@@ -280,9 +280,9 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
           {/* Chart */}
           {selectedMarker && chartData && chartData.values.length > 0 ? (
             <div style={GLASS}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                 📈 {topMarkers.find(m => m.code === selectedMarker)?.name || selectedMarker}
-                <span style={{ fontSize:11, color:'#fff', marginLeft:6, fontWeight:700 }}>
+                <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginLeft:6, fontWeight:700 }}>
                   {chartData.unit}
                 </span>
               </div>
@@ -293,7 +293,7 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                   // Проход 142: вердикт берём у дневника, а не сравниваем обрезанное
                   // число с нормой — «undefined» значит «сторона не доказана».
                   const inRange = chartData.inRange[i];
-                  const tone = inRange === true ? '#00e68a' : inRange === false ? '#ef4444' : '#94a3b8';
+                  const tone = inRange === true ? 'var(--accent, #00e68a)' : inRange === false ? '#ef4444' : '#94a3b8';
                   return (
                     <div key={i} data-range={inRange === true ? 'in' : inRange === false ? 'out' : 'unknown'} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                       <div style={{
@@ -310,7 +310,7 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                           {labValueLabel(v, chartData.bounds[i])}
                         </span>
                       </div>
-                      <div style={{ fontSize:10, color:'#fff', writingMode:'vertical-lr' as any, fontWeight:700 }}>
+                      <div style={{ fontSize:10, color: 'var(--text, #f8fafc)', writingMode:'vertical-lr' as any, fontWeight:700 }}>
                         {chartData.labels[i].slice(-5)}
                       </div>
                     </div>
@@ -319,7 +319,7 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
               </div>
               {/* ULN/LLN references */}
               {(chartData.uln || chartData.lln) && (
-                <div style={{ fontSize: 11, color: '#fff', marginTop: 6, display: 'flex', gap: 12, fontWeight: 600 }}>
+                <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 6, display: 'flex', gap: 12, fontWeight: 600 }}>
                   {chartData.lln !== undefined && <span>▼ Низ: {chartData.lln}</span>}
                   {chartData.uln !== undefined && <span>▲ Верх: {chartData.uln}</span>}
                 </div>
@@ -328,14 +328,14 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
             ) : selectedMarker ? (
             <div style={{ ...GLASS, textAlign:'center', padding:24 }}>
               <div style={{ fontSize:32, marginBottom:8 }}>📈</div>
-              <div style={{ fontSize:14, fontWeight:800, color:'#fff', marginBottom:4 }}>Нет данных за период</div>
-              <div style={{ fontSize:12, color:'#fff' }}>Смените период 7/30/90 или выберите другой маркер</div>
+              <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:4 }}>Нет данных за период</div>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)' }}>Смените период 7/30/90 или выберите другой маркер</div>
             </div>
           ) : (
             <div style={{ ...GLASS, textAlign:'center', padding:24 }}>
               <div style={{ fontSize:32, marginBottom:8 }}>🔬</div>
-              <div style={{ fontSize:14, fontWeight:800, color:'#fff', marginBottom:4 }}>Выберите маркер</div>
-              <div style={{ fontSize:12, color:'#fff' }}>Нажмите на маркер выше, чтобы увидеть график</div>
+              <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:4 }}>Выберите маркер</div>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)' }}>Нажмите на маркер выше, чтобы увидеть график</div>
             </div>
           )}
         </div>
@@ -347,8 +347,8 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
           {abnormalMarkers.length === 0 ? (
             <div style={{ ...GLASS, textAlign:'center', padding:24 }}>
               <div style={{ fontSize:28, marginBottom:6 }}>✅</div>
-              <div style={{ fontSize:14, color:'#00e68a', fontWeight:800 }}>Нет аномальных маркеров</div>
-              <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Все показатели в пределах нормы</div>
+              <div style={{ fontSize:14, color:'var(--accent, #00e68a)', fontWeight:800 }}>Нет аномальных маркеров</div>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:4 }}>Все показатели в пределах нормы</div>
             </div>
           ) : (
             abnormalMarkers.map((m, i) => {
@@ -366,8 +366,8 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                 }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>{m.name}</div>
-                      <div style={{ fontSize:11, color:'#fff', marginTop:2 }}>
+                      <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{m.name}</div>
+                      <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:2 }}>
                         {m.date} · {timeAgo(m.date)}
                       </div>
                     </div>
@@ -375,7 +375,7 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                       <div style={{ fontSize:18, fontWeight:900, color: isHigh ? '#ef4444' : '#f59e0b', fontVariantNumeric:'tabular-nums' }}>
                         {labValueLabel(m.value, m.bound)} <span style={{ fontSize:10, fontWeight:700 }}>{m.unit}</span>
                       </div>
-                      <div style={{ fontSize:10, color:'#fff', marginTop:2 }}>
+                      <div style={{ fontSize:10, color: 'var(--text, #f8fafc)', marginTop:2 }}>
                         {m.lln !== undefined ? `норма: ${m.lln}` : ''}{m.lln !== undefined && m.uln !== undefined ? '-' : ''}{m.uln !== undefined ? `${m.uln}` : ''}
                         {m.normSource === 'blank' ? ' (бланк)' : ''}
                       </div>
@@ -394,8 +394,8 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
           {diary.length === 0 ? (
             <div style={{ ...GLASS, textAlign:'center', padding:24 }}>
               <div style={{ fontSize:28, marginBottom:6 }}>📓</div>
-              <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>Дневник пуст</div>
-              <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>
+              <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>Дневник пуст</div>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:4 }}>
                 Импортируйте результаты анализов.
               </div>
             </div>
@@ -403,17 +403,17 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
             [...diary].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).map(day => (
               <div key={day.date} style={{
                 padding:'12px 12px', borderRadius:14, minHeight:64,
-                background:'linear-gradient(180deg, rgba(21,38,66,0.60), rgba(12,23,40,0.60))', border:'1px solid rgba(140,190,255,0.12)', borderLeft:`3px solid ${day.abnormalCount > 0 ? '#ef4444' : LABS_ACCENT}`,
+                background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderLeft:`3px solid ${day.abnormalCount > 0 ? '#ef4444' : LABS_ACCENT}`,
               }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginBottom:6 }}>
                   <div style={{ minWidth:0 }}>
-                    <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>{day.date}</span>
-                    <span style={{ fontSize:11, color:'#fff', marginLeft:8 }}>
+                    <span style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{day.date}</span>
+                    <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginLeft:8 }}>
                       {timeAgo(day.date)}
                     </span>
                   </div>
                   <div style={{ display:'flex', gap:6, alignItems:'center', flexShrink:0 }}>
-                    <span style={{ fontSize:11, color:'#fff', fontWeight:700 }}>
+                    <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', fontWeight:700 }}>
                       {ruCount(day.totalMarkers, RU_MARKERS)}
                     </span>
                     {day.abnormalCount > 0 && (
@@ -422,7 +422,7 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                       </span>
                     )}
                     <button onClick={() => handleDeleteEntry(day.date)} aria-label={`Удалить ${day.date}`}
-                      style={{ padding:'10px 12px', borderRadius:10, fontSize:12, cursor:'pointer', fontFamily:'inherit', border:'1px solid rgba(239,68,68,0.25)', background:'rgba(239,68,68,0.10)', color:'#ef4444', minHeight:44, minWidth:44, fontWeight:800 }}>✕</button>
+                      style={{ padding:'10px 12px', borderRadius:10, fontSize:12, cursor:'pointer', fontFamily:'inherit', border:'1px solid rgba(239,68,68,0.25)', background:'rgba(239,68,68,0.10)', color:'#ef4444', minHeight:48, minWidth:44, fontWeight:800 }}>✕</button>
                   </div>
                 </div>
                 {/* Markers chips */}
@@ -431,20 +431,20 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                     <span key={m.code} data-range={m.inRange === true ? 'in' : m.inRange === false ? 'out' : 'unknown'} style={{
                       padding:'6px 10px', borderRadius:999, fontSize:11, fontWeight:700,
                       background: m.inRange === false ? 'rgba(239,68,68,0.10)' : m.inRange === true ? 'rgba(0,230,138,0.08)' : 'rgba(148,163,184,0.12)',
-                      color: m.inRange === false ? '#ef4444' : m.inRange === true ? '#00e68a' : '#cbd5e1',
+                      color: m.inRange === false ? '#ef4444' : m.inRange === true ? 'var(--accent, #00e68a)' : '#cbd5e1',
                       border:'1px solid ' + (m.inRange === false ? 'rgba(239,68,68,0.20)' : m.inRange === true ? 'rgba(0,230,138,0.18)' : 'rgba(148,163,184,0.24)'),
                     }}>
                       {m.name} {labValueLabel(m.value, m.bound)}{m.unit}
                     </span>
                   ))}
                   {day.markers.length > 10 && (
-                    <span style={{ fontSize:11, color:'#fff', padding:'6px 8px', fontWeight:700 }}>
+                    <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', padding:'6px 8px', fontWeight:700 }}>
                       +{day.markers.length - 10}
                     </span>
                   )}
                 </div>
                 {day.note && (
-                  <div style={{ fontSize:11, color:'#fff', marginTop:6, fontStyle:'italic', lineHeight:1.5 }}>
+                  <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:6, fontStyle:'italic', lineHeight:1.5 }}>
                     {day.note}
                   </div>
                 )}
@@ -464,7 +464,7 @@ function MiniStat({ label, value, color }: { label: string; value: string; color
     }}>
       <div style={{ position:'absolute', top:-8, right:-8, width:28, height:28, borderRadius:'50%', background: color+'12' }} />
       <div style={{ fontSize:18, fontWeight:900, color, lineHeight:1 }}>{value}</div>
-      <div style={{ fontSize:11, color:'#fff', fontWeight:800, letterSpacing:0.4, marginTop:3 }}>{label}</div>
+      <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', fontWeight:800, letterSpacing:0.4, marginTop:3 }}>{label}</div>
     </div>
   );
 }

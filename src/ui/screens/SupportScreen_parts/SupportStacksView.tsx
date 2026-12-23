@@ -36,7 +36,7 @@ export const SupportStacksView: React.FC<{ s: Record<string, any> }> = ({ s }) =
             try { writeSupportStacks(updated); } catch {}
             setStackName('');
             showToast('✅ Стек сохранён');
-          }} style={{ padding:'10px 16px', borderRadius:12, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:800, fontSize:12, minHeight:48, flexShrink:0 }}>Сохранить</button>
+          }} style={{ padding:'10px 16px', borderRadius:12, border:'none', cursor:'pointer', background:'var(--accent, #00e68a)', color:'var(--accent-contrast, #06281c)', fontWeight:800, fontSize:12, minHeight:48, flexShrink:0 }}>Сохранить</button>
         </div>
       </div>
       {savedStacks.length === 0 ? (

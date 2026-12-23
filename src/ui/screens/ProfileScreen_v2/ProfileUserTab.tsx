@@ -1,11 +1,10 @@
 /**
  * ProfileUserTab — вкладка "Пользователь" с 9 секциями-аккордеонами.
- * Бывшая sticky quick-jump лента УДАЛЕНА: скролл через scrollIntoView
+ * Бывшая липкая quick-jump лента УДАЛЕНА: скролл через scrollIntoView
  * не работал в WebView/APK (вложенный скролл-контейнер .profile-body),
  * клики выглядели «мёртвыми». Навигация = аккордеоны + «Развернуть все».
  */
 import React from 'react';
-import { colors, withAlpha } from './ui';
 import { pick, useLocale } from './profile-i18n';
 import { UserPersonalSection } from './sections/UserPersonalSection';
 import { UserHealthSection } from './sections/UserHealthSection';
@@ -32,9 +31,9 @@ export const ProfileUserTab: React.FC = React.memo(function ProfileUserTab() {
           gap: 8,
           marginBottom: 12,
           padding: 4,
-          borderRadius: 16,
-          background: 'rgba(255,255,255,0.04)',
-          border: '1px solid rgba(255,255,255,0.08)',
+          borderRadius: 'var(--ath-radius, 14px)',
+          background: 'var(--surface-1, #12161d)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         <button
@@ -44,14 +43,13 @@ export const ProfileUserTab: React.FC = React.memo(function ProfileUserTab() {
           style={{
             flex: 1,
             minHeight: 44,
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             cursor: 'pointer',
             fontSize: 12.5,
             fontWeight: 800,
             color: 'var(--accent-contrast, #06231a)',
-            background: `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`,
+            background: 'var(--accent-gradient, linear-gradient(135deg, #34d399, #22c55e))',
             border: '1px solid transparent',
-            boxShadow: `0 4px 14px ${withAlpha(colors.primary, '4d')}, inset 0 1px 0 rgba(255,255,255,0.35)`,
           }}
         >
           {pick(locale, '⤢ Развернуть все', '⤢ Expand all')}
@@ -63,13 +61,13 @@ export const ProfileUserTab: React.FC = React.memo(function ProfileUserTab() {
           style={{
             flex: 1,
             minHeight: 44,
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             cursor: 'pointer',
             fontSize: 12.5,
             fontWeight: 700,
-            color: 'rgba(255,255,255,0.75)',
-            background: 'rgba(255,255,255,0.05)',
-            border: '1px solid rgba(255,255,255,0.10)',
+            color: 'var(--text-dim, rgba(248,250,252,0.68))',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           {pick(locale, '⤡ Свернуть', '⤡ Collapse')}

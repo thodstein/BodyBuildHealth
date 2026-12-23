@@ -108,9 +108,9 @@ const weekActionBtnStyle: React.CSSProperties = {
   minHeight: 44,
   padding: '6px 10px',
   fontSize: 11,
-  background: 'rgba(255,255,255,0.06)',
-  color: '#fff',
-  border: '0.5px solid rgba(255,255,255,0.08)',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 };
 
 const MODE_EN: Record<string, string> = {
@@ -494,7 +494,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             alignItems: 'center',
             fontSize: 12.5,
             fontWeight: 700,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             background: `${seasonNow.color}14`,
             border: `1px solid ${seasonNow.color}44`,
             borderRadius: 14,
@@ -939,11 +939,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     gap: 6,
                     alignItems: 'flex-start',
                     background: 'rgba(255,159,10,0.08)',
-                    border: '0.5px solid rgba(255,159,10,0.25)',
+                    border: '1px solid rgba(255,159,10,0.25)',
                     borderRadius: 8,
                     padding: '8px 10px',
                     fontSize: 11.5,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     lineHeight: 1.45,
                     maxWidth: '100%',
                   }}
@@ -972,8 +972,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         padding: '8px 12px',
                         fontSize: 12,
                         background: 'rgba(255,159,10,0.22)',
-                        border: '0.5px solid rgba(255,159,10,0.4)',
-                        color: '#fff',
+                        border: '1px solid rgba(255,159,10,0.4)',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
                       {L('Да, применить', 'Yes, apply')}
@@ -988,8 +988,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         minHeight: 44,
                         padding: '8px 12px',
                         fontSize: 12,
-                        background: 'rgba(255,255,255,0.06)',
-                        color: '#fff',
+                        background: 'var(--surface-2, #181d26)',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
                       {L('Отмена', 'Cancel')}
@@ -1011,7 +1011,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     padding: '8px 10px',
                     fontSize: 12,
                     background: 'transparent',
-                    border: '0.5px solid rgba(255,159,10,0.4)',
+                    border: '1px solid rgba(255,159,10,0.4)',
                     color: '#ffb340',
                     textDecoration: 'underline',
                   }}
@@ -1143,11 +1143,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 flexShrink: 0,
                 padding: '6px 10px',
                 borderRadius: 12,
-                background: 'rgba(255,255,255,0.045)',
-                border: '0.5px solid rgba(255,255,255,0.07)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 fontSize: 12,
                 fontWeight: 600,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 fontFamily: '-apple-system, system-ui, sans-serif',
                 fontVariantNumeric: 'tabular-nums',
                 whiteSpace: 'nowrap',
@@ -1182,11 +1182,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             <div
               style={{
                 fontSize: 13,
-                color: '#fff',
-                background: 'rgba(255,255,255,0.035)',
+                color: 'var(--text, #f8fafc)',
+                background: 'var(--surface-2, #181d26)',
                 padding: '12px 14px',
                 borderRadius: 14,
-                border: '0.5px solid rgba(255,255,255,0.07)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 lineHeight: 1.5,
               }}
             >
@@ -1231,11 +1231,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           <div
             style={{
               fontSize: 13,
-              color: '#fff',
-              background: 'rgba(0,0,0,0.16)',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-2, #181d26)',
               padding: '12px 14px',
               borderRadius: 14,
-              border: '0.5px solid rgba(255,255,255,0.07)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               lineHeight: 1.55,
             }}
           >
@@ -1313,8 +1313,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               key={r.id}
               data-ss={`methodology-${r.id}`}
               style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '0.5px solid rgba(255,255,255,0.08)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 borderRadius: 8,
                 padding: '8px 10px',
               }}
@@ -1328,7 +1328,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               >
                 {r.title}
               </div>
-              <div style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.5 }}>{r.body}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{r.body}</div>
               <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4, marginTop: 2 }}>
                 {L('Источник:', 'Source:')} {r.source}
               </div>
@@ -1356,10 +1356,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           style={{
             fontSize: 12,
             color: TEXT_3,
-            background: 'rgba(255,255,255,0.035)',
+            background: 'var(--surface-2, #181d26)',
             padding: '10px 12px',
             borderRadius: 12,
-            border: '0.5px solid rgba(255,255,255,0.05)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             lineHeight: 1.5,
           }}
         >
@@ -1476,10 +1476,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   padding: '7px 12px',
                   borderRadius: 12,
                   background: 'rgba(245,158,11,0.10)',
-                  border: '0.5px solid rgba(245,158,11,0.20)',
+                  border: '1px solid rgba(245,158,11,0.20)',
                   fontSize: 12,
                   fontWeight: 600,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                 }}
               >
                 <HighlightStrong>{(EVENT_META as any)[e.id]?.label || e.id}</HighlightStrong>{' '}
@@ -1510,10 +1510,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         padding: '7px 12px',
                         borderRadius: 12,
                         background: 'rgba(255,159,10,0.10)',
-                        border: '0.5px solid rgba(255,159,10,0.18)',
+                        border: '1px solid rgba(255,159,10,0.18)',
                         fontSize: 12,
                         fontWeight: 700,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
                       {label} {L('— нет данных', '— no data')}
@@ -1542,10 +1542,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       padding: '7px 12px',
                       borderRadius: 12,
                       background: ratio >= 100 ? 'rgba(48,209,88,0.12)' : 'rgba(255,159,10,0.10)',
-                      border: `0.5px solid ${ratio >= 100 ? 'rgba(48,209,88,0.22)' : 'rgba(255,159,10,0.18)'}`,
+                      border: `1px solid ${ratio >= 100 ? 'rgba(48,209,88,0.22)' : 'rgba(255,159,10,0.18)'}`,
                       fontSize: 12,
                       fontWeight: 700,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     {label} {ratio}% · P{place}
@@ -1645,9 +1645,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             key={wk.week}
             data-ss="week"
             style={{
-              background: isOpen ? `linear-gradient(180deg, ${tone}10, rgba(20,22,28,0.55))` : 'rgba(20,22,28,0.55)',
-              backdropFilter: 'blur(18px) saturate(160%)',
-              WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+              background: 'var(--surface-2, #181d26)',
               borderRadius: 14,
               border: `1px solid ${tone}30`,
               borderLeft: `4px solid ${tone}`,
@@ -1669,7 +1667,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 alignItems: 'center',
                 gap: 12,
                 padding: '14px 16px',
-                background: `linear-gradient(135deg, ${tone}18, rgba(255,255,255,0.02))`,
+                background: 'var(--surface-2, #181d26)',
                 border: 'none',
                 cursor: 'pointer',
                 textAlign: 'left',
@@ -1695,7 +1693,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   {wk.week}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.2 }}>
                     {L('Неделя', 'Week')} {wk.week} · {phaseText(wk.phase)}
                     {wk.volumeTag && (
                       <span
@@ -1710,8 +1708,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                               ? 'rgba(48,209,88,0.15)'
                               : wk.volumeTag === 'low'
                                 ? 'rgba(255,159,10,0.15)'
-                                : 'rgba(255,255,255,0.08)',
-                          color: '#fff',
+                                : 'var(--surface-3, #202733)',
+                          color: 'var(--text, #f8fafc)',
                           verticalAlign: 'middle',
                         }}
                       >
@@ -1743,7 +1741,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   <div
                     style={{
                       fontSize: 11,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       opacity: 0.85,
                       marginTop: 2,
                       display: 'flex',
@@ -1816,9 +1814,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  color: '#fff',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  color: 'var(--text, #f8fafc)',
                   fontSize: 14,
                   flexShrink: 0,
                   transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
@@ -1846,8 +1844,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   minHeight: 44,
                   padding: '8px 12px',
                   fontSize: 12,
-                  background: 'rgba(255,255,255,0.06)',
-                  color: '#fff',
+                  background: 'var(--surface-2, #181d26)',
+                  color: 'var(--text, #f8fafc)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
@@ -1870,7 +1868,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   aria-valuenow={prog.donePct}
                   style={{
                     height: 8,
-                    background: 'rgba(255,255,255,0.08)',
+                    background: 'var(--surface-2, #181d26)',
                     borderRadius: 999,
                     overflow: 'hidden',
                   }}
@@ -1904,9 +1902,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       fontWeight: 700,
                       padding: '3px 8px',
                       borderRadius: 6,
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '0.5px solid rgba(255,255,255,0.07)',
-                      color: '#fff',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     {sessionTagRu(s.sessionTag)} · {s.exercises.length}
@@ -1980,9 +1978,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       minHeight: 44,
                       padding: '6px 10px',
                       fontSize: 11,
-                      background: 'rgba(255,255,255,0.06)',
-                      color: '#fff',
-                      border: '0.5px solid rgba(255,255,255,0.08)',
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       opacity: weeksCount >= 16 ? 0.45 : 1,
                       cursor: weeksCount >= 16 ? 'not-allowed' : 'pointer',
                     }}
@@ -2025,9 +2023,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       ...BTN_SMALL,
                       padding: '6px 10px',
                       fontSize: 11,
-                      background: 'rgba(255,255,255,0.06)',
-                      color: '#fff',
-                      border: '0.5px solid rgba(255,255,255,0.08)',
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     {L('⎙ Копировать неделю', '⎙ Copy week')}
@@ -2058,11 +2056,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       flexDirection: 'column',
                       gap: 6,
                       background: 'rgba(255,159,10,0.08)',
-                      border: '0.5px solid rgba(255,159,10,0.25)',
+                      border: '1px solid rgba(255,159,10,0.25)',
                       borderRadius: 8,
                       padding: '8px 10px',
                       fontSize: 11.5,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.45,
                     }}
                   >
@@ -2089,8 +2087,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           padding: '8px 12px',
                           fontSize: 12,
                           background: 'rgba(48,209,88,0.18)',
-                          border: '0.5px solid rgba(48,209,88,0.4)',
-                          color: '#fff',
+                          border: '1px solid rgba(48,209,88,0.4)',
+                          color: 'var(--text, #f8fafc)',
                         }}
                       >
                         {L(
@@ -2114,8 +2112,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           minHeight: 44,
                           padding: '8px 12px',
                           fontSize: 12,
-                          background: 'rgba(255,255,255,0.06)',
-                          color: '#fff',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
                         }}
                       >
                         {L('Оставить логи как есть', 'Keep logs as is')}
@@ -2130,8 +2128,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           minHeight: 44,
                           padding: '8px 12px',
                           fontSize: 12,
-                          background: 'rgba(255,255,255,0.06)',
-                          color: '#fff',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
                         }}
                       >
                         {L('Отмена', 'Cancel')}
@@ -2147,8 +2145,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       gap: 6,
                       flexWrap: 'wrap',
                       alignItems: 'center',
-                      background: 'rgba(255,255,255,0.04)',
-                      border: '0.5px solid rgba(255,255,255,0.08)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       borderRadius: 8,
                       padding: '8px 10px',
                     }}
@@ -2188,7 +2186,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       style={{
                         ...weekActionBtnStyle,
                         background: 'rgba(48,209,88,0.18)',
-                        border: '0.5px solid rgba(48,209,88,0.4)',
+                        border: '1px solid rgba(48,209,88,0.4)',
                       }}
                     >
                       {L('Сохранить', 'Save')}
@@ -2223,9 +2221,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     <div
                       key={sess.day}
                       style={{
-                        background: 'rgba(20,22,28,0.55)',
-                        backdropFilter: 'blur(18px) saturate(160%)',
-                        WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+                        background: 'var(--surface-2, #181d26)',
                         borderRadius: 14,
                         border: `1px solid ${tone}30`,
                         borderLeft: `4px solid ${tone}`,
@@ -2253,7 +2249,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           alignItems: 'center',
                           padding: '14px 16px',
                           cursor: 'pointer',
-                          background: `linear-gradient(135deg, ${tone}18, rgba(255,255,255,0.02))`,
+                          background: 'var(--surface-2, #181d26)',
                           border: 'none',
                           textAlign: 'left',
                           gap: 12,
@@ -2278,13 +2274,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                             {sess.day}
                           </span>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>
+                            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.2 }}>
                               {L('День', 'Day')} {sess.day} · {sessionTagRu(sess.sessionTag)}
                             </div>
                             <div
                               style={{
                                 fontSize: 11,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 opacity: 0.85,
                                 marginTop: 2,
                                 display: 'flex',
@@ -2327,9 +2323,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            background: 'rgba(255,255,255,0.06)',
-                            border: '1px solid rgba(255,255,255,0.1)',
-                            color: '#fff',
+                            background: 'var(--surface-2, #181d26)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            color: 'var(--text, #f8fafc)',
                             fontSize: 14,
                             flexShrink: 0,
                             transform: dayOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
@@ -2356,9 +2352,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           minWidth: 44,
                           padding: '8px 8px',
                           fontSize: 12,
-                          background: `linear-gradient(135deg, ${tone}18, rgba(255,255,255,0.02))`,
-                          color: '#fff',
-                          border: '0.5px solid rgba(255,255,255,0.08)',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           flexShrink: 0,
                           opacity: sessIdx === 0 ? 0.45 : 1,
                           cursor: sessIdx === 0 ? 'not-allowed' : 'pointer',
@@ -2387,9 +2383,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           minWidth: 44,
                           padding: '8px 8px',
                           fontSize: 12,
-                          background: `linear-gradient(135deg, ${tone}18, rgba(255,255,255,0.02))`,
-                          color: '#fff',
-                          border: '0.5px solid rgba(255,255,255,0.08)',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           flexShrink: 0,
                           opacity: sessIdx === wk.sessions.length - 1 ? 0.45 : 1,
                           cursor: sessIdx === wk.sessions.length - 1 ? 'not-allowed' : 'pointer',
@@ -2414,9 +2410,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           minHeight: 44,
                           padding: '8px 10px',
                           fontSize: 11,
-                          background: `linear-gradient(135deg, ${tone}18, rgba(255,255,255,0.02))`,
-                          color: '#fff',
-                          border: '0.5px solid rgba(255,255,255,0.08)',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           flexShrink: 0,
                         }}
                       >
@@ -2448,8 +2444,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                             minHeight: 44,
                             padding: '8px 12px',
                             fontSize: 12,
-                            background: 'rgba(255,255,255,0.06)',
-                            color: '#fff',
+                            background: 'var(--surface-2, #181d26)',
+                            color: 'var(--text, #f8fafc)',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 6,
@@ -2522,8 +2518,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       minHeight: 44,
                                       padding: '8px 12px',
                                       fontSize: 12,
-                                      background: 'rgba(255,255,255,0.06)',
-                                      color: '#fff',
+                                      background: 'var(--surface-2, #181d26)',
+                                      color: 'var(--text, #f8fafc)',
                                     }}
                                   >
                                     {L('＋ Упражнение', '＋ Exercise')}
@@ -2559,8 +2555,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       display: 'flex',
                                       flexDirection: 'column',
                                       gap: 6,
-                                      background: 'rgba(255,255,255,0.04)',
-                                      border: '0.5px solid rgba(255,255,255,0.08)',
+                                      background: 'var(--surface-2, #181d26)',
+                                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       borderRadius: 8,
                                       padding: '8px 10px',
                                     }}
@@ -2598,8 +2594,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           minHeight: 44,
                                           padding: '8px 12px',
                                           fontSize: 12,
-                                          background: 'rgba(255,255,255,0.06)',
-                                          color: '#fff',
+                                          background: 'var(--surface-2, #181d26)',
+                                          color: 'var(--text, #f8fafc)',
                                         }}
                                       >
                                         {L('✕ Закрыть', '✕ Close')}
@@ -2660,8 +2656,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 minHeight: 44,
                                                 padding: '6px 10px',
                                                 fontSize: 12,
-                                                background: 'rgba(255,255,255,0.06)',
-                                                color: '#fff',
+                                                background: 'var(--surface-2, #181d26)',
+                                                color: 'var(--text, #f8fafc)',
                                                 display: 'flex',
                                                 flexDirection: 'column',
                                                 alignItems: 'flex-start',
@@ -2766,9 +2762,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                 style={{
                                   padding: '10px 12px',
                                   marginBottom: 8,
-                                  background: 'rgba(255,255,255,0.025)',
+                                  background: 'var(--surface-2, #181d26)',
                                   borderRadius: 10,
-                                  border: '0.5px solid rgba(255,255,255,0.04)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                 }}
                               >
                                 <button
@@ -2810,7 +2806,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       style={{
                                         fontSize: 14,
                                         fontWeight: 800,
-                                        color: '#fff',
+                                        color: 'var(--text, #f8fafc)',
                                         lineHeight: 1.25,
                                         letterSpacing: '-0.2px',
                                       }}
@@ -2833,7 +2829,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             borderRadius: 5,
                                             background: 'rgba(168,85,247,0.14)',
                                             color: '#d8b4fe',
-                                            border: '0.5px solid rgba(168,85,247,0.30)',
+                                            border: '1px solid rgba(168,85,247,0.30)',
                                             whiteSpace: 'nowrap',
                                           }}
                                         >
@@ -2848,7 +2844,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           borderRadius: 5,
                                           background: 'rgba(0,230,138,0.10)',
                                           color: '#86efac',
-                                          border: '0.5px solid rgba(0,230,138,0.22)',
+                                          border: '1px solid rgba(0,230,138,0.22)',
                                         }}
                                       >
                                         {ex.sets}×{ex.reps}
@@ -2860,9 +2856,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             fontWeight: 800,
                                             padding: '2px 6px',
                                             borderRadius: 5,
-                                            background: 'rgba(255,255,255,0.06)',
-                                            color: '#fff',
-                                            border: '0.5px solid rgba(255,255,255,0.12)',
+                                            background: 'var(--surface-2, #181d26)',
+                                            color: 'var(--text, #f8fafc)',
+                                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                           }}
                                         >
                                           DUP {(ex.workSets[0] as any).dupLabel}
@@ -2874,9 +2870,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           fontWeight: 700,
                                           padding: '2px 7px',
                                           borderRadius: 5,
-                                          background: 'rgba(255,255,255,0.05)',
-                                          color: '#fff',
-                                          border: '0.5px solid rgba(255,255,255,0.08)',
+                                          background: 'var(--surface-2, #181d26)',
+                                          color: 'var(--text, #f8fafc)',
+                                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         }}
                                       >
                                         {ex.weight} {L('кг', 'kg')}
@@ -2894,7 +2890,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 ? 'rgba(255,159,10,0.12)'
                                                 : 'rgba(48,209,88,0.12)',
                                           color: ex.rir <= 1 ? '#ff453a' : ex.rir <= 2 ? '#ff9f0a' : '#30d158',
-                                          border: '0.5px solid rgba(255,255,255,0.08)',
+                                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         }}
                                       >
                                         RIR {ex.rir}
@@ -2905,10 +2901,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           fontWeight: 600,
                                           padding: '2px 7px',
                                           borderRadius: 5,
-                                          background: 'rgba(255,255,255,0.04)',
-                                          color: '#fff',
+                                          background: 'var(--surface-2, #181d26)',
+                                          color: 'var(--text, #f8fafc)',
                                           opacity: 0.8,
-                                          border: '0.5px solid rgba(255,255,255,0.06)',
+                                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         }}
                                       >
                                         {ex.tempo} · {ex.restSeconds}
@@ -2923,7 +2919,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             borderRadius: 5,
                                             background: 'rgba(245,158,11,0.10)',
                                             color: '#f59e0b',
-                                            border: '0.5px solid rgba(245,158,11,0.22)',
+                                            border: '1px solid rgba(245,158,11,0.22)',
                                           }}
                                         >
                                           {dist} {L('м', 'm')}
@@ -2938,7 +2934,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             borderRadius: 5,
                                             background: 'rgba(96,165,250,0.10)',
                                             color: '#60a5fa',
-                                            border: '0.5px solid rgba(96,165,250,0.22)',
+                                            border: '1px solid rgba(96,165,250,0.22)',
                                           }}
                                         >
                                           {cap} {L('с', 's')}
@@ -2954,9 +2950,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       display: 'inline-flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
-                                      background: 'rgba(255,255,255,0.06)',
-                                      border: '0.5px solid rgba(255,255,255,0.08)',
-                                      color: '#fff',
+                                      background: 'var(--surface-2, #181d26)',
+                                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                      color: 'var(--text, #f8fafc)',
                                       fontSize: 11,
                                       flexShrink: 0,
                                       transform: exOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
@@ -2994,8 +2990,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       minHeight: 44,
                                       padding: '8px 10px',
                                       fontSize: 12,
-                                      background: 'rgba(255,255,255,0.06)',
-                                      color: '#fff',
+                                      background: 'var(--surface-2, #181d26)',
+                                      color: 'var(--text, #f8fafc)',
                                       display: 'inline-flex',
                                       alignItems: 'center',
                                       gap: 6,
@@ -3025,8 +3021,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       minHeight: 44,
                                       padding: '8px 10px',
                                       fontSize: 12,
-                                      background: 'rgba(255,255,255,0.06)',
-                                      color: '#fff',
+                                      background: 'var(--surface-2, #181d26)',
+                                      color: 'var(--text, #f8fafc)',
                                       display: 'inline-flex',
                                       alignItems: 'center',
                                       gap: 6,
@@ -3116,9 +3112,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             width: 44,
                                             height: 44,
                                             borderRadius: 8,
-                                            background: 'rgba(255,255,255,0.06)',
-                                            border: '0.5px solid rgba(255,255,255,0.09)',
-                                            color: '#fff',
+                                            background: 'var(--surface-2, #181d26)',
+                                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                            color: 'var(--text, #f8fafc)',
                                             cursor: 'pointer',
                                             fontSize: 14,
                                           }}
@@ -3133,9 +3129,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             width: 44,
                                             height: 44,
                                             borderRadius: 8,
-                                            background: 'rgba(255,255,255,0.06)',
-                                            border: '0.5px solid rgba(255,255,255,0.09)',
-                                            color: '#fff',
+                                            background: 'var(--surface-2, #181d26)',
+                                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                            color: 'var(--text, #f8fafc)',
                                             cursor: 'pointer',
                                             fontSize: 14,
                                           }}
@@ -3161,8 +3157,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           minHeight: 44,
                                           padding: '8px 10px',
                                           fontSize: 11,
-                                          background: 'rgba(255,255,255,0.06)',
-                                          color: '#fff',
+                                          background: 'var(--surface-2, #181d26)',
+                                          color: 'var(--text, #f8fafc)',
                                         }}
                                       >
                                         {L('⇅ В недели', '⇅ To weeks')}
@@ -3187,8 +3183,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           padding: '8px 10px',
                                           fontSize: 11,
                                           background: 'rgba(255,59,48,0.10)',
-                                          border: '0.5px solid rgba(255,59,48,0.26)',
-                                          color: '#fff',
+                                          border: '1px solid rgba(255,59,48,0.26)',
+                                          color: 'var(--text, #f8fafc)',
                                         }}
                                       >
                                         {L('🗑 Удалить', '🗑 Delete')}
@@ -3220,8 +3216,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           minHeight: 44,
                                           padding: '8px 10px',
                                           fontSize: 11,
-                                          background: 'rgba(255,255,255,0.06)',
-                                          color: '#fff',
+                                          background: 'var(--surface-2, #181d26)',
+                                          color: 'var(--text, #f8fafc)',
                                         }}
                                       >
                                         {L('⧉ В сессию…', '⧉ To session…')}
@@ -3253,8 +3249,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           minHeight: 44,
                                           padding: '8px 10px',
                                           fontSize: 11,
-                                          background: 'rgba(255,255,255,0.06)',
-                                          color: '#fff',
+                                          background: 'var(--surface-2, #181d26)',
+                                          color: 'var(--text, #f8fafc)',
                                           opacity: supersetDisabled ? 0.45 : 1,
                                           cursor: supersetDisabled ? 'not-allowed' : 'pointer',
                                         }}
@@ -3283,8 +3279,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             padding: '8px 10px',
                                             fontSize: 11,
                                             background: 'rgba(168,85,247,0.10)',
-                                            border: '0.5px solid rgba(168,85,247,0.26)',
-                                            color: '#fff',
+                                            border: '1px solid rgba(168,85,247,0.26)',
+                                            color: 'var(--text, #f8fafc)',
                                             opacity: supersetAddDisabled ? 0.45 : 1,
                                             cursor: supersetAddDisabled ? 'not-allowed' : 'pointer',
                                           }}
@@ -3310,8 +3306,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           minHeight: 44,
                                           padding: '8px 10px',
                                           fontSize: 11,
-                                          background: 'rgba(255,255,255,0.06)',
-                                          color: '#fff',
+                                          background: 'var(--surface-2, #181d26)',
+                                          color: 'var(--text, #f8fafc)',
                                         }}
                                       >
                                         {L('⇄ Заменить', '⇄ Replace')}
@@ -3424,8 +3420,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               display: 'flex',
                                               flexDirection: 'column',
                                               gap: 6,
-                                              background: 'rgba(255,255,255,0.04)',
-                                              border: '0.5px solid rgba(255,255,255,0.08)',
+                                              background: 'var(--surface-2, #181d26)',
+                                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                               borderRadius: 8,
                                               padding: '8px 10px',
                                               minWidth: 0,
@@ -3466,8 +3462,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                   minHeight: 44,
                                                   padding: '8px 12px',
                                                   fontSize: 12,
-                                                  background: 'rgba(255,255,255,0.06)',
-                                                  color: '#fff',
+                                                  background: 'var(--surface-2, #181d26)',
+                                                  color: 'var(--text, #f8fafc)',
                                                 }}
                                               >
                                                 {L('✕ Закрыть', '✕ Close')}
@@ -3513,8 +3509,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                   fontSize: 11,
                                                   background: copySourceMode
                                                     ? 'rgba(0,230,138,0.14)'
-                                                    : 'rgba(255,255,255,0.06)',
-                                                  color: '#fff',
+                                                    : 'var(--surface-2, #181d26)',
+                                                  color: 'var(--text, #f8fafc)',
                                                   maxWidth: '100%',
                                                   overflowWrap: 'anywhere',
                                                 }}
@@ -3540,8 +3536,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     minHeight: 44,
                                                     padding: '8px 10px',
                                                     fontSize: 11,
-                                                    background: 'rgba(255,255,255,0.06)',
-                                                    color: '#fff',
+                                                    background: 'var(--surface-2, #181d26)',
+                                                    color: 'var(--text, #f8fafc)',
                                                     maxWidth: '100%',
                                                     overflowWrap: 'anywhere',
                                                   }}
@@ -3560,8 +3556,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     minHeight: 44,
                                                     padding: '8px 10px',
                                                     fontSize: 11,
-                                                    background: 'rgba(255,255,255,0.06)',
-                                                    color: '#fff',
+                                                    background: 'var(--surface-2, #181d26)',
+                                                    color: 'var(--text, #f8fafc)',
                                                     maxWidth: '100%',
                                                     overflowWrap: 'anywhere',
                                                   }}
@@ -3654,8 +3650,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                               minHeight: 44,
                                                               padding: '8px 10px',
                                                               fontSize: 11,
-                                                              background: 'rgba(255,255,255,0.06)',
-                                                              color: '#fff',
+                                                              background: 'var(--surface-2, #181d26)',
+                                                              color: 'var(--text, #f8fafc)',
                                                               maxWidth: '100%',
                                                               overflowWrap: 'anywhere',
                                                             }}
@@ -3723,8 +3719,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                           minHeight: 44,
                                                           padding: '8px 10px',
                                                           fontSize: 11,
-                                                          background: 'rgba(255,255,255,0.06)',
-                                                          color: '#fff',
+                                                          background: 'var(--surface-2, #181d26)',
+                                                          color: 'var(--text, #f8fafc)',
                                                           display: 'flex',
                                                           flexDirection: 'column',
                                                           alignItems: 'flex-start',
@@ -3853,8 +3849,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                                 minHeight: 44,
                                                                 padding: '8px 10px',
                                                                 fontSize: 11,
-                                                                background: 'rgba(255,255,255,0.06)',
-                                                                color: '#fff',
+                                                                background: 'var(--surface-2, #181d26)',
+                                                                color: 'var(--text, #f8fafc)',
                                                                 maxWidth: '100%',
                                                                 overflowWrap: 'anywhere',
                                                               }}
@@ -3904,11 +3900,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           flexWrap: 'wrap',
                                           alignItems: 'center',
                                           background: 'rgba(255,59,48,0.08)',
-                                          border: '0.5px solid rgba(255,59,48,0.25)',
+                                          border: '1px solid rgba(255,59,48,0.25)',
                                           borderRadius: 8,
                                           padding: '8px 10px',
                                           fontSize: 11.5,
-                                          color: '#fff',
+                                          color: 'var(--text, #f8fafc)',
                                           lineHeight: 1.45,
                                         }}
                                       >
@@ -3928,8 +3924,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             padding: '8px 12px',
                                             fontSize: 12,
                                             background: 'rgba(255,59,48,0.22)',
-                                            border: '0.5px solid rgba(255,59,48,0.4)',
-                                            color: '#fff',
+                                            border: '1px solid rgba(255,59,48,0.4)',
+                                            color: 'var(--text, #f8fafc)',
                                           }}
                                         >
                                           {L('Удалить', 'Delete')}
@@ -3943,8 +3939,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             minHeight: 44,
                                             padding: '8px 12px',
                                             fontSize: 12,
-                                            background: 'rgba(255,255,255,0.06)',
-                                            color: '#fff',
+                                            background: 'var(--surface-2, #181d26)',
+                                            color: 'var(--text, #f8fafc)',
                                           }}
                                         >
                                           {L('Отмена', 'Cancel')}
@@ -3959,8 +3955,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           display: 'flex',
                                           flexDirection: 'column',
                                           gap: 6,
-                                          background: 'rgba(255,255,255,0.04)',
-                                          border: '0.5px solid rgba(255,255,255,0.08)',
+                                          background: 'var(--surface-2, #181d26)',
+                                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                           borderRadius: 8,
                                           padding: '8px 10px',
                                         }}
@@ -4019,8 +4015,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                       minHeight: 44,
                                                       padding: '8px 12px',
                                                       fontSize: 12,
-                                                      background: 'rgba(255,255,255,0.06)',
-                                                      color: '#fff',
+                                                      background: 'var(--surface-2, #181d26)',
+                                                      color: 'var(--text, #f8fafc)',
                                                       display: 'flex',
                                                       flexDirection: 'column',
                                                       alignItems: 'flex-start',
@@ -4054,7 +4050,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       <div
                                         style={{
                                           fontSize: 11,
-                                          color: '#fff',
+                                          color: 'var(--text, #f8fafc)',
                                           background:
                                             mode === 'strongman' ? 'rgba(245,158,11,0.08)' : 'rgba(48,209,88,0.08)',
                                           borderLeft: `2px solid ${mode === 'strongman' ? 'rgba(245,158,11,0.28)' : 'rgba(48,209,88,0.28)'}`,
@@ -4072,9 +4068,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         data-ss="ex-why"
                                         style={{
                                           fontSize: 12,
-                                          color: '#fff',
-                                          background: 'rgba(255,255,255,0.04)',
-                                          border: '0.5px solid rgba(255,255,255,0.08)',
+                                          color: 'var(--text, #f8fafc)',
+                                          background: 'var(--surface-2, #181d26)',
+                                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                           borderRadius: 8,
                                           padding: '8px 10px',
                                           lineHeight: 1.45,
@@ -4103,7 +4099,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       </div>
                                     )}
                                     {ex.warmupSets && ex.warmupSets.length > 0 && (
-                                      <div style={{ fontSize: 12, color: '#fff', opacity: 0.86, marginTop: 6 }}>
+                                      <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', opacity: 0.86, marginTop: 6 }}>
                                         {L('Разминка:', 'Warm-up:')}{' '}
                                         {ex.warmupSets.map((s) => `${s.reps}×${s.weight}${L('кг', 'kg')}`).join(' → ')}{' '}
                                         → {L('рабочие', 'working')}
@@ -4118,13 +4114,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             display: 'flex',
                                             gap: 6,
                                             alignItems: 'center',
-                                            background: 'rgba(255,255,255,0.04)',
+                                            background: 'var(--surface-2, #181d26)',
                                             padding: '6px 8px',
                                             borderRadius: 8,
                                             fontSize: 11,
                                             fontWeight: 600,
-                                            color: '#fff',
-                                            border: '0.5px solid rgba(255,255,255,0.07)',
+                                            color: 'var(--text, #f8fafc)',
+                                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                             fontVariantNumeric: 'tabular-nums',
                                             minHeight: 44,
                                           }}
@@ -4147,9 +4143,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               padding: '6px 4px',
                                               fontSize: 12,
                                               fontWeight: 700,
-                                              background: 'rgba(255,255,255,0.07)',
-                                              color: '#fff',
-                                              border: '0.5px solid rgba(255,255,255,0.12)',
+                                              background: 'var(--surface-2, #181d26)',
+                                              color: 'var(--text, #f8fafc)',
+                                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                               borderRadius: 6,
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
@@ -4175,9 +4171,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               padding: '6px 4px',
                                               fontSize: 12,
                                               fontWeight: 700,
-                                              background: 'rgba(255,255,255,0.07)',
-                                              color: '#fff',
-                                              border: '0.5px solid rgba(255,255,255,0.12)',
+                                              background: 'var(--surface-2, #181d26)',
+                                              color: 'var(--text, #f8fafc)',
+                                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                               borderRadius: 6,
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
@@ -4202,9 +4198,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               padding: '6px 4px',
                                               fontSize: 12,
                                               fontWeight: 700,
-                                              background: 'rgba(255,255,255,0.07)',
-                                              color: '#fff',
-                                              border: '0.5px solid rgba(255,255,255,0.12)',
+                                              background: 'var(--surface-2, #181d26)',
+                                              color: 'var(--text, #f8fafc)',
+                                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                               borderRadius: 6,
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
@@ -4255,8 +4251,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                   fontSize: 11,
                                                   fontWeight: 700,
                                                   background: 'rgba(255,159,10,0.10)',
-                                                  color: '#fff',
-                                                  border: '0.5px solid rgba(255,159,10,0.20)',
+                                                  color: 'var(--text, #f8fafc)',
+                                                  border: '1px solid rgba(255,159,10,0.20)',
                                                   borderRadius: 6,
                                                   textAlign: 'center',
                                                 }}
@@ -4291,8 +4287,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                   fontSize: 11,
                                                   fontWeight: 700,
                                                   background: 'rgba(59,130,246,0.10)',
-                                                  color: '#fff',
-                                                  border: '0.5px solid rgba(59,130,246,0.20)',
+                                                  color: 'var(--text, #f8fafc)',
+                                                  border: '1px solid rgba(59,130,246,0.20)',
                                                   borderRadius: 6,
                                                   textAlign: 'center',
                                                 }}
@@ -4359,7 +4355,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       padding: '8px 12px',
                       borderRadius: 12,
                       background: `${col}14`,
-                      border: `0.5px solid ${col}26`,
+                      border: `1px solid ${col}26`,
                       color: col,
                       fontSize: 12,
                       fontWeight: 800,
@@ -4427,13 +4423,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       display: 'flex',
                       gap: 6,
                       alignItems: 'center',
-                      background: 'rgba(255,255,255,0.045)',
+                      background: 'var(--surface-2, #181d26)',
                       padding: '8px 10px',
                       borderRadius: 12,
-                      border: '0.5px solid rgba(255,255,255,0.07)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
                       {idx + 1}. {b.weeks}
                       {L('нед', 'wk')}
                     </span>
@@ -4574,17 +4570,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 height: 28,
                 borderRadius: 14,
                 overflow: 'hidden',
-                border: '0.5px solid rgba(255,255,255,0.10)',
-                background: 'rgba(0,0,0,0.20)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-2, #181d26)',
               }}
             >
               {annual.blocks.map((b: any) => {
                 const w = ((b.weeks / annual.totalWeeks) * 100).toFixed(1);
                 const col = b.mode === 'weightlifting' ? '#30d158' : b.mode === 'strongman' ? '#ff9f0a' : '#0a84ff';
-                const grad = b.competitionDate
-                  ? `linear-gradient(90deg, ${col}, #fff)`
-                  : `linear-gradient(180deg, ${col}, ${col}CC)`;
+                const grad = col;
                 return (
                   <div
                     key={b.id}
@@ -4598,11 +4591,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       alignItems: 'center',
                       justifyContent: 'center',
                       fontSize: 11,
-                      color: b.mode === 'weightlifting' ? '#06281c' : '#fff',
+                      color: '#0b0f14',
                       fontWeight: 800,
                       fontVariantNumeric: 'tabular-nums',
-                      textShadow: '0 1px 4px rgba(0,0,0,0.4)',
-                    }}
+                                          }}
                   >
                     {b.weeks}
                   </div>
@@ -4626,11 +4618,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             <div
               style={{
                 fontSize: 12,
-                color: '#fff',
-                background: 'rgba(255,255,255,0.035)',
+                color: 'var(--text, #f8fafc)',
+                background: 'var(--surface-2, #181d26)',
                 padding: '10px 12px',
                 borderRadius: 12,
-                border: '0.5px solid rgba(255,255,255,0.07)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 lineHeight: 1.5,
               }}
             >
@@ -4679,9 +4671,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               onClick={onBuildAnnualFromCycles}
               style={{
                 ...BTN_SMALL,
-                background: 'linear-gradient(135deg, #0A84FF, #30D158)',
-                color: '#fff',
-                border: 'none',
+                background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                color: 'var(--accent-contrast, #06281c)',
+                border: '1px solid transparent',
               }}
             >
               {L(
@@ -4755,9 +4747,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   onClick={onBuildSeason}
                   style={{
                     ...BTN_SMALL,
-                    background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
-                    color: '#fff',
-                    border: 'none',
+                    background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                    color: 'var(--accent-contrast, #06281c)',
+                    border: '1px solid transparent',
                   }}
                 >
                   {L('✦ Собрать сезон 2 пика', '✦ Build 2-peak season')}
@@ -4894,10 +4886,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             style={{
               fontSize: 12,
               color: TEXT_3,
-              background: 'rgba(255,255,255,0.035)',
+              background: 'var(--surface-2, #181d26)',
               padding: '10px 12px',
               borderRadius: 12,
-              border: '0.5px solid rgba(255,255,255,0.07)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               display: 'flex',
               gap: 8,
               flexWrap: 'wrap',

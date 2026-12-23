@@ -47,7 +47,7 @@ import { buildBBContestPrepPlan } from '../../../engines/bb/bb-contest-prep.engi
 import { ruForm, RU_WEEKS } from '../../../engines/ru-plural';
 import { saveContestPrepEverywhere } from '../../../engines/bb/bb-contest-prep-sync';
 
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--accent, #00e68a)';
 const H: React.CSSProperties = { fontSize: 14, fontWeight: 800, color: ACCENT, margin: '4px 0 10px' };
 
 const WEEK_OPTS = [1, 2, 3, 4].map((w) => ({ id: String(w), label: `${w} ${ruForm(w, RU_WEEKS)}` }));
@@ -479,7 +479,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
       }
     };
     return (
-      <div className="pl-peak" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: '#fff' }}>
+      <div className="pl-peak" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: 'var(--text, #f8fafc)' }}>
         {ToastNode}
         <CalcSection
           icon="🏆"
@@ -492,19 +492,26 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
               <div
                 style={{
                   width: '100%',
-                  minHeight: 40,
+                  minHeight: 44,
                   boxSizing: 'border-box',
                   borderRadius: 8,
                   padding: '8px 10px',
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'center',
                   gap: 1,
                 }}
               >
-                <span style={{ fontSize: 8.5, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                <span
+                  style={{
+                    fontSize: 8.5,
+                    color: 'var(--text, #f8fafc)',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.4,
+                  }}
+                >
                   📅 Дата шоу
                 </span>
                 <input
@@ -512,10 +519,11 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                   value={bbCfg.showDate}
                   onChange={(e) => bbPatch({ showDate: e.target.value })}
                   style={{
+                    minHeight: 48,
                     width: '100%',
                     border: 'none',
                     background: 'transparent',
-                    color: '#ec4899',
+                    color: 'var(--accent-pink, #f472b6)',
                     fontSize: 12,
                     fontWeight: 700,
                     outline: 'none',
@@ -619,7 +627,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
             />
           </div>
           {!bbValidation.ok && (
-            <div style={{ marginTop: 6, fontSize: 10, color: '#ef4444' }}>
+            <div style={{ marginTop: 6, fontSize: 10, color: 'var(--danger, #ff4757)' }}>
               {bbValidation.errors.map((e, i) => (
                 <div key={i}>✕ {e}</div>
               ))}
@@ -632,11 +640,11 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                   key={i}
                   style={{
                     fontSize: 9,
-                    color: '#fbbf24',
+                    color: 'var(--warning, #ffa502)',
                     lineHeight: 1.4,
                     padding: '4px 8px',
                     borderRadius: 6,
-                    background: 'rgba(245,158,11,0.08)',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                     marginBottom: 3,
                   }}
                 >
@@ -655,10 +663,10 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                   fontSize: 11,
                   color:
                     bbResult.readiness.verdict === 'behind'
-                      ? '#f87171'
+                      ? 'var(--danger, #ff4757)'
                       : bbResult.readiness.verdict === 'ahead'
-                        ? '#4ade80'
-                        : '#60a5fa',
+                        ? 'var(--accent, #00e68a)'
+                        : 'var(--info, #1e90ff)',
                   lineHeight: 1.5,
                 }}
               >
@@ -673,17 +681,19 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                 const verdict = scoreBBShowPrep({ plan, currentBodyFatPct: bbCfg.bodyFatPct });
                 const c =
                   verdict.score >= 85
-                    ? '#22c55e'
+                    ? 'var(--accent, #00e68a)'
                     : verdict.score >= 65
-                      ? '#eab308'
+                      ? 'var(--warning, #ffa502)'
                       : verdict.score >= 40
-                        ? '#f97316'
-                        : '#ef4444';
+                        ? 'var(--warning, #ffa502)'
+                        : 'var(--danger, #ff4757)';
                 return (
                   <CalcSection icon="🧠" title="Тренерский score готовности к шоу" accent={c}>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 6 }}>
                       <span style={{ fontSize: 26, fontWeight: 800, color: c }}>{verdict.score}/100</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{verdict.label}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
+                        {verdict.label}
+                      </span>
                     </div>
                     {verdict.notes.slice(0, 6).map((n, i) => (
                       <div
@@ -692,12 +702,12 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                           fontSize: 10,
                           color:
                             n.severity === 'danger'
-                              ? '#f87171'
+                              ? 'var(--danger, #ff4757)'
                               : n.severity === 'warn'
-                                ? '#fbbf24'
+                                ? 'var(--warning, #ffa502)'
                                 : n.severity === 'info'
-                                  ? '#93c5fd'
-                                  : '#fff',
+                                  ? 'var(--info, #1e90ff)'
+                                  : 'var(--text, #f8fafc)',
                           padding: '2px 0',
                           lineHeight: 1.4,
                         }}
@@ -706,7 +716,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                       </div>
                     ))}
                     {verdict.actions.length > 0 && (
-                      <div style={{ marginTop: 4, fontSize: 10, color: '#4ade80', lineHeight: 1.4 }}>
+                      <div style={{ marginTop: 4, fontSize: 10, color: 'var(--accent, #00e68a)', lineHeight: 1.4 }}>
                         {verdict.actions.map((a, i) => (
                           <div key={i}>→ {a}</div>
                         ))}
@@ -733,14 +743,14 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                     gridTemplateColumns: 'auto 1fr auto',
                     gap: 8,
                     padding: '6px 0',
-                    borderBottom: '1px solid rgba(255,255,255,0.04)',
+                    borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     fontSize: 11,
                     alignItems: 'center',
                   }}
                 >
-                  <span style={{ color: '#a855f7', fontWeight: 700 }}>Нед {t.weekOffset}</span>
-                  <span style={{ color: '#fff' }}>{t.label}</span>
-                  <span style={{ color: '#fff', fontSize: 10 }}>
+                  <span style={{ color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>Нед {t.weekOffset}</span>
+                  <span style={{ color: 'var(--text, #f8fafc)' }}>{t.label}</span>
+                  <span style={{ color: 'var(--text, #f8fafc)', fontSize: 10 }}>
                     объём {Math.round(t.volumePct * 100)}% · вес {Math.round(t.intensityPct * 100)}% · RIR {t.rirMin}–
                     {t.rirMax}
                   </span>
@@ -776,13 +786,13 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                     gridTemplateColumns: '52px 1fr',
                     gap: 8,
                     padding: '4px 0',
-                    borderBottom: '1px solid rgba(255,255,255,0.04)',
+                    borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     fontSize: 10,
                   }}
                 >
-                  <span style={{ color: '#f59e0b', fontWeight: 700 }}>{t.time}</span>
-                  <span style={{ color: '#fff' }}>
-                    <b style={{ color: '#fff' }}>{t.action}</b> — {t.detail}
+                  <span style={{ color: 'var(--warning, #ffa502)', fontWeight: 700 }}>{t.time}</span>
+                  <span style={{ color: 'var(--text, #f8fafc)' }}>
+                    <b style={{ color: 'var(--text, #f8fafc)' }}>{t.action}</b> — {t.detail}
                   </span>
                 </div>
               ))}
@@ -791,7 +801,10 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
             {bbResult.warnings.length > 0 && (
               <CalcSection icon="⚠" title="Предупреждения" accent="#ef4444">
                 {bbResult.warnings.map((w, i) => (
-                  <div key={i} style={{ fontSize: 9, color: '#f87171', lineHeight: 1.45, marginBottom: 2 }}>
+                  <div
+                    key={i}
+                    style={{ fontSize: 9, color: 'var(--danger, #ff4757)', lineHeight: 1.45, marginBottom: 2 }}
+                  >
                     {w}
                   </div>
                 ))}
@@ -821,14 +834,14 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
             style={{
               flex: 1,
               padding: 12,
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
               minHeight: 44,
-              background: 'rgba(99,102,241,0.15)',
-              color: '#818cf8',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--accent-purple, #a78bfa)',
               fontWeight: 800,
               fontSize: 12,
-              border: '1px solid rgba(99,102,241,0.3)',
+              border: '1px solid var(--accent-purple, #a78bfa)',
             }}
           >
             📋 Из профиля
@@ -839,14 +852,14 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
             style={{
               flex: 1,
               padding: 12,
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: 'none',
               cursor: bbValidation.ok ? 'pointer' : 'not-allowed',
               minHeight: 44,
               background: bbSaved
-                ? 'linear-gradient(135deg,#22c55e,#16a34a)'
-                : 'linear-gradient(135deg,#ec4899,#be185d)',
-              color: '#fff',
+                ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                : 'var(--accent-pink, #f472b6)',
+              color: 'var(--text, #f8fafc)',
               fontWeight: 800,
               fontSize: 12,
               opacity: bbValidation.ok ? 1 : 0.4,
@@ -861,13 +874,13 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
             style={{
               width: '100%',
               padding: 11,
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
               minHeight: 44,
               marginTop: 8,
-              background: 'rgba(255,255,255,0.05)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              color: '#fff',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              color: 'var(--text, #f8fafc)',
               fontWeight: 700,
               fontSize: 11,
             }}
@@ -875,7 +888,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
             {bbCopyFlash ? '✅ Сводка скопирована' : '📋 Сводка'}
           </button>
         )}
-        <div style={{ fontSize: 9, color: '#fff', marginTop: 8, lineHeight: 1.5, textAlign: 'center' }}>
+        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 8, lineHeight: 1.5, textAlign: 'center' }}>
           Сохранение пишет конфиг в профиль (goals.bbPeakConfig): сборка плана ББ наложит тапер на последние недели,
           блок «Питание → 🏁 Тапер ББ» применит пик-неделю к рациону по дате шоу.
         </div>
@@ -884,7 +897,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
   }
 
   return (
-    <div className="pl-peak" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: '#fff' }}>
+    <div className="pl-peak" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: 'var(--text, #f8fafc)' }}>
       {ToastNode}
       <CalcSection
         icon="🏋️"
@@ -979,48 +992,74 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
               alignItems: 'center',
               gap: 8,
               padding: '8px 10px',
-              borderRadius: 10,
-              background: t.week === weeks ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.02)',
-              border: `1px solid ${t.week === weeks ? 'rgba(0,230,138,0.2)' : 'rgba(255,255,255,0.04)'}`,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background:
+                t.week === weeks
+                  ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                  : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: `1px solid ${t.week === weeks ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
             }}
           >
-            <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', minWidth: 28 }}>Н{t.week}</span>
+            <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', minWidth: 28 }}>
+              Н{t.week}
+            </span>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
               {t.label && (
-                <span style={{ fontSize: 9, color: '#fff' }}>
+                <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                   {t.label}
                   {t.focus ? `: ${t.focus}` : ''}
                 </span>
               )}
               <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                <span style={{ width: 48, fontSize: 9, color: '#fff' }}>Объём</span>
-                <div style={{ flex: 1, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.06)' }}>
+                <span style={{ width: 48, fontSize: 9, color: 'var(--text, #f8fafc)' }}>Объём</span>
+                <div style={{ flex: 1, height: 4, borderRadius: 2, background: 'var(--surface-2, #181d26)' }}>
                   <div
-                    style={{ width: `${t.volumePct * 100}%`, height: '100%', borderRadius: 2, background: '#3b82f6' }}
+                    style={{
+                      width: `${t.volumePct * 100}%`,
+                      height: '100%',
+                      borderRadius: 2,
+                      background: 'var(--info, #1e90ff)',
+                    }}
                   />
                 </div>
-                <span style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', minWidth: 32, textAlign: 'right' }}>
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 700,
+                    color: 'var(--info, #1e90ff)',
+                    minWidth: 32,
+                    textAlign: 'right',
+                  }}
+                >
                   {Math.round(t.volumePct * 100)}%
                 </span>
               </div>
               <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                <span style={{ width: 48, fontSize: 9, color: '#fff' }}>Интенс.</span>
-                <div style={{ flex: 1, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.06)' }}>
+                <span style={{ width: 48, fontSize: 9, color: 'var(--text, #f8fafc)' }}>Интенс.</span>
+                <div style={{ flex: 1, height: 4, borderRadius: 2, background: 'var(--surface-2, #181d26)' }}>
                   <div
                     style={{
                       width: `${t.intensityPct * 100}%`,
                       height: '100%',
                       borderRadius: 2,
-                      background: '#ef4444',
+                      background: 'var(--danger, #ff4757)',
                     }}
                   />
                 </div>
-                <span style={{ fontSize: 9, fontWeight: 700, color: '#f87171', minWidth: 32, textAlign: 'right' }}>
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 700,
+                    color: 'var(--danger, #ff4757)',
+                    minWidth: 32,
+                    textAlign: 'right',
+                  }}
+                >
                   {t.intensityMode === 'preserve' ? 'сохр.' : `${Math.round(t.intensityPct * 100)}%`}
                 </span>
               </div>
             </div>
-            <span style={{ fontSize: 9, fontWeight: 700, color: '#a855f7', minWidth: 20 }}>
+            <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)', minWidth: 20 }}>
               RIR {t.rirTarget ?? `+${t.rirShift}`}
             </span>
           </div>
@@ -1035,7 +1074,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
             gap: 2,
             fontWeight: 700,
             fontSize: 9,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             padding: '4px 8px',
           }}
         >
@@ -1053,12 +1092,14 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
               gap: 2,
               padding: '6px 8px',
               fontSize: 11,
-              borderTop: '1px solid rgba(255,255,255,0.04)',
+              borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
-            <span style={{ fontWeight: 700, color: '#fff' }}>{a.lift}</span>
-            <span style={{ textAlign: 'center', color: '#3b82f6', fontWeight: 600 }}>{a.opener} кг</span>
-            <span style={{ textAlign: 'center', color: '#eab308', fontWeight: 600 }}>{a.second} кг</span>
+            <span style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{a.lift}</span>
+            <span style={{ textAlign: 'center', color: 'var(--info, #1e90ff)', fontWeight: 600 }}>{a.opener} кг</span>
+            <span style={{ textAlign: 'center', color: 'var(--warning, #ffa502)', fontWeight: 600 }}>
+              {a.second} кг
+            </span>
             <span style={{ textAlign: 'center', color: ACCENT, fontWeight: 800 }}>{a.third} кг</span>
           </div>
         ))}
@@ -1068,7 +1109,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
         {/* P2-6: время взвешивания/старта было жёстко 09:00/10:00, хотя выглядело
             настройкой (сеттеры не вызывались) — теперь реальные поля. */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-          <label style={{ fontSize: 10, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <label style={{ fontSize: 10, color: 'var(--text, #f8fafc)', display: 'flex', alignItems: 'center', gap: 6 }}>
             Взвешивание
             <input
               type="time"
@@ -1078,15 +1119,15 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
               style={{
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.14)',
-                color: '#fff',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                color: 'var(--text, #f8fafc)',
                 fontSize: 11,
-                minHeight: 32,
+                minHeight: 44,
               }}
             />
           </label>
-          <label style={{ fontSize: 10, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <label style={{ fontSize: 10, color: 'var(--text, #f8fafc)', display: 'flex', alignItems: 'center', gap: 6 }}>
             Старт
             <input
               type="time"
@@ -1096,11 +1137,11 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
               style={{
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.14)',
-                color: '#fff',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                color: 'var(--text, #f8fafc)',
                 fontSize: 11,
-                minHeight: 32,
+                minHeight: 44,
               }}
             />
           </label>
@@ -1112,9 +1153,13 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
               style={{
                 fontSize: 10,
                 padding: '3px 8px',
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 borderLeft:
-                  i === 0 ? '2px solid #3b82f6' : i === 1 ? '2px solid #f59e0b' : '2px solid rgba(255,255,255,0.08)',
+                  i === 0
+                    ? '2px solid var(--info, #1e90ff)'
+                    : i === 1
+                      ? '2px solid var(--warning, #ffa502)'
+                      : '2px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 marginLeft: 4,
               }}
             >
@@ -1132,7 +1177,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
               title={`${p.type} (${p.duration})`}
               short={p.instructions}
               full={
-                <div style={{ fontSize: 10, color: '#fff' }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                   Применять {p.duration} · {p.instructions}
                 </div>
               }
@@ -1151,15 +1196,17 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
                 gap: 8,
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(168,85,247,0.04)',
-                border: '1px solid rgba(168,85,247,0.1)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--accent-purple, #a78bfa)',
                 fontSize: 10,
                 alignItems: 'center',
               }}
             >
-              <span style={{ flex: 1, color: '#fff' }}>{m.step}</span>
-              <span style={{ color: '#a855f7', fontWeight: 700, whiteSpace: 'nowrap' }}>{m.duration}</span>
-              <span style={{ color: '#fff', fontSize: 9, whiteSpace: 'nowrap' }}>{m.when}</span>
+              <span style={{ flex: 1, color: 'var(--text, #f8fafc)' }}>{m.step}</span>
+              <span style={{ color: 'var(--accent-purple, #a78bfa)', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                {m.duration}
+              </span>
+              <span style={{ color: 'var(--text, #f8fafc)', fontSize: 9, whiteSpace: 'nowrap' }}>{m.when}</span>
             </div>
           ))}
         </div>
@@ -1173,14 +1220,14 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
           style={{
             flex: 1,
             padding: '12px',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             cursor: 'pointer',
             minHeight: 44,
-            background: 'rgba(99,102,241,0.15)',
-            color: '#818cf8',
+            background: 'var(--surface-2, #181d26)',
+            color: 'var(--accent-purple, #a78bfa)',
             fontWeight: 800,
             fontSize: 12,
-            border: '1px solid rgba(99,102,241,0.3)',
+            border: '1px solid var(--accent-purple, #a78bfa)',
           }}
         >
           📋 Из профиля
@@ -1190,12 +1237,12 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
           style={{
             flex: 1,
             padding: '12px',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             border: 'none',
             cursor: 'pointer',
             minHeight: 44,
-            background: 'linear-gradient(135deg,#00e68a,#00c853)',
-            color: '#000',
+            background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+            color: 'var(--accent-contrast, #06281c)',
             fontWeight: 800,
             fontSize: 12,
           }}
@@ -1207,21 +1254,21 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
           style={{
             flex: 1,
             padding: '12px',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             cursor: 'pointer',
             minHeight: 44,
-            background: 'rgba(96,165,250,0.15)',
-            color: '#60a5fa',
+            background: 'var(--info-soft, rgba(56,189,248,0.14))',
+            color: 'var(--info, #1e90ff)',
             fontWeight: 800,
             fontSize: 12,
-            border: '1px solid rgba(96,165,250,0.3)',
+            border: '1px solid var(--info, #1e90ff)',
           }}
         >
           💾 Сохранить ПМ в профиль
         </button>
       </div>
       {lastSavedAt && (
-        <div style={{ fontSize: 10, color: '#fff', marginTop: 6, textAlign: 'center' }}>
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 6, textAlign: 'center' }}>
           ✓ ПМ сохранены: {new Date(lastSavedAt).toLocaleTimeString('ru')}
         </div>
       )}

@@ -100,11 +100,11 @@ export const DiagnosticsTab: React.FC = () => {
   };
 
   const SEV_COLORS: Record<string, string> = { critical: '#ef4444', warning: '#f59e0b' };
-  const card: React.CSSProperties = { background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)', borderRadius:14, padding:14, boxShadow:'0 6px 18px rgba(0,0,0,0.18)' };
+  const card: React.CSSProperties = { background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:14, padding:14, boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
 
   return (
     <div className="pharma-diag" style={{ display:'flex', flexDirection:'column', gap:10 }}>
-      <div style={{ padding:'12px 14px', borderRadius:14, background:'linear-gradient(135deg, rgba(239,68,68,0.10), rgba(139,92,246,0.06))', border:'1px solid rgba(239,68,68,0.14)' }}>
+      <div style={{ padding:'12px 14px', borderRadius:14, background:'var(--danger-soft, rgba(255,71,87,0.14))', border:'1px solid rgba(239,68,68,0.14)' }}>
         <div style={{ display:'flex', alignItems:'center', gap:8 }}>
           <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(239,68,68,0.14)', border:'1px solid rgba(239,68,68,0.18)', fontSize:12 }}>🔬</span>
           <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>5-Engine Advanced Diagnostics</span>
@@ -119,14 +119,14 @@ export const DiagnosticsTab: React.FC = () => {
           <button onClick={() => setUseCourseDrugs(true)} style={{
             flex:1, padding:'9px 10px', borderRadius:11, fontSize:12, fontWeight:800, cursor:'pointer',
             border:`1px solid ${useCourseDrugs ? 'rgba(139,92,246,0.32)' : 'rgba(255,255,255,0.07)'}`,
-            background: useCourseDrugs ? 'linear-gradient(135deg, rgba(139,92,246,0.16), rgba(139,92,246,0.06))' : 'rgba(255,255,255,0.04)', color: useCourseDrugs ? '#fff' : '#fff',
+            background: useCourseDrugs ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: useCourseDrugs ? '#fff' : '#fff',
           }}>
             💊 Из курса ({course.length})
           </button>
           <button onClick={() => setUseCourseDrugs(false)} style={{
             flex:1, padding:'9px 10px', borderRadius:11, fontSize:12, fontWeight:800, cursor:'pointer',
             border:`1px solid ${!useCourseDrugs ? 'rgba(139,92,246,0.32)' : 'rgba(255,255,255,0.07)'}`,
-            background: !useCourseDrugs ? 'linear-gradient(135deg, rgba(139,92,246,0.16), rgba(139,92,246,0.06))' : 'rgba(255,255,255,0.04)', color: !useCourseDrugs ? '#fff' : '#fff',
+            background: !useCourseDrugs ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: !useCourseDrugs ? '#fff' : '#fff',
           }}>
             ✏️ Вручную ({diagDrugs.length})
           </button>
@@ -140,7 +140,7 @@ export const DiagnosticsTab: React.FC = () => {
             </select>
             <input type="number" value={manMg} onChange={e => setManMg(parseFloat(e.target.value) || 0)} placeholder="мг/нед" style={{ width:78, padding:'8px 10px', borderRadius:10, background:'rgba(0,0,0,0.28)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:12, fontWeight:700, outline:'none' }} />
             <input type="number" value={manFreq} onChange={e => setManFreq(parseFloat(e.target.value) || 0)} placeholder="×/нед" style={{ width:64, padding:'8px 10px', borderRadius:10, background:'rgba(0,0,0,0.28)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:12, fontWeight:700, outline:'none' }} />
-            <button onClick={addManual} style={{ padding:'8px 12px', borderRadius:10, border:'1px solid rgba(139,92,246,0.22)', background:'linear-gradient(135deg, #8b5cf6, #7c3aed)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>+</button>
+            <button onClick={addManual} style={{ padding:'8px 12px', borderRadius:10, border:'1px solid rgba(139,92,246,0.22)', background:'var(--accent-purple-solid, #7c3aed)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>+</button>
           </div>
         )}
 
@@ -151,13 +151,13 @@ export const DiagnosticsTab: React.FC = () => {
                 padding:'6px 9px', borderRadius:20, background:'rgba(139,92,246,0.12)', color:'#c4b5fd',
                 fontSize:11, fontWeight:700, cursor:'pointer', display:'inline-flex', alignItems:'center', gap:6, border:'1px solid rgba(139,92,246,0.18)',
               }}>
-                {d.name} <span style={{ background:'rgba(0,0,0,0.18)', padding:'1px 6px', borderRadius:10, fontSize:10 }}>{d.ester}</span> {d.mgPerWeek}мг {d.injectionsPerWeek}×/нед ✕
+                {d.name} <span style={{ background:'var(--surface-2, #181d26)', padding:'1px 6px', borderRadius:10, fontSize:10 }}>{d.ester}</span> {d.mgPerWeek}мг {d.injectionsPerWeek}×/нед ✕
               </span>
             ))}
           </div>
         )}
-        {diagDrugs.length===0 && <div style={{ fontSize:11, color:'#fff', textAlign:'center', padding:8, background:'rgba(255,255,255,0.02)', borderRadius:10, border:'1px dashed rgba(255,255,255,0.06)' }}>Добавь препараты — из курса или вручную</div>}
-        <button onClick={() => setCanonOn((v) => !v)} aria-pressed={canonOn} style={{ marginTop:8, width:'100%', minHeight:44, borderRadius:10, fontSize:11, fontWeight:800, cursor:'pointer', background: canonOn ? 'linear-gradient(135deg, #3b82f6, #2563eb)' : 'rgba(255,255,255,0.04)', color:'#fff', border:'1px solid rgba(59,130,246,0.22)' }}>
+        {diagDrugs.length===0 && <div style={{ fontSize:11, color:'#fff', textAlign:'center', padding:8, background:'var(--surface-1, #12161d)', borderRadius:10, border:'1px dashed rgba(255,255,255,0.06)' }}>Добавь препараты — из курса или вручную</div>}
+        <button onClick={() => setCanonOn((v) => !v)} aria-pressed={canonOn} style={{ marginTop:8, width:'100%', minHeight:44, borderRadius:10, fontSize:11, fontWeight:800, cursor:'pointer', background: canonOn ? 'var(--info-solid, #2563eb)' : 'var(--surface-2, #181d26)', color:'#fff', border:'1px solid rgba(59,130,246,0.22)' }}>
           {canonOn ? 'Канон t½ OptiPin: ВКЛ (движок-legacy перекрыт)' : 'Канон t½ OptiPin: ВЫКЛ (legacy движка + Python-зеркало)'}
         </button>
       </div>
@@ -203,7 +203,7 @@ export const DiagnosticsTab: React.FC = () => {
 
       <button onClick={handleRun} disabled={diagDrugs.length === 0 || loading} style={{
         width:'100%', padding:'13px 0', borderRadius:14, border:'1px solid rgba(239,68,68,0.22)', cursor: diagDrugs.length === 0 ? 'not-allowed' : 'pointer',
-        background: diagDrugs.length === 0 ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg, #ef4444, #8b5cf6)',
+        background: diagDrugs.length === 0 ? 'var(--surface-2, #181d26)' : 'var(--danger-solid, #dc2626)',
         color:'#fff', fontWeight:800, fontSize:14, opacity: diagDrugs.length === 0 ? 0.5 : 1, boxShadow: diagDrugs.length ? '0 8px 20px rgba(239,68,68,0.18)' : 'none',
       }}>
         {loading ? '⏳ Анализ...' : '🔍 Запустить диагностику'}
@@ -215,7 +215,7 @@ export const DiagnosticsTab: React.FC = () => {
       {result && (
         <>
           <div style={{ ...card,
-            background: result.summary.startsWith('✅') ? 'linear-gradient(135deg, rgba(0,230,138,0.08), rgba(0,230,138,0.03))' : 'linear-gradient(135deg, rgba(239,68,68,0.08), rgba(239,68,68,0.03))',
+            background: result.summary.startsWith('✅') ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))',
             borderLeft:`3px solid ${result.summary.startsWith('✅') ? '#00e68a' : '#ef4444'}`,
           }}>
             <div style={{ fontSize:10, fontWeight:800, color:'#fff', marginBottom:4, letterSpacing:0.3, textTransform:'uppercase' as const }}>Итоговая оценка</div>
@@ -227,12 +227,12 @@ export const DiagnosticsTab: React.FC = () => {
             {result.pkpd.map((r, i) => (
               <div key={i} style={{
                 marginBottom:8, padding:'10px', borderRadius:12,
-                background: r.hormonalSwingFlag ? 'linear-gradient(135deg, rgba(239,68,68,0.08), rgba(239,68,68,0.03))' : 'rgba(0,0,0,0.18)',
+                background: r.hormonalSwingFlag ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'rgba(0,0,0,0.18)',
                 border:`1px solid ${r.hormonalSwingFlag ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.06)'}`,
               }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
                   <span style={{ fontWeight:800, fontSize:12, color:'#fff' }}>{r.drugName} <span style={{ fontWeight:600, color:'#fff', fontSize:11 }}>[{r.ester}]</span></span>
-                  <span style={{ fontSize:10, color:'#fff', background:'rgba(255,255,255,0.06)', padding:'2px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>T½ {r.halfLifeDays} дн</span>
+                  <span style={{ fontSize:10, color:'#fff', background:'var(--surface-2, #181d26)', padding:'2px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>T½ {r.halfLifeDays} дн</span>
                 </div>
                 <div style={{ display:'flex', gap:6, marginTop:8 }}>
                   <div style={{ flex:1, textAlign:'center', padding:'6px 4px', background:'rgba(0,230,138,0.08)', borderRadius:9, border:'1px solid rgba(0,230,138,0.12)' }}>
@@ -241,7 +241,7 @@ export const DiagnosticsTab: React.FC = () => {
                   <div style={{ flex:1, textAlign:'center', padding:'6px 4px', background:'rgba(59,130,246,0.08)', borderRadius:9, border:'1px solid rgba(59,130,246,0.12)' }}>
                     <div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>Спад</div><div style={{ fontSize:13, fontWeight:800, color:'#60a5fa' }}>{r.troughConcMg}</div>
                   </div>
-                  <div style={{ flex:1, textAlign:'center', padding:'6px 4px', background: r.hormonalSwingFlag ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.04)', borderRadius:9, border:`1px solid ${r.hormonalSwingFlag ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.06)'}` }}>
+                  <div style={{ flex:1, textAlign:'center', padding:'6px 4px', background: r.hormonalSwingFlag ? 'rgba(239,68,68,0.08)' : 'var(--surface-2, #181d26)', borderRadius:9, border:`1px solid ${r.hormonalSwingFlag ? 'rgba(239,68,68,0.18)' : 'var(--surface-2, #181d26)'}` }}>
                     <div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>Δ</div><div style={{ fontSize:13, fontWeight:800, color: r.hormonalSwingFlag ? '#f87171' : '#fff' }}>{r.peakTroughDeltaPct}%</div>
                   </div>
                 </div>
@@ -277,13 +277,13 @@ export const DiagnosticsTab: React.FC = () => {
           <div style={card}>
             <div style={{ fontSize:12, fontWeight:800, color:'#fbbf24', marginBottom:8, display:'flex', alignItems:'center', gap:7 }}>3. Витальные показатели</div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(100px, 1fr))', gap:7, fontSize:11 }}>
-              <div style={{ textAlign:'center', padding:'8px 4px', background:'rgba(0,0,0,0.18)', borderRadius:10, border:'1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ textAlign:'center', padding:'8px 4px', background:'var(--surface-2, #181d26)', borderRadius:10, border:'1px solid rgba(255,255,255,0.05)' }}>
                 <div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>HRV</div><div style={{ fontWeight:800, fontSize:13, color: result.vitals.hrv < 35 ? '#f87171' : '#a78bfa' }}>{result.vitals.hrv} мс</div>
               </div>
-              <div style={{ textAlign:'center', padding:'8px 4px', background:'rgba(0,0,0,0.18)', borderRadius:10, border:'1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ textAlign:'center', padding:'8px 4px', background:'var(--surface-2, #181d26)', borderRadius:10, border:'1px solid rgba(255,255,255,0.05)' }}>
                 <div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>RHR</div><div style={{ fontWeight:800, fontSize:13, color: result.vitals.rhr > 75 ? '#f87171' : '#a78bfa' }}>{result.vitals.rhr}</div>
               </div>
-              <div style={{ textAlign:'center', padding:'8px 4px', background:'rgba(0,0,0,0.18)', borderRadius:10, border:'1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ textAlign:'center', padding:'8px 4px', background:'var(--surface-2, #181d26)', borderRadius:10, border:'1px solid rgba(255,255,255,0.05)' }}>
                 <div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>АД</div><div style={{ fontWeight:800, fontSize:13, color: result.vitals.bpSys > 140 || result.vitals.bpDia > 90 ? '#f87171' : '#a78bfa' }}>{result.vitals.bpSys}/{result.vitals.bpDia}</div>
               </div>
             </div>
@@ -302,7 +302,7 @@ export const DiagnosticsTab: React.FC = () => {
             <div style={{ fontSize:12, fontWeight:800, color:'#c4b5fd', marginBottom:8, display:'flex', alignItems:'center', gap:7 }}>4. BioAge — биологическое старение <span style={{ fontSize:10, fontWeight:700, color:'#fbbf24', background:'rgba(245,158,11,0.10)', border:'1px solid rgba(245,158,11,0.16)', padding:'2px 7px', borderRadius:20 }}>эвристика</span></div>
             <div style={{ fontSize:10, color:'#fff', marginBottom:8, background:'rgba(245,158,11,0.06)', padding:'6px 8px', borderRadius:8, border:'1px solid rgba(245,158,11,0.10)' }}>Не phenotypic age: штрафы АД/HRV/токсичности. Честный возраст — по анализам: HbA1c, CRP, альбумин, креатинин, GFR, АЛТ, липиды + давление покоя.</div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:8, textAlign:'center' }}>
-              <div style={{ background:'rgba(0,0,0,0.18)', borderRadius:12, padding:'10px', border:'1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ background:'var(--surface-2, #181d26)', borderRadius:12, padding:'10px', border:'1px solid rgba(255,255,255,0.05)' }}>
                 <div style={{ fontSize:10, color:'#fff', fontWeight:700, letterSpacing:0.3, textTransform:'uppercase' as const }}>Хронологический</div>
                 <div style={{ fontSize:24, fontWeight:900, color:'#fff', marginTop:2 }}>{result.bioage.chronologicalAge}</div>
               </div>
@@ -314,9 +314,9 @@ export const DiagnosticsTab: React.FC = () => {
               </div>
             </div>
             <div style={{ marginTop:8, display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(100px, 1fr))', gap:6, fontSize:10, color:'#fff' }}>
-              <div style={{ background:'rgba(0,0,0,0.18)', padding:'6px 6px', borderRadius:8, textAlign:'center', border:'1px solid rgba(255,255,255,0.04)' }}>АД-штраф <b style={{ color:'#fff' }}>+{result.bioage.bpPenalty}</b></div>
-              <div style={{ background:'rgba(0,0,0,0.18)', padding:'6px 6px', borderRadius:8, textAlign:'center', border:'1px solid rgba(255,255,255,0.04)' }}>HRV-штраф <b style={{ color:'#fff' }}>+{result.bioage.hrvPenalty}</b></div>
-              <div style={{ background:'rgba(0,0,0,0.18)', padding:'6px 6px', borderRadius:8, textAlign:'center', border:'1px solid rgba(255,255,255,0.04)' }}>Токс. <b style={{ color:'#fff' }}>+{result.bioage.toxicLoadPenalty}</b></div>
+              <div style={{ background:'var(--surface-2, #181d26)', padding:'6px 6px', borderRadius:8, textAlign:'center', border:'1px solid rgba(255,255,255,0.04)' }}>АД-штраф <b style={{ color:'#fff' }}>+{result.bioage.bpPenalty}</b></div>
+              <div style={{ background:'var(--surface-2, #181d26)', padding:'6px 6px', borderRadius:8, textAlign:'center', border:'1px solid rgba(255,255,255,0.04)' }}>HRV-штраф <b style={{ color:'#fff' }}>+{result.bioage.hrvPenalty}</b></div>
+              <div style={{ background:'var(--surface-2, #181d26)', padding:'6px 6px', borderRadius:8, textAlign:'center', border:'1px solid rgba(255,255,255,0.04)' }}>Токс. <b style={{ color:'#fff' }}>+{result.bioage.toxicLoadPenalty}</b></div>
             </div>
             <div style={{ marginTop:8, fontSize:11, fontWeight:800, color: result.bioage.ageAcceleration > 2 ? '#fbbf24' : '#00e68a', textAlign:'center', background: result.bioage.ageAcceleration > 2 ? 'rgba(245,158,11,0.08)' : 'rgba(0,230,138,0.08)', padding:'6px 8px', borderRadius:9, border:`1px solid ${result.bioage.ageAcceleration>2?'rgba(245,158,11,0.14)':'rgba(0,230,138,0.14)'}` }}>
               {result.bioage.agingRate}
@@ -341,13 +341,13 @@ export const DiagnosticsTab: React.FC = () => {
                   <div style={{ fontSize:10, color:'#fff', marginTop:4 }}>{pct.note}{win ? ` Канон окна: ${win}.` : ''} Sustanon считается по max-эфиру (decanoate 10.2), не 4.5.</div>
                   <div style={{ display:'flex', gap:6, marginTop:6 }}>
                     {(['nolva', 'combo', 'scally'] as const).map((p) => (
-                      <button key={p} onClick={() => setProto(p)} style={{ flex:1, minHeight:44, borderRadius:10, fontSize:11, fontWeight:800, cursor:'pointer', background: proto === p ? 'linear-gradient(135deg, #ec4899, #8b5cf6)' : 'rgba(255,255,255,0.04)', color:'#fff', border:`1px solid ${proto === p ? 'rgba(236,72,153,0.35)' : 'rgba(255,255,255,0.07)'}` }}>{p === 'nolva' ? 'Nolva' : p === 'combo' ? 'Clom+Nolva' : 'Scally-lite'}</button>
+                      <button key={p} onClick={() => setProto(p)} style={{ flex:1, minHeight:44, borderRadius:10, fontSize:11, fontWeight:800, cursor:'pointer', background: proto === p ? 'var(--accent-purple-solid, #7c3aed)' : 'var(--surface-2, #181d26)', color:'#fff', border:`1px solid ${proto === p ? 'rgba(236,72,153,0.35)' : 'rgba(255,255,255,0.07)'}` }}>{p === 'nolva' ? 'Nolva' : p === 'combo' ? 'Clom+Nolva' : 'Scally-lite'}</button>
                     ))}
                   </div>
                   <div style={{ fontSize:10, color:'#fff', marginTop:4 }}>Протокол: {pct.protocol}</div>
                   <div style={{ fontSize:10, color:'#fff', marginTop:4 }}>{pct.bloodworkAfter} · недели курса честные (из course_log, фолбэк 12)</div>
                   <button onClick={() => { saveCalcSnapshot('diagnostics', `ПКТ ${pct.startLabel} via ${pct.longestId}`); printHtml(buildCalcHtml('ПКТ-план', [['Старт', pct.startLabel], ['По препарату', pct.longestId], ['Протокол', pct.protocol], ['Кровь', pct.bloodworkAfter]])); }} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(236,72,153,0.22)', background:'rgba(236,72,153,0.10)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>💾 В историю + 🖨 Печать</button>
-                  <button onClick={() => downloadCsv('pct-plan.csv', [['Старт', 'По препарату', 'Протокол', 'Кровь'], [pct.startLabel, pct.longestId, pct.protocol, pct.bloodworkAfter]])} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 ПКТ CSV</button>
+                  <button onClick={() => downloadCsv('pct-plan.csv', [['Старт', 'По препарату', 'Протокол', 'Кровь'], [pct.startLabel, pct.longestId, pct.protocol, pct.bloodworkAfter]])} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 ПКТ CSV</button>
                 </div>
               );
             })()}
@@ -380,7 +380,7 @@ export const DiagnosticsTab: React.FC = () => {
       )}
 
       {!result && !loading && (
-        <div style={{ ...card, textAlign:'center', padding:24, borderStyle:'dashed', background:'rgba(22,22,26,0.32)' }}>
+        <div style={{ ...card, textAlign:'center', padding:24, borderStyle:'dashed', background:'var(--surface-2, #181d26)' }}>
           <div style={{ width:42, height:42, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 8px', background:'rgba(239,68,68,0.10)', border:'1px solid rgba(239,68,68,0.14)', fontSize:18 }}>🔬</div>
           <div style={{ fontSize:12, color:'#fff', fontWeight:600, lineHeight:1.4 }}>
             {diagDrugs.length > 0

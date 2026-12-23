@@ -421,8 +421,8 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         ...(open && dragOver
           ? {
               border: `1px dashed ${ACCENT}`,
-              background: 'linear-gradient(180deg, rgba(0,230,138,0.14), rgba(0,230,138,0.05))',
-              boxShadow: '0 0 0 2px rgba(0,230,138,0.18), inset 0 1px 0 rgba(255,255,255,0.06)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              boxShadow: 'none',
             }
           : {}),
         padding: open ? 12 : '4px 10px',
@@ -456,12 +456,12 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
             padding: 0,
             border: 'none',
             background: 'transparent',
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             textAlign: 'left',
             cursor: 'pointer',
           }}
         >
-          <span id="manual-import-title" style={{ fontSize: 12.5, fontWeight: 850, color: '#fff', ...ONE_LINE }}>
+          <span id="manual-import-title" style={{ fontSize: 12.5, fontWeight: 850, color: 'var(--text, #f8fafc)', ...ONE_LINE }}>
             📥 Импорт CSV / XLSX
           </span>
           {open && (
@@ -470,7 +470,7 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
                 fontSize: 9,
                 fontWeight: 700,
                 color: ACCENT,
-                background: 'rgba(0,230,138,0.10)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                 border: `1px solid ${ACCENT_BORDER}`,
                 borderRadius: 999,
                 padding: '2px 8px',
@@ -545,9 +545,9 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
             flexDirection: 'column',
             gap: 4,
             padding: '8px 10px',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             border: `1px solid ${ACCENT_BORDER}`,
-            background: 'rgba(0,230,138,0.06)',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
             fontSize: 11,
             lineHeight: 1.5,
             minWidth: 0,
@@ -557,7 +557,7 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
             📥 Импорт: «{pendingReport.summary.title}»
           </span>
           <span style={{ fontSize: 10, color: DIM_STRONG }}>Направление: ББ (направление из файла не читается)</span>
-          <span data-import-preview-summary="1" style={{ color: '#fff', overflowWrap: 'anywhere' }}>
+          <span data-import-preview-summary="1" style={{ color: 'var(--text, #f8fafc)', overflowWrap: 'anywhere' }}>
             {ruCount(pendingReport.summary.programs, RU_PROGRAMS)} · {ruCount(pendingReport.summary.weeks, RU_WEEKS)} ·{' '}
             {ruCount(pendingReport.summary.sessions, RU_SESSIONS)} · {ruCount(pendingReport.summary.blocks, RU_BLOCKS)}{' '}
             · {ruCount(pendingReport.summary.sets, RU_APPROACHES)}
@@ -636,7 +636,7 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
                   ? 'rgba(255,255,255,0.10)'
                   : 'rgba(0,230,138,0.25)'
             }`,
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: '8px 10px',
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',

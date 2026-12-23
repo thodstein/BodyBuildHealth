@@ -18,7 +18,7 @@ import { localIsoDate } from '../../../core/local-date';
 import { readSelectedDiaryDate, selectedDateLabel } from './diary/diary-selected-date';
 
 const cardBg: React.CSSProperties = {
-  background: '#18181b',
+  background: 'var(--surface-1, #12161d)',
   borderRadius: 18,
   border: '1px solid rgba(255,255,255,0.06)',
   boxShadow: '0 2px 16px rgba(0,0,0,0.2)',
@@ -27,7 +27,7 @@ const inputStyle: React.CSSProperties = {
   width: '100%',
   padding: '12px 14px',
   borderRadius: 12,
-  background: '#202023',
+  background: 'var(--surface-2, #181d26)',
   border: '1px solid rgba(255,255,255,0.06)',
   color: '#fff',
   fontSize: 13,
@@ -148,7 +148,7 @@ export const RecipesTabModern: React.FC = () => {
           ? accent
             ? `${accent}18`
             : 'linear-gradient(135deg,rgba(0,230,138,0.18),rgba(0,200,160,0.12))'
-          : '#202023',
+          : 'var(--surface-2, #181d26)',
         color: active ? accent || '#00e68a' : 'rgba(255,255,255,0.75)',
         boxShadow: active ? `0 2px 8px ${accent || '#00e68a'}20` : 'none',
       }}
@@ -309,7 +309,7 @@ export const RecipesTabModern: React.FC = () => {
         style={{
           padding: 16,
           borderRadius: 18,
-          background: 'linear-gradient(135deg,#0f1e15 0%,#1a2a1f 45%,#18181b 100%)',
+          background: 'linear-gradient(135deg,#0f1e15 0%,#1a2a1f 45%,var(--surface-1, #12161d) 100%)',
           border: '1px solid rgba(0,230,138,0.14)',
           boxShadow: '0 4px 24px rgba(0,230,138,0.08)',
           position: 'relative',
@@ -353,7 +353,7 @@ export const RecipesTabModern: React.FC = () => {
                   width: 36,
                   height: 36,
                   borderRadius: 10,
-                  background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                  background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -392,7 +392,7 @@ export const RecipesTabModern: React.FC = () => {
               fontSize: 11,
               fontWeight: 750,
               border: '1px solid rgba(0,230,138,0.3)',
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               color: '#000',
               boxShadow: '0 4px 14px rgba(0,230,138,0.25)',
               whiteSpace: 'nowrap',
@@ -442,7 +442,7 @@ export const RecipesTabModern: React.FC = () => {
           style={{
             ...cardBg,
             padding: 12,
-            background: 'linear-gradient(180deg, rgba(167,139,250,0.04) 0%, #18181b 100%)',
+            background: 'linear-gradient(180deg, rgba(167,139,250,0.04) 0%, var(--surface-1, #12161d) 100%)',
             border: '1px solid rgba(167,139,250,0.12)',
           }}
         >
@@ -532,7 +532,7 @@ export const RecipesTabModern: React.FC = () => {
                     style={{
                       padding: '8px 10px',
                       borderRadius: 12,
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       border: '1px solid rgba(167,139,250,0.10)',
                       display: 'flex',
                       alignItems: 'center',
@@ -697,7 +697,7 @@ export const RecipesTabModern: React.FC = () => {
             value={recSearch}
             onChange={(e) => setRecSearch(e.target.value)}
             placeholder="Поиск по названию, ингредиентам, тегам, описанию…"
-            style={{ ...inputStyle, paddingLeft: 36, paddingRight: recSearch ? 36 : 14, background: '#202023' }}
+            style={{ ...inputStyle, paddingLeft: 36, paddingRight: recSearch ? 36 : 14, background: 'var(--surface-2, #181d26)' }}
           />
           {recSearch && (
             <button
@@ -815,7 +815,7 @@ export const RecipesTabModern: React.FC = () => {
                       padding: '6px 10px',
                       minHeight: 44,
                       borderRadius: 8,
-                      background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                      background: active ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                       border: active ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.07)',
                       color: active ? '#00e68a' : 'rgba(255,255,255,0.8)',
                       fontSize: 12,
@@ -835,7 +835,7 @@ export const RecipesTabModern: React.FC = () => {
               padding: '6px 10px',
               minHeight: 44,
               borderRadius: 8,
-              background: showAdvanced ? 'rgba(0,230,138,0.12)' : '#202023',
+              background: showAdvanced ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
               border: showAdvanced ? '1px solid rgba(0,230,138,0.2)' : '1px solid rgba(255,255,255,0.06)',
               color: showAdvanced ? '#00e68a' : 'rgba(255,255,255,0.6)',
               cursor: 'pointer',
@@ -863,7 +863,7 @@ export const RecipesTabModern: React.FC = () => {
                   minWidth: 44,
                   minHeight: 44,
                   padding: '6px 9px',
-                  background: viewMode === 'grid' ? 'rgba(0,230,138,0.14)' : '#202023',
+                  background: viewMode === 'grid' ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                   color: viewMode === 'grid' ? '#00e68a' : 'rgba(255,255,255,0.5)',
                   border: 'none',
                   cursor: 'pointer',
@@ -880,7 +880,7 @@ export const RecipesTabModern: React.FC = () => {
                   minWidth: 44,
                   minHeight: 44,
                   padding: '6px 9px',
-                  background: viewMode === 'list' ? 'rgba(0,230,138,0.14)' : '#202023',
+                  background: viewMode === 'list' ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                   color: viewMode === 'list' ? '#00e68a' : 'rgba(255,255,255,0.5)',
                   border: 'none',
                   cursor: 'pointer',
@@ -932,7 +932,7 @@ export const RecipesTabModern: React.FC = () => {
                       fontWeight: proteinMin === v ? 700 : 500,
                       cursor: 'pointer',
                       border: proteinMin === v ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
-                      background: proteinMin === v ? 'rgba(0,230,138,0.12)' : '#202023',
+                      background: proteinMin === v ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
                       color: proteinMin === v ? '#00e68a' : 'rgba(255,255,255,0.6)',
                     }}
                   >
@@ -977,7 +977,7 @@ export const RecipesTabModern: React.FC = () => {
                         kcalRange[0] === a && kcalRange[1] === b
                           ? '1px solid #00e68a'
                           : '1px solid rgba(255,255,255,0.06)',
-                      background: kcalRange[0] === a && kcalRange[1] === b ? 'rgba(0,230,138,0.12)' : '#202023',
+                      background: kcalRange[0] === a && kcalRange[1] === b ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
                       color: kcalRange[0] === a && kcalRange[1] === b ? '#00e68a' : 'rgba(255,255,255,0.6)',
                     }}
                   >
@@ -1012,7 +1012,7 @@ export const RecipesTabModern: React.FC = () => {
                       fontWeight: timeMax === v ? 700 : 500,
                       cursor: 'pointer',
                       border: timeMax === v ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
-                      background: timeMax === v ? 'rgba(0,230,138,0.12)' : '#202023',
+                      background: timeMax === v ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
                       color: timeMax === v ? '#00e68a' : 'rgba(255,255,255,0.6)',
                     }}
                   >
@@ -1201,7 +1201,7 @@ export const RecipesTabModern: React.FC = () => {
               key={r.name + i}
               style={{
                 borderRadius: 16,
-                background: '#202023',
+                background: 'var(--surface-2, #181d26)',
                 border: '1px solid rgba(255,255,255,0.06)',
                 boxShadow: '0 4px 16px rgba(0,0,0,0.16)',
                 display: 'flex',
@@ -1216,7 +1216,7 @@ export const RecipesTabModern: React.FC = () => {
                   background: isBB
                     ? 'linear-gradient(135deg, rgba(167,139,250,0.18), rgba(0,230,138,0.12))'
                     : isMass
-                      ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(0,200,160,0.08))'
+                      ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                       : isCut
                         ? 'linear-gradient(135deg, rgba(96,165,250,0.14), rgba(59,130,246,0.08))'
                         : 'linear-gradient(135deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01))',
@@ -1425,7 +1425,7 @@ export const RecipesTabModern: React.FC = () => {
                           width: '100%',
                           height: '100%',
                           borderRadius: 999,
-                          background: '#202023',
+                          background: 'var(--surface-2, #181d26)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -1513,9 +1513,9 @@ export const RecipesTabModern: React.FC = () => {
                         height: '100%',
                         background:
                           proteinPct >= 30
-                            ? 'linear-gradient(90deg,#00e68a,#00c8a0)'
+                            ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
                             : proteinPct >= 20
-                              ? 'linear-gradient(90deg,#f59e0b,#f97316)'
+                              ? 'var(--warning, #ffa502)'
                               : 'rgba(255,255,255,0.15)',
                         borderRadius: 999,
                       }}
@@ -1613,7 +1613,7 @@ export const RecipesTabModern: React.FC = () => {
                       minHeight: 44,
                       borderRadius: 10,
                       border: '1px solid rgba(255,255,255,0.07)',
-                      background: isExpanded ? 'rgba(255,255,255,0.04)' : '#18181b',
+                      background: isExpanded ? 'rgba(255,255,255,0.04)' : 'var(--surface-1, #12161d)',
                       color: 'rgba(255,255,255,0.75)',
                       cursor: 'pointer',
                       fontSize: 10,
@@ -1654,7 +1654,7 @@ export const RecipesTabModern: React.FC = () => {
                       minHeight: 44,
                       borderRadius: 10,
                       border: '1px solid rgba(0,230,138,0.25)',
-                      background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                       color: '#000',
                       cursor: 'pointer',
                       fontSize: 10,
@@ -1671,7 +1671,7 @@ export const RecipesTabModern: React.FC = () => {
                     style={{
                       padding: 10,
                       borderRadius: 12,
-                      background: '#18181b',
+                      background: 'var(--surface-1, #12161d)',
                       border: '1px solid rgba(255,255,255,0.04)',
                     }}
                   >
@@ -1717,7 +1717,7 @@ export const RecipesTabModern: React.FC = () => {
                               minWidth: 22,
                               height: 22,
                               borderRadius: 999,
-                              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                               color: '#000',
                               display: 'flex',
                               alignItems: 'center',
@@ -1790,7 +1790,6 @@ export const RecipesTabModern: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             background: 'rgba(0,0,0,0.6)',
-            backdropFilter: 'blur(6px)',
           }}
           onClick={() => setPlanPicker(null)}
         >
@@ -1801,7 +1800,7 @@ export const RecipesTabModern: React.FC = () => {
               maxWidth: 320,
               padding: 14,
               borderRadius: 14,
-              background: '#202023',
+              background: 'var(--surface-2, #181d26)',
               border: '1px solid rgba(255,255,255,0.08)',
             }}
           >
@@ -1910,7 +1909,7 @@ export const RecipesTabModern: React.FC = () => {
             zIndex: 300,
             padding: '10px 16px',
             borderRadius: 12,
-            background: '#202023',
+            background: 'var(--surface-2, #181d26)',
             border: '1px solid rgba(0,230,138,0.2)',
             color: '#00e68a',
             fontSize: 11,
@@ -1947,7 +1946,7 @@ export const RecipesTabModern: React.FC = () => {
               maxWidth: 360,
               padding: 18,
               borderRadius: 18,
-              background: '#18181b',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(0,230,138,0.25)',
               boxShadow: '0 16px 48px rgba(0,0,0,0.5)',
             }}
@@ -1974,7 +1973,7 @@ export const RecipesTabModern: React.FC = () => {
                     fontSize: 12,
                     fontWeight: 700,
                     border: diaryPicker.meal === m ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
-                    background: diaryPicker.meal === m ? 'rgba(0,230,138,0.16)' : '#202023',
+                    background: diaryPicker.meal === m ? 'rgba(0,230,138,0.16)' : 'var(--surface-2, #181d26)',
                     color: diaryPicker.meal === m ? '#00e68a' : '#fff',
                   }}
                 >
@@ -1999,7 +1998,7 @@ export const RecipesTabModern: React.FC = () => {
                     fontSize: 12,
                     fontWeight: 700,
                     border: diaryPicker.servings === sv ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
-                    background: diaryPicker.servings === sv ? 'rgba(0,230,138,0.16)' : '#202023',
+                    background: diaryPicker.servings === sv ? 'rgba(0,230,138,0.16)' : 'var(--surface-2, #181d26)',
                     color: diaryPicker.servings === sv ? '#00e68a' : '#fff',
                   }}
                 >
@@ -2016,7 +2015,7 @@ export const RecipesTabModern: React.FC = () => {
                   minHeight: 44,
                   borderRadius: 10,
                   border: '1px solid rgba(255,255,255,0.1)',
-                  background: '#202023',
+                  background: 'var(--surface-2, #181d26)',
                   color: 'rgba(255,255,255,0.8)',
                   fontSize: 12,
                   fontWeight: 700,
@@ -2037,7 +2036,7 @@ export const RecipesTabModern: React.FC = () => {
                   minHeight: 44,
                   borderRadius: 10,
                   border: 'none',
-                  background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                  background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                   color: '#000',
                   fontSize: 12,
                   fontWeight: 800,

@@ -1053,7 +1053,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     padding: '8px 10px',
     borderRadius: 12,
     border: 'none',
-    background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+    background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
     color: '#000',
     fontSize: 12,
     fontWeight: 800,
@@ -1119,7 +1119,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               flex: 1,
               padding: '12px 14px',
               borderRadius: 12,
-              background: '#202023',
+              background: 'var(--surface-2, #181d26)',
               border: '1px solid rgba(255,255,255,0.07)',
               color: '#fff',
               fontSize: 16,
@@ -1190,7 +1190,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   alignItems: 'center',
                   gap: 5,
                   flexShrink: 0,
-                  background: isActive ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
+                  background: isActive ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
                   border: isActive ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
                   color: isActive ? '#000' : '#fff',
                   fontWeight: isActive ? 800 : 500,
@@ -1236,7 +1236,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 flex: 1,
                 padding: '10px 12px',
                 borderRadius: 10,
-                background: '#202023',
+                background: 'var(--surface-2, #181d26)',
                 border: '1px solid rgba(255,255,255,0.07)',
                 color: '#fff',
                 fontSize: 16,
@@ -1502,7 +1502,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   style={{
                     padding: '10px 12px',
                     borderRadius: 12,
-                    background: isEditing ? 'rgba(245,158,11,0.06)' : '#202023',
+                    background: isEditing ? 'rgba(245,158,11,0.06)' : 'var(--surface-2, #181d26)',
                     border: `1px solid ${isEditing ? 'rgba(245,158,11,0.25)' : 'rgba(255,255,255,0.06)'}`,
                     marginBottom: 6,
                   }}
@@ -1519,7 +1519,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           width: '100%',
                           padding: '8px 10px',
                           borderRadius: 8,
-                          background: '#18181b',
+                          background: 'var(--surface-1, #12161d)',
                           border: '1px solid rgba(255,255,255,0.06)',
                           color: '#fff',
                           fontSize: 16,
@@ -1551,7 +1551,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                                 width: '100%',
                                 padding: '6px',
                                 borderRadius: 6,
-                                background: '#18181b',
+                                background: 'var(--surface-1, #12161d)',
                                 border: '1px solid rgba(255,255,255,0.06)',
                                 color: '#fff',
                                 fontSize: 16,
@@ -1573,7 +1573,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             borderRadius: 8,
                             border: 'none',
                             cursor: 'pointer',
-                            background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                            background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                             color: '#000',
                             fontWeight: 700,
                             fontSize: 12,
@@ -1591,7 +1591,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             padding: '8px',
                             borderRadius: 8,
                             border: '1px solid rgba(255,255,255,0.08)',
-                            background: '#18181b',
+                            background: 'var(--surface-1, #12161d)',
                             color: 'rgba(255,255,255,0.7)',
                             fontSize: 12,
                             minHeight: 44,
@@ -1706,7 +1706,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             display: 'flex',
                             alignItems: 'center',
                             gap: 4,
-                            background: '#18181b',
+                            background: 'var(--surface-1, #12161d)',
                             borderRadius: 10,
                             padding: '2px 4px',
                           }}
@@ -1786,7 +1786,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                                 padding: '4px 10px',
                                 borderRadius: 8,
                                 border: '1px solid rgba(255,255,255,0.06)',
-                                background: q === v ? 'rgba(0,230,138,0.12)' : '#18181b',
+                                background: q === v ? 'rgba(0,230,138,0.12)' : 'var(--surface-1, #12161d)',
                                 color: q === v ? '#00e68a' : 'rgba(255,255,255,0.7)',
                                 cursor: 'pointer',
                                 fontSize: 11,
@@ -1895,7 +1895,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             style={{
               padding: 14,
               borderRadius: 16,
-              background: '#18181b',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(255,255,255,0.06)',
               scrollMarginTop: 8,
             }}
@@ -1938,7 +1938,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 padding: 12,
                 borderRadius: 12,
                 border: '1px solid rgba(255,255,255,0.06)',
-                background: '#202023',
+                background: 'var(--surface-2, #181d26)',
                 color: '#fff',
                 fontSize: 16,
                 resize: 'vertical',
@@ -2041,7 +2041,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 padding: '10px',
                 borderRadius: 10,
                 border: 'none',
-                background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                 color: '#000',
                 fontWeight: 700,
                 fontSize: 12,
@@ -2098,7 +2098,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       width: `${Math.max(4, Math.min(100, Math.round(ocrProgress * 100)))}%`,
                       height: '100%',
                       borderRadius: 999,
-                      background: 'linear-gradient(90deg,#00e68a,#00c8a0)',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                       transition: 'width 0.3s ease',
                     }}
                   />
@@ -2252,7 +2252,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         onClick={() => directAddNow(barcodeFound.product)}
                         aria-label="Сразу в дневник"
                         className="nd-addnow"
-                        style={{ ...nowBtnStyle, background: 'linear-gradient(135deg,#60a5fa,#3b82f6)', color: '#fff' }}
+                        style={{ ...nowBtnStyle, background: 'var(--info, #1e90ff)', color: '#fff' }}
                       >
                         ⚡
                       </button>
@@ -2968,7 +2968,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             className="nd-addnow"
                             style={{
                               ...nowBtnStyle,
-                              background: 'linear-gradient(135deg,#60a5fa,#3b82f6)',
+                              background: 'var(--info, #1e90ff)',
                               color: '#fff',
                             }}
                           >
@@ -4084,7 +4084,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                               padding: '6px 12px',
                               borderRadius: 10,
                               border: 'none',
-                              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                               color: '#000',
                               fontSize: 12,
                               fontWeight: 700,
@@ -4126,7 +4126,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                               width: 28,
                               height: 28,
                               borderRadius: 9,
-                              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -4181,7 +4181,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                               padding: '7px 14px',
                               borderRadius: 10,
                               border: 'none',
-                              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                               color: '#000',
                               fontWeight: 700,
                               fontSize: 12,
@@ -4320,7 +4320,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   padding: '10px',
                   borderRadius: 10,
                   border: 'none',
-                  background: parsedItems.length ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : 'rgba(255,255,255,0.06)',
+                  background: parsedItems.length ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'rgba(255,255,255,0.06)',
                   color: parsedItems.length ? '#000' : 'rgba(255,255,255,0.4)',
                   fontSize: 11,
                   fontWeight: 800,
@@ -4376,7 +4376,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
         {showCustomFood && (
           <div
             className="nd-cfood-panel"
-            style={{ padding: 12, borderRadius: 14, background: '#202023', border: '1px solid rgba(139,92,246,0.15)' }}
+            style={{ padding: 12, borderRadius: 14, background: 'var(--surface-2, #181d26)', border: '1px solid rgba(139,92,246,0.15)' }}
           >
             <input
               value={customFoodName}
@@ -4388,7 +4388,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 width: '100%',
                 padding: '10px 12px',
                 borderRadius: 10,
-                background: '#18181b',
+                background: 'var(--surface-1, #12161d)',
                 border: '1px solid rgba(255,255,255,0.06)',
                 color: '#fff',
                 fontSize: 16,
@@ -4419,7 +4419,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       width: '100%',
                       padding: '8px',
                       borderRadius: 8,
-                      background: '#18181b',
+                      background: 'var(--surface-1, #12161d)',
                       border: '1px solid rgba(255,255,255,0.06)',
                       color: '#fff',
                       fontSize: 16,
@@ -4455,7 +4455,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         borderRadius: 10,
                         border: 'none',
                         cursor: 'pointer',
-                        background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                        background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                         color: '#000',
                         fontWeight: 700,
                         fontSize: 12,
@@ -4563,7 +4563,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             alignItems: 'center',
             gap: 10,
             padding: '8px 12px calc(8px + max(env(safe-area-inset-bottom, 0px), 12px))',
-            background: 'linear-gradient(180deg, rgba(24,24,27,0.98), #18181b)',
+            background: 'var(--surface-1, #12161d)',
             borderTop: '1px solid rgba(0,230,138,0.18)',
             boxShadow: '0 -6px 20px rgba(0,0,0,0.35)',
           }}
@@ -4586,7 +4586,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               borderRadius: 10,
               border: 'none',
               cursor: 'pointer',
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               color: '#000',
               fontWeight: 800,
               fontSize: 13,

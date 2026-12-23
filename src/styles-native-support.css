@@ -29,15 +29,17 @@ html.app-native .train-sup.sup-apk {
 /* ─── 3. НАВИГАЦИЯ — safe-area + глубокое стекло ────────────────── */
 html.app-native .train-sup.sup-apk [data-sup='nav'] {
   bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px)) !important;
-  background: rgba(9, 18, 34, 0.88) !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55) !important;
-  backdrop-filter: blur(20px) saturate(160%) !important;
+  background: var(--surface-1, rgb(18, 22, 29)) !important;
+  box-shadow: var(--ath-shadow-elevated, 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px rgba(0, 0, 0, 0.42)) !important;
 }
 
 html.app-native .train-sup.sup-apk [data-sup='topbar'] {
-  top: env(safe-area-inset-top, 0px) !important;
-  background: rgba(9, 18, 34, 0.88) !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55) !important;
+  position: relative !important;
+  top: auto !important;
+  z-index: 1 !important;
+  background: var(--surface-1, rgb(18, 22, 29)) !important;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
 }
 
 /* ─── 4. ПИЛЮЛИ/ТАБЫ — свечение активного ───────────────────────── */
@@ -55,27 +57,27 @@ html.app-native .train-sup.sup-apk [data-sup='content'] {
 }
 
 html.app-native .train-sup.sup-apk [data-sup='catalog'] {
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk [data-sup='protocols'] {
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk [data-sup='calc'] {
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk [data-sup='stacks'] {
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk [data-sup='diary'] {
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk [data-sup='research'] {
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 /* ─── 6. ГЛАВНЫЙ CTA — усиленное свечение ───────────────────────── */
@@ -86,11 +88,9 @@ html.app-native .train-sup.sup-apk [data-sup='modal'] button[data-sup-cta='prima
 
 /* ─── 7. МОДАЛКИ — глубина и пружина шита ───────────────────────── */
 html.app-native .train-sup.sup-apk .sup-manualpick {
-  backdrop-filter: blur(14px) saturate(160%) !important;
 }
 
 html.app-native .train-sup.sup-apk .sup-modals {
-  backdrop-filter: blur(14px) saturate(160%) !important;
 }
 
 html.app-native .train-sup.sup-apk [data-sup='modal'] > div {
@@ -146,7 +146,7 @@ html.app-native .train-sup.sup-apk .sup-autocalc {
 }
 
 html.app-native .train-sup.sup-apk .sup-geninfo > div > div {
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk .sup-protocols [class*='sup-proto-'] > div {
@@ -162,11 +162,9 @@ html.app-native .train-sup.sup-apk .sup-calctools [role='button'][data-active='t
 }
 
 html.app-native .train-sup.sup-apk .sup-manualpick {
-  backdrop-filter: blur(14px) saturate(160%) !important;
 }
 
 html.app-native .train-sup.sup-apk .sup-modals {
-  backdrop-filter: blur(14px) saturate(160%) !important;
 }
 
 /* ─── 12. FAB НЕ ПЕРЕКРЫВАЕТСЯ ВНУТРЕННИМ ТАББАРОМ ──────────────────
@@ -188,7 +186,8 @@ html.app-native:has(.train-sup.sup-apk) .native-fab-wrap {
  * top вместо padding: высота бара не меняется → офсеты контента целы.
  * Fallback 28px: WebView часто отдаёт env()=0, реальная шторка ~28px+. */
 html.app-native .train-sup.sup-apk [data-sup='topbar'] {
-  top: max(env(safe-area-inset-top, 0px), 28px) !important;
+  top: auto !important;
+  padding-top: env(safe-area-inset-top, 0px) !important;
 }
 
 html.app-native .train-sup.sup-apk [data-sup='pills'] {
@@ -229,7 +228,7 @@ html.app-native .train-sup.sup-apk .sup-catalogview input[placeholder*='Поис
   min-height: 52px !important;
   font-size: 16px !important;
   border-radius: 14px !important;
-  background: rgba(6, 13, 29, 0.62) !important;
+  background: var(--surface-2, rgb(24, 29, 38)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
@@ -253,9 +252,8 @@ html.app-native .train-sup.sup-apk .sup-catalogview > div > button.support-pill 
 /* ─── 13.5. КАТАЛОГ: группы — стекло 56px с press ───────────────── */
 html.app-native .train-sup.sup-apk .sup-catalogview [style*='border-radius: 10'] {
   border-radius: 16px !important;
-  background: rgba(18, 22, 34, 0.62) !important;
-  backdrop-filter: blur(14px) saturate(150%) !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  background: var(--surface-2, rgb(24, 29, 38)) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk .sup-catalogview [style*='padding: 9px 12px'] {
@@ -302,16 +300,14 @@ html.app-native .train-sup.sup-apk .sup-catalogview button {
 
 /* раскрытая деталь вещества — стеклянный шит */
 html.app-native .train-sup.sup-apk .sup-catalogview [style*='background: rgba(0, 0, 0, 0.15)'] {
-  background: rgba(10, 14, 26, 0.66) !important;
-  backdrop-filter: blur(12px) saturate(150%) !important;
+  background: var(--surface-2, rgb(24, 29, 38)) !important;
   border-radius: 0 0 16px 16px !important;
 }
 
 /* тост каталога — над суббаром и глобальным навбаром */
 html.app-native .train-sup.sup-apk .sup-catalog-toast {
   bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important;
-  backdrop-filter: blur(14px) saturate(150%) !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 /* ─── 13.7. РАСЧЁТЫ 5-в-1: шапка-хаб стеклом ────────────────────── */
@@ -321,8 +317,7 @@ html.app-native .train-sup.sup-apk .sup-calctools {
 
 html.app-native .train-sup.sup-apk .sup-calctools > div:first-child {
   border-radius: 18px !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  backdrop-filter: blur(16px) saturate(150%) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 /* режимные карточки — тапы 96px, актив светится */
@@ -340,7 +335,6 @@ html.app-native .train-sup.sup-apk .sup-calctools [role='button'] {
 html.app-native .train-sup.sup-apk .sup-calctools [style*='position: sticky'] {
   top: 140px !important;
   z-index: 40 !important;
-  backdrop-filter: blur(14px) saturate(150%) !important;
   scroll-snap-type: x mandatory !important;
 }
 
@@ -482,8 +476,7 @@ html.app-native .train-sup.sup-apk .sup-research input {
 
 html.app-native .train-sup.sup-apk .sup-research .card {
   border-radius: 18px !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
-  backdrop-filter: blur(14px) saturate(150%) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk .sup-research button {
@@ -802,7 +795,7 @@ html.app-native .train-sup.sup-apk .sup-stacks input[placeholder*='Назван�
 
 html.app-native .train-sup.sup-apk .sup-stacks .card {
   border-radius: 18px !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
 html.app-native .train-sup.sup-apk .sup-stacks [style*='font-size: 8'] {
@@ -1387,19 +1380,16 @@ html.app-native .train-sup.sup-apk .sup-complaints [style*='font-size: 8'] {
 
 /* ─── 20.1. ГРУППЫ — стекло 16px с blur ────────────────────── */
 html.app-native .train-sup.sup-apk .sup-catalogview [style*='border-radius: 10'] {
-  background: linear-gradient(180deg, rgba(22,30,52,0.78), rgba(14,20,38,0.78)) !important;
+  background: var(--surface-1, rgb(18, 22, 29)) !important;
   border: 1px solid rgba(255,255,255,0.07) !important;
   box-shadow: 0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important;
-  backdrop-filter: blur(20px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
 }
 
 /* ─── 20.2. ПОИСК — стекло 14px, фокус лайм ───────────────── */
 html.app-native .train-sup.sup-apk .sup-catalogview input[placeholder*='Поиск'] {
-  background: rgba(6, 13, 29, 0.62) !important;
+  background: var(--surface-2, rgb(24, 29, 38)) !important;
   border: 1px solid rgba(255,255,255,0.08) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 32px rgba(0,0,0,0.32) !important;
-  backdrop-filter: blur(14px) saturate(150%) !important;
+  box-shadow: none !important;
 }
 html.app-native .train-sup.sup-apk .sup-catalogview input[placeholder*='Поиск']:focus {
   border-color: rgba(var(--accent-rgb), 0.45) !important;
@@ -1409,28 +1399,25 @@ html.app-native .train-sup.sup-apk .sup-catalogview input[placeholder*='Поис
 /* ─── 20.3. РАСКРЫТАЯ ДЕТАЛЬ — шит с blur ─────────────────── */
 html.app-native .train-sup.sup-apk .sup-catalogview [style*='background: rgba(0, 0, 0, 0.15)'] {
   background: rgba(10, 14, 26, 0.66) !important;
-  backdrop-filter: blur(20px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
   border-top: 1px solid rgba(var(--accent-rgb), 0.14) !important;
 }
 
 /* ─── 20.4. КНОПКА «+ Мой стек» — glow ─────────────────────── */
 html.app-native .train-sup.sup-apk .sup-catalogview button[style*='rgba(0,230,138,0.1)'] {
-  background: linear-gradient(135deg, var(--accent), #00c8a0) !important;
+  background: var(--accent) !important;
   color: rgba(6, 40, 28, 1) !important;
-  box-shadow: 0 8px 22px rgba(var(--accent-rgb), 0.28) !important;
+  box-shadow: none !important;
 }
 
 /* ─── 20.5. СТЕКИ — стекло 18px ────────────────────────────── */
 html.app-native .train-sup.sup-apk .sup-catalogview [style*='border-radius: 12'][style*='var(--bg-secondary)'] {
-  background: linear-gradient(180deg, rgba(22,30,52,0.82), rgba(14,20,38,0.82)) !important;
+  background: var(--surface-1, rgb(18, 22, 29)) !important;
   box-shadow: 0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important;
-  backdrop-filter: blur(20px) saturate(150%) !important;
 }
 
 /* ─── 20.6. САБ-ТАБЫ — glow активного ──────────────────────── */
 html.app-native .train-sup.sup-apk .sup-catalogview > div > button.support-pill[data-active='true'] {
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.2), 0 8px 22px rgba(var(--accent-rgb), 0.38) !important;
+  box-shadow: none !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -1441,49 +1428,40 @@ html.app-native .train-sup.sup-apk .sup-catalogview > div > button.support-pill[
 
 /* ─── 21.1. СТЕКИ — герой + список стекло ───────────────────── */
 html.app-native .train-sup.sup-apk .sup-stacks .card {
-  background: linear-gradient(180deg, rgba(22,30,52,0.78), rgba(14,20,38,0.78)) !important;
+  background: var(--surface-1, rgb(18, 22, 29)) !important;
   box-shadow: 0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important;
-  backdrop-filter: blur(20px) saturate(150%) !important;
   border-radius: 16px !important;
 }
 html.app-native .train-sup.sup-apk .sup-stacks input[placeholder*='Название'] {
-  background: rgba(6, 13, 29, 0.62) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 32px rgba(0,0,0,0.30) !important;
-  backdrop-filter: blur(14px) saturate(150%) !important;
+  background: var(--surface-2, rgb(24, 29, 38)) !important;
+  box-shadow: none !important;
 }
 html.app-native .train-sup.sup-apk .sup-stacks > div[style*='border-radius: 10'] {
-  backdrop-filter: blur(20px) saturate(150%) !important;
   box-shadow: 0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important;
 }
 
 /* ─── 21.2. ИЗБРАННОЕ — поиск + ряды стекло ────────────────── */
 html.app-native .train-sup.sup-apk .sup-fav input[placeholder*='Поиск'] {
-  background: rgba(6, 13, 29, 0.62) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 32px rgba(0,0,0,0.30) !important;
-  backdrop-filter: blur(14px) saturate(150%) !important;
+  background: var(--surface-2, rgb(24, 29, 38)) !important;
+  box-shadow: none !important;
 }
 html.app-native .train-sup.sup-apk .sup-fav [style*='border-radius: 8'] {
-  backdrop-filter: blur(20px) saturate(150%) !important;
   box-shadow: 0 16px 48px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06) !important;
 }
 
 /* ─── 21.3. ИССЛЕДОВАНИЯ — пилюли + карточки стекло ────────── */
 html.app-native .train-sup.sup-apk .sup-research .card {
-  backdrop-filter: blur(20px) saturate(150%) !important;
   box-shadow: 0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important;
 }
 html.app-native .train-sup.sup-apk .sup-research a[style*='border-radius: 8'] {
-  backdrop-filter: blur(14px) saturate(150%) !important;
   box-shadow: 0 12px 32px rgba(0,0,0,0.40), inset 0 1px 0 rgba(255,255,255,0.05) !important;
 }
 
 /* ─── 21.4. ДНЕВНИК — gauge-карта + ряды стекло ────────────── */
 html.app-native .train-sup.sup-apk .sup-diary > div[style*='border-radius: 14'] {
-  backdrop-filter: blur(20px) saturate(150%) !important;
   box-shadow: 0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important;
 }
 html.app-native .train-sup.sup-apk .sup-diary [style*='cursor: pointer'] {
-  backdrop-filter: blur(14px) saturate(150%) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -1570,7 +1548,6 @@ html.app-native .train-sup.sup-apk button[data-sup-io='diary-save'],
 html.app-native .train-sup.sup-apk button[data-sup-io='stack-save'],
 html.app-native .train-sup.sup-apk button[data-sup-io='calc-action'] {
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  backdrop-filter: blur(12px) saturate(150%) !important;
   font-variant-numeric: tabular-nums !important;
 }
 
@@ -1589,7 +1566,6 @@ html.app-native .train-sup.sup-apk [data-sup] button[style*='padding: 3px 6px'],
 html.app-native .train-sup.sup-apk [data-sup] button[style*='padding: 2px 8px'],
 html.app-native .train-sup.sup-apk [data-sup] button[style*='padding: 4px 8px'],
 html.app-native .train-sup.sup-apk [data-sup] button[style*='padding: 4px 10px'] {
-  backdrop-filter: blur(12px) saturate(150%) !important;
 }
 
 /* ─── 26.5. КОМПАКТ 380px: IO-ряды в столбик ───────────────────── */

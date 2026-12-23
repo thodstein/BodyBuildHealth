@@ -1524,6 +1524,7 @@ html.app-native .toast-container {
   bottom: calc(var(--nav-height) + max(env(safe-area-inset-bottom, 0px), 28px) + 16px) !important;
   left: 16px !important;
   right: 16px !important;
+  z-index: 20000 !important;
 }
 
 html.app-native .toast-item {
@@ -8809,10 +8810,39 @@ html.app-native .pf-rep-tab:focus-visible {
   outline-offset: 2px !important;
 }
 
+/* Profile/tool fields: override inline outline:none with the APK accent ring. */
+html.app-native .profile-inner input:focus-visible,
+html.app-native .profile-inner textarea:focus-visible,
+html.app-native .profile-inner select:focus-visible,
+html.app-native .pf-inner input:focus-visible,
+html.app-native .pf-inner textarea:focus-visible,
+html.app-native .pf-inner select:focus-visible,
+html.app-native .profile-hero input:focus-visible,
+html.app-native .profile-hero textarea:focus-visible,
+html.app-native .profile-hero select:focus-visible,
+html.app-native .pf-hero input:focus-visible,
+html.app-native .pf-hero textarea:focus-visible,
+html.app-native .pf-hero select:focus-visible,
+html.app-native .tool-screen input:focus-visible,
+html.app-native .tool-screen textarea:focus-visible,
+html.app-native .tool-screen select:focus-visible,
+html.app-native .pf-pve-overlay input:focus-visible,
+html.app-native .pf-pve-overlay textarea:focus-visible,
+html.app-native .pf-pve-overlay select:focus-visible,
+html.app-native .dm-overlay input:focus-visible,
+html.app-native .dm-overlay textarea:focus-visible,
+html.app-native .dm-overlay select:focus-visible,
+html.app-native .pf-search-overlay input:focus-visible,
+html.app-native .pf-search-overlay textarea:focus-visible,
+html.app-native .pf-search-overlay select:focus-visible {
+  outline: 2px solid rgba(var(--accent-rgb), 0.7) !important;
+  outline-offset: 2px !important;
+}
+
 /* РЈР·РєРёР№ С‚РµР»РµС„РѕРЅ 360px: С€Р°РїРєР° Рё hero РґС‹С€Р°С‚. */
 @media (max-width: 380px) {
   html.app-native .pf-head {
-    padding: 6px 8px !important;
+    padding: 6px 104px 6px 8px !important;
   }
   html.app-native .pf-subnav {
     padding: 6px 8px !important;
@@ -14806,11 +14836,11 @@ html.app-native .manual-constructor [data-manual-backup] button {
   }
 }
 
-/* --- 122. EXEC FAB SAFE AREA - «+» не накрывает карточки зон ---
- * На APK 412 dp плавающая «+» (56x56, x 340-396, y 737-793) ложилась на правый
- * нижний угол последней карточки зоны: тап «в шеврон» открывал speed-dial.
- * Резервируем высоту FAB над нижней навигацией. Только hero: на внутренних
- * экранах модуля FAB скрыт (см. onFabHiddenChange в App/TrainingScreen). */
+/* --- 122. EXEC FAB SAFE AREA - пїЅ+пїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ ---
+ * пїЅпїЅ APK 412 dp пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ+пїЅ (56x56, x 340-396, y 737-793) пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
+ * пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ: пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ speed-dial.
+ * пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ FAB пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅ hero: пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+ * пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ FAB пїЅпїЅпїЅпїЅпїЅ (пїЅпїЅ. onFabHiddenChange пїЅ App/TrainingScreen). */
 html.app-native .tp-herobody {
   padding-bottom: calc(var(--nav-height, 76px) + env(safe-area-inset-bottom) + 84px) !important;
 }
@@ -15167,4 +15197,88 @@ html.app-native .combat-constructor .cb-ready-weeks-preview {
   html.app-native .combat-constructor .cb-ped-dose-input {
     width: 100% !important;
   }
+}
+
+
+/* 116. NO FLOATING HEADERS - Athletic Precision (mobile ergonomics).
+   Р’СЃРµ РІРµСЂС…РЅРёРµ РїР°РЅРµР»Рё/С€Р°РїРєРё РѕСЃС‚Р°СЋС‚СЃСЏ РІ РїРѕС‚РѕРєРµ: РЅРёРєР°РєРёС… sticky/fixed С€Р°РїРѕРє. */
+html.app-native .profile-jump-row,
+html.app-native .training-subnav-card,
+html.app-native .labs-subtabs,
+html.app-native .risk-subtabs,
+html.app-native .pharma-subtabs,
+html.app-native .hub-diary .td-subnav,
+html.app-native .train-diaryhistory .th-filters,
+html.app-native .train-calendar .cal-head,
+html.app-native .train-library .lib-hero,
+html.app-native .train-library .lib-seg,
+html.app-native .train-library .lib-filters,
+html.app-native .train-library .lib-detail .lib-back,
+html.app-native .train-library .lib-composite,
+html.app-native .train-library .lib-exhead,
+html.app-native .train-library .lib-group > div:first-child,
+html.app-native .pf-subnav,
+html.app-native .nd-tabs,
+html.app-native .combat-planview .cb-plan-actions,
+html.app-native .training-tabs-head.tp-tabs-head,
+html.app-native .lib-manlib .lib-seg,
+html.app-native .nutrition-tabs-head,
+html.app-native .plan-tabbar-sticky {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--surface-1, #111827) !important;
+}
+html.app-native .train-library .lib-hero,
+html.app-native .train-library .lib-seg,
+html.app-native .train-library .lib-filters,
+html.app-native .train-library .lib-detail .lib-back,
+html.app-native .train-library .lib-composite,
+html.app-native .train-library .lib-exhead,
+html.app-native .train-library .lib-group > div:first-child,
+html.app-native .hub-diary .td-subnav,
+html.app-native .combat-planview .cb-plan-actions,
+html.app-native .training-tabs-head.tp-tabs-head,
+html.app-native .manual-sticky-top,
+html.app-native .editor-compactbar {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--surface-1, #111827) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.app-native .training-subnav-card,
+  html.app-native .pf-subnav,
+  html.app-native .training-tabs-head.tp-tabs-head {
+    transition: none !important;
+  }
+}
+
+/* 116b. FLAT SURFACES - Athletic Precision: Р±РµР· СЃС‚РµРєР»Р° Рё blur. */
+html.app-native .app *,
+html.app-native .app *::before,
+html.app-native .app *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 116c. DOCKED TABS - safe-area fallback for Android WebView (env may be 0). */
+html.app-native nav.tabs {
+  height: calc(var(--nav-height, 76px) + max(env(safe-area-inset-bottom, 0px), 28px)) !important;
+  padding: 6px max(env(safe-area-inset-right, 0px), 8px) max(env(safe-area-inset-bottom, 0px), 28px) max(env(safe-area-inset-left, 0px), 8px) !important;
+  border-radius: 20px 20px 0 0 !important;
+  background: var(--surface-1, #111827) !important;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+}
+html.app-native .manual-sticky-top,
+html.app-native .editor-compactbar {
+  background: transparent !important;
+  color: var(--text, #f8fafc) !important;
+}
+html.app-native .manual-sticky-top *,
+html.app-native .editor-compactbar * {
+  color: inherit;
 }

@@ -22,23 +22,23 @@ const cardStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   fontSize: 12,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.45,
 };
 
 const tipStyle: React.CSSProperties = {
-  border: '0.5px solid rgba(84,84,88,0.34)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   borderRadius: 12,
   padding: '8px 10px',
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
-  background: 'rgba(58,58,60,0.30)',
+  background: 'var(--surface-2, #181d26)',
 };
 
 const lineStyle: React.CSSProperties = {
   fontSize: 12,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.5,
   overflowWrap: 'anywhere',
 };
@@ -141,7 +141,7 @@ export const StrengthPlanCoachCard: React.FC<StrengthPlanCoachCardProps> = ({
                   style={tipStyle}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{tip.title}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>{tip.title}</span>
                     <Badge
                       style={{
                         fontSize: 10,

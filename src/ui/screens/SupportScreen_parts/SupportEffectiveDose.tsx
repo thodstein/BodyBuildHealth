@@ -289,7 +289,7 @@ const ParamNumber: React.FC<{
                   padding: '10px',
                   borderRadius: 10,
                   border: 'none',
-                  background: 'linear-gradient(135deg,#00e68a,#00c853)',
+                  background: 'var(--accent, #00e68a)',
                   color: '#000',
                   fontWeight: 800,
                   fontSize: 12,

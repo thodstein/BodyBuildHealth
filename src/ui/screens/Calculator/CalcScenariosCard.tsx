@@ -445,7 +445,7 @@ export const CalcScenariosCard: React.FC<CalcScenariosCardProps> = ({ state, cou
               minHeight: 44,
               padding: '4px 10px',
               background: 'transparent',
-              border: '1px solid rgba(255,255,255,0.18)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               color: 'rgba(255,255,255,0.78)',
               fontSize: 11,
             }}
@@ -604,7 +604,7 @@ export const CalcScenariosCard: React.FC<CalcScenariosCardProps> = ({ state, cou
       style={{
         marginBottom: 10,
         borderRadius: 14,
-        background: 'linear-gradient(135deg, rgba(96,165,250,0.07), rgba(139,92,246,0.04))',
+        background: 'rgba(96,165,250,0.07)',
         border: '1.5px solid rgba(96,165,250,0.18)',
         padding: '10px 12px',
       }}
@@ -759,7 +759,7 @@ export const CalcScenariosCard: React.FC<CalcScenariosCardProps> = ({ state, cou
                           borderRadius: 8,
                           border: '1px solid rgba(96,165,250,0.35)',
                           background: 'rgba(0,0,0,0.3)',
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           fontSize: 11,
                         }}
                       />
@@ -789,7 +789,7 @@ export const CalcScenariosCard: React.FC<CalcScenariosCardProps> = ({ state, cou
                           minWidth: 44,
                           padding: '4px 10px',
                           background: 'transparent',
-                          border: '1px solid rgba(255,255,255,0.18)',
+                          border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                           color: 'rgba(255,255,255,0.78)',
                         }}
                       >
@@ -824,7 +824,7 @@ export const CalcScenariosCard: React.FC<CalcScenariosCardProps> = ({ state, cou
                             minHeight: 44,
                             padding: '4px 6px',
                             background: 'transparent',
-                            border: '1px solid rgba(255,255,255,0.18)',
+                            border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                             color: 'rgba(255,255,255,0.78)',
                             fontSize: 11,
                           }}

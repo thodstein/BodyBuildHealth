@@ -21,9 +21,9 @@ const MODE_TITLES: Record<AutoRegMode, string> = {
 };
 
 const ACTIVE_COLOR: Record<AutoRegMode, string> = {
-  off: '#71717a',
-  auto: '#60a5fa',
-  diary: '#22c55e',
+  off: 'var(--text-muted, rgba(248,250,252,0.58))',
+  auto: 'var(--info, #1e90ff)',
+  diary: 'var(--accent, #00e68a)',
 };
 
 export const AutoRegModeSwitch: React.FC<{
@@ -41,7 +41,7 @@ export const AutoRegModeSwitch: React.FC<{
   return (
     <div data-pl={dataHook ?? 'autoreg-mode'} style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
       {showTitleLabel && (
-        <span style={{ fontSize: 10, fontWeight: 700, color: value === 'off' ? '#71717a' : ACTIVE_COLOR[value], marginRight: 4 }}>Авторегуляция:</span>
+        <span style={{ fontSize: 10, fontWeight: 700, color: value === 'off' ? 'var(--text-muted, rgba(248,250,252,0.58))' : ACTIVE_COLOR[value], marginRight: 4 }}>Авторегуляция:</span>
       )}
       {order.map((m) => {
         const active = value === m;
@@ -53,9 +53,9 @@ export const AutoRegModeSwitch: React.FC<{
             aria-pressed={active}
             title={MODE_TITLES[m]}
             style={{
-              padding: pad, borderRadius: 5, fontSize, fontWeight: 700, cursor: 'pointer', border: 'none',
-              background: active ? ACTIVE_COLOR[m] : 'rgba(255,255,255,0.08)',
-              color: active ? '#000' : '#fff',
+              minHeight: 44, padding: pad, borderRadius: 'var(--ath-radius-sm, 10px)', fontSize, fontWeight: 700, cursor: 'pointer', border: 'none',
+              background: active ? ACTIVE_COLOR[m] : 'var(--surface-3, #202733)',
+              color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
             }}
           >{AUTOREG_MODE_LABELS[m]}</button>
         );

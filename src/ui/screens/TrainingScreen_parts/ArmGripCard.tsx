@@ -133,7 +133,7 @@ export function ArmGripCard({
   };
 
   return (
-    <div className="train-armgrip" data-arm="grip-card">
+    <div className="train-armgrip ath-scope" data-arm="grip-card">
       <AdCard>
         <div className="ad-sec-t">✊ Хват — диагностика</div>
         <p className="ad-muted">

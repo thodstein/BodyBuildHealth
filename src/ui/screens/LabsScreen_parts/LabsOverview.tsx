@@ -83,7 +83,7 @@ export const LabsOverview: React.FC<{
           <span style={{ width:30, height:30, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(234,179,8,0.14)', border:'1px solid rgba(234,179,8,0.18)', fontSize:14 }}>💡</span>
           <div style={{ flex:1 }}>
             <div style={{ fontSize:11, fontWeight:800, color:'#fde68a' }}>Нет данных анализов</div>
-            <div style={{ fontSize:12, color:'#fff', marginTop:2, lineHeight:1.5 }}>Добавьте маркеры во вкладке «Текущие» или импортируйте PDF/фото — тогда появятся статистика, риски и графики.</div>
+            <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:2, lineHeight:1.5 }}>Добавьте маркеры во вкладке «Текущие» или импортируйте PDF/фото — тогда появятся статистика, риски и графики.</div>
           </div>
           <LabsBadge color="#eab308">старт</LabsBadge>
         </div>
@@ -94,9 +94,9 @@ export const LabsOverview: React.FC<{
           <span style={{ width:30, height:30, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(239,68,68,0.14)', border:'1px solid rgba(239,68,68,0.18)', fontSize:14 }}>🚫</span>
           <div style={{ flex:1 }}>
             <div style={{ fontSize:11, fontWeight:800, color:'#fecaca' }}>Применён штраф за отсутствие анализов</div>
-            <div style={{ fontSize:11, color:'#fff', marginTop:2, lineHeight:1.5 }}>Риски рассчитываются с повышающим коэффициентом. Снимите штраф после ввода данных.</div>
+            <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:2, lineHeight:1.5 }}>Риски рассчитываются с повышающим коэффициентом. Снимите штраф после ввода данных.</div>
           </div>
-          <button onClick={()=>setForceNoLabs(false)} style={{ padding:'10px 14px', borderRadius:999, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.06)', color:'#fff', fontSize:12, fontWeight:800, cursor:'pointer', minHeight:44 }}>Снять</button>
+          <button onClick={()=>setForceNoLabs(false)} style={{ padding:'10px 14px', borderRadius:999, border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize:12, fontWeight:800, cursor:'pointer', minHeight:48 }}>Снять</button>
         </div>
       )}
 
@@ -104,7 +104,7 @@ export const LabsOverview: React.FC<{
       {sex === 'female' && (
         <div data-female-labs-note style={{ ...LABS_CARD, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', display:'flex', gap:10, alignItems:'center' }}>
           <span style={{ width:30, height:30, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(244,114,182,0.14)', border:'1px solid rgba(244,114,182,0.22)', fontSize:13, flexShrink:0 }}>♀</span>
-          <div style={{ flex:1, fontSize:11, color:'#fff', lineHeight:1.5 }}>{FEMALE_LABS_TAB_NOTE}</div>
+          <div style={{ flex:1, fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>{FEMALE_LABS_TAB_NOTE}</div>
         </div>
       )}
 
@@ -118,17 +118,17 @@ export const LabsOverview: React.FC<{
           <LabsKpiCard icon={<NativeIcon name="arrowDown" size={14} />} label="Ниже" value={lowCount} color="#f97316" sub="нормы" />
         </div>
         {labs.length>0 && (
-          <div style={{ marginTop:12, height:8, background:'rgba(255,255,255,0.08)', borderRadius:999, overflow:'hidden', display:'flex', boxShadow:'inset 0 1px 2px rgba(0,0,0,0.2)' }}>
-            <div style={{ width:`${pctNormal}%`, background:'linear-gradient(90deg, #22c55e, #16a34a)', transition:'width 0.4s' }} />
-            <div style={{ width:`${labs.length? Math.round(highCount/labs.length*100):0}%`, background:'linear-gradient(90deg, #ef4444, #dc2626)' }} />
-            <div style={{ width:`${labs.length? Math.round(lowCount/labs.length*100):0}%`, background:'linear-gradient(90deg, #f97316, #ea580c)' }} />
+          <div style={{ marginTop:12, height:8, background:'var(--surface-2, #181d26)', borderRadius:999, overflow:'hidden', display:'flex', boxShadow:'inset 0 1px 2px rgba(0,0,0,0.2)' }}>
+            <div style={{ width:`${pctNormal}%`, background:'#22c55e', transition:'width 0.4s' }} />
+            <div style={{ width:`${labs.length? Math.round(highCount/labs.length*100):0}%`, background:'#ef4444' }} />
+            <div style={{ width:`${labs.length? Math.round(lowCount/labs.length*100):0}%`, background:'#f97316' }} />
             {unknownCount > 0 && <div data-labs-unknown-bar style={{ width:`${Math.round(unknownCount/labs.length*100)}%`, background:'#6b7280' }} />}
           </div>
         )}
         {abnormalCount>0 && (
           <div style={{ marginTop:10, padding:'12px 12px', borderRadius:14, background:'rgba(239,68,68,0.10)', border:'1px solid rgba(239,68,68,0.22)', borderLeft:'3px solid #ef4444', display:'flex', alignItems:'center', gap:10 }}>
             <span style={{ display:'inline-flex', color:'#f97316', flexShrink:0 }}><NativeIcon name="alertTriangle" size={14} /></span>
-            <span style={{ fontSize:12, color:'#fff', flex:1, lineHeight:1.5 }}><b>{abnormalCount}</b> из {labs.length} вне нормы — <b>{highCount} ↑</b> и <b>{lowCount} ↓</b>. Проверьте «Риски и индексы» и тренды.</span>
+            <span style={{ fontSize:12, color: 'var(--text, #f8fafc)', flex:1, lineHeight:1.5 }}><b>{abnormalCount}</b> из {labs.length} вне нормы — <b>{highCount} ↑</b> и <b>{lowCount} ↓</b>. Проверьте «Риски и индексы» и тренды.</span>
             <span style={{ fontSize:12, padding:'4px 10px', borderRadius:999, background:'rgba(239,68,68,0.16)', border:'1px solid rgba(239,68,68,0.25)', color:'#fecaca', fontWeight:800, flexShrink:0, fontVariantNumeric:'tabular-nums' }}>{Math.round(abnormalCount/labs.length*100)}%</span>
           </div>
         )}
@@ -146,11 +146,11 @@ export const LabsOverview: React.FC<{
               const sysAbn = systemLabs.filter(l=> { const s=getLabStatus(l, sex); return s==='high'||s==='low'; }).length;
               const sysUnknown = systemLabs.filter(l => getLabStatus(l, sex) === 'unknown').length;
               return (
-                <div key={system} style={{ borderRadius:14, overflow:'hidden', border:`1px solid ${color}18`, background:'rgba(255,255,255,0.02)' }}>
+                <div key={system} style={{ borderRadius:14, overflow:'hidden', border:`1px solid ${color}18`, background:'var(--surface-subtle, rgba(255,255,255,0.045))' }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8, padding:'10px 11px', background: color+'10', borderBottom:`1px solid ${color}14` }}>
                     <span style={{ width:28, height:28, borderRadius:9, display:'flex', alignItems:'center', justifyContent:'center', background: color+'18', border:`1px solid ${color}22`, color }}><NativeIcon name={icon} size={14} /></span>
-                    <span style={{ fontSize:12, fontWeight:800, color:'#fff', flex:1 }}>{label}</span>
-                    <span style={{ fontSize:11, color:'#fff', fontWeight:700 }}>{systemLabs.length} маркеров</span>
+                    <span style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', flex:1 }}>{label}</span>
+                    <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', fontWeight:700 }}>{systemLabs.length} маркеров</span>
                     {sysAbn>0 ? <LabsBadge color="#ef4444" small>{sysAbn} вне</LabsBadge> : sysUnknown>0 ? <LabsBadge color="#6b7280" small>без вывода: {sysUnknown}</LabsBadge> : <LabsBadge color={LABS_ACCENT} small>в норме</LabsBadge>}
                   </div>
                   <div className="labs-sys-grid" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(160px, 1fr))', gap:8, padding:10 }}>
@@ -166,15 +166,15 @@ export const LabsOverview: React.FC<{
                       return (
                         <div key={lab.code+'-'+lab.date} style={{
                           display:'flex', alignItems:'center', gap:10, padding:'12px 12px', borderRadius:14,
-                          background: isAbn? statusColor+'12' : 'rgba(255,255,255,0.03)', border:`1px solid ${isAbn? statusColor+'22' : 'rgba(140,190,255,0.12)'}`,
+                          background: isAbn? statusColor+'12' : 'var(--surface-subtle, rgba(255,255,255,0.045))', border:`1px solid ${isAbn? statusColor+'22' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                           borderLeft:`3px solid ${statusColor}`, minWidth:0, minHeight:64,
                         }}>
                           <div style={{ flex:1, minWidth:0 }}>
-                            <div style={{ fontSize:13, fontWeight:800, color:'#fff', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{lab.name || lab.code}</div>
-                            <div style={{ fontSize:11, color:'#fff', marginTop:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{lab.code} • {refInfo || '—'}</div>
+                            <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{lab.name || lab.code}</div>
+                            <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{lab.code} • {refInfo || '—'}</div>
                           </div>
                           <div style={{ textAlign:'right', flexShrink:0 }}>
-                            <div style={{ fontSize:16, fontWeight:900, color: statusColor, lineHeight:1, fontVariantNumeric:'tabular-nums' }}>{labValueLabel(lab.value, lab.bound)}<span style={{ fontSize:10, color:'#fff', marginLeft:3, fontWeight:700 }}>{lab.unit||''}</span></div>
+                            <div style={{ fontSize:16, fontWeight:900, color: statusColor, lineHeight:1, fontVariantNumeric:'tabular-nums' }}>{labValueLabel(lab.value, lab.bound)}<span style={{ fontSize:10, color: 'var(--text, #f8fafc)', marginLeft:3, fontWeight:700 }}>{lab.unit||''}</span></div>
                             <div style={{ marginTop:4, display:'inline-flex', alignItems:'center', gap:3, fontSize:10, fontWeight:800, padding:'2px 8px', borderRadius:999, background: statusColor+'1E', border:`1px solid ${statusColor}30`, color: statusColor }}>{statusIcon} {status==='high'?'выше': status==='low'?'ниже': status==='unknown'?(lab.bound ? 'без вывода' : 'нет нормы'):'норма'}</div>
                           </div>
                         </div>
@@ -191,7 +191,7 @@ export const LabsOverview: React.FC<{
             icon={<NativeIcon name="flask" size={32} />}
             title="Нет маркеров в этой фазе"
             desc="Введите анализы во вкладке «Текущие» или импортируйте PDF/фото. Данные группируются по системам автоматически."
-            action={<span style={{ fontSize:13, fontWeight:800, padding:'12px 20px', borderRadius:999, background:'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))', color:'#0a1a08', display:'inline-flex', alignItems:'center', gap:6, minHeight:44, boxShadow:'0 8px 22px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' }}>＋ Перейти к вводу</span>}
+            action={<span style={{ fontSize:13, fontWeight:800, padding:'12px 20px', borderRadius:999, background:'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', display:'inline-flex', alignItems:'center', gap:6, minHeight:48, boxShadow: 'none' }}>＋ Перейти к вводу</span>}
           />
       )}
     </div>

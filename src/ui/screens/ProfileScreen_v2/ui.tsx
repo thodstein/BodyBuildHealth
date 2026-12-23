@@ -141,12 +141,10 @@ export const staggerDelay = (index: number, base = 0.08): React.CSSProperties =>
 });
 
 export const glassCard: React.CSSProperties = {
-  background: 'linear-gradient(180deg, rgba(30,30,34,0.85), rgba(18,18,21,0.9))',
-  backdropFilter: 'blur(20px) saturate(160%)',
-  WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-  borderRadius: 20,
-  border: '1px solid rgba(255,255,255,0.09)',
-  boxShadow: '0 12px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07)',
+  background: 'var(--surface-1, #12161d)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: 20,
   marginBottom: 14,
   animation: animations.slideUp,
@@ -154,17 +152,16 @@ export const glassCard: React.CSSProperties = {
 
 export const glassCardElevated: React.CSSProperties = {
   ...glassCard,
-  boxShadow: `0 16px 48px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.2), inset 0 1px 0 ${c.glassHighlight}`,
-  border: `1px solid ${c.glassBorder}`,
+  background: 'var(--surface-2, #181d26)',
+  boxShadow: 'var(--ath-shadow-card)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
 };
 
 export const glassTile: React.CSSProperties = {
-  background: c.glass,
-  backdropFilter: 'blur(16px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-  borderRadius: 16,
-  border: `1px solid ${c.glassBorder}`,
-  boxShadow: `0 4px 20px rgba(0,0,0,0.24), inset 0 1px 0 ${c.glassHighlight}`,
+  background: 'var(--surface-2, #181d26)',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: '14px 16px',
   transition: 'transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.2s',
 };
@@ -189,13 +186,8 @@ export const chipGlass = (active: boolean, color: string): React.CSSProperties =
   padding: '0 12px',
   borderRadius: 999,
   cursor: 'pointer',
-  border: `1px solid ${active ? `${withAlpha(color, '66')}` : c.glassBorder}`,
-  background: active ? `${withAlpha(color, '22')}` : c.glass,
-  backdropFilter: 'blur(16px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-  boxShadow: active
-    ? `0 2px 10px ${withAlpha(color, '33')}, inset 0 1px 0 ${c.glassHighlight}`
-    : `inset 0 1px 0 ${c.glassHighlight}`,
+  border: `1px solid ${active ? `${withAlpha(color, '66')}` : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+  background: active ? `${withAlpha(color, '22')}` : 'var(--surface-2, #181d26)',
   color: active ? color : colors.textMuted,
   fontSize: 11.5,
   fontWeight: 500,
@@ -349,15 +341,15 @@ export const tabCard: React.CSSProperties = {
 };
 
 export const inputBase: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.05)',
-  border: '1px solid rgba(255,255,255,0.10)',
-  borderRadius: 13,
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   padding: '10px 12px',
   color: colors.text,
   fontSize: 16,
   outline: 'none',
   transition: 'border-color 0.15s, box-shadow 0.15s',
-  minHeight: 44,
+  minHeight: 48,
 };
 
 export const inputStyle: React.CSSProperties = {
@@ -550,14 +542,11 @@ export const BoolChip: React.FC<{
         fontSize: 12.5,
         fontWeight: checked ? 800 : 600,
         cursor: 'pointer',
-        border: `1px solid ${checked ? c : 'rgba(255,255,255,0.10)'}`,
-        background: checked
-          ? `linear-gradient(135deg, ${withAlpha(c, '30')}, ${withAlpha(c, '12')})`
-          : 'rgba(255,255,255,0.04)',
-        color: checked ? '#fff' : 'rgba(255,255,255,0.65)',
+        border: `1px solid ${checked ? c : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+        background: checked ? withAlpha(c, '24') : 'var(--surface-2, #181d26)',
+        color: checked ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
         transition: 'all 0.2s',
         minHeight: 44,
-        boxShadow: checked ? `0 4px 14px ${withAlpha(c, '28')}, inset 0 1px 0 rgba(255,255,255,0.12)` : 'none',
       }}
     >
       {checked ? '✓ ' : ''}
@@ -730,19 +719,13 @@ export const AccordionSection: React.FC<{
       className="profile-accordion pf-acc"
       data-open={open}
       style={{
-        background: open
-          ? 'linear-gradient(180deg, rgba(32,32,37,0.92), rgba(18,18,21,0.94))'
-          : 'linear-gradient(180deg, rgba(26,26,30,0.85), rgba(18,18,21,0.9))',
-        backdropFilter: 'blur(20px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-        borderRadius: 20,
-        border: `1px solid ${open ? withAlpha(c, '30') : 'rgba(255,255,255,0.09)'}`,
-        boxShadow: open
-          ? `0 14px 36px rgba(0,0,0,0.4), 0 0 0 1px ${withAlpha(c, '12')}, inset 0 1px 0 rgba(255,255,255,0.08)`
-          : '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
+        background: open ? 'var(--surface-2, #181d26)' : 'var(--surface-1, #12161d)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        border: `1px solid ${open ? withAlpha(c, '45') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+        boxShadow: 'var(--ath-shadow-card)',
         padding: 0,
         overflow: 'hidden',
-        scrollMarginTop: 120, // для smooth scroll с учётом sticky quick-jump
+        scrollMarginTop: 12,
         position: 'relative',
         transition: 'border-color 0.25s, box-shadow 0.25s',
         animation: animations.slideUp,
@@ -799,7 +782,7 @@ export const AccordionSection: React.FC<{
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 15.5, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>
+            <span style={{ fontSize: 15.5, fontWeight: 800, color: colors.text, letterSpacing: -0.2 }}>
               {tr(locale, title)}
             </span>
             {badge && (
@@ -821,7 +804,7 @@ export const AccordionSection: React.FC<{
             )}
           </div>
           {subtitle && (
-            <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 3, lineHeight: 1.4 }}>
               {tr(locale, subtitle)}
             </div>
           )}
@@ -835,12 +818,10 @@ export const AccordionSection: React.FC<{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: open
-              ? `linear-gradient(135deg, ${withAlpha(c, '30')}, ${withAlpha(c, '12')})`
-              : 'rgba(255,255,255,0.06)',
-            border: `1px solid ${open ? withAlpha(c, '40') : 'rgba(255,255,255,0.10)'}`,
+            background: open ? withAlpha(c, '24') : 'var(--surface-2, #181d26)',
+            border: `1px solid ${open ? withAlpha(c, '45') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
             fontSize: 14,
-            color: open ? '#fff' : colors.textMuted,
+            color: open ? colors.text : colors.textMuted,
             transition: 'transform 0.25s',
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
           }}
@@ -1312,8 +1293,6 @@ export const PopupValueEditor: React.FC<{
               alignItems: 'flex-end',
               justifyContent: 'center',
               background: 'rgba(0,0,0,0.62)',
-              backdropFilter: 'blur(6px)',
-              WebkitBackdropFilter: 'blur(6px)',
               animation: 'pve-overlay-in 0.18s ease',
             }}
             onClick={() => setOpen(false)}

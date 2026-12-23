@@ -17,18 +17,18 @@ import { PL_NORM_TABLES, classifyTotal, findCategory, findCategoryByLabel, class
 import { getProfile } from '../../../core/profile-manager';
 import { localIsoDate } from '../../../core/local-date';
 
-const CARD: React.CSSProperties = { background: 'var(--glass-bg)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 'var(--radius-sm)', padding: 12, margin: '6px 0' };
-const ACCENT = '#00e68a';
-const H: React.CSSProperties = { color: '#fff', fontSize: 14, fontWeight: 600, margin: '4px 0 6px' };
-const SMALL: React.CSSProperties = { color: '#fff', fontSize: 12, lineHeight: 1.4 };
-const LABEL: React.CSSProperties = { color: '#fff', fontSize: 11, margin: '4px 0 2px' };
-const IN: React.CSSProperties = { background: '#18181b', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '8px', minHeight: 38, width: '100%', boxSizing: 'border-box' as const };
-const ROW: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' };
-const zoneColor = (z: string) => z === 'dangerous' ? '#ef4444' : z === 'caution' ? '#f59e0b' : z === 'undertrained' ? '#60a5fa' : ACCENT;
+const CARD: React.CSSProperties = { background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', padding: 12, margin: '6px 0', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
+const ACCENT = 'var(--accent, #00e68a)';
+const H: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 14, fontWeight: 700, margin: '4px 0 6px' };
+const SMALL: React.CSSProperties = { color: 'var(--text-secondary, rgba(248,250,252,0.82))', fontSize: 12, lineHeight: 1.4 };
+const LABEL: React.CSSProperties = { color: 'var(--text-muted, rgba(248,250,252,0.58))', fontSize: 11, margin: '4px 0 2px', textTransform: 'uppercase', letterSpacing: '0.04em' };
+const IN: React.CSSProperties = { background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '8px', minHeight: 48, width: '100%', boxSizing: 'border-box' as const };
+const ROW: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' };
+const zoneColor = (z: string) => z === 'dangerous' ? 'var(--danger, #ff4757)' : z === 'caution' ? 'var(--warning, #ffa502)' : z === 'undertrained' ? 'var(--info, #1e90ff)' : ACCENT;
 
-const SEC: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10, marginBottom: 8, fontWeight: 700, fontSize: 13, color: '#fff', background: 'rgba(255,255,255,0.04)', borderLeft: '3px solid var(--accent)' };
+const SEC: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 'var(--ath-radius-sm, 10px)', marginBottom: 8, fontWeight: 700, fontSize: 13, color: 'var(--text, #f8fafc)', background: 'var(--surface-2, #181d26)', borderLeft: '3px solid var(--accent, #00e68a)' };
 const Badge: React.FC<{ color: string; children: React.ReactNode }> = ({ color, children }) => (
-  <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 700, color, background: color + '22', border: '1px solid ' + color + '55' }}>{children}</span>
+  <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 'var(--ath-radius-sm, 10px)', fontSize: 10, fontWeight: 700, color, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))' }}>{children}</span>
 );
 
 
@@ -51,7 +51,7 @@ export const FFChart: React.FC<{ series: { date: string; fitness: number; fatigu
     const xStep = drawW / (series.length - 1);
     const y = (v: number) => pad.top + drawH - ((v - min) / span) * drawH;
     ctx.strokeStyle = '#3a3a3c'; ctx.beginPath(); ctx.moveTo(pad.left, pad.top + drawH/2); ctx.lineTo(w-pad.right, pad.top+drawH/2); ctx.stroke();
-    ctx.strokeStyle = ACCENT; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = '#00e68a'; ctx.lineWidth = 2; ctx.beginPath();
     perf.forEach((v, i) => { const x = pad.left + i * xStep; i === 0 ? ctx.moveTo(x, y(v)) : ctx.lineTo(x, y(v)); });
     ctx.stroke();
   }, [series]);
@@ -152,70 +152,70 @@ export const ProMetricsPanel: React.FC = () => {
 
   return (
     <div className="pl-prometrics">
-      <div style={{ ...H, fontSize: 16, margin: "0 0 8px" }}>🧮 Pro-метрики <span style={{ fontSize: 10, color: "#fff", fontWeight: 400 }}>проф-движки: e1RM · нагрузка · VBT · авторегуляция · относ. сила · прогрессии</span></div>
+      <div style={{ ...H, fontSize: 16, margin: "0 0 8px" }}>🧮 Pro-метрики <span style={{ fontSize: 10, color: "var(--text, #f8fafc)", fontWeight: 400 }}>проф-движки: e1RM · нагрузка · VBT · авторегуляция · относ. сила · прогрессии</span></div>
 
       {/* Относительная сила */}
       <div style={CARD}>
-        <div style={{ ...SEC, borderLeftColor: '#a855f7' }}>🏋️ Калькулятор «сила / масса»</div>
+        <div style={{ ...SEC, borderLeftColor: 'var(--accent-purple, #a78bfa)' }}>🏋️ Калькулятор «сила / масса»</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-          <div><div style={LABEL}>Присед, кг</div><input style={IN} type="number" value={squat} onChange={e => setSquat(+e.target.value || 0)} /></div>
-          <div><div style={LABEL}>Жим лёжа, кг</div><input style={IN} type="number" value={bench} onChange={e => setBench(+e.target.value || 0)} /></div>
-          <div><div style={LABEL}>Тяга, кг</div><input style={IN} type="number" value={deadlift} onChange={e => setDeadlift(+e.target.value || 0)} /></div>
+          <div><div style={LABEL}>Присед, кг</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={squat} onChange={e => setSquat(+e.target.value || 0)} /></div>
+          <div><div style={LABEL}>Жим лёжа, кг</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={bench} onChange={e => setBench(+e.target.value || 0)} /></div>
+          <div><div style={LABEL}>Тяга, кг</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={deadlift} onChange={e => setDeadlift(+e.target.value || 0)} /></div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 8 }}>
-          <div><div style={LABEL}>Вес тела, кг</div><input style={IN} type="number" value={bw} onChange={e => setBw(+e.target.value || 1)} /></div>
+          <div><div style={LABEL}>Вес тела, кг</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={bw} onChange={e => setBw(+e.target.value || 1)} /></div>
           <div><div style={LABEL}>Пол</div><select style={IN} value={sex} onChange={e => setSex(e.target.value as any)}><option value="male">М</option><option value="female">Ж</option></select></div>
           <div style={{ textAlign: 'center' }}>
             <div style={LABEL}>Тотал</div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: ACCENT, lineHeight: '38px' }}>{total} <span style={{ fontSize: 10, color: '#fff', fontWeight: 400 }}>кг</span></div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: ACCENT, lineHeight: '38px' }}>{total} <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', fontWeight: 400 }}>кг</span></div>
           </div>
         </div>
 
         {/* Per-lift relative strength bars */}
         <div style={{ marginTop: 10 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 6 }}>Относительная сила по движениям (× веса тела)</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>Относительная сила по движениям (× веса тела)</div>
           {[
-            { label: 'Присед', value: liftRel.squat, color: '#ef4444' },
-            { label: 'Жим', value: liftRel.bench, color: '#3b82f6' },
-            { label: 'Тяга', value: liftRel.deadlift, color: '#f59e0b' },
+            { label: 'Присед', value: liftRel.squat, color: 'var(--danger, #ff4757)' },
+            { label: 'Жим', value: liftRel.bench, color: 'var(--info, #1e90ff)' },
+            { label: 'Тяга', value: liftRel.deadlift, color: 'var(--warning, #ffa502)' },
           ].map(l => {
             const pct = Math.min(100, (l.value / 4) * 100);
             const level = l.value >= 2.5 ? 'Элита' : l.value >= 2.0 ? 'Опытный' : l.value >= 1.5 ? 'Средний' : 'Новичок';
-            const lvlColor = l.value >= 2.5 ? ACCENT : l.value >= 2.0 ? '#60a5fa' : l.value >= 1.5 ? '#f59e0b' : '#fff';
+            const lvlColor = l.value >= 2.5 ? ACCENT : l.value >= 2.0 ? 'var(--info, #1e90ff)' : l.value >= 1.5 ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)';
             return (
               <div key={l.label} style={{ marginBottom: 4 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#fff', marginBottom: 1 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 1 }}>
                   <span>{l.label}</span>
                   <span>{l.value}× <span style={{ color: lvlColor }}>({level})</span></span>
                 </div>
-                <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.06)' }}>
+                <div style={{ height: 4, borderRadius: 2, background: 'var(--surface-2, #181d26)' }}>
                   <div style={{ height: '100%', width: `${pct}%`, borderRadius: 2, background: l.color, opacity: 0.7 }} />
                 </div>
               </div>
             );
           })}
         </div>
-        <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, background: 'rgba(239,68,68,0.04)', border: '1px solid rgba(239,68,68,0.08)', fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
-          <b style={{ color: '#fff' }}>Как читать график по движениям:</b> длина полосы — килограммы движения ÷ вес тела (×BW). Пороги для мужчин: присед 1.5/2.0/2.5, жим 1.0/1.3/1.6, тяга 2.0/2.5/3.0; для женщин — на ~30% ниже. Самая короткая полоса = отстающее движение (слабейшая группа). Переключатель пола выше меняет пороги и расчёт очков.
+        <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger, #ff4757)', fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
+          <b style={{ color: 'var(--text, #f8fafc)' }}>Как читать график по движениям:</b> длина полосы — килограммы движения ÷ вес тела (×BW). Пороги для мужчин: присед 1.5/2.0/2.5, жим 1.0/1.3/1.6, тяга 2.0/2.5/3.0; для женщин — на ~30% ниже. Самая короткая полоса = отстающее движение (слабейшая группа). Переключатель пола выше меняет пороги и расчёт очков.
         </div>
 
-        <div style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 8 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>Коэффициенты (тотал) — DOTS/Wilks/IPF GL + относительная</div>
-          <div style={ROW}><span>Wilks</span><b style={{ color: '#fff' }}>{rs.wilks}</b></div>
+        <div style={{ marginTop: 8, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', paddingTop: 8 }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>Коэффициенты (тотал) — DOTS/Wilks/IPF GL + относительная</div>
+          <div style={ROW}><span>Wilks</span><b style={{ color: 'var(--text, #f8fafc)' }}>{rs.wilks}</b></div>
           <div style={ROW}><span>DOTS</span><b style={{ color: ACCENT }}>{rs.dots} — {rs.classification.label}</b></div>
-          <div style={ROW}><span>IPF GLI</span><b style={{ color: '#fff' }}>{rs.ipfGL}</b></div>
-          <div style={ROW}><span>Allometric (×bw<sup>⅔</sup>)</span><b style={{ color: '#fff' }}>{rs.allometric}</b></div>
-          <div style={ROW}><span>Относит. (тотал/вес)</span><b style={{ color: '#fff' }}>{rs.relative}×</b></div>
+          <div style={ROW}><span>IPF GLI</span><b style={{ color: 'var(--text, #f8fafc)' }}>{rs.ipfGL}</b></div>
+          <div style={ROW}><span>Allometric (×bw<sup>⅔</sup>)</span><b style={{ color: 'var(--text, #f8fafc)' }}>{rs.allometric}</b></div>
+          <div style={ROW}><span>Относит. (тотал/вес)</span><b style={{ color: 'var(--text, #f8fafc)' }}>{rs.relative}×</b></div>
         </div>
-        <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.1)', fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
-          <b style={{ color: '#fff' }}>Что это:</b> {NORM_EXPLANATIONS.points}<br />
-          <b style={{ color: '#fff' }}>Как читать:</b> DOTS/Wilks — полиномиальная компенсация веса (чем тяжелее, тем меньше очков за кг). IPF GL — 0-120 (100+ элита). Относительная — тотал/вес (простая, но игнорирует аллометрию). Все уже с учётом пола ({sex === 'female' ? 'женские коэффициенты' : 'мужские'}).
+        <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, background: 'var(--info-soft, rgba(56,189,248,0.14))', border: '1px solid var(--info, #1e90ff)', fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
+          <b style={{ color: 'var(--text, #f8fafc)' }}>Что это:</b> {NORM_EXPLANATIONS.points}<br />
+          <b style={{ color: 'var(--text, #f8fafc)' }}>Как читать:</b> DOTS/Wilks — полиномиальная компенсация веса (чем тяжелее, тем меньше очков за кг). IPF GL — 0-120 (100+ элита). Относительная — тотал/вес (простая, но игнорирует аллометрию). Все уже с учётом пола ({sex === 'female' ? 'женские коэффициенты' : 'мужские'}).
         </div>
       </div>
 
       {/* ── Нормативы по весовой категории ── */}
       <div style={CARD}>
-        <div style={{ ...SEC, borderLeftColor: '#f59e0b' }}>📋 Разрядные нормативы (весовая категория)</div>
+        <div style={{ ...SEC, borderLeftColor: 'var(--warning, #ffa502)' }}>📋 Разрядные нормативы (весовая категория)</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
           <div>
             <div style={LABEL}>Федерация</div>
@@ -239,28 +239,28 @@ export const ProMetricsPanel: React.FC = () => {
             <option value="__auto">Авто: {autoCat.label} (по {bw} кг)</option>
             {normTable.categories.map(c => <option key={c.label} value={c.label}>{c.label}</option>)}
           </select>
-          <div style={{ fontSize: 9, color: '#fff', marginTop: 3, lineHeight: 1.3 }}>Авто — по вашему весу ({bw} кг → {autoCat.label}). Выберите любую для просмотра «что если» без смены веса. Подробный просмотр всех категорий — в «Анализ силы → Единый».</div>
+          <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 3, lineHeight: 1.3 }}>Авто — по вашему весу ({bw} кг → {autoCat.label}). Выберите любую для просмотра «что если» без смены веса. Подробный просмотр всех категорий — в «Анализ силы → Единый».</div>
           {manualCat && manualCat !== autoCat.label && (
-            <div style={{ marginTop: 4, padding: '4px 8px', borderRadius: 6, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', fontSize: 10, color: '#f59e0b' }}>Просмотр «{manualCat}» ≠ авто «{autoCat.label}». На помосте зачёт по фактической категории взвешивания.</div>
+            <div style={{ marginTop: 4, padding: '4px 8px', borderRadius: 6, background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--warning, #ffa502)', fontSize: 10, color: 'var(--warning, #ffa502)' }}>Просмотр «{manualCat}» ≠ авто «{autoCat.label}». На помосте зачёт по фактической категории взвешивания.</div>
           )}
         </div>
         <div style={ROW}>
           <span>{discipline === 'total' ? 'Тотал' : disciplineOptions.find(d => d.value === discipline)?.label || discipline}</span>
           <b style={{ color: ACCENT }}>{liftValue} кг</b>
         </div>
-        <div style={ROW}><span>Достигнут разряд</span><b style={{ color: classif.achievedRank ? ACCENT : '#fff' }}>{classif.achievedLabel}</b></div>
+        <div style={ROW}><span>Достигнут разряд</span><b style={{ color: classif.achievedRank ? ACCENT : 'var(--text, #f8fafc)' }}>{classif.achievedLabel}</b></div>
         {classif.kgToNext > 0 && classif.nextRank && (
           <div style={{ marginTop: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-              <span style={{ fontSize: 10, color: '#fff' }}>До {classif.nextLabel}: <b style={{ color: '#f59e0b' }}>+{classif.kgToNext} кг</b></span>
-              <span style={{ fontSize: 10, color: '#fff' }}>{liftValue} / {classif.allRanks.find(r => r.key === classif.nextRank)?.threshold || '?'} кг</span>
+              <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>До {classif.nextLabel}: <b style={{ color: 'var(--warning, #ffa502)' }}>+{classif.kgToNext} кг</b></span>
+              <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{liftValue} / {classif.allRanks.find(r => r.key === classif.nextRank)?.threshold || '?'} кг</span>
             </div>
-            <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+            <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-3, #202733)', overflow: 'hidden' }}>
               {(() => {
                 const prevThr = classif.allRanks.find(r => r.key === classif.achievedRank)?.threshold || 0;
                 const nextThr = classif.allRanks.find(r => r.key === classif.nextRank)?.threshold || 300;
                 const pct = Math.min(100, Math.max(0, ((liftValue - prevThr) / (nextThr - prevThr)) * 100));
-                return <div style={{ height: '100%', width: `${pct}%`, borderRadius: 3, background: 'linear-gradient(90deg, #f59e0b, #22c55e)' }} />;
+                return <div style={{ height: '100%', width: `${pct}%`, borderRadius: 3, background: 'var(--surface-2, #181d26)' }} />;
               })()}
             </div>
           </div>
@@ -268,7 +268,7 @@ export const ProMetricsPanel: React.FC = () => {
         <div style={{ marginTop: 10 }}>
           <div style={{ display: 'grid', gridTemplateColumns: classif.allRanks.length <= 4 ? '1fr 1fr 1fr 1fr' : '1fr 1fr 1fr', gap: 4 }}>
             {classif.allRanks.map(r => (
-              <div key={r.key} style={{ padding: '4px 6px', borderRadius: 6, textAlign: 'center', fontSize: 9, fontWeight: 700, background: r.achieved ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.03)', border: r.achieved ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.05)', color: r.achieved ? ACCENT : '#fff' }}>
+              <div key={r.key} style={{ padding: '4px 6px', borderRadius: 6, textAlign: 'center', fontSize: 9, fontWeight: 700, background: r.achieved ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', border: r.achieved ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: r.achieved ? ACCENT : 'var(--text, #f8fafc)' }}>
                 <div style={{ fontSize: 11 }}>{r.achieved ? '✓' : ''} {r.label}</div>
                 <div style={{ fontSize: 9, marginTop: 2 }}>{r.threshold} кг</div>
               </div>
@@ -278,17 +278,17 @@ export const ProMetricsPanel: React.FC = () => {
 
         {/* Per-lift mini cards (when total is selected and WRPF has individual norms) */}
         {discipline === 'total' && liftClassifs.length > 0 && (
-          <div style={{ marginTop: 10, borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 8 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 6 }}>По движениям ({federation === 'wrpf_untested' ? 'WRPF без ДК' : federation === 'wrpf_tested' ? 'WRPF с ДК' : 'ФПР/IPF'} · {sex === 'female' ? '♀ женщины' : '♂ мужчины'}):</div>
+          <div style={{ marginTop: 10, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', paddingTop: 8 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>По движениям ({federation === 'wrpf_untested' ? 'WRPF без ДК' : federation === 'wrpf_tested' ? 'WRPF с ДК' : 'ФПР/IPF'} · {sex === 'female' ? '♀ женщины' : '♂ мужчины'}):</div>
             {liftClassifs.map(lc => (
-              <div key={lc.key} style={{ marginBottom: 6, padding: 6, borderRadius: 6, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}>
+              <div key={lc.key} style={{ marginBottom: 6, padding: 6, borderRadius: 6, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                  <span style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>{lc.label}</span>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{lc.label}</span>
                   <span style={{ fontSize: 10, color: ACCENT }}>{lc.value} кг</span>
                 </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                   {lc.classif.allRanks.map(r => (
-                    <span key={r.key} style={{ padding: '2px 6px', borderRadius: 4, fontSize: 8, fontWeight: 700, background: r.achieved ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.03)', color: r.achieved ? ACCENT : '#fff', border: r.achieved ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.04)' }}>
+                    <span key={r.key} style={{ padding: '2px 6px', borderRadius: 4, fontSize: 8, fontWeight: 700, background: r.achieved ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: r.achieved ? ACCENT : 'var(--text, #f8fafc)', border: r.achieved ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                       {r.achieved ? '✓' : ''} {r.label} {r.threshold}
                     </span>
                   ))}
@@ -297,21 +297,21 @@ export const ProMetricsPanel: React.FC = () => {
             ))}
           </div>
         )}
-        <div style={{ marginTop: 8, padding: '6px 8px', borderRadius: 8, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.12)', fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
-          <b style={{ color: '#fff' }}>Как читать нормативы:</b> {NORM_EXPLANATIONS.howRank} {CATEGORY_EXPLANATION} Полоса прогресса — доля пути от текущего разряда к следующему. Ручной выбор категории (в «Едином» калькуляторе вкладки «Анализ силы») позволяет посмотреть «что если» без смены веса.
+        <div style={{ marginTop: 8, padding: '6px 8px', borderRadius: 8, background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--warning, #ffa502)', fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
+          <b style={{ color: 'var(--text, #f8fafc)' }}>Как читать нормативы:</b> {NORM_EXPLANATIONS.howRank} {CATEGORY_EXPLANATION} Полоса прогресса — доля пути от текущего разряда к следующему. Ручной выбор категории (в «Едином» калькуляторе вкладки «Анализ силы») позволяет посмотреть «что если» без смены веса.
         </div>
       </div>
 
       {/* Монитор нагрузки */}
       <div style={CARD}>
-        <div style={{ ...SEC, borderLeftColor: '#60a5fa' }}>📊 Монитор нагрузки (sRPE × длительность)</div>
+        <div style={{ ...SEC, borderLeftColor: 'var(--info, #1e90ff)' }}>📊 Монитор нагрузки (sRPE × длительность)</div>
         <div style={SMALL}>ACWR (7/28д EWMA), monotony/strain, fitness-fatigue (Banister)</div>
-        <div style={{ ...SMALL, color: realCount >= 2 ? ACCENT : '#f59e0b' }}>{realCount >= 2 ? '✓ данные из дневника (' + realCount + ' сессий с sRPE)' : 'демо-данные — завершайте тренировки с указанием sRPE во вкладке «Выполнение»'}</div>
+        <div style={{ ...SMALL, color: realCount >= 2 ? ACCENT : 'var(--warning, #ffa502)' }}>{realCount >= 2 ? '✓ данные из дневника (' + realCount + ' сессий с sRPE)' : 'демо-данные — завершайте тренировки с указанием sRPE во вкладке «Выполнение»'}</div>
         <div style={ROW}><span>ACWR (острая/хроническая)</span><Badge color={zoneColor(tlReport.acwr.zone)}>{tlReport.acwr.ratio} · {tlReport.acwr.zone}</Badge></div>
-        <div style={ROW}><span>Острая / хроническая (AU)</span><b style={{ color: '#fff' }}>{Math.round(tlReport.acwr.acute)} / {Math.round(tlReport.acwr.chronic)}</b></div>
-        <div style={ROW}><span>Monotony / Strain</span><b style={{ color: '#fff' }}>{tlReport.monotony.monotony} / {tlReport.monotony.strain}</b></div>
-        {tlReport.banister.current && <div style={ROW}><span>Fitness − Fatigue (perf.)</span><b style={{ color: tlReport.banister.current.performance > 0 ? ACCENT : '#ef4444' }}>{tlReport.banister.current.fitness} − {tlReport.banister.current.fatigue} = {tlReport.banister.current.performance}</b></div>}
-        {tlReport.recommendations.map((r, i) => <div key={i} style={{ ...SMALL, marginTop: 4, color: '#fff' }}>• {r}</div>)}
+        <div style={ROW}><span>Острая / хроническая (AU)</span><b style={{ color: 'var(--text, #f8fafc)' }}>{Math.round(tlReport.acwr.acute)} / {Math.round(tlReport.acwr.chronic)}</b></div>
+        <div style={ROW}><span>Monotony / Strain</span><b style={{ color: 'var(--text, #f8fafc)' }}>{tlReport.monotony.monotony} / {tlReport.monotony.strain}</b></div>
+        {tlReport.banister.current && <div style={ROW}><span>Fitness − Fatigue (perf.)</span><b style={{ color: tlReport.banister.current.performance > 0 ? ACCENT : 'var(--danger, #ff4757)' }}>{tlReport.banister.current.fitness} − {tlReport.banister.current.fatigue} = {tlReport.banister.current.performance}</b></div>}
+        {tlReport.recommendations.map((r, i) => <div key={i} style={{ ...SMALL, marginTop: 4, color: 'var(--text, #f8fafc)' }}>• {r}</div>)}
         <FFChart series={tlReport.banister.series} />
       </div>
 
@@ -319,31 +319,31 @@ export const ProMetricsPanel: React.FC = () => {
       <div style={CARD}>
         <div style={{ ...SEC, borderLeftColor: ACCENT }}>🧠 Проф-авторегуляция (HRV + готовность → веса)</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-          <div><div style={LABEL}>Готовность</div><input style={IN} type="number" value={readiness} onChange={e => setReadiness(+e.target.value)} /></div>
-          <div><div style={LABEL}>Усталость</div><input style={IN} type="number" value={fatigue} onChange={e => setFatigue(+e.target.value)} /></div>
-          <div><div style={LABEL}>HRV-ratio</div><input style={IN} type="number" step="0.01" min="0.5" max="1.5" value={hrvRatio} onChange={e => setHrvRatio(+e.target.value)} /></div>
+          <div><div style={LABEL}>Готовность</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={readiness} onChange={e => setReadiness(+e.target.value)} /></div>
+          <div><div style={LABEL}>Усталость</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={fatigue} onChange={e => setFatigue(+e.target.value)} /></div>
+          <div><div style={LABEL}>HRV-ratio</div><input style={{ ...(IN), minHeight: 48 }} type="number" step="0.01" min="0.5" max="1.5" value={hrvRatio} onChange={e => setHrvRatio(+e.target.value)} /></div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 6 }}>
-          <div><div style={LABEL}>Сон (0-100)</div><input style={IN} type="number" value={sleepScore} onChange={e => setSleepScore(+e.target.value)} /></div>
-          <div><div style={LABEL}>Посл. RPE</div><input style={IN} type="number" step="0.5" value={lastRPE} onChange={e => setLastRPE(+e.target.value)} /></div>
-          <div><div style={LABEL}>VLoss %</div><input style={IN} type="number" value={vlPct} onChange={e => setVlPct(+e.target.value)} /></div>
+          <div><div style={LABEL}>Сон (0-100)</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={sleepScore} onChange={e => setSleepScore(+e.target.value)} /></div>
+          <div><div style={LABEL}>Посл. RPE</div><input style={{ ...(IN), minHeight: 48 }} type="number" step="0.5" value={lastRPE} onChange={e => setLastRPE(+e.target.value)} /></div>
+          <div><div style={LABEL}>VLoss %</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={vlPct} onChange={e => setVlPct(+e.target.value)} /></div>
         </div>
         <div style={{ ...SMALL, marginTop: 6 }}>На входе: готовность {readiness}, ACWR {tlReport.acwr.ratio} ({tlReport.acwr.zone}), HRV ×{hrvRatio.toFixed(2)}</div>
-        {ar.intensityNote && <div style={{ marginTop: 4, padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: ar.intensityNote === 'силовая' ? 'rgba(239,68,68,0.12)' : ar.intensityNote === 'восстановительная' ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)', color: ar.intensityNote === 'силовая' ? '#ef4444' : ar.intensityNote === 'восстановительная' ? '#22c55e' : '#f59e0b', border: '1px solid rgba(255,255,255,0.06)' }}>🎯 Рекомендация: {ar.intensityNote === 'силовая' ? 'Силовая сессия (пуш)' : ar.intensityNote === 'восстановительная' ? 'Восстановительная сессия' : ar.intensityNote === 'лёгкая' ? 'Лёгкая сессия' : ar.intensityNote}</div>}
-        <div style={ROW}><span>Топ-сет множитель</span><b style={{ color: ar.topSetPctMultiplier >= 1 ? ACCENT : '#f59e0b' }}>×{ar.topSetPctMultiplier}</b></div>
-        <div style={ROW}><span>Объём множитель</span><b style={{ color: ar.volumeMultiplier >= 1 ? ACCENT : '#f59e0b' }}>×{ar.volumeMultiplier}</b></div>
-        <div style={ROW}><span>RIR-сдвиг</span><b style={{ color: '#fff' }}>+{ar.rirShift}</b></div>
-        <div style={ROW}><span>Deload-триггер</span><b style={{ color: ar.deload ? '#ef4444' : ACCENT }}>{ar.deload ? 'да' : 'нет'}</b></div>
-        {ar.decisions.map((d, i) => <div key={i} style={{ ...SMALL, marginTop: 3, color: '#fff' }}>• {d}</div>)}
+        {ar.intensityNote && <div style={{ marginTop: 4, padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: ar.intensityNote === 'силовая' ? 'var(--danger-soft, rgba(255,71,87,0.14))' : ar.intensityNote === 'восстановительная' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))', color: ar.intensityNote === 'силовая' ? 'var(--danger, #ff4757)' : ar.intensityNote === 'восстановительная' ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>🎯 Рекомендация: {ar.intensityNote === 'силовая' ? 'Силовая сессия (пуш)' : ar.intensityNote === 'восстановительная' ? 'Восстановительная сессия' : ar.intensityNote === 'лёгкая' ? 'Лёгкая сессия' : ar.intensityNote}</div>}
+        <div style={ROW}><span>Топ-сет множитель</span><b style={{ color: ar.topSetPctMultiplier >= 1 ? ACCENT : 'var(--warning, #ffa502)' }}>×{ar.topSetPctMultiplier}</b></div>
+        <div style={ROW}><span>Объём множитель</span><b style={{ color: ar.volumeMultiplier >= 1 ? ACCENT : 'var(--warning, #ffa502)' }}>×{ar.volumeMultiplier}</b></div>
+        <div style={ROW}><span>RIR-сдвиг</span><b style={{ color: 'var(--text, #f8fafc)' }}>+{ar.rirShift}</b></div>
+        <div style={ROW}><span>Deload-триггер</span><b style={{ color: ar.deload ? 'var(--danger, #ff4757)' : ACCENT }}>{ar.deload ? 'да' : 'нет'}</b></div>
+        {ar.decisions.map((d, i) => <div key={i} style={{ ...SMALL, marginTop: 3, color: 'var(--text, #f8fafc)' }}>• {d}</div>)}
       </div>
 
       {/* Прогрессии */}
       <div style={CARD}>
-        <div style={{ ...SEC, borderLeftColor: '#f59e0b' }}>📈 Прогрессии ({schemes.length} схем)</div>
+        <div style={{ ...SEC, borderLeftColor: 'var(--warning, #ffa502)' }}>📈 Прогрессии ({schemes.length} схем)</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6, marginBottom: 6 }}>
-          {schemes.map(sc => <button key={sc.id} onClick={() => setSchemeId(sc.id)} style={{ padding: '5px 8px', borderRadius: 6, fontSize: 10, cursor: 'pointer', border: schemeId===sc.id?'1px solid #00e68a':'1px solid rgba(255,255,255,0.08)', background: schemeId===sc.id?'rgba(0,230,138,0.12)':'rgba(255,255,255,0.02)', color: schemeId===sc.id?'#00e68a':'#fff' }}>{sc.name}</button>)}
+          {schemes.map(sc => <button key={sc.id} onClick={() => setSchemeId(sc.id)} style={{  minHeight: 44,padding: '5px 8px', borderRadius: 6, fontSize: 10, cursor: 'pointer', border: schemeId===sc.id?'1px solid var(--accent-line, rgba(0,230,138,0.45))':'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: schemeId===sc.id?'var(--accent-soft, rgba(0,230,138,0.14))':'var(--surface-subtle, rgba(255,255,255,0.045))', color: schemeId===sc.id?'var(--accent, #00e68a)':'var(--text, #f8fafc)' }}>{sc.name}</button>)}
         </div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}><div style={LABEL}>e1RM:</div><input style={{ ...IN, width: 80 }} type="number" value={e1rm} onChange={e => setE1rm(+e.target.value)} /></div>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}><div style={LABEL}>e1RM:</div><input style={{  minHeight: 48,...IN, width: 80 }} type="number" value={e1rm} onChange={e => setE1rm(+e.target.value)} /></div>
         {prog && <div style={SMALL}>TM = {prog[0].trainingMax} кг · {prog.length} нед</div>}
         {prog && prog.slice(0, 3).map(wk => <div key={wk.week} style={{ ...SMALL, marginTop: 4 }}><b>Нед {wk.week}:</b> {wk.days[0].sets.map(s => `${s.sets}×${s.reps}×${s.weight}кг`).join(' · ')}</div>)}
       </div>

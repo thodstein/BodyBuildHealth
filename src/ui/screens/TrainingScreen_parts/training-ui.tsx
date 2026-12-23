@@ -27,19 +27,17 @@ export const UI_METRICS = {
   primaryMinHeight: 44,
 } as const;
 
-/** Общий фрост-гласс фон для карточек. */
+/** Плоская athletic-поверхность карточек (Athletic Precision). */
 const GLASS: React.CSSProperties = {
-  background: 'var(--glass-bg, rgba(26,28,38,0.55))',
-  backdropFilter: 'blur(18px) saturate(150%)',
-  WebkitBackdropFilter: 'blur(18px) saturate(150%)',
-  border: '1px solid var(--glass-border, rgba(255,255,255,0.09))',
-  boxShadow: 'var(--glass-shadow, 0 10px 30px rgba(0,0,0,0.35))',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
 };
 
 /** Базовая карточка (фон/рамка/радиус/тень — одинаковы везде). */
 export const CARD: React.CSSProperties = {
   ...GLASS,
-  borderRadius: R.card,
+  borderRadius: 14,
   padding: '14px',
   margin: '8px 0',
 };
@@ -51,16 +49,15 @@ export const SMALL: React.CSSProperties = {
 
 /** Заголовок секции. */
 export const H: React.CSSProperties = {
-  fontSize: 17, fontWeight: 800, color: ACCENT, marginBottom: 10, letterSpacing: -0.3,
+  fontSize: 17, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 10, letterSpacing: -0.3,
 };
 
 /** Основная кнопка (акцентная). */
 export const BTN: React.CSSProperties = {
-  background: 'var(--accent-gradient, linear-gradient(135deg,#00e68a,#00c8a0))',
-  color: 'var(--accent-contrast, #06281c)', border: 'none',
+  background: 'var(--accent-gradient, linear-gradient(135deg,#00e68a,#00b864))',
+  color: 'var(--accent-contrast, #06281c)', border: '1px solid transparent',
   borderRadius: R.btn, padding: '12px 16px', fontWeight: 700,
-  fontSize: 13, minHeight: 44, cursor: 'pointer',
-  boxShadow: '0 6px 18px rgba(0,230,138,0.25)',
+  fontSize: 13, minHeight: 44, cursor: 'pointer', boxShadow: 'none',
 };
 
 /** Призрачная кнопка (контур акцента). */
@@ -70,21 +67,21 @@ export const BTN_GHOST: React.CSSProperties = {
 
 /** Шаговая пилюля (активная / неактивная) — современно, с подъёмом. */
 export const STEP_PILL = (active: boolean): React.CSSProperties => ({
-  padding: '8px 14px', borderRadius: R.pill, fontSize: 11, minHeight: 38,
-  fontWeight: active ? 800 : 500, cursor: 'pointer',
-  border: active ? `1px solid ${ACCENT}` : '1px solid var(--border, rgba(255,255,255,0.1))',
-  background: active ? 'var(--accent-gradient, linear-gradient(135deg,#00e68a 0%, #00c8a0 100%))' : 'var(--surface-subtle, rgba(255,255,255,0.04))',
-  color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text, #fff)', flexShrink: 0,
-  boxShadow: active ? '0 2px 10px rgba(0,230,138,0.25), inset 0 1px 0 rgba(255,255,255,0.2)' : 'none',
-  backdropFilter: 'blur(8px)', transition: 'all 0.2s ease', transform: active ? 'translateY(-1px)' : 'none',
+  padding: '8px 12px', borderRadius: 10, fontSize: 12, minHeight: 44,
+  fontWeight: active ? 800 : 600, cursor: 'pointer',
+  border: active ? `1px solid ${ACCENT_LINE}` : '1px solid transparent',
+  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
+  color: active ? ACCENT : 'var(--text-dim, rgba(248,250,252,0.68))', flexShrink: 0,
+  boxShadow: 'none',
+  transition: 'background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease',
 });
 
 /** Поле ввода. */
 export const IN: React.CSSProperties = {
-  background: 'var(--input-bg, rgba(118,118,128,0.14))', color: 'var(--text, #fff)',
-  border: '1px solid var(--input-border, rgba(255,255,255,0.1))', borderRadius: R.in,
-  padding: '9px 10px', fontSize: 13, outline: 'none',
-  boxSizing: 'border-box', minHeight: 40,
+  background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: R.in,
+  padding: '10px 12px', fontSize: 16, outline: 'none',
+  boxSizing: 'border-box', minHeight: 44,
 };
 
 /** Мини-чип параметра (label + value). */
@@ -110,14 +107,11 @@ export function panelStyle(color: string, bgAlpha = 0.06, borderAlpha = 0.22): R
   const bg = `${hex}${Math.round(bgAlpha * 255).toString(16).padStart(2, '0')}`;
   const bd = `${hex}${Math.round(borderAlpha * 255).toString(16).padStart(2, '0')}`;
   return {
-    marginTop: 10, padding: 14, borderRadius: 16,
+    marginTop: 10, padding: 14, borderRadius: 12,
     background: `rgba(${parseInt(hex.slice(0,2),16)}, ${parseInt(hex.slice(2,4),16)}, ${parseInt(hex.slice(4,6),16)}, ${bgAlpha})`,
     border: `1px solid ${bd}`,
     borderLeft: `3px solid ${color}`,
-    backdropFilter: 'blur(20px) saturate(160%)',
-    WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-    boxShadow: '0 8px 32px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.05)',
-    transition: 'all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+    transition: 'background-color 0.14s ease, border-color 0.14s ease',
   };
 }
 
@@ -144,9 +138,10 @@ export function bbCardChrome(accent: string): React.CSSProperties {
   const isHex = accent.startsWith('#');
   return {
     marginBottom: 10, padding: '10px 12px', borderRadius: 14, boxSizing: 'border-box',
-    background: 'var(--card-bg, rgba(255,255,255,0.025))',
-    border: isHex ? `1px solid ${accent}2e` : '1px solid var(--border, rgba(255,255,255,0.1))',
+    background: 'var(--surface-1, #12161d)',
+    border: isHex ? `1px solid ${accent}2e` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
     borderTop: isHex ? `2px solid ${accent}55` : `2px solid ${accent}`,
+    boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
   };
 }
 
@@ -258,7 +253,7 @@ export const BbFoldCard: React.FC<{
         <span style={bbCardTitle}>{title}</span>
         {badge && <span style={bbCardBadge(accent)}>{badge}</span>}
         <span aria-hidden style={{
-          marginLeft: badge ? 6 : 'auto', fontSize: 11, color: '#fff',
+          marginLeft: badge ? 6 : 'auto', fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))',
           transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform .2s', display: 'inline-block',
         }}>▾</span>
       </button>
@@ -268,7 +263,7 @@ export const BbFoldCard: React.FC<{
         </span>
       )}
       </div>
-      {desc && <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: 6 }}>{desc}</div>}
+      {desc && <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.45, marginTop: 6 }}>{desc}</div>}
       {open && <div style={{ marginTop: 8 }}>{children}</div>}
     </section>
   );
@@ -284,8 +279,8 @@ export type PlannerStepDef = { id: string; label: string };
 /** Контейнер ленты шагов — плотный фон вместо стекла: blur(12px) давал лаги
  *  при переключении шагов на телефоне. */
 export const PLANNER_STEP_NAV: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.92)', border: '1px solid rgba(255,255,255,0.07)',
-  borderRadius: 10, padding: '5px 6px', marginBottom: 8, display: 'flex', gap: 4,
+  background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 14, padding: '4px 6px', marginBottom: 8, display: 'flex', gap: 4,
   overflowX: 'auto', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch',
   alignItems: 'center',
 };
@@ -298,23 +293,25 @@ export const PLANNER_STEP_NAV_WRAP: React.CSSProperties = {
 /** Вертикальный разделитель между группами шагов. */
 export const PLANNER_NAV_DIVIDER: React.CSSProperties = {
   width: 1, height: 18, flexShrink: 0, margin: '0 2px', alignSelf: 'center',
-  background: 'linear-gradient(to bottom, transparent, rgba(255,255,255,0.08), transparent)',
+  background: 'var(--border-subtle, rgba(255,255,255,0.08))',
 };
 
 /** Шапка конструктора (имя + действия) — единый вид. */
 export const PLANNER_HEAD_BAR: React.CSSProperties = {
-  marginBottom: 10, padding: '8px 12px', borderRadius: 12,
-  background: 'var(--accent-dim)', border: '1px solid var(--accent-glow)',
+  marginBottom: 10, padding: '10px 12px', borderRadius: 14,
+  background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
   display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
 };
 
-export const PLANNER_HEAD_TITLE: React.CSSProperties = { fontSize: 13, fontWeight: 800, color: 'var(--accent)' };
+export const PLANNER_HEAD_TITLE: React.CSSProperties = { fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' };
 
 /** Глобальный флеш — виден на всех шагах, не только в параметрах. */
 export const PLANNER_FLASH: React.CSSProperties = {
-  marginBottom: 10, padding: '8px 12px', borderRadius: 10,
-  background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.2)',
-  color: '#00e68a', fontSize: 11, fontWeight: 700,
+  marginBottom: 10, padding: '9px 12px', borderRadius: 12,
+  background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+  borderLeft: '3px solid var(--accent, #00e68a)',
+  color: 'var(--text, #f8fafc)', fontSize: 11.5, fontWeight: 700,
 };
 
 /** Лента шагов конструктора. `groups` задаёт РАЗДЕЛИТЕЛИ, как в ББ-авто:
@@ -427,9 +424,9 @@ export const BbRowSwitch: React.FC<{
       width: '100%', display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 6px',
       padding: '10px 12px', minHeight: 44, borderRadius: 12, cursor: disabled ? 'not-allowed' : 'pointer', textAlign: 'left',
       boxSizing: 'border-box', fontFamily: 'inherit', opacity: disabled ? 0.5 : 1,
-      background: checked ? (accent.startsWith('#') ? `linear-gradient(135deg, ${accent}1e, var(--card-bg, rgba(24,24,27,0.35)))` : 'var(--accent-soft, rgba(0,230,138,0.14))') : 'var(--surface-subtle, rgba(255,255,255,0.03))',
-      border: checked ? (accent.startsWith('#') ? `1px solid ${accent}66` : `1px solid ${ACCENT_LINE}`) : '1px solid var(--border, rgba(255,255,255,0.08))',
-      transition: 'all .15s',
+      background: checked ? (accent.startsWith('#') ? `${accent}1e` : 'var(--accent-soft, rgba(0,230,138,0.14))') : 'var(--surface-2, #181d26)',
+      border: checked ? (accent.startsWith('#') ? `1px solid ${accent}66` : `1px solid ${ACCENT_LINE}`) : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+      transition: 'background-color .14s ease, border-color .14s ease',
     }}
   >
     {icon && <span style={{ fontSize: 16, flexShrink: 0 }}>{icon}</span>}
@@ -438,7 +435,7 @@ export const BbRowSwitch: React.FC<{
       {desc && <span style={{ display: 'block', fontSize: 10.5, color: 'var(--text-dim, rgba(255,255,255,0.78))', lineHeight: 1.35, marginTop: 2 }}>{desc}</span>}
     </span>
     <span style={{ marginLeft: 'auto', width: 36, height: 20, borderRadius: 10, flexShrink: 0, position: 'relative', background: checked ? accent : 'var(--border, rgba(255,255,255,0.18))', transition: 'background .2s' }}>
-      <span style={{ position: 'absolute', top: 2, left: checked ? 18 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+      <span style={{ position: 'absolute', top: 2, left: checked ? 18 : 2, width: 16, height: 16, borderRadius: '50%', background: 'var(--text, #f8fafc)', transition: 'left .2s' }} />
     </span>
   </button>
 );
@@ -461,9 +458,9 @@ export const BbToggleChip: React.FC<{
       display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '6px 12px',
       borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
       fontSize: 11, fontWeight: checked ? 800 : 600,
-      background: checked ? `${accent}22` : 'rgba(255,255,255,0.04)',
-      border: checked ? `1px solid ${accent}66` : '1px solid rgba(255,255,255,0.1)',
-      color: checked ? accent : '#fff',
+      background: checked ? `${accent}22` : 'var(--surface-2, #181d26)',
+      border: checked ? `1px solid ${accent}66` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+      color: checked ? accent : 'var(--text, #f8fafc)',
     }}
   >
     <span aria-hidden style={{ fontSize: 12 }}>{checked ? '✓' : '○'}</span>

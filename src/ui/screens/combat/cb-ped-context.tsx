@@ -63,19 +63,19 @@ export const CbPedContextCard: React.FC<CbPedContextProps> = ({ substances, dose
         flexDirection: 'column',
         gap: 8,
         padding: '12px 14px',
-        borderRadius: 14,
-        background: 'linear-gradient(180deg, rgba(168,85,247,0.08), rgba(20,22,28,0.55))',
-        border: '1px solid rgba(168,85,247,0.22)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid rgba(167,139,250,0.22)',
         borderLeft: `4px solid ${ACCENT}`,
         fontSize: 12,
-        color: '#fff',
+        color: 'var(--text, #f8fafc)',
       }}
     >
-      <div className="cb-ped-title" style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+      <div className="cb-ped-title" style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
         💊 ПЕД-контекст профиля
       </div>
 
-      <div className="cb-ped-row" data-cb="ped-substances" style={{ fontSize: 12, lineHeight: 1.45, color: '#fff' }}>
+      <div className="cb-ped-row" data-cb="ped-substances" style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--text, #f8fafc)' }}>
         {hasSubstances ? (
           <>
             В профиле указаны активные вещества: <b>{info.names.join(', ')}</b> · доз указано: {info.doseCount}
@@ -85,7 +85,7 @@ export const CbPedContextCard: React.FC<CbPedContextProps> = ({ substances, dose
         )}
       </div>
 
-      <div className="cb-ped-row" style={{ fontSize: 11, lineHeight: 1.5, color: '#fff' }}>
+      <div className="cb-ped-row" style={{ fontSize: 11, lineHeight: 1.5, color: 'var(--text, #f8fafc)' }}>
         <b>Как ПЕД-контекст влияет на план</b> — только через адаптер движка:
         <ul className="cb-ped-list" style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 3 }}>
           <li>MRV-множитель недельного объёма — в пределах дисциплинарного капа движка.</li>
@@ -103,10 +103,10 @@ export const CbPedContextCard: React.FC<CbPedContextProps> = ({ substances, dose
         style={{
           fontSize: 11,
           lineHeight: 1.5,
-          color: '#fde68a',
+          color: 'var(--warning, #ffa502)',
           background: 'rgba(245,158,11,0.10)',
           border: '1px solid rgba(245,158,11,0.26)',
-          borderRadius: 10,
+          borderRadius: 'var(--ath-radius-sm, 10px)',
           padding: '8px 10px',
         }}
       >

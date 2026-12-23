@@ -177,7 +177,7 @@ export const LabsInvestigations: React.FC<{ sex?: 'male' | 'female' }> = ({ sex 
   return (
     <div className="labs-invest" style={{ height: 'calc(100vh - 100px)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <div style={{ fontSize: 13, fontWeight: 700, padding: '8px 0 4px', flexShrink: 0 }}>Обследования и панели</div>
-      <div style={{ fontSize: 10, color: '#fff', marginBottom: 8, flexShrink: 0 }}>
+      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 8, flexShrink: 0 }}>
         {totalCount} исследований и лабораторных панелей для мониторинга на курсе
       </div>
       <div style={{ flex: 1, overflowY: 'auto' }}>
@@ -189,9 +189,9 @@ export const LabsInvestigations: React.FC<{ sex?: 'male' | 'female' }> = ({ sex 
             }}>
               <div>
                 <span style={{ fontWeight: 700, fontSize: 13 }}>{TYPE_CONFIG[g.type].label}</span>
-                <span style={{ marginLeft: 6, fontSize: 10, color: '#fff' }}>{g.items.length}</span>
+                <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--text, #f8fafc)' }}>{g.items.length}</span>
               </div>
-              <span style={{ fontSize: 11, color: '#fff', transition: 'transform 0.2s', transform: expandedTypes[g.type] ? 'rotate(180deg)' : 'none' }}>▼</span>
+              <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', transition: 'transform 0.2s', transform: expandedTypes[g.type] ? 'rotate(180deg)' : 'none' }}>▼</span>
             </div>
             {expandedTypes[g.type] && (
               <div style={{ padding: '6px 10px 10px' }}>
@@ -207,20 +207,20 @@ export const LabsInvestigations: React.FC<{ sex?: 'male' | 'female' }> = ({ sex 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: expanded ? 8 : 0 }}>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontWeight: 600, fontSize: 12, color: expanded ? 'var(--accent)' : 'var(--text)', marginBottom: 3 }}>{inv.name}</div>
-                          <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.35, marginBottom: 4 }}>{inv.description}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.35, marginBottom: 4 }}>{inv.description}</div>
                           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                             <span style={{ fontSize:11, color:'var(--accent)', fontWeight:700, background:'rgba(0,230,138,0.10)', padding:'4px 8px', borderRadius:999, whiteSpace:'nowrap' }}>⏱ {inv.frequency}</span>
-                            <span style={{ fontSize:11, color:'#fff', fontWeight:600 }}>
+                            <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', fontWeight:600 }}>
                               {inv.markers.length > 0 ? ruCount(inv.markers.length, RU_MARKERS) : `${inv.isInstrumental ? 'Инструментальное исследование' : 'Описательная оценка'}`}
                             </span>
                           </div>
                         </div>
-                        <span style={{ fontSize: 11, color: '#fff', flexShrink: 0, marginLeft: 8, transition: 'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'none' }}>▾</span>
+                        <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', flexShrink: 0, marginLeft: 8, transition: 'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'none' }}>▾</span>
                       </div>
                       {expanded && (
                         <div style={{ marginTop: 8, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
                           {inv.isInstrumental ? (
-                            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
+                            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
                               {inv.markers.length > 0 ? (
                                 <>
                                   <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--accent)', marginBottom: 4 }}>Контролируемые параметры:</div>
@@ -230,13 +230,13 @@ export const LabsInvestigations: React.FC<{ sex?: 'male' | 'female' }> = ({ sex 
                                     return (
                                       <div key={code} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: 10, borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
                                         <span style={{ color: 'var(--text)' }}>{info?.name || code}</span>
-                                        {norm && <span style={{ color: '#fff' }}>{norm.lln}–{norm.uln} {norm.unit}{norm.female ? ' ♀' : ''}</span>}
+                                        {norm && <span style={{ color: 'var(--text, #f8fafc)' }}>{norm.lln}–{norm.uln} {norm.unit}{norm.female ? ' ♀' : ''}</span>}
                                       </div>
                                     );
                                   })}
                                 </>
                               ) : (
-                                <div style={{ color: '#fff', fontStyle: 'italic', fontSize: 10 }}>Описательное исследование — оценивается врачом по заключению</div>
+                                <div style={{ color: 'var(--text, #f8fafc)', fontStyle: 'italic', fontSize: 10 }}>Описательное исследование — оценивается врачом по заключению</div>
                               )}
                             </div>
                           ) : (
@@ -250,20 +250,20 @@ export const LabsInvestigations: React.FC<{ sex?: 'male' | 'female' }> = ({ sex 
                                     <div key={code} style={{
                                       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                                       padding: '3px 6px', borderRadius: 4, fontSize: 10,
-                                      background: 'rgba(255,255,255,0.02)',
+                                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                                       borderBottom: '1px solid rgba(255,255,255,0.03)',
                                     }}>
                                       <span style={{ fontWeight: 600, color: 'var(--text)' }}>{info?.name || code}</span>
                                       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                                        <span style={{ color: '#fff' }}>{norm ? `${norm.lln}–${norm.uln}` : '—'}{norm?.female ? ' ♀' : ''}</span>
-                                        <span style={{ color:'#fff', fontSize:11, fontWeight:600 }}>{norm?.unit || ''}</span>
+                                        <span style={{ color: 'var(--text, #f8fafc)' }}>{norm ? `${norm.lln}–${norm.uln}` : '—'}{norm?.female ? ' ♀' : ''}</span>
+                                        <span style={{ color: 'var(--text, #f8fafc)', fontSize:11, fontWeight:600 }}>{norm?.unit || ''}</span>
                                       </div>
                                     </div>
                                   );
                                 })}
                               </div>
                               {inv.markers.length === 0 && (
-                                <div style={{ fontSize: 10, color: '#fff', fontStyle: 'italic' }}>Маркеры определяются индивидуально</div>
+                                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', fontStyle: 'italic' }}>Маркеры определяются индивидуально</div>
                               )}
                             </div>
                           )}

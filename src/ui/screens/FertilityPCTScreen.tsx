@@ -274,7 +274,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
   };
 
   return (
-    <div className="screen fertility-pct" style={{ paddingBottom: 70 }}>
+    <div className="screen fertility-pct ath-scope" style={{ paddingBottom: 70 }}>
 
       {/* §6.4.6: экран — про мужскую фертильность; женщинам мужские меры (кломифен/hCG «по-мужски») неприменимы */}
       {(() => {
@@ -302,9 +302,9 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
                 flexShrink: 0, whiteSpace: 'nowrap',
                 padding: '8px 16px', borderRadius: 24, fontSize: 11,
                 fontWeight: isActive ? 700 : 500,
-                background: isActive ? 'var(--accent)' : 'var(--glass-bg)',
+                background: isActive ? 'var(--accent)' : 'var(--surface-1, #12161d)',
                 color: isActive ? '#000' : 'var(--text-dim)',
-                border: isActive ? 'none' : '1px solid var(--glass-border)',
+                border: isActive ? 'none' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
               }}
@@ -320,7 +320,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Quick-reference cards */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <div style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', borderRadius: 12, padding: 12 }}>
+            <div style={{ background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 12, padding: 12 }}>
               <div style={{ fontSize: 10, color: 'var(--text-dim)', marginBottom: 4 }}>🧬 Фертильность</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>Статус гормонов</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 9 }}>
@@ -338,7 +338,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
                 </div>
               </div>
             </div>
-            <div style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', borderRadius: 12, padding: 12 }}>
+            <div style={{ background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 12, padding: 12 }}>
               <div style={{ fontSize: 10, color: 'var(--text-dim)', marginBottom: 4 }}>💊 ПКТ</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>Протокол</div>
               <div style={{ fontSize: 9 }}>
@@ -353,7 +353,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
                 )}
               </div>
             </div>
-            <div style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', borderRadius: 12, padding: 12 }}>
+            <div style={{ background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 12, padding: 12 }}>
               <div style={{ fontSize: 10, color: 'var(--text-dim)', marginBottom: 4 }}>⚕️ ГЗТ</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>ТРТ статус</div>
               <div style={{ fontSize: 9 }}>
@@ -366,7 +366,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
                 )}
               </div>
             </div>
-            <div style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', borderRadius: 12, padding: 12 }}>
+            <div style={{ background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 12, padding: 12 }}>
               <div style={{ fontSize: 10, color: 'var(--text-dim)', marginBottom: 4 }}>📊 Анализы</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>
                 {lastLabDate || 'Нет данных'}
@@ -386,7 +386,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <button onClick={() => setTab('pct-plan')} style={{
               width: '100%', padding: 12, borderRadius: 14, cursor: 'pointer', textAlign: 'left' as const,
-              background: 'var(--glass-bg)', border: '1px solid rgba(0,230,138,0.2)',
+              background: 'var(--surface-1, #12161d)', border: '1px solid rgba(0,230,138,0.2)',
               color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 10,
               transition: 'all 0.2s',
             }}>
@@ -400,7 +400,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
 
             <button onClick={() => setTab('overview')} style={{
               width: '100%', padding: 12, borderRadius: 14, cursor: 'pointer', textAlign: 'left' as const,
-              background: 'var(--glass-bg)', border: '1px solid rgba(245,158,11,0.2)',
+              background: 'var(--surface-1, #12161d)', border: '1px solid rgba(245,158,11,0.2)',
               color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 10,
               transition: 'all 0.2s',
             }}>
@@ -418,7 +418,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
 
             <button onClick={generateDoctorReport} style={{
               width: '100%', padding: 12, borderRadius: 14, cursor: 'pointer', textAlign: 'left' as const,
-              background: 'var(--glass-bg)', border: '1px solid rgba(59,130,246,0.2)',
+              background: 'var(--surface-1, #12161d)', border: '1px solid rgba(59,130,246,0.2)',
               color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 10,
               transition: 'all 0.2s',
             }}>
@@ -432,7 +432,7 @@ export const FertilityPCTScreen: React.FC<{ initialTab?: FertTab; restrictToMode
           </div>
 
           {/* Lab checklist (shown inline on overview) */}
-          <div style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)', borderRadius: 12, padding: 14 }}>
+          <div style={{ background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 12, padding: 14 }}>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: '#f59e0b' }}>🧪 Рекомендуемые анализы для заказа</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginBottom: 4 }}>
               {[

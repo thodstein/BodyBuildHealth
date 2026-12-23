@@ -62,7 +62,7 @@ const JointPainTrendCard: React.FC<{ joint: JointId; jointLabel: string; onHighP
   const weekRef = entries.length >= 2 ? entries[Math.max(0, entries.length - 7)] : null;
   const delta7 = latest && weekRef ? latest.pain - weekRef.pain : 0;
   const alertHigh = (latest !== null && latest.pain >= 6) || delta7 >= 2;
-  const painColor = (p: number) => (p >= 6 ? '#f43f5e' : p >= 3 ? '#f59e0b' : '#4ade80');
+  const painColor = (p: number) => (p >= 6 ? 'var(--danger, #ff4757)' : p >= 3 ? 'var(--warning, #ffa502)' : 'var(--success, #2ed573)');
 
   const W = 240;
   const H = 56;
@@ -75,9 +75,9 @@ const JointPainTrendCard: React.FC<{ joint: JointId; jointLabel: string; onHighP
   const line = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
   return (
-    <div style={{ padding: 12, borderRadius: 14, background: 'rgba(24,24,27,0.42)', border: `1px solid ${alertHigh ? 'rgba(244,63,94,0.4)' : 'rgba(255,255,255,0.07)'}`, borderLeft: `3px solid ${alertHigh ? '#f43f5e' : '#38bdf8'}`, marginTop: 8, backdropFilter: 'blur(12px)' as any }} data-testid="joint-pain-trend">
+    <div style={{ padding: 12, borderRadius: 'var(--ath-radius, 14px)', background: 'var(--surface-1, #12161d)', border: `1px solid ${alertHigh ? 'var(--danger, #ff4757)' : 'var(--border-subtle, rgba(255, 255, 255, 0.08))'}`, borderLeft: `3px solid ${alertHigh ? 'var(--danger, #ff4757)' : 'var(--info, #1e90ff)'}`, marginTop: 8, boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))' }} data-testid="joint-pain-trend">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: alertHigh ? '#fda4af' : '#38bdf8' }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: alertHigh ? 'var(--danger, #ff4757)' : 'var(--info, #1e90ff)' }}>
           📈 Тренд боли за 14 дней (0–10) — {jointLabel}
         </div>
         {latest && (
@@ -98,9 +98,9 @@ const JointPainTrendCard: React.FC<{ joint: JointId; jointLabel: string; onHighP
               onClick={() => setDraftPain(val)}
               style={{
                 minHeight: 44, minWidth: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 800,
-                border: on ? `1px solid ${col}` : '1px solid rgba(255,255,255,0.12)',
-                background: on ? `${col}26` : 'rgba(255,255,255,0.04)',
-                color: on ? col : '#fff',
+                border: on ? `1px solid ${col}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                background: on ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                color: on ? col : 'var(--text, #f8fafc)',
               }}
             >
               {val}
@@ -110,26 +110,26 @@ const JointPainTrendCard: React.FC<{ joint: JointId; jointLabel: string; onHighP
         <button
           type="button"
           onClick={handleSavePain}
-          style={{ minHeight: 44, padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 800, border: '1px solid rgba(0,230,138,0.45)', background: 'rgba(0,230,138,0.16)', color: '#00e68a', marginLeft: 'auto' }}
+          style={{ minHeight: 44, padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 800, border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))', color: 'var(--accent, #00e68a)', marginLeft: 'auto' }}
         >
           ＋ Записать сегодня
         </button>
       </div>
       {entries.length > 0 ? (
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ display: 'block', background: 'rgba(255,255,255,0.03)', borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)' }}>
-          <line x1={PAD} y1={H - PAD - (6 / 10) * (H - PAD * 2)} x2={W - PAD} y2={H - PAD - (6 / 10) * (H - PAD * 2)} stroke="rgba(244,63,94,0.35)" strokeDasharray="3 3" strokeWidth={1} />
-          {pts.length >= 2 && <polyline points={line} fill="none" stroke="#38bdf8" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ display: 'block', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))' }}>
+          <line x1={PAD} y1={H - PAD - (6 / 10) * (H - PAD * 2)} x2={W - PAD} y2={H - PAD - (6 / 10) * (H - PAD * 2)} stroke="var(--danger, #ff4757)" strokeDasharray="3 3" strokeWidth={1} />
+          {pts.length >= 2 && <polyline points={line} fill="none" stroke="var(--info, #1e90ff)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
           {pts.map((p) => (
-            <circle key={p.date} cx={p.x} cy={p.y} r={3.5} fill={painColor(p.pain)} stroke="#09090b" strokeWidth={1} />
+            <circle key={p.date} cx={p.x} cy={p.y} r={3.5} fill={painColor(p.pain)} stroke="var(--surface-canvas, #090b0f)" strokeWidth={1} />
           ))}
         </svg>
       ) : (
-        <div style={{ fontSize: 10, color: '#fff', opacity: 0.7, padding: '6px 0' }}>
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.7, padding: '6px 0' }}>
           Отметьте уровень боли (0–10) и нажмите «Записать сегодня», чтобы отслеживать динамику за 14 дней.
         </div>
       )}
       {alertHigh && (
-        <div role="alert" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(244,63,94,0.14)', border: '1px solid rgba(244,63,94,0.35)', fontSize: 10, fontWeight: 700, color: '#fda4af', lineHeight: 1.4 }}>
+        <div role="alert" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--danger-soft, rgba(255, 71, 87, 0.14))', border: '1px solid var(--danger, #ff4757)', fontSize: 10, fontWeight: 700, color: 'var(--danger, #ff4757)', lineHeight: 1.4 }}>
           🚨 Рост боли: переключитесь на фазу 1 «Разгрузка» и −40% объёма
         </div>
       )}
@@ -138,20 +138,20 @@ const JointPainTrendCard: React.FC<{ joint: JointId; jointLabel: string; onHighP
 };
 
 const SNAP_KEY = 'he_joint_master_snap_v1';
-const CARD: React.CSSProperties = { padding: 12, borderRadius: 14, background: 'rgba(24,24,27,0.42)', border: '1px solid rgba(255,255,255,0.07)', marginTop: 8, backdropFilter: 'blur(12px)' as any };
-const DIM = '#ffffff';
-const ACCENT = '#f43f5e';
+const CARD: React.CSSProperties = { padding: 12, borderRadius: 'var(--ath-radius, 14px)', background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', marginTop: 8, boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))' };
+const DIM = 'var(--text, #f8fafc)';
+const ACCENT = 'var(--danger, #ff4757)';
 const SECTIONS: Array<{ id: string; label: string; icon: string; accent: string }> = [
-  { id: 'sec-joint', label: 'Сустав', icon: '🦴', accent: '#f43f5e' },
-  { id: 'sec-anatomy', label: '1 Анатомия', icon: '🧬', accent: '#f43f5e' },
-  { id: 'sec-load', label: '2 Нагрузка', icon: '📊', accent: '#f43f5e' },
-  { id: 'sec-geo', label: '3 Геометрия', icon: '📐', accent: '#38bdf8' },
-  { id: 'sec-prehab', label: '4 Прехаб', icon: '🧘', accent: '#a78bfa' },
-  { id: 'sec-week', label: '4b Неделя', icon: '📅', accent: '#00e68a' },
-  { id: 'sec-video', label: '5 Видео', icon: '🎥', accent: '#f59e0b' },
-  { id: 'sec-jsi', label: '0 JSI', icon: '🔥', accent: '#f43f5e' },
+  { id: 'sec-joint', label: 'Сустав', icon: '🦴', accent: 'var(--danger, #ff4757)' },
+  { id: 'sec-anatomy', label: '1 Анатомия', icon: '🧬', accent: 'var(--danger, #ff4757)' },
+  { id: 'sec-load', label: '2 Нагрузка', icon: '📊', accent: 'var(--danger, #ff4757)' },
+  { id: 'sec-geo', label: '3 Геометрия', icon: '📐', accent: 'var(--info, #1e90ff)' },
+  { id: 'sec-prehab', label: '4 Прехаб', icon: '🧘', accent: 'var(--accent-purple, #a78bfa)' },
+  { id: 'sec-week', label: '4b Неделя', icon: '📅', accent: 'var(--accent, #00e68a)' },
+  { id: 'sec-video', label: '5 Видео', icon: '🎥', accent: 'var(--warning, #ffa502)' },
+  { id: 'sec-jsi', label: '0 JSI', icon: '🔥', accent: 'var(--danger, #ff4757)' },
 ];
-const JOINT_COLOR: Record<JointId, string> = { shoulder: '#f43f5e', elbow: '#fb923c', wrist: '#facc15', spine: '#ef4444', hip: '#a78bfa', knee: '#38bdf8', ankle: '#4ade80', neck: '#f472b6' };
+const JOINT_COLOR: Record<JointId, string> = { shoulder: 'var(--danger, #ff4757)', elbow: 'var(--warning, #ffa502)', wrist: 'var(--warning, #ffa502)', spine: 'var(--danger, #ff4757)', hip: 'var(--accent-purple, #a78bfa)', knee: 'var(--info, #1e90ff)', ankle: 'var(--success, #2ed573)', neck: 'var(--accent-pink, #f472b6)' };
 const LEVEL_RU: Record<string, string> = { critical: 'Критично', high: 'Высокий', moderate: 'Средний', medium: 'Средний', low: 'Низкий', none: 'Нет' };
 const PHASE_RU: Record<string, string> = { acute: 'Острая', subacute: 'Подострая', chronic: 'Хроническая', normal: 'Норма', stable: 'Стабильная' };
 const DIFF_RU: Record<string, string> = { hard: 'Тяжёлая', medium: 'Средняя', light: 'Лёгкая', off: 'Отдых' };
@@ -262,19 +262,18 @@ export const JointMasterCard: React.FC = () => {
   }, [joint]);
 
   return (
-    <div className="train-joint" style={{ padding: '10px 8px 18px', color: '#fff', maxWidth: 760, margin: '0 auto' }}>
-      <div style={{ ...CARD, padding: '14px 14px 12px', background: 'linear-gradient(135deg,rgba(244,63,94,0.10),rgba(168,85,247,0.07))', border: '1px solid rgba(244,63,94,0.18)', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: -18, right: -18, width: 110, height: 110, borderRadius: 110, background: 'radial-gradient(circle,rgba(244,63,94,0.14),transparent 70%)', pointerEvents: 'none' }} />
+    <div className="train-joint ath-scope" style={{ padding: '10px 8px 18px', color: 'var(--text, #f8fafc)', maxWidth: 760, margin: '0 auto' }}>
+      <div style={{ ...CARD, padding: '14px 14px 12px', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', position: 'relative', overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#f43f5e,#e11d48)', color: '#fff', fontWeight: 900, fontSize: 16 }}>🦴</div>
+          <div style={{ width: 34, height: 34, borderRadius: 'var(--ath-radius-sm, 10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--danger-soft, rgba(255, 71, 87, 0.14))', border: '1px solid var(--danger, #ff4757)', color: 'var(--danger, #ff4757)', fontWeight: 900, fontSize: 16 }}>🦴</div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#fff', lineHeight: 1 }}>Ортопедия и суставы</div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>9 блоков в одном скролле: тепловая карта → анатомия → нагрузка → геометрия → план → прехаб → видео → JSI. Без дублей.</div>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1 }}>Ортопедия и суставы</div>
+            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>9 блоков в одном скролле: тепловая карта → анатомия → нагрузка → геометрия → план → прехаб → видео → JSI. Без дублей.</div>
           </div>
-          <span style={{ fontSize: 10, padding: '4px 8px', borderRadius: 20, background: 'rgba(244,63,94,0.12)', border: '1px solid rgba(244,63,94,0.22)', color: ACCENT, fontWeight: 800, whiteSpace: 'nowrap' }}>{diag.phase === 'acute' ? 'острая' : diag.phase === 'subacute' ? 'подострая' : 'норма'}</span>
+          <span style={{ fontSize: 10, padding: '4px 10px', borderRadius: 999, background: 'var(--danger-soft, rgba(255, 71, 87, 0.14))', border: '1px solid var(--danger, #ff4757)', color: ACCENT, fontWeight: 800, whiteSpace: 'nowrap' }}>{diag.phase === 'acute' ? 'острая' : diag.phase === 'subacute' ? 'подострая' : 'норма'}</span>
         </div>
-        <div style={{ fontSize: 10, color: '#fff', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px', lineHeight: 1.45 }}>
-          <b style={{ color: '#fff' }}>Как работает:</b> выбери сустав/движение/боль — все 9 блоков ниже пересчитаются от одного диагноза. <span style={{ color: ACCENT }}>JSI</span> внизу — независимый калькулятор износа (вес×объём×темп×анатомия×фарма).
+        <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '8px 10px', lineHeight: 1.45 }}>
+          <b style={{ color: 'var(--text, #f8fafc)' }}>Как работает:</b> выбери сустав/движение/боль — все 9 блоков ниже пересчитаются от одного диагноза. <span style={{ color: ACCENT }}>JSI</span> внизу — независимый калькулятор износа (вес×объём×темп×анатомия×фарма).
         </div>
       </div>
 
@@ -288,8 +287,8 @@ export const JointMasterCard: React.FC = () => {
             aria-pressed={sub === id}
             style={{
               minHeight: 44, padding: '8px 14px', borderRadius: 10, cursor: 'pointer', fontSize: 11, fontWeight: 800,
-              border: sub === id ? `1px solid ${ACCENT}` : '1px solid rgba(255,255,255,0.08)',
-              background: sub === id ? 'rgba(244,63,94,0.14)' : 'rgba(255,255,255,0.02)',
+              border: sub === id ? `1px solid ${ACCENT}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+              background: sub === id ? 'var(--danger-soft, rgba(255, 71, 87, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
               color: sub === id ? ACCENT : DIM, transition: 'all 0.16s',
             }}
           >
@@ -300,7 +299,7 @@ export const JointMasterCard: React.FC = () => {
 
       {sub === 'safety' && (
         <>
-          <div style={{ marginTop: 4, padding: '8px 10px', borderRadius: 10, background: 'rgba(0,230,138,0.05)', border: '1px solid rgba(0,230,138,0.14)', fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
+          <div style={{ marginTop: 4, padding: '8px 10px', borderRadius: 10, background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
             Быстрая оценка техники и противопоказаний для выбранного движения. Детальный разбор каждого сустава — во вкладке <b style={{ color: ACCENT }}>«Режим детализации»</b> выше.
           </div>
           <ExerciseSafetyPanel />
@@ -321,8 +320,8 @@ export const JointMasterCard: React.FC = () => {
                     onClick={() => setJoint(j.id)}
                     style={{
                       minHeight: 44, padding: '6px 12px', borderRadius: 14, cursor: 'pointer',
-                      border: on ? `1px solid ${JOINT_COLOR[j.id]}` : '1px solid rgba(255,255,255,0.1)',
-                      background: on ? `${JOINT_COLOR[j.id]}22` : 'transparent',
+                      border: on ? `1px solid ${JOINT_COLOR[j.id]}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                      background: on ? 'var(--surface-2, #181d26)' : 'transparent',
                       color: on ? JOINT_COLOR[j.id] : DIM, fontWeight: 700, fontSize: 11, transition: 'all 0.15s',
                     }}
                   >
@@ -331,8 +330,8 @@ export const JointMasterCard: React.FC = () => {
                 );
               })}
             </div>
-            <div style={{ ...CARD, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', borderLeft: '3px solid #38bdf8' }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginRight: 4 }}>Движение:</div>
+            <div style={{ ...CARD, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', borderLeft: '3px solid var(--info, #1e90ff)' }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--info, #1e90ff)', marginRight: 4 }}>Движение:</div>
               {(['squat', 'deadlift', 'bench', 'ohp', 'row', 'pulldown', 'incline_press', 'sumo', 'biceps'] as Lift[]).map((l) => {
                 const on = lift === l;
                 return (
@@ -342,9 +341,9 @@ export const JointMasterCard: React.FC = () => {
                     onClick={() => setLift(l)}
                     style={{
                       minHeight: 44, padding: '6px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 10,
-                      border: on ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
-                      background: on ? 'rgba(56,189,248,0.15)' : 'transparent',
-                      color: on ? '#38bdf8' : DIM, fontWeight: 700, transition: 'all 0.15s',
+                      border: on ? '1px solid var(--info, #1e90ff)' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                      background: on ? 'var(--info-soft, rgba(56, 189, 248, 0.14))' : 'transparent',
+                      color: on ? 'var(--info, #1e90ff)' : DIM, fontWeight: 700, transition: 'all 0.15s',
                     }}
                   >
                     {LIFT_RU_ALL[l] || l}
@@ -372,7 +371,7 @@ export const JointMasterCard: React.FC = () => {
             </div>
           </section>
 
-          <div style={{ position: 'static', margin: '-2px -8px 10px', padding: '8px', background: 'rgba(10,10,12,0.72)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+          <div style={{ position: 'static', margin: '-2px -8px 10px', padding: '8px', background: 'var(--surface-1, #12161d)', borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
@@ -380,9 +379,9 @@ export const JointMasterCard: React.FC = () => {
                 onClick={() => scrollTo(s.id)}
                 style={{
                   flex: '0 0 auto', minHeight: 44, display: 'flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 20, cursor: 'pointer', fontSize: 10, fontWeight: 800, whiteSpace: 'nowrap',
-                  border: activeSec === s.id ? `1px solid ${s.accent}` : '1px solid rgba(255,255,255,0.08)',
-                  background: activeSec === s.id ? `${s.accent}18` : 'rgba(255,255,255,0.04)',
-                  color: activeSec === s.id ? s.accent : '#fff', transition: 'all 0.16s',
+                  border: activeSec === s.id ? `1px solid ${s.accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                  background: activeSec === s.id ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                  color: activeSec === s.id ? s.accent : 'var(--text, #f8fafc)', transition: 'all 0.16s',
                 }}
               >
                 <span>{s.icon}</span> {s.label}
@@ -390,32 +389,32 @@ export const JointMasterCard: React.FC = () => {
             ))}
           </div>
 
-          <div style={{ ...CARD, padding: '10px 12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 6 }}>📑 Оглавление детального режима — 8 блоков, один скролл</div>
+          <div style={{ ...CARD, padding: '10px 12px', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))' }}>
+            <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>📑 Оглавление детального режима — 8 блоков, один скролл</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {SECTIONS.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => scrollTo(s.id)}
-                  style={{ minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700, border: activeSec === s.id ? `1px solid ${s.accent}` : '1px solid rgba(255,255,255,0.07)', background: activeSec === s.id ? `${s.accent}14` : 'rgba(255,255,255,0.02)', color: activeSec === s.id ? s.accent : '#fff' }}
+                  style={{ minHeight: 44, padding: '6px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', cursor: 'pointer', fontSize: 10, fontWeight: 700, border: activeSec === s.id ? `1px solid ${s.accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', background: activeSec === s.id ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', color: activeSec === s.id ? s.accent : 'var(--text, #f8fafc)' }}
                 >
                   {s.icon} {s.label}
                 </button>
               ))}
             </div>
-            <div style={{ fontSize: 10, color: '#fff', marginTop: 6, lineHeight: 1.4 }}>Нажми на пункт — плавный скролл к блоку. Активный подсвечивается (IntersectionObserver). Сустав/движение вверху — единый источник для всех блоков ниже.</div>
+            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.4 }}>Нажми на пункт — плавный скролл к блоку. Активный подсвечивается (IntersectionObserver). Сустав/движение вверху — единый источник для всех блоков ниже.</div>
           </div>
 
           {/* 1 анатомия */}
           <section id="sec-anatomy" ref={(el) => { sectionRefs.current['sec-anatomy'] = el; }} style={{ scrollMarginTop: 56 }}>
             <div style={{ ...CARD, borderLeft: `3px solid ${JOINT_COLOR[joint]}` }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: JOINT_COLOR[joint] }}>1 · Анатомия риска — {diag.joint.label} {diag.joint.icon}</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4, lineHeight: 1.5 }}>{diag.joint.description}</div>
-              <div style={{ fontSize: 10, color: '#fbbf24', marginTop: 4 }}>Опасные структуры: {diag.joint.dangerous.join(' · ')}</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Связанные движения: {diag.joint.relatedLifts.join(', ')}</div>
-              {joint === 'spine' && <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 6, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171', fontSize: 10 }}>🦴 Поясница выделена: диск L4-S1 не терпит округления + сдвиг. Нейтраль + брейсинг + ограничение глубины — база.</div>}
-              <div style={{ marginTop: 8, padding: '8px', borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4, lineHeight: 1.5 }}>{diag.joint.description}</div>
+              <div style={{ fontSize: 10, color: 'var(--warning, #ffa502)', marginTop: 4 }}>Опасные структуры: {diag.joint.dangerous.join(' · ')}</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4 }}>Связанные движения: {diag.joint.relatedLifts.join(', ')}</div>
+              {joint === 'spine' && <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--danger-soft, rgba(255, 71, 87, 0.14))', border: '1px solid var(--danger, #ff4757)', color: 'var(--danger, #ff4757)', fontSize: 10 }}>🦴 Поясница выделена: диск L4-S1 не терпит округления + сдвиг. Нейтраль + брейсинг + ограничение глубины — база.</div>}
+              <div style={{ marginTop: 8, padding: '8px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.4 }}>
                 <div style={{ fontWeight: 700, color: JOINT_COLOR[joint] }}>Что добавится при нажатии:</div>
                 {(() => {
                   const flow = diag.flows[0];
@@ -423,19 +422,19 @@ export const JointMasterCard: React.FC = () => {
                     const names = exNames(flow.exercises as unknown[]);
                     return (
                       <>
-                        <div>📋 Поток: <b style={{ color: '#fff' }}>{flow.name}</b> → Упражнения: <span style={{ color: ACCENT }}>{names.slice(0, 3).join(', ') || diag.mobilityTests.map((t) => t.title).slice(0, 2).join(', ')}</span></div>
-                        <div style={{ marginTop: 4, color: '#fff' }}>📍 Куда: <b>ПЛ-авто → Лимитеры → {diag.joint.label} → мобильность</b> · Канал <span style={{ color: ACCENT }}>limiterExerciseMap</span> (`{diag.joint.id}|mobility|{flow.id}`)</div>
+                        <div>📋 Поток: <b style={{ color: 'var(--text, #f8fafc)' }}>{flow.name}</b> → Упражнения: <span style={{ color: ACCENT }}>{names.slice(0, 3).join(', ') || diag.mobilityTests.map((t) => t.title).slice(0, 2).join(', ')}</span></div>
+                        <div style={{ marginTop: 4, color: 'var(--text, #f8fafc)' }}>📍 Куда: <b>ПЛ-авто → Лимитеры → {diag.joint.label} → мобильность</b> · Канал <span style={{ color: ACCENT }}>limiterExerciseMap</span> (`{diag.joint.id}|mobility|{flow.id}`)</div>
                       </>
                     );
                   }
                   return (
                     <>
                       <div>📋 Тесты: <span style={{ color: ACCENT }}>{diag.mobilityTests.map((t) => t.title).slice(0, 3).join(', ') || '—'}</span></div>
-                      <div style={{ marginTop: 4, color: '#fff' }}>📍 Куда: <b>ПЛ-авто → Лимитеры → {diag.joint.label} → прехаб</b> · Канал <span style={{ color: ACCENT }}>limiterExerciseMap</span></div>
+                      <div style={{ marginTop: 4, color: 'var(--text, #f8fafc)' }}>📍 Куда: <b>ПЛ-авто → Лимитеры → {diag.joint.label} → прехаб</b> · Канал <span style={{ color: ACCENT }}>limiterExerciseMap</span></div>
                     </>
                   );
                 })()}
-                <div style={{ marginTop: 4, fontSize: 10, color: '#fff' }}>После нажатия открой ПЛ-авто — блок появится в плане как коррекция подвижности.</div>
+                <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #f8fafc)' }}>После нажатия открой ПЛ-авто — блок появится в плане как коррекция подвижности.</div>
               </div>
               <button
                 type="button"
@@ -444,7 +443,7 @@ export const JointMasterCard: React.FC = () => {
                   if (flow) applyToPlanner({ kind: 'limiter', label: `Мобильность ${diag.joint.label}: ${flow.name}`, data: { limiterExerciseMap: { [diag.joint.id + '|mobility|' + flow.id]: exNames(flow.exercises as unknown[]) }, limiterProtocolMap: {}, limiterDayMap: {} } as any });
                   else applyToPlanner({ kind: 'limiter', label: `Анатомия ${diag.joint.label}: прехаб`, data: { limiterExerciseMap: { [diag.joint.id + '|prehab|anat']: diag.mobilityTests.map((t) => t.title) }, limiterProtocolMap: {}, limiterDayMap: {} } as any });
                 }}
-                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: 'pointer', background: JOINT_COLOR[joint], color: '#fff', fontWeight: 800, fontSize: 11 }}
+                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: 'pointer', background: JOINT_COLOR[joint], color: 'var(--text, #f8fafc)', fontWeight: 800, fontSize: 11 }}
               >
                 🛠 Добавить прехаб для {diag.joint.label}
               </button>
@@ -455,15 +454,15 @@ export const JointMasterCard: React.FC = () => {
           <section id="sec-load" ref={(el) => { sectionRefs.current['sec-load'] = el; }} style={{ scrollMarginTop: 56 }}>
             <div style={{ ...CARD, borderLeft: `3px solid ${ACCENT}` }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>2 · Текущая нагрузка из плана (нагрузка на сустав)</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>Фаза ортопедии: <b style={{ color: ACCENT }}>{PHASE_RU[diag.phase] || diag.phase}</b> · Разрешено: {diag.allowedPatterns.map((p) => PATTERN_RU[p] || p).join(', ') || '—'} · Заблокировано: <span style={{ color: '#f87171' }}>{diag.blockedPatterns.map((p) => PATTERN_RU[p] || p).join(', ') || 'нет'}</span></div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Лимиты амплитуды: {Object.keys(diag.romLimits).length ? Object.entries(diag.romLimits).map(([k, v]) => `${k} ${v.min}-${v.max}°`).join(', ') : 'нет'} · Стресс-лимиты: {Object.entries(diag.stressLimits).slice(0, 3).map(([k, v]) => `${k}:${v}`).join(', ')}</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Пример упражнений с высокой нагрузкой на сустав:</div>
-              <div style={{ fontSize: 10, color: '#fff' }}>{highStressList.join(' · ') || '—'}</div>
-              <div style={{ marginTop: 8, padding: '8px', borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>Фаза ортопедии: <b style={{ color: ACCENT }}>{PHASE_RU[diag.phase] || diag.phase}</b> · Разрешено: {diag.allowedPatterns.map((p) => PATTERN_RU[p] || p).join(', ') || '—'} · Заблокировано: <span style={{ color: 'var(--danger, #ff4757)' }}>{diag.blockedPatterns.map((p) => PATTERN_RU[p] || p).join(', ') || 'нет'}</span></div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4 }}>Лимиты амплитуды: {Object.keys(diag.romLimits).length ? Object.entries(diag.romLimits).map(([k, v]) => `${k} ${v.min}-${v.max}°`).join(', ') : 'нет'} · Стресс-лимиты: {Object.entries(diag.stressLimits).slice(0, 3).map(([k, v]) => `${k}:${v}`).join(', ')}</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4 }}>Пример упражнений с высокой нагрузкой на сустав:</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{highStressList.join(' · ') || '—'}</div>
+              <div style={{ marginTop: 8, padding: '8px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.4 }}>
                 <div style={{ fontWeight: 700, color: ACCENT }}>Что добавится при нажатии:</div>
                 {diag.blockedPatterns.length ? (
                   <>
-                    <div>📋 Паттерны: <span style={{ color: '#f87171' }}>{diag.blockedPatterns.map((p) => PATTERN_RU[p] || p).join(', ')}</span> → будут исключены</div>
+                    <div>📋 Паттерны: <span style={{ color: 'var(--danger, #ff4757)' }}>{diag.blockedPatterns.map((p) => PATTERN_RU[p] || p).join(', ')}</span> → будут исключены</div>
                     <div style={{ marginTop: 4 }}>📍 Куда: <b>ПЛ-авто → Лимитеры → {diag.joint.label} → блокировка</b> · Канал <span style={{ color: ACCENT }}>limiterExerciseMap</span> (`{diag.joint.id}|blocked|паттерн`)</div>
                   </>
                 ) : (
@@ -472,7 +471,7 @@ export const JointMasterCard: React.FC = () => {
                     <div style={{ marginTop: 4 }}>📍 Куда: <b>ПЛ-авто → План → объём</b> · Канал <span style={{ color: ACCENT }}>pri</span></div>
                   </>
                 )}
-                <div style={{ marginTop: 4, fontSize: 10, color: '#fff' }}>После нажатия открой ПЛ-авто — изменения отразятся в плане.</div>
+                <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #f8fafc)' }}>После нажатия открой ПЛ-авто — изменения отразятся в плане.</div>
               </div>
               <button
                 type="button"
@@ -485,7 +484,7 @@ export const JointMasterCard: React.FC = () => {
                     applyToPlanner({ kind: 'pri', label: `Статус ${diag.joint.label}: норма`, data: { volumeMult: 1, rirShift: 0 } as any });
                   }
                 }}
-                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: 'pointer', background: ACCENT, color: '#000', fontWeight: 800, fontSize: 11 }}
+                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: 'pointer', background: ACCENT, color: 'var(--accent-contrast, #06281c)', fontWeight: 800, fontSize: 11 }}
               >
                 {diag.blockedPatterns.length ? `🛠 Разгрузить ${diag.joint.label} — исключить ${ruCount(diag.blockedPatterns.length, RU_PATTERNS)}` : `✓ ${diag.joint.label}: ограничений нет — применить норму`}
               </button>
@@ -497,21 +496,21 @@ export const JointMasterCard: React.FC = () => {
             <div style={{ ...CARD, borderLeft: `3px solid ${JOINT_COLOR[joint]}` }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: JOINT_COLOR[joint] }}>3 · Геометрия → нагрузка на {diag.joint.label}</div>
               {opts.length === 0 ? (
-                <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Нет специфичных опций — используйте технику из JointMaster жима/приседа.</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4 }}>Нет специфичных опций — используйте технику из JointMaster жима/приседа.</div>
               ) : (
                 opts.map((o) => {
                   const sel = selected[o.id] ?? [];
                   return (
-                    <div key={o.id} style={{ marginTop: 8, padding: 8, borderRadius: 7, background: 'rgba(255,255,255,0.02)', border: `1px solid ${JOINT_COLOR[joint]}18` }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>
+                    <div key={o.id} style={{ marginTop: 8, padding: 8, borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))' }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                         {o.label}{' '}
-                        <span style={{ fontSize: 10, color: o.level === 'critical' ? '#ef4444' : o.level === 'high' ? '#f97316' : DIM, border: `1px solid ${o.level === 'critical' ? '#ef4444' : 'rgba(255,255,255,0.1)'}`, padding: '1px 5px', borderRadius: 4, marginLeft: 6 }}>
+                        <span style={{ fontSize: 10, color: o.level === 'critical' ? 'var(--danger, #ff4757)' : o.level === 'high' ? 'var(--warning, #ffa502)' : DIM, border: `1px solid ${o.level === 'critical' ? 'var(--danger, #ff4757)' : 'var(--border-subtle, rgba(255, 255, 255, 0.08))'}`, padding: '1px 5px', borderRadius: 4, marginLeft: 6 }}>
                           {LEVEL_RU[o.level] || o.level}
                         </span>
                       </div>
-                      <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{o.description}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>{o.description}</div>
                       <div style={{ fontSize: 10, color: JOINT_COLOR[joint], marginTop: 3 }}>📋 {o.method}</div>
-                      <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>🧠 {o.rationale}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>🧠 {o.rationale}</div>
                       <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {o.assistance.map((name) => {
                           const on = sel.includes(name);
@@ -526,7 +525,7 @@ export const JointMasterCard: React.FC = () => {
                                   return { ...cur, [o.id]: next };
                                 });
                               }}
-                              style={{ minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, border: on ? `1px solid ${JOINT_COLOR[joint]}` : '1px solid rgba(255,255,255,0.1)', background: on ? `${JOINT_COLOR[joint]}22` : 'transparent', color: on ? JOINT_COLOR[joint] : DIM }}
+                              style={{ minHeight: 44, padding: '6px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', cursor: 'pointer', fontSize: 10, border: on ? `1px solid ${JOINT_COLOR[joint]}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', background: on ? 'var(--surface-2, #181d26)' : 'transparent', color: on ? JOINT_COLOR[joint] : DIM }}
                             >
                               {name}{on ? ' ✓' : ''}
                             </button>
@@ -571,7 +570,7 @@ export const JointMasterCard: React.FC = () => {
                   }
                   applyToPlanner({ kind: 'limiter', label: `Сустав ${diag.joint.label}: ${total} корр.`, data: { limiterExerciseMap, limiterProtocolMap, limiterDayMap: {} } as any });
                 }}
-                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: opts.length === 0 ? 'not-allowed' : 'pointer', background: opts.length === 0 ? 'rgba(255,255,255,0.08)' : ACCENT, color: opts.length === 0 ? 'rgba(255,255,255,0.5)' : '#000', fontWeight: 800, fontSize: 11 }}
+                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: opts.length === 0 ? 'not-allowed' : 'pointer', background: opts.length === 0 ? 'var(--surface-2, #181d26)' : ACCENT, color: opts.length === 0 ? 'var(--text-muted, rgba(248, 250, 252, 0.58))' : 'var(--accent-contrast, #06281c)', fontWeight: 800, fontSize: 11 }}
               >
                 🛠 Добавить коррекции в PL-авто ({Object.values(selected).reduce((a, b) => a + b.length, 0) || opts.length} авт.)
               </button>
@@ -580,21 +579,21 @@ export const JointMasterCard: React.FC = () => {
 
           {/* 4 прехаб */}
           <section id="sec-prehab" ref={(el) => { sectionRefs.current['sec-prehab'] = el; }} style={{ scrollMarginTop: 56 }}>
-            <div style={{ ...CARD, borderLeft: '3px solid #a78bfa' }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>4 · Прехаб / мобильность для {diag.joint.label}</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 6, lineHeight: 1.4 }}>Выбери тесты и потоки — добавятся в ПЛ-авто как прехаб.</div>
+            <div style={{ ...CARD, borderLeft: '3px solid var(--accent-purple, #a78bfa)' }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>4 · Прехаб / мобильность для {diag.joint.label}</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.4 }}>Выбери тесты и потоки — добавятся в ПЛ-авто как прехаб.</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
                 {diag.mobilityTests.slice(0, 4).map((t) => (
-                  <div key={t.id} style={{ padding: '8px', borderRadius: 8, background: 'rgba(167,139,250,0.12)', border: '1px solid rgba(167,139,250,0.25)', textAlign: 'center' }}>
-                    <div style={{ fontSize: 10, color: '#a78bfa', fontWeight: 700 }}>{t.title}</div>
-                    <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>тест мобильности</div>
+                  <div key={t.id} style={{ padding: '8px', borderRadius: 8, background: 'var(--surface-2, #181d26)', border: '1px solid var(--accent-purple, #a78bfa)', textAlign: 'center' }}>
+                    <div style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>{t.title}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>тест мобильности</div>
                   </div>
                 ))}
               </div>
               {diag.weakest.length > 0 && (
-                <div style={{ marginTop: 8, padding: '8px', borderRadius: 8, background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.15)' }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: '#f43f5e' }}>Слабые зоны (последняя оценка):</div>
-                  <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{diag.weakest.map((w) => `${w.test.title} ${w.score}/2`).join(' · ')}</div>
+                <div style={{ marginTop: 8, padding: '8px', borderRadius: 8, background: 'var(--danger-soft, rgba(255, 71, 87, 0.14))', border: '1px solid var(--danger, #ff4757)' }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--danger, #ff4757)' }}>Слабые зоны (последняя оценка):</div>
+                  <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>{diag.weakest.map((w) => `${w.test.title} ${w.score}/2`).join(' · ')}</div>
                   <button
                     type="button"
                     onClick={() => {
@@ -602,7 +601,7 @@ export const JointMasterCard: React.FC = () => {
                       diag.weakest.forEach((w) => { map[diag.joint.id + '|weak|' + w.test.id] = [w.test.title]; });
                       applyToPlanner({ kind: 'limiter', label: `Прехаб слабых ${diag.joint.label}: ${ruCount(diag.weakest.length, RU_TESTS)}`, data: { limiterExerciseMap: map, limiterProtocolMap: {}, limiterDayMap: {} } as any });
                     }}
-                    style={{ marginTop: 6, width: '100%', minHeight: 44, border: 'none', borderRadius: 6, cursor: 'pointer', background: '#f43f5e', color: '#fff', fontWeight: 700, fontSize: 11 }}
+                    style={{ marginTop: 6, width: '100%', minHeight: 44, border: 'none', borderRadius: 6, cursor: 'pointer', background: 'var(--danger, #ff4757)', color: 'var(--text, #f8fafc)', fontWeight: 700, fontSize: 11 }}
                   >
                     🛠 Добавить прехаб для слабых
                   </button>
@@ -612,13 +611,13 @@ export const JointMasterCard: React.FC = () => {
                 {diag.flows.slice(0, 2).map((f) => {
                   const names = exNames(f.exercises as unknown[]);
                   return (
-                    <div key={f.id} style={{ padding: '8px', borderRadius: 8, background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.15)' }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: '#38bdf8' }}>{f.name}</div>
-                      <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{names.slice(0, 2).join(' · ') || 'поток мобильности'}</div>
+                    <div key={f.id} style={{ padding: '8px', borderRadius: 8, background: 'var(--info-soft, rgba(56, 189, 248, 0.14))', border: '1px solid var(--info, #1e90ff)' }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--info, #1e90ff)' }}>{f.name}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>{names.slice(0, 2).join(' · ') || 'поток мобильности'}</div>
                       <button
                         type="button"
                         onClick={() => applyToPlanner({ kind: 'limiter', label: `Поток ${f.name} для ${diag.joint.label}`, data: { limiterExerciseMap: { [diag.joint.id + '|flow|' + f.id]: names.length ? names : [f.name] }, limiterProtocolMap: {}, limiterDayMap: {} } as any })}
-                        style={{ marginTop: 6, width: '100%', minHeight: 44, border: 'none', borderRadius: 6, cursor: 'pointer', background: '#38bdf8', color: '#000', fontWeight: 700, fontSize: 11 }}
+                        style={{ marginTop: 6, width: '100%', minHeight: 44, border: 'none', borderRadius: 6, cursor: 'pointer', background: 'var(--info, #1e90ff)', color: 'var(--accent-contrast, #06281c)', fontWeight: 700, fontSize: 11 }}
                       >
                         + Добавить поток
                       </button>
@@ -637,11 +636,11 @@ export const JointMasterCard: React.FC = () => {
                   });
                   applyToPlanner({ kind: 'limiter', label: `Весь прехаб ${diag.joint.label}: ${ruCount(diag.mobilityTests.length + diag.flows.length, RU_BLOCKS)}`, data: { limiterExerciseMap: map, limiterProtocolMap: {}, limiterDayMap: {} } as any });
                 }}
-                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: 'pointer', background: '#a78bfa', color: '#fff', fontWeight: 800, fontSize: 11 }}
+                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: 'pointer', background: 'var(--accent-purple, #a78bfa)', color: 'var(--text, #f8fafc)', fontWeight: 800, fontSize: 11 }}
               >
                 🛠 Добавить весь прехаб для {diag.joint.label}
               </button>
-              <div style={{ marginTop: 6, padding: '6px', borderRadius: 6, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', fontSize: 10, color: '#fff', lineHeight: 1.3 }}>
+              <div style={{ marginTop: 6, padding: '6px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}>
                 📍 Куда: <b>ПЛ-авто → Лимитеры → {diag.joint.label} → прехаб/мобильность</b>.
               </div>
             </div>
@@ -649,7 +648,7 @@ export const JointMasterCard: React.FC = () => {
 
           {/* 4b недельный план нагрузки */}
           <section id="sec-week" ref={(el) => { sectionRefs.current['sec-week'] = el; }} style={{ scrollMarginTop: 56 }}>
-            <div style={{ ...CARD, borderLeft: '3px solid #00e68a' }}>
+            <div style={{ ...CARD, borderLeft: '3px solid var(--accent, #00e68a)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>4b · Недельный план (нагрузка)</div>
                 <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -661,13 +660,13 @@ export const JointMasterCard: React.FC = () => {
                         key={g}
                         type="button"
                         onClick={() => setWeekGoal(g)}
-                        style={{ minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700, border: on ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.1)', background: on ? 'rgba(0,230,138,0.15)' : 'transparent', color: on ? '#00e68a' : DIM }}
+                        style={{ minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700, border: on ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', background: on ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'transparent', color: on ? 'var(--accent, #00e68a)' : DIM }}
                       >
                         {ru}
                       </button>
                     );
                   })}
-                  <span style={{ fontSize: 10, color: '#fff', marginLeft: 4 }}>Сессий:</span>
+                  <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginLeft: 4 }}>Сессий:</span>
                   <div style={{ display: 'flex', gap: 4 }}>
                     {[2, 3, 4, 5, 6].map((n) => {
                       const on = weeklySessions === n;
@@ -676,7 +675,7 @@ export const JointMasterCard: React.FC = () => {
                           key={n}
                           type="button"
                           onClick={() => setWeeklySessions(n)}
-                          style={{ minWidth: 44, minHeight: 44, padding: '6px', borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700, border: on ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.1)', background: on ? 'rgba(0,230,138,0.15)' : 'transparent', color: on ? '#00e68a' : DIM }}
+                          style={{ minWidth: 44, minHeight: 44, padding: '6px', borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700, border: on ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', background: on ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'transparent', color: on ? 'var(--accent, #00e68a)' : DIM }}
                         >
                           {n}
                         </button>
@@ -685,15 +684,15 @@ export const JointMasterCard: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>Фаза: <b style={{ color: ACCENT }}>{PHASE_RU[diag.phase] || diag.phase}</b> · Риск: {weekPlan.warnings.join(' · ') || 'нет'} · Тяжёлых дней: {weekPlan.hardDays} · Сессий: {weeklySessions} · Синхр. с движком ✓</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>Равномерное распределение — тренировки разнесены по неделе, без 4-дневного блока подряд. Объём синхронизирован с риском (acute −40%).</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 6 }}>Фаза: <b style={{ color: ACCENT }}>{PHASE_RU[diag.phase] || diag.phase}</b> · Риск: {weekPlan.warnings.join(' · ') || 'нет'} · Тяжёлых дней: {weekPlan.hardDays} · Сессий: {weeklySessions} · Синхр. с движком ✓</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>Равномерное распределение — тренировки разнесены по неделе, без 4-дневного блока подряд. Объём синхронизирован с риском (acute −40%).</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 4, marginTop: 6 }}>
                 {weekPlan.weekPlan.map((d) => (
-                  <div key={d.day} style={{ padding: '6px 3px', borderRadius: 6, background: d.difficulty === 'hard' ? 'rgba(239,68,68,0.12)' : d.difficulty === 'medium' ? 'rgba(251,191,36,0.12)' : d.difficulty === 'light' ? 'rgba(56,189,248,0.12)' : d.difficulty === 'rehab' ? 'rgba(167,139,250,0.12)' : 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}>
-                    <div style={{ fontSize: 10, color: '#fff' }}>Д{d.day}</div>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>{d.difficulty === 'off' ? '—' : `О${d.volumeTarget}`}</div>
-                    <div style={{ fontSize: 10, color: '#fff' }}>{DIFF_RU[d.difficulty] || d.focus}</div>
-                    <div style={{ fontSize: 10, color: '#fff' }}>{d.intensityTarget ? `${Math.round(d.intensityTarget * 100)}%` : ''}</div>
+                  <div key={d.day} style={{ padding: '6px 3px', borderRadius: 6, background: d.difficulty === 'hard' ? 'var(--danger-soft, rgba(255, 71, 87, 0.14))' : d.difficulty === 'medium' ? 'var(--warn-soft, rgba(255, 165, 2, 0.14))' : d.difficulty === 'light' ? 'var(--info-soft, rgba(56, 189, 248, 0.14))' : d.difficulty === 'rehab' ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', textAlign: 'center' }}>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Д{d.day}</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{d.difficulty === 'off' ? '—' : `О${d.volumeTarget}`}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{DIFF_RU[d.difficulty] || d.focus}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{d.intensityTarget ? `${Math.round(d.intensityTarget * 100)}%` : ''}</div>
                   </div>
                 ))}
               </div>
@@ -704,7 +703,7 @@ export const JointMasterCard: React.FC = () => {
                   const volMult = diag.phase === 'acute' ? 0.6 : hard >= 4 ? 0.85 : 0.9;
                   applyToPlanner({ kind: 'pri', label: `Ортопедия неделя: ${weeklySessions} сесс., ${hard} тяж. (×${volMult})`, data: { volumeMult: volMult, rirShift: diag.phase === 'acute' ? 2 : 0 } as any });
                 }}
-                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: 'pointer', background: '#00e68a', color: '#000', fontWeight: 800, fontSize: 11 }}
+                style={{ marginTop: 8, width: '100%', minHeight: 44, border: 'none', borderRadius: 8, cursor: 'pointer', background: 'var(--accent, #00e68a)', color: 'var(--accent-contrast, #06281c)', fontWeight: 800, fontSize: 11 }}
               >
                 🛠 Применить недельный план к планировщику
               </button>
@@ -712,8 +711,8 @@ export const JointMasterCard: React.FC = () => {
           </section>
 
           {/* 4c Таймлайн возврата к нагрузке (Return-to-Load, 4 фазы) */}
-          <div style={{ ...CARD, borderLeft: '3px solid #38bdf8' }} data-testid="joint-rtl-timeline">
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 6 }}>
+          <div style={{ ...CARD, borderLeft: '3px solid var(--info, #1e90ff)' }} data-testid="joint-rtl-timeline">
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--info, #1e90ff)', marginBottom: 6 }}>
               🧭 Возврат к нагрузке (4 фазы)
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
@@ -730,14 +729,14 @@ export const JointMasterCard: React.FC = () => {
                     style={{
                       padding: '6px 6px',
                       borderRadius: 8,
-                      border: `1px solid ${active ? '#38bdf8' : 'rgba(255,255,255,0.08)'}`,
-                      background: active ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.03)',
+                      border: `1px solid ${active ? 'var(--info, #1e90ff)' : 'var(--border-subtle, rgba(255, 255, 255, 0.08))'}`,
+                      background: active ? 'var(--info-soft, rgba(56, 189, 248, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     }}
                   >
-                    <div style={{ fontSize: 10, fontWeight: 800, color: active ? '#7dd3fc' : '#fff' }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: active ? 'var(--info, #1e90ff)' : 'var(--text, #f8fafc)' }}>
                       {active ? '● ' : ''}{ph.label}
                     </div>
-                    <div style={{ fontSize: 10, color: '#fff', opacity: 0.85, lineHeight: 1.25, marginTop: 2 }}>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.85, lineHeight: 1.25, marginTop: 2 }}>
                       {ph.desc}
                     </div>
                   </div>
@@ -755,8 +754,8 @@ export const JointMasterCard: React.FC = () => {
 
           {/* 5 видео гид */}
           <section id="sec-video" ref={(el) => { sectionRefs.current['sec-video'] = el; }} style={{ scrollMarginTop: 56 }}>
-            <div style={{ ...CARD, borderLeft: '3px solid #f59e0b' }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b', marginBottom: 6 }}>5 · Видео-гид ракурса</div>
+            <div style={{ ...CARD, borderLeft: '3px solid var(--warning, #ffa502)' }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #ffa502)', marginBottom: 6 }}>5 · Видео-гид ракурса</div>
               <VideoCaptureCard
                 lift={lift as Lift}
                 onResult={(r) => {
@@ -767,15 +766,15 @@ export const JointMasterCard: React.FC = () => {
                   }
                 }}
               />
-              {videoNote && <div style={{ marginTop: 6, fontSize: 11, color: '#22c55e', fontWeight: 700 }}>{videoNote}</div>}
+              {videoNote && <div style={{ marginTop: 6, fontSize: 11, color: 'var(--success, #2ed573)', fontWeight: 700 }}>{videoNote}</div>}
             </div>
           </section>
 
           {/* 0 ИСИ */}
           <section id="sec-jsi" ref={(el) => { sectionRefs.current['sec-jsi'] = el; }} style={{ scrollMarginTop: 56 }}>
-            <div style={{ padding: 8, borderRadius: 14, background: 'rgba(244,63,94,0.06)', border: '1px solid rgba(244,63,94,0.18)', marginTop: 8 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#f43f5e' }}>0 · ИСИ — тепловая карта износа сустава (ввод → карта)</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>Вес × объём × темп × геометрия × фарма × боль → персональный индекс по каждому суставу + тюнинг + нутрицевтики.</div>
+            <div style={{ padding: 8, borderRadius: 'var(--ath-radius, 14px)', background: 'var(--danger-soft, rgba(255, 71, 87, 0.14))', border: '1px solid var(--danger-soft, rgba(255, 71, 87, 0.14))', marginTop: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--danger, #ff4757)' }}>0 · ИСИ — тепловая карта износа сустава (ввод → карта)</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>Вес × объём × темп × геометрия × фарма × боль → персональный индекс по каждому суставу + тюнинг + нутрицевтики.</div>
             </div>
             <JointJsiCalculatorCard />
           </section>
@@ -784,7 +783,7 @@ export const JointMasterCard: React.FC = () => {
             <button
               type="button"
               onClick={() => scrollTo('sec-joint')}
-              style={{ minHeight: 44, padding: '8px 16px', borderRadius: 20, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+              style={{ minHeight: 44, padding: '8px 16px', borderRadius: 20, border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
             >
               ↑ К началу
             </button>

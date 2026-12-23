@@ -95,7 +95,6 @@ function useMealTimeEdit(saveUndo: () => void, applyTime: (mealIdx: number, time
         inset: 0,
         zIndex: 1000,
         background: 'rgba(0,0,0,0.65)',
-        backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -108,10 +107,9 @@ function useMealTimeEdit(saveUndo: () => void, applyTime: (mealIdx: number, time
           maxWidth: 340,
           padding: 18,
           borderRadius: 16,
-          background: 'linear-gradient(135deg,#1a1c26 0%,#18181b 100%)',
+          background: 'var(--surface-2, #181d26)',
           border: '1px solid rgba(59,130,246,0.22)',
           boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
-          backdropFilter: 'blur(16px)',
         }}
       >
         <div style={{ fontSize: 13, fontWeight: 800, color: '#60a5fa', marginBottom: 4 }}>🕒 Время приёма</div>
@@ -126,7 +124,7 @@ function useMealTimeEdit(saveUndo: () => void, applyTime: (mealIdx: number, time
             boxSizing: 'border-box',
             padding: '10px 12px',
             borderRadius: 10,
-            background: '#202023',
+            background: 'var(--surface-2, #181d26)',
             border: '1px solid rgba(255,255,255,0.08)',
             color: '#fff',
             fontSize: 16,
@@ -246,7 +244,6 @@ function MealItemSheet(props: {
         inset: 0,
         zIndex: 1000,
         background: 'rgba(0,0,0,0.7)',
-        backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',
@@ -384,7 +381,7 @@ function MealItemSheet(props: {
                     boxSizing: 'border-box',
                     padding: '0 12px',
                     borderRadius: 12,
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     border: '1px solid rgba(255,255,255,0.1)',
                     color: '#fff',
                     fontSize: 16,
@@ -1264,7 +1261,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
               style={{
                 height: '100%',
                 width: `${Math.max(2, cKcalPct)}%`,
-                background: 'linear-gradient(90deg,#f97316,#fb923c)',
+                background: 'var(--warning, #ffa502)',
                 minWidth: 2,
                 flex: 1,
                 borderRadius: '0 0 2px 0',
@@ -1861,7 +1858,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                   </button>
                 </div>
               </div>
-              <div style={{ padding: '6px 10px 8px', background: '#18181b' }}>
+              <div style={{ padding: '6px 10px 8px', background: 'var(--surface-1, #12161d)' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {m.items.map((it: any, ii: number) => {
                     return (
@@ -2658,7 +2655,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                   <div
                     style={{
                       padding: '4px 10px 8px',
-                      background: '#18181b',
+                      background: 'var(--surface-1, #12161d)',
                       borderTop: '1px solid rgba(255,255,255,0.04)',
                     }}
                   >
@@ -2672,7 +2669,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                         padding: '4px 8px',
                         borderRadius: 6,
                         border: '1px solid rgba(0,230,138,0.2)',
-                        background: '#202023',
+                        background: 'var(--surface-2, #181d26)',
                         color: '#fff',
                         fontSize: 9,
                         marginBottom: 4,
@@ -2714,7 +2711,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                                 padding: '3px 6px',
                                 borderRadius: 4,
                                 fontSize: 8,
-                                background: '#202023',
+                                background: 'var(--surface-2, #181d26)',
                                 border: '1px solid rgba(0,230,138,0.1)',
                                 color: '#fff',
                                 cursor: 'pointer',
@@ -2794,7 +2791,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                 {Math.round(d.intraWorkout.totals?.kcal || 0)} ккал
               </span>
             </div>
-            <div style={{ padding: '6px 10px 8px', background: '#18181b' }}>
+            <div style={{ padding: '6px 10px 8px', background: 'var(--surface-1, #12161d)' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
                 {d.intraWorkout.items.map((it: any, ii: number) => (
                   <span
@@ -2803,7 +2800,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                       padding: '3px 6px',
                       borderRadius: 6,
                       fontSize: 8,
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       border: '1px solid rgba(34,197,94,0.15)',
                       color: '#fff',
                       display: 'inline-flex',
@@ -3330,7 +3327,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                       flexWrap: 'wrap',
                       gap: 6,
                       padding: '8px 6px',
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       borderRadius: 6,
                       border: '1px solid rgba(255,255,255,0.06)',
                     }}
@@ -3447,7 +3444,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                 maxWidth: 340,
                 padding: 16,
                 borderRadius: 16,
-                background: '#18181b',
+                background: 'var(--surface-1, #12161d)',
                 border: '1px solid rgba(249,115,22,0.2)',
               }}
             >
@@ -3483,7 +3480,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                         padding: '7px 4px',
                         borderRadius: 8,
                         textAlign: 'center',
-                        background: '#202023',
+                        background: 'var(--surface-2, #181d26)',
                         border: '1px solid rgba(249,115,22,0.25)',
                         color: '#fb923c',
                         fontSize: 13,
@@ -3504,7 +3501,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     borderRadius: 8,
                     cursor: 'pointer',
                     border: '1px solid rgba(255,255,255,0.12)',
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     color: 'rgba(255,255,255,0.85)',
                     fontSize: 10,
                   }}
@@ -3519,7 +3516,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     borderRadius: 8,
                     cursor: 'pointer',
                     border: 'none',
-                    background: 'linear-gradient(135deg,#f97316,#fb923c)',
+                    background: 'var(--warning, #ffa502)',
                     color: '#fff',
                     fontSize: 10,
                     fontWeight: 700,

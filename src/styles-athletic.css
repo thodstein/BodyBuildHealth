@@ -783,7 +783,7 @@ html.app-native[data-theme='amoled'] {
 }
 
 /* ==========================================================================
-   /* Cardio Studio — .cardio-constructor.ath-scope interaction polish */
+   Cardio Studio — .cardio-constructor.ath-scope interaction polish.
    Scoped to the cardio wizard: tactile states without neon glows/glass.
    ========================================================================== */
 .cardio-constructor.ath-scope button {
@@ -855,4 +855,479 @@ html.app-native[data-theme='amoled'] {
   color: var(--text) !important;
   background: var(--surface-2) !important;
   border: 1px solid var(--border-subtle) !important;
+}
+
+/* ==========================================================================
+   App-wide Athletic Precision layer — shell, controls, forms
+   Global (web/TG + APK-friendly) harmonization: docked tab bar, tactile controls,
+   unified form fields and no floating top headers.
+   ========================================================================== */
+.app {
+  background: var(--surface-canvas, #090b0f);
+}
+
+/* Bottom navigation: full-width docked bar instead of floating pill. */
+.tabs {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  top: auto !important;
+  height: calc(var(--nav-height, 68px) + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  background: var(--surface-1, #12161d) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.28) !important;
+  justify-content: space-between !important;
+  gap: 2px !important;
+  z-index: 100 !important;
+}
+.nav-btn {
+  min-height: 44px !important;
+  border-radius: 10px !important;
+  color: var(--text-muted, rgba(248, 250, 252, 0.58)) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.1px !important;
+  gap: 3px !important;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease !important;
+}
+.nav-btn svg {
+  width: 22px !important;
+  height: 22px !important;
+  opacity: 0.82 !important;
+}
+.nav-btn.active {
+  background: var(--accent-soft, rgba(0, 230, 138, 0.14)) !important;
+  color: var(--accent, #00e68a) !important;
+  box-shadow: inset 0 0 0 1px var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  text-shadow: none !important;
+}
+.nav-btn.active svg {
+  opacity: 1 !important;
+}
+.nav-btn:active {
+  transform: scale(0.96) !important;
+}
+.nav-btn:focus-visible {
+  outline: 2px solid var(--accent, #00e68a) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+.nav-btn[data-badge]:not([data-badge='']):not([data-badge='0'])::before {
+  border-color: var(--surface-1, #12161d) !important;
+  box-shadow: none !important;
+}
+
+/* Tacile states for every interactive button (visuals stay component-owned). */
+.app button {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.1s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    opacity 0.14s ease;
+}
+.app button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.app button:focus-visible {
+  outline: 2px solid var(--accent, #00e68a);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .app button:hover:not(:disabled) {
+    filter: brightness(1.05);
+  }
+}
+
+/* Unified form fields across the whole application. */
+/* Unified form fields across the whole application (low specificity so native 48/52px and inline states still win). */
+.app :where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']), textarea, select) {
+  background-color: var(--surface-2, #181d26);
+  background-image: none;
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  color: var(--text, #f8fafc);
+  font-size: 16px;
+  min-height: 44px;
+  box-sizing: border-box;
+  caret-color: var(--accent, #00e68a);
+}
+.app :where(textarea) {
+  min-height: 88px;
+  line-height: 1.45;
+}
+.app :where(select) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px 12px;
+}
+.app :where(input, textarea)::placeholder {
+  color: var(--text-faint, rgba(248, 250, 252, 0.48));
+  opacity: 1;
+}
+.app :where(input, textarea, select):focus-visible {
+  outline: 2px solid var(--accent, #00e68a);
+  outline-offset: 1px;
+  border-color: var(--accent-line, rgba(0, 230, 138, 0.45));
+}
+.app :where(input, textarea, select):disabled {
+  opacity: 0.5;
+}
+.app :where(input[type='range']) {
+  min-height: 44px;
+  accent-color: var(--accent, #00e68a);
+}
+
+/* No floating/sticky top headers anywhere (mobile ergonomics). */
+.manual-sticky-top,
+.manual-constructor--editor .editor-compactbar,
+.training-screen [data-sticky-header],
+[data-sticky-header] {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  box-shadow: none !important;
+}
+.manual-sticky-top {
+  margin: 0 !important;
+  padding: 0 0 8px !important;
+  background: transparent !important;
+  border-bottom: 0 !important;
+}
+
+/* ==========================================================================
+   App-wide legacy harmonization — cards, buttons, modals, flat surfaces
+   Applies Athletic Precision tokens to shared legacy classes used across screens.
+   ========================================================================== */
+.app *,
+.app *::before,
+.app *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Legacy card classes: inline-styled semantic cards (risk/alert/severity borders) keep their own styling. */
+.card:not([style]),
+.glass-card:not([style]),
+.glass-card-sm:not([style]),
+.glass-card-md:not([style]) {
+  background: var(--surface-1, #12161d);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: var(--ath-radius, 14px);
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28));
+}
+.card:not([style]):hover,
+.glass-card:not([style]):hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.16));
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28));
+  transform: none;
+}
+.card:not([style]):active {
+  transform: none;
+}
+
+.btn,
+.btn-primary,
+.btn-secondary-btn,
+.btn-danger,
+.btn-icon,
+.tab-btn {
+  min-height: 44px;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  font-weight: 700;
+  transition:
+    transform 0.1s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    opacity 0.14s ease;
+}
+.btn-primary {
+  background: var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864)) !important;
+  color: var(--accent-contrast, #06281c) !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+.btn-secondary-btn,
+.btn.secondary {
+  background: var(--surface-2, #181d26) !important;
+  color: var(--text, #f8fafc) !important;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16)) !important;
+  box-shadow: none !important;
+}
+.btn-danger,
+.btn.danger {
+  background: var(--danger-soft, rgba(255, 71, 87, 0.14)) !important;
+  color: var(--danger, #ff4757) !important;
+  border: 1px solid rgba(255, 71, 87, 0.4) !important;
+  box-shadow: none !important;
+}
+.btn {
+  background: var(--surface-2, #181d26);
+  color: var(--text, #f8fafc);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  box-shadow: none;
+}
+.btn:active,
+.btn-primary:active,
+.btn-secondary-btn:active,
+.btn-danger:active,
+.tab-btn:active {
+  transform: scale(0.98);
+}
+
+.tab-btn {
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  background: var(--surface-2, #181d26) !important;
+  color: var(--text-dim, rgba(248, 250, 252, 0.68)) !important;
+  font-weight: 600;
+}
+.tab-btn.active {
+  background: var(--accent-soft, rgba(0, 230, 138, 0.14)) !important;
+  border-color: var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  color: var(--accent, #00e68a) !important;
+  font-weight: 800;
+}
+
+.modal-overlay {
+  background: rgba(6, 8, 12, 0.82) !important;
+}
+.modal {
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16)) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: var(--ath-shadow-elevated, 0 14px 36px rgba(0, 0, 0, 0.42)) !important;
+}
+.modal-header {
+  background: transparent !important;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+}
+.modal-header h3 {
+  color: var(--text, #f8fafc) !important;
+  letter-spacing: -0.01em;
+}
+
+.screen h2 {
+  color: var(--text, #f8fafc) !important;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+.screen h2::before,
+.screen h2::after {
+  display: none !important;
+}
+
+/* Stacked sticky page headers → in-flow content (phone ergonomics). */
+.tp-head,
+.training-tabs-head,
+.nutrition-tabs-head,
+.profile-head,
+.pf-head,
+.tool-screen-head,
+.support-topbar,
+.market-head,
+.pharma-head,
+.pharma-subtabs,
+.labs-topnav,
+.risk-topnav,
+.risk-subtabs,
+.diary-header,
+.editor-topbar-shell,
+.editor-compactbar {
+  position: relative !important;
+  top: auto !important;
+  z-index: 1 !important;
+}
+
+/* ==========================================================================
+   Constructor chrome — athletic tokens and in-flow headers
+   Works for every planner window (PL, BB, manual, cardio, TA, combat, arm).
+   ========================================================================== */
+.training-constructor {
+  background: var(--surface-canvas, #090b0f) !important;
+  color: var(--text, #f8fafc);
+}
+.training-constructor .tp-cbar {
+  background: var(--surface-1, #12161d) !important;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 0 !important;
+}
+.training-constructor .tp-cback,
+.training-constructor .tp-cclose {
+  background: var(--surface-2, #181d26) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text, #f8fafc) !important;
+  border-radius: 10px !important;
+}
+.training-constructor .tp-ctitle {
+  color: var(--text, #f8fafc) !important;
+}
+.training-constructor .tp-csub {
+  color: var(--text-dim, rgba(248, 250, 252, 0.68)) !important;
+}
+.training-constructor .tp-cicon {
+  color: var(--accent, #00e68a) !important;
+}
+.training-constructor .tp-cstep {
+  background: var(--accent-soft, rgba(0, 230, 138, 0.14)) !important;
+  border: 1px solid var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  color: var(--accent, #00e68a) !important;
+}
+.training-planning {
+  background: var(--surface-canvas, #090b0f) !important;
+}
+.training-planning .tp-head {
+  background: transparent !important;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+}
+.training-planning .tp-head button {
+  background: var(--surface-2, #181d26) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text, #f8fafc) !important;
+  border-radius: 10px !important;
+}
+
+/* ==========================================================================
+   Theme & token accessibility fixes (review P0/P1/P2):
+   APK light/AMOLED attributes, light ink contrast, portal popup flatness.
+   ========================================================================== */
+[data-theme='light'] {
+  --text-secondary: rgba(15, 23, 42, 0.82);
+  --text-dim: rgba(15, 23, 42, 0.66);
+  --text-muted: rgba(15, 23, 42, 0.68);
+  --text-faint: rgba(15, 23, 42, 0.55);
+  --warning: #b45309;
+  --danger: #dc2626;
+  --accent-cyan: #0369a1;
+}
+[data-theme='light'] .ath-scope {
+  --text-muted: rgba(15, 23, 42, 0.68);
+  --text-faint: rgba(15, 23, 42, 0.55);
+}
+.app {
+  --text-secondary: rgba(248, 250, 252, 0.82);
+  --text-dim: rgba(248, 250, 252, 0.68);
+  --text-muted: rgba(248, 250, 252, 0.62);
+  --text-faint: rgba(248, 250, 252, 0.48);
+}
+[data-theme='light'] .app {
+  --text-secondary: rgba(15, 23, 42, 0.82);
+  --text-dim: rgba(15, 23, 42, 0.66);
+  --text-muted: rgba(15, 23, 42, 0.68);
+  --text-faint: rgba(15, 23, 42, 0.55);
+}
+html.app-native[data-apk-theme='amoled'] {
+  --surface-canvas: #000000;
+  --surface-1: #0c0e12;
+  --surface-2: #14171d;
+  --surface-3: #1c2129;
+  --text-secondary: rgba(248, 250, 252, 0.82);
+  --text-dim: rgba(248, 250, 252, 0.68);
+  --text-muted: rgba(248, 250, 252, 0.62);
+  --text-faint: rgba(248, 250, 252, 0.48);
+}
+html.app-native[data-apk-theme='light'] {
+  --surface-canvas: #f4f6f9;
+  --surface-1: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --surface-subtle: rgba(15, 23, 42, 0.04);
+  --surface-hover: rgba(15, 23, 42, 0.075);
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.2);
+  --accent-soft: rgba(0, 179, 107, 0.12);
+  --ok-soft: rgba(22, 163, 74, 0.12);
+  --warn-soft: rgba(217, 119, 6, 0.12);
+  --danger-soft: rgba(220, 38, 38, 0.11);
+  --info-soft: rgba(2, 132, 199, 0.11);
+  --ath-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.06);
+  --ath-shadow-elevated: 0 2px 6px rgba(15, 23, 42, 0.08), 0 14px 32px rgba(15, 23, 42, 0.1);
+  --text: #0f172a;
+  --text-primary: #0f172a;
+  --text-secondary: rgba(15, 23, 42, 0.82);
+  --text-dim: rgba(15, 23, 42, 0.66);
+  --text-muted: rgba(15, 23, 42, 0.68);
+  --text-light: rgba(15, 23, 42, 0.88);
+  --text-faint: rgba(15, 23, 42, 0.55);
+  --warning: #b45309;
+  --danger: #dc2626;
+  --accent-cyan: #0369a1;
+}
+html.app-native[data-apk-theme='light'] .ath-scope {
+  --text: #0f172a;
+  --text-primary: #0f172a;
+  --text-secondary: rgba(15, 23, 42, 0.82);
+  --text-dim: rgba(15, 23, 42, 0.66);
+  --text-muted: rgba(15, 23, 42, 0.68);
+  --text-light: rgba(15, 23, 42, 0.88);
+  --text-faint: rgba(15, 23, 42, 0.55);
+  color: var(--text);
+}
+html.app-native[data-apk-theme='light'] .app {
+  --text-secondary: rgba(15, 23, 42, 0.82);
+  --text-dim: rgba(15, 23, 42, 0.66);
+  --text-muted: rgba(15, 23, 42, 0.68);
+  --text-faint: rgba(15, 23, 42, 0.55);
+}
+.ath-popup-overlay {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(6, 8, 12, 0.86) !important;
+}
+
+/* ==========================================================================
+   Dashboard hero: always dark athletic canvas
+   Hero image + dark scrim stay readable in web light theme.
+   ========================================================================== */
+.screen.dashboard.ath-scope {
+  --surface-canvas: #090b0f;
+  --surface-1: #12161d;
+  --surface-2: #181d26;
+  --surface-3: #202733;
+  --surface-subtle: rgba(255, 255, 255, 0.045);
+  --surface-hover: rgba(255, 255, 255, 0.075);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #f8fafc;
+  --text-primary: #f8fafc;
+  --text-secondary: rgba(248, 250, 252, 0.82);
+  --text-dim: rgba(248, 250, 252, 0.68);
+  --text-muted: rgba(248, 250, 252, 0.62);
+  --text-faint: rgba(248, 250, 252, 0.48);
+  --ath-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
+  --ath-shadow-elevated: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px rgba(0, 0, 0, 0.42);
+  color: var(--text);
+  background: var(--surface-canvas) !important;
+}
+
+/* ==========================================================================
+   Hero landing pages: always dark athletic canvas
+   Brand hero pages keep dark canvas + light ink in every theme.
+   ========================================================================== */
+.app :is(.training-hero, .nutrition-hero, .labs-hero, .risk-hero, .support-hero, .pharma-hero) {
+  --surface-canvas: #090b0f;
+  --surface-1: #12161d;
+  --surface-2: #181d26;
+  --surface-3: #202733;
+  --surface-subtle: rgba(255, 255, 255, 0.045);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #f8fafc;
+  --text-primary: #f8fafc;
+  --text-secondary: rgba(248, 250, 252, 0.82);
+  --text-dim: rgba(248, 250, 252, 0.68);
+  --text-muted: rgba(248, 250, 252, 0.62);
+  --text-faint: rgba(248, 250, 252, 0.48);
+  --ath-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
+  background: var(--surface-canvas) !important;
+  color: var(--text);
 }

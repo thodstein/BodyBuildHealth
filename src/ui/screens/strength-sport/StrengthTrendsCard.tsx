@@ -95,7 +95,7 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
         {report.warnings.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {report.warnings.map((w, i) => (
-              <div key={i} style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>
+              <div key={i} style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                 ⚠ {w}
               </div>
             ))}
@@ -109,7 +109,7 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
           <button
             type="button"
             onClick={() => void copyTrends()}
-            style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+            style={{ ...BTN_SMALL, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
           >
             {L('Копировать тренды', 'Copy trends')}
           </button>

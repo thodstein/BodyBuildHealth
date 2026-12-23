@@ -155,10 +155,10 @@ const bodyStyle: React.CSSProperties = {
 };
 
 const boxStyle: React.CSSProperties = {
-  border: '0.5px solid rgba(84,84,88,0.36)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   borderRadius: 12,
   padding: '10px 12px',
-  background: 'rgba(58,58,60,0.30)',
+  background: 'var(--surface-2, #181d26)',
   display: 'flex',
   flexDirection: 'column',
   gap: 6,
@@ -521,7 +521,7 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
                       data-ss="ped-supplement-item"
                       data-supplement={s.id}
                       style={{
-                        borderTop: '0.5px solid rgba(255,255,255,0.08)',
+                        borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         paddingTop: 8,
                         display: 'flex',
                         flexDirection: 'column',

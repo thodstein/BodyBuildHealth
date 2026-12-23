@@ -13,7 +13,7 @@ export function RiskBar({ label, icon, value }: { label: string; icon: string; v
           <span style={{ color: 'var(--text)', fontWeight: 600 }}>{label}</span>
           <span style={{ color: c, fontWeight: 800 }}>{value}%</span>
         </div>
-        <div style={{ height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 2, marginTop: 2, overflow: 'hidden' }}>
+        <div style={{ height: 4, background: 'var(--surface-2, #181d26)', borderRadius: 2, marginTop: 2, overflow: 'hidden' }}>
           <div style={{ height: '100%', width: `${Math.min(value, 100)}%`, background: c, borderRadius: 2 }} />
         </div>
       </div>
@@ -26,21 +26,21 @@ export function MechanismView({ sys }: { sys: SystemRisk }) {
   const hasTzData = sys.mechanisms.some(m => m.mechId !== undefined);
   const tzBadge = hasTzData
     ? <span style={{ fontSize: 9, fontWeight: 700, color: '#00e68a', background: 'rgba(0,230,138,0.1)', padding: '1px 4px', borderRadius: 4, marginRight: 4 }}>TZ</span>
-    : <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-dim)', background: 'rgba(255,255,255,0.04)', padding: '1px 4px', borderRadius: 4, marginRight: 4 }}>эвр</span>;
+    : <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))', background: 'var(--surface-2, #181d26)', padding: '1px 4px', borderRadius: 4, marginRight: 4 }}>эвр</span>;
   return <div className="calc-mechview">
     <div onClick={() => setOpen(!open)} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', padding: '4px 0' }}>
       {tzBadge}
       <span style={{ fontSize: 10, fontWeight: 600 }}>{sys.icon} {sys.label}</span>
       <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 800, color: sys.rawScore >= 60 ? '#ef4444' : sys.rawScore >= 30 ? '#fbbf24' : '#22c55e' }}>{sys.rawScore}% → {sys.afterSupport}%</span>
-      <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{open ? '▲' : '▼'}</span>
+      <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{open ? '▲' : '▼'}</span>
     </div>
     {open && <div style={{ paddingLeft: 12 }}>{sys.mechanisms.map(m => {
-      const qColor = m.q_label === 'A' ? '#22c55e' : m.q_label === 'B' ? '#fbbf24' : m.q_label === 'C' ? '#f97316' : 'var(--text-dim)';
-      return <div key={m.id} style={{ marginBottom: 4, fontSize: 9, color: m.active ? 'var(--text)' : 'var(--text-dim)' }}>
+      const qColor = m.q_label === 'A' ? '#22c55e' : m.q_label === 'B' ? '#fbbf24' : m.q_label === 'C' ? '#f97316' : 'var(--text-dim, rgba(248,250,252,0.68))';
+      return <div key={m.id} style={{ marginBottom: 4, fontSize: 9, color: m.active ? 'var(--text)' : 'var(--text-dim, rgba(248,250,252,0.68))' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <div style={{ width: 4, height: 4, borderRadius: '50%', background: m.active ? '#fbbf24' : 'rgba(255,255,255,0.15)' }} />
           <span style={{ flex: 1 }}>{m.name}</span>
-          {m.mechId && <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{m.mechId}</span>}
+          {m.mechId && <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{m.mechId}</span>}
           <span style={{ color: m.contribution > 30 ? '#ef4444' : '#fbbf24' }}>{m.contribution}%</span>
         </div>
         {hasTzData && m.mechId && <div style={{ paddingLeft: 8, marginTop: 1, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -64,7 +64,7 @@ export function SchedBlock({ items, title }: { items: ScheduleItem[]; title: str
         <span style={{ fontSize: 12 }}>💊</span>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 9, fontWeight: 600, color: 'var(--text)' }}>{item.name}</div>
-          <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>{item.instructions}</div>
+          <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{item.instructions}</div>
         </div>
         <span style={{ fontSize: 9, color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }}>{item.dose}</span>
         {item.synergyGroup && <span style={BADGE('#818cf8')}>{SYNERGY_ID_LABELS[item.synergyGroup]?.slice(0, 10)}</span>}
@@ -74,7 +74,7 @@ export function SchedBlock({ items, title }: { items: ScheduleItem[]; title: str
 }
 
 export function LabDeltaView({ deltas }: { deltas: LabDelta[] }) {
-  if (deltas.length === 0) return <div className="calc-labdelta" style={{ ...GLASS, padding: 12, textAlign: 'center', fontSize: 9, color: 'var(--text-dim)' }}>Нет данных</div>;
+  if (deltas.length === 0) return <div className="calc-labdelta" style={{ ...GLASS, padding: 12, textAlign: 'center', fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>Нет данных</div>;
   const critical = deltas.filter(d => d.trend === 'critical');
   const worsening = deltas.filter(d => d.trend === 'worsening');
   const unproven = deltas.filter(d => d.trend === 'unproven');
@@ -87,7 +87,7 @@ export function LabDeltaView({ deltas }: { deltas: LabDelta[] }) {
   const trendMark = (t: LabDelta['trend']) =>
     t === 'critical' ? '❗' : t === 'worsening' ? '⚠' : t === 'changed' ? '⇄' : t === 'unproven' ? '?' : '✓';
   const trendColor = (t: LabDelta['trend']) =>
-    t === 'critical' ? '#ef4444' : t === 'worsening' ? '#fbbf24' : t === 'changed' ? 'var(--text-dim)' : t === 'unproven' ? '#94a3b8' : '#22c55e';
+    t === 'critical' ? '#ef4444' : t === 'worsening' ? '#fbbf24' : t === 'changed' ? 'var(--text-dim, rgba(248,250,252,0.68))' : t === 'unproven' ? '#94a3b8' : '#22c55e';
   // Проход 139: в анализе мочи те же подписи, что в крови («Glucose»). Без пометки
   // две строки с одним именем выглядели одной находкой, а ключ списка совпадал.
   const name = (d: LabDelta) => d.panel === 'panelUrinalysis' ? `${d.marker} (моча)` : d.marker;
@@ -103,13 +103,13 @@ export function LabDeltaView({ deltas }: { deltas: LabDelta[] }) {
       {shown.map(d =>
         <div key={`${d.panel || ''}|${d.marker}`} data-lab-delta-trend={d.trend} title={`${d.unit ? `${name(d)}, ${d.unit}` : name(d)}${d.trend === 'unproven' ? ' — в бланке граница: ни сторона, ни величина не доказаны' : ''}`} style={{ ...GLASS, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 4, fontSize: 9 }}>
           <span style={{ fontWeight: 600, color: 'var(--text)', width: 60 }}>{name(d)}</span>
-          <span style={{ color: 'var(--text-dim)' }}>{d.sliceValues.map(v => v ?? '—').join('→')}</span>
+          <span style={{ color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{d.sliceValues.map(v => v ?? '—').join('→')}</span>
           <span style={{ marginLeft: 'auto', color: trendColor(d.trend) }}>{trendMark(d.trend)}</span>
         </div>
       )}
     </div>
     {hidden > 0 && (
-      <div data-lab-delta-more={hidden} style={{ marginTop: 4, fontSize: 9, color: 'var(--text-dim)' }}>
+      <div data-lab-delta-more={hidden} style={{ marginTop: 4, fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
         Ещё {hidden}: полный список — на экране «Анализы»
       </div>
     )}

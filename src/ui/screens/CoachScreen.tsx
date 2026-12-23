@@ -28,6 +28,8 @@ export const CoachScreen: React.FC<CoachScreenProps> = ({ onBack, onNavigate, on
     onBack={onBack}
     testId="coach"
   >
-    <ProfileCoachTab onNavigate={onNavigate} onOpenAthlete={onOpenAthleteSection} onOpenTool={onOpenTool} />
+    <div className="ath-scope">
+      <ProfileCoachTab onNavigate={onNavigate} onOpenAthlete={onOpenAthleteSection} onOpenTool={onOpenTool} />
+    </div>
   </ToolScreenShell>
 );

@@ -10,12 +10,12 @@ import { buildFightWeekProtocol } from '../../../engines/combat/combat-fight-wee
 import { SectionCard, Highlight, TEXT_3 } from './CombatUI';
 
 const PHASE_COLOR: Record<string, string> = {
-  last_hard_spar: '#f59e0b',
-  technical: '#60a5fa',
-  no_sc: '#a855f7',
-  weigh_in: '#ef4444',
-  fight: '#ef4444',
-  post_weigh_in: '#22c55e',
+  last_hard_spar: '#ffa502',
+  technical: '#38bdf8',
+  no_sc: '#a78bfa',
+  weigh_in: '#ff4757',
+  fight: '#ff4757',
+  post_weigh_in: '#2ed573',
 };
 
 const PHASE_RU: Record<string, string> = {
@@ -49,7 +49,7 @@ export const CbFightWeekCard: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
     >
       <div data-cb="fight-week" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {protocol.days.map((d, i) => {
-          const col = PHASE_COLOR[d.phase] || '#a855f7';
+          const col = PHASE_COLOR[d.phase] || '#a78bfa';
           const lines: Array<[string, string]> = [
             ['Зал', d.sc],
             ['Спарринг', d.sparring],
@@ -61,10 +61,10 @@ export const CbFightWeekCard: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
               data-cb="fight-day"
               data-phase={d.phase}
               style={{
-                background: 'rgba(255,255,255,0.03)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                 border: `0.5px solid ${col}33`,
                 borderLeft: `3px solid ${col}`,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 padding: '8px 10px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -74,13 +74,13 @@ export const CbFightWeekCard: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Highlight color={col}>Д-{d.daysToFight}</Highlight>
                 <span style={{ fontSize: 11, color: TEXT_3, fontVariantNumeric: 'tabular-nums' }}>{d.date}</span>
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>{d.title}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{d.title}</span>
                 <span style={{ fontSize: 9, fontWeight: 700, color: col }}>{PHASE_RU[d.phase] || d.phase}</span>
               </div>
               {lines
                 .filter(([, v]) => v && v !== '—')
                 .map(([label, v]) => (
-                  <div key={label} style={{ fontSize: 11, color: '#fff', opacity: 0.9, lineHeight: 1.4 }}>
+                  <div key={label} style={{ fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.9, lineHeight: 1.4 }}>
                     <span style={{ color: col, fontWeight: 700 }}>{label}:</span> {v}
                   </div>
                 ))}
@@ -91,9 +91,9 @@ export const CbFightWeekCard: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
                       key={ci}
                       style={{
                         fontSize: 10,
-                        color: '#fff',
-                        background: 'rgba(255,255,255,0.05)',
-                        border: '0.5px solid rgba(255,255,255,0.08)',
+                        color: 'var(--text, #f8fafc)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         borderRadius: 6,
                         padding: '2px 6px',
                       }}
@@ -110,23 +110,23 @@ export const CbFightWeekCard: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
 
       {protocol.rehydration.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#22c55e' }}>Регидратация после взвешивания</div>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--success, #2ed573)' }}>Регидратация после взвешивания</div>
           {protocol.rehydration.map((r, i) => (
             <div
               key={i}
               data-cb="rehydrate-row"
               style={{
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 lineHeight: 1.4,
                 background: 'rgba(34,197,94,0.06)',
                 border: '0.5px solid rgba(34,197,94,0.16)',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 padding: '8px 10px',
               }}
             >
               <div>
-                <span style={{ fontWeight: 800, color: '#22c55e' }}>{r.stage}</span> · {r.fluids} · {r.carbs}
+                <span style={{ fontWeight: 800, color: 'var(--success, #2ed573)' }}>{r.stage}</span> · {r.fluids} · {r.carbs}
               </div>
               <div style={{ fontSize: 10, color: TEXT_3 }}>
                 Белок {r.protein} · жиры {r.fat} · клетчатка {r.fiber}

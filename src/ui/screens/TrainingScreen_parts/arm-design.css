@@ -17,18 +17,18 @@
  * ═══════════════════════════════════════════════════════════════════ */
 
 :is(.train-arm, .train-armdiag, .train-armtech, .train-armgrip, .train-armheatmap) {
-  --ad-bg: var(--glass-bg, rgba(26, 28, 38, 0.55));
-  --ad-bg2: rgba(255, 255, 255, 0.04);
-  --ad-bg3: rgba(255, 255, 255, 0.07);
-  --ad-edge: var(--glass-border, rgba(255, 255, 255, 0.09));
-  --ad-edge2: rgba(255, 255, 255, 0.14);
-  --ad-text: var(--text, #fff);
-  /* Белый вместо серого: вторичный текст — чисто белый на тёмном стекле */
-  --ad-dim: #ffffff;
-  --ad-faint: #ffffff;
-  --ad-acc: var(--accent, #00e68a);
+  --ad-bg: var(--surface-1);
+  --ad-bg2: var(--surface-2);
+  --ad-bg3: var(--surface-3);
+  --ad-edge: var(--border-subtle);
+  --ad-edge2: var(--border-strong);
+  --ad-text: var(--text);
+  /* Иерархия текста Athletic Precision: secondary/dim/faint из .ath-scope */
+  --ad-dim: var(--text-secondary);
+  --ad-faint: var(--text-faint);
+  --ad-acc: var(--accent);
   --ad-acc-rgb: var(--accent-rgb, 0, 230, 138);
-  --ad-acc-ink: var(--accent-contrast, #06281c);
+  --ad-acc-ink: var(--accent-contrast);
   --ad-amber: #f59e0b;
   --ad-amber-rgb: 245, 158, 11;
   --ad-red: #ef4444;
@@ -62,10 +62,10 @@
   --ad-acc-deep: #00c8a0;
   --ad-sheet-bg: #18181b;
   --ad-video-bg: #000;
-  --ad-field: rgba(6, 13, 29, 0.85);
-  --ad-r: 18px;
-  --ad-r-sm: 12px;
-  --ad-shadow: var(--glass-shadow, 0 10px 30px rgba(0, 0, 0, 0.35));
+  --ad-field: var(--surface-2);
+  --ad-r: var(--ath-radius, 14px);
+  --ad-r-sm: var(--ath-radius-sm, 10px);
+  --ad-shadow: var(--ath-shadow-card);
   --ad-orange: #f97316;
   --ad-ink-dark: #1a0e02;
   --ad-bg-deep: #0a1424;
@@ -88,12 +88,18 @@
   margin: 0 auto;
   padding: 12px;
   color: var(--ad-text);
+  font-variant-numeric: tabular-nums;
   animation: adIn 0.32s cubic-bezier(0.22, 0.68, 0, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
 :is(.train-armdiag).ad-wrap {
   max-width: 860px;
+}
+
+:is(.train-armtech, .train-armgrip, .train-armheatmap) {
+  color: var(--ad-text);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ─── Шапка ──────────────────────────────────────────────────────── */
@@ -110,23 +116,23 @@
   width: 54px;
   height: 54px;
   flex-shrink: 0;
-  border-radius: 17px;
+  border-radius: var(--ath-radius, 14px);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 27px;
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep) 60%, var(--ad-acc-deep-2));
-  box-shadow:
-    0 10px 26px rgba(0, 230, 138, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--accent-soft);
+  box-shadow: none;
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
   position: relative;
 }
 
 :is(.train-armdiag) .ad-head-ic {
-  background: linear-gradient(135deg, var(--ad-amber), var(--ad-red));
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-line);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-head-tx {
@@ -163,11 +169,11 @@
   gap: 6px 12px;
   flex-wrap: wrap;
   padding: 11px 14px;
-  border-radius: 15px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)), var(--ad-bg2);
-  border: 1px solid var(--ad-edge);
-  border-top: 2px solid rgba(0, 230, 138, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: var(--ath-radius-sm, 10px);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-top: 2px solid var(--accent-line);
+  box-shadow: none;
   font-size: 11.5px;
   font-weight: 700;
   overflow-wrap: break-word;
@@ -186,17 +192,16 @@
   min-width: 52px;
   height: 52px;
   padding: 0 10px;
-  border-radius: 15px;
+  border-radius: var(--ath-radius-sm, 10px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
-  color: var(--ad-acc-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
-  box-shadow:
-    0 8px 22px rgba(0, 230, 138, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-hero-score > b {
@@ -231,13 +236,13 @@
 }
 
 /* ─── Шаги/табы — лента в потоке ─────────────────────────────────── */
-/* НЕ sticky: раньше лента липла к верху (top:0) и наезжала на контент хаба,
-   как и все «плавающие шапки» — теперь она обычный ряд в потоке, как ленты
-   навигации в остальных хабах (VolumeHub / StrengthAnalysisHub / JointMasterCard).
+/* Лента в потоке (без фиксации к верху): раньше она наезжала на контент хаба,
+   как и все «плавающие шапки». Теперь это обычный ряд, как ленты навигации
+   в остальных хабах (VolumeHub / StrengthAnalysisHub / JointMasterCard).
    Лента шагов конструктора (.train-arm) оформляется ИНЛАЙНО китом training-ui
-   (тот же плотный фон rgba(24,24,27,.92) и радиус 10, что в ББ-авто) — иначе
-   правила ниже перебивали бы его blur(20px), отрицательными полями и
-   скруглением, и «одинаковые» планировщики снова разошлись бы. */
+   (плотный фон surface-1 и радиус 10, как в ББ-авто) — иначе правила ниже
+   перебивали бы его отрицательными полями и скруглением, и «одинаковые»
+   планировщики снова разошлись бы. */
 :is(.train-armdiag) .ad-steps {
   display: flex;
   gap: 8px;
@@ -245,13 +250,10 @@
   scrollbar-width: none;
   padding: 8px;
   margin: 0 -4px 12px;
-  border-radius: 19px;
-  background: var(--ad-bg);
-  border: 1px solid var(--ad-edge);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: var(--ad-shadow);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
+  border-radius: var(--ath-radius, 14px);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
   scroll-snap-type: x proximity;
 }
 
@@ -266,19 +268,19 @@
   flex-shrink: 0;
   scroll-snap-align: start;
   min-height: 46px;
-  padding: 8px 15px 8px 8px;
-  border-radius: 14px;
+  padding: 8px 14px 8px 8px;
+  border-radius: var(--ath-radius-sm, 10px);
   border: 1px solid transparent;
   background: transparent;
-  color: var(--ad-text);
+  color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
   transition:
     transform 0.15s ease,
-    background 0.2s ease,
-    box-shadow 0.2s ease,
-    filter 0.2s ease;
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
 }
 
 :is(.train-arm, .train-armdiag) .ad-step:active {
@@ -301,52 +303,46 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-step[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep) 65%, var(--ad-acc-deep-3));
-  color: var(--ad-acc-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
   font-weight: 800;
-  box-shadow:
-    0 8px 22px rgba(0, 230, 138, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-step[data-active='true'] .ad-step-n {
-  background: rgba(0, 0, 0, 0.18);
+  background: var(--accent);
   border-color: transparent;
-  color: inherit;
+  color: var(--accent-contrast);
 }
 
 :is(.train-armdiag) .ad-step[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
+  background: var(--ad-amber);
   color: var(--ad-ink-dark);
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
+  box-shadow: none;
 }
 
 /* ─── Карточки и секции ──────────────────────────────────────────── */
 :is(.train-arm, .train-armdiag, .train-armtech, .train-armgrip, .train-armheatmap) .ad-card {
   background: var(--ad-bg);
   border: 1px solid var(--ad-edge);
-  border-top: 2px solid rgba(0, 230, 138, 0.4);
-  border-radius: 20px;
-  box-shadow:
-    var(--ad-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
-  padding: 16px;
+  border-radius: var(--ad-r);
+  box-shadow: var(--ad-shadow);
+  padding: 14px;
   margin: 0 0 12px;
   animation: adIn 0.32s cubic-bezier(0.22, 0.68, 0, 1);
 }
 
 :is(.train-armdiag) .ad-card {
-  border-top-color: rgba(245, 158, 11, 0.45);
+  border-color: var(--ad-edge);
 }
 
 :is(.train-arm, .train-armdiag, .train-armtech, .train-armgrip, .train-armheatmap) .ad-sec {
-  border-radius: 15px;
+  border-radius: var(--ath-radius-sm, 10px);
   border: 1px solid var(--ad-edge);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015)), var(--ad-bg2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  padding: 13px;
+  background: var(--ad-bg2);
+  box-shadow: none;
+  padding: 12px;
   margin-top: 12px;
 }
 
@@ -501,10 +497,12 @@
 
 :is(.train-arm, .train-armdiag) .ad-fl {
   display: block;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--ad-dim);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
   margin-bottom: 6px;
 }
 
@@ -517,14 +515,15 @@
   min-height: 48px;
   border-radius: var(--ad-r-sm);
   background: var(--ad-field);
-  border: 1px solid var(--ad-edge2);
+  border: 1px solid var(--ad-edge);
   color: var(--ad-text);
   padding: 10px 12px;
   font-size: 16px;
+  font-variant-numeric: tabular-nums;
   outline: none;
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 :is(.train-arm, .train-armdiag) select {
@@ -553,13 +552,13 @@
 :is(.train-arm, .train-armdiag) input:focus,
 :is(.train-arm, .train-armdiag) select:focus,
 :is(.train-arm, .train-armdiag) textarea:focus {
-  border-color: var(--ad-acc);
-  box-shadow: 0 0 0 3px rgba(0, 230, 138, 0.16);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 :is(.train-arm, .train-armdiag) select option {
-  background-color: var(--ad-bg-deep);
-  color: var(--ad-white);
+  background-color: var(--surface-2);
+  color: var(--text);
 }
 
 :is(.train-arm, .train-armdiag) input[type='date']::-webkit-calendar-picker-indicator {
@@ -627,18 +626,14 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-switch[data-on='true'] .ad-switch-track {
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
+  background: var(--ad-acc);
   border-color: transparent;
-  box-shadow:
-    0 4px 14px rgba(0, 230, 138, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: none;
 }
 
 :is(.train-armdiag) .ad-switch[data-on='true'] .ad-switch-track {
-  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
-  box-shadow:
-    0 4px 14px rgba(245, 158, 11, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  background: var(--ad-amber);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-switch-thumb {
@@ -680,11 +675,11 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 52px;
+  min-height: 48px;
   padding: 10px 12px;
   border-radius: var(--ad-r-sm);
   background: var(--ad-field);
-  border: 1px solid var(--ad-edge2);
+  border: 1px solid var(--ad-edge);
   color: var(--ad-text);
   cursor: pointer;
   text-align: left;
@@ -761,10 +756,10 @@
   /* Скрытие контента — классом (не inline: mobile-рул styles.css глушит
      инлайновый overflow:hidden в .training-screen); скроллит внутренний блок. */
   overflow: hidden;
-  border-radius: 16px;
-  background: var(--ad-sheet-bg);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  border-radius: var(--ath-radius, 14px);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--ath-shadow-card);
   padding: 0;
 }
 
@@ -776,7 +771,7 @@
   width: 40px;
   height: 5px;
   border-radius: 3px;
-  background: rgba(140, 190, 255, 0.3);
+  background: var(--border-strong);
   margin: 10px auto 0;
 }
 
@@ -812,10 +807,10 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-sheet-opt[data-active='true'] {
-  border-color: var(--ad-acc);
-  background: rgba(0, 230, 138, 0.1);
-  font-weight: 800;
-  box-shadow: 0 0 0 3px rgba(0, 230, 138, 0.12);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  font-weight: 700;
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-sheet-opt-tx {
@@ -839,20 +834,20 @@
   /* Тач-цель ≥44×44: глобальный мобильный `button { min-width: 38px }`
      иначе сжимал короткие чипы (Хук/VI/HI) до 38px по ширине. */
   min-width: 44px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--ad-edge2);
+  padding: 8px 12px;
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid var(--ad-edge);
   background: var(--ad-bg2);
-  color: var(--ad-dim);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition:
     transform 0.15s ease,
-    background 0.2s ease,
-    box-shadow 0.2s ease,
-    color 0.2s ease;
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -881,36 +876,32 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-chip[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
-  border-color: transparent;
-  color: var(--ad-acc-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
   font-weight: 800;
-  box-shadow:
-    0 6px 18px rgba(0, 230, 138, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: none;
 }
 
 :is(.train-armdiag) .ad-chip[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
+  background: var(--ad-amber);
   border-color: transparent;
   color: var(--ad-ink-dark);
-  box-shadow:
-    0 6px 18px rgba(245, 158, 11, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-chip[data-tone='red'][data-active='true'] {
   background: rgba(239, 68, 68, 0.14);
   border-color: var(--ad-red);
   color: var(--ad-red);
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-chip[data-tone='green'][data-active='true'] {
   background: rgba(34, 197, 94, 0.14);
   border-color: var(--ad-green);
   color: var(--ad-green-soft);
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-chip[data-dim='true'] {
@@ -924,47 +915,42 @@
   justify-content: center;
   gap: 8px;
   min-height: 48px;
-  padding: 12px 18px;
-  border-radius: 14px;
+  padding: 11px 16px;
+  border-radius: var(--ath-radius-sm, 10px);
   border: 1px solid transparent;
   font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.2px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
   cursor: pointer;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease,
-    filter 0.2s ease;
+    transform 0.1s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    opacity 0.14s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 :is(.train-arm, .train-armdiag) .ad-btn:active {
-  transform: scale(0.96);
-  filter: brightness(1.12);
+  transform: scale(0.98);
 }
 
 :is(.train-arm, .train-armdiag) .ad-btn[data-variant='primary'] {
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep) 60%, var(--ad-acc-deep-4));
-  color: var(--ad-acc-ink);
-  box-shadow:
-    0 10px 28px rgba(0, 230, 138, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--accent-gradient);
+  color: var(--accent-contrast);
+  box-shadow: none;
+  border: 1px solid transparent;
 }
 
 :is(.train-arm, .train-armdiag) .ad-btn[data-variant='amber'] {
-  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
+  background: var(--ad-amber);
   color: var(--ad-ink-dark);
-  box-shadow:
-    0 8px 24px rgba(245, 158, 11, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-btn[data-variant='ghost'] {
   background: transparent;
   border-color: var(--ad-edge2);
-  color: var(--ad-dim);
+  color: var(--ad-text);
 }
 
 :is(.train-arm, .train-armdiag) .ad-btn[data-variant='dark'] {
@@ -986,8 +972,8 @@
 :is(.train-arm, .train-armdiag) .ad-btn-hero {
   min-height: 56px;
   font-size: 15.5px;
-  border-radius: 17px;
-  letter-spacing: 0.3px;
+  border-radius: var(--ath-radius, 14px);
+  letter-spacing: 0.2px;
 }
 
 /* ─── Баннеры ────────────────────────────────────────────────────── */
@@ -1036,11 +1022,10 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-stat {
-  border-radius: 15px;
+  border-radius: var(--ath-radius-sm, 10px);
   border: 1px solid var(--ad-edge);
-  border-top: 2px solid var(--ad-acc);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)), var(--ad-bg2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: var(--ad-bg2);
+  box-shadow: none;
   padding: 11px 13px;
   min-width: 0;
   position: relative;
@@ -1048,12 +1033,12 @@
 }
 
 :is(.train-armdiag) .ad-stat {
-  border-top-color: var(--ad-amber);
+  border-color: var(--ad-edge);
 }
 
 :is(.train-arm, .train-armdiag) .ad-stat-v {
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: -0.4px;
   color: var(--ad-text);
   font-variant-numeric: tabular-nums;
@@ -1064,11 +1049,11 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-stat-l {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--ad-dim);
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 
@@ -1092,7 +1077,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 7px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 12px;
 }
 
@@ -1131,18 +1116,19 @@
 
 :is(.train-arm, .train-armdiag) .ad-pill {
   min-height: 44px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--ad-edge2);
+  padding: 8px 12px;
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid var(--ad-edge);
   background: var(--ad-bg2);
-  color: var(--ad-dim);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
   transition:
     transform 0.15s ease,
-    box-shadow 0.2s ease;
+    background-color 0.16s ease,
+    border-color 0.16s ease;
 }
 
 :is(.train-arm, .train-armdiag) .ad-pill:active {
@@ -1150,28 +1136,27 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-pill[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
-  border-color: transparent;
-  color: var(--ad-acc-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
   font-weight: 800;
-  box-shadow: 0 6px 18px rgba(0, 230, 138, 0.3);
+  box-shadow: none;
 }
 
 :is(.train-armdiag) .ad-pill[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
+  background: var(--ad-amber);
+  border-color: transparent;
   color: var(--ad-ink-dark);
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
+  box-shadow: none;
 }
 
 /* ─── Сессии и упражнения плана — как день/упражнение в ББ-плане ─── */
 :is(.train-arm) .ad-sess {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-left: 4px solid var(--ad-acc);
-  border-radius: 14px;
-  background: rgba(20, 22, 28, 0.55);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-line);
+  border-radius: var(--ath-radius, 14px);
+  background: var(--surface-1);
   box-shadow: none;
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
   padding: 0;
   margin-bottom: 10px;
   overflow: hidden;
@@ -1182,8 +1167,8 @@
   align-items: center;
   gap: 10px;
   flex-wrap: nowrap;
-  padding: 14px 16px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  padding: 12px 14px;
+  background: var(--surface-2);
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.1px;
@@ -1198,13 +1183,13 @@
 :is(.train-arm) .ad-sess-num {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--ath-radius-sm, 10px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--ad-acc);
-  color: var(--ad-black);
-  font-weight: 900;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 800;
   font-size: 14px;
   flex-shrink: 0;
 }
@@ -1268,9 +1253,9 @@
 :is(.train-arm) .ad-ex {
   padding: 10px 12px;
   margin: 0 0 8px;
-  border: 0.5px solid rgba(255, 255, 255, 0.04);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ath-radius-sm, 10px);
+  background: var(--surface-2);
   font-size: 12px;
 }
 
@@ -1325,7 +1310,7 @@
 :is(.train-arm, .train-armdiag) .ad-muted {
   font-size: 12px;
   line-height: 1.5;
-  color: var(--ad-dim);
+  color: var(--text-muted);
 }
 
 :is(.train-arm, .train-armdiag) .ad-code {
@@ -1362,7 +1347,7 @@
   background: var(--ad-black);
   width: 100%;
   max-height: 220px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--ath-shadow-card);
 }
 
 :is(.train-armdiag) .ad-bars {
@@ -1381,16 +1366,16 @@
 
 /* ─── Тост ───────────────────────────────────────────────────────── */
 :is(.train-arm, .train-armdiag) .ad-toast {
-  border-radius: 14px;
+  border-radius: var(--ath-radius, 14px);
   padding: 12px 14px;
   font-size: 13px;
   font-weight: 700;
   line-height: 1.45;
-  background: rgba(0, 230, 138, 0.12);
-  border: 1px solid rgba(0, 230, 138, 0.35);
-  color: var(--ad-text);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--text);
   margin: 0 0 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--ath-shadow-card);
   animation: adPop 0.3s cubic-bezier(0.22, 0.68, 0, 1);
 }
 
@@ -1516,15 +1501,15 @@
   flex-shrink: 0;
   min-width: 52px;
   padding: 8px 10px 10px;
-  border-radius: 14px;
-  border: 1px solid var(--ad-edge2);
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid var(--ad-edge);
   background: var(--ad-bg2);
   cursor: pointer;
   scroll-snap-align: start;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
+    transform 0.1s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -1533,10 +1518,9 @@
 }
 
 :is(.train-arm) .ad-wpill[data-active='true'] {
-  border-color: var(--ad-acc);
-  box-shadow:
-    0 0 0 3px rgba(0, 230, 138, 0.14),
-    0 8px 22px rgba(0, 230, 138, 0.25);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  box-shadow: none;
 }
 
 :is(.train-arm) .ad-wpill-bar {
@@ -1550,19 +1534,19 @@
   display: block;
   width: 100%;
   border-radius: 5px;
-  background: linear-gradient(180deg, var(--ad-acc), rgba(0, 200, 160, 0.45));
+  background: var(--accent);
 }
 
 :is(.train-arm) .ad-wpill[data-phase='deload'] .ad-wpill-fill {
-  background: linear-gradient(180deg, var(--ad-c-blue-light), rgba(96, 165, 250, 0.45));
+  background: var(--ad-c-blue-light);
 }
 
 :is(.train-arm) .ad-wpill[data-phase='peaking'] .ad-wpill-fill {
-  background: linear-gradient(180deg, var(--ad-red-soft), rgba(239, 68, 68, 0.45));
+  background: var(--ad-red-soft);
 }
 
 :is(.train-arm) .ad-wpill[data-phase='intensification'] .ad-wpill-fill {
-  background: linear-gradient(180deg, var(--ad-amber-soft), rgba(245, 158, 11, 0.45));
+  background: var(--ad-amber-soft);
 }
 
 :is(.train-arm) .ad-wpill-t {
@@ -1607,19 +1591,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.06), transparent 70%);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
 }
 
 :is(.train-armdiag) .ad-score-ring[data-level='ok'] {
-  filter: drop-shadow(0 0 12px rgba(34, 197, 94, 0.55));
+  filter: none;
 }
 
 :is(.train-armdiag) .ad-score-ring[data-level='warn'] {
-  filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.55));
+  filter: none;
 }
 
 :is(.train-armdiag) .ad-score-ring[data-level='critical'] {
-  filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.6));
+  filter: none;
 }
 
 /* ─── PRO ХАБ: bio-карточки мёртвых точек ─────────────────────────── */
@@ -1633,23 +1618,17 @@
 
 :is(.train-arm, .train-armdiag) .ad-bio[data-valid='ok'] {
   border-left-color: var(--ad-green);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 6px 20px rgba(34, 197, 94, 0.12);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-bio[data-valid='bad'] {
   border-left-color: var(--ad-red);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 6px 20px rgba(239, 68, 68, 0.14);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-bio[data-valid='warn'] {
   border-left-color: var(--ad-amber);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 6px 20px rgba(245, 158, 11, 0.14);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-bio[data-valid='na'] {
@@ -1692,12 +1671,12 @@
 
 :is(.train-arm, .train-armdiag) .ad-finding[data-level='warn']::before {
   background: var(--ad-amber);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-finding[data-level='critical']::before {
   background: var(--ad-red);
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-finding[data-level='ok']::before {
@@ -1786,7 +1765,7 @@
 }
 
 :is(.train-armdiag) .ad-bars > [data-bar]:last-child {
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+  box-shadow: none;
 }
 
 :is(.train-armdiag) [data-arm='vbt-inputs'] .ad-field {
@@ -1795,9 +1774,9 @@
 }
 
 :is(.train-armdiag) .ad-video-ph {
-  border-radius: 15px;
-  border: 1px dashed rgba(255, 255, 255, 0.22);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-2);
   padding: 22px 16px;
   text-align: center;
   font-size: 12.5px;
@@ -1962,13 +1941,13 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-dot[data-s='ok'] {
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
-  box-shadow: 0 0 10px rgba(0, 230, 138, 0.7);
+  background: var(--ad-acc);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-dot[data-s='warn'] {
-  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+  background: var(--ad-amber);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-sec-t .ad-dot {
@@ -2001,18 +1980,18 @@
   display: block;
   width: 100%;
   text-align: left;
-  border-radius: 16px;
+  border-radius: var(--ath-radius, 14px);
   border: 1px solid var(--ad-edge);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015)), var(--ad-bg2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: var(--ad-bg2);
+  box-shadow: none;
   padding: 13px 13px 13px 14px;
   cursor: pointer;
   color: inherit;
   font: inherit;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
+    transform 0.1s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease;
   -webkit-tap-highlight-color: transparent;
   position: relative;
 }
@@ -2022,12 +2001,10 @@
 }
 
 :is(.train-arm) .ad-split[data-active='true'] {
-  border-color: rgba(0, 230, 138, 0.55);
-  border-left: 3px solid var(--ad-acc);
-  box-shadow:
-    0 0 0 3px rgba(0, 230, 138, 0.13),
-    0 10px 26px rgba(0, 230, 138, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  border-color: var(--accent-line);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
 }
 
 :is(.train-arm) .ad-split-top {
@@ -2055,9 +2032,9 @@
 }
 
 :is(.train-arm) .ad-split[data-active='true'] .ad-split-radio {
-  border-color: var(--ad-acc);
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
-  box-shadow: 0 0 12px rgba(0, 230, 138, 0.55);
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: none;
 }
 
 :is(.train-arm) .ad-split-radio::after {
@@ -2105,10 +2082,10 @@
 }
 
 :is(.train-arm) .ad-split[data-active='true'] .ad-split-score {
-  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
+  background: var(--accent);
   border-color: transparent;
-  color: var(--ad-acc-ink);
-  box-shadow: 0 6px 16px rgba(0, 230, 138, 0.35);
+  color: var(--accent-contrast);
+  box-shadow: none;
 }
 
 :is(.train-arm) .ad-split-desc {
@@ -2120,9 +2097,9 @@
 
 /* ─── PRO: пустые состояния выдачи ───────────────────────────────── */
 :is(.train-arm, .train-armdiag) .ad-empty {
-  border-radius: 18px;
-  border: 1px dashed rgba(255, 255, 255, 0.2);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
+  border-radius: var(--ath-radius, 14px);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-2);
   padding: 26px 18px;
   text-align: center;
 }
@@ -2130,7 +2107,7 @@
 :is(.train-arm, .train-armdiag) .ad-empty-ic {
   font-size: 34px;
   line-height: 1;
-  filter: drop-shadow(0 6px 16px rgba(0, 230, 138, 0.3));
+  filter: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-empty-t {
@@ -2163,10 +2140,10 @@
   gap: 8px;
   padding: 10px;
   margin: 12px -4px 0;
-  border-radius: 18px;
+  border-radius: var(--ath-radius, 14px);
   background: var(--ad-bg);
   border: 1px solid var(--ad-edge);
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.4);
+  box-shadow: none;
 }
 
 /* ─── PRO: строки параметров и вес-бейджи ────────────────────────── */
@@ -2186,16 +2163,16 @@
   font-variant-numeric: tabular-nums;
   padding: 4px 10px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(0, 230, 138, 0.2), rgba(0, 200, 160, 0.12));
-  border: 1px solid rgba(0, 230, 138, 0.4);
-  color: var(--ad-acc);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
   white-space: nowrap;
 }
 
 :is(.train-arm, .train-armdiag) .ad-volbar {
   height: 6px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-3);
   overflow: hidden;
   margin: 8px 0;
 }
@@ -2204,36 +2181,37 @@
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--ad-acc), var(--ad-acc-deep));
-  box-shadow: 0 0 10px rgba(0, 230, 138, 0.5);
+  background: var(--ad-acc);
+  box-shadow: none;
 }
 
 :is(.train-armdiag) .ad-volbar > span {
-  background: linear-gradient(90deg, var(--ad-amber), var(--ad-orange));
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+  background: var(--ad-amber);
+  box-shadow: none;
 }
 
 /* ─── PRO: инпуты 52px без iOS-зума ──────────────────────────────── */
 :is(.train-arm, .train-armdiag) input:not([type='checkbox']):not([type='radio']):not([type='file']) {
-  min-height: 52px;
+  min-height: 48px;
 }
 
 :is(.train-arm, .train-armdiag) .ad-sec-head {
-  min-height: 52px;
+  min-height: 48px;
 }
 
 :is(.train-arm, .train-armdiag) .ad-sec-chev {
   width: 28px;
   height: 28px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 13px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
 }
 
 :is(.train-arm, .train-armdiag) .ad-banner {
-  border-radius: 15px;
+  border-radius: var(--ath-radius-sm, 10px);
   border-left: 3px solid var(--ad-edge2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: none;
 }
 
 :is(.train-arm, .train-armdiag) .ad-banner[data-tone='ok'] {
@@ -2407,8 +2385,6 @@
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
   animation: none;
   padding: 0;
   margin: 0;
@@ -2420,9 +2396,9 @@
 }
 :is(.train-arm) .ad-sec .ad-sec {
   /* Вложенная секция — плоский под-блок кита, без второго слоя тени. */
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ath-radius-sm, 10px);
   padding: 8px 10px;
   margin: 8px 0 0;
 }
@@ -2489,7 +2465,7 @@
 /* ═══ §WL-VISUAL-PARITY — визуальный язык ТА-хаба на арм-хабе ═══
  * Источник истины — inline-стили WLDiagnosticsHub (не «на глаз»):
  *   поверхность #0a1629 · кромка #1f3a5f · активная пилюля #3b82f6
- *   «Применить» = linear-gradient(135deg,#3b82f6,#a855f7), radius 10, 800
+ *   «Применить» = плоская синяя кнопка #3b82f6, radius 10, 800
  *   поля: radius 10 / padding 10 / font-size 16 / min-height 44
  *   синяя нот-бокс: rgba(59,130,246,.07) + border rgba(59,130,246,.16)
  * Правила проекта сохранены:
@@ -2520,21 +2496,19 @@
 
 /* Плоские карточки ТА: без стекла/блюра, кромка + синяя полоса сверху */
 :is(.train-armdiag) .ad-card {
-  background: var(--ad-bg-solid);
-  border: 1px solid var(--ad-edge-solid);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
   border-top: 2px solid rgba(59, 130, 246, 0.45);
-  border-radius: 14px;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  border-radius: var(--ath-radius, 14px);
+  box-shadow: var(--ath-shadow-card);
   padding: 14px;
 }
 
-/* Секции — те же плоские блоки, шапка 12/700 белым */
+/* Секции — те же плоские блоки, шапка 12/700 */
 :is(.train-armdiag) .ad-sec {
-  background: var(--ad-bg-solid);
-  border: 1px solid var(--ad-edge-solid);
-  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ath-radius-sm, 10px);
   box-shadow: none;
   padding: 10px;
   margin-top: 10px;
@@ -2542,17 +2516,17 @@
 :is(.train-armdiag) .ad-sec-head {
   font-size: 12px;
   font-weight: 700;
-  color: var(--ad-white);
+  color: var(--text);
 }
 
 /* Пилюли табов и чипы: min-height 44, radius 999, 10/14, 12/600 */
 :is(.train-armdiag) .ad-step {
   min-height: 44px;
   padding: 10px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--ad-edge-solid);
-  background: var(--ad-bg-solid);
-  color: var(--ad-white);
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2565,10 +2539,10 @@
 :is(.train-armdiag) .ad-chip {
   min-height: 44px;
   padding: 10px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--ad-edge-solid);
-  background: var(--ad-bg-solid);
-  color: var(--ad-white);
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2598,7 +2572,7 @@
   letter-spacing: 0;
 }
 :is(.train-armdiag) .ad-btn[data-variant='amber'] {
-  background: linear-gradient(135deg, var(--ad-blue), var(--ad-c-purple));
+  background: var(--ad-blue);
   color: var(--ad-white);
   box-shadow: none;
 }
@@ -2608,18 +2582,18 @@
   box-shadow: none;
 }
 :is(.train-armdiag) .ad-btn[data-variant='ghost'] {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: var(--ad-white);
+  background: var(--surface-2);
+  border-color: var(--border-subtle);
+  color: var(--text);
 }
 /* Нижний ряд действий в ТА — обычный flex-ряд (не липкая панель) */
 :is(.train-armdiag) .ad-cta {
   position: static;
 }
 :is(.train-armdiag) .ad-btn[data-variant='dark'] {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--ad-edge-solid);
-  color: var(--ad-white);
+  background: var(--surface-3);
+  border-color: var(--border-subtle);
+  color: var(--text);
 }
 
 /* Поля ввода — дословно метрики ТА (bg .05 / border .12 / r10 / p10 / 16px) */
@@ -2628,11 +2602,11 @@
 :is(.train-armdiag) .ad-field > textarea,
 :is(.train-armdiag) input,
 :is(.train-armdiag) select {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 10px;
-  color: var(--ad-white);
+  color: var(--text);
   font-size: 16px;
   min-height: 44px;
 }
@@ -2651,15 +2625,16 @@
 
 /* Герой: иконка и боковая сводка в синем, не в янтарном */
 :is(.train-armdiag) .ad-head-ic {
-  background: linear-gradient(135deg, var(--ad-blue), var(--ad-c-purple));
-  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.3);
-  border-color: var(--ad-edge-solid);
+  background: rgba(59, 130, 246, 0.14);
+  box-shadow: none;
+  border-color: var(--ad-blue);
+  color: var(--ad-blue);
 }
 :is(.train-armdiag) .ad-head-side {
-  background: var(--ad-bg-solid);
-  border: 1px solid var(--ad-edge-solid);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
   border-top: 2px solid rgba(59, 130, 246, 0.45);
-  border-radius: 10px;
+  border-radius: var(--ath-radius-sm, 10px);
   box-shadow: none;
 }
 :is(.train-armdiag) .ad-tag {

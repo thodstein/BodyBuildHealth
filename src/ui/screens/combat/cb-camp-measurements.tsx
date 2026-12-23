@@ -78,14 +78,14 @@ const inp = (v: string | number, ph: string) => ({
   minHeight: 44,
   padding: '8px 10px',
   width: '100%',
-  background: 'rgba(255,255,255,0.06)',
-  color: '#fff',
-  border: '1px solid rgba(255,255,255,0.18)',
-  borderRadius: 12,
+  background: 'var(--surface-3, #202733)',
+  color: 'var(--text, #f8fafc)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   placeholder: ph,
 });
 
-const TONE: Record<string, string> = { ok: '#22c55e', warn: '#f59e0b', danger: '#ef4444' };
+const TONE: Record<string, string> = { ok: '#2ed573', warn: '#ffa502', danger: '#ff4757' };
 
 /** Поля ввода скринингов в порядке важности для LEA. */
 const SCREEN_INPUT_ROWS: { field: ScreenField; label: string; placeholder: string }[] = [
@@ -397,7 +397,7 @@ export const CbCampMeasurementsCard: React.FC<{
           />
           <button
             data-cb="weigh-add"
-            style={{ ...BTN, background: '#a855f7', color: '#fff', border: 0, borderRadius: 12 }}
+            style={{ ...BTN, background: 'var(--accent-purple, #a78bfa)', color: 'rgba(6,8,12,0.92)', border: 0, borderRadius: 'var(--ath-radius-sm, 10px)' }}
             onClick={onAddWeigh}
           >
             ＋ Взвесить
@@ -414,7 +414,7 @@ export const CbCampMeasurementsCard: React.FC<{
               {traj.first.toFixed(1)} → {traj.last.toFixed(1)} кг · {traj.perWeek >= 0 ? '−' : '+'}
               {Math.abs(traj.perWeek).toFixed(2)} кг/нед
             </Line>
-            <span style={{ fontSize: 11, color: '#fff' }}>
+            <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
               {traj.level === 'cutting' ? 'идёт на сгон' : traj.level === 'gaining' ? 'набор массы' : 'вес держится'}
             </span>
           </div>
@@ -422,14 +422,14 @@ export const CbCampMeasurementsCard: React.FC<{
           <Line tone="warn">Нет двух замеров — траектория не считается.</Line>
         )}
         {dev.level !== 'unknown' ? (
-          <div data-cb="weigh-dev" style={{ fontSize: 12, color: '#fff' }}>
+          <div data-cb="weigh-dev" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             План на сегодня {dev.plannedKg!.toFixed(1)} кг · факт {dev.actualKg!.toFixed(1)} кг · {dev.note}
           </div>
         ) : dev.actualKg !== null ? (
           <Line tone="warn">{dev.note}</Line>
         ) : null}
         {cutAdvice.status !== 'no_data' ? (
-          <div data-cb="weigh-advice" style={{ fontSize: 12, color: '#fff' }}>
+          <div data-cb="weigh-advice" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             {cutAdvice.status === 'too_fast' ? '🔺' : cutAdvice.status === 'too_slow' ? '🔻' : '✅'} {cutAdvice.advice}
           </div>
         ) : weighins.length > 0 ? (
@@ -438,7 +438,7 @@ export const CbCampMeasurementsCard: React.FC<{
       </div>
 
       {/* PRO-5: повторные сгонки — факт и ссылка, без выдуманного порога «≥3» */}
-      <div data-cb="cut-history" style={{ fontSize: 12, color: '#fff', marginBottom: 8 }}>
+      <div data-cb="cut-history" style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginBottom: 8 }}>
         {cutNote ? (
           <Line tone="warn">{cutNote}</Line>
         ) : (
@@ -487,7 +487,7 @@ export const CbCampMeasurementsCard: React.FC<{
           />
           <button
             data-cb="spar-add"
-            style={{ ...BTN, background: '#ec4899', color: '#fff', border: 0, borderRadius: 12 }}
+            style={{ ...BTN, background: 'var(--accent-pink, #f472b6)', color: 'rgba(6,8,12,0.92)', border: 0, borderRadius: 'var(--ath-radius-sm, 10px)' }}
             onClick={onAddSpar}
           >
             ＋ Записать
@@ -498,7 +498,7 @@ export const CbCampMeasurementsCard: React.FC<{
             {sMsg}
           </div>
         ) : null}
-        <div data-cb="spar-summary" style={{ fontSize: 12, color: '#fff' }}>
+        <div data-cb="spar-summary" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
           Сессий {sparSummary.sessions} · нагрузка {sparSummary.load}
           {sparSummary.missingRpe ? ` · без RPE ${sparSummary.missingRpe}` : ''}
         </div>
@@ -510,7 +510,7 @@ export const CbCampMeasurementsCard: React.FC<{
         {spar.length ? (
           <button
             data-cb="spar-clear"
-            style={{ ...BTN_GHOST, color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }}
+            style={{ ...BTN_GHOST, color: 'var(--text, #f8fafc)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))' }}
             onClick={() => {
               const last = spar[spar.length - 1];
               removeSparring(last.date, last.type);
@@ -552,18 +552,18 @@ export const CbCampMeasurementsCard: React.FC<{
           />
           <button
             data-cb="grip-add"
-            style={{ ...BTN, background: '#f59e0b', color: '#fff', border: 0, borderRadius: 12 }}
+            style={{ ...BTN, background: 'var(--warning, #ffa502)', color: 'rgba(6,8,12,0.92)', border: 0, borderRadius: 'var(--ath-radius-sm, 10px)' }}
             onClick={onAddGrip}
           >
             ＋ Замерить
           </button>
         </div>
         {gMsg ? (
-          <div data-cb="grip-msg" style={{ fontSize: 12, color: '#fff' }}>
+          <div data-cb="grip-msg" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             {gMsg}
           </div>
         ) : null}
-        <div data-cb="grip-summary" style={{ fontSize: 12, color: '#fff' }}>
+        <div data-cb="grip-summary" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
           {gSum.bestL !== null ? `Л ${gSum.bestL.toFixed(0)}` : 'Л —'}
           {' · '}
           {gSum.bestR !== null ? `П ${gSum.bestR.toFixed(0)}` : 'П —'}
@@ -576,16 +576,16 @@ export const CbCampMeasurementsCard: React.FC<{
         >
           {gSum.note}
         </Line>
-        <span data-cb="grip-source" style={{ fontSize: 11, color: '#fff' }}>
+        <span data-cb="grip-source" style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
           Своя база: {gSum.source}
         </span>
         {gP50 ? (
-          <div data-cb="grip-p50" style={{ fontSize: 12, color: '#fff' }}>
+          <div data-cb="grip-p50" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             Ориентир P50 {gP50.kg.toFixed(1)} кг ({gP50.age}) — сравнение с общей популяцией, не гейт.
             {gSum.bestL !== null ? ` Ваш пик: ${((gSum.bestL / gP50.kg) * 100).toFixed(0)}% от P50.` : ''}
           </div>
         ) : null}
-        <span data-cb="grip-p50-source" style={{ fontSize: 11, color: '#fff' }}>
+        <span data-cb="grip-p50-source" style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
           {gP50 ? gP50.source : 'Ориентир P50: внесите пол в профиле.'}
         </span>
       </div>
@@ -593,7 +593,7 @@ export const CbCampMeasurementsCard: React.FC<{
       {/* 8.6 — градуированный RTP после сотрясения */}
       <div data-cb="measure-rtp" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
         <Highlight>🧠 Возврат после сотрясения ({ruCount(rtp.length, RU_ENTRIES)})</Highlight>
-        <div style={{ fontSize: 12, color: '#fff' }}>{RTP_EARLY_AEROBIC_NOTE}</div>
+        <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>{RTP_EARLY_AEROBIC_NOTE}</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <CombatPopupSelect
             label="Ступень"
@@ -610,40 +610,40 @@ export const CbCampMeasurementsCard: React.FC<{
           />
           <button
             data-cb="rtp-pass"
-            style={{ ...BTN, background: '#22c55e', color: '#fff', border: 0, borderRadius: 12 }}
+            style={{ ...BTN, background: 'var(--success, #2ed573)', color: 'rgba(6,8,12,0.92)', border: 0, borderRadius: 'var(--ath-radius-sm, 10px)' }}
             onClick={() => onAddRtp(true)}
           >
             ✓ Без симптомов
           </button>
           <button
             data-cb="rtp-sym"
-            style={{ ...BTN, background: '#ef4444', color: '#fff', border: 0, borderRadius: 12 }}
+            style={{ ...BTN, background: 'var(--danger, #ff4757)', color: 'rgba(6,8,12,0.92)', border: 0, borderRadius: 'var(--ath-radius-sm, 10px)' }}
             onClick={() => onAddRtp(false)}
           >
             ⚠ Есть симптомы
           </button>
         </div>
         {rMsg ? (
-          <div data-cb="rtp-msg" style={{ fontSize: 12, color: '#fff' }}>
+          <div data-cb="rtp-msg" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             {rMsg}
           </div>
         ) : null}
-        <div data-cb="rtp-status" style={{ fontSize: 12, color: '#fff' }}>
+        <div data-cb="rtp-status" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
           {rSum.passedStage ? `Пройдено: ${rSum.passedStage.label}` : 'Ещё не пройдено ни одной ступени'}
           {rSum.currentStage ? ` · сейчас: ${rSum.currentStage.label}` : ' · протокол завершён'}
         </div>
         {rSum.blocked ? (
-          <div data-cb="rtp-blocked" style={{ fontSize: 12, color: '#fff' }}>
+          <div data-cb="rtp-blocked" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             {rSum.blocked}
           </div>
         ) : null}
-        <div data-cb="rtp-window" style={{ fontSize: 12, color: '#fff' }}>
+        <div data-cb="rtp-window" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
           {rSum.windowNote}
         </div>
-        <span data-cb="rtp-source" style={{ fontSize: 11, color: '#fff' }}>
+        <span data-cb="rtp-source" style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
           {RTP_SOURCE_IDS}
         </span>
-        <span data-cb="rtp-stages-note" style={{ fontSize: 11, color: '#fff' }}>
+        <span data-cb="rtp-stages-note" style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
           Последовательность ступеней — структура приложения: для единоборств одобренных протоколов нет (пробел в
           источниках выше).
         </span>
@@ -652,7 +652,7 @@ export const CbCampMeasurementsCard: React.FC<{
       {/* 8.5 — журнал тестов (своя динамика, без норм) */}
       <div data-cb="measure-tests" style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 8 }}>
         <Highlight>🧪 Тесты: своя динамика</Highlight>
-        <div data-cb="test-caveat" role="note" style={{ fontSize: 12, color: '#fff' }}>
+        <div data-cb="test-caveat" role="note" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
           {battery.caveat}
         </div>
         <Line tone="ok">{battery.note}</Line>
@@ -685,14 +685,14 @@ export const CbCampMeasurementsCard: React.FC<{
           </button>
         </div>
         {tMsg ? (
-          <div data-cb="test-msg" role="status" style={{ fontSize: 12, color: '#fff' }}>
+          <div data-cb="test-msg" role="status" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             {tMsg}
           </div>
         ) : null}
         {battery.lines
           .filter((l) => l.count > 0)
           .map((l) => (
-            <div key={l.testId} data-cb="test-row" data-trend={l.trend} style={{ fontSize: 12, color: '#fff' }}>
+            <div key={l.testId} data-cb="test-row" data-trend={l.trend} style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
               {l.label}: {l.latest} {l.unit}
               <span>
                 {' '}
@@ -715,7 +715,7 @@ export const CbCampMeasurementsCard: React.FC<{
         <Line tone={lea.level === 'no_data' || lea.level === 'ok' || lea.level === 'optimal' ? 'ok' : 'danger'}>
           {lea.reason}
         </Line>
-        {lea.level !== 'optimal' ? <span style={{ fontSize: 12, color: '#fff' }}>{lea.advice}</span> : null}
+        {lea.level !== 'optimal' ? <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>{lea.advice}</span> : null}
         <div data-cb="reds-check" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
           <Highlight>🩺 Скрининг RED-S</Highlight>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -737,10 +737,10 @@ export const CbCampMeasurementsCard: React.FC<{
                     textAlign: 'left',
                     fontSize: 13,
                     padding: '8px 10px',
-                    borderRadius: 12,
-                    color: '#fff',
-                    background: on ? 'rgba(168,85,247,0.22)' : 'rgba(255,255,255,0.06)',
-                    border: on ? '1px solid rgba(168,85,247,0.6)' : '1px solid rgba(255,255,255,0.18)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    color: 'var(--text, #f8fafc)',
+                    background: on ? 'rgba(167,139,250,0.22)' : 'var(--surface-3, #202733)',
+                    border: on ? '1px solid rgba(167,139,250,0.6)' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                   }}
                 >
                   <span aria-hidden>{on ? '✓' : '○'}</span>
@@ -749,19 +749,19 @@ export const CbCampMeasurementsCard: React.FC<{
               );
             })}
           </div>
-          <span data-cb="reds-count" style={{ fontSize: 12, color: '#fff' }}>
+          <span data-cb="reds-count" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             Отмечено {redsCount} из {redsItems.length} — для текущего профиля
           </span>
           {redsMsg ? (
-            <div data-cb="reds-msg" role="status" style={{ fontSize: 12, color: '#fff' }}>
+            <div data-cb="reds-msg" role="status" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
               {redsMsg}
             </div>
           ) : null}
-          <span style={{ fontSize: 11, color: '#fff' }}>{REDS_CHECK_CAVEAT}</span>
+          <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>{REDS_CHECK_CAVEAT}</span>
           <Badge>{REDS_CHECK_SOURCE}</Badge>
         </div>
         {resolved.source.cat2Flags === 'manual' ? (
-          <span data-cb="reds-manual-hint" style={{ fontSize: 11, color: '#fff' }}>
+          <span data-cb="reds-manual-hint" style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
             Чек-лист сейчас перекрыт ручным числом — очистите поле «Пункты RED-S», чтобы считать по чек-листу.
           </span>
         ) : null}
@@ -771,7 +771,7 @@ export const CbCampMeasurementsCard: React.FC<{
               key={r.field}
               style={{
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 2,
@@ -797,12 +797,12 @@ export const CbCampMeasurementsCard: React.FC<{
           ))}
         </div>
         {autoTraining.partial && trainingKcal == null && (
-          <span data-cb="lea-diary-note" style={{ fontSize: 11, color: '#fff' }}>
+          <span data-cb="lea-diary-note" style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
             🩺 Дневник: ≈{autoTraining.kcal} ккал/сут (кардио-часть за {autoTraining.windowDays} дн).{' '}
             {autoTraining.note}
           </span>
         )}
-        <div data-cb="lea-src-note" style={{ fontSize: 11, color: '#fff' }}>
+        <div data-cb="lea-src-note" style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
           «Из плана», «из профиля» и «из дневника» подставляются автоматически, «вручную» — то, что вы ввели сами. Трен.
           расход авто берётся только из кардио-дневника (MET-оценки): перевести sRPE в ккал без выдуманного коэффициента
           нельзя, поэтому силовую часть введите вручную. Чек-лист RED-S подставляет число пунктов автоматически; ручное
@@ -815,7 +815,7 @@ export const CbCampMeasurementsCard: React.FC<{
       <div data-cb="measure-sleep" style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 8 }}>
         <Highlight>😴 Сон</Highlight>
         <Line tone={sleep.level === 'ok' ? 'ok' : sleep.level === 'unknown' ? 'warn' : 'danger'}>{sleep.reason}</Line>
-        {sleep.blockHardSession ? <span style={{ fontSize: 12, color: '#fff' }}>⛔ {sleep.advice}</span> : null}
+        {sleep.blockHardSession ? <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>⛔ {sleep.advice}</span> : null}
       </div>
 
       {/* 8.8 — тепло */}
@@ -829,9 +829,9 @@ export const CbCampMeasurementsCard: React.FC<{
             {r}
           </Line>
         ))}
-        <span style={{ fontSize: 12, color: '#fff' }}>{heat.hydration}</span>
+        <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>{heat.hydration}</span>
         {/* Э5.6: доказательная база теплового протокола (раньше HEAT_EVIDENCE был мёртвым экспортом) */}
-        <span data-cb="heat-evidence" style={{ fontSize: 11, color: '#fff' }}>
+        <span data-cb="heat-evidence" style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
           {HEAT_EVIDENCE}
         </span>
       </div>
@@ -857,7 +857,7 @@ export const CbCampMeasurementsCard: React.FC<{
           />
           <button
             data-cb="rmr-add"
-            style={{ ...BTN, background: '#22c55e', color: '#111', border: 0, borderRadius: 12 }}
+            style={{ ...BTN, background: 'var(--success, #2ed573)', color: 'rgba(6,8,12,0.92)', border: 0, borderRadius: 'var(--ath-radius-sm, 10px)' }}
             onClick={() => {
               const ok = addRmr(rmrDate, Number(rmrVal.replace(',', '.')));
               if (!ok) {
@@ -893,7 +893,7 @@ export const CbCampMeasurementsCard: React.FC<{
           />
           <button
             data-cb="pwr-add"
-            style={{ ...BTN, background: '#3b82f6', color: '#fff', border: 0, borderRadius: 12 }}
+            style={{ ...BTN, background: 'var(--info, #1e90ff)', color: 'rgba(6,8,12,0.92)', border: 0, borderRadius: 'var(--ath-radius-sm, 10px)' }}
             onClick={() => {
               const ok = addPower(pDate || localIsoDate(), Number(pwrVal.replace(',', '.')));
               if (!ok) {
@@ -910,15 +910,15 @@ export const CbCampMeasurementsCard: React.FC<{
           </button>
         </div>
         {wpMsg ? (
-          <div data-cb="wp-msg" style={{ fontSize: 12, color: '#fff' }}>
+          <div data-cb="wp-msg" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
             {wpMsg}
           </div>
         ) : null}
-        <div data-cb="cycle-verdict" style={{ fontSize: 12, color: '#fff' }}>
+        <div data-cb="cycle-verdict" style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
           {cycleVerdict.level === 'danger' ? '⛔' : cycleVerdict.level === 'watch' ? '⚠' : '✅'}{' '}
           {cycleVerdict.signals.join(' · ')}
         </div>
-        <span style={{ fontSize: 11, color: '#fff' }}>{cycleVerdict.source}</span>
+        <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>{cycleVerdict.source}</span>
       </div>
     </SectionCard>
   );

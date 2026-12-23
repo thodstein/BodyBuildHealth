@@ -141,7 +141,7 @@ export const TaStrongmanMockCard: React.FC<Props> = ({ plan }) => {
                   <b>{e.label}</b>
                   <Badge>{L(KIND_RU[e.kind] || e.kind, KIND_EN[e.kind] || e.kind)}</Badge>
                 </div>
-                <div style={{ color: '#fff' }}>{eventDetail(e, L)}</div>
+                <div style={{ color: 'var(--text, #f8fafc)' }}>{eventDetail(e, L)}</div>
                 {e.note ? <div style={{ fontSize: 10, color: TEXT_3 }}>{e.note}</div> : null}
               </div>
             ))}

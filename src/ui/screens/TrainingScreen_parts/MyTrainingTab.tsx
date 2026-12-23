@@ -723,7 +723,7 @@ export const MyTrainingTab: React.FC<MyTrainingTabProps> = ({
     : savedPlans;
 
   return (
-    <div className="train-mytraining lib-mytraining train-library">
+    <div className="train-mytraining lib-mytraining train-library ath-scope">
       <div className="lib-title">⭐ Моя тренировка</div>
       <div className="lib-intro">Пользовательские упражнения, планы и циклы</div>
 
@@ -1114,7 +1114,7 @@ export const MyTrainingTab: React.FC<MyTrainingTabProps> = ({
                                 marginTop: 6,
                                 borderRadius: 8,
                                 overflow: 'hidden',
-                                background: 'var(--lz-surface-2, rgba(255, 255, 255, 0.045))',
+                                background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                               }}
                             >
                               <svg
@@ -1138,7 +1138,7 @@ export const MyTrainingTab: React.FC<MyTrainingTabProps> = ({
                                     <polyline
                                       points={pts}
                                       fill="none"
-                                      stroke="var(--lz-accent, #00e68a)"
+                                      stroke="var(--accent, #00e68a)"
                                       strokeWidth="1.5"
                                     />
                                   );
@@ -1183,7 +1183,7 @@ export const MyTrainingTab: React.FC<MyTrainingTabProps> = ({
                                       borderRadius: 2,
                                       width: Math.round((val / maxT) * 150) + 'px',
                                       minWidth: 4,
-                                      background: 'var(--lz-info, #1e90ff)',
+                                      background: 'var(--info, #1e90ff)',
                                       opacity: 0.55,
                                     }}
                                   />

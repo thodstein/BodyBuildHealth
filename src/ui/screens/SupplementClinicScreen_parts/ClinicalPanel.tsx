@@ -21,12 +21,11 @@ export const ClinicalPanel: React.FC<{
   if (stackIds.length === 0 || !result) {
     return (
       <div style={{
-        padding:'28px 24px',borderRadius:16,marginBottom:8,
-        background:'rgba(24,24,27,0.5)',border:'1px solid rgba(255,255,255,0.06)',
-        backdropFilter:'blur(18px)',WebkitBackdropFilter:'blur(18px)',
-      }}>
-        <div style={{ fontSize:18,fontWeight:800,color:'rgba(255,255,255,0.5)',marginBottom:6 }}>🩺 Клинический контроль</div>
-        <div style={{ fontSize:12,color:'rgba(255,255,255,0.35)',lineHeight:1.5 }}>
+        padding:'28px 24px',borderRadius:'var(--ath-radius, 14px)',marginBottom:8,
+        background:'var(--surface-1, #12161d)',border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        }}>
+        <div style={{ fontSize:18,fontWeight:800,color:'var(--text-secondary, rgba(248,250,252,0.82))',marginBottom:6 }}>🩺 Клинический контроль</div>
+        <div style={{ fontSize:12,color:'var(--text-dim, rgba(248,250,252,0.68))',lineHeight:1.5 }}>
           Соберите стек — движок проверит абсолютные противопоказания, предельные дозы (UL),
           лекарственные конфликты, лабораторные коррекции и избыточность путей.
         </div>
@@ -47,18 +46,17 @@ export const ClinicalPanel: React.FC<{
     <div>
       {/* ── Verdict card ── */}
       <div style={{
-        padding:'18px 20px',borderRadius:16,marginBottom:8,
-        background: hasStop ? 'rgba(239,68,68,0.07)' : 'rgba(34,197,94,0.06)',
-        border:`1px solid ${hasStop ? 'rgba(239,68,68,0.25)' : 'rgba(34,197,94,0.2)'}`,
-        backdropFilter:'blur(18px)',WebkitBackdropFilter:'blur(18px)',
-      }}>
+        padding:'18px 20px',borderRadius:'var(--ath-radius, 14px)',marginBottom:8,
+        background: hasStop ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--ok-soft, rgba(46,213,115,0.14))',
+        border:`1px solid ${hasStop ? 'rgba(239,68,68,0.35)' : 'rgba(46,213,115,0.35)'}`,
+        }}>
         {/* Verdict header */}
         <div style={{ display:'flex',justifyContent:'space-between',alignItems:'flex-start',flexWrap:'wrap',gap:8 }}>
           <div>
-            <div style={{ fontSize:20,fontWeight:800,color:hasStop?'#f87171':'#00e68a' }}>
+            <div style={{ fontSize:20,fontWeight:800,color:hasStop?'var(--danger, #f87171)':'var(--accent, #00e68a)' }}>
               {hasStop ? '🛑 ЕСТЬ СТОП-ФАКТОРЫ' : '✅ ДОПУСТИМО'}
             </div>
-            <div style={{ fontSize:12,color:'rgba(255,255,255,0.4)',marginTop:2 }}>
+            <div style={{ fontSize:12,color:'var(--text-dim, rgba(248,250,252,0.68))',marginTop:2 }}>
               Стратегия: comprehensive · {result.ids?.length||stackIds.length} веществ в анализе
             </div>
           </div>
@@ -66,10 +64,10 @@ export const ClinicalPanel: React.FC<{
           {/* Safety gauge */}
           <div style={{
             width:64,height:64,borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',
-            background:`conic-gradient(${safetyPct>=80?'#22c55e':safetyPct>=50?'#f59e0b':'#ef4444'} ${safetyPct}%, rgba(255,255,255,0.06) ${safetyPct}%)`,
+            background:`conic-gradient(${safetyPct>=80?'var(--ok, #22c55e)':safetyPct>=50?'var(--warning, #f59e0b)':'var(--danger, #ef4444)'} ${safetyPct}%, var(--surface-3, rgba(255,255,255,0.12)) ${safetyPct}%)`,
           }}>
-            <div style={{ width:52,height:52,borderRadius:'50%',background:'#18181b',display:'flex',alignItems:'center',justifyContent:'center' }}>
-              <span style={{ fontSize:18,fontWeight:800,color:safetyPct>=80?'#22c55e':safetyPct>=50?'#f59e0b':'#ef4444' }}>{safetyPct}</span>
+            <div style={{ width:52,height:52,borderRadius:'50%',background:'var(--surface-2, #181d26)',display:'flex',alignItems:'center',justifyContent:'center' }}>
+              <span style={{ fontSize:18,fontWeight:800,fontVariantNumeric:'tabular-nums',color:safetyPct>=80?'var(--ok, #22c55e)':safetyPct>=50?'var(--warning, #f59e0b)':'var(--danger, #ef4444)' }}>{safetyPct}</span>
             </div>
           </div>
         </div>
@@ -85,12 +83,12 @@ export const ClinicalPanel: React.FC<{
           ].map(({v,label,color}) => (
             <div key={label} style={{
               padding:'6px 12px',borderRadius:8,textAlign:'center',
-              background:v>0?`${color}14`:'rgba(255,255,255,0.03)',
-              border:`1px solid ${v>0?`${color}25`:'rgba(255,255,255,0.05)'}`,
+              background:v>0?`${color}14`:'var(--surface-2, #181d26)',
+              border:`1px solid ${v>0?`${color}25`:'var(--border-subtle, rgba(255,255,255,0.08))'}`,
               minWidth:52,
             }}>
-              <div style={{ fontSize:18,fontWeight:800,color:v>0?color:'rgba(255,255,255,0.25)' }}>{v}</div>
-              <div style={{ fontSize:9,color:'rgba(255,255,255,0.35)',marginTop:1 }}>{label}</div>
+              <div style={{ fontSize:18,fontWeight:800,fontVariantNumeric:'tabular-nums',color:v>0?color:'var(--text-faint, rgba(248,250,252,0.48))' }}>{v}</div>
+              <div style={{ fontSize:9,color:'var(--text-dim, rgba(248,250,252,0.68))',marginTop:1 }}>{label}</div>
             </div>
           ))}
         </div>
@@ -99,12 +97,12 @@ export const ClinicalPanel: React.FC<{
           <button onClick={onClearStops} style={{
             marginTop:12,width:'100%',minHeight:42,padding:'9px 0',borderRadius:10,cursor:'pointer',
             fontSize:12,fontWeight:700,
-            background:'rgba(239,68,68,0.12)',border:'1px solid rgba(239,68,68,0.25)',color:'#ef4444',
+            background:'var(--danger-soft, rgba(239,68,68,0.12))',border:'1px solid rgba(239,68,68,0.35)',color:'var(--danger, #ef4444)',
           }}>🗑 Исключить все стоп-позиции</button>
         )}
 
         {!result.labAdjustments?.length && (
-          <div style={{ marginTop:8,fontSize:10,color:'#60a5fa',lineHeight:1.3 }}>
+          <div style={{ marginTop:8,fontSize:10,color:'var(--info, #60a5fa)',lineHeight:1.3 }}>
             💡 Лабораторные коррекции недоступны — заполните профиль и введите анализы для точной настройки доз
           </div>
         )}

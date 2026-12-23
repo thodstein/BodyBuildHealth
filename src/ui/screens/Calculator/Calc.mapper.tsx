@@ -628,12 +628,12 @@ function DomainSymptomMap({ domains, checked, onToggle, sex }: { domains: Domain
           </div>
         </div>
       ))}
-      <div style={{ marginTop: 4, padding: '6px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ marginTop: 4, padding: '6px 8px', borderRadius: 8, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
         <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom: 3 }}>Профиль риска по доменам</div>
         {scores.map(({ d, score }) => (
           <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 2 }}>
             <span style={{ fontSize: 9, width: 92, color:'rgba(255,255,255,0.72)', flexShrink: 0 }}>{d.label}</span>
-            <div style={{ flex: 1, height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+            <div style={{ flex: 1, height: 5, borderRadius: 3, background: 'var(--surface-2, #181d26)', overflow: 'hidden' }}>
               <div style={{ width: `${score * 10}%`, height: '100%', background: score >= 8 ? '#ef4444' : score >= 6 ? '#f97316' : score >= 3 ? '#f59e0b' : '#22c55e' }} />
             </div>
             <span style={{ fontSize: 9, width: 14, textAlign: 'right', color:'rgba(255,255,255,0.72)' }}>{score}</span>
@@ -1358,7 +1358,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
 {/* ===== ВЫБОР РЕЖИМА (2 кнопки рядом) ===== */}
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:6, marginBottom:8 }}>
-        <div onClick={() => setShowIntellPopup(true)} style={{ borderRadius:14, background:'linear-gradient(135deg,rgba(0,230,138,0.06),rgba(0,200,83,0.03))', border:'1.5px solid rgba(0,230,138,0.15)', padding:'12px 12px 10px', cursor:'pointer' }}>
+        <div onClick={() => setShowIntellPopup(true)} style={{ borderRadius:14, background:'rgba(0,230,138,0.06)', border:'1.5px solid rgba(0,230,138,0.15)', padding:'12px 12px 10px', cursor:'pointer' }}>
           <div style={{ display:'flex', alignItems:'center', gap:6 }}>
             <span style={{ fontSize:16 }}>🧠</span>
             <div style={{ flex:1 }}>
@@ -1370,7 +1370,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             <span style={{ fontSize:10, color:'#00e68a' }}>›</span>
           </div>
         </div>
-        <div                         onClick={() => { setLevel('manual'); setShowManualPopup(true); }} style={{ borderRadius:14, background:'linear-gradient(135deg,rgba(99,102,241,0.06),rgba(59,130,246,0.03))', border:'1.5px solid rgba(99,102,241,0.15)', padding:'12px 12px 10px', cursor:'pointer' }}>
+        <div                         onClick={() => { setLevel('manual'); setShowManualPopup(true); }} style={{ borderRadius:14, background:'rgba(99,102,241,0.06)', border:'1.5px solid rgba(99,102,241,0.15)', padding:'12px 12px 10px', cursor:'pointer' }}>
           <div style={{ display:'flex', alignItems:'center', gap:6 }}>
             <span style={{ fontSize:16 }}>⚙️</span>
             <div style={{ flex:1 }}>
@@ -1418,9 +1418,9 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ── Попап интеллектуального выбора ── */}
       {showIntellPopup && ReactDOM.createPortal(
-        <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.8)' }} onClick={() => setShowIntellPopup(false)}>
+        <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)' }} onClick={() => setShowIntellPopup(false)}>
           <div onClick={e => e.stopPropagation()} style={{ width:'88%', maxWidth:320, borderRadius:1, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(255,255,255,0.1)', overflow:'hidden' }}>
-            <div style={{ height:3, background:'linear-gradient(90deg,#00e68a,#00c853)' }} />
+            <div style={{ height:3, background:'#00e68a' }} />
             <div style={{ padding:'16px 14px 12px' }}>
               <div style={{ fontSize:13, fontWeight:800, color:'#00e68a', marginBottom:10 }}>🧠 Интеллектуальная поддержка</div>
               {([
@@ -1430,7 +1430,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               ] as const).map(([lv, label, icon, desc]) => (
                 <div key={lv} onClick={() => { setLevel(lv as SupportLevel); setShowIntellPopup(false); }} style={{
                   padding:'10px 12px', borderRadius:10, marginBottom:5, cursor:'pointer',
-                  background: level === lv ? 'linear-gradient(135deg,rgba(0,230,138,0.12),rgba(0,200,83,0.06))' : 'rgba(255,255,255,0.03)',
+                  background: level === lv ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
                   border: level === lv ? '1.5px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.05)',
                 }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8 }}>
@@ -1449,13 +1449,13 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ── Попап ручного режима (портал в body, экранирует backdrop-filter предка) ── */}
       {showManualPopup && ReactDOM.createPortal(
-        <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.8)', overflowY:'auto', padding:'20px 0' }} onClick={() => setShowManualPopup(false)}>
-        <div style={{ width:'90%', maxWidth:420, margin:'0 auto', borderRadius:16, background:'#16161a', border:'1px solid rgba(255,255,255,0.12)', overflow:'hidden' }} onClick={e => e.stopPropagation()}>
-          <div style={{ height:3, background:'linear-gradient(90deg,#818cf8,#6366f1)' }} />
+        <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)', overflowY:'auto', padding:'20px 0' }} onClick={() => setShowManualPopup(false)}>
+        <div style={{ width:'90%', maxWidth:420, margin:'0 auto', borderRadius:16, background:'#16161a', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', overflow:'hidden' }} onClick={e => e.stopPropagation()}>
+          <div style={{ height:3, background:'#818cf8' }} />
           <div style={{ padding:'16px 14px 12px' }}>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
                 <span style={{ fontSize:13, fontWeight:800, color:'#818cf8' }}>⚙️ Ручной режим</span>
-                <button onClick={() => setShowManualPopup(false)} style={{ padding:'5px 12px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:12, fontWeight:600 }}>✕</button>
+                <button onClick={() => setShowManualPopup(false)} style={{ padding:'5px 12px', borderRadius:6, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:12, fontWeight:600 }}>✕</button>
               </div>
               {/* Tab bar */}
               <div style={{ display:'flex', gap:4, marginBottom:8, overflowX:'auto', flexWrap:'wrap' }}>
@@ -1472,7 +1472,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               {manualTab === 'catalog' && (
                 <>
                   <input value={catalogSearch} onChange={e => setCatalogSearch(e.target.value)} placeholder="🔍 Поиск препарата (минимум 2 символа)..." style={{
-                    width:'100%', padding:'8px 10px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(0,0,0,0.3)', color:'#fff', fontSize:13, boxSizing:'border-box', marginBottom:6, outline:'none',
+                    width:'100%', padding:'8px 10px', borderRadius:8, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'rgba(0,0,0,0.3)', color: 'var(--text, #f8fafc)', fontSize:13, boxSizing:'border-box', marginBottom:6, outline:'none',
                   }} />
                   {!catalogSearch || catalogSearch.length < 2 ? (
                     <div style={{ padding:30, textAlign:'center', color:'rgba(255,255,255,0.72)', fontSize:11 }}>
@@ -1542,7 +1542,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               )}
               <div style={{ fontSize:13, fontWeight:700, color:'#ffffff', marginBottom:4, marginTop:4 }}>📦 Добавить стек из {ALL_STACKS.length} готовых</div>
               <input value={manualStackSearch} onChange={e => setManualStackSearch(e.target.value)} placeholder="🔍 Поиск стека..." style={{
-                width:'100%', padding:'8px 10px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(0,0,0,0.3)', color:'#fff', fontSize:13, boxSizing:'border-box', marginBottom:6, outline:'none',
+                width:'100%', padding:'8px 10px', borderRadius:8, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'rgba(0,0,0,0.3)', color: 'var(--text, #f8fafc)', fontSize:13, boxSizing:'border-box', marginBottom:6, outline:'none',
               }} />
               <div style={{ display:'flex', flexDirection:'column', gap:3, maxHeight:'55vh', overflowY:'auto', marginBottom:10 }}>
                 {(ALL_STACKS as any[])
@@ -1569,7 +1569,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               </div>
                 </>
               )}
-              <button onClick={() => { setLevel('manual'); setShowManualPopup(false); }} style={{ width:'100%', padding:'10px', borderRadius:10, background:'linear-gradient(135deg,#818cf8,#6366f1)', border:'none', color:'#000', fontWeight:700, fontSize:11, cursor:'pointer' }}>
+              <button onClick={() => { setLevel('manual'); setShowManualPopup(false); }} style={{ width:'100%', padding:'10px', borderRadius:10, background:'#818cf8', border:'none', color:'#000', fontWeight:700, fontSize:11, cursor:'pointer' }}>
                 ✅ Применить ручной выбор
               </button>
             </div>
@@ -1695,7 +1695,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               ♀ Женский слой: вирилизация и усиление
             </div>
             {pr.femaleVirilizationIndex != null && (
-              <div style={{ fontSize: 9, color:'#fff', lineHeight:1.4, marginBottom:3 }}>
+              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', lineHeight:1.4, marginBottom:3 }}>
                 <b>Дозо-индекс вирилизации: {pr.femaleVirilizationIndex}/100</b>
                 <span style={{ color:'rgba(255,255,255,0.72)', marginLeft:4, fontSize: 9 }}>без длительности; полный расчёт — в протоколе «Женщины и ААС»</span>
               </div>
@@ -1799,7 +1799,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               <button onClick={() => setShowEnhancementPopup(true)} style={{ fontSize:11, fontWeight:700, cursor:'pointer', padding:'5px 10px', borderRadius:6, background:'rgba(248,113,113,0.1)', border:'1px solid rgba(248,113,113,0.2)', color:'#f87171' }}>📋 Все стеки</button>
             </span>
           </div>
-           <button onClick={() => setShowEnhancementPopup(true)} style={{ width:'100%', padding:'10px 12px', borderRadius:9, fontSize:11, fontWeight:800, cursor:'pointer', background:'linear-gradient(135deg,rgba(248,113,113,0.16),rgba(99,102,241,0.12))', border:'1px solid rgba(248,113,113,0.28)', color:'#fff', textAlign:'left' }}>
+           <button onClick={() => setShowEnhancementPopup(true)} style={{ width:'100%', padding:'10px 12px', borderRadius:9, fontSize:11, fontWeight:800, cursor:'pointer', background:'rgba(248,113,113,0.16)', border:'1px solid rgba(248,113,113,0.28)', color: 'var(--text, #f8fafc)', textAlign:'left' }}>
              🚀 Усиление <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontWeight:500 }}>— системы, нейро, кровь, суставы и дополнительные стеки</span>
            </button>
           {selectedStacks.filter(id => !['articular_stack','neuroprotection_stack','mega_total_support_35'].includes(id)).length > 0 && (
@@ -1819,18 +1819,18 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ── Попап полного каталога стеков (Усиление) — ВСЕ 55 стеков из ALL_STACKS ── */}
       {showEnhancementPopup && ReactDOM.createPortal(
-         <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.8)' }} onClick={() => setShowEnhancementPopup(false)}>
+         <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)' }} onClick={() => setShowEnhancementPopup(false)}>
            <div onClick={e => e.stopPropagation()} style={{ width:'92%', maxWidth:380, borderRadius:18, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(255,255,255,0.1)', overflow:'hidden', maxHeight:'85vh', display:'flex', flexDirection:'column' }}>
-             <div style={{ height:3, background:'linear-gradient(90deg,#f87171,#ef4444)' }} />
+             <div style={{ height:3, background:'#f87171' }} />
              <div style={{ padding:'14px 14px 10px' }}>
                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
                  <span style={{ fontSize:13, fontWeight:800, color:'#f87171' }}>🚀 Усиление: все стеки ({ALL_STACKS.length})</span>
-                <button onClick={() => setShowEnhancementPopup(false)} style={{ padding:'5px 12px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:12, fontWeight:600 }}>✕</button>
+                <button onClick={() => setShowEnhancementPopup(false)} style={{ padding:'5px 12px', borderRadius:6, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:12, fontWeight:600 }}>✕</button>
               </div>
              <input value={enhancementSearch} onChange={e => setEnhancementSearch(e.target.value)} placeholder="🔍 Поиск стека по названию, системе или проблеме..." style={{
-                 width:'100%', padding:'9px 11px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'#26262b', color:'#ffffff', fontSize:13, boxSizing:'border-box', marginBottom:8,
+                 width:'100%', padding:'9px 11px', borderRadius:8, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'#26262b', color:'#ffffff', fontSize:13, boxSizing:'border-box', marginBottom:8,
                }} />
-             <div style={{ fontSize:9, fontWeight:800, color:'#fff', margin:'4px 0' }}>Системы</div>
+             <div style={{ fontSize:9, fontWeight:800, color: 'var(--text, #f8fafc)', margin:'4px 0' }}>Системы</div>
              <div style={{ display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:4, marginBottom:6 }}>
                 {(['all', 'cardio', 'hepatic', 'renal', 'hematologic', 'neuro', 'endocrine', 'reproductive', 'musculoskeletal', 'metabolic'] as const).map(system => {
                  const meta: Record<string, [string, string]> = {
@@ -1856,7 +1856,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                         setGenericEnhancementPopup(system);
                         setGenericEnhancementSelected(new Set());
                       }
-                    }} style={{ padding:'7px 4px', borderRadius:7, border:`1px solid ${color}${active ? 'aa' : '55'}`, background:active ? `${color}28` : `${color}12`, color:'#fff', fontSize: 9, fontWeight:700, cursor:'pointer', whiteSpace:'normal', lineHeight:1.2 }}>
+                    }} style={{ padding:'7px 4px', borderRadius:7, border:`1px solid ${color}${active ? 'aa' : '55'}`, background:active ? `${color}28` : `${color}12`, color: 'var(--text, #f8fafc)', fontSize: 9, fontWeight:700, cursor:'pointer', whiteSpace:'normal', lineHeight:1.2 }}>
                       {label}
                     </button>
                   );
@@ -1947,13 +1947,13 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ── Попап Мега-усиления (умный подбор по gaps + синергии) ── */}
       {showMegaPopup && ReactDOM.createPortal(
-         <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.8)' }} onClick={() => setShowMegaPopup(false)}>
-            <div onClick={e => e.stopPropagation()} style={{ width:'92%', maxWidth:400, borderRadius:1, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(255,255,255,0.1)', overflow:'hidden', maxHeight:'88vh', display:'flex', flexDirection:'column', color:'#fff' }}>
-             <div style={{ height:3, background:'linear-gradient(90deg,#f87171,#ef4444)' }} />
+         <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)' }} onClick={() => setShowMegaPopup(false)}>
+            <div onClick={e => e.stopPropagation()} style={{ width:'92%', maxWidth:400, borderRadius:1, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(255,255,255,0.1)', overflow:'hidden', maxHeight:'88vh', display:'flex', flexDirection:'column', color: 'var(--text, #f8fafc)' }}>
+             <div style={{ height:3, background:'#f87171' }} />
              <div style={{ padding:'14px 14px 10px', borderBottom:'1px solid rgba(255,255,255,0.06)' }}>
                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
                  <span style={{ fontSize:13, fontWeight:800, color:'#f87171' }}>🚀 Мега-усиление</span>
-                <button onClick={() => setShowMegaPopup(false)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:10, fontWeight:600 }}>✕</button>
+                <button onClick={() => setShowMegaPopup(false)} style={{ padding:'4px 10px', borderRadius:6, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:10, fontWeight:600 }}>✕</button>
               </div>
               <div style={{ fontSize:9, color:'rgba(255,255,255,0.72)', marginTop:4, lineHeight:1.3 }}>
                 Умный подбор по непокрытым механизмам ТЗ ({finalRec?.gaps?.length || 0} gaps) и синергии с текущими препаратами ({finalRec?.subs?.length || 0})
@@ -2016,7 +2016,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               <div style={{ padding:'10px 14px', borderTop:'1px solid rgba(255,255,255,0.06)' }}>
                 <div style={{ display:'flex', gap:6 }}>
                   <button onClick={() => { setMegaSelected(new Set()); setShowMegaPopup(false); }}
-                    style={{ flex:1, padding:'10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>
+                    style={{ flex:1, padding:'10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', background: 'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>
                     Отмена
                   </button>
                   <button onClick={() => {
@@ -2028,7 +2028,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   }}
                     disabled={megaSelected.size === 0}
                     style={{ flex:2, padding:'10px', borderRadius:10, fontSize:10, fontWeight:800, cursor: megaSelected.size > 0 ? 'pointer' : 'default', border:'none', color:'#000',
-                      background: megaSelected.size > 0 ? 'linear-gradient(135deg,#f87171,#ef4444)' : 'rgba(255,255,255,0.06)' }}>
+                      background: megaSelected.size > 0 ? '#f87171' : 'rgba(255,255,255,0.06)' }}>
                     ✅ Добавить ({megaSelected.size})
                   </button>
                 </div>
@@ -2078,7 +2078,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               {ids.map(id => {
                 const inPlan = (finalRec?.subs || []).some(s => canonIdLocal(s.substanceId) === canonIdLocal(id));
                 const checked = selected.has(id) || inPlan;
-                return <button key={id} disabled={inPlan} onClick={() => toggle(id)} style={{ padding:'6px 7px', borderRadius:7, textAlign:'left', cursor:inPlan ? 'default' : 'pointer', background:checked ? `${color}20` : 'rgba(255,255,255,0.03)', border:`1px solid ${checked ? color+'66' : 'rgba(255,255,255,0.08)'}`, color:'#fff', opacity:inPlan ? 0.55 : 1, minWidth:0 }}>
+                return <button key={id} disabled={inPlan} onClick={() => toggle(id)} style={{ padding:'6px 7px', borderRadius:7, textAlign:'left', cursor:inPlan ? 'default' : 'pointer', background:checked ? `${color}20` : 'rgba(255,255,255,0.03)', border:`1px solid ${checked ? color+'66' : 'rgba(255,255,255,0.08)'}`, color: 'var(--text, #f8fafc)', opacity:inPlan ? 0.55 : 1, minWidth:0 }}>
                   <div style={{ fontSize: 9, fontWeight:700, overflowWrap:'anywhere' }}>{checked ? '✓ ' : '○ '}{subNameRu(id)}</div>
                   <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2, lineHeight:1.3 }}>механизм: {domains.slice(0,2).map(d => d.label).join(', ') || '—'}</div>
                 </button>;
@@ -2086,11 +2086,11 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             </div>
           </div>
         );
-        return <div style={{ position:'fixed', inset:0, zIndex:310, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.82)', padding:12 }} onClick={() => setGenericEnhancementPopup(null)}>
-          <div onClick={e => e.stopPropagation()} style={{ width:'94%', maxWidth:420, maxHeight:'90vh', overflow:'hidden', overflowWrap:'anywhere', wordBreak:'break-word', display:'flex', flexDirection:'column', borderRadius:18, background:'#16161a', border:`1px solid ${cfg.color}55`, color:'#fff' }}>
+        return <div style={{ position:'fixed', inset:0, zIndex:310, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)', padding:12 }} onClick={() => setGenericEnhancementPopup(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ width:'94%', maxWidth:420, maxHeight:'90vh', overflow:'hidden', overflowWrap:'anywhere', wordBreak:'break-word', display:'flex', flexDirection:'column', borderRadius:18, background:'#16161a', border:`1px solid ${cfg.color}55`, color: 'var(--text, #f8fafc)' }}>
             <div style={{ padding:'13px 14px 9px', borderBottom:'1px solid rgba(255,255,255,0.08)' }}>
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}><span style={{ fontSize:13, fontWeight:800, color:cfg.color }}>{cfg.icon} {cfg.label} — усиление</span><button onClick={() => setGenericEnhancementPopup(null)} style={{ color:'#fff', background:'transparent', border:'1px solid rgba(255,255,255,0.2)', borderRadius:6, padding:'3px 8px', cursor:'pointer' }}>✕</button></div>
-              <div style={{ fontSize: 9, color:'#fff', opacity:.7, lineHeight:1.4, marginTop:5, overflowWrap:'anywhere' }}>{cfg.notes}</div>
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}><span style={{ fontSize:13, fontWeight:800, color:cfg.color }}>{cfg.icon} {cfg.label} — усиление</span><button onClick={() => setGenericEnhancementPopup(null)} style={{ color: 'var(--text, #f8fafc)', background:'transparent', border:'1px solid rgba(255,255,255,0.2)', borderRadius:6, padding:'3px 8px', cursor:'pointer' }}>✕</button></div>
+              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity:.7, lineHeight:1.4, marginTop:5, overflowWrap:'anywhere' }}>{cfg.notes}</div>
             </div>
             <div style={{ overflowY:'auto', padding:'10px 14px', minHeight:0 }}>
               <div style={{ padding:'7px 8px', marginBottom:8, borderRadius:8, background:`${cfg.color}12`, border:`1px solid ${cfg.color}30`, fontSize: 9, lineHeight:1.5 }}>
@@ -2102,20 +2102,20 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 panel={SYSTEM_PANELS.find(p => p.id === SYSTEM_TO_PANEL[genericEnhancementPopup]) || null}
                 contra={finalRec?.contraindications || []}
               />
-              {activeDomains.length > 0 && <button onClick={() => setGenericEnhancementSelected(new Set(autoIds))} style={{ width:'100%', padding:'8px', marginBottom:8, borderRadius:8, border:`1px solid ${cfg.color}66`, background:`${cfg.color}18`, color:'#fff', fontSize: 9, fontWeight:800, cursor:'pointer', textAlign:'left' }}>⚡ AUTO по данным: {activeDomains.map(d => d.label).join(' · ')} ({autoIds.length} кандидатов)</button>}
-              <div style={{ fontSize:9, fontWeight:800, color:'#fff', marginBottom:5 }}>📊 Контрольные маркеры</div>
-              <div style={{ display:'flex', flexWrap:'wrap', gap:3, marginBottom:9 }}>{monitorMarkers.map(m => <span key={m} style={{ fontSize: 9, padding:'2px 5px', borderRadius:4, background:labs[m] != null ? `${cfg.color}25` : 'rgba(255,255,255,0.05)', color:'#fff' }}>{m}{labs[m] != null ? `: ${labText(m)}` : ' · нет'}</span>)}</div>
-              <div style={{ fontSize:9, fontWeight:800, color:'#fff', marginBottom:4 }}>⚡ Быстрые протоколы</div>
+              {activeDomains.length > 0 && <button onClick={() => setGenericEnhancementSelected(new Set(autoIds))} style={{ width:'100%', padding:'8px', marginBottom:8, borderRadius:8, border:`1px solid ${cfg.color}66`, background:`${cfg.color}18`, color: 'var(--text, #f8fafc)', fontSize: 9, fontWeight:800, cursor:'pointer', textAlign:'left' }}>⚡ AUTO по данным: {activeDomains.map(d => d.label).join(' · ')} ({autoIds.length} кандидатов)</button>}
+              <div style={{ fontSize:9, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:5 }}>📊 Контрольные маркеры</div>
+              <div style={{ display:'flex', flexWrap:'wrap', gap:3, marginBottom:9 }}>{monitorMarkers.map(m => <span key={m} style={{ fontSize: 9, padding:'2px 5px', borderRadius:4, background:labs[m] != null ? `${cfg.color}25` : 'rgba(255,255,255,0.05)', color: 'var(--text, #f8fafc)' }}>{m}{labs[m] != null ? `: ${labText(m)}` : ' · нет'}</span>)}</div>
+              <div style={{ fontSize:9, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:4 }}>⚡ Быстрые протоколы</div>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:4, marginBottom:9 }}>
-                {cfg.presets.map(p => <button key={p.id} onClick={() => setGenericEnhancementSelected(new Set(p.ids))} style={{ padding:'7px 4px', borderRadius:7, border:`1px solid ${activePreset === p.id ? cfg.color+'aa' : 'rgba(255,255,255,0.12)'}`, background:activePreset === p.id ? `${cfg.color}25` : 'rgba(255,255,255,0.03)', color:'#fff', fontSize: 9, fontWeight:700, cursor:'pointer' }}>LV{p.level} {p.label}</button>)}
+                {cfg.presets.map(p => <button key={p.id} onClick={() => setGenericEnhancementSelected(new Set(p.ids))} style={{ padding:'7px 4px', borderRadius:7, border:`1px solid ${activePreset === p.id ? cfg.color+'aa' : 'rgba(255,255,255,0.12)'}`, background:activePreset === p.id ? `${cfg.color}25` : 'rgba(255,255,255,0.03)', color: 'var(--text, #f8fafc)', fontSize: 9, fontWeight:700, cursor:'pointer' }}>LV{p.level} {p.label}</button>)}
               </div>
-              <div style={{ fontSize:9, fontWeight:800, color:'#fff', marginBottom:4 }}>🧬 Специализированные домены системы</div>
+              <div style={{ fontSize:9, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:4 }}>🧬 Специализированные домены системы</div>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:4, marginBottom:9 }}>
                 {domains.map(d => {
                   const active = activeDomains.some(x => x.id === d.id);
                   return <button key={d.id} onClick={() => setGenericEnhancementSelected(prev => {
                     const next = new Set(prev); d.ids.forEach(id => next.add(id)); return next;
-                  })} style={{ padding:'7px', borderRadius:7, textAlign:'left', cursor:'pointer', background:active ? `${cfg.color}20` : 'rgba(255,255,255,0.03)', border:`1px solid ${active ? cfg.color+'77' : 'rgba(255,255,255,0.1)'}`, color:'#fff', minWidth:0 }}>
+                  })} style={{ padding:'7px', borderRadius:7, textAlign:'left', cursor:'pointer', background:active ? `${cfg.color}20` : 'rgba(255,255,255,0.03)', border:`1px solid ${active ? cfg.color+'77' : 'rgba(255,255,255,0.1)'}`, color: 'var(--text, #f8fafc)', minWidth:0 }}>
                     <div style={{ fontSize: 9, fontWeight:800 }}>{d.icon} {d.label}</div>
                     {d.markers.length > 0 && <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2, lineHeight:1.3 }}>{d.markers.map(m => `${m}${labs[m] != null ? `=${labText(m)}` : ''}`).join(' · ')}</div>}
                     {d.note && <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2, lineHeight:1.3 }}>{d.note(state)}</div>}
@@ -2126,11 +2126,11 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               {renderGroup('LV1 · базовая поддержка', cfg.core, cfg.color)}
               {renderGroup('LV2 · усиление по системе/симптомам', cfg.lv2, '#fbbf24')}
               {renderGroup('LV3 · только при показаниях/под контролем', cfg.lv3, '#f87171')}
-              {systemWarnings.length > 0 && <div style={{ marginTop:8, padding:'7px 8px', borderRadius:7, background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.26)', color:'#fff', fontSize: 9, lineHeight:1.45, overflowWrap:'anywhere' }}>{systemWarnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
-              <div style={{ padding:'6px 8px', borderRadius:7, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.2)', color:'#fff', fontSize: 9, lineHeight:1.45, overflowWrap:'anywhere' }}>⚠ Выбранные элементы проходят дедупликацию, safety-проверку и лимит текущего уровня перед добавлением.</div>
+              {systemWarnings.length > 0 && <div style={{ marginTop:8, padding:'7px 8px', borderRadius:7, background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.26)', color: 'var(--text, #f8fafc)', fontSize: 9, lineHeight:1.45, overflowWrap:'anywhere' }}>{systemWarnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
+              <div style={{ padding:'6px 8px', borderRadius:7, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.2)', color: 'var(--text, #f8fafc)', fontSize: 9, lineHeight:1.45, overflowWrap:'anywhere' }}>⚠ Выбранные элементы проходят дедупликацию, safety-проверку и лимит текущего уровня перед добавлением.</div>
             </div>
             <div style={{ display:'flex', gap:6, padding:'9px 14px', borderTop:'1px solid rgba(255,255,255,0.08)', background:'#16161a' }}>
-              <button onClick={() => setGenericEnhancementPopup(null)} style={{ flex:1, padding:9, borderRadius:8, color:'#fff', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.14)', cursor:'pointer' }}>Отмена</button>
+              <button onClick={() => setGenericEnhancementPopup(null)} style={{ flex:1, padding:9, borderRadius:8, color: 'var(--text, #f8fafc)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', cursor:'pointer' }}>Отмена</button>
               <button onClick={() => { const add = Array.from(selected).filter(id => !(finalRec?.subs || []).some(s => canonIdLocal(s.substanceId) === canonIdLocal(id))); requestAddSubs(add); setGenericEnhancementPopup(null); }} style={{ flex:2, padding:9, borderRadius:8, color:'#000', background:cfg.color, border:'none', fontWeight:800, cursor:'pointer' }}>Добавить ({selected.size})</button>
             </div>
           </div>
@@ -2172,16 +2172,16 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           const jointDomainOf = (id: string) => JOINT_DOMAINS.filter(d => d.substances.has(id));
 
           return (
-            <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.8)' }} onClick={() => { setStackModulePopup(null); setArticularConfirm(false); }}>
+            <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)' }} onClick={() => { setStackModulePopup(null); setArticularConfirm(false); }}>
                <div onClick={e => e.stopPropagation()} style={{ width:'92%', maxWidth:380, borderRadius:18, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(255,255,255,0.1)', overflow:'hidden', maxHeight:'90vh', display:'flex', flexDirection:'column' }}>
-                  <div style={{ height:3, background:'linear-gradient(90deg,#4ade80,#22c55e)' }} />
+                  <div style={{ height:3, background:'#4ade80' }} />
                  <div style={{ flex:'1 1 0%', minHeight:0, padding:'14px 14px 16px', overflowY:'auto' }}>
                   {/* Заголовок + контекст */}
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:4 }}>
                    <span style={{ fontSize:13, fontWeight:800, color:'#4ade80' }}>🦴 Суставы/Связки — подбор поддержки</span>
-                   <button onClick={() => { setStackModulePopup(null); setArticularConfirm(false); }} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
+                   <button onClick={() => { setStackModulePopup(null); setArticularConfirm(false); }} style={{ padding:'4px 10px', borderRadius:6, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
                   </div>
-                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginBottom:8, padding:'5px 8px', borderRadius:6, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginBottom:8, padding:'5px 8px', borderRadius:6, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                     {jointScore < 20 ? '🟢 Низкий риск — профилактика' : jointScore < 40 ? '🟡 Умеренный риск — базовая поддержка' : jointScore < 60 ? '🟠 Высокий риск — усиленная защита' : '🔴 Критический — максимальная защита'}
                     {hasJointSymptom ? ' · боль в суставах' : ''}{crp && crp > 3 ? ` · CRP ${crp}` : ''}
                     {pedJointsTier > 0 && <span style={{ color:'#4ade80', fontWeight:700 }}> · ⚡ PED AUTO LV{pedJointsTier} ({pedJointsRisk})</span>}
@@ -2216,7 +2216,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             </div>
                           </div>
                           <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
-                            {p.subs.map(sid => <span key={sid} style={{ background:'rgba(255,255,255,0.04)', padding:'1px 4px', borderRadius:3 }}>{subNameRu(sid).slice(0,10)}</span>)}
+                            {p.subs.map(sid => <span key={sid} style={{ background: 'var(--surface-2, #181d26)', padding:'1px 4px', borderRadius:3 }}>{subNameRu(sid).slice(0,10)}</span>)}
                           </div>
                         </div>
                       );
@@ -2301,7 +2301,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                           <div style={{ flex:1, minWidth:0 }}>
                             <div style={{ display:'flex', alignItems:'center', gap:4, flexWrap:'wrap' }}>
                               <span style={{ fontSize:9, fontWeight:600, color: inPlan ? 'rgba(255,255,255,0.4)' : '#ffffff' }}>{item.nameRu}</span>
-                              <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'0px 3px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>{item.dose}</span>
+                              <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'0px 3px', borderRadius:3, background: 'var(--surface-2, #181d26)' }}>{item.dose}</span>
                               {item.id === 'voltaren_gel' && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.18)', color:'#93c5fd', fontWeight:700 }}>🧴 местно · НЕ таблетка</span>}
                               {isRecommended && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рек.</span>}
                               {inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
@@ -2322,13 +2322,13 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
                   {/* Кнопки действий */}
                   <div style={{ display:'flex', gap:6 }}>
-                    <button onClick={() => { setStackModulePopup(null); setArticularConfirm(false); }} style={{ flex:1, padding:'10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>Отмена</button>
+                    <button onClick={() => { setStackModulePopup(null); setArticularConfirm(false); }} style={{ flex:1, padding:'10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', background: 'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>Отмена</button>
                <button onClick={() => {
                        if (articularSelected.size === 0) return;
                        setArticularConfirm(true);
                        setStackModulePopup(null);
                      }} style={{ flex:2, padding:'10px', borderRadius:10, fontSize:10, fontWeight:800, cursor:'pointer', border:'none', color:'#000',
-                       background: articularSelected.size > 0 ? 'linear-gradient(135deg,#4ade80,#22c55e)' : 'rgba(255,255,255,0.06)',
+                       background: articularSelected.size > 0 ? '#4ade80' : 'rgba(255,255,255,0.06)',
                      }}>
                        ✅ Добавить ({articularSelected.size} веществ)
                      </button>
@@ -2367,15 +2367,15 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           const neuroDomainOf = (id: string) => NEURO_DOMAINS.filter(d => d.substances.has(id));
 
           return (
-            <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.8)' }} onClick={() => { setStackModulePopup(null); setNeuroConfirm(false); }}>
+            <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)' }} onClick={() => { setStackModulePopup(null); setNeuroConfirm(false); }}>
                <div onClick={e => e.stopPropagation()} style={{ width:'92%', maxWidth:380, borderRadius:18, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(255,255,255,0.1)', overflow:'hidden', maxHeight:'90vh', display:'flex', flexDirection:'column' }}>
-                  <div style={{ height:3, background:'linear-gradient(90deg,#818cf8,#6366f1)' }} />
+                  <div style={{ height:3, background:'#818cf8' }} />
                  <div style={{ flex:'1 1 0%', minHeight:0, padding:'14px 14px 16px', overflowY:'auto' }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:4 }}>
                    <span style={{ fontSize:13, fontWeight:800, color:'#818cf8' }}>🧠 Нейропротекция — подбор поддержки</span>
-                   <button onClick={() => { setStackModulePopup(null); setNeuroConfirm(false); }} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
+                   <button onClick={() => { setStackModulePopup(null); setNeuroConfirm(false); }} style={{ padding:'4px 10px', borderRadius:6, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
                   </div>
-                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginBottom:8, padding:'5px 8px', borderRadius:6, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginBottom:8, padding:'5px 8px', borderRadius:6, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                     {neuroScore < 20 ? '🟢 Низкий риск — профилактика' : neuroScore < 40 ? '🟡 Умеренный риск — базовая поддержка' : neuroScore < 60 ? '🟠 Высокий риск — усиленная защита' : '🔴 Критический — максимальная защита'}
                     {hasInsomnia ? ' · бессонница' : ''}{hasAnxiety ? ' · тревога' : ''}{sleepHours < 7 ? ` · сон ${sleepHours}ч` : ''}{stressLevel > 7 ? ` · стресс ${stressLevel}/10` : ''}
                     {pedNeuroTier > 0 && <span style={{ color:'#818cf8', fontWeight:700 }}> · ⚡ PED AUTO LV{pedNeuroTier} ({pedNeuroRisk})</span>}
@@ -2408,7 +2408,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             </div>
                           </div>
                           <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
-                            {p.subs.slice(0,3).map(sid => <span key={sid} style={{ background:'rgba(255,255,255,0.04)', padding:'1px 4px', borderRadius:3 }}>{subNameRu(sid).slice(0,12)}</span>)}
+                            {p.subs.slice(0,3).map(sid => <span key={sid} style={{ background: 'var(--surface-2, #181d26)', padding:'1px 4px', borderRadius:3 }}>{subNameRu(sid).slice(0,12)}</span>)}
                             {p.subs.length > 3 && <span style={{ color:'rgba(255,255,255,0.72)' }}>+{p.subs.length-3}</span>}
                           </div>
                         </div>
@@ -2507,7 +2507,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                           <div style={{ flex:1, minWidth:0 }}>
                             <div style={{ display:'flex', alignItems:'center', gap:4, flexWrap:'wrap' }}>
                               <span style={{ fontSize:9, fontWeight:600, color: inPlan ? 'rgba(255,255,255,0.4)' : '#ffffff' }}>{item.nameRu}</span>
-                              <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'0px 3px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>{item.dose}</span>
+                              <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'0px 3px', borderRadius:3, background: 'var(--surface-2, #181d26)' }}>{item.dose}</span>
                               {item.id === 'voltaren_gel' && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.18)', color:'#93c5fd', fontWeight:700 }}>🧴 местно · НЕ таблетка</span>}
                               {isRecommended && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рек.</span>}
                               {inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
@@ -2532,13 +2532,13 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   </div>
 
                   <div style={{ display:'flex', gap:6 }}>
-                    <button onClick={() => { setStackModulePopup(null); setNeuroConfirm(false); }} style={{ flex:1, padding:'10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>Отмена</button>
+                    <button onClick={() => { setStackModulePopup(null); setNeuroConfirm(false); }} style={{ flex:1, padding:'10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', background: 'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>Отмена</button>
                      <button onClick={() => {
                        if (neuroSelected.size === 0) return;
                        setNeuroConfirm(true);
                        setStackModulePopup(null);
                      }} style={{ flex:2, padding:'10px', borderRadius:10, fontSize:10, fontWeight:800, cursor:'pointer', border:'none', color:'#000',
-                       background: neuroSelected.size > 0 ? 'linear-gradient(135deg,#818cf8,#6366f1)' : 'rgba(255,255,255,0.06)',
+                       background: neuroSelected.size > 0 ? '#818cf8' : 'rgba(255,255,255,0.06)',
                      }}>
                         ✅ Добавить ({neuroSelected.size} веществ)
                       </button>
@@ -2579,15 +2579,15 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             .filter(id => HEMATO_CATALOG.some(c => c.id === id || canonIdLocal(c.id) === canonIdLocal(id)));
           const pedAutoActive = pedAutoIds.length > 0 && pedAutoIds.every(id => hematoSelected.has(id));
           return ReactDOM.createPortal(
-            <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.8)' }} onClick={() => setStackModulePopup(null)}>
-            <div onClick={e => e.stopPropagation()} style={{ width:'92%', maxWidth:360, borderRadius:18, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(20,184,166,0.2)', overflow:'hidden', maxHeight:'85vh', display:'flex', flexDirection:'column', color:'#fff' }}>
-                <div style={{ height:3, background:'linear-gradient(90deg,#14b8a6,#14b8a688)' }} />
+            <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)' }} onClick={() => setStackModulePopup(null)}>
+            <div onClick={e => e.stopPropagation()} style={{ width:'92%', maxWidth:360, borderRadius:18, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(20,184,166,0.2)', overflow:'hidden', maxHeight:'85vh', display:'flex', flexDirection:'column', color: 'var(--text, #f8fafc)' }}>
+                <div style={{ height:3, background:'#14b8a6' }} />
                 <div style={{ flex:'1 1 0%', minHeight:0, padding:'16px 14px 16px', overflowY:'auto' }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
                     <span style={{ fontSize:13, fontWeight:800, color:'#14b8a6' }}>🩸 Кровь — гемато-защита</span>
-                    <button onClick={() => setStackModulePopup(null)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
+                    <button onClick={() => setStackModulePopup(null)} style={{ padding:'4px 10px', borderRadius:6, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
                   </div>
-                   <div style={{ fontSize:9, color:'#fff', lineHeight:1.5, marginBottom:8, overflowWrap:'anywhere', wordBreak:'break-word' }}>Профилактика эритроцитоза, фибринолиз, антиагрегант, реология. Синергийные группы: натто+серра+бромелайн = 3 pathway фибринолиза.</div>
+                   <div style={{ fontSize:9, color: 'var(--text, #f8fafc)', lineHeight:1.5, marginBottom:8, overflowWrap:'anywhere', wordBreak:'break-word' }}>Профилактика эритроцитоза, фибринолиз, антиагрегант, реология. Синергийные группы: натто+серра+бромелайн = 3 pathway фибринолиза.</div>
 
                   {/* Контекст / risk score */}
                   <div style={{ padding:'8px 10px', borderRadius:8, marginBottom:8, background:`${riskColor}10`, border:`1px solid ${riskColor}22` }}>
@@ -2704,7 +2704,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     <button onClick={() => setStackModulePopup(null)} style={{ flex:1, padding:'10px', borderRadius:10, border:'1px solid rgba(255,255,255,0.1)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>Отмена</button>
                     <button onClick={() => { if (hematoSelected.size > 0) { setHematoConfirm(true); setStackModulePopup(null); } }}
                       style={{ flex:2, padding:'10px', borderRadius:10, border:'none', cursor:'pointer', fontSize:11, fontWeight:700, color:'#000',
-                        background: hematoSelected.size > 0 ? 'linear-gradient(135deg,#14b8a6,#0d9488)' : 'rgba(255,255,255,0.06)' }}>
+                        background: hematoSelected.size > 0 ? '#14b8a6' : 'rgba(255,255,255,0.06)' }}>
                       ✅ Добавить ({hematoSelected.size} веществ)
                     </button>
                   </div>
@@ -2723,17 +2723,17 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         const alreadyActive = selectedStacks.includes(stackModulePopup);
         const recommendedCount = analysis.filter(a => a.recommended && !a.inPlan).length;
         return (
-           <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.8)' }} onClick={() => setStackModulePopup(null)}>
+           <div style={{ position:'fixed', inset:0, zIndex:300, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)' }} onClick={() => setStackModulePopup(null)}>
              <div onClick={e => e.stopPropagation()} style={{ width:'92%', maxWidth:360, borderRadius:18, overflowWrap:'anywhere', wordBreak:'break-word', background:'#16161a', border:'1px solid rgba(255,255,255,0.1)', overflow:'hidden', maxHeight:'85vh', display:'flex', flexDirection:'column' }}>
-                <div style={{ height:3, background:`linear-gradient(90deg,${meta.col},${meta.col}88)` }} />
+                <div style={{ height:3, background:`${meta.col}` }} />
                <div style={{ flex:'1 1 0%', minHeight:0, padding:'16px 14px 16px', overflowY:'auto' }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
                  <span style={{ fontSize:13, fontWeight:800, color:meta.col }}>{meta.icon} {stackMeta?.name || stackModulePopup}</span>
-                 <button onClick={() => setStackModulePopup(null)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
+                 <button onClick={() => setStackModulePopup(null)} style={{ padding:'4px 10px', borderRadius:6, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
                 </div>
                 <div style={{ fontSize:9, color:'rgba(255,255,255,0.72)', lineHeight:1.5, marginBottom:8 }}>{stackMeta?.problem || ''}</div>
                 <div style={{ fontSize:10, fontWeight:700, color:'#ffffff', marginBottom:4 }}>📊 Анализ контекста</div>
-                <div style={{ fontSize: 9, color:'rgba(255,255,255,0.7)', lineHeight:1.5, marginBottom:10, padding:'6px 8px', borderRadius:8, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ fontSize: 9, color:'rgba(255,255,255,0.7)', lineHeight:1.5, marginBottom:10, padding:'6px 8px', borderRadius:8, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                   {contextSummary || 'Нет активных показаний'}
                 </div>
                 <div style={{ fontSize:10, fontWeight:700, color:'#ffffff', marginBottom:6 }}>💊 Вещества в модуле ({analysis.length})</div>
@@ -2745,7 +2745,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                         <div style={{ display:'flex', gap:3 }}>
                           {a.inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
                           {a.recommended && !a.inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рекоменд.</span>}
-                          {!a.recommended && !a.inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.05)', color:'rgba(255,255,255,0.72)', fontWeight:700 }}>опц.</span>}
+                          {!a.recommended && !a.inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background: 'var(--surface-2, #181d26)', color:'rgba(255,255,255,0.72)', fontWeight:700 }}>опц.</span>}
                         </div>
                       </div>
                       <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>{a.contextReason}</div>
@@ -2754,11 +2754,11 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   ))}
                 </div>
                 <div style={{ display:'flex', gap:6 }}>
-                  <button onClick={() => setStackModulePopup(null)} style={{ flex:1, padding:'10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>Отмена</button>
+                  <button onClick={() => setStackModulePopup(null)} style={{ flex:1, padding:'10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', background: 'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>Отмена</button>
                   <button onClick={() => {
                     if (!alreadyActive) setSelectedStacks(prev => [...prev, stackModulePopup]);
                     setStackModulePopup(null);
-                  }} style={{ flex:2, padding:'10px', borderRadius:10, fontSize:10, fontWeight:800, cursor:'pointer', background: alreadyActive ? 'rgba(255,255,255,0.06)' : `linear-gradient(135deg,${meta.col},${meta.col}cc)`, border:'none', color: alreadyActive ? 'rgba(255,255,255,0.55)' : '#000' }}>
+                  }} style={{ flex:2, padding:'10px', borderRadius:10, fontSize:10, fontWeight:800, cursor:'pointer', background: alreadyActive ? 'rgba(255,255,255,0.06)' : `${meta.col}`, border:'none', color: alreadyActive ? 'rgba(255,255,255,0.55)' : '#000' }}>
                     {alreadyActive ? '✓ Уже добавлен' : `Добавить модуль (${recommendedCount} рек.)`}
                   </button>
                 </div>
@@ -2771,7 +2771,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ── Карточка подтверждения для суставного модуля ── */}
       {articularConfirm && !stackModulePopup && (
-        <div style={{ marginBottom:8, padding:'10px', borderRadius:12, background:'linear-gradient(135deg,rgba(34,197,94,0.08),rgba(22,163,74,0.04))', border:'2px solid rgba(34,197,94,0.25)' }}>
+        <div style={{ marginBottom:8, padding:'10px', borderRadius:12, background:'rgba(34,197,94,0.08)', border:'2px solid rgba(34,197,94,0.25)' }}>
           <div style={{ fontSize:11, fontWeight:800, color:'#22c55e', marginBottom:6, display:'flex', alignItems:'center', gap:4 }}>
             🦴 Суставы/Связки — подтверждение
           </div>
@@ -2790,7 +2790,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           </div>
           <div style={{ display:'flex', gap:6 }}>
             <button onClick={() => { setArticularConfirm(false); setArticularPreset(null); setArticularSelected(new Set()); setStackModulePopup('articular_stack'); }}
-              style={{ flex:1, padding:'8px', borderRadius:8, fontSize:9, fontWeight:600, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>
+              style={{ flex:1, padding:'8px', borderRadius:8, fontSize:9, fontWeight:600, cursor:'pointer', background: 'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>
               ✕ Отмена
             </button>
             <button onClick={() => {
@@ -2799,7 +2799,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               setArticularConfirm(false);
               setStackModulePopup(null);
               if (!selectedStacks.includes('articular_stack')) setSelectedStacks(prev => [...prev, 'articular_stack']);
-            }} style={{ flex:2, padding:'8px', borderRadius:8, fontSize:9, fontWeight:800, cursor:'pointer', background:'linear-gradient(135deg,#22c55e,#16a34a)', border:'none', color:'#000' }}>
+            }} style={{ flex:2, padding:'8px', borderRadius:8, fontSize:9, fontWeight:800, cursor:'pointer', background:'#22c55e', border:'none', color:'#000' }}>
               ✅ Подтвердить и добавить в план
             </button>
           </div>
@@ -2808,7 +2808,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ── Карточка подтверждения для нейропротекторного модуля ── */}
       {neuroConfirm && !stackModulePopup && (
-        <div style={{ marginBottom:8, padding:'10px', borderRadius:12, background:'linear-gradient(135deg,rgba(99,102,241,0.08),rgba(79,70,229,0.04))', border:'2px solid rgba(99,102,241,0.25)' }}>
+        <div style={{ marginBottom:8, padding:'10px', borderRadius:12, background:'rgba(99,102,241,0.08)', border:'2px solid rgba(99,102,241,0.25)' }}>
           <div style={{ fontSize:11, fontWeight:800, color:'#818cf8', marginBottom:6, display:'flex', alignItems:'center', gap:4 }}>
             🧠 Нейропротекция — подтверждение
           </div>
@@ -2827,7 +2827,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           </div>
           <div style={{ display:'flex', gap:6 }}>
             <button onClick={() => { setNeuroConfirm(false); setNeuroPreset(null); setNeuroSelected(new Set()); setStackModulePopup('neuroprotection_stack'); }}
-              style={{ flex:1, padding:'8px', borderRadius:8, fontSize:9, fontWeight:600, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>
+              style={{ flex:1, padding:'8px', borderRadius:8, fontSize:9, fontWeight:600, cursor:'pointer', background: 'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>
               ✕ Отмена
             </button>
             <button onClick={() => {
@@ -2836,7 +2836,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               setNeuroConfirm(false);
               setStackModulePopup(null);
               if (!selectedStacks.includes('neuroprotection_stack')) setSelectedStacks(prev => [...prev, 'neuroprotection_stack']);
-            }} style={{ flex:2, padding:'8px', borderRadius:8, fontSize:9, fontWeight:800, cursor:'pointer', background:'linear-gradient(135deg,#818cf8,#6366f1)', border:'none', color:'#000' }}>
+            }} style={{ flex:2, padding:'8px', borderRadius:8, fontSize:9, fontWeight:800, cursor:'pointer', background:'#818cf8', border:'none', color:'#000' }}>
               ✅ Подтвердить и добавить в план
             </button>
           </div>
@@ -2845,7 +2845,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ── Карточка подтверждения для гемато-модуля ── */}
       {hematoConfirm && !stackModulePopup && (
-        <div style={{ marginBottom:8, padding:'10px', borderRadius:12, background:'linear-gradient(135deg,rgba(20,184,166,0.08),rgba(13,148,136,0.04))', border:'2px solid rgba(20,184,166,0.25)' }}>
+        <div style={{ marginBottom:8, padding:'10px', borderRadius:12, background:'rgba(20,184,166,0.08)', border:'2px solid rgba(20,184,166,0.25)' }}>
           <div style={{ fontSize:11, fontWeight:800, color:'#14b8a6', marginBottom:6, display:'flex', alignItems:'center', gap:4 }}>
             🩸 Кровь — подтверждение
           </div>
@@ -2864,7 +2864,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           </div>
           <div style={{ display:'flex', gap:6 }}>
             <button onClick={() => { setHematoConfirm(false); setHematoPreset(null); setHematoSelected(new Set()); setStackModulePopup('hemato_stack'); }}
-              style={{ flex:1, padding:'8px', borderRadius:8, fontSize:9, fontWeight:600, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>
+              style={{ flex:1, padding:'8px', borderRadius:8, fontSize:9, fontWeight:600, cursor:'pointer', background: 'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.1)', color:'#ffffff' }}>
               ✕ Отмена
             </button>
             <button onClick={() => {
@@ -2873,7 +2873,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               setHematoConfirm(false);
               setStackModulePopup(null);
               if (!selectedStacks.includes('hemato_stack')) setSelectedStacks(prev => [...prev, 'hemato_stack']);
-            }} style={{ flex:2, padding:'8px', borderRadius:8, fontSize:9, fontWeight:800, cursor:'pointer', background:'linear-gradient(135deg,#14b8a6,#0d9488)', border:'none', color:'#000' }}>
+            }} style={{ flex:2, padding:'8px', borderRadius:8, fontSize:9, fontWeight:800, cursor:'pointer', background:'#14b8a6', border:'none', color:'#000' }}>
               ✅ Подтвердить и добавить в план
             </button>
           </div>
@@ -2965,7 +2965,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ===== ФАЗА КУРСА (компактно) ===== */}
       {phaseInfo && (
-        <div style={{ marginBottom:8, padding:'8px 10px', borderRadius:12, background:'linear-gradient(135deg,rgba(99,102,241,0.08),rgba(139,92,246,0.05))', border:'1px solid rgba(139,92,246,0.2)' }}>
+        <div style={{ marginBottom:8, padding:'8px 10px', borderRadius:12, background:'rgba(99,102,241,0.08)', border:'1px solid rgba(139,92,246,0.2)' }}>
           <div style={{ fontSize:10, fontWeight:800, color:'#818cf8', marginBottom:2 }}>📋 Фаза: {phaseInfo.label}</div>
           <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginBottom:5 }}>{phaseInfo.algorithm}</div>
           <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>
@@ -3087,7 +3087,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             {manualResultSubs.map((ms) => {
               const cat = SUPPORT_CATALOG_DATA[ms.id];
               return (
-                <div key={ms.id} style={{ fontSize:11, padding:'3px 8px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                <div key={ms.id} style={{ fontSize:11, padding:'3px 8px', borderRadius:6, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                   <span style={{ fontWeight:600, color:'rgba(240,240,245,0.9)' }}>{cat?.nameRu || cat?.name || ms.id}</span>
                   {ms.dose && <span style={{ color:'#00e68a', marginLeft:4 }}>{ms.dose}</span>}
                   {ms.timing && <span style={{ color:'rgba(255,255,255,0.72)', marginLeft:4 }}>{ms.timing}</span>}
@@ -3119,7 +3119,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           {showPrescription && (
             <>
               {/* Краткий список препаратов (compact summary) — без базы курса */}
-              <div style={{ marginBottom:6, padding:'6px 8px', borderRadius:8, background:'rgba(24,24,27,0.3)', border:'1px solid rgba(255,255,255,0.06)' }}>
+              <div style={{ marginBottom:6, padding:'6px 8px', borderRadius:8, background:'rgba(24,24,27,0.3)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 <div style={{ fontSize: 9, fontWeight:700, color:'rgba(255,255,255,0.72)', marginBottom:3, textTransform:'uppercase', letterSpacing:'0.3px' }}>Список ({finalRec.subs.filter(s => !NON_DRUG_IDS.has(s.substanceId)).length}) · база курса — в карточке «Образ жизни»</div>
                 <div style={{ display:'flex', flexWrap:'wrap', gap:2 }}>
                   {finalRec.subs.filter(s => !NON_DRUG_IDS.has(s.substanceId)).map((s, i) => {
@@ -3274,16 +3274,16 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   Сохранены из «Интеллект тренировки». Вещества участвуют в расчёте рисков, дозировок, синергий и мониторинга этого плана. Рекомендации — в «⭐ Избранном» блока БАД.
                 </div>
                 {mixQueue.map(entry => (
-                  <div key={entry.recId} style={{ marginTop: 4, padding: '7px 9px', borderRadius: 8, background: 'rgba(24,24,27,0.3)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div key={entry.recId} style={{ marginTop: 4, padding: '7px 9px', borderRadius: 8, background: 'rgba(24,24,27,0.3)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                         {entry.kind === 'preset' ? '🧪' : '💪'} {entry.title}
                         <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontWeight: 500 }}> · {entry.ids.length} веществ</span>
                       </div>
                       {mixRemoveConfirm === entry.recId ? (
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                           <button onClick={() => { removeFromSupportPlanQueue(entry.recId); setMixQueueRefresh(v => v + 1); setMixRemoveConfirm(null); }}
-                            style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, cursor: 'pointer', whiteSpace: 'nowrap', padding: '3px 8px' }}>Убрать из плана</button>
+                            style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', background: 'var(--surface-3, #202733)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', borderRadius: 6, cursor: 'pointer', whiteSpace: 'nowrap', padding: '3px 8px' }}>Убрать из плана</button>
                           <button onClick={() => { removeFromSupportPlanQueue(entry.recId); deleteFavRecommendation(entry.recId); setMixQueueRefresh(v => v + 1); setMixRemoveConfirm(null); }}
                             style={{ fontSize: 9, color: '#fca5a5', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 6, cursor: 'pointer', whiteSpace: 'nowrap', padding: '3px 8px' }}>🗑 И из избранного</button>
                         </div>
@@ -3340,7 +3340,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   return (
                     <div key={s.substanceId} style={{ padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                        <span style={{ fontSize: 9, fontWeight: 700, color: '#fff' }}>{planItemKind(s.substanceId) === 'База' ? '🧭' : '⚡'} {subNameRu(s.substanceId)}</span>
+                        <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{planItemKind(s.substanceId) === 'База' ? '🧭' : '⚡'} {subNameRu(s.substanceId)}</span>
                         <span style={{ fontSize: 9, color: '#4ade80', textAlign: 'right' }}>{e?.dosage?.timing || ''}</span>
                       </div>
                       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', marginTop: 2, lineHeight: 1.45 }}>{e?.description || s.reason}</div>
@@ -3475,9 +3475,9 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.75)', marginBottom:3, lineHeight:1.4 }}>
                               <div style={{ fontWeight:700, marginBottom:1 }}>
                                 <span style={{ fontSize: 9, marginRight:2 }}>{sev === 'block' ? '⛔' : sev === 'warn' ? '⚠' : '🔬'}</span>
-                                <span style={{ color:'#fff' }}>{fmtSub(intr.a)}</span>
+                                <span style={{ color: 'var(--text, #f8fafc)' }}>{fmtSub(intr.a)}</span>
                                 <span style={{ opacity:0.5, margin:'0 3px' }}>+</span>
-                                <span style={{ color:'#fff' }}>{fmtSub(intr.b)}</span>
+                                <span style={{ color: 'var(--text, #f8fafc)' }}>{fmtSub(intr.b)}</span>
                               </div>
                               <div style={{ opacity:0.75 }}><span style={{ fontWeight:600, opacity:0.6 }}>Механизм: </span>{intr.reason}</div>
                               <div style={{ fontSize: 9, opacity:0.6 }}><span style={{ fontWeight:600 }}>Действие: </span>{intr.action}</div>
@@ -3552,7 +3552,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               <span style={{ fontSize:10, fontWeight:700, color:'#60a5fa', display:'flex', alignItems:'center', gap:5 }}>
                 🩻 Мониторинг анализов и показателей
                 <span style={{ fontSize: 9, fontWeight:600, color:'#93c5fd', padding:'1px 5px', borderRadius:4, background:'rgba(96,165,250,0.1)' }}>K0–K10</span>
-                <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'1px 5px', borderRadius:4, background:'rgba(255,255,255,0.04)' }}>{(() => {
+                <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'1px 5px', borderRadius:4, background: 'var(--surface-2, #181d26)' }}>{(() => {
                   try {
                     return phaseLabTeaser((finalRec as any)?.pedFlags || null, (((finalRec as any)?.phase || 'course') as PhaseKey), personalMarkers.length);
                   } catch { return ''; }
@@ -3569,19 +3569,19 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 <div style={{ marginBottom:7 }}>
                   <div style={{ fontSize: 9, fontWeight:700, color:'#93c5fd', marginBottom:3 }}>📊 Витальные показатели (ежедневно)</div>
                   <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:3 }}>
-                    <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding:'5px 7px', borderRadius:6, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                       <div style={{ fontSize: 9, fontWeight:700, color:'#f87171', marginBottom:1 }}>❤️ АД (утром, покой)</div>
                       <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3 }}>Цель: &lt;130/85 (идеал &lt;120/80)<br/>При ↑ &gt;140/90 — коррекция</div>
                     </div>
-                    <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding:'5px 7px', borderRadius:6, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                       <div style={{ fontSize: 9, fontWeight:700, color:'#fbbf24', marginBottom:1 }}>💓 ЧСС (утром, покой)</div>
                       <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3 }}>Цель: 60–80 уд/мин<br/>Тахикардия &gt;90 — ЭКГ, коррекция</div>
                     </div>
-                    <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding:'5px 7px', borderRadius:6, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                       <div style={{ fontSize: 9, fontWeight:700, color:'#4ade80', marginBottom:1 }}>⚖️ Вес (еженедельно)</div>
                       <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3 }}>Контроль задержки воды<br/>↑ &gt;2 кг/нед — отёки, Na⁺</div>
                     </div>
-                    <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding:'5px 7px', borderRadius:6, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                       <div style={{ fontSize: 9, fontWeight:700, color:'#a78bfa', marginBottom:1 }}>🌡️ Температура</div>
                       <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3 }}>
                         При симптомах — инфекция<br/>{isInject ? '↑ на инъекциях — риск абсцесса' : 'При лихорадке >38°C — врач'}
@@ -3602,7 +3602,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                           <div style={{ fontSize: 9, fontWeight:700, color:'#93c5fd', marginBottom:2 }}>🔬 Текущие показатели ({Object.keys(labsValues).length})</div>
                           <div style={{ display:'flex', flexWrap:'wrap', gap:3 }}>
                             {Object.entries(labsValues).sort((a, b) => a[0].localeCompare(b[0])).map(([mk, val]) => (
-                              <span key={mk} style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.12)', border:'1px solid rgba(96,165,250,0.2)', color:'#fff' }}>{mk}: {val}</span>
+                              <span key={mk} style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.12)', border:'1px solid rgba(96,165,250,0.2)', color: 'var(--text, #f8fafc)' }}>{mk}: {val}</span>
                             ))}
                           </div>
                         </div>
@@ -3660,7 +3660,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       {displayedPersonal.map((m, mi) => {
                         const covered = markerCoveredByMarkers(m.what, cardMarkers);
                         return (
-                        <div key={mi} style={{ padding:'4px 6px', borderRadius:5, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)' }}>
+                        <div key={mi} style={{ padding:'4px 6px', borderRadius:5, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                           <div style={{ fontSize: 9, fontWeight:700, color:'#bfdbfe', marginBottom:1 }}>{m.what}</div>
                           {!covered && (
                             <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>
@@ -3697,7 +3697,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             <button
                               type="button"
                               onClick={() => setShowInactiveSystems(v => !v)}
-                              style={{ fontSize: 9, padding:'2px 6px', borderRadius:4, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.14)', color:'rgba(255,255,255,0.65)', fontWeight:600 }}
+                              style={{ fontSize: 9, padding:'2px 6px', borderRadius:4, cursor:'pointer', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', color:'rgba(255,255,255,0.65)', fontWeight:600 }}
                             >
                               {showInactiveSystems ? 'Скрыть неактивные' : `Показать неактивные (${inactivePanels.length})`}
                             </button>
@@ -3711,7 +3711,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             <div style={{ display:'flex', alignItems:'center', gap:4, marginBottom:2 }}>
                               <span style={{ fontSize:11 }}>{panel.icon}</span>
                               <span style={{ fontSize: 9, fontWeight:700, color: isActive ? panel.color : 'rgba(255,255,255,0.72)' }}>{panel.name}</span>
-                              {!isActive && <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>не задействована</span>}
+                              {!isActive && <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', padding:'1px 4px', borderRadius:3, background: 'var(--surface-2, #181d26)' }}>не задействована</span>}
                             </div>
                             <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.5, marginLeft:16 }}>
                               {isActive
@@ -3722,7 +3722,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                               <div style={{ display:'flex', flexWrap:'wrap', gap:2, marginTop:3, marginLeft:16 }}>
                                 <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>вещества плана: </span>
                                 {drivers.map((dn, di) => (
-                                  <span key={di} style={{ fontSize: 9, color:'#e2e8f0', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>{dn}</span>
+                                  <span key={di} style={{ fontSize: 9, color:'#e2e8f0', padding:'1px 4px', borderRadius:3, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>{dn}</span>
                                 ))}
                               </div>
                             )}
@@ -3866,7 +3866,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     {adminRules.map((r, i) => (
                       <div key={`adm-${r.substanceId}-${i}`} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 4, background: r.critical ? 'rgba(248,113,113,0.07)' : 'rgba(34,197,94,0.04)', border: `1px solid ${r.critical ? 'rgba(248,113,113,0.24)' : 'rgba(34,197,94,0.14)'}` }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 2 }}>
-                          <span style={{ fontSize: 9, fontWeight: 800, color: '#fff' }}>{subNameRu(r.substanceId)}</span>
+                          <span style={{ fontSize: 9, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{subNameRu(r.substanceId)}</span>
                           {r.critical && <span style={{ fontSize: 9, fontWeight: 700, color: '#fca5a5', padding: '1px 4px', borderRadius: 3, background: 'rgba(248,113,113,0.18)' }}>критично</span>}
                         </div>
                         <div style={{ fontSize: 9, color: '#4ade80', fontWeight: 600, lineHeight: 1.4 }}>⏱ {r.timing}</div>
@@ -3900,7 +3900,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
       {(() => {
         const active = detectActivePedClasses(state);
         if (active.length === 0) return null;
-        const rowStyle: React.CSSProperties = { padding: '5px 7px', borderRadius: 6, marginBottom: 4, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', fontSize: 9, lineHeight: 1.5, color: 'rgba(255,255,255,0.8)' };
+        const rowStyle: React.CSSProperties = { padding: '5px 7px', borderRadius: 6, marginBottom: 4, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize: 9, lineHeight: 1.5, color: 'rgba(255,255,255,0.8)' };
         const lbl = (t: string) => <span style={{ color:'rgba(255,255,255,0.72)', fontWeight: 600 }}>{t}: </span>;
         return (
           <div style={{ marginTop: 8 }}>
@@ -4266,15 +4266,15 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(120px, 1fr))', gap:6, marginBottom:8 }}>
                     <div style={{ padding:'6px 8px', borderRadius:6, background:'rgba(245,158,11,0.06)', border:'1px solid rgba(245,158,11,0.15)' }}>
                       <div style={{ fontSize: 9, fontWeight:700, color:'#f59e0b' }}>Восстановление</div>
-                      <div style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{rebound.overallRecoveryWeek || '?'} нед</div>
+                      <div style={{ fontSize:11, fontWeight:700, color: 'var(--text, #f8fafc)' }}>{rebound.overallRecoveryWeek || '?'} нед</div>
                     </div>
                     <div style={{ padding:'6px 8px', borderRadius:6, background:'rgba(34,197,94,0.06)', border:'1px solid rgba(34,197,94,0.15)' }}>
                       <div style={{ fontSize: 9, fontWeight:700, color:'#22c55e' }}>HPTA (LH+FSH+TT)</div>
-                      <div style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{rebound.hptaRecoveryWeek || '?'} нед</div>
+                      <div style={{ fontSize:11, fontWeight:700, color: 'var(--text, #f8fafc)' }}>{rebound.hptaRecoveryWeek || '?'} нед</div>
                     </div>
                     <div style={{ padding:'6px 8px', borderRadius:6, background:'rgba(239,68,68,0.06)', border:'1px solid rgba(239,68,68,0.15)' }}>
                       <div style={{ fontSize: 9, fontWeight:700, color: '#fca5a5' }}>E2 ребаунд</div>
-                      <div style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{rebound.e2.overshootWeek ? `пик нед ${rebound.e2.overshootWeek}` : 'нет'} / rec {rebound.e2.recoveredWeek || '?'} нед</div>
+                      <div style={{ fontSize:11, fontWeight:700, color: 'var(--text, #f8fafc)' }}>{rebound.e2.overshootWeek ? `пик нед ${rebound.e2.overshootWeek}` : 'нет'} / rec {rebound.e2.recoveredWeek || '?'} нед</div>
                     </div>
                   </div>
                   
@@ -4285,7 +4285,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       if (!t) return null;
                       const recColor = t.recoveredWeek && t.recoveredWeek <= 12 ? '#22c55e' : t.recoveredWeek && t.recoveredWeek <= 20 ? '#f59e0b' : '#ef4444';
                       return (
-                        <div key={marker} style={{ padding:'5px 7px', borderRadius:5, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)', minWidth:80 }}>
+                        <div key={marker} style={{ padding:'5px 7px', borderRadius:5, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', minWidth:80 }}>
                           <div style={{ fontSize: 9, fontWeight:700, color:marker === 'e2' ? '#f59e0b' : marker === 'prl' ? '#ec4899' : marker === 'cortisol' ? '#ef4444' : '#fff' }}>
                             {marker.toUpperCase()}
                           </div>
@@ -4334,7 +4334,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
       {finalRec && finalRec.subs.length > 0 && onApply && (
         <button onClick={() => { onApply(finalRec, removedSubs); setApplyFlash(true); setTimeout(() => setApplyFlash(false), 1800); }} style={{
           width:'100%', marginTop:10, padding:'12px', borderRadius:12, fontSize:11, fontWeight:800, cursor:'pointer',
-          background: applyFlash ? 'rgba(0,230,138,0.2)' : 'linear-gradient(135deg,#00e68a,#00c853)',
+          background: applyFlash ? 'rgba(0,230,138,0.2)' : '#00e68a',
           border: applyFlash ? '1.5px solid rgba(0,230,138,0.5)' : 'none',
           color: applyFlash ? '#00e68a' : '#000',
           boxShadow: applyFlash ? 'none' : '0 4px 20px rgba(0,230,138,0.3)',
@@ -4351,8 +4351,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
       
       {/* ⛔ Согласие на блок-конфликт при добавлении */}
       {pendingBlockAdd && ReactDOM.createPortal(
-        <div style={{ position:'fixed', inset:0, zIndex:400, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.82)', padding:14, overflowWrap:'anywhere', wordBreak:'break-word' }} onClick={() => setPendingBlockAdd(null)}>
-          <div onClick={e => e.stopPropagation()} style={{ width:'100%', maxWidth:380, borderRadius:16, background:'#16161a', border:'1px solid rgba(239,68,68,0.4)', padding:14, color:'#fff', overflowWrap:'anywhere', wordBreak:'break-word' }}>
+        <div style={{ position:'fixed', inset:0, zIndex:400, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)', padding:14, overflowWrap:'anywhere', wordBreak:'break-word' }} onClick={() => setPendingBlockAdd(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ width:'100%', maxWidth:380, borderRadius:16, background:'#16161a', border:'1px solid rgba(239,68,68,0.4)', padding:14, color: 'var(--text, #f8fafc)', overflowWrap:'anywhere', wordBreak:'break-word' }}>
             <div style={{ fontSize:13, fontWeight:800, color:'#f87171', marginBottom:8 }}>⛔ Блок-конфликт при добавлении</div>
             {pendingBlockAdd.conflicts.map((c, i) => (
               <div key={i} style={{ padding:'6px 8px', borderRadius:7, marginBottom:6, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.24)', fontSize: 9, lineHeight:1.45 }}>
@@ -4363,7 +4363,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               {pendingBlockAdd.ids.map(id => subNameRu(id)).join(', ')} — конфликтующий препарат будет исключён из плана автоматически. Продолжить?
             </div>
             <div style={{ display:'flex', gap:6 }}>
-              <button onClick={() => setPendingBlockAdd(null)} style={{ flex:1, padding:9, borderRadius:8, color:'#fff', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.14)', cursor:'pointer', fontSize:9, fontWeight:700 }}>Отмена</button>
+              <button onClick={() => setPendingBlockAdd(null)} style={{ flex:1, padding:9, borderRadius:8, color: 'var(--text, #f8fafc)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', cursor:'pointer', fontSize:9, fontWeight:700 }}>Отмена</button>
               <button onClick={confirmBlockAdd} style={{ flex:2, padding:9, borderRadius:8, color:'#000', background:'#f87171', border:'none', fontWeight:800, cursor:'pointer', fontSize:9 }}>Добавить и исключить конфликт</button>
             </div>
           </div>

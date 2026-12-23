@@ -368,7 +368,7 @@ describe('SUP mobile fit (360px)', () => {
       'sup-dialog',
       '86dvh',
       '68dvh',
-      'top: 132px',
+      'top: auto',
       'min-width: 0',
       // мобильный фит Инфо/Протоколов: коллапс 3-колоночных сеток,
       // фиксированный расклад таблиц, перенос pre
@@ -390,7 +390,16 @@ describe('SUP mobile fit (360px)', () => {
       expect(css, hook).toContain(hook);
     }
     const native = readNativeCss();
-    for (const hook of ['safe-area-inset-top', 'safe-area-inset-bottom', 'supApkSheetUp', 'sup-compliance', 'sup-synergy', 'sup-interact', 'sup-weekplan', 'sup-complaints']) {
+    for (const hook of [
+      'safe-area-inset-top',
+      'safe-area-inset-bottom',
+      'supApkSheetUp',
+      'sup-compliance',
+      'sup-synergy',
+      'sup-interact',
+      'sup-weekplan',
+      'sup-complaints',
+    ]) {
       expect(native, hook).toContain(hook);
     }
   });
@@ -408,9 +417,7 @@ describe('SUP mobile fit (360px)', () => {
     const { FertilityPCTScreen } = await import('../../FertilityPCTScreen');
     const tabs = [undefined, 'pct-plan', 'hrt'] as const;
     for (const initialTab of tabs) {
-      const { container, unmount } = render(
-        <FertilityPCTScreen initialTab={initialTab as never} />,
-      );
+      const { container, unmount } = render(<FertilityPCTScreen initialTab={initialTab as never} />);
       expect(fixedOverflows(container), `fertility ${initialTab ?? 'overview'}`).toEqual([]);
       // полноширинная обёртка не должна резать контент clip'ом: иначе широкие
       // таблицы/дозы на телефоне просто исчезают за краем
@@ -479,47 +486,60 @@ describe('SUP mobile fit (360px)', () => {
     expect(heroHtml).toContain('84px');
   });
 
-  it('топбары не перекрывают контент: отступ ≥ высоты шапки, горизонталь зажата', async () => {
+  it('топбары в потоке (не fixed/sticky): без paddingTop-хака, горизонталь зажата', async () => {
     // персист навигации (he_sup_nav_v1) сбрасываем — каждый кейс стартует с hero
+    const expectInFlow = (scope: HTMLElement, label: string) => {
+      const root = scope.querySelector('.support-screen') as HTMLElement;
+      expect(root.style.paddingTop, `${label} no paddingTop hack`).toBe('');
+      const topbar = scope.querySelector("[data-sup='topbar']") as HTMLElement;
+      expect(topbar, `${label} topbar`).not.toBeNull();
+      expect(topbar.style.position, `${label} topbar in-flow`).toBe('relative');
+      expect(topbar.style.top, `${label} topbar no top`).toBe('');
+      expect(topbar.style.backdropFilter || '', `${label} topbar flat`).toBe('');
+      return root;
+    };
     localStorage.removeItem('he_sup_nav_v1');
     const { container } = render(<SupportScreen />);
-    const openSection = async (key: string) => {
-      const card = container.querySelector(`.support-hero-card[data-key="${key}"]`) as HTMLElement;
-      expect(card, `${key} card`).not.toBeNull();
-      fireEvent.click(card);
-      // раздел грузится ленивым чанком — ждём шапку раздела
-      await waitFor(() => {
-        expect(container.querySelector("[data-sup='topbar']"), `${key} topbar`).not.toBeNull();
-      }, { timeout: 15000 });
-      return container.querySelector('.support-screen') as HTMLElement;
-    };
     const root = container.querySelector('.support-screen') as HTMLElement;
     expect(root.style.overflowX, 'no page h-scroll').toBe('clip');
-    // Генератор: шапка BackNav+пилюли ≈120px → отступ 124px
-    const rootGen = await openSection('calc');
-    expect(rootGen.style.paddingTop, 'gen offset').toBe('108px');
+    // Генератор: шапка BackNav+пилюли
+    const genCard = container.querySelector('.support-hero-card[data-key="calc"]') as HTMLElement;
+    expect(genCard, 'calc card').not.toBeNull();
+    fireEvent.click(genCard);
+    await waitFor(
+      () => {
+        expect(container.querySelector("[data-sup='topbar']"), 'gen topbar').not.toBeNull();
+      },
+      { timeout: 15000 },
+    );
+    expectInFlow(container, 'gen');
     cleanup();
-    // Протоколы: шапка BackNav ≈57px → отступ 60px
+    // Протоколы: шапка BackNav
     localStorage.removeItem('he_sup_nav_v1');
     const second = render(<SupportScreen />);
     const proto = second.container.querySelector('.support-hero-card[data-key="protocols"]') as HTMLElement;
     fireEvent.click(proto);
-    await waitFor(() => {
-      const r = second.container.querySelector('.support-screen') as HTMLElement | null;
-      expect(r?.style.paddingTop, 'protocols offset').toBe('60px');
-    }, { timeout: 15000 });
+    await waitFor(
+      () => {
+        expect(second.container.querySelector("[data-sup='topbar']"), 'protocols topbar').not.toBeNull();
+      },
+      { timeout: 15000 },
+    );
+    expectInFlow(second.container, 'protocols');
     second.unmount();
-    // Инфо: шапка BackNav+пилюли ≈123px на 360px → отступ 132px
+    // Инфо: шапка BackNav+пилюли
     localStorage.removeItem('he_sup_nav_v1');
     const third = render(<SupportScreen />);
     const info = third.container.querySelector('.support-hero-card[data-key="info"]') as HTMLElement;
     expect(info, 'info card').not.toBeNull();
     fireEvent.click(info);
-    await waitFor(() => {
-      expect(third.container.querySelector("[data-sup='topbar']"), 'info topbar').not.toBeNull();
-    }, { timeout: 15000 });
-    const root3 = third.container.querySelector('.support-screen') as HTMLElement;
-    expect(root3.style.paddingTop, 'info offset').toBe('112px');
+    await waitFor(
+      () => {
+        expect(third.container.querySelector("[data-sup='topbar']"), 'info topbar').not.toBeNull();
+      },
+      { timeout: 15000 },
+    );
+    expectInFlow(third.container, 'info');
     third.unmount();
   });
 });

@@ -976,12 +976,14 @@ describe('SessionPlayer: кнопки доводят от разминки до 
       expect(ok).toBeTruthy();
       fireEvent.click(ok);
       expect(scrollSpy).toHaveBeenCalled();
-      // Отдых начался на прошлом упражнении и остался выше экрана — счётчик виден сверху.
+      // Отдых начался на прошлом упражнении — счётчик остаётся в потоке (без плавающих шапок).
       const strip = container.querySelector('[data-session="rest-strip"]') as HTMLElement;
       expect(strip).toBeTruthy();
       expect(strip.textContent).toContain('Отдых');
-      // Счётчик закреплён сверху: пока листаешь следующие упражнения, он на экране.
-      expect(strip.style.position).toBe('sticky');
+      // Не закреплён сверху: in-flow строка, не sticky/fixed-шапка.
+      expect(strip.style.position).toBe('relative');
+      expect(strip.style.position).not.toBe('sticky');
+      expect(strip.style.top).toBe('');
       fireEvent.click(container.querySelector('[data-act="rest-strip-skip"]') as HTMLElement);
       expect(container.querySelector('[data-session="rest-strip"]')).toBeNull();
       unmount();

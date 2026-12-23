@@ -40,7 +40,7 @@ export const SupplementClinicScreen: React.FC = () => {
   const clearStops = () => setStackIds(stackIds.filter((id) => !stopIds.has(id)));
 
   return (
-    <div className="sup-clinic" style={{ padding: '54px 12px 24px', minHeight: '100%' }}>
+    <div className="sup-clinic ath-scope" style={{ padding: '54px 12px 24px', minHeight: '100%' }}>
       <div style={{ padding: '0 4px 14px' }}>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.4 }}>🧪 Клиника БАД и фармы</div>
         <div style={{ fontSize: 13, color: 'var(--text-dim)', marginTop: 2 }}>
@@ -59,14 +59,14 @@ export const SupplementClinicScreen: React.FC = () => {
           const active = tab === t.id;
           const badge =
             t.id === 'clinical' && stopIds.size > 0
-              ? { bg: '#ef4444', n: stopIds.size }
+              ? { bg: 'var(--danger, #ef4444)', n: stopIds.size }
               : null;
           return (
             <button key={t.id} style={chip(active)} onClick={() => setTab(t.id)}>
               {t.label}
               {badge && (
                 <span style={{
-                  background: badge.bg, color: '#fff', borderRadius: 8, fontSize: 11,
+                  background: badge.bg, color: 'var(--accent-contrast, #fff)', borderRadius: 8, fontSize: 11,
                   padding: '1px 6px', fontWeight: 800,
                 }}>{badge.n}</span>
               )}

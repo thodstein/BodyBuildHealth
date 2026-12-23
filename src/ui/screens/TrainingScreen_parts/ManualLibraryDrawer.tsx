@@ -95,9 +95,9 @@ export const ManualLibraryDrawer: React.FC<{
           width: '100%',
           padding: '8px 10px',
           borderRadius: 8,
-          border: '1px solid rgba(255,255,255,0.08)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           background: 'rgba(0,0,0,0.25)',
-          color: '#fff',
+          color: 'var(--text, #f8fafc)',
           fontSize: 11,
         }}
       />
@@ -114,7 +114,7 @@ export const ManualLibraryDrawer: React.FC<{
       >
         {tab === 'bb' && (
           <>
-            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>
+            <div style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>
               Найдено {filteredBB.length} из {allBB.length} программ
             </div>
             {filteredBB.slice(0, 50).map((p) => (
@@ -126,25 +126,25 @@ export const ManualLibraryDrawer: React.FC<{
                   textAlign: 'left',
                   padding: '8px 10px',
                   borderRadius: 8,
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  color: '#fff',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  color: 'var(--text, #f8fafc)',
                   cursor: 'pointer',
                 }}
               >
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                   {p.name}{' '}
-                  <span style={{ fontWeight: 400, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontWeight: 400, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                     · {p.durationWeeks}н · {p.daysPerWeek}д · {p.level}
                   </span>
                 </div>
-                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
+                <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))', marginTop: 2 }}>
                   {p.type} · 🎯 {p.goal} · {p.author}
                 </div>
               </button>
             ))}
             {filteredBB.length === 0 && (
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', textAlign: 'center', padding: 12 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-faint, rgba(248,250,252,0.48))', textAlign: 'center', padding: 12 }}>
                 Ничего не найдено
               </div>
             )}
@@ -152,7 +152,7 @@ export const ManualLibraryDrawer: React.FC<{
         )}
         {tab === 'pl' && (
           <>
-            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>
+            <div style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>
               Найдено {ruCount(filteredPL.length, RU_CYCLES)}
             </div>
             {filteredPL.map((c) => (
@@ -166,17 +166,17 @@ export const ManualLibraryDrawer: React.FC<{
                   borderRadius: 8,
                   background: 'rgba(167,139,250,0.08)',
                   border: '1px solid rgba(167,139,250,0.15)',
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   cursor: 'pointer',
                 }}
               >
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
                   {c.meta.title}{' '}
-                  <span style={{ fontWeight: 400, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontWeight: 400, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                     · {c.meta.weeks}н · {c.meta.sessionsPerWeek}×
                   </span>
                 </div>
-                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                   {c.meta.period} · {c.meta.level} · {c.meta.direction}
                 </div>
               </button>
@@ -185,7 +185,7 @@ export const ManualLibraryDrawer: React.FC<{
         )}
         {tab === 'templates' && (
           <>
-            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+            <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
               10 шаблонов — 1 клик добавит день с упражнениями
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px,1fr))', gap: 6 }}>
@@ -195,10 +195,10 @@ export const ManualLibraryDrawer: React.FC<{
                   onClick={() => onAddTemplate(idx)}
                   style={{
                     padding: '10px 12px',
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    color: 'var(--text, #f8fafc)',
                     cursor: 'pointer',
                     textAlign: 'left',
                     display: 'flex',
@@ -208,7 +208,7 @@ export const ManualLibraryDrawer: React.FC<{
                 >
                   <span style={{ fontSize: 14 }}>{t.icon}</span>
                   <span style={{ fontSize: 11, fontWeight: 700 }}>{t.label}</span>
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>{t.focus}</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>{t.focus}</span>
                 </button>
               ))}
             </div>
@@ -217,7 +217,7 @@ export const ManualLibraryDrawer: React.FC<{
         {tab === 'fav' && (
           <>
             {favList.bbFav.length === 0 && favList.plFav.length === 0 ? (
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', textAlign: 'center', padding: 12 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-faint, rgba(248,250,252,0.48))', textAlign: 'center', padding: 12 }}>
                 Нет избранного — нажмите ⭐ в списках программ/циклов
               </div>
             ) : (
@@ -232,12 +232,12 @@ export const ManualLibraryDrawer: React.FC<{
                       borderRadius: 8,
                       background: 'rgba(245,158,11,0.08)',
                       border: '1px solid rgba(245,158,11,0.18)',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       cursor: 'pointer',
                     }}
                   >
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>⭐ {p.name}</div>
-                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #f59e0b)' }}>⭐ {p.name}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                       {p.durationWeeks}н · {p.daysPerWeek}д · {p.level}
                     </div>
                   </button>
@@ -252,12 +252,12 @@ export const ManualLibraryDrawer: React.FC<{
                       borderRadius: 8,
                       background: 'rgba(245,158,11,0.08)',
                       border: '1px solid rgba(245,158,11,0.18)',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       cursor: 'pointer',
                     }}
                   >
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>⭐ {c.meta.title}</div>
-                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #f59e0b)' }}>⭐ {c.meta.title}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                       {c.meta.weeks}н · {c.meta.sessionsPerWeek}×
                     </div>
                   </button>

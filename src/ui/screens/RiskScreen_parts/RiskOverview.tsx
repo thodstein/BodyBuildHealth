@@ -99,11 +99,11 @@ export const RiskOverview: React.FC<{
   }, [riskResult.systemBreakdown]);
 
   const Section: React.FC<{ id: string; icon: NativeIconName; title: string; children: React.ReactNode; defaultOpen?: boolean }> = ({ id, icon, title, children }) => (
-    <div style={{ padding:0, overflow:'hidden', marginBottom:12, borderRadius:18, background:'rgba(20,22,30,0.55)', border:'1px solid rgba(255,255,255,0.09)', backdropFilter:'blur(12px)', boxShadow:'0 12px 30px rgba(0,0,0,0.20)' }}>
-      <button onClick={() => toggle(id)} aria-expanded={!!showSections[id]} style={{ display:'flex', alignItems:'center', gap:10, width:'100%', minHeight:56, padding:'13px 14px', cursor:'pointer', textAlign:'left', background: showSections[id]?'rgba(255,255,255,0.04)':'transparent', border:'none', color:'#fff', fontSize:14, fontWeight:800, borderBottom: showSections[id]?'1px solid rgba(255,255,255,0.07)':'none' }}>
-        <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff', transition:'transform 0.2s', transform: showSections[id]?'rotate(90deg)':'rotate(0deg)', flexShrink:0 }}><NativeIcon name="chevronRight" size={13} /></span>
-        <span style={{ display:'inline-flex', color:'#fff' }}><NativeIcon name={icon} size={17} /></span> {title}
-        <span style={{ marginLeft:'auto', fontSize:13, minWidth:32, height:32, display:'flex', alignItems:'center', justifyContent:'center', padding:'0 10px', borderRadius:999, background: showSections[id]?'rgba(0,230,138,0.12)':'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff', fontWeight:800 }}>{showSections[id]?'−':'+'}</span>
+    <div style={{ padding:0, overflow:'hidden', marginBottom:12, borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
+      <button onClick={() => toggle(id)} aria-expanded={!!showSections[id]} style={{ display:'flex', alignItems:'center', gap:10, width:'100%', minHeight:56, padding:'13px 14px', cursor:'pointer', textAlign:'left', background: showSections[id]?'var(--surface-subtle, rgba(255,255,255,0.045))':'transparent', border:'none', color: 'var(--text, #f8fafc)', fontSize:14, fontWeight:800, borderBottom: showSections[id]?'1px solid rgba(255,255,255,0.07)':'none' }}>
+        <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', transition:'transform 0.2s', transform: showSections[id]?'rotate(90deg)':'rotate(0deg)', flexShrink:0 }}><NativeIcon name="chevronRight" size={13} /></span>
+        <span style={{ display:'inline-flex', color: 'var(--text, #f8fafc)' }}><NativeIcon name={icon} size={17} /></span> {title}
+        <span style={{ marginLeft:'auto', fontSize:13, minWidth:32, height:32, display:'flex', alignItems:'center', justifyContent:'center', padding:'0 10px', borderRadius:999, background: showSections[id]?'rgba(0,230,138,0.12)':'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', fontWeight:800 }}>{showSections[id]?'−':'+'}</span>
       </button>
       {showSections[id] && <div style={{ padding:'14px 12px 14px' }}>{children}</div>}
     </div>
@@ -119,21 +119,21 @@ export const RiskOverview: React.FC<{
             { label:'Net', val:Math.round(overallNet), color:overallColor },
             { label:'Статус', val:overallStatus, color:overallColor, small:true },
           ].map((t, i) => (
-            <div key={i} style={{ background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding:'12px 8px', borderRadius:14, textAlign:'center' }}>
-              <div style={{ fontSize:12, color:'#fff', fontWeight:700, marginBottom:4 }}>{t.label}</div>
+            <div key={i} style={{ background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'12px 8px', borderRadius:14, textAlign:'center' }}>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700, marginBottom:4 }}>{t.label}</div>
               <div style={{ fontSize:t.small?14:26, fontWeight:800, color:t.color, lineHeight:1.1 }}>{t.val}</div>
             </div>
           ))}
         </div>
-        <div style={{ marginTop:10, background:'rgba(255,255,255,0.06)', borderRadius:999, height:22, position:'relative', overflow:'hidden', border:'1px solid rgba(255,255,255,0.07)' }}>
+        <div style={{ marginTop:10, background:'var(--surface-2, #181d26)', borderRadius:999, height:22, position:'relative', overflow:'hidden', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
           <div style={{ position:'absolute', left:0, top:0, height:'100%', width:`${Math.min(100,overallRaw)}%`, background:getRiskColor(overallRaw), opacity:0.3, borderRadius:999 }} />
           <div style={{ position:'absolute', left:0, top:0, height:'100%', width:`${Math.min(100,overallNet)}%`, background:overallColor, borderRadius:999 }} />
-          <div style={{ position:'absolute', top:2, left:'50%', transform:'translateX(-50%)', fontSize:12, fontWeight:800, color:'#fff', textShadow:'0 1px 4px rgba(0,0,0,0.6)' }}>{Math.round(overallNet)}%</div>
+          <div style={{ position:'absolute', top:2, left:'50%', transform:'translateX(-50%)', fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', textShadow:'0 1px 4px rgba(0,0,0,0.6)' }}>{Math.round(overallNet)}%</div>
         </div>
         {anyNoLabs && (
           <div style={{ marginTop:8, padding:10, borderRadius:12, background:'rgba(239,68,68,0.10)', border:'1px solid rgba(239,68,68,0.24)' }}>
-            <div style={{ fontWeight:800, fontSize:13, color:'#fff' }}>🚫 Штраф за отсутствие анализов</div>
-            <div style={{ fontSize:12, color:'#fff', marginTop:4, lineHeight:1.45 }}>
+            <div style={{ fontWeight:800, fontSize:13, color: 'var(--text, #f8fafc)' }}>🚫 Штраф за отсутствие анализов</div>
+            <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:4, lineHeight:1.45 }}>
               {globalNoLabs ? 'Применён ко всем системам' : `Системы: ${noLabsSystems.map(s => getSystemLabel(s)).join(', ')}`}
             </div>
           </div>
@@ -144,13 +144,13 @@ export const RiskOverview: React.FC<{
       {weeklyDynamics && (
         <Section id="dynamics" icon="trendingDown" title="Динамика по неделям">
           <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:10 }}>
-            <span style={{ fontSize:12, fontWeight:700, color:'#fff', whiteSpace:'nowrap' }}>
+            <span style={{ fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap' }}>
               {chartWeek != null ? `Неделя ${chartWeek+1}` : 'Все недели'}
             </span>
             <input type="range" min={0} max={Math.max(0,(weeklyDynamics.weeks?.length||12)-1)} value={chartWeek??0}
               onChange={e => setChartWeek(parseFloat(e.target.value) || 0)} style={{ flex:1, accentColor:'var(--accent)', height:28 }}/>
             <button onClick={() => setChartWeek(null)} style={{
-              minHeight:44, fontSize:13, fontWeight:800, color:'#fff', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', borderRadius:999, padding:'8px 16px', cursor:'pointer', whiteSpace:'nowrap',
+              minHeight:48, fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:999, padding:'8px 16px', cursor:'pointer', whiteSpace:'nowrap',
             }}>Все</button>
           </div>
           <WeeklyRiskChart dynamics={weeklyDynamics} selectedWeek={chartWeek} onWeekSelect={setChartWeek} mode={chartMode} onModeChange={setChartMode} />
@@ -167,10 +167,10 @@ export const RiskOverview: React.FC<{
             const icon: NativeIconName = SYSTEM_ICONS[sys] || 'alertTriangle';
             const label = SYSTEM_LABELS[sys] || sys;
             return (
-              <div key={sys} style={{ display:'flex', alignItems:'center', gap:10, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'10px 12px', minHeight:52 }}>
-                <span style={{ display: 'inline-flex', color: '#fff' }}><NativeIcon name={icon} size={17} /></span>
-                <span style={{ fontSize:13, minWidth:92, flexShrink:0, color:'#fff', fontWeight:700 }}>{label}</span>
-                <div style={{ flex:1, minWidth:0, background:'rgba(255,255,255,0.08)', borderRadius:999, height:10, overflow:'hidden' }}>
+              <div key={sys} style={{ display:'flex', alignItems:'center', gap:10, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12, padding:'10px 12px', minHeight:52 }}>
+                <span style={{ display: 'inline-flex', color: 'var(--text, #f8fafc)' }}><NativeIcon name={icon} size={17} /></span>
+                <span style={{ fontSize:13, minWidth:92, flexShrink:0, color: 'var(--text, #f8fafc)', fontWeight:700 }}>{label}</span>
+                <div style={{ flex:1, minWidth:0, background:'var(--surface-2, #181d26)', borderRadius:999, height:10, overflow:'hidden' }}>
                   <div style={{ width:`${Math.min(100,bd.net)}%`, height:'100%', background:getRiskColor(bd.net), borderRadius:999, transition:'width 0.4s' }} />
                 </div>
                 <span style={{ fontSize:14, fontWeight:800, color:getRiskColor(bd.net), minWidth:44, flexShrink:0, textAlign:'right' }}>{netPct}%</span>
@@ -187,12 +187,12 @@ export const RiskOverview: React.FC<{
             {relevantRisks.map((risk: any) => {
               const lc = risk.levels?.includes('HIGH') ? '#ef4444' : risk.levels?.includes('MEDIUM') ? '#eab308' : '#22c55e';
               return (
-                <div key={risk.id} style={{ background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding:'12px', borderRadius:14, borderLeft:`4px solid ${lc}` }}>
+                <div key={risk.id} style={{ background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'12px', borderRadius:14, borderLeft:`4px solid ${lc}` }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
-                    <span style={{ fontWeight:800, fontSize:13, color:'#fff' }}>{risk.name}</span>
-                    <span style={{ fontSize:11, fontWeight:800, color:'#fff', background:`${lc}30`, padding:'4px 10px', borderRadius:999, border:`1px solid ${lc}44` }}>{risk.levels?.[risk.levels.length-1]}</span>
+                    <span style={{ fontWeight:800, fontSize:13, color: 'var(--text, #f8fafc)' }}>{risk.name}</span>
+                    <span style={{ fontSize:11, fontWeight:800, color: 'var(--text, #f8fafc)', background:`${lc}30`, padding:'4px 10px', borderRadius:999, border:`1px solid ${lc}44` }}>{risk.levels?.[risk.levels.length-1]}</span>
                   </div>
-                  <div style={{ fontSize:12, color:'#fff', marginTop:6, lineHeight:1.5 }}>{risk.description}</div>
+                  <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:6, lineHeight:1.5 }}>{risk.description}</div>
                 </div>
               );
             })}
@@ -210,8 +210,8 @@ export const RiskOverview: React.FC<{
               { label:'🏋️ Тренировки', val:Math.round(aggregatedRisk.training.overallNet) },
               { label:'🥗 Питание', val:Math.round(aggregatedRisk.nutrition.overallNet) },
             ].map((s, i) => (
-              <div key={i} style={{ background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding:'14px 10px', borderRadius:14, textAlign:'center' }}>
-                <div style={{ fontSize:13, color:'#fff', fontWeight:700, marginBottom:6 }}>{s.label}</div>
+              <div key={i} style={{ background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'14px 10px', borderRadius:14, textAlign:'center' }}>
+                <div style={{ fontSize:13, color: 'var(--text, #f8fafc)', fontWeight:700, marginBottom:6 }}>{s.label}</div>
                 <div style={{ fontSize:22, fontWeight:800, color:getRiskColor(typeof s.val==='number'?s.val:0) }}>{s.val}%</div>
               </div>
             ))}
@@ -221,7 +221,7 @@ export const RiskOverview: React.FC<{
 
       {/* Support Coverage — How support reduces risk per system */}
       <Section id="support_coverage" icon="shield" title="Снижение риска поддержкой">
-        <div style={{ fontSize:12, color:'#fff', marginBottom:8, lineHeight:1.5 }}>Доля снижённого риска по системам — не доля закрытых механизмов (она ниже)</div>
+        <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:8, lineHeight:1.5 }}>Доля снижённого риска по системам — не доля закрытых механизмов (она ниже)</div>
         {mechanismCoverage && mechanismCoverage.total > 0 && (
           <div style={{
             fontSize:12, fontWeight:700, color:'#60a5fa', marginBottom:8,
@@ -244,15 +244,15 @@ export const RiskOverview: React.FC<{
               const net = riskMap[sys]?.net ?? Math.max(0, raw * (1 - coverage));
               const pct = Math.round(coverage * 100);
               return (
-                <div key={sys} style={{ background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding:'10px', borderRadius:12 }}>
-                  <div style={{ fontSize:12, fontWeight:800, color:'#fff', marginBottom:6 }}>{sysLabels[sys] || sys}</div>
+                <div key={sys} style={{ background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'10px', borderRadius:12 }}>
+                  <div style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:6 }}>{sysLabels[sys] || sys}</div>
                   <div style={{ display:'flex', alignItems:'center', gap:6 }}>
-                    <div style={{ flex:1, height:8, borderRadius:999, background:'rgba(255,255,255,0.08)', overflow:'hidden' }}>
+                    <div style={{ flex:1, height:8, borderRadius:999, background:'var(--surface-2, #181d26)', overflow:'hidden' }}>
                       <div style={{ width: pct + '%', height:'100%', borderRadius:999, background: pct >= 70 ? '#22c55e' : pct >= 40 ? '#eab308' : '#ef4444', transition:'width 0.3s' }} />
                     </div>
-                    <span style={{ fontSize:12, fontWeight:800, color:'#fff' }}>{pct}%</span>
+                    <span style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{pct}%</span>
                   </div>
-                  <div style={{ fontSize:11, color:'#fff', marginTop:4 }}>Риск: {Math.round(raw)}% → {Math.round(net)}%</div>
+                  <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:4 }}>Риск: {Math.round(raw)}% → {Math.round(net)}%</div>
                 </div>
               );
             });
@@ -277,16 +277,16 @@ export const RiskOverview: React.FC<{
                 disclaimer: rec.disclaimer || MEDICAL_DISCLAIMER_RU,
               });
               return (
-                <div key={i} style={{ padding:'12px', borderRadius:12, background:rec.priority==='high'?'rgba(239,68,68,0.10)':rec.priority==='medium'?'rgba(234,179,8,0.10)':'rgba(34,197,94,0.10)', border:'1px solid rgba(255,255,255,0.07)', fontSize:12, fontWeight:600, color:'#fff', lineHeight:1.5 }}>
+                <div key={i} style={{ padding:'12px', borderRadius:12, background:rec.priority==='high'?'rgba(239,68,68,0.10)':rec.priority==='medium'?'rgba(234,179,8,0.10)':'rgba(34,197,94,0.10)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:12, fontWeight:600, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>
                   <div>{rec.text}</div>
-                  <div data-rec-medical={rx ? 'rx' : 'reference'} style={{ marginTop:8, paddingTop:8, borderTop:'1px solid rgba(255,255,255,0.12)', fontSize:11, fontWeight:500, color:'rgba(255,255,255,0.78)', lineHeight:1.5 }}>
+                  <div data-rec-medical={rx ? 'rx' : 'reference'} style={{ marginTop:8, paddingTop:8, borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:11, fontWeight:500, color:'rgba(255,255,255,0.78)', lineHeight:1.5 }}>
                     {medicalFrame}
                   </div>
                 </div>
               );
             })}
           </div>
-        ) : <div style={{ color:'#fff', textAlign:'center', padding:14, fontSize:13 }}>Нет специфических рекомендаций</div>}
+        ) : <div style={{ color: 'var(--text, #f8fafc)', textAlign:'center', padding:14, fontSize:13 }}>Нет специфических рекомендаций</div>}
       </Section>
       )}
 
@@ -296,9 +296,9 @@ export const RiskOverview: React.FC<{
           <div style={{ display:'flex', alignItems:'flex-end', gap:4, height:80, padding:'0 4px' }}>
             {(() => { const arr = riskHistory.slice(-12); return arr.map((h, i) => (
               <div key={i} style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', alignItems:'center', gap:3 }}>
-                <span style={{ fontSize:10, color:'#fff', fontWeight:800 }}>{Math.round(h.overallNet)}%</span>
+                <span style={{ fontSize:10, color: 'var(--text, #f8fafc)', fontWeight:800 }}>{Math.round(h.overallNet)}%</span>
                 <div style={{ width:'100%', background:getRiskColor(h.overallNet), borderRadius:'3px 3px 0 0', height:`${Math.max(6, h.overallNet/100*60)}px`, opacity:0.85 }} />
-                <span style={{ fontSize:10, color:'#fff' }}>{(i % 3 === 0 || i === arr.length - 1) ? h.date.slice(5) : ' '}</span>
+                <span style={{ fontSize:10, color: 'var(--text, #f8fafc)' }}>{(i % 3 === 0 || i === arr.length - 1) ? h.date.slice(5) : ' '}</span>
               </div>
             )); })()}
           </div>
@@ -309,25 +309,25 @@ export const RiskOverview: React.FC<{
       <Section id="thresholds" icon="pill" title={sex === 'female' ? '♀ Пороги препаратов (женские)' : 'Пороги препаратов'}>
         {sex === 'female' && femaleThresholds && femaleThresholds.length > 0 ? (
           <>
-            <div data-female-thresholds="badge" style={{ fontSize:12, color:'#fff', marginBottom:10, lineHeight:1.5, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)' }}>
+            <div data-female-thresholds="badge" style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:10, lineHeight:1.5, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)' }}>
               ♀ Женские пороги (1/4–1/10 мужских) — единый источник FEMALE_AAS_PROFILES.
               <div data-female-dose-index style={{ marginTop:6, fontWeight:800 }}>
                 Дозо-индекс вирилизации: {femaleDoseIndex ?? 0}/100 — по текущему стеку (доза×AI, без длительности)
               </div>
               {onOpenWomenTab && (
-                <button type="button" data-female-aas-link onClick={onOpenWomenTab} style={{ marginTop:8, width:'100%', minHeight:44, padding:'10px 12px', borderRadius:12, cursor:'pointer', background:'rgba(244,114,182,0.10)', border:'1px solid rgba(244,114,182,0.30)', color:'#f9a8d4', fontSize:12, fontWeight:800 }}>
+                <button type="button" data-female-aas-link onClick={onOpenWomenTab} style={{ marginTop:8, width:'100%', minHeight:48, padding:'10px 12px', borderRadius:12, cursor:'pointer', background:'rgba(244,114,182,0.10)', border:'1px solid rgba(244,114,182,0.30)', color:'#f9a8d4', fontSize:12, fontWeight:800 }}>
                   ♀ Открыть «Женщины и ААС» → Дозы / Лабы →
                 </button>
               )}
             </div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:8, fontSize:12 }}>
               {femaleThresholds.map((r) => (
-                <div key={r.key} data-female-threshold={r.key} style={{ background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding:'10px', borderRadius:12 }}>
-                  <div style={{ fontWeight:800, fontSize:12, color:'#fff' }}>{r.contraindicated ? '⛔ ' : ''}{r.name}</div>
-                  <div style={{ color:'#fff', fontSize:11, marginTop:2 }}>
+                <div key={r.key} data-female-threshold={r.key} style={{ background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'10px', borderRadius:12 }}>
+                  <div style={{ fontWeight:800, fontSize:12, color: 'var(--text, #f8fafc)' }}>{r.contraindicated ? '⛔ ' : ''}{r.name}</div>
+                  <div style={{ color: 'var(--text, #f8fafc)', fontSize:11, marginTop:2 }}>
                     {r.contraindicated ? 'абсолютное противопоказание' : `Ж ${r.yellow} → К ${r.red} мг/нед`}
                   </div>
-                  <div style={{ color:'#fff', fontSize:11, marginTop:2 }}>Андрог: {r.androgenIndex.toFixed(1)}</div>
+                  <div style={{ color: 'var(--text, #f8fafc)', fontSize:11, marginTop:2 }}>Андрог: {r.androgenIndex.toFixed(1)}</div>
                   {r.level !== 'not_in_stack' && (
                     <div style={{ fontSize:11, fontWeight:800, marginTop:3, color: r.level === 'red' || r.level === 'contraindicated' ? '#ef4444' : r.level === 'yellow' ? '#eab308' : '#22c55e' }}>
                       {r.level === 'red' ? '↑ выше красного' : r.level === 'contraindicated' ? '⛔ нельзя' : r.level === 'yellow' ? '≈ верхняя граница' : '✓ в коридоре'}
@@ -340,7 +340,7 @@ export const RiskOverview: React.FC<{
           </>
         ) : (
           <>
-        <div style={{ fontSize:12, color:'#fff', marginBottom:10, lineHeight:1.5 }}>Максимальные дозировки — превышение кратно увеличивает риски</div>
+        <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:10, lineHeight:1.5 }}>Максимальные дозировки — превышение кратно увеличивает риски</div>
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:8, fontSize:12 }}>
           {(() => {
             const seen = new Set<string>();
@@ -351,9 +351,9 @@ export const RiskOverview: React.FC<{
               .map(([id, thresh]) => {
                 const entry = PHARMA_DB[id];
                 return (
-                  <div key={id} style={{ background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding:'10px', borderRadius:12 }}>
-                    <div style={{ fontWeight:800, fontSize:12, color:'#fff' }}>{entry!.name}</div>
-                    <div style={{ color:'#fff', fontSize:11, marginTop:2 }}>{thresh.dosePerWeek} мг/нед · Андр: {thresh.androgenicity.toFixed(1)}</div>
+                  <div key={id} style={{ background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'10px', borderRadius:12 }}>
+                    <div style={{ fontWeight:800, fontSize:12, color: 'var(--text, #f8fafc)' }}>{entry!.name}</div>
+                    <div style={{ color: 'var(--text, #f8fafc)', fontSize:11, marginTop:2 }}>{thresh.dosePerWeek} мг/нед · Андр: {thresh.androgenicity.toFixed(1)}</div>
                   </div>
                 );
               });

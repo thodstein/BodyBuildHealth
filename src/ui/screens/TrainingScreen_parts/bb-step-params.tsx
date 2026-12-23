@@ -514,7 +514,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             padding: 2,
             borderRadius: 10,
             background: 'var(--surface-subtle, rgba(255,255,255,0.05))',
-            border: '1px solid var(--border, rgba(255,255,255,0.1))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           <button
@@ -564,8 +564,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             marginBottom: 10,
             padding: '10px 12px',
             borderRadius: 14,
-            background: 'linear-gradient(135deg, rgba(0,230,138,0.12), rgba(56,189,248,0.08))',
-            border: '1px solid var(--accent-line, rgba(0,230,138,0.35))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+            border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -600,7 +600,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           marginBottom: 10,
           padding: '8px 12px',
           borderRadius: 12,
-          border: '1px solid var(--border, rgba(255,255,255,0.12))',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           background: 'var(--surface-subtle, rgba(255,255,255,0.03))',
           color: 'var(--text, #fff)',
         }}
@@ -658,7 +658,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             marginBottom: 10,
             padding: '8px 12px',
             borderRadius: 12,
-            border: '1px solid var(--border, rgba(255,255,255,0.12))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             background: 'var(--surface-subtle, rgba(255,255,255,0.03))',
           }}
         >
@@ -730,8 +730,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               cursor: 'pointer',
               fontWeight: 700,
               fontSize: 11,
-              border: planMode === 'generic_split' ? '2px solid var(--accent-purple, #a855f7)' : '1px solid rgba(255,255,255,0.08)',
-              background: planMode === 'generic_split' ? 'rgba(168,85,247,0.15)' : 'rgba(255,255,255,0.02)',
+              border: planMode === 'generic_split' ? '2px solid var(--accent-purple, #a855f7)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: planMode === 'generic_split' ? 'var(--surface-2, #181d26)' : 'var(--surface-2, #181d26)',
               color: planMode === 'generic_split' ? 'var(--accent-purple, #a855f7)' : 'var(--text, #fff)',
             }}
           >
@@ -746,8 +746,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               cursor: 'pointer',
               fontWeight: 700,
               fontSize: 11,
-              border: planMode === 'programs' ? '2px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.08)',
-              background: planMode === 'programs' ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.02)',
+              border: planMode === 'programs' ? '2px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: planMode === 'programs' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
               color: planMode === 'programs' ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
             }}
           >
@@ -767,8 +767,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   cursor: 'pointer',
                   fontWeight: 700,
                   fontSize: 11,
-                  border: bbSource === 'cycle' ? '2px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.08)',
-                  background: bbSource === 'cycle' ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.02)',
+                  border: bbSource === 'cycle' ? '2px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: bbSource === 'cycle' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                   color: bbSource === 'cycle' ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
                 }}
               >
@@ -783,8 +783,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   cursor: 'pointer',
                   fontWeight: 700,
                   fontSize: 11,
-                  border: bbSource === 'program' ? '2px solid var(--info, #60a5fa)' : '1px solid rgba(255,255,255,0.08)',
-                  background: bbSource === 'program' ? 'rgba(96,165,250,0.15)' : 'rgba(255,255,255,0.02)',
+                  border: bbSource === 'program' ? '2px solid var(--info, #60a5fa)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: bbSource === 'program' ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--surface-2, #181d26)',
                   color: bbSource === 'program' ? 'var(--info, #60a5fa)' : 'var(--text, #fff)',
                 }}
               >
@@ -850,7 +850,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                             marginTop: 4,
                             padding: '4px 8px',
                             borderRadius: 8,
-                            background: 'rgba(0,230,138,0.06)',
+                            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                           }}
                         >
                           {c.meta.description?.slice(0, 200)}
@@ -894,7 +894,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                               marginTop: 3,
                               padding: '4px 8px',
                               borderRadius: 8,
-                              background: 'rgba(245,158,11,0.08)',
+                              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                               color: 'var(--warning, #fbbf24)',
                             }}
                           >
@@ -907,7 +907,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                             marginTop: 4,
                             padding: '4px 8px',
                             borderRadius: 8,
-                            background: 'rgba(96,165,250,0.06)',
+                            background: 'var(--info-soft, rgba(56,189,248,0.14))',
                           }}
                         >
                           {p.description?.slice(0, 240)}
@@ -924,8 +924,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 marginTop: 10,
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(96,165,250,0.06)',
-                border: '1px solid rgba(96,165,250,0.15)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
               }}
             >
               <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--info, #60a5fa)', marginBottom: 6 }}>
@@ -941,8 +941,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     cursor: 'pointer',
                     fontWeight: 700,
                     fontSize: 10,
-                    border: bbAdaptMode === 'faithful' ? '2px solid var(--info, #60a5fa)' : '1px solid rgba(255,255,255,0.08)',
-                    background: bbAdaptMode === 'faithful' ? 'rgba(96,165,250,0.15)' : 'rgba(255,255,255,0.02)',
+                    border: bbAdaptMode === 'faithful' ? '2px solid var(--info, #60a5fa)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: bbAdaptMode === 'faithful' ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--surface-2, #181d26)',
                     color: bbAdaptMode === 'faithful' ? 'var(--info, #60a5fa)' : 'var(--text, #fff)',
                   }}
                 >
@@ -957,8 +957,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     cursor: 'pointer',
                     fontWeight: 700,
                     fontSize: 10,
-                    border: bbAdaptMode === 'adapt' ? '2px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.08)',
-                    background: bbAdaptMode === 'adapt' ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.02)',
+                    border: bbAdaptMode === 'adapt' ? '2px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: bbAdaptMode === 'adapt' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                     color: bbAdaptMode === 'adapt' ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
                   }}
                 >
@@ -978,8 +978,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 marginTop: 8,
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(245,158,11,0.08)',
-                border: '1px solid rgba(245,158,11,0.25)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                 ...NOTE,
               }}
             >
@@ -1026,7 +1026,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             ...BTN_GHOST,
             width: '100%',
             marginBottom: 6,
-            borderColor: 'rgba(96,165,250,0.4)',
+            borderColor: 'var(--info-soft, rgba(56,189,248,0.14))',
             color: 'var(--bb-tint-93c5fd, #93c5fd)',
             fontSize: 11,
           }}
@@ -1049,9 +1049,9 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                       fontWeight: 700,
                       padding: '2px 7px',
                       borderRadius: 999,
-                      background: 'rgba(96,165,250,0.12)',
+                      background: 'var(--info-soft, rgba(56,189,248,0.14))',
                       color: 'var(--bb-tint-bfdbfe, #bfdbfe)',
-                      border: '1px solid rgba(96,165,250,0.25)',
+                      border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
                     }}
                   >
                     {MUSCLE_LABEL_RU[m] || m}: {v}
@@ -1130,8 +1130,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               marginBottom: 8,
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'rgba(245,158,11,0.06)',
-              border: '1px solid rgba(245,158,11,0.15)',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+              border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
             }}
           >
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #f59e0b)', marginBottom: 4 }}>
@@ -1223,8 +1223,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 marginTop: 6,
                 padding: '5px 8px',
                 borderRadius: 8,
-                background: 'rgba(245,158,11,0.08)',
-                border: '1px solid rgba(245,158,11,0.22)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                 ...NOTE,
               }}
             >
@@ -1247,8 +1247,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             style={{
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'rgba(59,130,246,0.06)',
-              border: '1px solid rgba(59,130,246,0.18)',
+              background: 'var(--info-soft, rgba(56,189,248,0.14))',
+              border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
               marginBottom: 8,
             }}
           >
@@ -1268,8 +1268,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   cursor: 'pointer',
                   fontWeight: 700,
                   fontSize: 11,
-                  border: trainingVolumeMode === 'standard' ? '2px solid var(--bb-tint-3b82f6, #3b82f6)' : '1px solid rgba(255,255,255,0.08)',
-                  background: trainingVolumeMode === 'standard' ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.02)',
+                  border: trainingVolumeMode === 'standard' ? '2px solid var(--bb-tint-3b82f6, #3b82f6)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: trainingVolumeMode === 'standard' ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--surface-2, #181d26)',
                   color: trainingVolumeMode === 'standard' ? 'var(--bb-tint-3b82f6, #3b82f6)' : 'var(--text, #fff)',
                 }}
               >
@@ -1290,8 +1290,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   cursor: 'pointer',
                   fontWeight: 700,
                   fontSize: 11,
-                  border: trainingVolumeMode === 'high' ? '2px solid var(--warning, #f59e0b)' : '1px solid rgba(255,255,255,0.08)',
-                  background: trainingVolumeMode === 'high' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.02)',
+                  border: trainingVolumeMode === 'high' ? '2px solid var(--warning, #f59e0b)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: trainingVolumeMode === 'high' ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
                   color: trainingVolumeMode === 'high' ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)',
                 }}
               >
@@ -1368,7 +1368,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   border: `1px solid ${volumeWave ? 'var(--success, #22c55e)' : 'var(--border, rgba(255,255,255,0.12))'}`,
                   borderRadius: 10,
                   padding: '8px 10px',
-                  background: volumeWave ? 'rgba(34,197,94,0.12)' : 'var(--surface-subtle, rgba(255,255,255,0.02))',
+                  background: volumeWave ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.02))',
                   cursor: 'pointer',
                   textAlign: 'left',
                 }}
@@ -1748,9 +1748,9 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                         fontWeight: 700,
                         cursor: 'pointer',
                         minHeight: 44,
-                        background: on ? 'rgba(34,211,238,0.15)' : 'var(--surface-subtle, rgba(255,255,255,0.03))',
+                        background: on ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.03))',
                         border: on
-                          ? '1px solid rgba(34,211,238,0.4)'
+                          ? '1px solid var(--info-soft, rgba(56,189,248,0.14))'
                           : '1px solid var(--border, rgba(255,255,255,0.08))',
                         color: on ? 'var(--bb-tint-22d3ee, #22d3ee)' : 'var(--text, #fff)',
                       }}
@@ -1879,7 +1879,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   marginTop: 4,
                   padding: '4px 8px',
                   borderRadius: 8,
-                  background: 'rgba(34,197,94,0.06)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                   ...NOTE,
                 }}
               >
@@ -1906,7 +1906,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 step={0.05}
                 placeholder="авто"
                 onCommit={setLabMultOverride}
-                style={{ width: 55, ...IN }}
+                style={{ ...IN, width: 55, minHeight: 48 }}
               />
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, ...NOTE }}>
@@ -1918,7 +1918,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 step={0.05}
                 placeholder="1.0"
                 onCommit={setRecoveryOverride}
-                style={{ width: 55, ...IN }}
+                style={{ ...IN, width: 55, minHeight: 48 }}
               />
             </label>
             <button type="button"
@@ -1932,7 +1932,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 borderRadius: 6,
                 fontSize: 10,
                 cursor: 'pointer',
-                border: '1px solid rgba(255,255,255,0.15)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                 background: 'transparent',
                 color: 'var(--text, #fff)',
               }}
@@ -1945,8 +1945,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               marginTop: 8,
               padding: '6px 10px',
               borderRadius: 10,
-              background: 'rgba(16,185,129,0.06)',
-              border: '1px solid rgba(16,185,129,0.15)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
               ...NOTE,
               display: 'flex',
               justifyContent: 'space-between',
@@ -1993,8 +1993,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 marginTop: 8,
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(139,92,246,0.06)',
-                border: '1px solid rgba(139,92,246,0.18)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--bb-tint-c4b5fd, #c4b5fd)', marginBottom: 4 }}>
@@ -2026,7 +2026,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   placeholder="лучш. м/с"
                   value={vbtInput?.best ?? ''}
                   onChange={(e2) => setVbtInput((p) => ({ ...p, best: e2.target.value }))}
-                  style={{ width: 85, ...IN }}
+                  style={{ ...IN, width: 85, minHeight: 48 }}
                 />
                 <input
                   type="number"
@@ -2036,7 +2036,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   placeholder="посл. м/с"
                   value={vbtInput?.last ?? ''}
                   onChange={(e2) => setVbtInput((p) => ({ ...p, last: e2.target.value }))}
-                  style={{ width: 85, ...IN }}
+                  style={{ ...IN, width: 85, minHeight: 48 }}
                 />
               </div>
               <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(255,255,255,0.72))', marginTop: 4 }}>
@@ -2168,8 +2168,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     fontWeight: 700,
                     cursor: 'pointer',
                     minHeight: 44,
-                    border: '1px solid rgba(96,165,250,0.35)',
-                    background: 'rgba(96,165,250,0.1)',
+                    border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
                     color: 'var(--text, #fff)',
                   }}
                 >
@@ -2205,8 +2205,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     fontWeight: 700,
                     cursor: 'pointer',
                     minHeight: 44,
-                    border: on ? '1px solid var(--info, #60a5fa)' : '1px solid rgba(255,255,255,0.08)',
-                    background: on ? 'rgba(96,165,250,0.15)' : 'rgba(255,255,255,0.02)',
+                    border: on ? '1px solid var(--info, #60a5fa)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: on ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--surface-2, #181d26)',
                     color: on ? 'var(--info, #60a5fa)' : 'var(--text, #fff)',
                   }}
                 >
@@ -2239,9 +2239,9 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     fontWeight: 700,
                     cursor: 'pointer',
                     minHeight: 44,
-                    background: platePreset === p.id ? 'rgba(147,197,253,0.15)' : 'rgba(255,255,255,0.03)',
+                    background: platePreset === p.id ? 'rgba(147,197,253,0.15)' : 'var(--surface-2, #181d26)',
                     border:
-                      platePreset === p.id ? '1px solid rgba(147,197,253,0.4)' : '1px solid rgba(255,255,255,0.08)',
+                      platePreset === p.id ? '1px solid rgba(147,197,253,0.4)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: platePreset === p.id ? 'var(--bb-tint-93c5fd, #93c5fd)' : 'var(--text, #fff)',
                   }}
                 >
@@ -2263,8 +2263,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             style={{
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'rgba(96,165,250,0.04)',
-              border: '1px solid rgba(96,165,250,0.14)',
+              background: 'var(--info-soft, rgba(56,189,248,0.14))',
+              border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
               marginBottom: 8,
             }}
           >
@@ -2295,8 +2295,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   }
                 }}
                 style={{
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.15)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                   borderRadius: 6,
                   color: 'var(--text, #fff)',
                   fontSize: 11,
@@ -2325,8 +2325,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   }
                 }}
                 style={{
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.15)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                   borderRadius: 6,
                   color: 'var(--text, #fff)',
                   fontSize: 11,
@@ -2349,8 +2349,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   style={{
                     padding: '6px 10px',
                     borderRadius: 6,
-                    border: '1px solid rgba(239,68,68,0.35)',
-                    background: 'rgba(239,68,68,0.1)',
+                    border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
+                    background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                     color: 'var(--danger, #f87171)',
                     fontSize: 11,
                     cursor: 'pointer',
@@ -2374,8 +2374,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     flex: '1 1 220px',
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(244,114,182,0.04)',
-                    border: '1px solid rgba(244,114,182,0.14)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-pink, #f472b6)', marginBottom: 4 }}>
@@ -2393,14 +2393,14 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     placeholder="день цикла"
                     onChange={(e) => setCycleDay(e.target.value ? Number(e.target.value) : undefined)}
                     style={{
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      borderRadius: 6,
-                      color: 'var(--text, #fff)',
-                      fontSize: 11,
-                      padding: '4px 8px',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      color: 'var(--text, #f8fafc)',
+                      fontSize: 16,
+                      padding: '8px 10px',
                       width: 90,
-                      minHeight: 44,
+                      minHeight: 48,
                     }}
                   />
                   {setCycleVolumeOptIn && (
@@ -2422,10 +2422,10 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                         fontWeight: 700,
                         textAlign: 'left',
                         background: cycleVolumeOptIn
-                          ? 'rgba(244,114,182,0.16)'
+                          ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                           : 'var(--surface-subtle, rgba(255,255,255,0.04))',
                         border: cycleVolumeOptIn
-                          ? '1px solid rgba(244,114,182,0.45)'
+                          ? '1px solid var(--accent-soft, rgba(0,230,138,0.14))'
                           : '1px solid var(--border, rgba(255,255,255,0.12))',
                         color: 'var(--text, #fff)',
                       }}
@@ -2442,8 +2442,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     flex: '1 1 220px',
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(239,68,68,0.04)',
-                    border: '1px solid rgba(239,68,68,0.14)',
+                    background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                    border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
                   }}
                 >
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--danger, #f87171)', marginBottom: 4 }}>
@@ -2461,13 +2461,14 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     placeholder="%"
                     onChange={(e) => setTargetBodyFat(e.target.value ? Number(e.target.value) : undefined)}
                     style={{
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      borderRadius: 6,
-                      color: 'var(--text, #fff)',
-                      fontSize: 11,
-                      padding: '4px 8px',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      color: 'var(--text, #f8fafc)',
+                      fontSize: 16,
+                      padding: '8px 10px',
                       width: 80,
+                      minHeight: 48,
                     }}
                   />
                 </div>
@@ -2482,8 +2483,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               marginTop: 8,
               padding: 10,
               borderRadius: 10,
-              background: 'rgba(16,185,129,0.04)',
-              border: '1px solid rgba(16,185,129,0.15)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
             }}
           >
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--success, #34d399)', marginBottom: 4 }}>
@@ -2507,8 +2508,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                       fontWeight: 700,
                       cursor: 'pointer',
                       minHeight: 44,
-                      background: on ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.03)',
-                      border: on ? '1px solid rgba(16,185,129,0.4)' : '1px solid var(--border, rgba(255,255,255,0.08))',
+                      background: on ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                      border: on ? '1px solid var(--accent-soft, rgba(0,230,138,0.14))' : '1px solid var(--border, rgba(255,255,255,0.08))',
                       color: on ? 'var(--success, #34d399)' : 'var(--text, #fff)',
                     }}
                   >
@@ -2538,8 +2539,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               marginTop: 8,
               padding: 10,
               borderRadius: 10,
-              background: 'rgba(245,158,11,0.04)',
-              border: '1px solid rgba(245,158,11,0.18)',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+              border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
             }}
           >
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 4 }}>
@@ -2550,8 +2551,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   fontWeight: 700,
                   padding: '2px 8px',
                   borderRadius: 999,
-                  background: 'rgba(245,158,11,0.12)',
-                  border: '1px solid rgba(245,158,11,0.3)',
+                  background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                  border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                 }}
               >
                 биомеханика
@@ -2586,7 +2587,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                       minWidth: '110px',
                       flex: '1 1 auto',
                       border: active ? '1px solid var(--warning, #f59e0b)' : '1px solid var(--border, rgba(255,255,255,0.1))',
-                      background: active ? 'rgba(245,158,11,0.15)' : 'var(--surface-subtle, rgba(255,255,255,0.03))',
+                      background: active ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.03))',
                       color: active ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)',
                     }}
                   >

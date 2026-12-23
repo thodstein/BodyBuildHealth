@@ -181,9 +181,9 @@ export const CbVolumeAdvancedCard: React.FC<CbVolumeAdvancedCardProps> = ({
         flexDirection: 'column',
         gap: 8,
         padding: '12px 14px',
-        borderRadius: 14,
-        background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         fontSize: 12,
         color: TEXT_1,
       }}
@@ -242,9 +242,9 @@ export const CbVolumeAdvancedCard: React.FC<CbVolumeAdvancedCardProps> = ({
           flexDirection: 'column',
           gap: 6,
           padding: '8px 10px',
-          borderRadius: 10,
-          background: 'rgba(168,85,247,0.06)',
-          border: '1px solid rgba(168,85,247,0.16)',
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          background: 'rgba(167,139,250,0.06)',
+          border: '1px solid rgba(167,139,250,0.16)',
         }}
       >
         <div style={{ ...HINT_SM, color: TEXT_2, fontWeight: 700 }}>MEV/MAV/MRV — личная калибровка</div>

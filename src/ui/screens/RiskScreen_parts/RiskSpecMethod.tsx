@@ -14,7 +14,7 @@ import { resolvePedAlias } from '../../../data/ped-alias-map';
 import { courseSignature, readCalcSnapshot as readCalcSnapshotShared } from '../../../engines/tz-snapshot';
 import { RiskVerificationList } from './RiskVerificationList';
 
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--accent, #00e68a)';
 /** Пустая карта анализов: стабильная ссылка, чтобы мемо таймлайна не рвалось на каждом рендере. */
 const NO_LABS: Record<string, number> = {};
 
@@ -58,18 +58,18 @@ export function classifyCourseDrug(substanceId: string): { drugClass: 'aas' | 'g
 }
 
 const CARD: React.CSSProperties = {
-  padding: 16, borderRadius: 18,
-  background: 'rgba(20,22,30,0.55)',
-  border: '1px solid rgba(255,255,255,0.09)',
-  boxShadow: '0 12px 30px rgba(0,0,0,0.20)',
+  padding: 16, borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
   marginBottom: 12,
 };
 
 const GlassChip: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 4,
   padding: '4px 10px', borderRadius: 8,
-  background: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(255,255,255,0.06)',
+  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   fontSize: 11, fontWeight: 600,
 };
 
@@ -100,7 +100,7 @@ const ArcGauge: React.FC<{ value: number; size?: number; stroke?: number; label?
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ fontSize: size * 0.28, fontWeight: 800, color, lineHeight: 1 }}>{Math.round(clamped)}</div>
-        <div style={{ fontSize: size * 0.11, color: '#fff', marginTop: 2 }}>{label || '%'}</div>
+        <div style={{ fontSize: size * 0.11, color: 'var(--text, #f8fafc)', marginTop: 2 }}>{label || '%'}</div>
       </div>
     </div>
   );
@@ -333,8 +333,8 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
     return (
       <div style={{ padding: '40px 16px', textAlign: 'center' }}>
         <div style={{ fontSize: 48, marginBottom: 12, opacity: 0.6 }}>🧬</div>
-        <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 6 }}>Механизм-ориентированная модель</div>
-        <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.55, maxWidth: 320, margin: '0 auto' }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>Механизм-ориентированная модель</div>
+        <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.55, maxWidth: 320, margin: '0 auto' }}>
           Добавьте препараты во вкладке «Фарма» → «Курс», чтобы увидеть интегральный риск по 6 системам и 28 механизмам
         </div>
       </div>
@@ -348,30 +348,30 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
       <div style={{
         ...CARD,
         padding: '20px 16px',
-        background: `linear-gradient(135deg, ${riskColor(result?.overallAfter || 0)}0d 0%, rgba(24,24,27,0.20) 100%)`,
+        background: `var(--surface-1, #12161d)`,
         border: `1px solid ${riskColor(result?.overallAfter || 0)}18`,
       }}>
         <div style={{ textAlign: 'center', marginBottom: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>
             Интегральный риск
           </div>
-          <div style={{ fontSize: 12, color: '#fff', fontFamily: 'monospace', lineHeight: 1.4 }}>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontFamily: 'monospace', lineHeight: 1.4 }}>
             R = Σ(w × m × E × U × Π(1−k*)) · агрегация: union (нелинейно)
           </div>
           {calcSnapshot && !forceNoLabs && (
-            <div style={{ marginTop: 8, fontSize: 12, color: '#fff', fontWeight: 700, background:'rgba(34,197,94,0.08)', border:'1px solid rgba(34,197,94,0.22)', borderRadius:8, padding:'6px 10px' }}>
+            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700, background:'rgba(34,197,94,0.08)', border:'1px solid rgba(34,197,94,0.22)', borderRadius:8, padding:'6px 10px' }}>
               ⚡ Цифры идентичны калькулятору поддержки (единый вход: поддержка, фаза, анализы, питание)
             </div>
           )}
           {!calcSnapshot && supportIds.length === 0 && (
-            <div style={{ marginTop: 8, fontSize: 12, color: '#fff', fontWeight: 700, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.24)', borderRadius:8, padding:'6px 10px' }}>
+            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.24)', borderRadius:8, padding:'6px 10px' }}>
               ⚠ Поддержка не выбрана — «с поддержкой» = «без поддержки». Откройте калькулятор поддержки, чтобы учесть план.
             </div>
           )}
           {/* Честность: препараты без записи в DRUG_DB не моделируются, их вклад
               принят за 0 → цифры занижены. Раньше экран этого не показывал. */}
           {result && result.riskStatus !== 'ok' && (
-            <div style={{ marginTop: 8, fontSize: 12, color: '#fff', fontWeight: 700, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.24)', borderRadius:8, padding:'6px 10px', lineHeight:1.45 }}>
+            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.24)', borderRadius:8, padding:'6px 10px', lineHeight:1.45 }}>
               {result.riskStatus === 'no_data'
                 ? '⛔ Риск НЕ рассчитан: ни один препарат курса не смоделирован — проценты ниже не значат «всё хорошо».'
                 : '⚠ Расчёт неполный: часть препаратов не смоделирована, их вклад принят за 0 — проценты занижены.'}
@@ -387,7 +387,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
               оценка, а не доказанная — говорим прямо, иначе % покрытия выглядит
               как посчитанный по ТЗ-таблице. */}
           {result && result.derivedSupport?.length > 0 && (
-            <div style={{ marginTop: 8, fontSize: 12, color: '#fff', fontWeight: 700, background:'rgba(139,92,246,0.08)', border:'1px solid rgba(139,92,246,0.28)', borderRadius:8, padding:'6px 10px', lineHeight:1.45 }}>
+            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700, background:'rgba(139,92,246,0.08)', border:'1px solid rgba(139,92,246,0.28)', borderRadius:8, padding:'6px 10px', lineHeight:1.45 }}>
               ℹ️ Оценочно (механизмы выведены из каталога, q=C, k≤0.12 — не доказательная база): {result.derivedSupport.join(', ')}
             </div>
           )}
@@ -396,26 +396,26 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
         {result && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
-              <div style={{ textAlign: 'center', minWidth: 110, flex:1, padding:'12px 8px', borderRadius:14, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.08)' }}>
-                <div style={{ fontSize: 12, color: '#fff', fontWeight: 800, marginBottom: 6, textTransform: 'uppercase' }}>Без поддержки</div>
+              <div style={{ textAlign: 'center', minWidth: 110, flex:1, padding:'12px 8px', borderRadius:14, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800, marginBottom: 6, textTransform: 'uppercase' }}>Без поддержки</div>
                 <div style={{ fontSize: 42, fontWeight: 900, color: riskColor(result.overallRaw), lineHeight: 1 }}>
                   {Math.round(result.overallRaw)}
-                  <span style={{ fontSize: 16, fontWeight: 400, color:'#fff' }}>%</span>
+                  <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>
                 </div>
               </div>
-              <div style={{ fontSize: 22, color: '#fff', fontWeight: 800 }}>→</div>
-              <div style={{ textAlign: 'center', minWidth: 110, flex:1, padding:'12px 8px', borderRadius:14, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.08)' }}>
-                <div style={{ fontSize: 12, color: '#fff', fontWeight: 800, marginBottom: 6, textTransform: 'uppercase' }}>С поддержкой</div>
+              <div style={{ fontSize: 22, color: 'var(--text, #f8fafc)', fontWeight: 800 }}>→</div>
+              <div style={{ textAlign: 'center', minWidth: 110, flex:1, padding:'12px 8px', borderRadius:14, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800, marginBottom: 6, textTransform: 'uppercase' }}>С поддержкой</div>
                 <div style={{ fontSize: 42, fontWeight: 900, color: riskColor(result.overallAfter), lineHeight: 1 }}>
                   {Math.round(result.overallAfter)}
-                  <span style={{ fontSize: 16, fontWeight: 400, color:'#fff' }}>%</span>
+                  <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>
                 </div>
               </div>
             </div>
 
             <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}>
               <div style={{
-                padding: '6px 16px', borderRadius: 20,
+                padding: '6px 16px', borderRadius: 'var(--ath-radius, 14px)',
                 background: riskColor(result.overallAfter) + '18',
                 border: `1px solid ${riskColor(result.overallAfter)}33`,
                 fontSize: 12, fontWeight: 700, color: riskColor(result.overallAfter),
@@ -424,20 +424,20 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
               </div>
             </div>
 
-            <div style={{ marginTop: 12, height: 8, background: 'rgba(255,255,255,0.05)', borderRadius: 4, overflow: 'hidden' }}>
-              <div style={{ height: '100%', borderRadius: 4, background: `linear-gradient(90deg, #22c55e, ${riskColor(result.overallAfter)})`,
+            <div style={{ marginTop: 12, height: 8, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', borderRadius: 4, overflow: 'hidden' }}>
+              <div style={{ height: '100%', borderRadius: 4, background: `${riskColor(result.overallAfter)}`,
                 width: `${Math.min(100, result.overallAfter)}%`, transition: 'width 0.6s ease' }} />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 10, fontSize: 12, color: '#fff', flexWrap:'wrap', fontWeight:600 }}>
-              <span style={{ padding:'4px 10px', borderRadius:999, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>D_cov: {result.d_cov.toFixed(1)}</span>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 10, fontSize: 12, color: 'var(--text, #f8fafc)', flexWrap:'wrap', fontWeight:600 }}>
+              <span style={{ padding:'4px 10px', borderRadius:999, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>D_cov: {result.d_cov.toFixed(1)}</span>
               {/* 26 сен 2026 (E0.8): множитель U показываем и в процентах — «×1.22»
                   без расшифровки читается как «что-то с масштабом», а пользователю
                   нужно знать, насколько индекс раздут из-за нехватки анализов. */}
-              <span style={{ padding:'4px 10px', borderRadius:999, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>
+              <span style={{ padding:'4px 10px', borderRadius:999, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 U: ×{result.u_i.toFixed(2)}{result.u_i > 1.001 ? ` (+${Math.round((result.u_i - 1) * 100)}% неопределённости)` : ' (без надбавки)'}
               </span>
-              <span style={{ padding:'4px 10px', borderRadius:999, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>Поддержка: {result.supportCount} веществ</span>
+              <span style={{ padding:'4px 10px', borderRadius:999, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>Поддержка: {result.supportCount} веществ</span>
               {(() => {
                 // Честное покрытие: доля механизмов риска, закрытых поддержкой.
                 // Kp выше — снижение ОБЩЕГО риска, это разные величины.
@@ -445,7 +445,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                 if (mc.total === 0) return null;
                 return (
                   <span title="Механизмы, дающие риск в этом курсе, которые закрыты поддержкой (k > 0). Не то же самое, что Kp."
-                    style={{ padding:'4px 10px', borderRadius:999, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>
+                    style={{ padding:'4px 10px', borderRadius:999, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                     Механизмы: {mc.covered}/{mc.total} закрыто
                   </span>
                 );
@@ -454,13 +454,13 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
 
             {result.overallVerification !== undefined && (
               <div style={{
-                display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, padding: '10px 12px', borderRadius: 12, minHeight:44,
+                display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, padding: '10px 12px', borderRadius: 12, minHeight:48,
                 background: result.overallVerification >= 0.5 ? 'rgba(34,197,94,0.08)' : 'rgba(245,158,11,0.10)',
                 border: `1px solid ${result.overallVerification >= 0.5 ? 'rgba(34,197,94,0.24)' : 'rgba(245,158,11,0.28)'}`,
-                fontSize: 12, color: '#fff', fontWeight:700, lineHeight:1.4,
+                fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight:700, lineHeight:1.4,
               }}>
                 {result.overallVerification >= 0.5 ? '🔬' : '⚠'} Индекс риска · верифицировано анализами: {Math.round(result.overallVerification * 100)}% систем
-                {result.overallVerification < 0.5 && <span style={{ color: '#fff' }}>— оценка по фармакологии, сдайте анализы</span>}
+                {result.overallVerification < 0.5 && <span style={{ color: 'var(--text, #f8fafc)' }}>— оценка по фармакологии, сдайте анализы</span>}
               </div>
             )}
           </>
@@ -470,21 +470,21 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
       {/* ── СИСТЕМЫ: ключевые карточки + быстрая навигация ── */}
       {result && (
         <div className="risk-systems" style={CARD}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 4, height: 20, borderRadius: 2, background: ACCENT, display: 'inline-block' }} />
             Риск по системам
-            <span style={{ marginLeft:'auto', fontSize:12, fontWeight:700, color:'#fff', padding:'4px 10px', borderRadius:999, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)' }}>{result.organs.length} систем</span>
+            <span style={{ marginLeft:'auto', fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)', padding:'4px 10px', borderRadius:999, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>{result.organs.length} систем</span>
           </div>
           <div className="risk-systems-nav" style={{ display:'flex', gap:8, overflowX:'auto', padding:'2px 2px 10px', scrollbarWidth:'none' }}>
             {result.organs.map((o: TzSpecOrganResult) => (
-              <button key={o.id} onClick={() => setExpandedOrgan(expandedOrgan === o.id ? null : o.id)} aria-label={o.name} style={{ flexShrink:0, minHeight:44, padding:'8px 14px', borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background: expandedOrgan===o.id ? `${riskColor(o.afterPercent)}26` : 'rgba(255,255,255,0.06)', border: expandedOrgan===o.id ? `1px solid ${riskColor(o.afterPercent)}66` : '1px solid rgba(255,255,255,0.10)', color:'#fff', display:'flex', alignItems:'center', gap:6 }}>
+              <button key={o.id} onClick={() => setExpandedOrgan(expandedOrgan === o.id ? null : o.id)} aria-label={o.name} style={{ flexShrink:0, minHeight:48, padding:'8px 14px', borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background: expandedOrgan===o.id ? `${riskColor(o.afterPercent)}26` : 'var(--surface-2, #181d26)', border: expandedOrgan===o.id ? `1px solid ${riskColor(o.afterPercent)}66` : '1px solid rgba(255,255,255,0.10)', color: 'var(--text, #f8fafc)', display:'flex', alignItems:'center', gap:6 }}>
                 <span>{o.icon}</span> {Math.round(o.afterPercent)}%
               </button>
             ))}
           </div>
 
           {result.organs.map((organ: TzSpecOrganResult) => {
-            const sc = SYSTEM_COLORS[organ.id] || { accent: ACCENT, bg: 'rgba(255,255,255,0.03)', border: 'rgba(255,255,255,0.08)' };
+            const sc = SYSTEM_COLORS[organ.id] || { accent: ACCENT, bg: 'var(--surface-subtle, rgba(255,255,255,0.045))', border: 'var(--surface-2, #181d26)' };
             const isExpanded = expandedOrgan === organ.id;
             const delta = organ.rawPercent - organ.afterPercent;
             const protectedMechs = organ.mechanisms.filter(m => m.k_used > 0).length;
@@ -492,23 +492,23 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
 
             return (
               <div key={organ.id} className="risk-system-card" data-system={organ.id} style={{
-                marginBottom: 10, borderRadius: 16, overflow: 'hidden',
+                marginBottom: 10, borderRadius: 'var(--ath-radius, 14px)', overflow: 'hidden',
                 border: `1px solid ${sc.border}`,
-                background: sc.bg, boxShadow:'0 8px 22px rgba(0,0,0,0.16)',
+                background: sc.bg, boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
               }}>
                 {/* Header — тач 56px */}
                 <div onClick={() => setExpandedOrgan(isExpanded ? null : organ.id)} role="button" tabIndex={0} onKeyDown={e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); setExpandedOrgan(isExpanded ? null : organ.id); }}} style={{
                   display: 'flex', alignItems: 'center', gap: 10, padding: '14px 12px', minHeight:64,
                   cursor: 'pointer', userSelect: 'none',
                 }}>
-                  <span style={{ width:44, height:44, borderRadius:13, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize: 22, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.09)' }}>{organ.icon}</span>
+                  <span style={{ width:44, height:44, borderRadius:13, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize: 22, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>{organ.icon}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', lineHeight:1.2 }}>{organ.name}</div>
-                    <div style={{ fontSize: 12, color: '#fff', marginTop: 3, lineHeight:1.35 }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight:1.2 }}>{organ.name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 3, lineHeight:1.35 }}>
                       {totalMechs} мех. · защищено {protectedMechs}/{totalMechs}
                       {delta > 0 && <span style={{ color: '#4ade80', marginLeft: 6, fontWeight:800 }}>↓{Math.round(delta)}%</span>}
                       {organ.verification !== undefined && organ.verification < 0.5 && (
-                        <span style={{ color: '#fff', marginLeft: 6, fontWeight:700 }}>
+                        <span style={{ color: 'var(--text, #f8fafc)', marginLeft: 6, fontWeight:700 }}>
                           {/* 26 сен 2026 (E0.8): рядом с меткой показываем ВЕЛИЧИНУ
                               неопределённости индекса (+X%), которая реально применяется
                               в расчёте (U_i = 1 + 0.25·(1−d_cov)).
@@ -525,19 +525,19 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                   </div>
                   <div style={{ textAlign: 'right', flexShrink:0 }}>
                     <div style={{ fontSize: 22, fontWeight: 900, color: riskColor(organ.afterPercent), lineHeight:1 }}>
-                      {Math.round(organ.afterPercent)}<span style={{ fontSize: 12, fontWeight: 400, color:'#fff' }}>%</span>
+                      {Math.round(organ.afterPercent)}<span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>
                     </div>
-                    <div style={{ fontSize: 11, color: '#fff', marginTop:2 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop:2 }}>
                       raw {Math.round(organ.rawPercent)}%
                     </div>
                   </div>
-                  <span style={{ fontSize: 12, color: '#fff', marginLeft: 2, width:32, height:32, borderRadius:999, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', flexShrink:0 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginLeft: 2, width:32, height:32, borderRadius:999, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', flexShrink:0 }}>
                     {isExpanded ? '▲' : '▼'}
                   </span>
                 </div>
 
                 {/* Progress bar */}
-                <div style={{ height: 6, background: 'rgba(255,255,255,0.08)', margin: '0 12px', borderRadius: 999, overflow: 'hidden' }}>
+                <div style={{ height: 6, background: 'var(--surface-2, #181d26)', margin: '0 12px', borderRadius: 999, overflow: 'hidden' }}>
                   <div style={{
                     height: '100%', width: `${Math.min(100, organ.afterPercent)}%`,
                     background: sc.accent, borderRadius: 999, transition: 'width 0.5s ease',
@@ -546,7 +546,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
 
                 {/* Expanded mechanisms */}
                 {isExpanded && (
-                  <div style={{ padding: '10px 12px 14px', borderTop: '1px solid rgba(255,255,255,0.07)', marginTop: 8 }}>
+                  <div style={{ padding: '10px 12px 14px', borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginTop: 8 }}>
                     {organ.mechanisms.map((m: TzSpecMechanismResult) => {
                       const reduction = Math.round(m.raw - m.afterSupport);
                       const hasProtection = m.k_used > 0;
@@ -554,21 +554,21 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                         <div key={m.id} style={{
                           display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px',
                           borderRadius: 12, marginBottom: 6,
-                          background: hasProtection ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.03)',
+                          background: hasProtection ? 'rgba(0,230,138,0.06)' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
                           border: hasProtection ? '1px solid rgba(0,230,138,0.16)' : '1px solid rgba(255,255,255,0.06)',
                         }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.4 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
                               {m.name}
                             </div>
                             <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap:'wrap' }}>
-                              <span style={{ fontSize: 11, color: '#fff', fontWeight: 700, ...GlassChip, padding: '4px 9px' }}>
+                              <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700, ...GlassChip, padding: '4px 9px' }}>
                                 w={m.weight}
                               </span>
-                              <span style={{ fontSize: 11, color: '#fff', fontWeight: 700, ...GlassChip, padding: '4px 9px' }}>
+                              <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700, ...GlassChip, padding: '4px 9px' }}>
                                 m={m.m_i}
                               </span>
-                              <span style={{ fontSize: 11, color: '#fff', fontWeight: 700, ...GlassChip, padding: '4px 9px' }}>
+                              <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700, ...GlassChip, padding: '4px 9px' }}>
                                 E={m.E_i.toFixed(1)}
                               </span>
                             </div>
@@ -577,11 +577,11 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                             <div style={{ fontSize: 13, fontWeight: 800, color: hasProtection ? '#4ade80' : '#f87171' }}>
                               {m.rawPercent}% → {m.afterPercent}%
                             </div>
-                            <div style={{ fontSize: 11, fontWeight: 600, color: '#fff', marginTop:2 }}>
+                            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text, #f8fafc)', marginTop:2 }}>
                               {Math.round(m.raw)} → {Math.round(m.afterSupport)} баллов
                             </div>
                             {hasProtection && (
-                              <div style={{ fontSize: 11, color: '#fff', fontWeight: 700, marginTop:2 }}>
+                              <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700, marginTop:2 }}>
                                 ↓{m.k_used}% · Q={m.q_label}
                               </div>
                             )}
@@ -592,7 +592,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                     {organ.floors && organ.floors.length > 0 && (
                       <div style={{ marginTop: 6, padding: '10px 12px', borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.24)' }}>
                         {organ.floors.map((f, i) => (
-                          <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, fontWeight:600 }}>
+                          <div key={i} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5, fontWeight:600 }}>
                             ⚓ {f.label}
                           </div>
                         ))}
@@ -609,7 +609,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
       {/* ── ПОНЕДЕЛЬНАЯ ДИНАМИКА ── */}
       {weeklyData && weeklyData.length > 0 && (
         <div className="risk-weekly" style={CARD}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 4, height: 20, borderRadius: 2, background: '#3b82f6', display: 'inline-block' }} />
             Динамика риска по неделям
           </div>
@@ -623,16 +623,16 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight:48,
           cursor: 'pointer', userSelect: 'none',
         }}>
-          <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
             📋 Входные данные расчёта
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ display: 'flex', gap: 6, fontSize: 12, fontWeight:700 }}>
-              <span style={{ color: '#fff', padding:'4px 9px', borderRadius:999, background:'rgba(139,92,246,0.12)', border:'1px solid rgba(139,92,246,0.22)' }}>{courseSummary.count} преп.</span>
-              <span style={{ color: '#fff', padding:'4px 9px', borderRadius:999, background:'rgba(59,130,246,0.12)', border:'1px solid rgba(59,130,246,0.22)' }}>{presentCount} марк.</span>
-              <span style={{ color: '#fff', padding:'4px 9px', borderRadius:999, background:'rgba(34,197,94,0.12)', border:'1px solid rgba(34,197,94,0.22)' }}>{supportIds.length} поддерж.</span>
+              <span style={{ color: 'var(--text, #f8fafc)', padding:'4px 9px', borderRadius:999, background:'rgba(139,92,246,0.12)', border:'1px solid rgba(139,92,246,0.22)' }}>{courseSummary.count} преп.</span>
+              <span style={{ color: 'var(--text, #f8fafc)', padding:'4px 9px', borderRadius:999, background:'rgba(59,130,246,0.12)', border:'1px solid rgba(59,130,246,0.22)' }}>{presentCount} марк.</span>
+              <span style={{ color: 'var(--text, #f8fafc)', padding:'4px 9px', borderRadius:999, background:'rgba(34,197,94,0.12)', border:'1px solid rgba(34,197,94,0.22)' }}>{supportIds.length} поддерж.</span>
             </div>
-            <span style={{ fontSize: 12, color: '#fff', width:32, height:32, borderRadius:999, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)' }}>{showInputs ? '▲' : '▼'}</span>
+            <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)', width:32, height:32, borderRadius:999, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>{showInputs ? '▲' : '▼'}</span>
           </div>
         </div>
 
@@ -640,18 +640,18 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
           <div style={{ marginTop: 12 }}>
             {/* Курс */}
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>💉 Курс</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>💉 Курс</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                 {[
-                  { label: 'Класс', value: `${DRUG_CLASSES[courseSummary.drugClass]?.icon || ''} ${courseSummary.classes.join(' + ') || '—'}`, color: '#fff' },
-                  { label: 'Препаратов', value: `${courseSummary.count} шт`, color: '#fff' },
-                  { label: 'Средняя доза', value: `${courseSummary.avgDose} ${DRUG_CLASSES[courseSummary.drugClass]?.doseLabel || ''}`, color: '#fff' },
-                  { label: 'Длительность', value: `${courseSummary.totalWeeks} нед`, color: '#fff' },
-                  { label: 'Форма', value: courseSummary.form === 'oral' ? 'Перорально' : 'Инъекции', color: '#fff' },
-                  { label: 'Комбинаций', value: `${courseSummary.combos}`, color: '#fff' },
+                  { label: 'Класс', value: `${DRUG_CLASSES[courseSummary.drugClass]?.icon || ''} ${courseSummary.classes.join(' + ') || '—'}`, color: 'var(--text, #f8fafc)' },
+                  { label: 'Препаратов', value: `${courseSummary.count} шт`, color: 'var(--text, #f8fafc)' },
+                  { label: 'Средняя доза', value: `${courseSummary.avgDose} ${DRUG_CLASSES[courseSummary.drugClass]?.doseLabel || ''}`, color: 'var(--text, #f8fafc)' },
+                  { label: 'Длительность', value: `${courseSummary.totalWeeks} нед`, color: 'var(--text, #f8fafc)' },
+                  { label: 'Форма', value: courseSummary.form === 'oral' ? 'Перорально' : 'Инъекции', color: 'var(--text, #f8fafc)' },
+                  { label: 'Комбинаций', value: `${courseSummary.combos}`, color: 'var(--text, #f8fafc)' },
                 ].map((item, i) => (
-                  <div key={i} style={{ padding: '10px 10px', borderRadius: 12, background: 'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)' }}>
-                    <div style={{ fontSize: 11, color: '#fff' }}>{item.label}</div>
+                  <div key={i} style={{ padding: '10px 10px', borderRadius: 12, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                    <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>{item.label}</div>
                     <div style={{ fontSize: 13, fontWeight: 800, color: item.color, marginTop:2 }}>{item.value}</div>
                   </div>
                 ))}
@@ -660,18 +660,18 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
 
             {/* Лаборатория */}
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>🧪 Лаборатория</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>🧪 Лаборатория</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <button onClick={() => setForceNoLabs(!forceNoLabs)} style={{
-                  minHeight:44, padding: '10px 16px', borderRadius: 999, fontSize: 13, fontWeight: 800, cursor: 'pointer',
+                  minHeight:48, padding: '10px 16px', borderRadius: 999, fontSize: 13, fontWeight: 800, cursor: 'pointer',
                   background: forceNoLabs ? 'rgba(239,68,68,0.15)' : 'rgba(59,130,246,0.10)',
                   border: forceNoLabs ? '1px solid rgba(239,68,68,0.45)' : '1px solid rgba(59,130,246,0.28)',
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                 }}>
                   {forceNoLabs ? 'Штраф активирован' : 'Без анализов'}
                 </button>
                 <span
-                  style={{ fontSize: 12, color: '#fff', fontWeight: 600 }}
+                  style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 600 }}
                   title={`Покрытие модели (d_cov) = ${Math.round(dCov * 100)} %: вес насыщается на ${covSaturatesAt} маркерах, поэтому 100 % не значит «все ${RISK_LAB_MARKERS.length} сданы»`}
                 >
                   {`${presentCount} из ${RISK_LAB_MARKERS.length} маркеров модели · штраф неопределённости ×${(result?.u_i ?? 1 + 0.25 * (1 - dCov)).toFixed(2)}`}
@@ -686,13 +686,13 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                     // единицы (HOMA-IR, INR) приписки нет.
                     const unit = flatLabUnit(code);
                     return (
-                      <span key={code} style={{ ...GlassChip, fontSize: 12, fontWeight:700, padding:'6px 10px', background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.22)', color: '#fff' }}>
+                      <span key={code} style={{ ...GlassChip, fontSize: 12, fontWeight:700, padding:'6px 10px', background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.22)', color: 'var(--text, #f8fafc)' }}>
                         {code}: {val}{unit ? ` ${unit}` : ''}
                       </span>
                     );
                   })}
                   {Object.keys(displayLabs).length > 16 && (
-                    <span style={{ fontSize: 12, color: '#fff', padding: '6px 0' }}>
+                    <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)', padding: '6px 0' }}>
                       +{Object.keys(displayLabs).length - 16} ещё
                     </span>
                   )}
@@ -701,7 +701,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
               {flatLabs.unread.length > 0 && !forceNoLabs && (
                 <div data-labs-unread style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                   {flatLabs.unread.map(u => (
-                    <span key={u.code} style={{ ...GlassChip, fontSize: 11, fontWeight: 700, padding: '6px 10px', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.30)', color: '#fff' }}>
+                    <span key={u.code} style={{ ...GlassChip, fontSize: 11, fontWeight: 700, padding: '6px 10px', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.30)', color: 'var(--text, #f8fafc)' }}>
                       ⚠ {ucumInfo(u.code)?.name ?? u.code}: {u.value} {u.unit} — пересчёта в {flatLabUnit(u.code)} нет, в расчёт не вошло
                     </span>
                   ))}
@@ -711,8 +711,8 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
 
             {/* Поддержка */}
             <div>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>💊 Поддержка</div>
-              <div style={{ fontSize: 12, color: '#fff', lineHeight:1.5 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>💊 Поддержка</div>
+              <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>
                 {supportIds.length > 0
                   ? `Активна: ${supportIds.join(', ')} (${supportIds.length} веществ)`
                   : 'Нет активной поддержки. Добавьте в «Поддержка» → «Калькулятор».'}
@@ -728,15 +728,15 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
           <button onClick={() => setShowExplanation(!showExplanation)} style={{
             width: '100%', minHeight:48, padding: '12px 14px', borderRadius: 12, cursor: 'pointer', textAlign: 'center',
             background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.20)',
-            color: '#fff', fontSize: 13, fontWeight: 800, letterSpacing: 0.3,
+            color: 'var(--text, #f8fafc)', fontSize: 13, fontWeight: 800, letterSpacing: 0.3,
           }}>
             {showExplanation ? '▲ Скрыть обоснование' : '▼ Пошаговое обоснование расчёта'}
           </button>
           {showExplanation && (
             <div style={{
               marginTop: 8, padding: 14, borderRadius: 12,
-              background: 'rgba(0,0,0,0.30)', border: '1px solid rgba(255,255,255,0.07)',
-              fontSize: 12, color: '#fff', lineHeight: 1.7,
+              background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.7,
               whiteSpace: 'pre-wrap', fontFamily: 'monospace',
             }}>
               {result.explanation}
@@ -747,12 +747,12 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
 
       {/* ── МЕТОДОЛОГИЯ ── */}
       <div style={{ ...CARD, border: '1px solid rgba(0,230,138,0.20)' }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginBottom: 8 }}>📐 Методология</div>
-        <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.65 }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 8 }}>📐 Методология</div>
+        <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.65 }}>
           <b>R = Σ(w × m × E × U × Π(1−k*))</b><br />
           <b>w</b> (1–4) — вес механизма · <b>m</b> (0–3) — выраженность · <b>E</b> = D×T×F×C — экспозиция<br />
           <b>U</b> — штраф за неполноту лабораторных данных · <b>k*</b> — скорректированная защита поддержкой<br />
-          Категории: <span style={{ color: '#fff', fontWeight:700 }}>0–24% низкий</span> · <span style={{ color: '#fff', fontWeight:700 }}>25–49% умеренный</span> · <span style={{ color: '#fff', fontWeight:700 }}>50–74% высокий</span> · <span style={{ color: '#fff', fontWeight:700 }}>75–100% очень высокий</span>
+          Категории: <span style={{ color: 'var(--text, #f8fafc)', fontWeight:700 }}>0–24% низкий</span> · <span style={{ color: 'var(--text, #f8fafc)', fontWeight:700 }}>25–49% умеренный</span> · <span style={{ color: 'var(--text, #f8fafc)', fontWeight:700 }}>50–74% высокий</span> · <span style={{ color: 'var(--text, #f8fafc)', fontWeight:700 }}>75–100% очень высокий</span>
         </div>
       </div>
     </div>
@@ -813,8 +813,8 @@ const WeeklyRiskChartSVG: React.FC<{ data: { week: number; risk: number }[] }> =
           const y = pad.t + (1 - d.risk / maxRisk) * plotH;
           return (
             <g key={d.week}>
-              <circle cx={x} cy={y} r={3} fill={riskColor(d.risk)} stroke="#fff" strokeWidth={0.5} />
-              <text x={x} y={pad.t + plotH + 14} textAnchor="middle" fill="#fff" fontSize={10} fontWeight={700}>
+              <circle cx={x} cy={y} r={3} fill={riskColor(d.risk)} stroke="var(--text, #f8fafc)" strokeWidth={0.5} />
+              <text x={x} y={pad.t + plotH + 14} textAnchor="middle" fill="var(--text, #f8fafc)" fontSize={10} fontWeight={700}>
                 {d.week}н
               </text>
             </g>
@@ -828,7 +828,7 @@ const WeeklyRiskChartSVG: React.FC<{ data: { week: number; risk: number }[] }> =
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 8 }}>
         {data.filter((_, i) => i % Math.max(1, Math.floor(data.length / 12)) === 0).map(d => (
           <span key={d.week} style={{
-            fontSize: 12, fontWeight: 800, color: '#fff',
+            fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)',
             padding: '6px 12px', borderRadius: 999,
             background: riskColor(d.risk) + '22',
             border: `1px solid ${riskColor(d.risk)}44`,

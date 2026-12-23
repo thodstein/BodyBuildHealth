@@ -599,13 +599,11 @@ export const ProfileHero: React.FC<{
               aria-label={pick(locale, 'Поиск по профилю', 'Search profile')}
               title={pick(locale, 'Поиск по профилю', 'Search profile')}
               style={{
-                background: 'rgba(0,0,0,0.45)',
-                border: '1px solid rgba(255,255,255,0.18)',
-                backdropFilter: 'blur(8px)',
-                WebkitBackdropFilter: 'blur(8px)',
-                color: '#fff',
+                background: 'var(--surface-1, #12161d)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                color: 'var(--text, #f8fafc)',
                 padding: 0,
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -627,13 +625,11 @@ export const ProfileHero: React.FC<{
                 title={pick(locale, 'Отменить последнее изменение', 'Undo last change')}
                 aria-label={pick(locale, 'Отменить последнее изменение', 'Undo last change')}
                 style={{
-                  background: 'rgba(0,0,0,0.45)',
-                  border: '1px solid rgba(59,130,246,0.4)',
-                  backdropFilter: 'blur(8px)',
-                  WebkitBackdropFilter: 'blur(8px)',
-                  color: '#fff',
+                  background: 'var(--surface-1, #12161d)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  color: 'var(--text, #f8fafc)',
                   padding: '8px 12px',
-                  borderRadius: 12,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   fontSize: 11,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -651,13 +647,11 @@ export const ProfileHero: React.FC<{
           <div
             className="pf-hero-glass pf-hero-stats"
             style={{
-              borderRadius: 16,
+              borderRadius: 'var(--ath-radius, 14px)',
               padding: '8px 10px',
-              background: 'rgba(14,14,16,0.66)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              backdropFilter: 'blur(18px) saturate(160%)',
-              WebkitBackdropFilter: 'blur(18px) saturate(160%)',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08)',
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: 'var(--ath-shadow-card)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -671,13 +665,25 @@ export const ProfileHero: React.FC<{
                   }}
                 >
                   <span
-                    style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.9px', color: 'rgba(255,255,255,0.62)' }}
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 800,
+                      letterSpacing: '0.9px',
+                      color: 'var(--text-dim, rgba(248,250,252,0.68))',
+                    }}
                   >
                     {pick(locale, 'ЗАПОЛНЕНИЕ', 'COMPLETION')}
                   </span>
-                  <span style={{ fontSize: 12, color: '#fff', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text, #f8fafc)',
+                      fontWeight: 800,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
                     {completeness}%
-                    <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>
+                    <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                       {' '}
                       · {filled}/{COMPLETENESS_FIELDS}
                     </span>
@@ -717,12 +723,17 @@ export const ProfileHero: React.FC<{
                         textAlign: 'center',
                         padding: '3px 8px',
                         borderRadius: 10,
-                        background: 'rgba(255,255,255,0.05)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
                       <div
-                        style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 800,
+                          color: 'var(--text, #f8fafc)',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
                       >
                         {bmi}
                       </div>
@@ -731,7 +742,7 @@ export const ProfileHero: React.FC<{
                           fontSize: 10,
                           fontWeight: 700,
                           letterSpacing: '0.6px',
-                          color: 'rgba(255,255,255,0.55)',
+                          color: 'var(--text-muted, rgba(248,250,252,0.58))',
                         }}
                       >
                         {pick(locale, 'ИМТ', 'BMI')}
@@ -744,12 +755,17 @@ export const ProfileHero: React.FC<{
                         textAlign: 'center',
                         padding: '3px 8px',
                         borderRadius: 10,
-                        background: 'rgba(255,255,255,0.05)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
                       <div
-                        style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 800,
+                          color: 'var(--text, #f8fafc)',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
                       >
                         {p.bodyFat}%
                       </div>
@@ -758,7 +774,7 @@ export const ProfileHero: React.FC<{
                           fontSize: 10,
                           fontWeight: 700,
                           letterSpacing: '0.6px',
-                          color: 'rgba(255,255,255,0.55)',
+                          color: 'var(--text-muted, rgba(248,250,252,0.58))',
                         }}
                       >
                         {pick(locale, 'ЖИР', 'FAT')}
@@ -780,14 +796,13 @@ export const ProfileHero: React.FC<{
                   width: '100%',
                   marginTop: 7,
                   padding: '8px 12px',
-                  borderRadius: 12,
-                  border: '1px solid rgba(255,255,255,0.18)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                   cursor: 'pointer',
                   fontSize: 12,
                   fontWeight: 900,
                   color: 'var(--accent-contrast, #06231a)',
-                  background: 'linear-gradient(135deg, var(--accent, #c9f73a), var(--accent-2, #00e68a))',
-                  boxShadow: '0 6px 18px rgba(201,247,58,0.28), inset 0 1px 0 rgba(255,255,255,0.5)',
+                  background: 'var(--accent-gradient, linear-gradient(135deg, #c9f73a, #00e68a))',
                   minHeight: 44,
                 }}
               >
@@ -822,15 +837,13 @@ export const ProfileHero: React.FC<{
                   alignItems: 'center',
                   gap: 8,
                   padding: '8px 10px',
-                  borderRadius: 16,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   cursor: 'pointer',
                   textAlign: 'left',
                   width: '100%',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  boxShadow: '0 6px 18px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.07)',
-                  background: 'rgba(14,14,16,0.66)',
-                  backdropFilter: 'blur(18px) saturate(160%)',
-                  WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  boxShadow: 'var(--ath-shadow-card)',
+                  background: 'var(--surface-1, #12161d)',
                   minHeight: 58,
                 }}
               >
@@ -856,7 +869,7 @@ export const ProfileHero: React.FC<{
                     style={{
                       fontSize: 12.5,
                       fontWeight: 800,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.15,
                       letterSpacing: '-0.1px',
                     }}
@@ -866,7 +879,7 @@ export const ProfileHero: React.FC<{
                   <div
                     style={{
                       fontSize: 11,
-                      color: 'rgba(255,255,255,0.62)',
+                      color: 'var(--text-dim, rgba(248,250,252,0.68))',
                       lineHeight: 1.25,
                       marginTop: 2,
                       overflow: 'hidden',
@@ -950,15 +963,12 @@ export const ProfileHero: React.FC<{
                       width: '100%',
                       minHeight: 44,
                       padding: '6px 7px',
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: onNavigate ? 'pointer' : 'default',
                       border: `1px solid ${withAlpha(q.color, '30')}`,
-                      background: 'rgba(14,14,16,0.62)',
-                      backdropFilter: 'blur(14px) saturate(150%)',
-                      WebkitBackdropFilter: 'blur(14px) saturate(150%)',
-                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+                      background: 'var(--surface-1, #12161d)',
                       opacity: onNavigate ? 1 : 0.6,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     <span

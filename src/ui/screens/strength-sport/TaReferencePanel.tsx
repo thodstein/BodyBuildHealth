@@ -18,7 +18,7 @@ export const TaReferencePanel: React.FC = () => {
       defaultOpen={false}
       summary={L('2026 · Sinclair 2025-2028 · 20-кг правило', '2026 · Sinclair 2025-2028 · 20 kg rule')}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: '#fff', lineHeight: 1.55 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.55 }}>
         <div>
           <b>{L('Категории с 01.08.2026.', 'Categories from 01.08.2026.')}</b> {L('М:', 'M:')}{' '}
           <Highlight color="#7dd3fc">60/65/70/75/85/95/110/+110</Highlight> · {L('Ж:', 'W:')}{' '}

@@ -48,12 +48,12 @@ const copyText = (text: string, done: () => void) => {
 export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTaper, buildCtx, applyRecommendation, attemptStrategy, onStrategyChange, diarySessions, onNote }) => {
   const ctx = buildCtx();
   return (
-    <div className="pl-tapercoach" style={{ padding: 8, borderRadius: 10, background: 'rgba(139,92,246,0.05)', border: '1px solid rgba(139,92,246,0.18)' }}>
+    <div className="pl-tapercoach" style={{ padding: 8, borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--accent-purple, #a78bfa)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>🧠 Тренерская работа</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>🧠 Тренерская работа</div>
         <button type="button"
           onClick={() => { try { applyRecommendation(recommendTaperConfig(buildCtx())); } catch (error) { onNote(`⚠ Ошибка подбора: ${(error as Error).message}`); } }}
-          style={{ ...BTN_GHOST, border: '1px solid rgba(167,139,250,0.4)', color: '#a78bfa', background: 'rgba(139,92,246,0.1)' }}
+          style={{  minHeight: 44,...BTN_GHOST, border: '1px solid var(--accent-purple, #a78bfa)', color: 'var(--accent-purple, #a78bfa)', background: 'var(--surface-2, #181d26)' }}
           title="Автоматически подобрать схему тапера, длительность, весовую цель, mock meet и пост-старт под ваши усталость/ACWR/вес/план ПМ"
         >🤖 Подобрать тапер автоматически</button>
       </div>
@@ -61,7 +61,7 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
       {builtSrc && hasTaper && (() => {
         try {
           const verdict = coachPLPeakPlan(builtSrc, buildCtx());
-          const scoreColor = verdict.score >= 85 ? '#22c55e' : verdict.score >= 65 ? '#eab308' : verdict.score >= 40 ? '#f97316' : '#ef4444';
+          const scoreColor = verdict.score >= 85 ? 'var(--accent, #00e68a)' : verdict.score >= 65 ? 'var(--warning, #ffa502)' : verdict.score >= 40 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
           const feas = pmFeasibility(buildCtx());
           const weeksToMeet = ctx.weeksToMeet ?? 1;
           const projected = builtSrc.weeks[builtSrc.weeks.length - 1]?.pmRow
@@ -70,22 +70,22 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
             <div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                 <span style={{ fontSize: 20, fontWeight: 800, color: scoreColor }}>{verdict.score}</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{verdict.label}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{verdict.label}</span>
                 {projected && (() => {
                   const sq = projected['Присед'] ?? projected['Приседания со штангой'];
                   if (!sq) return null;
-                  return <span style={{ fontSize: 10, color: '#fff' }}>· прогноз к старту: присед ≈ {sq} кг</span>;
+                  return <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>· прогноз к старту: присед ≈ {sq} кг</span>;
                 })()}
               </div>
               {verdict.notes.slice(0, 6).map((n, i) => (
-                <div key={i} style={{ fontSize: 10, color: n.severity === 'danger' ? '#f87171' : n.severity === 'warn' ? '#fbbf24' : n.severity === 'info' ? '#93c5fd' : '#fff', padding: '2px 0', lineHeight: 1.4 }}>{n.icon} {n.text}</div>
+                <div key={i} style={{ fontSize: 10, color: n.severity === 'danger' ? 'var(--danger, #ff4757)' : n.severity === 'warn' ? 'var(--warning, #ffa502)' : n.severity === 'info' ? 'var(--info, #1e90ff)' : 'var(--text, #f8fafc)', padding: '2px 0', lineHeight: 1.4 }}>{n.icon} {n.text}</div>
               ))}
               {feas.status !== 'realistic' && feas.lifts.length > 0 && (
-                <div style={{ fontSize: 10, color: feas.status === 'unrealistic' ? '#f87171' : '#fbbf24', marginTop: 3 }}>🎯 {feas.summary}</div>
+                <div style={{ fontSize: 10, color: feas.status === 'unrealistic' ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)', marginTop: 3 }}>🎯 {feas.summary}</div>
               )}
               <button type="button"
                 onClick={() => { try { applyRecommendation(verdict.actions ?? recommendTaperConfig(buildCtx())); } catch (error) { onNote(`⚠ Ошибка: ${(error as Error).message}`); } }}
-                style={{ ...BTN_GHOST, marginTop: 6, border: '1px solid rgba(0,230,138,0.3)', color: '#00e68a', background: 'rgba(0,230,138,0.06)' }}
+                style={{  minHeight: 44,...BTN_GHOST, marginTop: 6, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: 'var(--accent, #00e68a)', background: 'var(--accent-soft, rgba(0,230,138,0.14))' }}
                 title="Применить рекомендуемые настройки тапера (схема/длительность/весовая цель/mock/пост-старт) — затем нажмите «📉 Добавить тапер к плану»"
               >✅ Применить рекомендации тренера</button>
               <button type="button"
@@ -100,7 +100,7 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
                     copyText(lines.join('\n'), () => onNote('📋 Вердикт тренера скопирован в буфер'));
                   } catch (error) { onNote(`⚠ Не удалось скопировать: ${(error as Error).message}`); }
                 }}
-                style={{ ...BTN_GHOST, marginTop: 6, marginLeft: 6, border: '1px solid rgba(255,255,255,0.15)', color: '#fff', background: 'rgba(255,255,255,0.03)' }}
+                style={{  minHeight: 44,...BTN_GHOST, marginTop: 6, marginLeft: 6, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', color: 'var(--text, #f8fafc)', background: 'var(--surface-2, #181d26)' }}
                 title="Скопировать полную сводку вердикта тренера (score, заметки, достижимость ПМ, прогноз)"
               >📋 Копировать вердикт</button>
               <button
@@ -110,27 +110,27 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
                     void printHtmlApk(buildTaperCoachPrintHtml(verdict, buildCtx()), 'taper-coach-report.html');
                   } catch (error) { onNote(`⚠ Не удалось открыть печать: ${(error as Error).message}`); }
                 }}
-                style={{ ...BTN_GHOST, marginTop: 6, marginLeft: 6, border: '1px solid rgba(96,165,250,0.4)', color: '#93c5fd', background: 'rgba(96,165,250,0.08)' }}
+                style={{  minHeight: 44,...BTN_GHOST, marginTop: 6, marginLeft: 6, border: '1px solid var(--info, #1e90ff)', color: 'var(--info, #1e90ff)', background: 'var(--info-soft, rgba(56,189,248,0.14))' }}
                 title="Печать полной тренерской сводки (score, заметки, достижимость ПМ, сценарии) — PDF через диалог печати"
               >🖨 Печать сводки (PDF)</button>
 
               {/* 🔀 Сравнение сценариев тапера */}
-              <div style={{ marginTop: 8, padding: 6, borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa', marginBottom: 4 }}>🔀 Сравнение сценариев («что если…»)</div>
+              <div style={{ marginTop: 8, padding: 6, borderRadius: 8, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', marginBottom: 4 }}>🔀 Сравнение сценариев («что если…»)</div>
                 {(() => {
                   const cmp = compareTaperScenarios(buildCtx());
                   return (
                     <>
                       {cmp.results.slice(0, 5).map((r) => (
                         <div key={r.scenario.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 10, padding: '2px 0' }}>
-                          <span style={{ minWidth: 26, fontWeight: 800, color: r.scenario.id === cmp.best.scenario.id ? '#00e68a' : '#fff' }}>{r.score}</span>
-                          <span style={{ flex: 1, color: '#fff' }}>{r.summary}</span>
-                          {r.scenario.id === cmp.best.scenario.id && <span style={{ fontSize: 9, color: '#00e68a', fontWeight: 700 }}>лучший</span>}
+                          <span style={{ minWidth: 26, fontWeight: 800, color: r.scenario.id === cmp.best.scenario.id ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)' }}>{r.score}</span>
+                          <span style={{ flex: 1, color: 'var(--text, #f8fafc)' }}>{r.summary}</span>
+                          {r.scenario.id === cmp.best.scenario.id && <span style={{ fontSize: 9, color: 'var(--accent, #00e68a)', fontWeight: 700 }}>лучший</span>}
                         </div>
                       ))}
                       <button type="button"
                         onClick={() => { applyRecommendation({ mode: cmp.best.scenario.mode, taperWeeks: cmp.best.scenario.taperWeeks, weightGoal: 'auto', mockMeet: true, postMeet: true, strategy: attemptStrategy, rationale: [`🔀 Лучший сценарий: ${cmp.best.summary}`] }); }}
-                        style={{ ...BTN_GHOST, marginTop: 4, border: '1px solid rgba(167,139,250,0.3)', color: '#a78bfa', background: 'rgba(139,92,246,0.08)' }}
+                        style={{  minHeight: 44,...BTN_GHOST, marginTop: 4, border: '1px solid var(--accent-purple, #a78bfa)', color: 'var(--accent-purple, #a78bfa)', background: 'var(--surface-2, #181d26)' }}
                         title="Применить лучший сценарий (схема + длительность) — затем «📉 Добавить тапер к плану»"
                       >🎯 Применить лучший сценарий</button>
                     </>
@@ -145,13 +145,13 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
                 const evalRes = evaluateMeetAttemptsFromDiary(attempts, diarySessions as never);
                 if (!evalRes) return null;
                 return (
-                  <div style={{ marginTop: 6, padding: 6, borderRadius: 8, background: 'rgba(96,165,250,0.04)', border: '1px solid rgba(96,165,250,0.14)' }}>
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#93c5fd', marginBottom: 2 }}>🩺 Оценка прикидов по дневнику</div>
-                    <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>{evalRes.summary}</div>
+                  <div style={{ marginTop: 6, padding: 6, borderRadius: 8, background: 'var(--info-soft, rgba(56,189,248,0.14))', border: '1px solid var(--info, #1e90ff)' }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--info, #1e90ff)', marginBottom: 2 }}>🩺 Оценка прикидов по дневнику</div>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{evalRes.summary}</div>
                     {evalRes.nextStrategy !== attemptStrategy && (
                       <button type="button"
                         onClick={() => { onStrategyChange(evalRes.nextStrategy); onNote(`🏁 Стратегия прикидов обновлена по факту дневника: ${MEET_STRATEGY_PCT_LABEL[evalRes.nextStrategy]} — нажмите «🔄 Обновить прикиды».`); }}
-                        style={{ ...BTN_GHOST, marginTop: 4, border: '1px solid rgba(96,165,250,0.4)', color: '#93c5fd', background: 'rgba(96,165,250,0.08)' }}
+                        style={{  minHeight: 44,...BTN_GHOST, marginTop: 4, border: '1px solid var(--info, #1e90ff)', color: 'var(--info, #1e90ff)', background: 'var(--info-soft, rgba(56,189,248,0.14))' }}
                       >📌 Применить стратегию «{MEET_STRATEGY_PCT_LABEL[evalRes.nextStrategy]}»</button>
                     )}
                   </div>

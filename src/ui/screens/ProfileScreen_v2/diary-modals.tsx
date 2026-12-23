@@ -1042,8 +1042,7 @@ export const DiaryModalShell: React.FC<{
           display: 'flex',
           overflowY: 'auto',
           padding: 12,
-          background: `radial-gradient(1000px 500px at 50% -8%, ${withAlpha(colors.primary, '0d')}, transparent 60%), rgba(5,5,9,0.66)`,
-          backdropFilter: 'blur(14px)',
+          background: `radial-gradient(1000px 500px at 50% -8%, ${withAlpha(colors.primary, '0d')}, transparent 60%), rgba(5,5,9,0.82)`,
         }}
       >
         <div

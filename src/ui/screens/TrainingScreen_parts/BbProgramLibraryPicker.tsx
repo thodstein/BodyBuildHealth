@@ -62,7 +62,7 @@ const PortalOverlay: React.FC<{ onClose: () => void; children: React.ReactNode }
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(0,0,0,0.85)',
+        background: 'rgba(6,8,12,0.82)',
       }}
     >
       {children}
@@ -254,11 +254,11 @@ export const BbProgramLibraryPicker: React.FC<{
                 maxHeight: '80vh',
                 borderRadius: 16,
                 background: 'var(--surface, #18181b)',
-                border: '1px solid rgba(255,255,255,0.1)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 overflow: 'hidden',
               }}
             >
-              <div style={{ height: 3, background: 'linear-gradient(90deg,var(--accent, #00e68a),var(--bb-tint-00c853, #00c853))' }} />
+              <div style={{ height: 3, background: 'var(--accent, #00e68a)' }} />
               <div
                 className="lib-sheetbody"
                 style={{
@@ -281,7 +281,7 @@ export const BbProgramLibraryPicker: React.FC<{
                       padding: '4px 8px',
                       borderRadius: 8,
                       border: 'none',
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
                       color: 'var(--text, #fff)',
                       fontWeight: 700,
                       fontSize: 12,
@@ -305,12 +305,13 @@ export const BbProgramLibraryPicker: React.FC<{
                   autoFocus
                   style={{
                     width: '100%',
+                    minHeight: 48,
                     padding: '10px 12px',
-                    borderRadius: 10,
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    background: 'rgba(0,0,0,0.3)',
-                    color: 'var(--text, #fff)',
-                    fontSize: 12,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-2, #181d26)',
+                    color: 'var(--text, #f8fafc)',
+                    fontSize: 16,
                     boxSizing: 'border-box',
                     marginBottom: 10,
                   }}
@@ -328,8 +329,8 @@ export const BbProgramLibraryPicker: React.FC<{
                       cursor: 'pointer',
                       fontSize: 10,
                       fontWeight: 700,
-                      background: favOnly ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: favOnly ? '1px solid rgba(245,158,11,0.5)' : '1px solid rgba(255,255,255,0.06)',
+                      background: favOnly ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
+                      border: favOnly ? '1px solid var(--warn-soft, rgba(255,165,2,0.14))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: favOnly ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)',
                     }}
                   >
@@ -349,8 +350,8 @@ export const BbProgramLibraryPicker: React.FC<{
                           cursor: 'pointer',
                           fontSize: 10,
                           fontWeight: 700,
-                          background: active ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.04)',
-                          border: active ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.06)',
+                          background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                          border: active ? '1px solid var(--accent-soft, rgba(0,230,138,0.14))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: active ? ACCENT : 'var(--text, #fff)',
                         }}
                       >
@@ -397,8 +398,8 @@ export const BbProgramLibraryPicker: React.FC<{
                             textAlign: 'left',
                             fontSize: 11,
                             fontWeight: isSel ? 700 : 500,
-                            background: isSel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                            border: isSel ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.06)',
+                            background: isSel ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                            border: isSel ? '1px solid var(--accent-soft, rgba(0,230,138,0.14))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             color: isSel ? ACCENT : 'var(--text, #fff)',
                           }}
                         >
@@ -450,8 +451,8 @@ export const BbProgramLibraryPicker: React.FC<{
                             minWidth: 44,
                             borderRadius: 10,
                             cursor: 'pointer',
-                            border: '1px solid rgba(255,255,255,0.08)',
-                            background: isFav ? 'rgba(245,158,11,0.12)' : 'rgba(255,255,255,0.03)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            background: isFav ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
                             color: isFav ? 'var(--warning, #f59e0b)' : 'var(--text-dim, rgba(255,255,255,0.65))',
                             fontSize: 16,
                             fontWeight: 700,
@@ -472,7 +473,7 @@ export const BbProgramLibraryPicker: React.FC<{
                     padding: '10px',
                     borderRadius: 8,
                     minHeight: 44,
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'transparent',
                     color: 'var(--text, #fff)',
                     fontWeight: 700,

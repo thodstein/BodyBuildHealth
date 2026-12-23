@@ -8,6 +8,7 @@ import {
   btnPrimary,
   chip,
   chipActive,
+  diaryDarkTokens,
   glassSection,
   main as pageMain,
   tableTh,
@@ -230,11 +231,9 @@ const input: React.CSSProperties = {
   width: '100%',
   boxSizing: 'border-box',
   padding: '12px 14px',
-  borderRadius: 14,
-  border: '1px solid rgba(255,255,255,0.11)',
-  background: 'rgba(255,255,255,0.06)',
-  backdropFilter: 'blur(10px)',
-  WebkitBackdropFilter: 'blur(10px)',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
   color: colors.text,
   fontSize: 16,
   outline: 'none',
@@ -244,18 +243,15 @@ const input: React.CSSProperties = {
 };
 const tintCard = (bg: string, border: string): React.CSSProperties => ({
   padding: 15,
-  borderRadius: 16,
-  background: `linear-gradient(135deg, ${bg}, transparent 72%), rgba(28,28,32,0.68)`,
-  backdropFilter: 'blur(16px) saturate(150%)',
-  WebkitBackdropFilter: 'blur(16px) saturate(150%)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1, #12161d)',
   border: `1px solid ${border}`,
-  boxShadow: '0 8px 24px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.05)',
+  borderLeft: `3px solid ${border}`,
+  boxShadow: 'var(--ath-shadow-card)',
   marginBottom: 12,
 });
 const card: React.CSSProperties = {
   ...glassSection,
-  backdropFilter: 'blur(18px) saturate(150%)',
-  WebkitBackdropFilter: 'blur(18px) saturate(150%)',
 };
 const infoCard: React.CSSProperties = tintCard('rgba(59,130,246,.14)', 'rgba(59,130,246,.28)');
 const goodCard: React.CSSProperties = tintCard(
@@ -995,6 +991,7 @@ ${archiveNote}
       aria-label={L('Дневник давления')}
       tabIndex={-1}
       style={{
+        ...diaryDarkTokens,
         position: 'fixed',
         inset: 0,
         top: 0,
@@ -1002,8 +999,7 @@ ${archiveNote}
         right: 0,
         bottom: 0,
         zIndex: 2000,
-        background:
-          'radial-gradient(1000px 560px at 14% -12%, rgba(239,68,68,0.14), transparent 64%), radial-gradient(760px 460px at 100% -6%, rgba(248,113,113,0.08), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
+        background: 'var(--surface-canvas, #090b0f)',
         color: colors.text,
         overflowY: 'auto',
         overflowX: 'hidden',
@@ -2192,8 +2188,7 @@ ${archiveNote}
             position: 'fixed',
             inset: 0,
             zIndex: 2100,
-            background: 'rgba(5,5,9,0.66)',
-            backdropFilter: 'blur(10px)',
+            background: 'rgba(5,5,9,0.82)',
             display: 'flex',
             overflowY: 'auto',
             padding: 16,

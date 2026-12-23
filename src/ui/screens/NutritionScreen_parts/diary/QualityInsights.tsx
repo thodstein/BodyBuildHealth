@@ -86,7 +86,7 @@ export const QualityInsights: React.FC<QualityInsightsProps> = ({
         <input value={mealMood[selectedDate]?.note || ''} onChange={e => onSaveMealMood(selectedDate, { ...(mealMood[selectedDate] || { satiety: 0, enjoyment: 0, note: '' }), note: e.target.value })}
           placeholder="Заметка о питании..." aria-label="Заметка"
           className="nd-mood-note"
-          style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#202023',
+          style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: 'var(--surface-2, #181d26)',
             border: '1px solid rgba(255,255,255,0.06)', color: '#fff', fontSize: 16, boxSizing: 'border-box', minHeight: 44 }} />
       </div>
 

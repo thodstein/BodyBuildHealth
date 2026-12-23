@@ -85,14 +85,14 @@ export const CalcProfileCard: React.FC<Props> = ({ state, onStateChange }) => {
   const renderPopup = (def: typeof FIELD_DEFS[0]) => {
     const val = profile[def.key] ?? '';
     return (
-      <div key={def.key} style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.8)' }} onClick={() => setPopup(null)}>
-        <div onClick={e => e.stopPropagation()} style={{ width: '80%', maxWidth: 280, borderRadius: 14, background: '#1a1a1d', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-          <div style={{ height: 2, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+      <div key={def.key} style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(6,8,12,0.82)' }} onClick={() => setPopup(null)}>
+        <div onClick={e => e.stopPropagation()} style={{ width: '80%', maxWidth: 280, borderRadius: 14, background: 'var(--surface-1, #12161d)', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+          <div style={{ height: 2, background: '#00e68a' }} />
           <div style={{ padding: 16 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#00e68a', marginBottom: 8 }}>{def.icon} {def.label}</div>
             {def.popupType === 'number' && (
               <input type="number" autoFocus value={tempVal !== '' ? tempVal : val} onChange={e => setTempVal(e.target.value)} placeholder={`в ${def.sublabel || ''}`}
-                style={{ width: '100%', padding: '10px', borderRadius: 8, fontSize: 11, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', boxSizing: 'border-box', outline: 'none' }} />
+                style={{ width: '100%', padding: '10px', borderRadius: 8, fontSize: 11, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', boxSizing: 'border-box', outline: 'none' }} />
             )}
             {def.popupType === 'select' && def.options && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4 }}>
@@ -101,7 +101,7 @@ export const CalcProfileCard: React.FC<Props> = ({ state, onStateChange }) => {
                     padding: '8px 4px', borderRadius: 8, fontSize: 9, fontWeight: 600, cursor: 'pointer',
                     border: String(val) === opt ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
                     background: String(val) === opt ? 'rgba(0,230,138,0.1)' : 'transparent',
-                    color: String(val) === opt ? '#00e68a' : 'var(--text-dim)'
+                    color: String(val) === opt ? '#00e68a' : 'var(--text-dim, rgba(248,250,252,0.68))'
                   }}>{opt}</button>
                 ))}
               </div>
@@ -119,7 +119,7 @@ export const CalcProfileCard: React.FC<Props> = ({ state, onStateChange }) => {
     <div className="calc-profile" style={{ ...GLASS, padding: 10, marginBottom: 8 }}>
       <div onClick={() => setOpen(!open)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>👤 Профиль</span>
-        <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>
+        <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
           {profile.age || '?'}л · {profile.weight || '?'}кг · {profile.sex || '?'} {open ? '▲' : '▼'}
         </span>
       </div>
@@ -131,9 +131,9 @@ export const CalcProfileCard: React.FC<Props> = ({ state, onStateChange }) => {
               const val = profile[def.key] ?? '';
               return (
                 <button key={def.key} onClick={() => { setPopup(def.key); setTempVal(''); }}
-                  style={{ padding: '6px 4px', borderRadius: 8, fontSize: 9, fontWeight: 600, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.03)', color: 'var(--text-light)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                  style={{ padding: '6px 4px', borderRadius: 8, fontSize: 9, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text-secondary, rgba(248,250,252,0.82))', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                   <span style={{ fontSize: 11 }}>{def.icon}</span>
-                  <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{def.label}</span>
+                  <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{def.label}</span>
                   <span style={{ fontSize: 9, color: 'var(--text)', fontWeight: 700 }}>{val === '' ? '—' : val}{def.sublabel ? ` ${def.sublabel}` : ''}</span>
                 </button>
               );
@@ -150,7 +150,7 @@ export const CalcProfileCard: React.FC<Props> = ({ state, onStateChange }) => {
             </button>
           </div>
           {lastSaved && (
-            <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 4, textAlign: 'center' }}>
+            <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginTop: 4, textAlign: 'center' }}>
               ✓ Сохранено: {new Date(lastSaved).toLocaleTimeString('ru')}
             </div>
           )}

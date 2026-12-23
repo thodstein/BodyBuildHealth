@@ -18,13 +18,13 @@ export const BbCheckCard: React.FC<{ active: boolean; title: string; desc?: stri
     data-on={active ? '1' : '0'}
     onClick={onToggle}
     style={{
-      display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '8px 10px', borderRadius: 12,
-      border: `1px solid ${active ? accent : 'rgba(255,255,255,0.10)'}`, cursor: 'pointer', textAlign: 'left',
-      background: active ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700,
+      display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)',
+      border: `1px solid ${active ? accent : 'var(--border-subtle, rgba(255,255,255,0.08))'}`, cursor: 'pointer', textAlign: 'left',
+      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 12, fontWeight: 700,
     }}
   >
-    <span aria-hidden style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: active ? accent : 'rgba(255,255,255,0.08)', color: active ? 'var(--bb-tint-06281c, #06281c)' : 'var(--text, #fff)', fontSize: 13, fontWeight: 900 }}>{active ? '✓' : ''}</span>
-    <span style={{ lineHeight: 1.25 }}>{title}{desc ? <span style={{ display: 'block', fontSize: 10, fontWeight: 500, color: 'var(--text, #fff)', opacity: 0.85 }}>{desc}</span> : null}</span>
+    <span aria-hidden style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: active ? accent : 'var(--surface-3, #202733)', color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-muted, rgba(248,250,252,0.58))', fontSize: 13, fontWeight: 900 }}>{active ? '✓' : ''}</span>
+    <span style={{ lineHeight: 1.25 }}>{title}{desc ? <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{desc}</span> : null}</span>
   </button>
 );
 
@@ -46,11 +46,11 @@ export const BbNum: React.FC<{ label: string; value: string; onChange: (v: strin
   // <span>, а не <label>: внутри есть кнопки −/+, а <button> внутри <label> —
   // невалидная вложенность и двойной клик (тап по «+» фокусировал инпут и поднимал
   // клавиатуру). Имя поля для скринридера задано через aria-label у input.
-  <span data-bb="num-field" style={{ fontSize: 11, color: 'var(--text, #fff)', display: 'block', minWidth: 0 }}>
+  <span data-bb="num-field" style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted, rgba(248,250,252,0.58))', display: 'block', minWidth: 0 }}>
     <span style={{ display: 'block', marginBottom: 3, lineHeight: 1.2 }}>{label}</span>
     <span style={{ display: 'flex', gap: 4, alignItems: 'stretch' }}>
       {step ? (
-        <button type="button" data-bb="num-minus" aria-label={`Уменьшить ${label}`} onClick={() => { const n = bbNum(value); onChange(n != null ? String(Math.max(0, Math.round((n - step) * 10) / 10)) : ''); }} style={{ minWidth: 44, minHeight: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.05)', color: 'var(--text, #fff)', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>−</button>
+        <button type="button" data-bb="num-minus" aria-label={`Уменьшить ${label}`} onClick={() => { const n = bbNum(value); onChange(n != null ? String(Math.max(0, Math.round((n - step) * 10) / 10)) : ''); }} style={{ minWidth: 44, minHeight: 44, borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>−</button>
       ) : null}
       <input
         value={value}
@@ -60,10 +60,10 @@ export const BbNum: React.FC<{ label: string; value: string; onChange: (v: strin
         data-bb="num-input"
         data-testid={testId}
         aria-label={label}
-        style={{ flex: 1, width, minHeight: 44, background: 'rgba(255,255,255,0.05)', color: 'var(--text, #fff)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 10px', fontSize: 16 }}
+        style={{ flex: 1, width, minHeight: 48, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '10px 10px', fontSize: 16, fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}
       />
       {step ? (
-        <button type="button" data-bb="num-plus" aria-label={`Увеличить ${label}`} onClick={() => { const n = bbNum(value); onChange(n != null ? String(Math.round((n + step) * 10) / 10) : String(step)); }} style={{ minWidth: 44, minHeight: 44, borderRadius: 10, border: '1px solid rgba(0,230,138,0.30)', background: 'rgba(0,230,138,0.12)', color: 'var(--text, #fff)', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>+</button>
+        <button type="button" data-bb="num-plus" aria-label={`Увеличить ${label}`} onClick={() => { const n = bbNum(value); onChange(n != null ? String(Math.round((n + step) * 10) / 10) : String(step)); }} style={{ minWidth: 44, minHeight: 44, borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', background: 'var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>+</button>
       ) : null}
     </span>
   </span>
@@ -89,17 +89,17 @@ export const BbSheetSelect: React.FC<{ label: string; value: string; options: Ar
         data-bb="sheet-trigger"
         data-testid={testId}
         onClick={() => setOpen((o) => !o)}
-        style={{ width: '100%', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.05)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
+        style={{ width: '100%', minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 13, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
       >
-        <span style={{ fontSize: 10, fontWeight: 500, color: 'var(--text, #fff)', opacity: 0.8 }}>{label}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>{label}</span>
         <span style={{ flex: 1 }}>{cur ? cur.label : '— выбери —'}</span>
-        <span aria-hidden style={{ color: 'var(--text, #fff)', opacity: 0.8 }}>▾</span>
+        <span aria-hidden style={{ color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>▾</span>
       </button>
       {open && (
-        <span data-bb="sheet-backdrop" onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 60, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-          <span role="dialog" aria-modal="true" aria-label={label} data-bb="sheet-card" onClick={(e) => e.stopPropagation()} style={{ width: 'min(560px, 100%)', maxHeight: '70vh', overflowY: 'auto', background: 'var(--bb-tint-101827, #101827)', border: '1px solid rgba(255,255,255,0.12)', borderBottom: 'none', borderRadius: '18px 18px 0 0', padding: '12px 12px calc(16px + env(safe-area-inset-bottom, 0px))' }}>
-            <span style={{ display: 'block', width: 40, height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.2)', margin: '0 auto 10px' }} />
-            <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 8 }}>{label}</span>
+        <span data-bb="sheet-backdrop" onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(6,8,12,0.82)', zIndex: 60, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+          <span role="dialog" aria-modal="true" aria-label={label} data-bb="sheet-card" onClick={(e) => e.stopPropagation()} style={{ width: 'min(560px, 100%)', maxHeight: '70vh', overflowY: 'auto', background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', borderBottom: 'none', borderRadius: 'var(--ath-radius-lg, 18px) var(--ath-radius-lg, 18px) 0 0', boxShadow: 'var(--ath-shadow-elevated, 0 14px 36px rgba(0,0,0,0.42))', padding: '12px 12px calc(16px + env(safe-area-inset-bottom, 0px))' }}>
+            <span style={{ display: 'block', width: 40, height: 4, borderRadius: 4, background: 'var(--surface-3, #202733)', margin: '0 auto 10px' }} />
+            <span style={{ display: 'block', fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 8 }}>{label}</span>
             {options.map((o) => (
               <button
                 key={o.id}
@@ -108,13 +108,13 @@ export const BbSheetSelect: React.FC<{ label: string; value: string; options: Ar
                 data-bb="sheet-option"
                 data-active={value === o.id ? '1' : '0'}
                 onClick={() => { onChange(o.id); setOpen(false); }}
-                style={{ width: '100%', minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', marginBottom: 6, borderRadius: 12, border: `1px solid ${value === o.id ? 'rgba(0,230,138,0.45)' : 'rgba(255,255,255,0.10)'}`, background: value === o.id ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
+                style={{ width: '100%', minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', marginBottom: 6, borderRadius: 'var(--ath-radius-sm, 10px)', border: `1px solid ${value === o.id ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`, background: value === o.id ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 13, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
               >
-                <span aria-hidden style={{ width: 20, height: 20, borderRadius: 10, border: '1px solid rgba(255,255,255,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>{value === o.id ? '●' : ''}</span>
-                <span style={{ flex: 1 }}>{o.label}{o.hint ? <span style={{ display: 'block', fontSize: 10, fontWeight: 500, color: 'var(--text, #fff)', opacity: 0.8 }}>{o.hint}</span> : null}</span>
+                <span aria-hidden style={{ width: 20, height: 20, borderRadius: 10, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--accent, #00e68a)' }}>{value === o.id ? '●' : ''}</span>
+                <span style={{ flex: 1 }}>{o.label}{o.hint ? <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{o.hint}</span> : null}</span>
               </button>
             ))}
-            <button type="button" data-bb="sheet-done" onClick={() => setOpen(false)} style={{ width: '100%', minHeight: 48, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg,var(--accent, #00e68a),var(--bb-tint-00c853, #00c853))', color: 'var(--bb-tint-06281c, #06281c)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>Готово</button>
+            <button type="button" data-bb="sheet-done" onClick={() => setOpen(false)} style={{ width: '100%', minHeight: 48, borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid transparent', background: 'var(--accent-gradient, linear-gradient(135deg, var(--accent, #00e68a), var(--bb-tint-00c853, #00c853)))', color: 'var(--accent-contrast, #06281c)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>Готово</button>
           </span>
         </span>
       )}

@@ -8,8 +8,20 @@ import { loadTrainingProfile } from './training-profile';
 import { applyToPlanner } from './planner-bridge';
 import { PopupNumber, PopupSelect, PopupToggle, CalcSection, MetricCard } from '../SRCBBScreen_parts/TrainingPopups';
 
-const ACCENT = '#00e68a';
-const APPLY_BOX: React.CSSProperties = { marginTop: 8, padding: 12, borderRadius: 12, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)' };
+const ACCENT = 'var(--accent, #00e68a)';
+const ACCENT_CONTRAST = 'var(--accent-contrast, #06281c)';
+const ACCENT_SOFT = 'var(--accent-soft, rgba(0, 230, 138, 0.14))';
+const ACCENT_LINE = 'var(--accent-line, rgba(0, 230, 138, 0.45))';
+const ACCENT_GRAD = 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))';
+const TEXT = 'var(--text, #f8fafc)';
+const TEXT_MUTED = 'var(--text-muted, rgba(248, 250, 252, 0.58))';
+const SURFACE_2 = 'var(--surface-2, #181d26)';
+const BORDER_SUBTLE = 'var(--border-subtle, rgba(255, 255, 255, 0.08))';
+const WARN = 'var(--warning, #ffa502)';
+const WARN_SOFT = 'var(--warn-soft, rgba(255, 165, 2, 0.14))';
+const APPLY_BOX: React.CSSProperties = { marginTop: 8, padding: 12, borderRadius: 'var(--ath-radius-sm, 10px)', background: SURFACE_2, border: `1px solid ${BORDER_SUBTLE}` };
+const APPLY_BTN: React.CSSProperties = { width: '100%', minHeight: 44, padding: '10px 12px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid transparent', cursor: 'pointer', background: ACCENT_GRAD, color: ACCENT_CONTRAST, fontWeight: 800, fontSize: 13 };
+const CHIP_BASE: React.CSSProperties = { minHeight: 44, padding: '0 12px', borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: 'pointer' };
 
 const SEVERITY_LABELS: Record<string, string> = { none: 'Нет', mild: 'Лёгкая', moderate: 'Средняя', severe: 'Тяжёлая' };
 
@@ -77,9 +89,9 @@ export const LoadSafetyCard: React.FC<{ initialSubTab?: SubTab }> = ({ initialSu
     switch (subTab) {
       case 'ortho':
         return (
-          <CalcSection icon="🦴" title="Ортопедические ограничения" accent="#f59e0b" desc="Травмы → какие группы щадить">
+          <CalcSection icon="🦴" title="Ортопедические ограничения" accent="var(--mh-warning, #f59e0b)" desc="Травмы → какие группы щадить">
             <div style={{ gridColumn: '1 / -1' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 6 }}>🩹 Отметьте травмированные зоны</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>🩹 Отметьте травмированные зоны</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
                 {['knee','shoulder','lower_back','elbow','wrist','hip','ankle','neck'].map(inj => {
                   const on = injuries.includes(inj);
@@ -87,15 +99,15 @@ export const LoadSafetyCard: React.FC<{ initialSubTab?: SubTab }> = ({ initialSu
                     const list = injuries.split(',').map(s => s.trim()).filter(Boolean);
                     setInjuries(on ? list.filter(x => x !== inj).join(', ') : [...list, inj].join(', '));
                   }} style={{
-                    padding: '5px 10px', borderRadius: 14, fontSize: 10, fontWeight: 700, cursor: 'pointer',
-                    border: on ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.08)',
-                    background: on ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.02)',
-                    color: on ? '#f59e0b' : '#fff',
+                    ...CHIP_BASE,
+                    border: on ? `1px solid ${WARN}` : `1px solid ${BORDER_SUBTLE}`,
+                    background: on ? WARN_SOFT : SURFACE_2,
+                    color: on ? WARN : TEXT,
                   }}>{ {knee:'Колено',shoulder:'Плечо',lower_back:'Поясница',elbow:'Локоть',wrist:'Кисть',hip:'Таз',ankle:'Голеностоп',neck:'Шея'}[inj] || inj }</button>;
                 })}
               </div>
-              <MetricCard title="Ограничения" icon="⚠" accent="#f59e0b">
-                <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
+              <MetricCard title="Ограничения" icon="⚠" accent="var(--warning, #ffa502)">
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
                   {ortho.blockedPatterns.length > 0
                     ? ortho.blockedPatterns.map((g: string) => <div key={g}>• {g}: исключение приоритета, RIR ↑</div>)
                     : <div>Нет ограничений</div>}
@@ -105,50 +117,50 @@ export const LoadSafetyCard: React.FC<{ initialSubTab?: SubTab }> = ({ initialSu
                 <PopupSelect label="Степень колена" value={jointLimitations.knee || 'none'} options={['none','mild','moderate','severe'].map(id => ({ id, label: SEVERITY_LABELS[id] }))} onChange={v => setJointLimitations(p => ({ ...p, knee: v as any }))} />
                 <PopupSelect label="Степень плеча" value={jointLimitations.shoulder || 'none'} options={['none','mild','moderate','severe'].map(id => ({ id, label: SEVERITY_LABELS[id] }))} onChange={v => setJointLimitations(p => ({ ...p, shoulder: v as any }))} />
                 <PopupSelect label="Степень поясницы" value={jointLimitations.spine || 'none'} options={['none','mild','moderate','severe'].map(id => ({ id, label: SEVERITY_LABELS[id] }))} onChange={v => setJointLimitations(p => ({ ...p, spine: v as any }))} />
-                <label style={{ fontSize: 10, color: '#fff' }}>Текущая боль (через запятую)<input value={currentPain} onChange={e => setCurrentPain(e.target.value)} placeholder="колено, плечо" style={{ width:'100%', marginTop:3, padding:8, boxSizing:'border-box', background:'#18181b', color:'#fff', border:'1px solid rgba(255,255,255,.1)', borderRadius:7 }} /></label>
-                <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>{[['rounding_back','Округление спины'],['butt_wink','Клевок таза']].map(([id,label]) => <button key={id} onClick={() => setTechniqueIssues(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])} style={{ padding:'5px 8px', borderRadius:8, cursor:'pointer', color: techniqueIssues.includes(id) ? '#f59e0b' : '#fff', background: techniqueIssues.includes(id) ? 'rgba(245,158,11,.15)' : 'transparent', border:'1px solid rgba(255,255,255,.1)', fontSize:10 }}>{label}</button>)}</div>
-                <div style={{ fontSize:10, color:'#f59e0b' }}>Фаза: <b>{ortho.phase}</b> · стресс суставов: {Object.entries(ortho.jointStressLimits).filter(([,v]) => v < 4).map(([k,v]) => `${k} ${v}/4`).join(', ') || 'без ограничений'}</div>
-                {ortho.recommendations.map((r, i) => <div key={i} style={{ fontSize:10, color:'#fff' }}>• {r}</div>)}
+                <label style={{ fontSize: 10, color: TEXT_MUTED }}>Текущая боль (через запятую)<input value={currentPain} onChange={e => setCurrentPain(e.target.value)} placeholder="колено, плечо" style={{ width:'100%', marginTop:4, padding: '8px 10px', boxSizing:'border-box', background: SURFACE_2, color: TEXT, border: `1px solid ${BORDER_SUBTLE}`, borderRadius: 'var(--ath-radius-sm, 10px)', minHeight: 44, fontSize: 16 }} /></label>
+                <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>{[['rounding_back','Округление спины'],['butt_wink','Клевок таза']].map(([id,label]) => <button key={id} onClick={() => setTechniqueIssues(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])} style={{ minHeight: 44, padding: '0 12px', borderRadius: 'var(--ath-radius-sm, 10px)', cursor: 'pointer', color: techniqueIssues.includes(id) ? WARN : TEXT, background: techniqueIssues.includes(id) ? WARN_SOFT : 'transparent', border: `1px solid ${techniqueIssues.includes(id) ? WARN : BORDER_SUBTLE}`, fontSize: 11 }}>{label}</button>)}</div>
+                <div style={{ fontSize:10, color: WARN }}>Фаза: <b>{ortho.phase}</b> · стресс суставов: {Object.entries(ortho.jointStressLimits).filter(([,v]) => v < 4).map(([k,v]) => `${k} ${v}/4`).join(', ') || 'без ограничений'}</div>
+                {ortho.recommendations.map((r, i) => <div key={i} style={{ fontSize:10, color:'var(--text, #f8fafc)' }}>• {r}</div>)}
               </div>
             </div>
             <PopupToggle label="Применить ортопедию" value={orthoOn} onChange={setOrthoOn} icon="🔄" />
             {orthoOn && <div style={APPLY_BOX}>
-              <button onClick={applyOrtho} style={{ width:'100%', padding:12, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:800, fontSize:12 }}>🛠 Применить к планировщику</button>
+              <button type="button" onClick={applyOrtho} style={APPLY_BTN}>🛠 Применить к планировщику</button>
             </div>}
           </CalcSection>
         );
       case 'weekly':
         return (
-          <CalcSection icon="📅" title="Распределение недели" accent="#22c55e" desc="Количество сессий, готовность, риск">
+          <CalcSection icon="📅" title="Распределение недели" accent="var(--mh-success, #22c55e)" desc="Количество сессий, готовность, риск">
             <PopupNumber label="Сессий/нед" value={sessions} min={2} max={7} onChange={setSessions} />
             <PopupNumber label="PRI (готовность)" value={pri} min={0} max={100} step={10} onChange={setPri} />
             <PopupSelect label="Уровень риска" value={risk} options={[['low','Низкий'],['medium','Средний'],['high','Высокий']].map(([id,label]) => ({ id, label }))} onChange={setRisk} />
             <PopupToggle label="Применить распределение" value={weeklyOn} onChange={setWeeklyOn} icon="🔄" />
             <div style={{ gridColumn: '1 / -1' }}>
-              <MetricCard title="План недели" icon="📋" accent="#22c55e">
-                <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
+              <MetricCard title="План недели" icon="📋" accent="var(--success, #2ed573)">
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
                   {dist.weekPlan.map((d, i) => <div key={i}>• Д{i+1}: {d.difficulty === 'hard' ? '🔴 Тяжёлая' : d.difficulty === 'medium' ? '🟡 Средняя' : '🟢 Лёгкая'} · объём {d.volumeTarget}%</div>)}
                 </div>
               </MetricCard>
               {weeklyOn && <div style={APPLY_BOX}>
-                <button onClick={applyWeekly} style={{ width:'100%', padding:12, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:800, fontSize:12 }}>🛠 Применить к планировщику</button>
+                <button type="button" onClick={applyWeekly} style={APPLY_BTN}>🛠 Применить к планировщику</button>
               </div>}
             </div>
           </CalcSection>
         );
       case 'autoreg':
         return (
-          <CalcSection icon="⚙️" title="RPE-авторегуляция" accent="#a855f7" desc="Вес по RPE, авторегуляция объёма, готовность">
+          <CalcSection icon="⚙️" title="RPE-авторегуляция" accent="var(--mh-violet, #a78bfa)" desc="Вес по RPE, авторегуляция объёма, готовность">
             <PopupNumber label="e1RM (кг)" value={e1rm} min={20} max={500} onChange={setE1rm} />
             <PopupNumber label="RPE (6-10)" value={rpe} min={6} max={10} step={0.5} onChange={setRpe} />
             <PopupNumber label="Повторений" value={repCount} min={1} max={20} onChange={setRepCount} />
             <PopupNumber label="Готовность %" value={readiness} min={0} max={100} step={5} onChange={setReadiness} />
             <PopupNumber label="ACWR" value={acwr} min={0.5} max={2.5} step={0.1} onChange={v => setAcwr(Math.round(v * 10) / 10)} />
             <div style={{ gridColumn: '1 / -1' }}>
-              <MetricCard title="Результат" icon="📊" accent="#a855f7">
+              <MetricCard title="Результат" icon="📊" accent="var(--accent-purple, #a78bfa)">
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: 10 }}>
-                  <div>Рабочий вес: <b style={{color:'#fff'}}>{workWeight.toFixed(1)} кг</b></div>
-                  <div>RPE обратный: <b style={{color:'#fff'}}>{rpeBack.toFixed(1)}</b></div>
+                  <div>Рабочий вес: <b style={{color:'var(--text, #f8fafc)'}}>{workWeight.toFixed(1)} кг</b></div>
+                  <div>RPE обратный: <b style={{color:'var(--text, #f8fafc)'}}>{rpeBack.toFixed(1)}</b></div>
                   <div>Объём ×{reg.volumeMultiplier.toFixed(2)}</div>
                   <div>RIR +{reg.rirShift}</div>
                 </div>
@@ -156,7 +168,7 @@ export const LoadSafetyCard: React.FC<{ initialSubTab?: SubTab }> = ({ initialSu
             </div>
             <PopupToggle label="Применить авторег" value={autoregOn} onChange={setAutoregOn} icon="🔄" />
             {autoregOn && <div style={APPLY_BOX}>
-              <button onClick={applyAutoreg} style={{ width:'100%', padding:12, borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:800, fontSize:12 }}>🛠 Применить к планировщику</button>
+              <button type="button" onClick={applyAutoreg} style={APPLY_BTN}>🛠 Применить к планировщику</button>
             </div>}
           </CalcSection>
         );
@@ -164,14 +176,14 @@ export const LoadSafetyCard: React.FC<{ initialSubTab?: SubTab }> = ({ initialSu
   };
 
   return (
-    <div className="train-loadsafety" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: '#fff' }}>
+    <div className="train-loadsafety ath-scope" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: TEXT }}>
       <div className="train-loadsafety-tabs" style={{ display: 'flex', gap: 3, marginBottom: 10, flexWrap: 'wrap' }}>
         {SUBTABS.map(s => (
-          <button key={s.id} onClick={() => setSubTab(s.id)} style={{
-            padding: '6px 12px', borderRadius: 20, fontSize: 10, fontWeight: 600, cursor: 'pointer',
-            border: subTab === s.id ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
-            background: subTab === s.id ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.02)',
-            color: subTab === s.id ? '#00e68a' : '#fff',
+          <button key={s.id} type="button" aria-pressed={subTab === s.id} onClick={() => setSubTab(s.id)} style={{
+            ...CHIP_BASE, minHeight: 44, borderRadius: 'var(--ath-radius-sm, 10px)', fontSize: 12,
+            border: subTab === s.id ? `1px solid ${ACCENT_LINE}` : `1px solid ${BORDER_SUBTLE}`,
+            background: subTab === s.id ? ACCENT_SOFT : SURFACE_2,
+            color: subTab === s.id ? ACCENT : TEXT,
           }}>{s.icon} {s.label}</button>
         ))}
       </div>

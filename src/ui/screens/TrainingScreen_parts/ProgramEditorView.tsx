@@ -94,8 +94,8 @@ import {
   IN,
   panelStyle,
   STEP_PILL,
-  UI_METRICS,
-} from './training-ui';
+} from './ManualUI';
+import { UI_METRICS } from './training-ui';
 import {
   ManualHeader,
   ManualStepper,
@@ -2854,7 +2854,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
 
   return (
     <div
-      className="manual-constructor manual-constructor--editor"
+      className="manual-constructor manual-constructor--editor ath-scope"
       ref={editorRootRef}
       style={{
         display: 'flex',
@@ -2865,10 +2865,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       }}
     >
       <style>{`${MANUAL_STYLE_TAG}${EDITOR_DENSITY_CSS}`}</style>
-      {/* Компактная панель действий закреплена под шапкой конструктора
-            (top = --manual-sticky-h): «Сохранить» и «⋯» всегда под рукой.
-            Два ряда экспорта остаются в потоке ниже — иначе панель действий
-            (~335px) вместе с шапкой съедала бы почти весь экран телефона. */}
+      {/* Компактная панель действий — в потоке под шапкой (Athletic Precision:
+            без плавающих шапок): «Сохранить» и «⋯» сразу над контентом. */}
       <div className="editor-compactbar" ref={compactBarRef}>
         <button
           type="button"
@@ -2883,8 +2881,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             minHeight: 44,
             padding: 0,
             fontSize: 15,
-            borderColor: 'rgba(255,255,255,0.14)',
-            background: 'rgba(255,255,255,0.04)',
+            borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
           }}
         >
           ←
@@ -2927,7 +2925,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             padding: '7px 14px',
             fontSize: 11,
             minHeight: 44,
-            boxShadow: '0 4px 14px rgba(0,230,138,0.22)',
+            boxShadow: 'none',
           }}
         >
           {savedFlash ? '💾 Сохранено ✓' : '💾 Сохранить'}
@@ -2947,11 +2945,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             minWidth: 44,
             height: 44,
             minHeight: 44,
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             cursor: 'pointer',
-            background: showMore ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
-            border: showMore ? '1px solid rgba(0,230,138,0.32)' : '1px solid rgba(255,255,255,0.10)',
-            color: showMore ? '#00e68a' : 'rgba(255,255,255,0.65)',
+            background: showMore ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: showMore ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: showMore ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
             fontSize: 16,
           }}
         >
@@ -2968,10 +2966,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             alignItems: 'center',
             gap: 8,
             padding: '8px 10px',
-            borderRadius: 10,
-            background: 'rgba(239,68,68,0.12)',
-            border: '1px solid rgba(239,68,68,0.4)',
-            color: '#fecaca',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+            border: '1px solid rgba(255,71,87,0.4)',
+            color: 'var(--danger, #ff4757)',
             fontSize: 11,
             fontWeight: 700,
             lineHeight: 1.35,
@@ -2988,7 +2986,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             style={{
               border: 'none',
               background: 'transparent',
-              color: '#fecaca',
+              color: 'var(--danger, #ff4757)',
               cursor: 'pointer',
               fontSize: 12,
               minWidth: 32,
@@ -3007,13 +3005,12 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           gap: 6,
           flexWrap: 'wrap',
           alignItems: 'center',
-          background: 'linear-gradient(180deg, rgba(26,28,38,0.82), rgba(18,20,30,0.68))',
-          borderRadius: 14,
+          background: 'var(--surface-1, #12161d)',
+          borderRadius: 'var(--ath-radius, 14px)',
           padding: '8px 10px',
-          border: '1px solid rgba(255,255,255,0.08)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           borderLeft: `3px solid ${DIR_COLOR[dir]}`,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)',
-          backdropFilter: 'blur(14px)',
+          boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
         }}
       >
         <span
@@ -3039,7 +3036,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               title="Выбранный сплит / фокус / интенсивность / специализация ББ"
               style={{
                 fontSize: 10,
-                color: '#a78bfa',
+                color: 'var(--accent-purple, #a78bfa)',
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
               }}
@@ -3061,9 +3058,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             display: 'flex',
             gap: 4,
             alignItems: 'center',
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.06)',
-            borderRadius: 10,
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: 3,
           }}
         >
@@ -3104,7 +3101,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               cursor: 'pointer',
               background: 'transparent',
               border: '1px solid transparent',
-              color: 'rgba(255,255,255,0.75)',
+              color: 'var(--text-dim, rgba(248,250,252,0.68))',
               fontSize: 13,
             }}
             onClick={undo}
@@ -3127,7 +3124,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               cursor: 'pointer',
               background: 'transparent',
               border: '1px solid transparent',
-              color: 'rgba(255,255,255,0.75)',
+              color: 'var(--text-dim, rgba(248,250,252,0.68))',
               fontSize: 13,
             }}
             onClick={redo}
@@ -3141,9 +3138,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             display: 'flex',
             gap: 4,
             alignItems: 'center',
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.06)',
-            borderRadius: 10,
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: 3,
           }}
         >
@@ -3185,14 +3182,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               flexWrap: 'wrap',
               background: 'rgba(59,130,246,0.06)',
               border: '1px solid rgba(59,130,246,0.14)',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               padding: '3px 6px',
             }}
           >
             <label
               style={{
                 fontSize: 10,
-                color: 'rgba(255,255,255,0.65)',
+                color: 'var(--text-dim, rgba(248,250,252,0.68))',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
@@ -3227,7 +3224,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             <label
               style={{
                 fontSize: 10,
-                color: 'rgba(255,255,255,0.65)',
+                color: 'var(--text-dim, rgba(248,250,252,0.68))',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
@@ -3321,9 +3318,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))',
             gap: 8,
             padding: '10px 12px',
-            borderRadius: 14,
-            background: 'linear-gradient(180deg, rgba(26,28,38,0.92), rgba(18,20,30,0.86))',
-            border: '1px solid rgba(255,255,255,0.08)',
+            borderRadius: 'var(--ath-radius, 14px)',
+            background: 'var(--surface-1, #12161d)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           <button
@@ -3334,11 +3331,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               alignItems: 'flex-start',
               gap: 2,
               padding: '10px 11px',
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: isAutoFilling || !autoFillSupported ? 'not-allowed' : 'pointer',
-              background: 'rgba(0,230,138,0.08)',
-              border: '1px solid rgba(0,230,138,0.22)',
-              color: '#00e68a',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+              color: 'var(--accent, #00e68a)',
               opacity: isAutoFilling || !autoFillSupported ? 0.5 : 1,
               minHeight: 56,
               textAlign: 'left',
@@ -3363,11 +3360,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               alignItems: 'flex-start',
               gap: 2,
               padding: '10px 11px',
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
               background: 'rgba(245,158,11,0.06)',
               border: '1px solid rgba(245,158,11,0.18)',
-              color: '#f59e0b',
+              color: 'var(--warning, #f59e0b)',
               minHeight: 56,
               textAlign: 'left',
             }}
@@ -3385,7 +3382,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 alignItems: 'flex-start',
                 gap: 2,
                 padding: '10px 11px',
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 background: 'rgba(96,165,250,0.06)',
                 border: '1px solid rgba(96,165,250,0.18)',
@@ -3419,11 +3416,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 alignItems: 'flex-start',
                 gap: 2,
                 padding: '10px 11px',
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 background: 'rgba(245,158,11,0.08)',
                 border: '1px solid rgba(245,158,11,0.22)',
-                color: '#f59e0b',
+                color: 'var(--warning, #f59e0b)',
                 minHeight: 56,
                 textAlign: 'left',
               }}
@@ -3446,11 +3443,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 alignItems: 'flex-start',
                 gap: 2,
                 padding: '10px 11px',
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 background: 'rgba(167,139,250,0.08)',
                 border: '1px solid rgba(167,139,250,0.18)',
-                color: '#a78bfa',
+                color: 'var(--accent-purple, #a78bfa)',
                 minHeight: 56,
                 textAlign: 'left',
               }}
@@ -3468,11 +3465,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               alignItems: 'flex-start',
               gap: 2,
               padding: '10px 11px',
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
-              background: 'rgba(0,230,138,0.08)',
-              border: '1px solid rgba(0,230,138,0.18)',
-              color: '#00e68a',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+              color: 'var(--accent, #00e68a)',
               minHeight: 56,
               textAlign: 'left',
             }}
@@ -3495,7 +3492,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         }}
       />
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 14, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>
+        <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', letterSpacing: -0.2 }}>
           {EDITOR_STEP_INFO[estep].title}
         </span>
         <span style={{ fontSize: 11, color: DIM, lineHeight: 1.3 }}>{EDITOR_STEP_INFO[estep].hint}</span>
@@ -3536,7 +3533,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     padding: '8px 16px',
                     fontSize: 12,
                     minHeight: 44,
-                    color: '#a78bfa',
+                    color: 'var(--accent-purple, #a78bfa)',
                     borderColor: 'rgba(167,139,250,0.3)',
                   }}
                   onClick={() => setEditorLibOpen('library')}
@@ -3562,7 +3559,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', flex: 1, minWidth: 100 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #f59e0b)', flex: 1, minWidth: 100 }}>
             🔗 Калькулятор рекомендует: {bridgeApply.label}
           </span>
           <button
@@ -3597,7 +3594,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12, fontWeight: 850, color: '#a78bfa' }}>👤 Профиль — сводка</span>
+              <span style={{ fontSize: 12, fontWeight: 850, color: 'var(--accent-purple, #a78bfa)' }}>👤 Профиль — сводка</span>
               <span
                 style={{
                   fontSize: 10,
@@ -3619,7 +3616,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   fontSize: 11,
                   minHeight: 34,
                   borderColor: 'rgba(167,139,250,0.35)',
-                  color: '#a78bfa',
+                  color: 'var(--accent-purple, #a78bfa)',
                   background: 'rgba(167,139,250,0.10)',
                 }}
                 onClick={() => setProfileModalOpen(true)}
@@ -3632,9 +3629,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 fontSize: 10,
                 color: DIM_STRONG,
                 lineHeight: 1.55,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
-                borderRadius: 10,
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 padding: '8px 10px',
               }}
             >
@@ -3645,9 +3642,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               <div
                 style={{
                   padding: '8px 10px',
-                  borderRadius: 10,
-                  background: 'rgba(0,230,138,0.07)',
-                  border: '1px solid rgba(0,230,138,0.14)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 2,
@@ -3656,7 +3653,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 <span
                   style={{
                     fontSize: 9,
-                    color: 'rgba(255,255,255,0.45)',
+                    color: 'var(--text-faint, rgba(248,250,252,0.48))',
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: 0.4,
@@ -3664,15 +3661,15 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 >
                   ПМ (присед/жим/тяга)
                 </span>
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                   {tprofile.pmSquat ?? '—'} / {tprofile.pmBench ?? '—'} / {tprofile.pmDead ?? '—'}{' '}
-                  <span style={{ fontWeight: 400, color: 'rgba(255,255,255,0.45)' }}>кг</span>
+                  <span style={{ fontWeight: 400, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>кг</span>
                 </span>
               </div>
               <div
                 style={{
                   padding: '8px 10px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: 'rgba(59,130,246,0.07)',
                   border: '1px solid rgba(59,130,246,0.14)',
                   display: 'flex',
@@ -3683,7 +3680,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 <span
                   style={{
                     fontSize: 9,
-                    color: 'rgba(255,255,255,0.45)',
+                    color: 'var(--text-faint, rgba(248,250,252,0.48))',
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: 0.4,
@@ -3691,14 +3688,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 >
                   Оборудование / слабые
                 </span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                   {tprofile.equipment?.length ?? 0} шт · {tprofile.weakPoints?.length ?? 0} слабых
                 </span>
               </div>
               <div
                 style={{
                   padding: '8px 10px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: 'rgba(245,158,11,0.07)',
                   border: '1px solid rgba(245,158,11,0.14)',
                   display: 'flex',
@@ -3709,7 +3706,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 <span
                   style={{
                     fontSize: 9,
-                    color: 'rgba(255,255,255,0.45)',
+                    color: 'var(--text-faint, rgba(248,250,252,0.48))',
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: 0.4,
@@ -3717,7 +3714,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 >
                   Уровень / стаж
                 </span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                   {tprofile.level ?? '—'} {tprofile.trainingYears ? `· ${tprofile.trainingYears} г` : ''}{' '}
                   {tprofile.onCourse ? '· 💉' : ''}
                 </span>
@@ -3726,7 +3723,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             <div
               style={{
                 fontSize: 10,
-                color: 'rgba(255,255,255,0.45)',
+                color: 'var(--text-faint, rgba(248,250,252,0.48))',
                 display: 'flex',
                 gap: 6,
                 flexWrap: 'wrap',
@@ -3738,7 +3735,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 style={{
                   marginLeft: 'auto',
                   fontSize: 10,
-                  color: '#a78bfa',
+                  color: 'var(--accent-purple, #a78bfa)',
                   cursor: 'pointer',
                   textDecoration: 'underline',
                 }}
@@ -3938,7 +3935,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   <span style={{ fontSize: 11, color: DIM_STRONG }}>
                     🎨 Дизайн периодизации: <b style={{ color: ACCENT }}>{linkedDesign.name}</b>
                     {isProgramDesignStale(program, linkedDesign) && (
-                      <span style={{ color: '#f59e0b', fontWeight: 700 }}> · ⚠ дизайн изменён</span>
+                      <span style={{ color: 'var(--warning, #f59e0b)', fontWeight: 700 }}> · ⚠ дизайн изменён</span>
                     )}
                   </span>
                   <button
@@ -4005,7 +4002,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             if (!bbEmpty && !plEmpty && !armEmpty && !combatEmpty) return null;
             return (
               <div className="constructor-surface" style={{ ...CARD, padding: 12, borderLeft: '3px solid #f59e0b' }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 4 }}>
                   🗓 Недели пока пустые
                 </div>
                 <div style={{ fontSize: 11, color: DIM_STRONG, lineHeight: 1.45, marginBottom: 8 }}>
@@ -4265,7 +4262,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                                   alignItems: 'center',
                                   width: '100%',
                                   padding: '10px 12px',
-                                  borderRadius: 10,
+                                  borderRadius: 'var(--ath-radius-sm, 10px)',
                                   cursor: isOcc ? 'not-allowed' : 'pointer',
                                   textAlign: 'left',
                                   fontSize: 11,
@@ -4313,13 +4310,13 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                                   alignItems: 'center',
                                   width: '100%',
                                   padding: '10px 12px',
-                                  borderRadius: 10,
+                                  borderRadius: 'var(--ath-radius-sm, 10px)',
                                   cursor: 'pointer',
                                   textAlign: 'left',
                                   fontSize: 11,
-                                  background: 'rgba(255,255,255,0.03)',
-                                  border: '1px solid rgba(255,255,255,0.06)',
-                                  color: '#fff',
+                                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                  color: 'var(--text, #f8fafc)',
                                   minHeight: 44,
                                 }}
                               >
@@ -4373,7 +4370,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       {estep === 'weeks' && dir === 'bb' && (
         <>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📊 Статистика плана</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📊 Статистика плана</span>
             <span style={{ fontSize: 10, color: DIM }}>Объём, RIR и нагрузка по неделям</span>
           </div>
           <PlanStatsPanel program={program} execWeek={execWeek} onCourse={tprofile.onCourse ?? false} />
@@ -4556,7 +4553,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                             fontSize: 11,
                             minHeight: 36,
                             borderColor: 'rgba(239,68,68,0.3)',
-                            color: '#ef4444',
+                            color: 'var(--danger, #ef4444)',
                           }}
                         >
                           − {GROUP_RU[o.muscle] ?? o.muscle} ({o.peakSets}/{o.mrv})
@@ -4588,7 +4585,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   flexWrap: 'wrap',
                 }}
               >
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #f59e0b)' }}>
                   ⚠ Дней {expected} ↔ в неделе {actual}
                 </span>
                 <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>
@@ -4724,20 +4721,20 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             ...CARD,
             padding: 12,
             borderLeft: '3px solid #00e68a',
-            background: 'linear-gradient(180deg, rgba(0,230,138,0.08), rgba(255,255,255,0.02))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 850, color: '#00e68a' }}>🧭 Что дальше?</span>
+            <span style={{ fontSize: 12, fontWeight: 850, color: 'var(--accent, #00e68a)' }}>🧭 Что дальше?</span>
             <span
               style={{
                 fontSize: 10,
                 color: DIM,
-                background: 'rgba(0,230,138,0.08)',
-                border: '1px solid rgba(0,230,138,0.14)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                 borderRadius: 20,
                 padding: '2px 7px',
               }}
@@ -4774,7 +4771,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 icon: '✏️',
                 title: 'Добавьте название',
                 desc: 'Без названия Итог не будет качественным — 3+ символов.',
-                color: '#ef4444',
+                color: 'var(--danger, #ef4444)',
                 btn: 'К параметрам →',
                 action: () => {
                   setEstep('params');
@@ -4798,7 +4795,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 icon: '⚡',
                 title: 'Заполните пустые тренировки',
                 desc: 'Есть дни без упражнений — 1 клик по «Заполнить пустые» добавит базу под ваш зал.',
-                color: '#f59e0b',
+                color: 'var(--warning, #f59e0b)',
                 btn: 'К упражнениям ↓',
                 action: () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }),
               };
@@ -4807,7 +4804,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 icon: '⚖️',
                 title: 'Выровняйте дни',
                 desc: `meta ${program.meta.daysPerWeek}д ↔ в неделе ${guideWeeks[0]?.sessions.length}д — нажмите Выровнять.`,
-                color: '#f59e0b',
+                color: 'var(--warning, #f59e0b)',
                 btn: 'Выровнять',
                 action: () => {
                   try {
@@ -4910,7 +4907,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   .map((o: any) => GROUP_RU[o.muscle] ?? o.muscle)
                   .join(', ')}`,
                 desc: `> MRV — снимем 1 сет у ${GROUP_RU[overs[0].muscle] ?? overs[0].muscle}.`,
-                color: '#ef4444',
+                color: 'var(--danger, #ef4444)',
                 btn: 'Снять сет',
                 action: () => {
                   try {
@@ -4936,7 +4933,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 icon: '🔄',
                 title: 'Добавьте делод',
                 desc: `${g.totalWeeks} нед без делода — каждая 4-я нед −30% объёма.`,
-                color: '#f59e0b',
+                color: 'var(--warning, #f59e0b)',
                 btn: 'К неделям',
                 action: () => {},
               };
@@ -4959,7 +4956,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   alignItems: 'center',
                   gap: 10,
                   padding: '10px 12px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: step.color + '12',
                   border: `1px solid ${step.color}30`,
                 }}
@@ -4982,7 +4979,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: step.color }}>{step.title}</div>
-                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}>{step.desc}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.4 }}>{step.desc}</div>
                 </div>
                 <button
                   onClick={step.action}
@@ -5011,7 +5008,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       {estep === 'weeks' && isPro && dir === 'bb' && program.bb && program.bb.weeks.length > 0 && (
         <>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🛠 Методики для всей программы</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>🛠 Методики для всей программы</span>
             <span style={{ fontSize: 10, color: DIM }}>Интенсивные техники и схемы объёма — на диапазон недель</span>
           </div>
           <BulkApplyCard
@@ -5089,7 +5086,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>📚 Похожие из библиотеки</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>📚 Похожие из библиотеки</span>
                   <span style={{ fontSize: 10, color: DIM }}>умный подбор под цель·уровень·дни·зал — 1 клик</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6 }}>
@@ -5125,7 +5122,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                       >
                         {score >= 5 ? '★' : ''} {score}/7
                       </span>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa', paddingRight: 36 }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', paddingRight: 36 }}>
                         {pr.name}
                       </span>
                       <span style={{ fontSize: 10, color: DIM }}>
@@ -5357,21 +5354,21 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     );
                     return (
                       <div style={{ ...panelStyle('#f59e0b'), padding: 10 }}>
-                        <div style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b', marginBottom: 4 }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 4 }}>
                           🧪 Лабораторная коррекция плана (MRV ×{labAdjust.mrvMultiplier.toFixed(2)})
                         </div>
                         {labAdjust.intensityNote && (
-                          <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>{labAdjust.intensityNote}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>{labAdjust.intensityNote}</div>
                         )}
                         {labAdjust.warnings.length > 0 && (
-                          <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                             {labAdjust.warnings.map((w, i) => (
                               <div key={i}>• {w}</div>
                             ))}
                           </div>
                         )}
                         {labAdjust.deloadRecommended && (
-                          <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginTop: 4 }}>
+                          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--danger, #ef4444)', marginTop: 4 }}>
                             ⚠ Рекомендуется разгрузочная неделя
                           </div>
                         )}
@@ -5379,7 +5376,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                           <div
                             style={{
                               fontSize: 10,
-                              color: '#a78bfa',
+                              color: 'var(--accent-purple, #a78bfa)',
                               marginTop: 6,
                               borderTop: '1px solid rgba(255,255,255,0.06)',
                               paddingTop: 6,
@@ -5610,7 +5607,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     <div style={{ fontSize: 13, fontWeight: 800, color: '#c4b5fd', marginBottom: 3 }}>
                       🏆 ПЛ PRO: диагностика, мёртвые точки и инструменты
                     </div>
-                    <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 8 }}>
                       Анализ применяется только как рекомендация и добавление ассистентов. Исходные упражнения и
                       процентовки ПЛ-цикла не изменяются.
                     </div>
@@ -5663,7 +5660,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                       id: 'tools',
                       title: '🔧 Инструменты тренера',
                       hint: 'Подбор сплита, замены упражнений, история ревизий',
-                      color: '#a78bfa',
+                      color: 'var(--accent-purple, #a78bfa)',
                       content: (
                         <>
                           <SplitConsultant
@@ -5709,7 +5706,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                                 gap: 6,
                                 padding: '4px 6px',
                                 borderRadius: 6,
-                                background: 'rgba(255,255,255,0.02)',
+                                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                               }}
                             >
                               <span
@@ -5739,7 +5736,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                                   padding: '2px 6px',
                                   fontSize: 11,
                                   minHeight: 44,
-                                  color: '#ef4444',
+                                  color: 'var(--danger, #ef4444)',
                                   borderColor: 'rgba(239,68,68,0.3)',
                                 }}
                                 onClick={() => removeRev(realIdx)}
@@ -5765,7 +5762,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       {estep === 'params' && (
         <>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🎛 Основное</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>🎛 Основное</span>
             <span style={{ fontSize: 10, color: DIM }}>Название, цель, уровень и формат недели</span>
           </div>
           {/* Meta — с inline-валидацией для качественного итога */}
@@ -5782,12 +5779,12 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 placeholder="Название программы (≥3 символов)"
               />
               {!(program.meta.title && program.meta.title.trim().length >= 3) && (
-                <span style={{ fontSize: 10, color: '#ef4444' }}>
+                <span style={{ fontSize: 10, color: 'var(--danger, #ef4444)' }}>
                   ⚠ Укажите название — без него Итог не будет качественным
                 </span>
               )}
               {program.meta.title && program.meta.title.trim().length >= 3 && program.meta.title.trim().length < 12 && (
-                <span style={{ fontSize: 10, color: '#f59e0b' }}>
+                <span style={{ fontSize: 10, color: 'var(--warning, #f59e0b)' }}>
                   💡 Более описательное название поможет в списке (напр. «Масса 4д × 8 нед»)
                 </span>
               )}
@@ -5815,9 +5812,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  borderRadius: 10,
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   padding: '8px 10px',
                 }}
               >
@@ -5825,7 +5822,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   style={{
                     fontSize: 10,
                     fontWeight: 700,
-                    color: 'rgba(255,255,255,0.55)',
+                    color: 'var(--text-muted, rgba(248,250,252,0.58))',
                     letterSpacing: 0.3,
                     textTransform: 'uppercase',
                   }}
@@ -5907,9 +5904,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  borderRadius: 10,
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   padding: '8px 10px',
                 }}
               >
@@ -5917,7 +5914,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   style={{
                     fontSize: 10,
                     fontWeight: 700,
-                    color: 'rgba(255,255,255,0.55)',
+                    color: 'var(--text-muted, rgba(248,250,252,0.58))',
                     letterSpacing: 0.3,
                     textTransform: 'uppercase',
                   }}
@@ -6025,7 +6022,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 data-split-incompatible=""
                 style={{
                   fontSize: 10,
-                  color: '#f59e0b',
+                  color: 'var(--warning, #f59e0b)',
                   lineHeight: 1.45,
                   background: 'rgba(245,158,11,0.08)',
                   border: '1px solid rgba(245,158,11,0.22)',
@@ -6059,7 +6056,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   : '✓ ' + program.meta.weeks + ' нед — ок'}
             </span>
             {program.meta.weeks >= 6 && !program.bb?.weeks.some((w) => w.deload) && (
-              <span style={{ color: '#f59e0b' }}>· добавьте делод</span>
+              <span style={{ color: 'var(--warning, #f59e0b)' }}>· добавьте делод</span>
             )}
           </div>
           <div
@@ -6093,18 +6090,18 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               <div
                 style={{
                   padding: '8px 10px',
-                  borderRadius: 10,
-                  background: 'rgba(0,230,138,0.07)',
-                  border: '1px solid rgba(0,230,138,0.16)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
                 }}
               >
-                <span style={{ fontSize: 10, fontWeight: 800, color: '#00e68a' }}>
+                <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                   🎯 Цель: {goalLabelOf(program.meta.goal)}
                 </span>
-                <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   {(() => {
                     const g = program.meta.goal;
                     if (g === 'pl_endurance' || g === 'endurance')
@@ -6130,7 +6127,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               <div
                 style={{
                   padding: '8px 10px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: 'rgba(167,139,250,0.07)',
                   border: '1px solid rgba(167,139,250,0.16)',
                   display: 'flex',
@@ -6138,10 +6135,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   gap: 4,
                 }}
               >
-                <span style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa' }}>
+                <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
                   📶 Уровень: {LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level}
                 </span>
-                <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   {program.meta.level === 'beginner'
                     ? 'MEV ниже, RIR выше, техника приоритет'
                     : program.meta.level === 'intermediate'
@@ -6154,7 +6151,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               <div
                 style={{
                   padding: '8px 10px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: 'rgba(59,130,246,0.07)',
                   border: '1px solid rgba(59,130,246,0.16)',
                   display: 'flex',
@@ -6165,7 +6162,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 <span style={{ fontSize: 10, fontWeight: 800, color: '#60a5fa' }}>
                   🗓 Формат: {program.meta.daysPerWeek}д × {program.meta.weeks}н
                 </span>
-                <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   {program.meta.daysPerWeek < 3
                     ? '3д — минимум для прогрессии'
                     : program.meta.daysPerWeek > 5
@@ -6185,7 +6182,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
 
           {/* F2.5: тренерские заметки (отображаются в PDF) */}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📝 Заметки тренера</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📝 Заметки тренера</span>
             <span style={{ fontSize: 10, color: DIM }}>Видно в PDF и при отправке к выполнению</span>
           </div>
           <ProgramNotes program={program} onChange={onChangeWithUndo} />
@@ -6193,7 +6190,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           {isPro && (
             <>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📈 Авто-периодизация</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📈 Авто-периодизация</span>
                 <span style={{ fontSize: 10, color: DIM }}>Распределить фазы по неделям в один клик</span>
               </div>
               <AutoPeriodizationPanel
@@ -6230,7 +6227,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           )}
           {/* 📚 Шаблоны циклов — используем существующие SPLIT/LMS + периодизацию */}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📚 Шаблоны циклов</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📚 Шаблоны циклов</span>
             <span style={{ fontSize: 10, color: DIM }}>1 клик — сплит ББ или цикл ПЛ из библиотеки</span>
           </div>
           {!isPro && (
@@ -6245,7 +6242,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 flexWrap: 'wrap',
               }}
             >
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>👤 Профиль для качества</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>👤 Профиль для качества</span>
               <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>
                 Веса, оборудование и травмы влияют на подбор упражнений — заполните в «Профессиональном» режиме →
                 Профиль
@@ -6258,7 +6255,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   fontSize: 11,
                   minHeight: 32,
                   borderColor: 'rgba(167,139,250,0.3)',
-                  color: '#a78bfa',
+                  color: 'var(--accent-purple, #a78bfa)',
                 }}
                 onClick={() => onMode('pro')}
               >
@@ -6285,7 +6282,6 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             inset: 0,
             zIndex: 10000,
             background: 'rgba(0,0,0,0.7)',
-            backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -6301,21 +6297,20 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             tabIndex={-1}
             className="train-confirm-card"
             style={{
-              background: 'rgba(26,28,38,0.95)',
-              backdropFilter: 'blur(20px) saturate(160%)',
-              border: '1px solid rgba(245,158,11,0.35)',
-              borderRadius: 16,
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid rgba(245,158,11,0.4)',
+              borderRadius: 'var(--ath-radius, 14px)',
               padding: 20,
               maxWidth: 360,
               width: '100%',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(245,158,11,0.15)',
+              boxShadow: 'var(--ath-shadow-elevated, 0 14px 36px rgba(0,0,0,0.42))',
               outline: 'none',
             }}
           >
-            <div id={exitTitleId} style={{ fontSize: 14, fontWeight: 800, color: '#f59e0b', marginBottom: 8 }}>
+            <div id={exitTitleId} style={{ fontSize: 14, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 8 }}>
               ⚠ Несохранённые изменения
             </div>
-            <div id={exitMessageId} style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 16 }}>
+            <div id={exitMessageId} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5, marginBottom: 16 }}>
               Есть несохранённые изменения. Сохранить перед выходом или выйти без сохранения?
             </div>
             {exitSaveFailed && (
@@ -6345,8 +6340,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   ...BTN,
                   width: '100%',
                   minHeight: 44,
-                  background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
-                  color: '#06281c',
+                  background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                  color: 'var(--accent-contrast, #06281c)',
                 }}
               >
                 💾 Сохранить и выйти
@@ -6373,7 +6368,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   width: '100%',
                   minHeight: 44,
                   borderColor: 'rgba(255,255,255,0.18)',
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                 }}
               >
                 Остаться в редакторе
@@ -6481,9 +6476,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                           flex: 1,
                           textAlign: 'left',
                           padding: '10px 12px',
-                          borderRadius: 10,
-                          background: 'rgba(0,230,138,0.06)',
-                          border: '1px solid rgba(0,230,138,0.18)',
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                          border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                           color: DIM_STRONG,
                           cursor: 'pointer',
                           fontSize: 11,
@@ -6527,7 +6522,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   style={{
                     textAlign: 'left',
                     padding: '10px 12px',
-                    borderRadius: 10,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     background: 'rgba(167,139,250,0.06)',
                     border: '1px solid rgba(167,139,250,0.18)',
                     color: DIM_STRONG,
@@ -6553,7 +6548,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         (program.bb || program.arm || program.combat) && (
           <>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📋 Профиль и ограничения</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📋 Профиль и ограничения</span>
               <span style={{ fontSize: 10, color: DIM }}>оборудование, травмы и настройки прогрессии</span>
             </div>
             <BBConstraintsPanel
@@ -6597,7 +6592,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         !showTableView &&
         (dir === 'bb' || dir === 'pl' || dir === 'hybrid' || dir === 'arm' || dir === 'combat') && (
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>✏️ Редактор недель и дней</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>✏️ Редактор недель и дней</span>
             <span style={{ fontSize: 10, color: DIM }}>Добавляйте дни, упражнения и настраивайте подходы</span>
           </div>
         )}
@@ -6614,7 +6609,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 border: '1px solid rgba(239,68,68,0.35)',
                 color: '#fca5a5',
                 fontSize: 11,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 padding: '8px 10px',
                 lineHeight: 1.5,
               }}
@@ -6659,7 +6654,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             style={{ ...CARD, padding: 10, borderLeft: '3px solid #3b82f6', background: 'rgba(59,130,246,0.06)' }}
           >
             <div style={{ fontSize: 11, fontWeight: 800, color: '#3b82f6' }}>⚡ Powerbuilder (Hybrid)</div>
-            <div style={{ fontSize: 11, color: '#fff', marginTop: 4 }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
               Гибрид ПЛ+ББ — редактируйте ПЛ и ББ части независимо. Баланс дней:{' '}
               {program.hybrid.plRef?.sessionIndices?.length ?? 2} ПЛ +{' '}
               {Math.max(1, program.meta.daysPerWeek - (program.hybrid.plRef?.sessionIndices?.length ?? 2))} ББ ={' '}
@@ -6690,7 +6685,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   flexWrap: 'wrap',
                 }}
               >
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                   {hasNoWeeks ? '⚡ Пустая ББ-часть — 1 клик' : '⚡ Пустые ББ-дни — 1 клик'}
                 </span>
                 <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>
@@ -6846,7 +6841,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   >
                     {iss.level === 'error' ? '✕' : iss.level === 'warning' ? '!' : 'i'}
                   </span>
-                  <span style={{ fontSize: 10, color: '#fff' }}>{iss.message}</span>
+                  <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{iss.message}</span>
                   <span style={{ fontSize: 11, color: DIM, marginLeft: 'auto' }}>{iss.code}</span>
                 </div>
               ))}
@@ -6864,9 +6859,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           alignItems: 'center',
           gap: 8,
           background: 'rgba(15,17,22,0.97)',
-          borderRadius: 12,
+          borderRadius: 'var(--ath-radius-sm, 10px)',
           padding: '8px 10px',
-          border: '1px solid rgba(255,255,255,0.06)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           boxShadow: 'none',
         }}
       >

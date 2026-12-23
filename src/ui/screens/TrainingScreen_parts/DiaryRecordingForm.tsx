@@ -30,7 +30,7 @@ import {
   weightUnitLabel,
 } from '../../../core/profile-units';
 
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--accent, #00e68a)';
 
 const style: Record<string, React.CSSProperties> = {
   input: {
@@ -566,13 +566,13 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
 
   return (
     <div
-      className="train-recordform"
+      className="train-recordform ath-scope"
       style={{
         padding: 12,
-        borderRadius: 14,
-        background: 'rgba(24,24,27,0.42)',
-        backdropFilter: 'blur(12px)' as any,
-        border: '1px solid rgba(255,255,255,0.04)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+        boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
         marginBottom: 8,
       }}
     >

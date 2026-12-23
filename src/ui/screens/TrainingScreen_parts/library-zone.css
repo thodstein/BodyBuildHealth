@@ -1006,21 +1006,19 @@ html:not(.app-native)[data-theme='light'] .train-library .pl-expandcard {
 }
 
 :is(.train-library, .train-exlabcatalog) .lib-back {
-  position: sticky;
-  top: 0;
-  z-index: 15;
+  position: relative;
+  top: auto;
+  z-index: 1;
   align-self: flex-start;
   min-height: 44px;
   padding: 8px 14px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--lz-border);
   background: var(--lz-surface);
   color: var(--lz-text);
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
 }
 
 :is(.train-library, .train-exlabcatalog) .lib-stats {
@@ -1209,9 +1207,9 @@ html:not(.app-native)[data-theme='light'] .train-library .pl-expandcard {
 
 /* ── Методики ──────────────────────────────────────────────────────────── */
 :is(.train-library, .train-exlabcatalog) .lib-composite {
-  position: sticky;
-  top: 0;
-  z-index: 15;
+  position: relative;
+  top: auto;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1221,8 +1219,6 @@ html:not(.app-native)[data-theme='light'] .train-library .pl-expandcard {
   border-radius: 14px;
   background: var(--lz-surface);
   border: 1px solid var(--lz-accent-line);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
   font-size: 12px;
 }
 

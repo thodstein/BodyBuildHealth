@@ -437,7 +437,6 @@ export const SymptomSolverTab: React.FC<{ s: Record<string, any> }> = ({ s }) =>
           padding: '10px 14px', borderRadius: 12,
           background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(0,230,138,0.3)',
           color: '#00e68a', fontSize: 11, fontWeight: 600, textAlign: 'center',
-          backdropFilter: 'blur(8px)',
         }}>{planToast}</div>
       )}
       </div>
@@ -459,7 +458,7 @@ export const SymptomSolverTab: React.FC<{ s: Record<string, any> }> = ({ s }) =>
       {/* ПАНЕЛЬ: Выбранные симптомы → Создать план */}
       {selectedSymptomsList.length > 0 && (
         <div style={{ marginBottom: 10, position: 'relative' }}>
-          <div style={{ padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg, rgba(139,92,246,0.12), rgba(0,230,138,0.08))', border: '1px solid rgba(139,92,246,0.25)' }}>
+          <div style={{ padding: '10px 12px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: '#8b5cf6' }}>
                 ☑ {selectedSymptomsList.length} симптом{selectedSymptomsList.length === 1 ? '' : 'ов'} выбрано
@@ -493,7 +492,7 @@ export const SymptomSolverTab: React.FC<{ s: Record<string, any> }> = ({ s }) =>
               style={{
                 width: '100%', padding: '8px 0', borderRadius: 10, fontSize: 10, fontWeight: 700,
                 cursor: derivedPlan?.substanceIds.length ? 'pointer' : 'not-allowed',
-                background: derivedPlan?.substanceIds.length ? 'linear-gradient(135deg, #8b5cf6, #00e68a)' : 'var(--bg-secondary)',
+                background: derivedPlan?.substanceIds.length ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
                 border: 'none', color: derivedPlan?.substanceIds.length ? '#000' : 'var(--text-dim)',
                 opacity: derivedPlan?.substanceIds.length ? 1 : 0.5,
               }}
@@ -509,7 +508,6 @@ export const SymptomSolverTab: React.FC<{ s: Record<string, any> }> = ({ s }) =>
           padding: '10px 14px', borderRadius: 12,
           background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(0,230,138,0.3)',
           color: '#00e68a', fontSize: 11, fontWeight: 600, textAlign: 'center',
-          backdropFilter: 'blur(8px)',
         }}>{planToast}</div>
       )}
 

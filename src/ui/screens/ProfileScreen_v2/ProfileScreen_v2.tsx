@@ -45,7 +45,7 @@ const PROFILE_DIARY_VIEWS: ProfileDiaryView[] = [
   'cardio',
   'health',
 ];
-import { colors } from './ui';
+import { colors, withAlpha } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { pick, tr, useLocale, type Locale } from './profile-i18n';
 
@@ -358,7 +358,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
 
   return (
     <div
-      className="profile-inner pf-inner"
+      className="profile-inner pf-inner ath-scope"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -369,7 +369,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         minHeight: 0,
       }}
     >
-      {/* Sticky-хедер вкладки — современный APK */}
+      {/* Хедер вкладки — в потоке, плоская поверхность Athletic Precision */}
       <div
         className="profile-head pf-head"
         style={{
@@ -379,13 +379,9 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           // Справа — место под глобальные Sync/EN (absolute top-right), сверху — TG safe-top на web.
           padding: 'calc(var(--tg-safe-top, 0px) + 10px) 104px 10px 12px',
           flexShrink: 0,
-          background: 'rgba(16,16,18,0.85)',
-          backdropFilter: 'blur(20px) saturate(160%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          background: 'var(--surface-1, #12161d)',
+          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           position: 'static',
-          top: 0,
-          zIndex: 20,
         }}
       >
         <button
@@ -397,15 +393,15 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             padding: 0,
             cursor: 'pointer',
             fontSize: 17,
-            color: '#fff',
-            border: '1px solid rgba(255,255,255,0.12)',
-            background: 'rgba(255,255,255,0.06)',
+            color: 'var(--text, #f8fafc)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: 'var(--surface-2, #181d26)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             minHeight: 44,
             minWidth: 44,
-            borderRadius: 13,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
           }}
         >
           ←
@@ -416,13 +412,13 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           style={{
             width: 36,
             height: 36,
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             color: meta.color,
-            background: `linear-gradient(135deg, ${meta.color}2e, ${meta.color}0d)`,
-            border: `1px solid ${meta.color}44`,
+            background: withAlpha(meta.color, '1f'),
+            border: `1px solid ${withAlpha(meta.color, '44')}`,
             flexShrink: 0,
           }}
         >
@@ -434,7 +430,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             style={{
               fontSize: 16,
               fontWeight: 800,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               letterSpacing: -0.3,
               lineHeight: 1.15,
               whiteSpace: 'nowrap',
@@ -447,7 +443,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           <div
             style={{
               fontSize: 10,
-              color: 'rgba(255,255,255,0.55)',
+              color: 'var(--text-dim, rgba(248,250,252,0.68))',
               fontWeight: 600,
               letterSpacing: '0.4px',
               marginTop: 1,
@@ -475,15 +471,15 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           style={{
             padding: 0,
             cursor: 'pointer',
-            color: '#fff',
-            border: '1px solid rgba(255,255,255,0.12)',
-            background: 'rgba(255,255,255,0.06)',
+            color: 'var(--text, #f8fafc)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: 'var(--surface-2, #181d26)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             minHeight: 44,
             minWidth: 44,
-            borderRadius: 13,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             flexShrink: 0,
           }}
         >
@@ -500,13 +496,13 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         aria-label={tr(locale, 'Разделы профиля')}
         style={{
           display: 'flex',
-          gap: 8,
-          padding: '10px 12px',
+          gap: 6,
+          padding: '8px 12px',
           flexShrink: 0,
           overflowX: 'auto',
           scrollbarWidth: 'none',
-          background: 'rgba(16,16,18,0.85)',
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          background: 'var(--surface-1, #12161d)',
+          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         {tabs.map((t) => {
@@ -527,22 +523,24 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 7,
-                padding: '8px 15px',
-                borderRadius: 999,
+                padding: '8px 13px',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 fontSize: 12.5,
-                fontWeight: 800,
+                fontWeight: active ? 800 : 700,
                 minHeight: 44,
                 whiteSpace: 'nowrap',
-                border: `1px solid ${active ? m.color : 'rgba(255,255,255,0.10)'}`,
-                background: active ? `linear-gradient(135deg, ${m.color}30, ${m.color}12)` : 'rgba(255,255,255,0.04)',
-                color: active ? '#fff' : 'rgba(255,255,255,0.7)',
-                boxShadow: active ? `0 4px 16px ${m.color}33, inset 0 1px 0 rgba(255,255,255,0.12)` : 'none',
+                border: `1px solid ${active ? 'var(--accent-line, rgba(0, 230, 138, 0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                background: active ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'transparent',
+                color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
               }}
             >
               <span
                 aria-hidden="true"
-                style={{ display: 'inline-flex', color: active ? m.color : 'rgba(255,255,255,0.6)' }}
+                style={{
+                  display: 'inline-flex',
+                  color: active ? 'var(--accent, #00e68a)' : 'var(--text-muted, rgba(248,250,252,0.58))',
+                }}
               >
                 <NativeIcon name={m.icon} size={14} />
               </span>
@@ -564,8 +562,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           scrollbarWidth: 'thin',
           scrollbarColor: `${colors.border} transparent`,
           WebkitOverflowScrolling: 'touch',
-          background:
-            'radial-gradient(120% 40% at 50% 0%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.06), transparent 70%)',
+          background: 'var(--surface-canvas, #090b0f)',
         }}
       >
         <Suspense
@@ -580,9 +577,9 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
                   key={i}
                   style={{
                     height: h,
-                    borderRadius: 18,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.07)',
+                    borderRadius: 'var(--ath-radius, 14px)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     animation: 'pf-pulse 1.4s ease-in-out infinite',
                   }}
                 />
@@ -667,11 +664,11 @@ const UndoButton: React.FC<{ undoAvailable: boolean; setUndoAvailable: (v: boole
       title={tr(locale, 'Отменить (Ctrl+Z)')}
       className="pf-undo"
       style={{
-        background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.10))',
-        border: '1px solid rgba(59,130,246,0.4)',
-        color: '#fff',
+        background: 'var(--surface-2, #181d26)',
+        border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+        color: 'var(--text, #f8fafc)',
         padding: '8px 14px',
-        borderRadius: 12,
+        borderRadius: 'var(--ath-radius-sm, 10px)',
         fontSize: 12,
         fontWeight: 800,
         cursor: 'pointer',

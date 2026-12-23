@@ -230,7 +230,7 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
             </div>
           </div>
         )}
-        <div data-ss="ped-honesty-note" style={{ fontSize: 12, color: '#fff', opacity: 0.86, lineHeight: 1.45 }}>
+        <div data-ss="ped-honesty-note" style={{ fontSize: 12, color: 'var(--text, #f8fafc)', opacity: 0.86, lineHeight: 1.45 }}>
           {L(
             'ПЭД-контекст не меняет объём: специфических исследований по нагрузке у пользователей ААС нет (mrvMult = 1.00). Дозы не назначаются и не запрашиваются; профиль — только для предупреждений и дисклеймера.',
           )}

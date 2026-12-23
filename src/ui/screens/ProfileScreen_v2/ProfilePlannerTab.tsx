@@ -738,21 +738,22 @@ const ls = (): Storage | null => {
 };
 
 const inputStyle: React.CSSProperties = {
-  minHeight: 44,
-  borderRadius: 12,
+  minHeight: 48,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   padding: '10px 12px',
   // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
   fontSize: 16,
-  color: '#fff',
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  color: 'var(--text, #f8fafc)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   boxSizing: 'border-box',
 };
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: 14,
 };
 
@@ -771,7 +772,7 @@ const PLANNER_DETAIL_CSS = `
 const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   minHeight: 44,
   padding: '8px 14px',
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   fontSize: 12.5,
   fontWeight: 800,
   cursor: 'pointer',
@@ -779,14 +780,14 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   border:
     tone === 'primary'
       ? '1px solid transparent'
-      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'rgba(255,255,255,0.14)'}`,
-  color: tone === 'primary' ? '#0a1f33' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
+      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+  color: tone === 'primary' ? 'var(--accent-contrast, #0a1f33)' : tone === 'danger' ? '#fca5a5' : 'var(--text-secondary, rgba(248,250,252,0.82))',
   background:
     tone === 'primary'
-      ? `linear-gradient(135deg, ${BLUE}, #3b82f6)`
+      ? 'var(--accent-gradient, linear-gradient(135deg, #60a5fa, #3b82f6))'
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
-        : 'rgba(255,255,255,0.05)',
+        : 'var(--surface-2, #181d26)',
 });
 
 const fmtHuman = (iso: string, locale: Locale = 'ru'): string => {
@@ -3811,10 +3812,10 @@ export const ProfilePlannerTab: React.FC<{
           alignItems: 'flex-start',
           gap: 10,
           padding: '10px 12px',
-          borderRadius: 12,
-          border: `1px solid ${t.done ? 'rgba(255,255,255,0.09)' : withAlpha(PRIORITY_COLOR[priority], '3d')}`,
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          border: `1px solid ${t.done ? 'var(--border-subtle, rgba(255,255,255,0.08))' : withAlpha(PRIORITY_COLOR[priority], '3d')}`,
           boxShadow: `inset 3px 0 0 ${PRIORITY_COLOR[priority]}`,
-          background: t.done ? 'rgba(255,255,255,0.025)' : 'rgba(255,255,255,0.045)',
+          background: t.done ? 'var(--surface-1, #12161d)' : 'var(--surface-2, #181d26)',
           opacity: t.done ? 0.62 : 1,
         }}
       >
@@ -3837,9 +3838,9 @@ export const ProfilePlannerTab: React.FC<{
               width: 44,
               minWidth: 44,
               height: 44,
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
-              border: `1px solid ${bulkSelected.includes(t.id) ? withAlpha(BLUE, 'cc') : 'rgba(255,255,255,0.22)'}`,
+              border: `1px solid ${bulkSelected.includes(t.id) ? withAlpha(BLUE, 'cc') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
               background: bulkSelected.includes(t.id) ? withAlpha(BLUE, '33') : 'transparent',
               color: BLUE,
               fontSize: 13,
@@ -3866,9 +3867,9 @@ export const ProfilePlannerTab: React.FC<{
             minWidth: 44,
             height: 44,
             marginTop: 0,
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             cursor: 'pointer',
-            border: `1px solid ${t.done ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.22)'}`,
+            border: `1px solid ${t.done ? withAlpha(BLUE, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
             background: t.done ? withAlpha(BLUE, '33') : 'transparent',
             color: BLUE,
             fontSize: 14,
@@ -3886,7 +3887,7 @@ export const ProfilePlannerTab: React.FC<{
             style={{
               fontSize: 13,
               fontWeight: 700,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               textDecoration: t.done ? 'line-through' : undefined,
               wordBreak: 'break-word',
             }}
@@ -3940,7 +3941,7 @@ export const ProfilePlannerTab: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     color: '#bfdbfe',
                     background: 'rgba(59,130,246,0.14)',
                     border: '1px solid rgba(59,130,246,0.32)',
@@ -3956,7 +3957,7 @@ export const ProfilePlannerTab: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     color: '#c7d2fe',
                     background: 'rgba(99,102,241,0.16)',
                     border: '1px solid rgba(99,102,241,0.35)',
@@ -3971,7 +3972,7 @@ export const ProfilePlannerTab: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     color: '#a7f3d0',
                     background: withAlpha(colors.primary, '24'),
                     border: `1px solid ${withAlpha(colors.primary, '52')}`,
@@ -3989,7 +3990,7 @@ export const ProfilePlannerTab: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     color: sub.done === sub.total ? '#bbf7d0' : '#fde68a',
                     background: sub.done === sub.total ? withAlpha(colors.primary, '24') : 'rgba(245,158,11,0.12)',
                     border: `1px solid ${sub.done === sub.total ? withAlpha(colors.primary, '52') : 'rgba(245,158,11,0.3)'}`,
@@ -4011,7 +4012,7 @@ export const ProfilePlannerTab: React.FC<{
                     maxWidth: '100%',
                     boxSizing: 'border-box',
                     padding: '2px 7px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     color: '#fbcfe8',
                     background: 'rgba(236,72,153,0.12)',
                     border: '1px solid rgba(236,72,153,0.3)',
@@ -4044,7 +4045,7 @@ export const ProfilePlannerTab: React.FC<{
                     fontSize: 10,
                     minHeight: 44,
                     padding: '4px 10px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     cursor: 'pointer',
                     color: '#fde68a',
                     background: 'rgba(245,158,11,0.12)',
@@ -4174,13 +4175,13 @@ export const ProfilePlannerTab: React.FC<{
               minHeight: 44,
               minWidth: 44,
               padding: '4px 8px',
-              borderRadius: 9,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
               fontSize: 11,
               fontWeight: 800,
-              border: `1px solid ${t.pinned === true ? withAlpha(BLUE, '88') : 'rgba(255,255,255,0.12)'}`,
+              border: `1px solid ${t.pinned === true ? withAlpha(BLUE, '88') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
               background: t.pinned === true ? withAlpha(BLUE, '22') : 'transparent',
-              color: t.pinned === true ? '#fff' : colors.textMuted,
+              color: t.pinned === true ? 'var(--text, #f8fafc)' : colors.textMuted,
             }}
           >
             📌
@@ -4222,13 +4223,13 @@ export const ProfilePlannerTab: React.FC<{
                 minHeight: 44,
                 minWidth: 44,
                 padding: '4px 8px',
-                borderRadius: 9,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 fontSize: 12,
                 fontWeight: 800,
-                border: `1px solid ${snoozeMenuFor === t.id ? withAlpha(BLUE, '88') : 'rgba(255,255,255,0.12)'}`,
+                border: `1px solid ${snoozeMenuFor === t.id ? withAlpha(BLUE, '88') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                 background: snoozeMenuFor === t.id ? withAlpha(BLUE, '22') : 'transparent',
-                color: snoozeMenuFor === t.id ? '#fff' : colors.textMuted,
+                color: snoozeMenuFor === t.id ? 'var(--text, #f8fafc)' : colors.textMuted,
               }}
             >
               ⏰
@@ -4247,13 +4248,13 @@ export const ProfilePlannerTab: React.FC<{
               minHeight: 44,
               minWidth: 44,
               padding: '4px 8px',
-              borderRadius: 9,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
               fontSize: 12,
               fontWeight: 800,
-              border: `1px solid ${isOpen ? withAlpha(BLUE, '88') : 'rgba(255,255,255,0.12)'}`,
+              border: `1px solid ${isOpen ? withAlpha(BLUE, '88') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
               background: isOpen ? withAlpha(BLUE, '22') : 'transparent',
-              color: isOpen ? '#fff' : colors.textMuted,
+              color: isOpen ? 'var(--text, #f8fafc)' : colors.textMuted,
             }}
           >
             ⋯
@@ -4269,11 +4270,11 @@ export const ProfilePlannerTab: React.FC<{
               minHeight: 44,
               minWidth: 44,
               padding: '4px 8px',
-              borderRadius: 9,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
               fontSize: 11,
               fontWeight: 800,
-              border: '1px solid rgba(255,255,255,0.12)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               background: 'transparent',
               color: colors.textMuted,
             }}
@@ -4294,11 +4295,11 @@ export const ProfilePlannerTab: React.FC<{
               minHeight: 44,
               minWidth: 44,
               padding: '4px 9px',
-              borderRadius: 9,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
               fontSize: 11,
               fontWeight: 800,
-              border: `1px solid ${confirmDeleteId === t.id ? 'rgba(239,68,68,0.6)' : 'rgba(255,255,255,0.12)'}`,
+              border: `1px solid ${confirmDeleteId === t.id ? 'rgba(239,68,68,0.6)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
               background: confirmDeleteId === t.id ? 'rgba(239,68,68,0.2)' : 'transparent',
               color: confirmDeleteId === t.id ? '#fecaca' : colors.textMuted,
             }}
@@ -4335,7 +4336,7 @@ export const ProfilePlannerTab: React.FC<{
             ←
           </button>
           <div style={{ flex: 1, textAlign: 'center' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }} data-planner="month">
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }} data-planner="month">
               {pick(locale, COACH_MONTH_LABELS[cursor.month], MONTH_EN[cursor.month])} {cursor.year}
             </div>
             <div style={{ fontSize: 11, color: colors.textSubtle }}>
@@ -4419,7 +4420,7 @@ export const ProfilePlannerTab: React.FC<{
                     style={{
                       position: 'relative',
                       minHeight: 44,
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       padding: '4px 2px 8px',
                       display: 'flex',
@@ -4432,12 +4433,12 @@ export const ProfilePlannerTab: React.FC<{
                           ? withAlpha(BLUE, '99')
                           : cell.isToday
                             ? withAlpha(BLUE, '4d')
-                            : 'rgba(255,255,255,0.07)'
+                            : 'var(--border-subtle, rgba(255,255,255,0.08))'
                       }`,
                       background: isSelected
                         ? withAlpha(BLUE, '26')
                         : cell.inMonth
-                          ? 'rgba(255,255,255,0.03)'
+                          ? 'var(--surface-2, #181d26)'
                           : 'transparent',
                       opacity: cell.inMonth ? 1 : 0.42,
                     }}
@@ -4446,7 +4447,7 @@ export const ProfilePlannerTab: React.FC<{
                       style={{
                         fontSize: 12,
                         fontWeight: cell.isToday || isSelected ? 800 : 600,
-                        color: cell.isToday ? BLUE : cell.inMonth ? '#fff' : colors.textMuted,
+                        color: cell.isToday ? BLUE : cell.inMonth ? 'var(--text, #f8fafc)' : colors.textMuted,
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
@@ -4539,28 +4540,28 @@ export const ProfilePlannerTab: React.FC<{
                       minWidth: 78,
                       minHeight: 44,
                       padding: '6px 8px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
                       gap: 3,
                       border: `1px solid ${
-                        active ? withAlpha(BLUE, '99') : total > 0 ? withAlpha(BLUE, '3d') : 'rgba(255,255,255,0.1)'
+                        active ? withAlpha(BLUE, '99') : total > 0 ? withAlpha(BLUE, '3d') : 'var(--border-subtle, rgba(255,255,255,0.08))'
                       }`,
                       background: active
                         ? withAlpha(BLUE, '26')
                         : total > 0
                           ? withAlpha(BLUE, '0f')
-                          : 'rgba(255,255,255,0.02)',
-                      color: '#fff',
+                          : 'var(--surface-1, #12161d)',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     <span
                       style={{
                         fontSize: 10.5,
                         fontWeight: 800,
-                        color: isToday ? BLUE : '#fff',
+                        color: isToday ? BLUE : 'var(--text, #f8fafc)',
                         whiteSpace: 'nowrap',
                       }}
                     >
@@ -4570,7 +4571,7 @@ export const ProfilePlannerTab: React.FC<{
                       {total === 0 ? (
                         <span
                           aria-hidden="true"
-                          style={{ width: 6, height: 2, borderRadius: 2, background: 'rgba(255,255,255,0.16)' }}
+                          style={{ width: 6, height: 2, borderRadius: 2, background: 'var(--border-strong, rgba(255,255,255,0.16))' }}
                         />
                       ) : (
                         Array.from({ length: Math.min(total, 4) }).map((_, i) => (
@@ -4608,7 +4609,7 @@ export const ProfilePlannerTab: React.FC<{
                 flexWrap: 'wrap',
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }} data-planner="year-label">
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }} data-planner="year-label">
                 {L('Год', 'Year')} {yearHeatmap.year}
               </div>
               <div style={{ fontSize: 10.5, color: colors.textSubtle }} data-planner="year-summary">
@@ -4659,7 +4660,7 @@ export const ProfilePlannerTab: React.FC<{
                   const isTod = day.iso === today;
                   const bg =
                     level === 0
-                      ? 'rgba(255,255,255,0.03)'
+                      ? 'var(--surface-2, #181d26)'
                       : level === 1
                         ? withAlpha(BLUE, '1f')
                         : level === 2
@@ -4707,10 +4708,10 @@ export const ProfilePlannerTab: React.FC<{
                               ? BLUE
                               : level > 0
                                 ? withAlpha(BLUE, '40')
-                                : 'rgba(255,255,255,0.07)'
+                                : 'var(--border-subtle, rgba(255,255,255,0.08))'
                         }`,
                         background: bg,
-                        color: level >= 3 ? '#06121f' : '#fff',
+                        color: level >= 3 ? '#06121f' : 'var(--text, #f8fafc)',
                         fontSize: 10.5,
                         fontWeight: 700,
                         fontVariantNumeric: 'tabular-nums',
@@ -4793,7 +4794,7 @@ export const ProfilePlannerTab: React.FC<{
             style={{
               marginTop: 8,
               padding: '10px 12px',
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: `1px solid ${withAlpha(BLUE, '55')}`,
               background: withAlpha(BLUE, '12'),
               display: 'flex',
@@ -4808,7 +4809,7 @@ export const ProfilePlannerTab: React.FC<{
                 `File “${importPending.fileName}”: ${importPending.items.length} tasks${importPending.skipped > 0 ? `, skipped rows: ${importPending.skipped}` : ''}. Existing tasks are not replaced: matching duplicates are skipped, and tasks with a taken id and different content get a new id.`,
               )}
             </div>
-            <div data-planner="import-counts" style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.45 }}>
+            <div data-planner="import-counts" style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
               {pick(
                 locale,
                 `Будет добавлено: ${importPreview.added}${importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}${importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}${importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}`,
@@ -4852,7 +4853,7 @@ export const ProfilePlannerTab: React.FC<{
 
       {/* Умные списки, списки, теги и вид (TickTick) */}
       <div style={cardStyle} data-planner="filters">
-        <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{L('Умные списки')}</div>
+        <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Умные списки')}</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }} data-planner="smart-lists">
           {COACH_SMART_LISTS.map((s) => {
             const active = smart === s.id;
@@ -4891,13 +4892,13 @@ export const ProfilePlannerTab: React.FC<{
                 style={{
                   minHeight: 44,
                   padding: '6px 11px',
-                  borderRadius: 999,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   cursor: 'pointer',
                   fontSize: 11.5,
                   fontWeight: 800,
-                  border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.12)'}`,
-                  background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.03)',
-                  color: active ? '#fff' : colors.textMuted,
+                  border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                  background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
+                  color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                 }}
               >
                 {dayChip ? L('День') : localizedSmartLabel(s.id)}
@@ -4942,13 +4943,13 @@ export const ProfilePlannerTab: React.FC<{
                 style={{
                   minHeight: 44,
                   padding: '6px 11px',
-                  borderRadius: 999,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   cursor: 'pointer',
                   fontSize: 11.5,
                   fontWeight: 800,
-                  border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.12)'}`,
-                  background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.03)',
-                  color: active ? '#fff' : colors.textMuted,
+                  border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                  background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
+                  color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                 }}
               >
                 {chip.label}
@@ -4987,9 +4988,9 @@ export const ProfilePlannerTab: React.FC<{
             style={{
               marginTop: 8,
               padding: 10,
-              borderRadius: 12,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.10)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               display: 'flex',
               flexDirection: 'column',
               gap: 8,
@@ -5042,9 +5043,9 @@ export const ProfilePlannerTab: React.FC<{
                   alignItems: 'center',
                   flexWrap: 'wrap',
                   padding: '6px 8px',
-                  borderRadius: 10,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.07)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 {listRenameId === l.id ? (
@@ -5087,7 +5088,7 @@ export const ProfilePlannerTab: React.FC<{
                         minWidth: 0,
                         fontSize: 12.5,
                         fontWeight: 800,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         overflowWrap: 'anywhere',
                       }}
                     >
@@ -5197,7 +5198,7 @@ export const ProfilePlannerTab: React.FC<{
                   style={{
                     minHeight: 44,
                     padding: '4px 10px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     cursor: 'pointer',
                     fontSize: 11,
                     fontWeight: 800,
@@ -5246,7 +5247,7 @@ export const ProfilePlannerTab: React.FC<{
             placeholder={L('Название фильтра')}
             aria-label={L('Название фильтра')}
             data-planner="filter-name"
-            style={{ ...inputStyle, minHeight: 44, flex: '1 1 140px' }}
+            style={{ ...inputStyle, minHeight: 48, flex: '1 1 140px' }}
           />
           <button
             type="button"
@@ -5270,7 +5271,7 @@ export const ProfilePlannerTab: React.FC<{
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     border: `1px solid ${active ? 'rgba(167,139,250,0.9)' : 'rgba(167,139,250,0.4)'}`,
                     background: active ? 'rgba(167,139,250,0.28)' : 'rgba(167,139,250,0.12)',
                     overflow: 'hidden',
@@ -5290,7 +5291,7 @@ export const ProfilePlannerTab: React.FC<{
                       cursor: 'pointer',
                       border: 'none',
                       background: 'transparent',
-                      color: active ? '#fff' : '#ddd6fe',
+                      color: active ? 'var(--text, #f8fafc)' : '#ddd6fe',
                       fontSize: 11,
                       fontWeight: 800,
                     }}
@@ -5418,13 +5419,13 @@ export const ProfilePlannerTab: React.FC<{
                   style={{
                     minHeight: 44,
                     padding: '6px 11px',
-                    borderRadius: 10,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     cursor: 'pointer',
                     fontSize: 11.5,
                     fontWeight: 800,
-                    border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.12)'}`,
-                    background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.03)',
-                    color: active ? '#fff' : colors.textMuted,
+                    border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                    background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
+                    color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                   }}
                 >
                   {L(VIEW_LABELS[v])}
@@ -5487,7 +5488,7 @@ export const ProfilePlannerTab: React.FC<{
         <div
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
         >
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
             {L('Шаблоны и рутины', 'Templates & routines')}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -5552,7 +5553,7 @@ export const ProfilePlannerTab: React.FC<{
                   gap: 8,
                   marginTop: 8,
                   padding: '6px 10px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   border: `1px solid ${withAlpha(BLUE, '3d')}`,
                   background: withAlpha(BLUE, '12'),
                   fontSize: 11.5,
@@ -5594,9 +5595,9 @@ export const ProfilePlannerTab: React.FC<{
                     data-template-id={tpl.id}
                     style={{
                       padding: '8px 10px',
-                      borderRadius: 10,
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      background: 'rgba(255,255,255,0.03)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: 'var(--surface-2, #181d26)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 6,
@@ -5645,7 +5646,7 @@ export const ProfilePlannerTab: React.FC<{
                       >
                         <div
                           data-planner="template-name-label"
-                          style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', wordBreak: 'break-word' }}
+                          style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)', wordBreak: 'break-word' }}
                         >
                           {tpl.name}
                         </div>
@@ -5724,7 +5725,7 @@ export const ProfilePlannerTab: React.FC<{
       {/* Что подтягивать из приложения */}
       <div style={cardStyle} data-planner="sources">
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{L('Подтягивать в планёр')}</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Подтягивать в планёр')}</div>
           <div style={{ fontSize: 11, color: colors.textSubtle }}>
             {pick(
               locale,
@@ -5755,16 +5756,16 @@ export const ProfilePlannerTab: React.FC<{
                 style={{
                   minHeight: 44,
                   padding: '6px 11px',
-                  borderRadius: 999,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   cursor: 'pointer',
                   fontSize: 11.5,
                   fontWeight: 800,
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
-                  border: `1px solid ${active ? withAlpha(src.color, '99') : 'rgba(255,255,255,0.12)'}`,
-                  background: active ? withAlpha(src.color, '26') : 'rgba(255,255,255,0.03)',
-                  color: active ? '#fff' : colors.textMuted,
+                  border: `1px solid ${active ? withAlpha(src.color, '99') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                  background: active ? withAlpha(src.color, '26') : 'var(--surface-2, #181d26)',
+                  color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                   opacity: active ? 1 : 0.72,
                 }}
               >
@@ -5808,7 +5809,7 @@ export const ProfilePlannerTab: React.FC<{
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }} data-planner="scope-label">
+          <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }} data-planner="scope-label">
             {scopeLabel}
           </div>
           <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
@@ -5832,14 +5833,14 @@ export const ProfilePlannerTab: React.FC<{
               alignItems: 'center',
               marginTop: 8,
               padding: '8px 10px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: `1px solid ${withAlpha(BLUE, '3d')}`,
               background: withAlpha(BLUE, '10'),
             }}
           >
             <span
               data-planner="bulk-count"
-              style={{ fontSize: 11.5, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}
+              style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}
             >
               {pick(locale, `Выбрано: ${bulkValidIds.length}`, `Selected: ${bulkValidIds.length}`)}
             </span>
@@ -5917,7 +5918,7 @@ export const ProfilePlannerTab: React.FC<{
               flexWrap: 'wrap',
               marginTop: 8,
               padding: '6px 10px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: `1px solid ${withAlpha(BLUE, '3d')}`,
               background: withAlpha(BLUE, '12'),
               fontSize: 11.5,
@@ -5930,7 +5931,7 @@ export const ProfilePlannerTab: React.FC<{
                 type="button"
                 onClick={undoBulkDelete}
                 data-planner="bulk-undo"
-                style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: '#fff' }}
+                style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: 'var(--text, #f8fafc)' }}
               >
                 {L('Вернуть', 'Restore')}
               </button>
@@ -5965,7 +5966,7 @@ export const ProfilePlannerTab: React.FC<{
               flexWrap: 'wrap',
               marginTop: 8,
               padding: '6px 10px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: `1px solid ${withAlpha(BLUE, '3d')}`,
               background: withAlpha(BLUE, '12'),
               fontSize: 11.5,
@@ -6003,7 +6004,7 @@ export const ProfilePlannerTab: React.FC<{
             style={{
               marginTop: 8,
               padding: '6px 10px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: '1px solid rgba(239,68,68,0.35)',
               background: 'rgba(239,68,68,0.10)',
               fontSize: 11.5,
@@ -6025,7 +6026,7 @@ export const ProfilePlannerTab: React.FC<{
               gap: 8,
               marginTop: 8,
               padding: '6px 10px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: '1px solid rgba(245,158,11,0.35)',
               background: 'rgba(245,158,11,0.10)',
               fontSize: 11.5,
@@ -6056,7 +6057,7 @@ export const ProfilePlannerTab: React.FC<{
               gap: 8,
               marginTop: 8,
               padding: '6px 10px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: `1px solid ${withAlpha(BLUE, '3d')}`,
               background: withAlpha(BLUE, '12'),
               fontSize: 11.5,
@@ -6088,7 +6089,7 @@ export const ProfilePlannerTab: React.FC<{
               flexWrap: 'wrap',
               marginTop: 8,
               padding: '6px 10px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: '1px solid rgba(239,68,68,0.3)',
               background: 'rgba(239,68,68,0.08)',
               fontSize: 11.5,
@@ -6112,7 +6113,7 @@ export const ProfilePlannerTab: React.FC<{
               type="button"
               onClick={undoDelete}
               data-planner="undo-delete-button"
-              style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: '#fff' }}
+              style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: 'var(--text, #f8fafc)' }}
             >
               {L('Вернуть')}
             </button>
@@ -6226,9 +6227,9 @@ export const ProfilePlannerTab: React.FC<{
                     flexDirection: 'column',
                     gap: 8,
                     padding: 8,
-                    borderRadius: 12,
-                    border: `1px solid ${dragOver ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.08)'}`,
-                    background: dragOver ? withAlpha(BLUE, '12') : 'rgba(255,255,255,0.02)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: `1px solid ${dragOver ? withAlpha(BLUE, '99') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                    background: dragOver ? withAlpha(BLUE, '12') : 'var(--surface-1, #12161d)',
                   }}
                 >
                   <div
@@ -6280,7 +6281,7 @@ export const ProfilePlannerTab: React.FC<{
                     flexDirection: 'column',
                     gap: 8,
                     padding: 8,
-                    borderRadius: 12,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     border: `1px solid ${withAlpha(q.color, '3d')}`,
                     background: withAlpha(q.color, '0d'),
                   }}
@@ -6348,9 +6349,9 @@ export const ProfilePlannerTab: React.FC<{
                     flexDirection: 'column',
                     gap: 8,
                     padding: 8,
-                    borderRadius: 12,
-                    border: `1px solid ${isSelectedDay ? withAlpha(BLUE, '66') : 'rgba(255,255,255,0.08)'}`,
-                    background: isSelectedDay ? withAlpha(BLUE, '0f') : 'rgba(255,255,255,0.02)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: `1px solid ${isSelectedDay ? withAlpha(BLUE, '66') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                    background: isSelectedDay ? withAlpha(BLUE, '0f') : 'var(--surface-1, #12161d)',
                     minWidth: 0,
                   }}
                 >
@@ -6377,11 +6378,11 @@ export const ProfilePlannerTab: React.FC<{
                       gap: 8,
                       flexWrap: 'wrap',
                       padding: '8px 10px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
-                      border: `1px solid ${isSelectedDay ? withAlpha(BLUE, '88') : 'rgba(255,255,255,0.12)'}`,
-                      background: isSelectedDay ? withAlpha(BLUE, '22') : 'rgba(255,255,255,0.04)',
-                      color: '#fff',
+                      border: `1px solid ${isSelectedDay ? withAlpha(BLUE, '88') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                      background: isSelectedDay ? withAlpha(BLUE, '22') : 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
                       fontFamily: 'inherit',
                       textAlign: 'left',
                     }}
@@ -6433,9 +6434,9 @@ export const ProfilePlannerTab: React.FC<{
                           alignItems: 'flex-start',
                           gap: 8,
                           padding: '8px 10px',
-                          borderRadius: 10,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           border: `1px solid ${withAlpha(meta.color, '33')}`,
-                          background: ev.done ? 'rgba(255,255,255,0.02)' : withAlpha(meta.color, '14'),
+                          background: ev.done ? 'var(--surface-1, #12161d)' : withAlpha(meta.color, '14'),
                           opacity: ev.done ? 0.62 : 1,
                           boxShadow: `inset 3px 0 0 ${meta.color}`,
                           minWidth: 0,
@@ -6449,7 +6450,7 @@ export const ProfilePlannerTab: React.FC<{
                             style={{
                               fontSize: 12,
                               fontWeight: 700,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               wordBreak: 'break-word',
                               textDecoration: ev.done ? 'line-through' : undefined,
                             }}
@@ -6508,13 +6509,13 @@ export const ProfilePlannerTab: React.FC<{
                       minHeight: 44,
                       minWidth: 44,
                       padding: '6px 12px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       fontSize: 11.5,
                       fontWeight: 800,
-                      border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.12)'}`,
-                      background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.03)',
-                      color: active ? '#fff' : colors.textMuted,
+                      border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                      background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
+                      color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                     }}
                   >
                     {pick(locale, `${days} дней`, `${days} days`)}
@@ -6583,19 +6584,19 @@ export const ProfilePlannerTab: React.FC<{
                     flexDirection: 'column',
                     gap: 8,
                     padding: 8,
-                    borderRadius: 12,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     border: `1px solid ${
                       g.overdue
                         ? 'rgba(245,158,11,0.35)'
                         : isSelectedDay
                           ? withAlpha(BLUE, '66')
-                          : 'rgba(255,255,255,0.08)'
+                          : 'var(--border-subtle, rgba(255,255,255,0.08))'
                     }`,
                     background: g.overdue
                       ? 'rgba(245,158,11,0.05)'
                       : isSelectedDay
                         ? withAlpha(BLUE, '0f')
-                        : 'rgba(255,255,255,0.02)',
+                        : 'var(--surface-1, #12161d)',
                     minWidth: 0,
                   }}
                 >
@@ -6622,22 +6623,22 @@ export const ProfilePlannerTab: React.FC<{
                       gap: 8,
                       flexWrap: 'wrap',
                       padding: '8px 10px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       border: `1px solid ${
                         isSelectedDay
                           ? withAlpha(BLUE, '88')
                           : g.overdue
                             ? 'rgba(245,158,11,0.4)'
-                            : 'rgba(255,255,255,0.12)'
+                            : 'var(--border-subtle, rgba(255,255,255,0.08))'
                       }`,
-                      background: isSelectedDay ? withAlpha(BLUE, '22') : 'rgba(255,255,255,0.04)',
-                      color: '#fff',
+                      background: isSelectedDay ? withAlpha(BLUE, '22') : 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
                       fontFamily: 'inherit',
                       textAlign: 'left',
                     }}
                   >
-                    <span style={{ fontSize: 12, fontWeight: 800, color: g.overdue ? colors.warning : '#fff' }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: g.overdue ? colors.warning : 'var(--text, #f8fafc)' }}>
                       {headTitle}
                     </span>
                     <span
@@ -6678,9 +6679,9 @@ export const ProfilePlannerTab: React.FC<{
                           alignItems: 'flex-start',
                           gap: 8,
                           padding: '8px 10px',
-                          borderRadius: 10,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           border: `1px solid ${withAlpha(meta.color, '33')}`,
-                          background: ev.done ? 'rgba(255,255,255,0.02)' : withAlpha(meta.color, '14'),
+                          background: ev.done ? 'var(--surface-1, #12161d)' : withAlpha(meta.color, '14'),
                           opacity: ev.done ? 0.62 : 1,
                           boxShadow: `inset 3px 0 0 ${meta.color}`,
                           minWidth: 0,
@@ -6694,7 +6695,7 @@ export const ProfilePlannerTab: React.FC<{
                             style={{
                               fontSize: 12,
                               fontWeight: 700,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               wordBreak: 'break-word',
                               textDecoration: ev.done ? 'line-through' : undefined,
                             }}
@@ -6765,19 +6766,19 @@ export const ProfilePlannerTab: React.FC<{
                 overflowY: 'auto',
                 margin: 'auto 0',
                 padding: 14,
-                borderRadius: 16,
-                border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 'var(--ath-radius, 14px)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: colors.bgSolid,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 8,
-                boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+                boxShadow: 'var(--ath-shadow-elevated)',
                 boxSizing: 'border-box',
                 outline: 'none',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{L('Задача · подробно')}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Задача · подробно')}</div>
                 <button
                   ref={detailCloseRef}
                   type="button"
@@ -6902,8 +6903,8 @@ export const ProfilePlannerTab: React.FC<{
                         style={{
                           minWidth: 44,
                           minHeight: 44,
-                          borderRadius: 10,
-                          border: '1px solid rgba(255,255,255,0.14)',
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                           background: 'transparent',
                           color: colors.textMuted,
                           cursor: 'pointer',
@@ -6923,7 +6924,7 @@ export const ProfilePlannerTab: React.FC<{
                       style={{
                         minHeight: 44,
                         padding: '0 12px',
-                        borderRadius: 10,
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
                         border: `1px dashed ${withAlpha(BLUE, '59')}`,
                         background: 'transparent',
                         color: colors.textMuted,
@@ -6997,9 +6998,9 @@ export const ProfilePlannerTab: React.FC<{
                   flexDirection: 'column',
                   gap: 6,
                   padding: '8px 10px',
-                  borderRadius: 12,
-                  border: '1px solid rgba(255,255,255,0.10)',
-                  background: detailTimeValid ? 'rgba(255,255,255,0.025)' : 'rgba(255,255,255,0.012)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: 'var(--surface-2, #181d26)',
                 }}
               >
                 <div
@@ -7015,7 +7016,7 @@ export const ProfilePlannerTab: React.FC<{
                     style={{
                       fontSize: 11.5,
                       fontWeight: 800,
-                      color: detailTimeValid ? '#fff' : colors.textMuted,
+                      color: detailTimeValid ? 'var(--text, #f8fafc)' : colors.textMuted,
                     }}
                   >
                     {L('Длительность')}
@@ -7058,15 +7059,15 @@ export const ProfilePlannerTab: React.FC<{
                           minHeight: 44,
                           minWidth: 44,
                           padding: '4px 10px',
-                          borderRadius: 12,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           cursor: disabled ? 'not-allowed' : 'pointer',
                           fontSize: 11.5,
                           fontWeight: 800,
                           fontFamily: 'inherit',
                           opacity: disabled ? 0.45 : 1,
-                          border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.14)'}`,
-                          background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.04)',
-                          color: active ? '#fff' : colors.textMuted,
+                          border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                          background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
+                          color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                         }}
                       >
                         {min === null ? L('Нет') : pick(locale, `${min} мин`, `${min} min`)}
@@ -7151,9 +7152,9 @@ export const ProfilePlannerTab: React.FC<{
                           cursor: 'pointer',
                           fontSize: 10.5,
                           fontWeight: 800,
-                          border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.14)'}`,
-                          background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.04)',
-                          color: active ? '#fff' : colors.textMuted,
+                          border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                          background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
+                          color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                         }}
                       >
                         {label}
@@ -7186,7 +7187,7 @@ export const ProfilePlannerTab: React.FC<{
                     }
                     aria-label={L('Интервал повтора в карточке')}
                     data-planner="detail-repeat-interval"
-                    style={{ ...inputStyle, width: 78, minHeight: 44 }}
+                    style={{ ...inputStyle, width: 78, minHeight: 48 }}
                   />
                   {L('дн.')}
                 </label>
@@ -7243,14 +7244,14 @@ export const ProfilePlannerTab: React.FC<{
                           style={{
                             minHeight: 44,
                             padding: '6px 12px',
-                            borderRadius: 12,
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
                             cursor: 'pointer',
                             fontSize: 12,
                             fontWeight: 800,
                             fontFamily: 'inherit',
-                            border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.14)'}`,
-                            background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.04)',
-                            color: active ? '#fff' : colors.textMuted,
+                            border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                            background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
+                            color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                           }}
                         >
                           {L(label)}
@@ -7331,7 +7332,7 @@ export const ProfilePlannerTab: React.FC<{
               </div>
 
               <div data-planner="subtasks">
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                   {L('Подзадачи')}
                   {coachSubtaskProgress(detailTask).total > 0
                     ? ` · ${coachSubtaskProgress(detailTask).done}/${coachSubtaskProgress(detailTask).total}`
@@ -7354,9 +7355,9 @@ export const ProfilePlannerTab: React.FC<{
                           width: 44,
                           minWidth: 44,
                           height: 44,
-                          borderRadius: 10,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           cursor: 'pointer',
-                          border: `1px solid ${s.done ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.22)'}`,
+                          border: `1px solid ${s.done ? withAlpha(BLUE, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
                           background: s.done ? withAlpha(BLUE, '33') : 'transparent',
                           color: BLUE,
                           fontSize: 12,
@@ -7370,7 +7371,7 @@ export const ProfilePlannerTab: React.FC<{
                           flex: 1,
                           minWidth: 0,
                           fontSize: 12,
-                          color: s.done ? colors.textMuted : '#fff',
+                          color: s.done ? colors.textMuted : 'var(--text, #f8fafc)',
                           textDecoration: s.done ? 'line-through' : undefined,
                           wordBreak: 'break-word',
                         }}
@@ -7393,7 +7394,7 @@ export const ProfilePlannerTab: React.FC<{
                           cursor: 'pointer',
                           fontSize: 10.5,
                           fontWeight: 800,
-                          border: '1px solid rgba(255,255,255,0.12)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           background: 'transparent',
                           color: colors.textMuted,
                         }}
@@ -7419,7 +7420,7 @@ export const ProfilePlannerTab: React.FC<{
                     maxLength={COACH_SUBTASK_TITLE_MAX}
                     disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
                     data-planner="subtask-input"
-                    style={{ ...inputStyle, flex: 1, minHeight: 44 }}
+                    style={{ ...inputStyle, flex: 1, minHeight: 48 }}
                   />
                   <button
                     type="button"
@@ -7552,7 +7553,7 @@ export const ProfilePlannerTab: React.FC<{
         {view !== 'week' && smart === 'all' && dayAgenda.length > 0 && (
           <div
             data-planner="auto"
-            style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}
+            style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
           >
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#c4b5fd' }}>
@@ -7576,9 +7577,9 @@ export const ProfilePlannerTab: React.FC<{
                       alignItems: 'flex-start',
                       gap: 9,
                       padding: '9px 11px',
-                      borderRadius: 11,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       border: `1px solid ${withAlpha(meta.color, '33')}`,
-                      background: ev.done ? 'rgba(255,255,255,0.02)' : withAlpha(meta.color, '14'),
+                      background: ev.done ? 'var(--surface-1, #12161d)' : withAlpha(meta.color, '14'),
                       opacity: ev.done ? 0.62 : 1,
                       boxShadow: `inset 3px 0 0 ${meta.color}`,
                     }}
@@ -7591,7 +7592,7 @@ export const ProfilePlannerTab: React.FC<{
                         style={{
                           fontSize: 12.5,
                           fontWeight: 700,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           wordBreak: 'break-word',
                           textDecoration: ev.done ? 'line-through' : undefined,
                         }}
@@ -7627,14 +7628,14 @@ export const ProfilePlannerTab: React.FC<{
                         data-event-id={ev.id}
                         style={{
                           width: 104,
-                          minHeight: 44,
-                          borderRadius: 9,
+                          minHeight: 48,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           padding: '2px 6px',
                           // 16px — порог iOS: меньше — авто-зум страницы при фокусе.
                           fontSize: 16,
                           color: meta.color,
                           fontVariantNumeric: 'tabular-nums',
-                          background: 'rgba(255,255,255,0.04)',
+                          background: 'var(--surface-2, #181d26)',
                           border: `1px solid ${withAlpha(meta.color, '3d')}`,
                           boxSizing: 'border-box',
                         }}
@@ -7654,7 +7655,7 @@ export const ProfilePlannerTab: React.FC<{
                             cursor: 'pointer',
                             fontSize: 10,
                             fontWeight: 800,
-                            border: '1px solid rgba(255,255,255,0.14)',
+                            border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                             background: 'transparent',
                             color: colors.textMuted,
                           }}
@@ -7669,7 +7670,7 @@ export const ProfilePlannerTab: React.FC<{
                           fontSize: 10,
                           fontWeight: 800,
                           padding: '2px 6px',
-                          borderRadius: 999,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           color: meta.color,
                           background: withAlpha(meta.color, '1f'),
                           border: `1px solid ${withAlpha(meta.color, '3d')}`,
@@ -7690,7 +7691,7 @@ export const ProfilePlannerTab: React.FC<{
           style={{
             marginTop: 12,
             paddingTop: 12,
-            borderTop: '1px solid rgba(255,255,255,0.08)',
+            borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
@@ -7787,7 +7788,7 @@ export const ProfilePlannerTab: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     color: '#bfdbfe',
                     background: 'rgba(59,130,246,0.16)',
                     border: '1px solid rgba(59,130,246,0.34)',
@@ -7865,13 +7866,13 @@ export const ProfilePlannerTab: React.FC<{
                         minHeight: 44,
                         minWidth: 44,
                         padding: '4px 6px',
-                        borderRadius: 9,
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
                         cursor: 'pointer',
                         fontSize: 11,
                         fontWeight: 800,
-                        border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.14)'}`,
-                        background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.04)',
-                        color: active ? '#fff' : colors.textMuted,
+                        border: `1px solid ${active ? withAlpha(BLUE, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                        background: active ? withAlpha(BLUE, '26') : 'var(--surface-2, #181d26)',
+                        color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                       }}
                     >
                       {label}
@@ -7900,7 +7901,7 @@ export const ProfilePlannerTab: React.FC<{
                   onChange={(e) => setRepeatInterval(Number(e.target.value) || COACH_REPEAT_INTERVAL_DEFAULT)}
                   aria-label={L('Интервал повтора в днях')}
                   data-planner="repeat-interval"
-                  style={{ ...inputStyle, width: 78, flex: '0 0 auto', minHeight: 44 }}
+                  style={{ ...inputStyle, width: 78, flex: '0 0 auto', minHeight: 48 }}
                 />
                 {L('дн.')}
               </label>
@@ -7938,7 +7939,7 @@ export const ProfilePlannerTab: React.FC<{
 
       {/* Статистика: честные счётчики по задачам планера */}
       <div style={cardStyle} data-planner="stats">
-        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{L('Статистика')}</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Статистика')}</div>
         <div style={{ fontSize: 11, color: colors.textSubtle, marginTop: 3, lineHeight: 1.45 }}>
           {pick(
             locale,
@@ -7973,12 +7974,12 @@ export const ProfilePlannerTab: React.FC<{
               data-stat={cell.id}
               style={{
                 padding: '8px 10px',
-                borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.03)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-2, #181d26)',
               }}
             >
-              <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
                 {cell.value}
               </div>
               <div style={{ fontSize: 10.5, color: colors.textSubtle }}>{cell.label}</div>
@@ -8050,11 +8051,11 @@ export const ProfilePlannerTab: React.FC<{
                       textAlign: 'left',
                       minHeight: 44,
                       padding: '8px 10px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       border: '1px solid rgba(245,158,11,0.24)',
                       background: 'rgba(245,158,11,0.08)',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       fontSize: 12,
                     }}
                   >

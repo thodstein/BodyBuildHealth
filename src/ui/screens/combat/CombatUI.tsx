@@ -1,13 +1,12 @@
 /**
- * CombatUI.tsx — Apple-уровень UI-слой для единоборств (фиолетовая ветка).
- * HIG: SF Pro, hairline 0.5, vibrancy 20px saturate 180%, spring motion, sheets.
- * Полный редизайн: попапы-карточки, заголовки, выделения — premium native.
+ * CombatUI.tsx — Athletic Precision UI-слой для единоборств (фиолетовая ветка).
+ * Flat token surfaces: var(--surface-1/2/3), var(--border-subtle/strong),
+ * var(--text*), var(--accent*), var(--ath-radius*), var(--ath-shadow-card).
+ * Семантические purple/pink — var(--accent-purple) / var(--accent-pink) или rgba.
  */
 import React from 'react';
-import * as SharedAppleUI from '../../shared/apple-ui';
-void SharedAppleUI.CARD; // shared HIG tokens единый источник
+import './combat-athletic.css';
 import {
-  bbCardChrome,
   bbIconTile,
   bbCardTitle,
   PlannerNestedCardContext,
@@ -15,45 +14,38 @@ import {
   plannerTitleText,
 } from '../TrainingScreen_parts/training-ui';
 
-// ─── Apple палитра (системные) ───
-export const ACCENT = '#a855f7';
-export const ACCENT_2 = '#ec4899';
-export const ACCENT_3 = '#f59e0b';
-export const ACCENT_GRAD = 'linear-gradient(135deg, #AF52DE 0%, #a855f7 100%)';
-export const ACCENT_SOFT = 'rgba(175,82,222,0.12)';
-export const ACCENT_BORDER = 'rgba(175,82,222,0.22)';
-export const ACCENT_HAIRLINE = 'rgba(84,84,88,0.32)';
+// ─── Semantic combat palette (purple/pink tokens) ───
+export const ACCENT = 'var(--accent-purple, #a78bfa)';
+export const ACCENT_2 = 'var(--accent-pink, #f472b6)';
+export const ACCENT_3 = 'var(--warning, #ffa502)';
+export const ACCENT_GRAD = 'var(--accent, #00e68a)';
+export const ACCENT_SOFT = 'rgba(167,139,250,0.14)';
+export const ACCENT_BORDER = 'rgba(167,139,250,0.38)';
+export const ACCENT_HAIRLINE = 'var(--border-subtle, rgba(255,255,255,0.08))';
 
-export const GLASS_BG = 'rgba(44,44,46,0.78)';
-export const GLASS_BG_SOFT = 'rgba(58,58,60,0.36)';
-export const GLASS_BORDER = 'rgba(84,84,88,0.36)';
-export const GLASS_SHADOW = '0 1px 3px rgba(0,0,0,0.30), 0 4px 16px rgba(0,0,0,0.24)';
-export const VIBRANCY = 'blur(20px) saturate(180%)';
-
-export const TEXT_1 = '#FFFFFF';
+export const TEXT_1 = 'var(--text, #f8fafc)';
 /** C-P2-3: иерархия текста как в BB-auto (primary → secondary → tertiary), без «белого на белом». */
-export const TEXT_2 = 'rgba(255,255,255,0.86)';
-export const TEXT_3 = 'rgba(255,255,255,0.64)';
-export const SEPARATOR = 'rgba(84,84,88,0.36)';
+export const TEXT_2 = 'var(--text-secondary, rgba(248,250,252,0.82))';
+export const TEXT_3 = 'var(--text-dim, rgba(248,250,252,0.68))';
+export const SEPARATOR = 'var(--border-subtle, rgba(255,255,255,0.08))';
 
 export const RADIUS_LG = 14;
 export const RADIUS_MD = 10;
 export const RADIUS_SM = 8;
 
-const SF = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif';
+const SF =
+  'var(--font-main, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif)';
 
-// Apple card — inset grouped, vibrancy, hairline
+/** Flat card: surface-1 + hairline + --ath-radius + --ath-shadow-card (без стекла/blur). */
 export const CARD: React.CSSProperties = {
-  background: GLASS_BG,
-  border: `0.5px solid ${GLASS_BORDER}`,
-  borderRadius: RADIUS_LG,
-  padding: 12,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
+  padding: 14,
   display: 'flex',
   flexDirection: 'column',
   gap: 8,
-  boxShadow: GLASS_SHADOW,
-  backdropFilter: VIBRANCY,
-  WebkitBackdropFilter: VIBRANCY,
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
   position: 'relative',
   overflow: 'hidden',
   fontFamily: SF,
@@ -61,16 +53,13 @@ export const CARD: React.CSSProperties = {
 
 export const CARD_ACCENT: React.CSSProperties = {
   ...CARD,
-  background: 'rgba(44,44,46,0.82)',
+  background: 'var(--surface-2, #181d26)',
   borderColor: ACCENT_BORDER,
-  boxShadow: '0 1px 3px rgba(0,0,0,0.30), 0 8px 24px rgba(175,82,222,0.12)',
 };
 
 export const CARD_HERO: React.CSSProperties = {
   ...CARD,
-  background: 'rgba(44,44,46,0.84)',
-  borderColor: 'rgba(84,84,88,0.32)',
-  boxShadow: '0 4px 24px rgba(0,0,0,0.32), 0 1px 3px rgba(0,0,0,0.24)',
+  background: 'var(--surface-1, #12161d)',
   padding: 12,
   gap: 8,
 };
@@ -105,65 +94,60 @@ export const HINT: React.CSSProperties = {
 };
 export const HINT_SM: React.CSSProperties = { fontSize: 11, color: TEXT_3, lineHeight: 1.4, fontFamily: SF };
 
-// Apple buttons — 16pt bold, 10pt radius, 52pt min (как в ТА/стронг)
+// Flat buttons — 44px min, --ath-radius-sm (как в ТА/стронг/AP)
 export const BTN: React.CSSProperties = {
-  padding: '14px 20px',
-  borderRadius: RADIUS_MD,
-  fontSize: 16,
+  padding: '12px 16px',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  fontSize: 14,
   fontWeight: 700,
   cursor: 'pointer',
-  border: '0.5px solid rgba(84,84,88,0.36)',
-  background: 'rgba(58,58,60,0.72)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
   color: TEXT_1,
-  minHeight: 52,
+  minHeight: 44,
   whiteSpace: 'nowrap',
   fontFamily: SF,
-  letterSpacing: -0.01 * 16,
-  transition: 'all 0.20s cubic-bezier(0.2,0,0,1)',
-  backdropFilter: 'blur(20px)',
-  boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
+  letterSpacing: -0.01 * 14,
+  transition: 'background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease',
 };
 
 export const BTN_PRIMARY: React.CSSProperties = {
   ...BTN,
-  background: ACCENT_GRAD,
-  border: 'none',
-  color: '#fff',
-  boxShadow: '0 6px 20px rgba(168,85,247,0.28), inset 0 1px 0 rgba(255,255,255,0.25)',
+  background: 'var(--accent, #00e68a)',
+  border: '1px solid transparent',
+  color: 'var(--accent-contrast, #06281c)',
   fontWeight: 800,
 };
 
 export const BTN_GHOST: React.CSSProperties = {
   ...BTN,
-  background: 'rgba(175,82,222,0.12)',
-  border: '0.5px solid rgba(175,82,222,0.24)',
-  color: '#BF5AF2',
-  boxShadow: 'none',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  color: TEXT_1,
 };
 
 export const BTN_SMALL: React.CSSProperties = {
   ...BTN,
   minHeight: 44,
-  padding: '12px 16px',
-  fontSize: 14,
-  borderRadius: 10,
+  padding: '10px 14px',
+  fontSize: 13,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   fontWeight: 700,
 };
 
 export const INPUT: React.CSSProperties = {
-  background: 'rgba(58,58,60,0.72)',
-  border: '0.5px solid rgba(84,84,88,0.36)',
-  borderRadius: RADIUS_MD,
-  padding: '13px 14px',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  padding: '11px 12px',
   color: TEXT_1,
-  fontSize: 17,
+  fontSize: 16,
   fontWeight: 400,
   fontFamily: SF,
   outline: 'none',
   width: '100%',
-  minHeight: 52,
-  transition: 'border-color 0.20s, background 0.20s',
-  backdropFilter: 'blur(20px)',
+  minHeight: 44,
+  transition: 'border-color 0.16s ease, background-color 0.16s ease',
 };
 
 export const SELECT: React.CSSProperties = {
@@ -174,26 +158,26 @@ export const SELECT: React.CSSProperties = {
 };
 
 export const CHIP: React.CSSProperties = {
-  padding: '11px 18px',
-  borderRadius: 22,
-  fontSize: 14,
+  padding: '10px 16px',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  fontSize: 13,
   fontWeight: 600,
   cursor: 'pointer',
-  border: '0.5px solid rgba(84,84,88,0.36)',
-  background: 'rgba(58,58,60,0.72)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
   color: TEXT_1,
   whiteSpace: 'nowrap',
   minHeight: 44,
   fontFamily: SF,
-  transition: 'all 0.18s cubic-bezier(0.2,0,0,1)',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease',
 };
 
 export const CHIP_ACTIVE: React.CSSProperties = {
   ...CHIP,
-  border: `0.5px solid ${ACCENT}`,
-  background: ACCENT_GRAD,
-  color: '#fff',
-  boxShadow: '0 4px 16px rgba(168,85,247,0.30), inset 0 1px 0 rgba(255,255,255,0.25)',
+  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+  color: 'var(--accent, #00e68a)',
+  fontWeight: 800,
 };
 
 export const PHASE_COLOR: Record<string, string> = {
@@ -299,25 +283,51 @@ export const SectionCard: React.FC<{
   const nested = parentTitle !== null;
   const ownTitle = plannerTitleText(title);
   const hideDupTitle = nested && ownTitle !== '' && ownTitle === parentTitle;
-  const color = accent ? ACCENT : '#c4b5fd';
   const showTitle = title != null && !hideDupTitle;
   // Вложенная карточка с тем же заголовком, что у родителя (CbSec), — не второй
   // стеклянный слой, а плоский контент: шапку даёт CbSec, здесь только subtitle.
   const containerStyle: React.CSSProperties = nested
     ? hideDupTitle
       ? { display: 'flex', flexDirection: 'column' }
-      : { ...PLANNER_SUBCARD, display: 'flex', flexDirection: 'column' }
-    : { ...bbCardChrome(color), marginBottom: 0, display: 'flex', flexDirection: 'column' };
+      : {
+          ...PLANNER_SUBCARD,
+          background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          boxShadow: 'none',
+          display: 'flex',
+          flexDirection: 'column',
+        }
+    : {
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        borderTop: '2px solid var(--accent-purple, #a78bfa)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
+        padding: '10px 12px',
+        marginBottom: 0,
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+      };
   const head = showTitle ? (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', width: '100%' }}>
       {icon && (
-        <span aria-hidden style={bbIconTile(color)}>
+        <span
+          aria-hidden
+          style={{
+            ...bbIconTile(ACCENT),
+            background: 'rgba(167,139,250,0.14)',
+            border: '1px solid var(--accent-purple, #a78bfa)',
+            color: 'var(--accent-purple, #a78bfa)',
+          }}
+        >
           {icon}
         </span>
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ ...bbCardTitle, display: 'flex', alignItems: 'center', gap: 6 }}>{title}</div>
-        {subtitle && <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: 2 }}>{subtitle}</div>}
+        {subtitle && <div style={{ fontSize: 10.5, color: TEXT_2, lineHeight: 1.45, marginTop: 2 }}>{subtitle}</div>}
       </div>
       {right}
     </div>
@@ -326,7 +336,7 @@ export const SectionCard: React.FC<{
     <section id={id} className={nested ? 'kit-section kit-section--nested' : 'kit-section'} style={containerStyle}>
       {head}
       {hideDupTitle && subtitle ? (
-        <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginBottom: 8 }}>{subtitle}</div>
+        <div style={{ fontSize: 10.5, color: TEXT_2, lineHeight: 1.45, marginBottom: 8 }}>{subtitle}</div>
       ) : null}
       <div style={{ marginTop: head || (hideDupTitle && subtitle) ? 8 : 0 }}>
         <PlannerNestedCardContext.Provider value={ownTitle || parentTitle || ''}>
@@ -336,9 +346,9 @@ export const SectionCard: React.FC<{
           <div
             style={{
               ...HINT,
-              background: 'rgba(0,0,0,0.18)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: 10,
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               padding: '8px 10px',
               fontSize: 10.5,
               lineHeight: 1.45,
@@ -364,16 +374,15 @@ export const StatTile: React.FC<{ label: string; value: string; color?: string; 
     className="kit-stat"
     style={{
       flex: '1 1 120px',
-      padding: '14px',
-      borderRadius: 16,
-      background: 'linear-gradient(180deg, rgba(64,64,68,0.55), rgba(58,58,60,0.42))',
-      border: `0.5px solid ${SEPARATOR}`,
-      borderTop: `2px solid ${color}55`,
+      padding: '12px 14px',
+      borderRadius: 'var(--ath-radius-sm, 10px)',
+      background: 'var(--surface-2, #181d26)',
+      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+      borderTop: `2px solid ${color}`,
       display: 'flex',
       flexDirection: 'column',
       gap: 4,
       fontFamily: SF,
-      boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
     }}
   >
     <span
@@ -415,22 +424,22 @@ export const Badge: React.FC<{
   border?: string;
   icon?: string;
   children: React.ReactNode;
-}> = ({ color = TEXT_1, bg = 'rgba(58,58,60,0.72)', border = SEPARATOR, icon, children }) => (
+}> = ({ color = TEXT_1, bg = 'var(--surface-2, #181d26)', border = SEPARATOR, icon, children }) => (
   <span
     style={{
-      fontSize: 13,
+      fontSize: 12.5,
       fontWeight: 600,
       color,
       background: bg,
-      border: `0.5px solid ${border}`,
-      borderRadius: 22,
-      padding: '6px 12px',
+      border: `1px solid ${border}`,
+      borderRadius: 999,
+      padding: '5px 10px',
       whiteSpace: 'nowrap',
       display: 'inline-flex',
       alignItems: 'center',
       gap: 5,
       fontFamily: SF,
-      letterSpacing: -0.01 * 13,
+      letterSpacing: -0.01 * 12.5,
       lineHeight: 1.3,
     }}
   >
@@ -445,28 +454,42 @@ export const InfoBanner: React.FC<{ tone?: 'ok' | 'warn' | 'info' | 'accent'; ch
 }) => {
   const pal =
     tone === 'warn'
-      ? { color: '#FF9F0A', bg: 'rgba(255,159,10,0.12)', border: 'rgba(255,159,10,0.24)', icon: '⚠️' }
+      ? {
+          color: 'var(--warning, #ffa502)',
+          bg: 'var(--warn-soft, rgba(255,165,2,0.14))',
+          border: 'rgba(255,165,2,0.38)',
+          icon: '⚠️',
+        }
       : tone === 'ok'
-        ? { color: '#30D158', bg: 'rgba(48,209,88,0.10)', border: 'rgba(48,209,88,0.20)', icon: '✓' }
+        ? {
+            color: 'var(--success, #2ed573)',
+            bg: 'var(--ok-soft, rgba(46,213,115,0.14))',
+            border: 'rgba(46,213,115,0.38)',
+            icon: '✓',
+          }
         : tone === 'accent'
-          ? { color: '#BF5AF2', bg: 'rgba(175,82,222,0.10)', border: 'rgba(175,82,222,0.18)', icon: '◆' }
-          : { color: '#64D2FF', bg: 'rgba(100,210,255,0.10)', border: 'rgba(100,210,255,0.18)', icon: 'ℹ︎' };
+          ? { color: ACCENT, bg: 'rgba(167,139,250,0.12)', border: 'rgba(167,139,250,0.38)', icon: '◆' }
+          : {
+              color: 'var(--accent-cyan, #38bdf8)',
+              bg: 'var(--info-soft, rgba(56,189,248,0.14))',
+              border: 'rgba(56,189,248,0.38)',
+              icon: 'ℹ︎',
+            };
   return (
     <div
       role="status"
       style={{
-        fontSize: 14,
+        fontSize: 13,
         color: pal.color,
         background: pal.bg,
-        border: `0.5px solid ${pal.border}`,
-        borderRadius: 14,
-        padding: '12px 14px',
+        border: `1px solid ${pal.border}`,
+        borderRadius: 'var(--ath-radius-sm, 10px)',
+        padding: '11px 12px',
         lineHeight: 1.5,
         fontFamily: SF,
         display: 'flex',
         gap: 10,
         alignItems: 'flex-start',
-        boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
       }}
     >
       <span style={{ fontSize: 16, marginTop: 0, flexShrink: 0, fontFamily: SF }}>{pal.icon}</span>
@@ -485,7 +508,7 @@ export const GroupHeading: React.FC<{ icon: string; text: string; desc?: string 
       padding: '6px 0 6px 12px',
       borderLeft: `3px solid ${ACCENT}`,
       borderRadius: '0 10px 10px 0',
-      background: 'rgba(168,85,247,0.05)',
+      background: 'rgba(167,139,250,0.06)',
       margin: '2px 0',
       fontFamily: SF,
     }}
@@ -504,7 +527,7 @@ export const GroupHeading: React.FC<{ icon: string; text: string; desc?: string 
       <span style={{ fontSize: 14 }}>{icon}</span>
       {text}
     </span>
-    {desc && <span style={{ fontSize: 12, color: '#fff', lineHeight: 1.45, fontFamily: SF }}>{desc}</span>}
+    {desc && <span style={{ fontSize: 12, color: TEXT_2, lineHeight: 1.45, fontFamily: SF }}>{desc}</span>}
   </div>
 );
 
@@ -528,11 +551,9 @@ export const SectionNav: React.FC<{
         display: 'flex',
         gap: 6,
         padding: 4,
-        background: 'rgba(58,58,60,0.72)',
-        borderRadius: 10,
-        border: `0.5px solid ${SEPARATOR}`,
-        backdropFilter: VIBRANCY,
-        WebkitBackdropFilter: VIBRANCY,
+        background: 'var(--surface-1, #12161d)',
+        borderRadius: 'var(--ath-radius-sm, 10px)',
+        border: `1px solid ${SEPARATOR}`,
         alignSelf: 'flex-start',
         maxWidth: '100%',
         overflowX: 'auto',
@@ -551,14 +572,13 @@ export const SectionNav: React.FC<{
               padding: '6px 12px',
               borderRadius: 7,
               fontSize: 13,
-              fontWeight: active ? 600 : 400,
+              fontWeight: active ? 700 : 500,
               cursor: 'pointer',
               fontFamily: SF,
               border: 'none',
-              background: active ? '#fff' : 'transparent',
-              color: active ? '#000' : TEXT_2,
-              boxShadow: active ? '0 1px 3px rgba(0,0,0,0.12)' : 'none',
-              transition: 'all 0.20s cubic-bezier(0.2,0,0,1)',
+              background: active ? 'rgba(167,139,250,0.18)' : 'transparent',
+              color: active ? ACCENT : TEXT_2,
+              transition: 'background-color 0.14s ease, color 0.14s ease',
               whiteSpace: 'nowrap',
               flexShrink: 0,
             }}
@@ -589,9 +609,9 @@ export const ProgressBar: React.FC<{ value: number; max?: number; color?: string
       style={{
         height,
         borderRadius: height / 2,
-        background: 'rgba(58,58,60,0.72)',
+        background: 'var(--surface-2, #181d26)',
         overflow: 'hidden',
-        border: '0.5px solid rgba(255,255,255,0.06)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
       }}
     >
       <div
@@ -599,9 +619,8 @@ export const ProgressBar: React.FC<{ value: number; max?: number; color?: string
           height: '100%',
           borderRadius: height / 2,
           width: pct + '%',
-          background: `linear-gradient(90deg, ${color}, ${color})`,
-          boxShadow: `0 0 12px ${color}88`,
-          transition: 'width 0.40s cubic-bezier(0.2,0,0,1)',
+          background: color,
+          transition: 'width 0.30s ease',
         }}
       />
     </div>
@@ -623,20 +642,20 @@ export const Stepper: React.FC<{
         display: 'flex',
         alignItems: 'center',
         gap: 6,
-        background: 'rgba(58,58,60,0.72)',
-        borderRadius: 10,
+        background: 'var(--surface-2, #181d26)',
+        borderRadius: 'var(--ath-radius-sm, 10px)',
         padding: 3,
-        border: `0.5px solid ${SEPARATOR}`,
+        border: `1px solid ${SEPARATOR}`,
       }}
     >
       <button
         aria-label="уменьшить"
         style={{
-          width: 30,
-          height: 30,
-          borderRadius: 7,
-          border: '0.5px solid rgba(84,84,88,0.36)',
-          background: 'rgba(58,58,60,0.72)',
+          width: 34,
+          height: 34,
+          borderRadius: 8,
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          background: 'var(--surface-1, #12161d)',
           color: TEXT_1,
           fontSize: 15,
           fontWeight: 400,
@@ -668,14 +687,14 @@ export const Stepper: React.FC<{
       <button
         aria-label="увеличить"
         style={{
-          width: 30,
-          height: 30,
-          borderRadius: 7,
+          width: 34,
+          height: 34,
+          borderRadius: 8,
           border: 'none',
-          background: ACCENT,
-          color: '#fff',
+          background: 'var(--accent, #00e68a)',
+          color: 'var(--accent-contrast, #06281c)',
           fontSize: 15,
-          fontWeight: 590,
+          fontWeight: 700,
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
@@ -729,18 +748,24 @@ export const Field: React.FC<{ label?: string; hint?: string; error?: string; ch
   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 148px', minWidth: 0, fontFamily: SF }}>
     {label && <span style={LABEL}>{label}</span>}
     {children}
-    {hint && !error && <span style={{ fontSize: 12, color: '#fff', lineHeight: 1.45, fontFamily: SF }}>{hint}</span>}
-    {error && <span style={{ fontSize: 13, color: '#FF3B30', fontWeight: 600, fontFamily: SF }}>⚠ {error}</span>}
+    {hint && !error && <span style={{ fontSize: 12, color: TEXT_2, lineHeight: 1.45, fontFamily: SF }}>{hint}</span>}
+    {error && (
+      <span style={{ fontSize: 12, color: 'var(--danger, #ff4757)', fontWeight: 600, fontFamily: SF }}>⚠ {error}</span>
+    )}
   </div>
 );
 
-export const Divider: React.FC = () => <div style={{ height: 0.5, background: SEPARATOR, margin: '8px 0' }} />;
+export const Divider: React.FC = () => <div style={{ height: 1, background: SEPARATOR, margin: '8px 0' }} />;
 
 export const GlassButton: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'ghost' | 'primary' | 'soft' }
 > = ({ variant = 'ghost', style, children, ...props }) => {
   const base =
-    variant === 'primary' ? BTN_PRIMARY : variant === 'soft' ? { ...BTN, background: 'rgba(58,58,60,0.72)' } : BTN;
+    variant === 'primary'
+      ? BTN_PRIMARY
+      : variant === 'soft'
+        ? { ...BTN, background: 'var(--surface-3, #202733)' }
+        : BTN;
   return (
     <button className="kit-glassbtn" data-variant={variant} style={{ ...base, ...style, fontFamily: SF }} {...props}>
       {children}
@@ -767,10 +792,9 @@ export const CardHeader: React.FC<{
         fontSize: 17,
         flexShrink: 0,
         fontFamily: SF,
-        background: accent ? ACCENT_GRAD : 'rgba(58,58,60,0.72)',
-        border: `0.5px solid ${accent ? ACCENT_BORDER : SEPARATOR}`,
-        color: accent ? '#fff' : TEXT_1,
-        boxShadow: accent ? '0 4px 14px rgba(168,85,247,0.30)' : 'none',
+        background: accent ? 'rgba(167,139,250,0.14)' : 'var(--surface-2, #181d26)',
+        border: `1px solid ${accent ? ACCENT_BORDER : SEPARATOR}`,
+        color: accent ? ACCENT : TEXT_1,
       }}
     >
       {icon}
@@ -800,14 +824,14 @@ export const CardHeader: React.FC<{
 export const Highlight: React.FC<{ color?: string; children: React.ReactNode }> = ({ color = ACCENT, children }) => (
   <span
     style={{
-      background: `${color}1A`,
+      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
       color,
-      padding: '3px 8px',
-      borderRadius: 8,
+      padding: '2px 7px',
+      borderRadius: 6,
       fontWeight: 600,
       fontSize: '0.94em',
       fontFamily: SF,
-      border: `0.5px solid ${color}22`,
+      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
       whiteSpace: 'nowrap',
     }}
   >
@@ -826,7 +850,9 @@ export const CbSwitch: React.FC<{
   desc?: string;
   tone?: 'violet' | 'red';
 }> = ({ checked, onChange, label, desc, tone = 'violet' }) => {
-  const on = tone === 'red' ? '#ef4444' : ACCENT;
+  const on = tone === 'red' ? 'var(--danger, #ff4757)' : ACCENT;
+  const onSoft = tone === 'red' ? 'rgba(255,71,87,0.14)' : 'rgba(167,139,250,0.14)';
+  const onBorder = tone === 'red' ? 'rgba(255,71,87,0.38)' : 'rgba(167,139,250,0.38)';
   const buzz = () => {
     try {
       (navigator as any)?.vibrate?.(8);
@@ -857,9 +883,9 @@ export const CbSwitch: React.FC<{
         textAlign: 'left' as const,
         fontFamily: SF,
         minHeight: 52,
-        background: checked ? `${on}1f` : 'rgba(255,255,255,0.03)',
-        border: `1px solid ${checked ? `${on}55` : 'rgba(255,255,255,0.08)'}`,
-        transition: 'all 0.18s',
+        background: checked ? onSoft : 'var(--surface-2, #181d26)',
+        border: `1px solid ${checked ? onBorder : SEPARATOR}`,
+        transition: 'background-color 0.14s ease, border-color 0.14s ease',
       }}
       onMouseDown={(e) => {
         (e.currentTarget as HTMLButtonElement).style.transform = 'scale(0.98)';
@@ -882,13 +908,8 @@ export const CbSwitch: React.FC<{
           borderRadius: 999,
           flexShrink: 0,
           position: 'relative',
-          background: checked
-            ? `linear-gradient(135deg, ${on}, ${tone === 'red' ? '#f87171' : '#ec4899'})`
-            : 'rgba(120,120,128,0.32)',
-          boxShadow: checked
-            ? `0 0 14px ${on}66, inset 0 1px 0 rgba(255,255,255,0.22)`
-            : 'inset 0 1px 3px rgba(0,0,0,0.3)',
-          transition: 'all 0.2s',
+          background: checked ? on : 'var(--surface-3, #202733)',
+          transition: 'background-color 0.16s ease',
         }}
       >
         <span
@@ -899,9 +920,8 @@ export const CbSwitch: React.FC<{
             width: 24,
             height: 24,
             borderRadius: '50%',
-            background: '#fff',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
-            transition: 'left 0.2s',
+            background: 'var(--text, #f8fafc)',
+            transition: 'left 0.16s ease',
           }}
         />
       </span>
@@ -918,40 +938,41 @@ const POP_OVERLAY: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  background: 'rgba(0,0,0,0.85)',
-  padding: 0,
-  animation: 'cbPopFadeW 0.20s ease',
+  background: 'rgba(6,8,12,0.82)',
+  padding: 12,
+  animation: 'cbPopFadeW 0.16s ease',
 };
 const POP_SHEET: React.CSSProperties = {
   width: '88%',
   maxWidth: 420,
   maxHeight: '78vh',
-  borderRadius: 16,
-  background: '#18181b',
-  border: '1px solid rgba(255,255,255,0.1)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
   overflow: 'hidden',
   display: 'flex',
   flexDirection: 'column',
-  animation: 'cbPopSheetUpW 0.22s ease',
+  animation: 'cbPopSheetUpW 0.18s ease',
 };
 const POP_BAR = (accent: string): React.CSSProperties => ({
   height: 3,
   flexShrink: 0,
-  background: `linear-gradient(90deg, ${accent}, ${accent}cc)`,
+  background: accent,
 });
 const POP_BODY: React.CSSProperties = { padding: '14px 16px', overflowY: 'auto', maxHeight: 'calc(78vh - 3px)' };
 const popLabelStyle: React.CSSProperties = {
   fontSize: 11,
-  color: '#fff',
+  color: 'var(--text-dim, rgba(248,250,252,0.68))',
   fontWeight: 600,
   marginBottom: 2,
   overflowWrap: 'anywhere',
   wordBreak: 'break-word',
 };
-const popCardBtn = (active: boolean, accent: string): React.CSSProperties => ({
+const popCardBtn = (active: boolean): React.CSSProperties => ({
   width: '100%',
   padding: '10px 12px',
-  borderRadius: 10,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   cursor: 'pointer',
   fontSize: 11,
   fontWeight: 700,
@@ -960,9 +981,9 @@ const popCardBtn = (active: boolean, accent: string): React.CSSProperties => ({
   minWidth: 0,
   maxWidth: '100%',
   overflow: 'hidden',
-  background: active ? `${accent}1a` : 'rgba(255,255,255,0.03)',
-  border: active ? `1px solid ${accent}59` : '1px solid rgba(255,255,255,0.06)',
-  color: active ? accent : '#fff',
+  background: active ? 'rgba(167,139,250,0.14)' : 'var(--surface-2, #181d26)',
+  border: active ? '1px solid var(--accent-purple, #a78bfa)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  color: active ? 'var(--text, #f8fafc)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
 });
 
 export const CombatPopupSelect: React.FC<{
@@ -979,13 +1000,18 @@ export const CombatPopupSelect: React.FC<{
       <button
         onClick={() => setOpen(true)}
         className="cb-pop-trig"
-        style={popCardBtn(!!value, accent)}
+        style={popCardBtn(!!value)}
         aria-haspopup="dialog"
         aria-label={label}
       >
         <div style={popLabelStyle}>{label}</div>
         <div
-          style={{ fontSize: 12, color: value ? accent : '#fff', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+          style={{
+            fontSize: 12,
+            color: value ? accent : 'var(--text, #f8fafc)',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+          }}
         >
           {sel ? sel.label : 'Выбрать…'}
         </div>
@@ -1022,14 +1048,16 @@ export const CombatPopupSelect: React.FC<{
                         display: 'block',
                         width: '100%',
                         padding: '10px 12px',
-                        borderRadius: 10,
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
                         cursor: 'pointer',
                         textAlign: 'left' as const,
                         fontSize: 11,
                         fontWeight: active ? 700 : 400,
-                        background: active ? `${accent}1f` : 'rgba(255,255,255,0.03)',
-                        border: active ? `1px solid ${accent}4d` : '1px solid rgba(255,255,255,0.06)',
-                        color: active ? accent : '#fff',
+                        background: active ? 'rgba(167,139,250,0.14)' : 'var(--surface-2, #181d26)',
+                        border: active
+                          ? '1px solid var(--accent-purple, #a78bfa)'
+                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: active ? accent : TEXT_1,
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1039,7 +1067,12 @@ export const CombatPopupSelect: React.FC<{
                       {o.desc && (
                         <div
                           className="cb-pop-optdesc"
-                          style={{ fontSize: 9, color: '#fff', marginTop: 2, lineHeight: 1.4 }}
+                          style={{
+                            fontSize: 9.5,
+                            color: 'var(--text-dim, rgba(248,250,252,0.68))',
+                            marginTop: 2,
+                            lineHeight: 1.4,
+                          }}
                         >
                           {o.desc}
                         </div>
@@ -1055,10 +1088,10 @@ export const CombatPopupSelect: React.FC<{
                   width: '100%',
                   marginTop: 12,
                   padding: '10px',
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'transparent',
-                  color: '#fff',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: 'var(--surface-2, #181d26)',
+                  color: TEXT_1,
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -1099,7 +1132,7 @@ export const CombatPopupNumber: React.FC<{
           setOpen(true);
         }}
         className="cb-pop-trig"
-        style={popCardBtn(true, accent)}
+        style={popCardBtn(true)}
         aria-haspopup="dialog"
         aria-label={`${label}: ${value}${suffix ? ' ' + suffix : ''}`}
       >
@@ -1146,11 +1179,11 @@ export const CombatPopupNumber: React.FC<{
                 autoFocus
                 style={{
                   width: '100%',
-                  padding: '12px',
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(0,0,0,0.3)',
-                  color: '#fff',
+                  padding: '11px 12px',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: 'var(--surface-2, #181d26)',
+                  color: TEXT_1,
                   fontSize: 16,
                   boxSizing: 'border-box',
                   textAlign: 'center',
@@ -1163,10 +1196,10 @@ export const CombatPopupNumber: React.FC<{
                   style={{
                     flex: 1,
                     padding: '10px',
-                    borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    background: 'transparent',
-                    color: '#fff',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-2, #181d26)',
+                    color: TEXT_1,
                     fontWeight: 700,
                     fontSize: 12,
                     cursor: 'pointer',
@@ -1190,12 +1223,12 @@ export const CombatPopupNumber: React.FC<{
                   style={{
                     flex: 1,
                     padding: '10px',
-                    borderRadius: 8,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     border: 'none',
                     cursor: 'pointer',
-                    background: `linear-gradient(135deg, ${accent}, ${accent}cc)`,
-                    color: '#000',
-                    fontWeight: 700,
+                    background: 'var(--accent, #00e68a)',
+                    color: 'var(--accent-contrast, #06281c)',
+                    fontWeight: 800,
                     fontSize: 12,
                   }}
                 >

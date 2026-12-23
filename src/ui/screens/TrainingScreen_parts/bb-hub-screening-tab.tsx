@@ -96,7 +96,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 <BbCheckCard active={state.ohsLumbarNeutral} title="Нейтраль поясницы" desc="без округления" onToggle={() => setState(s => ({ ...s, ohsLumbarNeutral: !s.ohsLumbarNeutral }))} />
                 <BbCheckCard active={!state.ppTilt} title="Таз без «подворота»" desc="глубина до нейтрали таза (не ФАИ-паттерн)" onToggle={() => setState(s => ({ ...s, ppTilt: !s.ppTilt }))} />
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: !state.screenTouched ? 'rgba(255,255,255,0.03)' : ohs.level === 'ok' ? 'rgba(34,197,94,0.08)' : ohs.level === 'warn' ? 'rgba(245,158,11,0.08)' : 'rgba(239,68,68,0.08)', border: `1px solid ${ohs.level === 'ok' ? 'rgba(34,197,94,0.18)' : ohs.level === 'warn' ? 'rgba(245,158,11,0.18)' : 'rgba(239,68,68,0.18)'}`, marginBottom: 6 }}>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: !state.screenTouched ? 'var(--surface-2, #181d26)' : ohs.level === 'ok' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : ohs.level === 'warn' ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))', border: `1px solid ${ohs.level === 'ok' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : ohs.level === 'warn' ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))'}`, marginBottom: 6 }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)' }} data-bb="ohs-verdict">
                   {state.screenTouched
                     ? `Присед-тест ${ohs.totalScore}/6 · ${ohs.level === 'ok' ? 'хорошо' : ohs.level === 'warn' ? 'есть замечания' : 'нужна работа'} · несдано ${ohs.failed}${ohs.primaryDriver ? ` · ${ohs.primaryDriver}` : ''}`
@@ -104,14 +104,14 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 </div>
                 {state.screenTouched && <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 4 }}>{ohs.recommendation}</div>}
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(0,230,138,0.07)', border: '1px solid rgba(0,230,138,0.16)', marginBottom: 6 }} data-bb="driver-card">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', marginBottom: 6 }} data-bb="driver-card">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>🎯 Драйвер: {moveDriver.label} ({Math.round(moveDriver.confidence * 100)}%)</div>
                 <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 4 }}>{moveDriver.fix}</div>
                 <div style={{ marginTop: 6 }}>
                   <BbCheckCard active={state.handsOnHipsBetter} title="Руки на бёдрах чистят поясницу" desc="присед с руками на бёдрах лучше — виноваты широчайшие" onToggle={() => setState((s) => ({ ...s, handsOnHipsBetter: !s.handsOnHipsBetter }))} accent="var(--info, #60a5fa)" />
                 </div>
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="single-leg">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="single-leg">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Одна нога — сплит-присед + RDL (5 повторов на сторону, качество)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
                   <BbSheetSelect label="Сплит-присед Л" value={state.splitL} onChange={(v) => setState((s) => ({ ...s, splitL: v as any }))} options={[{ id: '', label: 'Не проверял' }, { id: 'pass', label: 'Чисто' }, { id: 'fail', label: 'Гуляет' }]} testId="bb-split-l" />
@@ -126,7 +126,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }}>Угломер — только tiebreak при чистой качественной оценке (разрыв ≥10°). Без угломера вердикт не меняется.</div>
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="shoulder-screen">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="shoulder-screen">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Плечо у стены + ротация грудного (жим/ОHP-зона)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
                   <BbCheckCard active={state.shBackOnWall} title="Спина на стене" desc="пятки/ягодицы/лопатки плотно" onToggle={() => setState((s) => ({ ...s, shBackOnWall: !s.shBackOnWall }))} />
@@ -149,7 +149,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 {!teenGate.blocked && <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }} data-bb="erir-disclaimer">{ERIR_DISCLAIMER}</div>}
                 <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }}>Норма ротации ≥{THORACIC_ROT_NORM}°/сторона, разрыв ≥10° — чинить слабую. Тест стоя у стены, руки вверх, 3 повтора.</div>
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="hinge-screen">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="hinge-screen">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Шарнир (палка) + присед под нагрузкой</div>
                 <BbSheetSelect label="Палка: затылок/лопатки/крестец" value={state.hingeDowel} onChange={(v) => setState((s) => ({ ...s, hingeDowel: v as any }))} options={[{ id: '', label: 'Не проверял' }, { id: 'full', label: 'Держится (3 точки)' }, { id: 'lumbar_loss', label: 'Поясница отрывается' }, { id: 'neck_loss', label: 'Затылок отрывается' }, { id: 'both', label: 'Теряются обе' }]} testId="bb-hinge" />
                 <div style={{ fontSize: 11, color: hingeV.pass ? 'var(--success, #22c55e)' : 'var(--warning, #f59e0b)', marginTop: 4 }} data-bb="hinge-verdict">{hingeV.text}</div>
@@ -166,7 +166,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 <div style={{ fontSize: 11, color: loadedHingeV.degraded ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)', marginTop: 4 }} data-bb="loaded-hinge-verdict">{loadedHingeV.text}</div>
                 {!teenGate.blocked && <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }} data-bb="hinge-load-note">{HINGE_LOAD_NOTE}</div>}
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="ybt-screen">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="ybt-screen">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>YBT-баланс (3 направления, босиком)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6 }}>
                   <BbNum label="Anterior Л, см" value={state.ybtL} onChange={(v) => setState(s => ({ ...s, ybtL: v }))} placeholder="—" step={0.5} testId="bb-ybt-l" />
@@ -182,7 +182,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }} data-bb="ybt-disclaimer">{YBT_DISCLAIMER} · пороги: асимметрия anterior &gt;4 см, композит &lt;94% (по 3 направлениям).</div>
                 <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 4 }} data-bb="asym-priority">{asymText}</div>
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="bench-screen">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="bench-screen">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Жим лёжа — хват и техника (главный плечевой риск)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
                   <BbNum label="Хват, см (между указательными)" value={state.benchGripCm} onChange={(v) => setState(s => ({ ...s, benchGripCm: v }))} placeholder="—" step={1} testId="bb-bench-grip" />
@@ -204,7 +204,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 )}
                 <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }} data-bb="bench-disclaimer">{BENCH_DISCLAIMER}{benchV.gripBaw != null ? ` · хват ${benchV.gripBaw} BAW` : ' · BAW — из ширины плеч в «Пропорциях»'}</div>
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="pain-monitor">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="pain-monitor">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Боль-мониторинг (правило ≤5 днём / &lt;5 утром)</div>
                 <BbSheetSelect label="Локация боли" value={state.pmLoc} onChange={(v) => setState((s) => ({ ...s, pmLoc: v as any }))} options={[{ id: '', label: 'Не заполнено' }, ...PAIN_LOCATIONS.map((p) => ({ id: p.id, label: p.label }))]} testId="bb-pm-loc" />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6, marginBottom: 6 }}>
@@ -222,7 +222,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 {painJointTendon && <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 4 }} data-bb="pm-tendon">{painJointTendon.text}</div>}
                 <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }} data-bb="pm-disclaimer">{PAIN_MONITOR_DISCLAIMER}</div>
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="posterior-readiness">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="posterior-readiness">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Задняя цепь — NHE (эксцентрик) + аддукторы</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 6 }}>
                   <BbNum label="NHE повторов Л" value={state.nheL} onChange={(v) => setState(s => ({ ...s, nheL: v }))} placeholder="—" step={1} testId="bb-nhe-l" />
@@ -239,7 +239,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 <div style={{ fontSize: 11, color: adductorV.level === 'weak' ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)', marginTop: 4 }} data-bb="adductor-verdict">{adductorV.text}</div>
                 <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }} data-bb="adductor-honesty">{ADDUCTOR_HONESTY}</div>
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="scap-video">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="scap-video">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Лопатка/боль + видео + замены</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
                   <BbCheckCard active={!state.painArc} title="Без боли 60–120°" desc="дуга подъёма чистая" onToggle={() => setState((s) => ({ ...s, painArc: !s.painArc }))} accent="var(--danger, #ef4444)" />
@@ -293,7 +293,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
               {/* BB-D-19 (хвост): орто-скрининг живёт в хабе «Суставы и ортопедия».
                   Здесь он только читается — без дубля ввода. Слабые зоны НЕ создаём:
                   специализация на проблемном суставе увеличила бы нагрузку на него. */}
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(244,63,94,0.07)', border: '1px solid rgba(244,63,94,0.18)', marginBottom: 6 }} data-bb="ortho-screen">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))', marginBottom: 6 }} data-bb="ortho-screen">
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                   <b style={{ fontSize: 11, color: 'var(--text, #fff)' }}>🦴 Орто-скрининг (хаб Ортопедия)</b>
                   <span style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85 }} data-bb="ortho-summary">{orthoSummary.text}</span>
@@ -301,7 +301,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                     type="button"
                     onClick={onGoOrtho}
                     data-bb="ortho-open"
-                    style={{ minHeight: 44, padding: '8px 12px', borderRadius: 8, background: 'rgba(244,63,94,0.14)', border: '1px solid rgba(244,63,94,0.28)', color: 'var(--text, #fff)', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}
+                    style={{ minHeight: 44, padding: '8px 12px', borderRadius: 8, background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))', color: 'var(--text, #fff)', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}
                   >Открыть ортопедию</button>
                 </div>
                 {orthoSummary.urgent > 0 && (
@@ -322,14 +322,14 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                   {orthoSummary.total === 0 ? 'Скрининг суставов не заполнен — орто-ограничения в план не попадут.' : BB_ORTHO_PREHAB_NOTE}
                 </div>
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.16)', marginBottom: 6 }} data-bb="screen-priority">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', marginBottom: 6 }} data-bb="screen-priority">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)', marginBottom: 4 }}>🧭 Что чинить первым (горизонт 4–6 нед)</div>
                 <ol style={{ margin: 0, paddingLeft: 18, fontSize: 11, color: 'var(--text, #fff)', lineHeight: 1.5 }}>
                   {screenPriority.map((p, i) => <li key={i}>{p}</li>)}
                 </ol>
                 {teenGate.blocked && <div style={{ fontSize: 10, color: 'var(--warning, #f59e0b)', marginTop: 4 }} data-bb="teen-gate">{teenGate.note}</div>}
               </div>
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }} data-bb="screen-history">
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="screen-history">
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
                   <b style={{ fontSize: 11, color: 'var(--text, #fff)' }}>📸 Снимки скрининга ({screenHist.length})</b>
                   <button type="button" onClick={() => {
@@ -352,7 +352,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                     setToast(`✓ Снимок скрининга ${today} сохранён`);
                     if (toastTimer.current) window.clearTimeout(toastTimer.current);
                     toastTimer.current = window.setTimeout(() => setToast(''), 2000);
-                  }} data-bb="screen-snapshot" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.22)', color: 'var(--accent, #00e68a)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Снимок сегодня</button>
+                  }} data-bb="screen-snapshot" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Снимок сегодня</button>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text, #fff)' }} data-bb="screen-delta">{screenDelta.text}</div>
                 {(screenDelta.tracked?.length ?? 0) > 0 && (
@@ -403,13 +403,13 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
               </div>
               <div style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center', flexWrap: 'wrap' }} data-bb="heel-row">
                 <span style={{ fontSize: 12, color: 'var(--text, #fff)', fontWeight: 700 }}>Подпятка 2,5 см</span>
-                <button onClick={() => setState(s => ({ ...s, heelRetest: 'better' }))} aria-pressed={state.heelRetest === 'better'} data-bb="heel-better" style={{ minHeight: 44, padding: '8px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'better' ? 'var(--success, #22c55e)' : 'rgba(255,255,255,0.12)', background: state.heelRetest === 'better' ? 'rgba(34,197,94,0.14)' : 'rgba(255,255,255,0.04)', color: state.heelRetest === 'better' ? 'var(--success, #22c55e)' : 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Стало лучше</button>
-                <button onClick={() => setState(s => ({ ...s, heelRetest: 'same' }))} aria-pressed={state.heelRetest === 'same'} data-bb="heel-same" style={{ minHeight: 44, padding: '8px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'same' ? 'var(--warning, #f59e0b)' : 'rgba(255,255,255,0.12)', background: state.heelRetest === 'same' ? 'rgba(245,158,11,0.14)' : 'rgba(255,255,255,0.04)', color: state.heelRetest === 'same' ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Без изменений</button>
-                <button onClick={() => setState(s => ({ ...s, heelRetest: '' }))} data-bb="heel-reset" style={{ minHeight: 44, padding: '8px 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.04)', color: 'var(--text, #fff)', fontSize: 12, cursor: 'pointer' }}>Сброс</button>
+                <button onClick={() => setState(s => ({ ...s, heelRetest: 'better' }))} aria-pressed={state.heelRetest === 'better'} data-bb="heel-better" style={{ minHeight: 44, padding: '8px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'better' ? 'var(--success, #22c55e)' : 'var(--border-subtle, rgba(255,255,255,0.08))', background: state.heelRetest === 'better' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: state.heelRetest === 'better' ? 'var(--success, #22c55e)' : 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Стало лучше</button>
+                <button onClick={() => setState(s => ({ ...s, heelRetest: 'same' }))} aria-pressed={state.heelRetest === 'same'} data-bb="heel-same" style={{ minHeight: 44, padding: '8px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'same' ? 'var(--warning, #f59e0b)' : 'var(--border-subtle, rgba(255,255,255,0.08))', background: state.heelRetest === 'same' ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)', color: state.heelRetest === 'same' ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Без изменений</button>
+                <button onClick={() => setState(s => ({ ...s, heelRetest: '' }))} data-bb="heel-reset" style={{ minHeight: 44, padding: '8px 14px', borderRadius: 999, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #fff)', fontSize: 12, cursor: 'pointer' }}>Сброс</button>
                 <span style={{ fontSize: 11, color: 'var(--text, #fff)' }}>Норма ≥{OHS_NORMS.kneeToWallCm.optimal} см · разница Л/П ≥2 см — чинить отстающую</span>
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <button onClick={applyMobilityToProfile} data-bb="mobility-to-profile" style={{ minHeight: 48, flex: '1 1 200px', padding: '10px 14px', borderRadius: 10, background: ohs.failed > 0 ? 'rgba(59,130,246,0.14)' : 'rgba(34,197,94,0.10)', border: `1px solid ${ohs.failed > 0 ? 'rgba(59,130,246,0.22)' : 'rgba(34,197,94,0.18)'}`, color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>→ В профиль {ohs.failed ? `(${ohs.failed}/6)` : '(порядок)'}</button>
+                <button onClick={applyMobilityToProfile} data-bb="mobility-to-profile" style={{ minHeight: 48, flex: '1 1 200px', padding: '10px 14px', borderRadius: 10, background: ohs.failed > 0 ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: `1px solid ${ohs.failed > 0 ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))'}`, color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>→ В профиль {ohs.failed ? `(${ohs.failed}/6)` : '(порядок)'}</button>
               </div>
               <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 6 }}>Скорость/VBT — <b>⚡ Анализ силы</b> · Траектория/углы из видео — <b>ТА/СМ видеоразбор</b> · Суставы — <b>🦴 Суставы и ортопедия</b> · Нагрузка — <b>⚡ Интеллект</b> (здесь только скрининг, без дублей).</div>
           </div>

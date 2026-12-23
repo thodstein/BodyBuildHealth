@@ -17,11 +17,11 @@ import { loadReadinessHistory } from './readiness-history';
 import { localIsoDate } from './diary-shared';
 import type { DiaryHubCtx } from './diary-hub-context';
 
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--accent, #00e68a)';
 const SEV: Record<string, { color: string; bg: string; border: string; icon: string }> = {
-  info: { color: '#60a5fa', bg: 'rgba(59,130,246,0.06)', border: 'rgba(59,130,246,0.2)', icon: 'ℹ️' },
-  warn: { color: '#f59e0b', bg: 'rgba(245,158,11,0.06)', border: 'rgba(245,158,11,0.25)', icon: '⚠️' },
-  critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.07)', border: 'rgba(239,68,68,0.3)', icon: '🔴' },
+  info: { color: 'var(--info, #38bdf8)', bg: 'var(--info-soft, rgba(56,189,248,0.14))', border: 'var(--border-subtle, rgba(255,255,255,0.08))', icon: 'ℹ️' },
+  warn: { color: 'var(--warning, #ffa502)', bg: 'var(--warn-soft, rgba(255,165,2,0.14))', border: 'var(--border-subtle, rgba(255,255,255,0.08))', icon: '⚠️' },
+  critical: { color: 'var(--danger, #ff4757)', bg: 'var(--danger-soft, rgba(255,71,87,0.14))', border: 'var(--border-subtle, rgba(255,255,255,0.08))', icon: '🔴' },
 };
 
 /** Загрузка текущего BB-плана: сохранённый последний → вариант → сессия. */
@@ -151,31 +151,31 @@ export const BBRecommendationsTab: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) =>
   return (
     <div className="train-bbrec" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-        <button type="button" onClick={() => hub.setMode('record')} style={{ minHeight: 44, padding: '8px 14px', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: '1px solid var(--border, rgba(255,255,255,0.1))', background: 'var(--surface-subtle, rgba(255,255,255,0.03))', color: 'var(--text, #fff)' }}>← В запись</button>
-        <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Вернуться к записи тренировки</span>
+        <button type="button" onClick={() => hub.setMode('record')} style={{ minHeight: 44, padding: '8px 14px', borderRadius: 'var(--ath-radius-sm, 10px)', fontSize: 11, fontWeight: 700, cursor: 'pointer', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}>← В запись</button>
+        <span style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>Вернуться к записи тренировки</span>
       </div>
-      <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,230,138,0.05)', border: '1px solid ' + (hasAlerts ? 'rgba(245,158,11,0.3)' : 'rgba(0,230,138,0.2)') }}>
+      <div style={{ padding: 12, borderRadius: 'var(--ath-radius, 14px)', background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: hasAlerts ? '#f59e0b' : ACCENT }}>💡 Рекомендации по тренировкам · ББ</div>
-            <div style={{ fontSize: 10, color: '#fff', marginTop: 1 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: hasAlerts ? 'var(--warning, #ffa502)' : ACCENT }}>💡 Рекомендации по тренировкам · ББ</div>
+            <div style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginTop: 2 }}>
               Учитывают: план/цикл, фарму, питание, добавки, дневник · {summary.total} рекомендаций{summary.warns > 0 ? `, ⚠ ${summary.warns}` : ''}{summary.criticals > 0 ? `, 🔴 ${summary.criticals}` : ''}
             </div>
           </div>
-          <span style={{ fontSize: 10, padding: '3px 8px', borderRadius: 10, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.1)' }}>ПЛ — отдельно</span>
+          <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 999, background: 'var(--surface-2, #181d26)', color: 'var(--text-muted, rgba(248,250,252,0.58))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>ПЛ — отдельно</span>
         </div>
       </div>
 
       {sections.map(sec => {
         if (!sec.items.length) return null;
         return (
-          <div key={sec.id} style={{ padding: 12, borderRadius: 12, background: 'rgba(24,24,27,0.4)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginBottom: 8 }}>{sec.icon} {sec.title}</div>
+          <div key={sec.id} style={{ padding: 12, borderRadius: 'var(--ath-radius, 14px)', background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted, rgba(248,250,252,0.58))', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{sec.icon} {sec.title}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {sec.items.map(item => {
                 const s = SEV[item.severity];
                 return (
-                  <div key={item.id} style={{ padding: '8px 10px', borderRadius: 8, background: s.bg, border: '1px solid ' + s.border, fontSize: 11, color: '#fff', lineHeight: 1.5 }}>
+                  <div key={item.id} style={{ padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: s.bg, border: '1px solid ' + s.border, fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                     <span style={{ fontWeight: 700, color: s.color }}>{s.icon} </span>{item.text}
                   </div>
                 );

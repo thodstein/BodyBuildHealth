@@ -86,7 +86,7 @@ export const BBContestPrepCard: React.FC<{
     } catch { return phaseNow?.weekStart ?? 1; }
   }, [plan, totalPrepWeeks, phaseNow]);
 
-  const statusColor = cfg ? '#22c55e' : '#fff';
+  const statusColor = cfg ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)';
 
   const daysLeft = useMemo(() => {
     if (!cfg) return null;
@@ -102,21 +102,21 @@ export const BBContestPrepCard: React.FC<{
 
   return (
     <div className="pl-contestprep" style={{
-      marginTop: 6, padding: 10, borderRadius: 10,
-      background: 'linear-gradient(135deg, rgba(245,158,11,0.08), rgba(24,24,27,0.5))',
-      border: '1px dashed rgba(245,158,11,0.4)',
-      fontSize: 10, color: '#fff', lineHeight: 1.5,
+      marginTop: 6, padding: 10, borderRadius: 'var(--ath-radius-sm, 10px)',
+      background: 'var(--surface-1, #12161d)',
+      border: '1px dashed var(--warning, #ffa502)',
+      fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}>
         <span style={{ fontSize: 12 }}>🏁</span>
-        <b style={{ color: '#f59e0b' }}>Тапер ББ</b>
+        <b style={{ color: 'var(--warning, #ffa502)' }}>Тапер ББ</b>
         {countdown && (
           <span style={{ fontSize: 9, fontWeight: 800, color: countdown.color, padding: '1px 6px', borderRadius: 999, background: countdown.color + '18', border: `1px solid ${countdown.color}44` }}>
             {countdown.text}
           </span>
         )}
         {cfg && (
-          <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 700, color: statusColor, padding: '1px 6px', borderRadius: 999, background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)' }}>
+          <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 700, color: statusColor, padding: '1px 6px', borderRadius: 999, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))' }}>
             ● активен
           </span>
         )}
@@ -124,10 +124,10 @@ export const BBContestPrepCard: React.FC<{
       {cfg ? (
         <>
           <div>
-            Шоу <b style={{ color: '#fff' }}>{cfg.showDate}</b> · {CONTEST_CATEGORY_LABELS[cfg.category] ?? cfg.category} · {cfg.weightKg} кг
+            Шоу <b style={{ color: 'var(--text, #f8fafc)' }}>{cfg.showDate}</b> · {CONTEST_CATEGORY_LABELS[cfg.category] ?? cfg.category} · {cfg.weightKg} кг
           </div>
           {plan && (
-            <div style={{ color: 'var(--text, #fff)', marginTop: 2 }}>
+            <div style={{ color: 'var(--text, #f8fafc)', marginTop: 2 }}>
               {plan.preparation.weeks} нед подготовки · тапер {plan.taper.weeks} нед · пик-неделя 7 дн
               {phaseNow && (
                 <span style={{ fontWeight: 700, color: PREP_PHASE_COLORS[phaseNow.key], marginLeft: 6 }}>
@@ -141,7 +141,7 @@ export const BBContestPrepCard: React.FC<{
             const carbRu: Record<string, string> = { front: 'впереди', back: 'в конце', mid: 'в середине', steady: 'ровно' };
             const wsRu: Record<string, string> = { stable: 'ровно', mild_taper: 'мягкий', moderate: 'умеренный', aggressive: 'агрессивный' };
             return (
-              <div style={{ color: 'var(--text, #fff)' }}>
+              <div style={{ color: 'var(--text, #f8fafc)' }}>
                 Тапер {cfg.weeksOut} нед ({protoRu[cfg.trainingProtocol] || cfg.trainingProtocol}) · углеводы {carbRu[cfg.carbLoadStrategy] || cfg.carbLoadStrategy} · вода {wsRu[cfg.waterStrategy] || cfg.waterStrategy} · натрий {wsRu[cfg.sodiumStrategy] || cfg.sodiumStrategy}
               </div>
             );
@@ -153,13 +153,13 @@ export const BBContestPrepCard: React.FC<{
                 const cells = [] as { color: string; label: string; week: number }[];
                 for (let wk = 1; wk <= maxWeek; wk++) {
                   const p = plan.phases.find(q => q.key !== 'show_day' && wk >= q.weekStart && wk <= q.weekEnd);
-                  cells.push({ color: p?.color ?? 'rgba(255,255,255,0.06)', label: p ? `${PREP_PHASE_LABELS[p.key]} ${wk}` : `Нед ${wk}`, week: wk });
+                  cells.push({ color: p?.color ?? 'var(--text-faint, rgba(248,250,252,0.48))', label: p ? `${PREP_PHASE_LABELS[p.key]} ${wk}` : `Нед ${wk}`, week: wk });
                 }
                 return cells.map((c, i) => (
                   <span key={i} title={c.label} style={{
                     width: 5, height: 12, borderRadius: 1, flexShrink: 0,
                     background: c.color,
-                    boxShadow: phaseNow && currentPrepWeek === c.week ? '0 0 5px #fff' : 'none',
+                    boxShadow: phaseNow && currentPrepWeek === c.week ? 'none' : 'none',
                     opacity: 0.9,
                   }} />
                 ));
@@ -167,12 +167,12 @@ export const BBContestPrepCard: React.FC<{
             </div>
           )}
           {plan && compact && (
-            <div style={{ color: '#fff', marginTop: 2 }}>
+            <div style={{ color: 'var(--text, #f8fafc)', marginTop: 2 }}>
               Режим: объём {Math.round((plan.preparation.volumeMult ?? 1) * 100)}% · темп {plan.preparation.targetRatePctPerWeek}%/нед · ккал {plan.preparation.currentCalories}
             </div>
           )}
           {summary && compact && (
-            <div style={{ color: '#fff', marginTop: 2 }}>
+            <div style={{ color: 'var(--text, #f8fafc)', marginTop: 2 }}>
               Пик-неделя: {summary.peakWeek[0]?.phaseLabel} → {summary.peakWeek[6]?.phaseLabel} ({summary.peakWeek[6]?.kcal} ккал в день шоу)
             </div>
           )}
@@ -182,14 +182,14 @@ export const BBContestPrepCard: React.FC<{
                 <span key={d.day} title={`D-${7 - d.day}: ${d.phaseLabel}`} style={{
                   width: 10, height: 10, borderRadius: 3, flexShrink: 0,
                   background: PEAK_PHASE_COLORS[d.phase],
-                  boxShadow: d.day === 7 ? `0 0 6px ${PEAK_PHASE_COLORS[d.phase]}` : 'none',
+                  boxShadow: d.day === 7 ? 'none' : 'none',
                   opacity: 0.9,
                 }} />
               ))}
             </div>
           )}
           {competition && cfg.showDate && (
-            <div style={{ color: '#fff', marginTop: 2 }}>
+            <div style={{ color: 'var(--text, #f8fafc)', marginTop: 2 }}>
               Соревнование «{competition.name}» (нед {competition.week}) — пик-неделя завершается в день шоу.
             </div>
           )}
@@ -204,8 +204,8 @@ export const BBContestPrepCard: React.FC<{
         type="button"
         onClick={(e) => { e.stopPropagation(); (onOpenConfig || defaultOpenConfig)(); }}
         style={{
-          width: '100%', marginTop: 8, padding: '9px 10px', minHeight: 44, borderRadius: 10, cursor: 'pointer',
-          fontSize: 10, fontWeight: 800, border: '1px solid rgba(245,158,11,0.45)', background: 'rgba(245,158,11,0.12)', color: '#f59e0b',
+          width: '100%', marginTop: 8, padding: '9px 10px', minHeight: 44, borderRadius: 'var(--ath-radius-sm, 10px)', cursor: 'pointer',
+          fontSize: 10, fontWeight: 800, border: '1px solid var(--warning, #ffa502)', background: 'var(--warn-soft, rgba(255,165,2,0.14))', color: 'var(--warning, #ffa502)',
           transition: 'all 0.15s',
         }}
       >

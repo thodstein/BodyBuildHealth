@@ -164,7 +164,7 @@ export const InteractionCheckerTab: React.FC = () => {
     { id: 'unified', label: '🔬 Unified' },
   ];
 
-  const card: React.CSSProperties = { background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)', borderRadius:14, padding:14, boxShadow:'0 6px 18px rgba(0,0,0,0.18)' };
+  const card: React.CSSProperties = { background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:14, padding:14, boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
 
   const unifiedView = useMemo((): React.ReactElement => {
     const validIdsForUnified = validIds.length > 0 ? validIds : [''];
@@ -185,12 +185,12 @@ export const InteractionCheckerTab: React.FC = () => {
           <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:4 }}>
             <span style={{ width:24, height:24, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.12)', border:'1px solid rgba(139,92,246,0.18)', fontSize:11 }}>🔬</span>
             <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>Unified View</span>
-            <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'rgba(255,255,255,0.06)', padding:'3px 7px', borderRadius:20 }}>{result.all.length} пар</span>
+            <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'var(--surface-2, #181d26)', padding:'3px 7px', borderRadius:20 }}>{result.all.length} пар</span>
           </div>
           <p style={{ fontSize:11, color:'#fff', margin:'0 0 10px', lineHeight:1.4 }}>
             Объединённый список из AAS/PED и БАД-правил — единый safety score.
           </p>
-          <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10, flexWrap:'wrap', background:'rgba(0,0,0,0.18)', padding:'8px 10px', borderRadius:11, border:'1px solid rgba(255,255,255,0.05)' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10, flexWrap:'wrap', background:'var(--surface-2, #181d26)', padding:'8px 10px', borderRadius:11, border:'1px solid rgba(255,255,255,0.05)' }}>
             <span style={{ fontSize:11, color:'#fff', fontWeight:700 }}>Score</span>
             <span style={{ fontSize:18, fontWeight:900, color: result.score < 50 ? '#f87171' : result.score < 80 ? '#fbbf24' : '#00e68a' }}>{result.score}/100</span>
             {result.blocked && <span style={{ fontSize:10, fontWeight:800, padding:'3px 7px', borderRadius:20, background:'rgba(239,68,68,0.12)', color:'#f87171', border:'1px solid rgba(239,68,68,0.18)' }}>⛔ BLOCKED</span>}
@@ -199,7 +199,7 @@ export const InteractionCheckerTab: React.FC = () => {
               {(['CRITICAL','HIGH','ALL'] as const).map(s => (
                 <button key={s} onClick={() => { if (s==='CRITICAL') { setUnifiedOnlyCritical(true); } else { setUnifiedOnlyCritical(false); setUnifiedSeverity(s); } }} style={{
                   padding:'5px 8px', borderRadius: s==='CRITICAL'?'20px 0 0 20px': s==='ALL'?'0 20px 20px 0':'0', fontSize:10, fontWeight:800, cursor:'pointer',
-                  background: (s==='CRITICAL'&&unifiedOnlyCritical)||(s==='HIGH'&&!unifiedOnlyCritical&&unifiedSeverity==='HIGH')||(s==='ALL'&&!unifiedOnlyCritical&&unifiedSeverity==='ALL') ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'rgba(255,255,255,0.06)',
+                  background: (s==='CRITICAL'&&unifiedOnlyCritical)||(s==='HIGH'&&!unifiedOnlyCritical&&unifiedSeverity==='HIGH')||(s==='ALL'&&!unifiedOnlyCritical&&unifiedSeverity==='ALL') ? 'var(--accent-purple-solid, #7c3aed)' : 'var(--surface-2, #181d26)',
                   color: (s==='CRITICAL'&&unifiedOnlyCritical)||(s==='HIGH'&&!unifiedOnlyCritical&&unifiedSeverity==='HIGH')||(s==='ALL'&&!unifiedOnlyCritical&&unifiedSeverity==='ALL') ? '#fff' : '#fff',
                   border:'1px solid rgba(255,255,255,0.07)',
                 }}>{s==='CRITICAL'?'🔴 Крит':s==='HIGH'?'⚠ Высокие':'Все'}</button>
@@ -225,7 +225,7 @@ export const InteractionCheckerTab: React.FC = () => {
 
   return (
     <div className="pharma-interact" style={{ display:'flex', flexDirection:'column', gap:10 }}>
-      <div style={{ padding:'12px 14px', borderRadius:14, background:'linear-gradient(135deg, rgba(239,68,68,0.08), rgba(245,158,11,0.06))', border:'1px solid rgba(239,68,68,0.12)' }}>
+      <div style={{ padding:'12px 14px', borderRadius:14, background:'var(--danger-soft, rgba(255,71,87,0.14))', border:'1px solid rgba(239,68,68,0.12)' }}>
         <div style={{ display:'flex', alignItems:'center', gap:8 }}>
           <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(239,68,68,0.12)', border:'1px solid rgba(239,68,68,0.18)', fontSize:12 }}>⚡</span>
           <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>Проверка взаимодействий</span>
@@ -237,7 +237,7 @@ export const InteractionCheckerTab: React.FC = () => {
       <div style={card}>
         <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:8 }}>
           <span style={{ fontSize:11, fontWeight:800, color:'#fff' }}>💊 Стек для проверки</span>
-          <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'rgba(255,255,255,0.06)', padding:'2px 7px', borderRadius:20 }}>{validIds.length} выбрано</span>
+          <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'var(--surface-2, #181d26)', padding:'2px 7px', borderRadius:20 }}>{validIds.length} выбрано</span>
           <button onClick={addDrug} style={{ padding:'5px 10px', borderRadius:20, border:'1px dashed rgba(139,92,246,0.32)', background:'rgba(139,92,246,0.08)', color:'#a78bfa', fontSize:11, fontWeight:700, cursor:'pointer' }}>+ Препарат</button>
         </div>
         <div style={{ display:'flex', flexDirection:'column', gap:7, marginBottom:8 }}>
@@ -257,7 +257,7 @@ export const InteractionCheckerTab: React.FC = () => {
             <input type="number" value={doseMgWk} onChange={e=>setDoseMgWk(parseFloat(e.target.value)||0)} style={{ width:'100%', padding:'8px 10px', borderRadius:10, background:'rgba(0,0,0,0.28)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:12, fontWeight:700, boxSizing:'border-box', outline:'none' }} />
           </div>
           <div style={{ display:'flex', alignItems:'flex-end' }}>
-            <div style={{ fontSize:10, color:'#fff', background:'rgba(255,255,255,0.04)', padding:'8px 10px', borderRadius:10, border:'1px solid rgba(255,255,255,0.06)', flex:1 }}>
+            <div style={{ fontSize:10, color:'#fff', background:'var(--surface-2, #181d26)', padding:'8px 10px', borderRadius:10, border:'1px solid rgba(255,255,255,0.06)', flex:1 }}>
               Дозы тянутся из курса, иначе — поле. Доза влияет на силу алертов.
             </div>
           </div>
@@ -269,7 +269,7 @@ export const InteractionCheckerTab: React.FC = () => {
           <button key={t.id} onClick={() => setInteractSub(t.id)} style={{
             minHeight:44, padding:'10px 14px', borderRadius:20, fontSize:12, fontWeight:800, whiteSpace:'nowrap',
             cursor:'pointer', flexShrink:0, transition:'all 0.18s ease',
-            background: interactSub === t.id ? 'linear-gradient(135deg, #ef4444, #dc2626)' : 'rgba(255,255,255,0.06)',
+            background: interactSub === t.id ? 'var(--danger-solid, #dc2626)' : 'var(--surface-2, #181d26)',
             color: '#fff',
             border:`1px solid ${interactSub === t.id ? 'rgba(239,68,68,0.32)' : 'rgba(255,255,255,0.07)'}`,
             boxShadow: interactSub===t.id ? '0 4px 12px rgba(239,68,68,0.18)' : 'none',
@@ -423,7 +423,7 @@ export const InteractionCheckerTab: React.FC = () => {
               {(['conflicts','instructions'] as const).map(t => (
                 <button key={t} onClick={() => setInteractDetail(t)} style={{
                   minHeight:44, padding:'10px 14px', borderRadius:20, fontSize:12, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap',
-                  background: interactDetail === t ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.04)',
+                  background: interactDetail === t ? 'rgba(239,68,68,0.12)' : 'var(--surface-2, #181d26)',
                   color: interactDetail === t ? '#f87171' : '#fff',
                   border:`1px solid ${interactDetail === t ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.06)'}`,
                 }}>{t === 'conflicts' ? '🔴 Конфликты' : '📋 Указания'}</button>
@@ -438,7 +438,7 @@ export const InteractionCheckerTab: React.FC = () => {
                   const linkedSubs = (sub.linkedSubstances || []).filter(ls => PHARMA_DB[ls.id]);
                   if (conflicts.length === 0 && linkedSubs.length === 0) return null;
                   return (
-                    <div key={sub.id} style={{ borderRadius:11, padding:'10px', background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                    <div key={sub.id} style={{ borderRadius:11, padding:'10px', background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.05)' }}>
                       <div style={{ fontSize:12, fontWeight:800, color:'#fff', marginBottom:6 }}>💊 {sub.name}</div>
                       {conflicts.length > 0 && (
                         <div style={{ display:'flex', flexDirection:'column', gap:5, marginBottom:6 }}>
@@ -480,7 +480,7 @@ export const InteractionCheckerTab: React.FC = () => {
             ) : (
               <div style={{ display:'flex', flexDirection:'column', gap:8, maxHeight:420, overflowY:'auto', paddingRight:2 }}>
                 {allSubstances.filter(s=> (s.specialInstructions?.length||0)>0 || (s.contraindications?.length||0)>0).slice(0,10).map(sub => (
-                  <div key={sub.id} style={{ borderRadius:11, padding:'10px', background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                  <div key={sub.id} style={{ borderRadius:11, padding:'10px', background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.05)' }}>
                     <div style={{ fontSize:12, fontWeight:800, color:'#fff', marginBottom:6 }}>💊 {sub.name}</div>
                     {(sub.specialInstructions||[]).slice(0,2).map((si, j) => (
                       <div key={j} style={{ fontSize:10, color:'#fff', lineHeight:1.4, padding:'2px 0 2px 12px', position:'relative' }}>

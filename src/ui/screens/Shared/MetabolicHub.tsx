@@ -2842,7 +2842,7 @@ export const MetabolicHub: React.FC = () => {
 
   return (
     <div
-      className="nut-metabolic"
+      className="nut-metabolic ath-scope"
       style={{ padding: '10px 8px 18px', color: 'var(--mh-text, #fff)', maxWidth: 780, margin: '0 auto' }}
     >
       {toast && (
@@ -2879,24 +2879,12 @@ export const MetabolicHub: React.FC = () => {
         style={{
           ...CARD,
           padding: '14px 14px 12px',
-          background: 'linear-gradient(135deg,rgba(var(--mh-info-rgb), 0.10),rgba(var(--mh-accent-rgb), 0.07))',
-          border: '1px solid rgba(var(--mh-info-rgb), 0.18)',
+          background: 'var(--surface-2, var(--mh-popup, #181d26))',
+          border: '1px solid var(--border-subtle, rgba(var(--mh-text-rgb, 255, 255, 255), 0.08))',
           position: 'relative',
           overflow: 'hidden',
         }}
       >
-        <div
-          style={{
-            position: 'absolute',
-            top: -18,
-            right: -18,
-            width: 110,
-            height: 110,
-            borderRadius: 110,
-            background: 'radial-gradient(circle,rgba(var(--mh-info-rgb), 0.14),transparent 70%)',
-            pointerEvents: 'none',
-          }}
-        />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <div
             style={{
@@ -2906,7 +2894,7 @@ export const MetabolicHub: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'linear-gradient(135deg,var(--mh-info, #60a5fa),var(--mh-accent, #00e68a))',
+              background: 'var(--mh-info, #60a5fa)',
               color: 'var(--mh-on-accent, #000)',
               fontWeight: 900,
               fontSize: 16,
@@ -5866,19 +5854,17 @@ export const MetabolicHub: React.FC = () => {
         )}
       </MhSection>
 
-      {/* Селектор калькуляторов: группы + sticky, чтобы не уезжал при скролле */}
+      {/* Селектор калькуляторов: в потоке (Athletic Precision — без плавающих шапок) */}
       <div
         ref={resultsRef}
         id="mh-results"
         style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 6,
-          margin: '0 -8px 10px',
+          position: 'static',
+          margin: '0 0 10px',
           padding: '8px',
-          background: 'rgba(var(--mh-sticky-rgb), 0.92)',
-          backdropFilter: 'blur(10px)',
-          borderBottom: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+          background: 'var(--surface-2, var(--mh-popup, #181d26))',
+          border: '1px solid var(--border-subtle, rgba(var(--mh-text-rgb, 255, 255, 255), 0.08))',
+          borderRadius: 'var(--ath-radius-sm, 10px)',
         }}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6, marginBottom: 6 }}>
@@ -6621,7 +6607,7 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 12,
                     border: 'none',
                     cursor: 'pointer',
-                    background: 'linear-gradient(135deg,var(--mh-warning, #f59e0b),var(--mh-amber-deep, #d97706))',
+                    background: 'var(--mh-warning, #f59e0b)',
                     color: 'var(--mh-on-accent, #000)',
                     fontWeight: 800,
                     fontSize: 12,
@@ -6755,7 +6741,7 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     width: `${Math.min(100, (26.2 / 29) * 100)}%`,
                     height: '100%',
-                    background: 'linear-gradient(90deg,var(--mh-success, #22c55e),var(--mh-violet, #a78bfa))',
+                    background: 'var(--mh-success, #22c55e)',
                     opacity: 0.55,
                   }}
                 />
@@ -6953,8 +6939,7 @@ export const MetabolicHub: React.FC = () => {
                     top: 0,
                     bottom: 0,
                     width: `${onAAS ? cortisol.aas : cortisol.nat}%`,
-                    background:
-                      'linear-gradient(90deg,var(--mh-info, #60a5fa),var(--mh-success, #22c55e) 45%,var(--mh-warning, #f59e0b) 78%,var(--mh-danger, #ef4444))',
+                    background: 'var(--mh-info, #60a5fa)',
                     borderRadius: 20,
                     transition: 'width 0.35s',
                   }}
@@ -7345,7 +7330,7 @@ export const MetabolicHub: React.FC = () => {
                     padding: '10px 12px',
                     borderRadius: 10,
                     border: 'none',
-                    background: 'linear-gradient(135deg,var(--mh-danger, #ef4444),var(--mh-danger-deep, #dc2626))',
+                    background: 'var(--mh-danger, #ef4444)',
                     color: 'var(--mh-text, #fff)',
                     fontWeight: 800,
                     fontSize: 11,

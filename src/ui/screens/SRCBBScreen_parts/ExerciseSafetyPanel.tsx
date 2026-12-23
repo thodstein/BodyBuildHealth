@@ -7,8 +7,8 @@ import { classifyMovement, getMuscleSynergy, getJointStress, assessSafety } from
 import { quickSafetyCheck } from '../../../engines/biomechanics-risk-engine';
 import { PopupSelect, PopupNumber, MetricCard } from './TrainingPopups';
 
-const ACCENT = '#00e68a';
-const DIM = '#fff';
+const ACCENT = 'var(--accent, #00e68a)';
+const DIM = 'var(--text, #f8fafc)';
 
 const EXERCISE_OPTIONS: { id: string; label: string; desc: string }[] = [
   { id: 'back_squat', label: 'Присед со штангой', desc: 'squat · axial · высокая сложность' },
@@ -82,10 +82,10 @@ export const ExerciseSafetyPanel: React.FC = () => {
   const exerciseLabel = EXERCISE_OPTIONS.find(o => o.id === exercise)?.label || exercise;
 
   return (
-    <div className="pl-safety" style={{ maxWidth: 720, margin: '0 auto', color: '#fff' }}>
+    <div className="pl-safety" style={{ maxWidth: 720, margin: '0 auto', color: 'var(--text, #f8fafc)' }}>
       <div style={{ fontSize: 14, fontWeight: 800, color: ACCENT, margin: '4px 0 2px' }}>🛡 Быстрая оценка упражнения</div>
       <div style={{ fontSize: 10, color: DIM, lineHeight: 1.4, marginBottom: 10 }}>
-        Проверка техники и противопоказаний для одного движения. Для глубокого анализа сустава (JSI, тепловая карта, 8 блоков, FMS) → вкладка <b style={{ color: '#f43f5e' }}>«Суставы и ортопедия»</b> (единый инструмент, без дублей).
+        Проверка техники и противопоказаний для одного движения. Для глубокого анализа сустава (JSI, тепловая карта, 8 блоков, FMS) → вкладка <b style={{ color: 'var(--danger, #ff4757)' }}>«Суставы и ортопедия»</b> (единый инструмент, без дублей).
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
@@ -94,33 +94,33 @@ export const ExerciseSafetyPanel: React.FC = () => {
         </div>
         <PopupNumber label="Техника (0–1)" value={technique} min={0} max={1} step={0.05} hint="0.5 — новичок, 0.8 — уверенно, 1.0 — идеально" onChange={setTechnique} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ fontSize: 11, color: '#fff', fontWeight: 600 }}>Травмы в анамнезе (через запятую)</div>
+          <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 600 }}>Травмы в анамнезе (через запятую)</div>
           <input
             value={injuries}
             onChange={e => setInjuries(e.target.value)}
             placeholder="напр. колено, поясница, плечо"
             aria-label="Травмы"
-            style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff', borderRadius: 10, padding: '10px 12px', fontSize: 12, minHeight: 38, boxSizing: 'border-box', width: '100%' }}
+            style={{ background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '10px 12px', fontSize: 12, minHeight: 44, boxSizing: 'border-box', width: '100%' }}
           />
         </div>
       </div>
 
       <MetricCard title={`Движение — ${exerciseLabel}`} icon="📐" accent="#60a5fa">
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11 }}>
-          <div>Паттерн: <b style={{ color: '#fff' }}>{PATTERN_RU[classification.pattern] || classification.pattern}</b></div>
-          <div>Плоскость: <b style={{ color: '#fff' }}>{PLANE_RU[classification.plane] || classification.plane}</b></div>
-          <div>Нагрузка: <b style={{ color: '#fff' }}>{LOAD_RU[classification.loadType] || classification.loadType}</b></div>
-          <div>Опора: <b style={{ color: '#fff' }}>{GROUND_RU[classification.groundingPattern] || classification.groundingPattern}</b></div>
-          <div style={{ gridColumn: '1 / -1' }}>Суставы: <b style={{ color: '#fff' }}>{classification.primaryJoints.map(j => RU_JOINT[j] || j).join(', ') || '—'}</b></div>
-          <div style={{ gridColumn: '1 / -1', fontSize: 10, color: DIM }}>Сложность: <b style={{ color: classification.complexity === 'high' ? '#ef4444' : classification.complexity === 'medium' ? '#f59e0b' : ACCENT }}>{LEVEL_RU[classification.complexity] || classification.complexity}</b></div>
+          <div>Паттерн: <b style={{ color: 'var(--text, #f8fafc)' }}>{PATTERN_RU[classification.pattern] || classification.pattern}</b></div>
+          <div>Плоскость: <b style={{ color: 'var(--text, #f8fafc)' }}>{PLANE_RU[classification.plane] || classification.plane}</b></div>
+          <div>Нагрузка: <b style={{ color: 'var(--text, #f8fafc)' }}>{LOAD_RU[classification.loadType] || classification.loadType}</b></div>
+          <div>Опора: <b style={{ color: 'var(--text, #f8fafc)' }}>{GROUND_RU[classification.groundingPattern] || classification.groundingPattern}</b></div>
+          <div style={{ gridColumn: '1 / -1' }}>Суставы: <b style={{ color: 'var(--text, #f8fafc)' }}>{classification.primaryJoints.map(j => RU_JOINT[j] || j).join(', ') || '—'}</b></div>
+          <div style={{ gridColumn: '1 / -1', fontSize: 10, color: DIM }}>Сложность: <b style={{ color: classification.complexity === 'high' ? 'var(--danger, #ff4757)' : classification.complexity === 'medium' ? 'var(--warning, #ffa502)' : ACCENT }}>{LEVEL_RU[classification.complexity] || classification.complexity}</b></div>
         </div>
       </MetricCard>
 
       <MetricCard title="Синергия мышц" icon="🧠" accent="#a78bfa">
         <div style={{ fontSize: 11, lineHeight: 1.5 }}>
-          <div>Основные: <b style={{ color: '#fff' }}>{synergy.primary.map(ruMuscle).join(', ') || '—'}</b></div>
-          <div>Вспомогательные: <span style={{ color: '#fff' }}>{synergy.secondary.map(ruMuscle).join(', ') || '—'}</span></div>
-          <div>Стабилизаторы: <span style={{ color: '#fff' }}>{synergy.stabilizers.map(ruMuscle).join(', ') || '—'}</span></div>
+          <div>Основные: <b style={{ color: 'var(--text, #f8fafc)' }}>{synergy.primary.map(ruMuscle).join(', ') || '—'}</b></div>
+          <div>Вспомогательные: <span style={{ color: 'var(--text, #f8fafc)' }}>{synergy.secondary.map(ruMuscle).join(', ') || '—'}</span></div>
+          <div>Стабилизаторы: <span style={{ color: 'var(--text, #f8fafc)' }}>{synergy.stabilizers.map(ruMuscle).join(', ') || '—'}</span></div>
           {synergy.antagonists.length > 0 && <div style={{ fontSize: 10, color: DIM, marginTop: 2 }}>Антагонисты: {synergy.antagonists.map(ruMuscle).join(', ')}</div>}
         </div>
       </MetricCard>
@@ -128,7 +128,7 @@ export const ExerciseSafetyPanel: React.FC = () => {
       <MetricCard title="Суставной стресс" icon="🦴" accent="#f59e0b">
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
           {(['knee','hip','spine','shoulder','elbow','ankle'] as const).map(joint => (
-            <div key={joint} style={{ padding: '6px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
+            <div key={joint} style={{ padding: '6px 8px', borderRadius: 8, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', textAlign: 'center' }}>
               <div style={{ fontSize: 10, color: DIM }}>{RU_JOINT[joint]}</div>
               <div style={{ fontSize: 12, fontWeight: 800, color: levelColor(stress[joint].level) }}>{LEVEL_RU[stress[joint].level] || stress[joint].level}</div>
             </div>
@@ -136,26 +136,26 @@ export const ExerciseSafetyPanel: React.FC = () => {
         </div>
       </MetricCard>
 
-      <div style={{ marginTop: 10, padding: 12, borderRadius: 12, background: `${levelColor(safety.level)}0f`, border: `1px solid ${levelColor(safety.level)}33`, boxShadow: `0 0 0 1px ${levelColor(safety.level)}11` }}>
+      <div style={{ marginTop: 10, padding: 12, borderRadius: 'var(--ath-radius, 14px)', background: `${levelColor(safety.level)}0f`, border: `1px solid ${levelColor(safety.level)}33`, boxShadow: 'none' }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: levelColor(safety.level), textTransform: 'uppercase', letterSpacing: 0.3 }}>🛡 Безопасность: {safety.score}/100 · {SAFETY_RU[safety.level] || safety.level}</div>
         {safety.contraindications.length > 0 && (
           <div style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444' }}>Противопоказания:</div>
-            {safety.contraindications.map(item => <div key={item} style={{ fontSize: 11, color: '#f87171', marginTop: 2 }}>• {item}</div>)}
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--danger, #ff4757)' }}>Противопоказания:</div>
+            {safety.contraindications.map(item => <div key={item} style={{ fontSize: 11, color: 'var(--danger, #ff4757)', marginTop: 2 }}>• {item}</div>)}
           </div>
         )}
         {safety.precautions.length > 0 && (
           <div style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>Меры предосторожности:</div>
-            {safety.precautions.map(item => <div key={item} style={{ fontSize: 11, color: '#fff', marginTop: 2 }}>• {item}</div>)}
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--warning, #ffa502)' }}>Меры предосторожности:</div>
+            {safety.precautions.map(item => <div key={item} style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 2 }}>• {item}</div>)}
           </div>
         )}
-        {safety.requiresSpotter && <div style={{ marginTop: 6, fontSize: 10, color: '#f59e0b' }}>⚠ Требуется страховка</div>}
-        <div style={{ marginTop: 8, padding: '6px 8px', borderRadius: 8, background: quick.safe ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)', border: `1px solid ${quick.safe ? 'rgba(34,197,94,0.18)' : 'rgba(239,68,68,0.18)'}`, fontSize: 11, fontWeight: 700, color: quick.safe ? ACCENT : '#f87171' }}>
+        {safety.requiresSpotter && <div style={{ marginTop: 6, fontSize: 10, color: 'var(--warning, #ffa502)' }}>⚠ Требуется страховка</div>}
+        <div style={{ marginTop: 8, padding: '6px 8px', borderRadius: 8, background: quick.safe ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))', border: `1px solid ${quick.safe ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--danger, #ff4757)'}`, fontSize: 11, fontWeight: 700, color: quick.safe ? ACCENT : 'var(--danger, #ff4757)' }}>
           {quick.safe ? (quick.reason ? `✅ ${quick.reason}` : '✅ Допустимо') : `🛑 ${quick.reason}`}
         </div>
         <div style={{ marginTop: 8, fontSize: 10, color: DIM, lineHeight: 1.4 }}>
-          Это быстрая оценка одного упражнения. Полный анализ сустава (JSI теплокарта + 8 блоков: анатомия риска → нагрузка → геометрия → недельный план → прехаб → FMS → замены) — во вкладке <b style={{ color: '#f43f5e' }}>«Суставы и ортопедия»</b>.
+          Это быстрая оценка одного упражнения. Полный анализ сустава (JSI теплокарта + 8 блоков: анатомия риска → нагрузка → геометрия → недельный план → прехаб → FMS → замены) — во вкладке <b style={{ color: 'var(--danger, #ff4757)' }}>«Суставы и ортопедия»</b>.
         </div>
       </div>
     </div>

@@ -16,11 +16,10 @@ interface Props {
 const cardStyle: React.CSSProperties = {
   padding: 14,
   borderRadius: 16,
-  background: 'linear-gradient(135deg, #18181b 0%, #1e1e22 100%)',
+  background: 'var(--surface-1, #12161d)',
   border: '1px solid rgba(255,255,255,0.06)',
   marginBottom: 8,
   boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
-  backdropFilter: 'blur(8px)',
 };
 
 const DonutChart: React.FC<{ protein: number; fat: number; carbs: number; size?: number }> = ({
@@ -73,7 +72,7 @@ const DonutChart: React.FC<{ protein: number; fat: number; carbs: number; size?:
               }}
             />
           ))}
-          <circle cx={cx} cy={cy} r={r - strokeW / 2 - 2} fill="#18181b" />
+          <circle cx={cx} cy={cy} r={r - strokeW / 2 - 2} fill="var(--surface-1, #12161d)" />
           <text
             x={cx}
             y={cy - 5}
@@ -251,7 +250,7 @@ const Sparkline: React.FC<{ data: number[]; color: string; height?: number; labe
                 cy={y}
                 r={isEdge ? 3 : 2}
                 fill={color}
-                stroke="#18181b"
+                stroke="var(--surface-1, #12161d)"
                 strokeWidth={1.5}
                 style={{ filter: `drop-shadow(0 1px 3px ${color}60)` }}
               />
@@ -345,7 +344,7 @@ const FoodFrequencyChart: React.FC<{
     'linear-gradient(90deg,#f59e0b,#fbbf24)',
     'linear-gradient(90deg,#10b981,#34d399)',
     'linear-gradient(90deg,#ef4444,#f87171)',
-    'linear-gradient(90deg,#f97316,#fb923c)',
+    'var(--warning, #ffa502)',
     'linear-gradient(90deg,#06b6d4,#22d3ee)',
     'linear-gradient(90deg,#ec4899,#f472b6)',
   ];
@@ -707,7 +706,7 @@ export const NutritionDiaryCharts: React.FC<Props> = ({
               width: 26,
               height: 26,
               borderRadius: 8,
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

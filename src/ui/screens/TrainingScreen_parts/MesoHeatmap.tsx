@@ -10,7 +10,7 @@ import type { UserProgram } from '../../../engines/user-program/user-program.typ
 import { GROUP_RU } from './program-types';
 import { manualLandmarksFor } from '../../../engines/manual-constructor/manual-landmarks';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
-import { CARD, DIM, DIM_STRONG, ACCENT } from './training-ui';
+import { CARD, DIM, DIM_STRONG, ACCENT } from './ManualUI';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
 const MUSCLES = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;

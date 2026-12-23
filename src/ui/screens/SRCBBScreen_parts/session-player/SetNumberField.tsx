@@ -83,7 +83,7 @@ export const SetNumberField = React.memo(function SetNumberField({
       inputMode={inputMode}
       value={draft}
       aria-label={ariaLabel}
-      style={style}
+      style={{ ...style, minHeight: 48 }}
       onChange={(e) => {
         const raw = e.target.value;
         setDraft(raw);

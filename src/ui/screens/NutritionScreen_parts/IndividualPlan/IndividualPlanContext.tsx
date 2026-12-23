@@ -9795,7 +9795,6 @@ export const IndividualPlanProvider: React.FC<{
             alignItems: 'center',
             justifyContent: 'center',
             background: 'rgba(0,0,0,0.7)',
-            backdropFilter: 'blur(6px)',
             padding: 16,
           }}
           onClick={() => setSavePlanPrompt(null)}
@@ -9807,7 +9806,7 @@ export const IndividualPlanProvider: React.FC<{
               maxWidth: 360,
               padding: 18,
               borderRadius: 16,
-              background: 'linear-gradient(135deg,#1a1c26,#18181b)',
+              background: 'var(--surface-2, #181d26)',
               border: '1px solid rgba(139,92,246,0.25)',
               boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
             }}
@@ -9827,7 +9826,7 @@ export const IndividualPlanProvider: React.FC<{
                 boxSizing: 'border-box',
                 padding: '10px 12px',
                 borderRadius: 10,
-                background: '#202023',
+                background: 'var(--surface-2, #181d26)',
                 border: '1px solid rgba(255,255,255,0.1)',
                 color: '#fff',
                 fontSize: 14,
@@ -9857,7 +9856,7 @@ export const IndividualPlanProvider: React.FC<{
                   padding: 10,
                   borderRadius: 10,
                   border: 'none',
-                  background: 'linear-gradient(135deg,#8b5cf6,#a78bfa)',
+                  background: 'var(--accent-purple, #a78bfa)',
                   color: '#fff',
                   fontWeight: 700,
                   cursor: 'pointer',

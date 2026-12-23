@@ -97,11 +97,11 @@ export const MapperTab: React.FC = () => {
     return 'low';
   };
 
-  const card: React.CSSProperties = { background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)', borderRadius:14, padding:14, boxShadow:'0 6px 18px rgba(0,0,0,0.18)' };
+  const card: React.CSSProperties = { background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:14, padding:14, boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
 
   return (
     <div className="pharma-mapper" style={{ display:'flex', flexDirection:'column', gap:10 }}>
-      <div style={{ padding:'12px 14px', borderRadius:14, background:'linear-gradient(135deg, rgba(139,92,246,0.10), rgba(59,130,246,0.06))', border:'1px solid rgba(139,92,246,0.16)' }}>
+      <div style={{ padding:'12px 14px', borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid rgba(139,92,246,0.16)' }}>
         <div style={{ display:'flex', alignItems:'center', gap:8 }}>
           <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.14)', border:'1px solid rgba(139,92,246,0.18)', fontSize:12 }}>🧬</span>
           <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>Маппер: стек → патологии</span>
@@ -116,14 +116,14 @@ export const MapperTab: React.FC = () => {
           <button onClick={() => setUseCourse(true)} style={{
             flex:1, padding:'9px 10px', borderRadius:11, fontSize:12, fontWeight:800, cursor:'pointer',
             border:`1px solid ${useCourse ? 'rgba(139,92,246,0.32)' : 'rgba(255,255,255,0.07)'}`,
-            background: useCourse ? 'linear-gradient(135deg, rgba(139,92,246,0.16), rgba(139,92,246,0.06))' : 'rgba(255,255,255,0.04)', color: useCourse ? '#fff' : '#fff',
+            background: useCourse ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: useCourse ? '#fff' : '#fff',
           }}>
             💊 Из курса ({course.length})
           </button>
           <button onClick={() => setUseCourse(false)} style={{
             flex:1, padding:'9px 10px', borderRadius:11, fontSize:12, fontWeight:800, cursor:'pointer',
             border:`1px solid ${!useCourse ? 'rgba(139,92,246,0.32)' : 'rgba(255,255,255,0.07)'}`,
-            background: !useCourse ? 'linear-gradient(135deg, rgba(139,92,246,0.16), rgba(139,92,246,0.06))' : 'rgba(255,255,255,0.04)', color: !useCourse ? '#fff' : '#fff',
+            background: !useCourse ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: !useCourse ? '#fff' : '#fff',
           }}>
             ✏️ Вручную ({manualDrugs.length})
           </button>
@@ -141,7 +141,7 @@ export const MapperTab: React.FC = () => {
                 onChange={e => setNewDrugDose(parseFloat(e.target.value) || 0)}
                 style={{ width:72, padding:'8px 10px', borderRadius:10, background:'rgba(0,0,0,0.28)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:12, fontWeight:700, outline:'none' }} />
               <button onClick={addManualDrug} style={{
-                padding:'8px 12px', borderRadius:10, border:'1px solid rgba(139,92,246,0.22)', background:'linear-gradient(135deg, #8b5cf6, #7c3aed)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer', boxShadow:'0 4px 12px rgba(139,92,246,0.22)',
+                padding:'8px 12px', borderRadius:10, border:'1px solid rgba(139,92,246,0.22)', background:'var(--accent-purple-solid, #7c3aed)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer', boxShadow:'0 4px 12px rgba(139,92,246,0.22)',
               }}>+</button>
             </div>
             {manualDrugs.length > 0 && (
@@ -150,7 +150,7 @@ export const MapperTab: React.FC = () => {
                   <span key={d.name} onClick={() => removeManualDrug(d.name)} style={{
                     padding:'5px 9px', borderRadius:20, background:'rgba(139,92,246,0.12)', color:'#c4b5fd', border:'1px solid rgba(139,92,246,0.18)',
                     fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5, cursor:'pointer',
-                  }}>{d.name} <span style={{ background:'rgba(255,255,255,0.08)', padding:'1px 5px', borderRadius:10, fontSize:10 }}>{d.dosageMg}мг</span> ✕</span>
+                  }}>{d.name} <span style={{ background:'var(--surface-3, #202733)', padding:'1px 5px', borderRadius:10, fontSize:10 }}>{d.dosageMg}мг</span> ✕</span>
                 ))}
               </div>
             )}
@@ -159,7 +159,7 @@ export const MapperTab: React.FC = () => {
 
         <button onClick={handleRunManual} style={{
           width:'100%', padding:'11px 0', borderRadius:12, border:'1px solid rgba(139,92,246,0.28)', cursor:'pointer', marginTop:6,
-          background:'linear-gradient(135deg, #8b5cf6, #7c3aed)', color:'#fff', fontWeight:800, fontSize:13, boxShadow:'0 6px 16px rgba(139,92,246,0.22)',
+          background:'var(--accent-purple-solid, #7c3aed)', color:'#fff', fontWeight:800, fontSize:13, boxShadow:'0 6px 16px rgba(139,92,246,0.22)',
         }}>▶ Запустить маппинг</button>
       </div>
 
@@ -171,7 +171,7 @@ export const MapperTab: React.FC = () => {
             {(['all','oral','inject'] as const).map(f => (
               <button key={f} onClick={() => setAasFilter(f)} style={{
                 padding:'5px 12px', borderRadius:16, fontSize:10, fontWeight:700, cursor:'pointer',
-                background: aasFilter===f ? '#f472b6' : 'rgba(255,255,255,0.06)',
+                background: aasFilter===f ? '#f472b6' : 'var(--surface-2, #181d26)',
                 color: aasFilter===f ? '#000' : '#fff',
                 border:'1px solid ' + (aasFilter===f ? '#f472b6' : 'rgba(255,255,255,0.08)'),
               }}>{f==='all'?'Все':f==='oral'?'Оральные':'Инъекции'}</button>
@@ -187,7 +187,7 @@ export const MapperTab: React.FC = () => {
                 }
               }} style={{
                 padding:'8px 10px', borderRadius:10, cursor:'pointer', textAlign:'center',
-                background: femaleAasEntries.some(e=>e.drugId===d.id) ? 'rgba(244,114,182,0.12)' : 'rgba(255,255,255,0.04)',
+                background: femaleAasEntries.some(e=>e.drugId===d.id) ? 'rgba(244,114,182,0.12)' : 'var(--surface-2, #181d26)',
                 border:'1px solid ' + (femaleAasEntries.some(e=>e.drugId===d.id) ? 'rgba(244,114,182,0.22)' : 'rgba(255,255,255,0.06)'),
               }}>
                 <div style={{ fontSize:10, fontWeight:700, color:'#fff' }}>{d.name.split('(')[0].trim()}</div>
@@ -207,14 +207,14 @@ export const MapperTab: React.FC = () => {
                         const next = [...femaleAasEntries];
                         next[i] = { ...next[i], doseMgWeek: parseFloat(e.target.value)||0 };
                         setFemaleAasEntries(next);
-                      }} style={{ flex:1, padding:'8px 10px', borderRadius:8, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:11, fontWeight:700, outline:'none', minHeight:40 }} />
+                      }} style={{ flex:1, padding:'8px 10px', borderRadius:8, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:11, fontWeight:700, outline:'none', minHeight:40 }} />
                       <span style={{ fontSize:10, color:'#fff' }}>мг/нед</span>
                       {drug && (drug.esters?.length ?? 0) > 0 && (
                         <select value={entry.ester} onChange={e => {
                           const next = [...femaleAasEntries];
                           next[i] = { ...next[i], ester: e.target.value };
                           setFemaleAasEntries(next);
-                        }} style={{ padding:'8px', borderRadius:8, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:10, outline:'none', minHeight:40 }}>
+                        }} style={{ padding:'8px', borderRadius:8, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:10, outline:'none', minHeight:40 }}>
                           {drug.esters?.map(est => <option key={est} value={est} style={{ background:'#1a1a1f' }}>{est}</option>)}
                         </select>
                       )}
@@ -238,7 +238,7 @@ export const MapperTab: React.FC = () => {
                         const next = [...femaleAasEntries];
                         next[i] = { ...next[i], doseMgWeek: parseFloat(e.target.value)||0 };
                         setFemaleAasEntries(next);
-                      }} style={{ flex:1, padding:'8px 10px', borderRadius:8, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:11, fontWeight:700, outline:'none', minHeight:40 }} />
+                      }} style={{ flex:1, padding:'8px 10px', borderRadius:8, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:11, fontWeight:700, outline:'none', minHeight:40 }} />
                       <span style={{ fontSize:10, color:'#fff' }}>мг/нед</span>
                     </div>
                   </div>
@@ -255,15 +255,15 @@ export const MapperTab: React.FC = () => {
       {mapperResult && (
         <>
           <div style={{ ...card, display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(100px, 1fr))', gap:8, textAlign:'center', padding:12 }}>
-            <div style={{ background:'rgba(0,0,0,0.18)', borderRadius:12, padding:'10px 6px', border:'1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ background:'var(--surface-2, #181d26)', borderRadius:12, padding:'10px 6px', border:'1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ fontSize:20, fontWeight:900, color:'#a78bfa' }}>{mapperResult.activePathologies?.length ?? 0}</div>
               <div style={{ fontSize:10, color:'#fff', fontWeight:700, letterSpacing:0.3, textTransform:'uppercase' as const }}>Патологии</div>
             </div>
-            <div style={{ background:'rgba(0,0,0,0.18)', borderRadius:12, padding:'10px 6px', border:'1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ background:'var(--surface-2, #181d26)', borderRadius:12, padding:'10px 6px', border:'1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ fontSize:20, fontWeight:900, color:'#60a5fa' }}>{mapperResult.requiredBiomarkers?.length ?? 0}</div>
               <div style={{ fontSize:10, color:'#fff', fontWeight:700, letterSpacing:0.3, textTransform:'uppercase' as const }}>Биомаркеры</div>
             </div>
-            <div style={{ background:'rgba(0,0,0,0.18)', borderRadius:12, padding:'10px 6px', border:'1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ background:'var(--surface-2, #181d26)', borderRadius:12, padding:'10px 6px', border:'1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ fontSize:20, fontWeight:900, color: (mapperResult.unknownDrugs?.length ?? 0) > 0 ? '#f59e0b' : '#fff' }}>
                 {mapperResult.knownDrugs}/{mapperResult.totalDrugs}
               </div>
@@ -311,7 +311,7 @@ export const MapperTab: React.FC = () => {
                 return (
                   <span key={m} style={{
                     padding:'5px 9px', borderRadius:20, fontSize:10, fontWeight:700,
-                    background: has ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
+                    background: has ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
                     color: has ? '#00e68a' : '#fff',
                     border:`1px solid ${has ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.06)'}`,
                   }}>{has ? '✓ ' : '○ '}{m}</span>
@@ -321,7 +321,7 @@ export const MapperTab: React.FC = () => {
           </div>
 
           {(mapperResult.unknownDrugs?.length ?? 0) > 0 && (
-            <div style={{ ...card, borderLeft:'3px solid #f59e0b', background:'linear-gradient(135deg, rgba(245,158,11,0.06), rgba(245,158,11,0.02))' }}>
+            <div style={{ ...card, borderLeft:'3px solid #f59e0b', background:'var(--warn-soft, rgba(255,165,2,0.14))' }}>
               <div style={{ fontSize:11, color:'#fbbf24', fontWeight:800 }}>
                 Неизвестные препараты: {(mapperResult.unknownDrugs || []).join(', ')}
               </div>
@@ -343,14 +343,14 @@ export const MapperTab: React.FC = () => {
                 <div style={{ fontSize:11, fontWeight:800, color:'#fff', marginBottom:8 }}>Pairwise-матрица {worst ? `· худший: ${worst}` : ''}{mapperResult?.requiredBiomarkers?.length ? ` · маркеров к сдаче: ${mapperResult.requiredBiomarkers.length}` : ''}</div>
                 {pairs.length === 0 && <div style={{ fontSize:11, color:'#fff' }}>Нужны ≥2 препарата для матрицы пар.</div>}
                 {pairs.map((p, i) => (
-                  <div key={i} style={{ padding:'8px 10px', borderRadius:10, marginBottom:6, background:'rgba(0,0,0,0.18)', borderLeft:`3px solid ${colors[p.level]}`, borderTop:'1px solid rgba(255,255,255,0.04)', borderRight:'1px solid rgba(255,255,255,0.04)', borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
+                  <div key={i} style={{ padding:'8px 10px', borderRadius:10, marginBottom:6, background:'var(--surface-2, #181d26)', borderLeft:`3px solid ${colors[p.level]}`, borderTop:'1px solid rgba(255,255,255,0.04)', borderRight:'1px solid rgba(255,255,255,0.04)', borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
                     <div style={{ fontSize:11, fontWeight:800, color: colors[p.level] }}>{p.a} + {p.b} — {p.level}</div>
                     <div style={{ fontSize:10, color:'#fff', marginTop:2 }}>{p.reason}</div>
                     <div style={{ fontSize:10, color:'#fff', marginTop:2, opacity: 0.85 }}>Источник: {p.source}</div>
                   </div>
                 ))}
                 <button onClick={() => { saveCalcSnapshot('mapper', `пар ${pairs.length}, худший ${worst ?? '—'}`); printHtml(buildCalcHtml('Маппер', pairs.map((p) => [`${p.a}+${p.b}`, `${p.level}: ${p.reason}`]))); }} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(139,92,246,0.22)', background:'rgba(139,92,246,0.10)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>💾 В историю + 🖨 Печать</button>
-                <button onClick={() => downloadCsv('mapper-matrix.csv', [['Пара A', 'Пара B', 'Уровень', 'Причина', 'Источник'], ...pairs.map((p) => [p.a, p.b, p.level, p.reason, p.source] as (string | number)[])])} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 Матрица CSV</button>
+                <button onClick={() => downloadCsv('mapper-matrix.csv', [['Пара A', 'Пара B', 'Уровень', 'Причина', 'Источник'], ...pairs.map((p) => [p.a, p.b, p.level, p.reason, p.source] as (string | number)[])])} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 Матрица CSV</button>
               </div>
             );
           })()}
@@ -362,15 +362,15 @@ export const MapperTab: React.FC = () => {
           <div style={{ fontSize:11, fontWeight:800, color:'#ec4899', letterSpacing:0.3, textTransform:'uppercase' as const }}>🏥 Клинические патологии ({clinicalResult.results.length})</div>
 
           <div style={{ ...card,
-            background: (clinicalResult.overallMaxRisk ?? 0) >= 80 ? 'linear-gradient(135deg, rgba(239,68,68,0.10), rgba(239,68,68,0.03))' :
-              (clinicalResult.overallMaxRisk ?? 0) >= 50 ? 'linear-gradient(135deg, rgba(245,158,11,0.08), rgba(245,158,11,0.02))' : 'linear-gradient(135deg, rgba(0,230,138,0.08), rgba(0,230,138,0.02))',
+            background: (clinicalResult.overallMaxRisk ?? 0) >= 80 ? 'var(--danger-soft, rgba(255,71,87,0.14))' :
+              (clinicalResult.overallMaxRisk ?? 0) >= 50 ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))',
             borderLeft:`3px solid ${(clinicalResult.overallMaxRisk ?? 0) >= 80 ? '#ef4444' : (clinicalResult.overallMaxRisk ?? 0) >= 50 ? '#f59e0b' : '#00e68a'}`,
           }}>
             <div style={{ fontSize:12, color:'#fff', lineHeight:1.4, fontWeight:600 }}>{clinicalResult.summary}</div>
             <div style={{ display:'flex', gap:8, marginTop:8, fontSize:10, color:'#fff', flexWrap:'wrap' }}>
-              <span style={{ background:'rgba(0,0,0,0.18)', padding:'3px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>🧪 {clinicalResult.markersAnalyzed ?? 0} маркеров</span>
-              <span style={{ background:'rgba(0,0,0,0.18)', padding:'3px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>📋 {clinicalResult.requiredLabPanel?.length ?? 0} в панели</span>
-              <span style={{ background:'rgba(0,0,0,0.18)', padding:'3px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>🔬 {clinicalResult.requiredInstrumental?.length ?? 0} иссл.</span>
+              <span style={{ background:'var(--surface-2, #181d26)', padding:'3px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>🧪 {clinicalResult.markersAnalyzed ?? 0} маркеров</span>
+              <span style={{ background:'var(--surface-2, #181d26)', padding:'3px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>📋 {clinicalResult.requiredLabPanel?.length ?? 0} в панели</span>
+              <span style={{ background:'var(--surface-2, #181d26)', padding:'3px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>🔬 {clinicalResult.requiredInstrumental?.length ?? 0} иссл.</span>
               {(clinicalResult.markersUnread?.length ?? 0) > 0 && (
                 <span
                   title={(clinicalResult.markersUnread || []).map((u: { code: string; value: number; unit: string; expectedUnit: string }) => `${u.code}: ${u.value} ${u.unit} — ждёт ${u.expectedUnit}`).join('\n')}
@@ -384,7 +384,7 @@ export const MapperTab: React.FC = () => {
             <details key={system?.systemKey || Math.random()} style={{ ...card, padding:0, overflow:'hidden' }}>
               <summary style={{
                 padding:'10px 12px', cursor:'pointer',
-                background:'linear-gradient(90deg, rgba(255,255,255,0.03), transparent)',
+                background:'transparent',
                 fontSize:11, fontWeight:800, listStyle:'none',
                 display:'flex', alignItems:'center', gap:7, color:'#fff',
               }}>
@@ -404,7 +404,7 @@ export const MapperTab: React.FC = () => {
                   return (
                     <div key={r?.pathologyId || Math.random()} style={{
                       padding:'8px 10px', borderRadius:11,
-                      background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.05)', borderLeft:`3px solid ${zoneColor}`,
+                      background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.05)', borderLeft:`3px solid ${zoneColor}`,
                     }}>
                       <div style={{ display:'flex', justifyContent:'space-between', gap:8, alignItems:'center', marginBottom:4 }}>
                         <span style={{ fontWeight:800, fontSize:11, color:'#fff' }}>{r?.pathologyName || ''}</span>
@@ -434,7 +434,7 @@ export const MapperTab: React.FC = () => {
       )}
 
       {!mapperResult && !clinicalResult && (
-        <div style={{ ...card, textAlign:'center', padding:24, borderStyle:'dashed', background:'rgba(22,22,26,0.32)' }}>
+        <div style={{ ...card, textAlign:'center', padding:24, borderStyle:'dashed', background:'var(--surface-2, #181d26)' }}>
           <div style={{ width:44, height:44, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 8px', background:'rgba(139,92,246,0.10)', border:'1px solid rgba(139,92,246,0.14)', fontSize:20 }}>🧬</div>
           <div style={{ fontSize:12, color:'#fff', fontWeight:600 }}>{course.length > 0 ? 'Нажми «Запустить маппинг» — увидишь патологии и маркеры' : 'Добавь препараты в курс или вручную — затем запусти маппинг'}</div>
         </div>

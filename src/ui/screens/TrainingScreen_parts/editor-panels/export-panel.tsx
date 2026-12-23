@@ -25,10 +25,11 @@ export interface EditorExportPanelProps {
 }
 
 const GROUP_LABEL_STYLE: React.CSSProperties = {
-  fontSize: 10,
-  fontWeight: 800,
-  color: 'rgba(255,255,255,0.55)',
-  letterSpacing: 0.3,
+  fontSize: 11,
+  fontWeight: 700,
+  color: 'var(--text-muted, rgba(248,250,252,0.58))',
+  letterSpacing: '0.06em',
+  textTransform: 'uppercase',
   marginBottom: 6,
 };
 
@@ -45,10 +46,10 @@ const exportBtnStyle = (color: string, dimmed: boolean): React.CSSProperties => 
   justifyContent: 'center',
   gap: 4,
   padding: '5px 10px',
-  borderRadius: 8,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   cursor: 'pointer',
-  background: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(255,255,255,0.10)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   color,
   fontSize: 11,
   fontWeight: 700,
@@ -60,9 +61,9 @@ const ICS_FIELD_LABEL_STYLE: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  fontSize: 10,
+  fontSize: 11,
   fontWeight: 600,
-  color: 'rgba(255,255,255,0.65)',
+  color: 'var(--text-muted, rgba(248,250,252,0.58))',
   whiteSpace: 'nowrap',
 };
 
@@ -96,13 +97,13 @@ export const EditorExportPanel: React.FC<EditorExportPanelProps> = ({
         flexDirection: 'column',
         gap: 10,
         padding: '10px 12px',
-        borderRadius: 14,
-        background: 'linear-gradient(180deg, rgba(26,28,38,0.92), rgba(18,20,30,0.86))',
-        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
       }}
     >
       {plCycleMissing && (
-        <span style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>
+        <span style={{ fontSize: 11, color: 'var(--warning, #f59e0b)', fontWeight: 700 }}>
           ⚠ Цикл не найден — недели CSV/XLSX/HTML/ICS недоступны
         </span>
       )}

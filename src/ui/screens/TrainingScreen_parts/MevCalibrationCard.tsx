@@ -23,7 +23,7 @@
  * список `notes` — в `<details>`.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { CARD, BTN, BTN_GHOST, DIM } from './training-ui';
+import { CARD, BTN, BTN_GHOST, DIM } from './ManualUI';
 import { useConfirmDialog } from './ConfirmDialog';
 import { MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import {
@@ -56,7 +56,7 @@ interface MevStatus {
 }
 
 const STATUS_STYLE: Record<MevStatusTone, React.CSSProperties> = {
-  ok: { color: '#4ade80', background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.25)' },
+  ok: { color: '#4ade80', background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))' },
   info: { color: '#93c5fd', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.28)' },
   warning: { color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)' },
   error: { color: '#f87171', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)' },
@@ -540,7 +540,7 @@ export const MevCalibrationCard: React.FC<MevCalibrationCardProps> = ({ level, o
             minHeight: 44,
             padding: '10px 12px',
             fontSize: 12,
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
           }}
         >
           🎯 Калибровать по дневнику
@@ -557,7 +557,7 @@ export const MevCalibrationCard: React.FC<MevCalibrationCardProps> = ({ level, o
             minHeight: 44,
             padding: '10px 12px',
             fontSize: 12,
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             ...(!cal ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
           }}
         >

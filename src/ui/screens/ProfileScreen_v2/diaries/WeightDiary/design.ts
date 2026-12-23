@@ -89,57 +89,53 @@ export const staggerDelay = (index: number, base = 0.08): React.CSSProperties =>
 
 /* ── Glassmorphism Cards ────────────────────────────────────────────── */
 
-/** Glass card: frosted glass with subtle border and highlight. — облегчён для производительности */
+/** Flat card (Athletic Precision): surface-1, тонкая рамка, радиус 14, shadow-токен. */
 export const glassCard: React.CSSProperties = {
-  background: c.glass,
-  backdropFilter: 'blur(8px)',
-  WebkitBackdropFilter: 'blur(8px)',
-  borderRadius: 18,
-  border: `1px solid ${c.glassBorder}`,
-  boxShadow: `0 6px 20px rgba(0,0,0,0.24), inset 0 1px 0 ${c.glassHighlight}`,
+  background: 'var(--surface-1, #12161d)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: 20,
   marginBottom: 14,
   animation: animations.slideUp,
   contain: 'layout paint',
 };
 
-/** Glass tile for metrics grid. */
+/** Flat tile for metrics grid. */
 export const glassTile: React.CSSProperties = {
-  background: c.glass,
-  backdropFilter: 'blur(6px)',
-  WebkitBackdropFilter: 'blur(6px)',
-  borderRadius: 16,
-  border: `1px solid ${c.glassBorder}`,
-  boxShadow: `0 4px 16px rgba(0,0,0,0.20), inset 0 1px 0 ${c.glassHighlight}`,
+  background: 'var(--surface-2, #181d26)',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: '14px 16px',
-  transition: 'transform 0.14s ease, box-shadow 0.14s ease',
+  transition: 'border-color 0.14s ease',
   contain: 'layout paint',
 } as React.CSSProperties & { ':hover'?: React.CSSProperties };
 
-/** Elevated glass card with stronger shadow. */
+/** Elevated card with stronger border. */
 export const glassCardElevated: React.CSSProperties = {
   ...glassCard,
-  boxShadow: `0 16px 48px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.2), inset 0 1px 0 ${c.glassHighlight}`,
-  border: `1px solid ${c.glassBorder}`,
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
 };
 
 /* ── Classic Cards (backward compat) ────────────────────────────────── */
 
 /** iOS-карточка: скругление 16, тонкая рамка + верхний highlight. */
 export const card: React.CSSProperties = {
-  background: c.card,
-  borderRadius: 16,
-  border: `1px solid ${c.cardBorder}`,
-  boxShadow: c.cardHighlight,
+  background: 'var(--surface-1, #12161d)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: 16,
   marginBottom: 12,
 };
 
 /** Карточка-«плитка» (компактные метрики внутри grid). */
 export const tile: React.CSSProperties = {
-  background: c.row,
-  borderRadius: 14,
-  border: `1px solid ${c.cardBorder}`,
+  background: 'var(--surface-2, #181d26)',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   padding: '10px 12px',
 };
 
@@ -168,10 +164,10 @@ export const visualTitle: React.CSSProperties = {
 
 /** iOS grouped list: обёртка, строки разделены hairline. */
 export const group: React.CSSProperties = {
-  background: c.card,
-  borderRadius: 16,
-  border: `1px solid ${c.cardBorder}`,
-  boxShadow: c.cardHighlight,
+  background: 'var(--surface-1, #12161d)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card)',
   overflow: 'hidden',
   marginBottom: 12,
 };
@@ -229,29 +225,24 @@ export const btnPrimary: React.CSSProperties = {
 
 export const btnSecondary: React.CSSProperties = {
   ...btnPrimary,
-  background: c.glass,
-  border: `1px solid ${c.glassBorder}`,
-  boxShadow: `0 4px 16px rgba(0,0,0,0.16), inset 0 1px 0 ${c.glassHighlight}`,
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'none',
   color: c.text,
-  backdropFilter: 'blur(6px)',
-  WebkitBackdropFilter: 'blur(6px)',
 };
 
 export const btnGlass: (color?: string) => React.CSSProperties = (color = c.blue) => ({
   minHeight: 44,
   padding: '10px 18px',
-  borderRadius: 14,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   cursor: 'pointer',
-  background: 'rgba(255,255,255,0.08)',
-  backdropFilter: 'blur(8px)',
-  WebkitBackdropFilter: 'blur(8px)',
-  border: `1px solid ${c.glassBorder}`,
-  boxShadow: `0 4px 16px rgba(0,0,0,0.18), inset 0 1px 0 ${c.glassHighlight}`,
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   color: c.text,
   fontSize: 13.5,
   fontWeight: 700,
   fontFamily: FONT,
-  transition: 'background 0.15s, transform 0.1s, box-shadow 0.15s',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -284,11 +275,8 @@ export const iconBtn: React.CSSProperties = {
 
 export const iconBtnGlass: React.CSSProperties = {
   ...iconBtn,
-  background: 'rgba(255,255,255,0.06)',
-  backdropFilter: 'blur(6px)',
-  WebkitBackdropFilter: 'blur(6px)',
-  border: `1px solid ${c.glassBorder}`,
-  boxShadow: `inset 0 1px 0 ${c.glassHighlight}`,
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 };
 
 /* ── Сегмент-контрол (iOS) ────────────────────────────────────────── */
@@ -307,33 +295,29 @@ export const segWrap: React.CSSProperties = {
 
 export const segWrapGlass: React.CSSProperties = {
   ...segWrap,
-  background: c.glass,
-  backdropFilter: 'blur(16px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-  border: `1px solid ${c.glassBorder}`,
-  boxShadow: `inset 0 1px 0 ${c.glassHighlight}`,
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 };
 
 export const segBtn = (active: boolean): React.CSSProperties => ({
-  minHeight: 40,
+  minHeight: 44,
   padding: '0 16px',
-  borderRadius: 11,
+  borderRadius: 8,
   cursor: 'pointer',
-  border: 'none',
+  border: '1px solid transparent',
   fontSize: 12.5,
   fontWeight: active ? 800 : 600,
   fontFamily: FONT,
   whiteSpace: 'nowrap',
   color: active ? ACCENT_INK : c.text3,
   background: active ? `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})` : 'transparent',
-  boxShadow: active ? `0 4px 14px ${withAlpha(colors.primary, '52')}, inset 0 1px 0 rgba(255,255,255,0.2)` : 'none',
-  transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
+  transition: 'background-color 0.14s ease, color 0.14s ease',
 });
 
 export const segBtnGlass = (active: boolean): React.CSSProperties => ({
-  minHeight: 40,
+  minHeight: 44,
   padding: '0 16px',
-  borderRadius: 11,
+  borderRadius: 8,
   cursor: 'pointer',
   border: 'none',
   fontSize: 12.5,
@@ -342,21 +326,18 @@ export const segBtnGlass = (active: boolean): React.CSSProperties => ({
   whiteSpace: 'nowrap',
   color: active ? '#fff' : c.text2,
   background: active ? c.gradBlue : 'transparent',
-  boxShadow: active ? '0 4px 14px rgba(10,132,255,0.35), inset 0 1px 0 rgba(255,255,255,0.15)' : 'none',
-  transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
+  transition: 'background-color 0.14s ease, color 0.14s ease',
 });
 
 /* ── Чипы ─────────────────────────────────────────────────────────── */
 
 export const chip = (active: boolean, color: string): React.CSSProperties => ({
-  minHeight: 40,
+  minHeight: 44,
   padding: '8px 15px',
   borderRadius: 999,
   cursor: 'pointer',
-  border: `1px solid ${active ? withAlpha(color, '60') : 'rgba(255,255,255,0.11)'}`,
-  background: active
-    ? `linear-gradient(135deg, ${withAlpha(color, '30')}, ${withAlpha(color, '12')})`
-    : 'rgba(255,255,255,0.04)',
+  border: `1px solid ${active ? withAlpha(color, '60') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+  background: active ? withAlpha(color, '24') : 'var(--surface-2, #181d26)',
   color: active ? '#fff' : c.text3,
   fontSize: 12.5,
   fontWeight: active ? 800 : 600,
@@ -364,22 +345,16 @@ export const chip = (active: boolean, color: string): React.CSSProperties => ({
   whiteSpace: 'nowrap',
   display: 'inline-flex',
   alignItems: 'center',
-  transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
-  boxShadow: active ? `0 4px 14px ${withAlpha(color, '28')}` : 'none',
+  transition: 'background-color 0.14s ease, color 0.14s ease',
 });
 
 export const chipGlass = (active: boolean, color: string): React.CSSProperties => ({
-  minHeight: 40,
+  minHeight: 44,
   padding: '8px 15px',
   borderRadius: 999,
   cursor: 'pointer',
-  border: `1px solid ${active ? withAlpha(color, '66') : c.glassBorder}`,
-  background: active ? `linear-gradient(135deg, ${withAlpha(color, '2e')}, ${withAlpha(color, '12')})` : c.glass,
-  backdropFilter: 'blur(16px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-  boxShadow: active
-    ? `0 4px 14px ${withAlpha(color, '33')}, inset 0 1px 0 ${c.glassHighlight}`
-    : `inset 0 1px 0 ${c.glassHighlight}`,
+  border: `1px solid ${active ? withAlpha(color, '66') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+  background: active ? withAlpha(color, '24') : 'var(--surface-2, #181d26)',
   color: active ? '#fff' : c.text2,
   fontSize: 12.5,
   fontWeight: active ? 800 : 600,
@@ -387,7 +362,7 @@ export const chipGlass = (active: boolean, color: string): React.CSSProperties =
   whiteSpace: 'nowrap',
   display: 'inline-flex',
   alignItems: 'center',
-  transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
+  transition: 'background-color 0.14s ease, color 0.14s ease',
 });
 
 /* ── Инпуты ───────────────────────────────────────────────────────── */
@@ -395,9 +370,9 @@ export const chipGlass = (active: boolean, color: string): React.CSSProperties =
 export const input: React.CSSProperties = {
   minHeight: 48,
   padding: '12px 14px',
-  borderRadius: 14,
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.11)',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   color: c.text,
   fontSize: 16,
   outline: 'none',

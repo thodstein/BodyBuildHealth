@@ -71,17 +71,17 @@ export const CollapsibleCard: React.FC<{
           alignItems: 'center',
           padding: '11px 12px',
           cursor: 'pointer',
-          background: headerStyle?.background || 'linear-gradient(135deg, rgba(96,165,250,0.10), rgba(96,165,250,0.03))',
+          background: 'var(--surface-2, #181d26)',
           border: 'none',
-          borderBottom: open ? '1px solid var(--border, rgba(255,255,255,0.08))' : 'none',
+          borderBottom: open ? '1px solid var(--border-subtle, rgba(255,255,255,0.08))' : 'none',
           textAlign: 'left',
-          ...headerStyle,
+          color: headerStyle?.color,
         }}
       >
-        <span style={{ fontSize: 12, fontWeight: 800, color: headerStyle?.color || 'var(--text, #fff)' }}>{title}</span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: headerStyle?.color || 'var(--text, #f8fafc)' }}>{title}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {badge && <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 7px', borderRadius: 20, background: 'var(--surface-subtle, rgba(255,255,255,0.07))', color: 'var(--text, #fff)', border: '1px solid var(--border, rgba(255,255,255,0.1))' }}>{badge}</span>}
-          <span style={{ fontSize: 11, color: 'var(--text, #fff)', transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', display: 'inline-block' }}>▼</span>
+          {badge && <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--surface-3, #202733)', color: 'var(--text-secondary, rgba(248,250,252,0.82))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>{badge}</span>}
+          <span style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', display: 'inline-block' }}>▼</span>
         </span>
       </button>
       <div style={{ display: open ? 'block' : 'none', padding: '10px 12px' }}>{children}</div>
@@ -183,7 +183,7 @@ export const InlineNumInput: React.FC<{
           setFocused(false);
         }
       }}
-      style={style}
+      style={{ minHeight: 48, ...style }}
     />
   );
 };
@@ -238,7 +238,7 @@ export const InlineTempoInput: React.FC<{
           setFocused(false);
         }
       }}
-      style={style}
+      style={{ minHeight: 48, ...style }}
     />
   );
 };
@@ -783,11 +783,17 @@ export function annualActiveBlockLine(plan: AnnualTrainingPlan | null, iso: stri
 
 /** Чип-кнопка для выбора акцентов/минимума/режима в Prep-цикле. */
 export const chipBtn = (label: string, on = false, danger = false): React.CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '8px 11px', borderRadius: 12, cursor: 'pointer',
-  minHeight: 36, fontSize: 11, fontWeight: on ? 800 : 600,
-  background: on ? (danger ? 'rgba(239,68,68,0.18)' : 'rgba(236,72,153,0.18)') : 'rgba(255,255,255,0.04)',
-  border: on ? `1px solid ${danger ? 'var(--danger, #ef4444)' : 'var(--accent-pink, #ec4899)'}66` : '1px solid rgba(255,255,255,0.1)',
-  color: on ? (danger ? 'var(--danger, #f87171)' : 'var(--accent-pink, #ec4899)') : 'var(--text, #fff)',
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '8px 11px', borderRadius: 10, cursor: 'pointer',
+  minHeight: 44, fontSize: 11, fontWeight: on ? 800 : 600,
+  background: on
+    ? (danger ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))')
+    : 'var(--surface-2, #181d26)',
+  border: on
+    ? `1px solid ${danger ? 'var(--danger, #ff4757)' : 'var(--accent-line, rgba(0,230,138,0.45))'}`
+    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  color: on
+    ? (danger ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)')
+    : 'var(--text-secondary, rgba(248,250,252,0.82))',
 });
 
 /**

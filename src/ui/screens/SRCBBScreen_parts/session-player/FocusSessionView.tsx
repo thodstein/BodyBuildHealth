@@ -117,10 +117,10 @@ export interface FocusSessionViewProps {
 }
 
 const ACCENT = 'var(--accent, #00e68a)';
-const SURFACE = '#121821';
-const WHITE = '#fff';
-const MUTED = 'rgba(255,255,255,0.64)';
-const BORDER = 'rgba(255,255,255,0.10)';
+const SURFACE = 'var(--surface-1, #12161d)';
+const WHITE = 'var(--text, #f8fafc)';
+const MUTED = 'var(--text-dim, rgba(248,250,252,0.68))';
+const BORDER = 'var(--border-subtle, rgba(255,255,255,0.08))';
 
 const norm = (s: unknown) =>
   String(s ?? '')
@@ -145,9 +145,9 @@ const SET_TYPE_LABEL: Record<WorkoutSetType, string> = {
 const PILL: React.CSSProperties = {
   minHeight: 44,
   padding: '8px 12px',
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius, 14px)',
   border: `1px solid ${BORDER}`,
-  background: 'rgba(255,255,255,0.04)',
+  background: 'var(--surface-2, #181d26)',
   color: WHITE,
   fontSize: 12,
   fontWeight: 700,
@@ -157,14 +157,14 @@ const PILL: React.CSSProperties = {
 const PRIMARY: React.CSSProperties = {
   width: '100%',
   minHeight: 58,
-  borderRadius: 16,
+  borderRadius: 'var(--ath-radius, 14px)',
   border: 'none',
   background: ACCENT,
-  color: '#0a0a0a',
+  color: 'var(--accent-contrast, #06281c)',
   fontSize: 16,
   fontWeight: 900,
   cursor: 'pointer',
-  boxShadow: '0 8px 24px rgba(0,230,138,0.24)',
+  boxShadow: 'none',
 };
 
 function FocusClock({ clock }: { clock: SessionClock }) {
@@ -204,13 +204,13 @@ function FocusRestCard({
       style={{
         marginBottom: 10,
         padding: '10px 12px',
-        borderRadius: 16,
-        background: warn ? 'rgba(239,68,68,0.14)' : 'rgba(0,230,138,0.08)',
-        border: `1px solid ${warn ? 'rgba(248,113,113,0.45)' : 'rgba(0,230,138,0.26)'}`,
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: warn ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))',
+        border: `1px solid ${warn ? 'var(--danger, #ff4757)' : 'var(--accent-line, rgba(0,230,138,0.45))'}`,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontSize: 11, fontWeight: 800, color: warn ? '#fca5a5' : ACCENT }}>
+        <span style={{ fontSize: 11, fontWeight: 800, color: warn ? 'var(--danger, #ff4757)' : ACCENT }}>
           ⏱{' '}
           {countUp
             ? paused
@@ -228,7 +228,7 @@ function FocusRestCard({
             fontSize: 32,
             lineHeight: 1,
             fontWeight: 900,
-            color: warn ? '#fca5a5' : WHITE,
+            color: warn ? 'var(--danger, #ff4757)' : WHITE,
             fontVariantNumeric: 'tabular-nums',
             flex: 1,
             textAlign: 'right',
@@ -245,11 +245,11 @@ function FocusRestCard({
             flex: 1,
             maxWidth: 140,
             borderRadius: 2,
-            background: 'rgba(255,255,255,0.12)',
+            background: 'var(--surface-3, #202733)',
             overflow: 'hidden',
           }}
         >
-          <div style={{ width: `${pct}%`, height: '100%', background: warn ? '#fca5a5' : ACCENT }} />
+          <div style={{ width: `${pct}%`, height: '100%', background: warn ? 'var(--danger, #ff4757)' : ACCENT }} />
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: countUp ? '1fr' : '1fr 1fr 1.2fr', gap: 6, marginTop: 8 }}>
@@ -259,7 +259,7 @@ function FocusRestCard({
               type="button"
               data-act="focus-rest-minus"
               onClick={() => onDelta(-15)}
-              style={PILL}
+              style={{ ...PILL, minHeight: 44 }}
               aria-label="Минус 15 секунд отдыха"
             >
               −15 с
@@ -268,7 +268,7 @@ function FocusRestCard({
               type="button"
               data-act="focus-rest-plus"
               onClick={() => onDelta(15)}
-              style={PILL}
+              style={{ ...PILL, minHeight: 44 }}
               aria-label="Плюс 15 секунд отдыха"
             >
               +15 с
@@ -280,9 +280,10 @@ function FocusRestCard({
           data-act="focus-rest-skip"
           onClick={onSkip}
           style={{
+            minHeight: 44,
             ...PILL,
-            borderColor: warn ? 'rgba(248,113,113,0.45)' : 'rgba(0,230,138,0.32)',
-            color: warn ? '#fecaca' : ACCENT,
+            borderColor: warn ? 'var(--danger, #ff4757)' : 'var(--accent-line, rgba(0,230,138,0.45))',
+            color: warn ? 'var(--danger, #ff4757)' : ACCENT,
           }}
         >
           {countUp ? 'Стоп' : 'Пропустить'}
@@ -632,14 +633,19 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
     return (
       <div
         data-session="focus-empty"
-        style={{ padding: 14, borderRadius: 16, background: SURFACE, border: `1px solid ${BORDER}` }}
+        style={{
+          padding: 14,
+          borderRadius: 'var(--ath-radius, 14px)',
+          background: SURFACE,
+          border: `1px solid ${BORDER}`,
+        }}
       >
         <div style={{ color: WHITE, fontSize: 14, fontWeight: 800 }}>В плане дня нет упражнений</div>
         <button
           type="button"
           data-act="focus-add-exercise"
           onClick={() => setAddExOpen(true)}
-          style={{ ...PILL, marginTop: 10 }}
+          style={{ minHeight: 44, ...PILL, marginTop: 10 }}
         >
           ＋ Добавить упражнение
         </button>
@@ -690,9 +696,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             textTransform: 'uppercase',
             color: ACCENT,
             padding: '4px 8px',
-            borderRadius: 20,
-            background: 'rgba(0,230,138,0.10)',
-            border: '1px solid rgba(0,230,138,0.22)',
+            borderRadius: 999,
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
           }}
         >
           Зал-фокус
@@ -718,10 +724,11 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               display: 'inline-flex',
               alignItems: 'center',
               padding: '4px 8px',
-              borderRadius: 20,
-              border: `1px solid ${p.liveHr.status === 'live' ? 'rgba(248,113,113,0.42)' : BORDER}`,
-              background: p.liveHr.status === 'live' ? 'rgba(248,113,113,0.12)' : 'rgba(255,255,255,0.04)',
-              color: p.liveHr.status === 'live' ? '#f87171' : MUTED,
+              borderRadius: 999,
+              border: `1px solid ${p.liveHr.status === 'live' ? 'var(--danger, #ff4757)' : BORDER}`,
+              background:
+                p.liveHr.status === 'live' ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--surface-2, #181d26)',
+              color: p.liveHr.status === 'live' ? 'var(--danger, #ff4757)' : MUTED,
               fontSize: 11,
               fontWeight: 800,
               fontVariantNumeric: 'tabular-nums',
@@ -742,7 +749,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
           data-act="focus-pause"
           aria-pressed={p.sessionPaused}
           onClick={p.onTogglePause}
-          style={{ ...PILL, minHeight: 44, padding: '8px 10px', color: p.sessionPaused ? '#fbbf24' : WHITE }}
+          style={{
+            ...PILL,
+            minHeight: 44,
+            padding: '8px 10px',
+            color: p.sessionPaused ? 'var(--warning, #ffa502)' : WHITE,
+          }}
         >
           {p.sessionPaused ? '▶' : '⏸'}
         </button>
@@ -757,8 +769,8 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               ...PILL,
               minHeight: 44,
               padding: '8px 10px',
-              borderColor: voiceListening ? 'rgba(248,113,113,0.5)' : BORDER,
-              color: voiceListening ? '#fca5a5' : WHITE,
+              borderColor: voiceListening ? 'var(--danger, #ff4757)' : BORDER,
+              color: voiceListening ? 'var(--danger, #ff4757)' : WHITE,
             }}
           >
             {voiceListening ? '● Голос' : '🎙'}
@@ -791,19 +803,19 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             padding: '8px 10px',
             fontSize: 11,
             color: ACCENT,
-            borderColor: 'rgba(0,230,138,0.28)',
+            borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
           }}
         >
           ✓ Завершить
         </button>
       </div>
 
-      <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+      <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-3, #202733)', overflow: 'hidden' }}>
         <div
           style={{
             width: `${pct}%`,
             height: '100%',
-            background: allDone ? '#22c55e' : ACCENT,
+            background: allDone ? 'var(--accent, #00e68a)' : ACCENT,
             transition: 'width 0.25s ease',
           }}
         />
@@ -815,10 +827,10 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
           role="status"
           style={{
             padding: '8px 10px',
-            borderRadius: 12,
-            background: 'rgba(245,158,11,0.12)',
-            border: '1px solid rgba(245,158,11,0.4)',
-            color: '#fde68a',
+            borderRadius: 'var(--ath-radius, 14px)',
+            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+            border: '1px solid var(--warning, #ffa502)',
+            color: 'var(--warning, #ffa502)',
             fontSize: 12,
             fontWeight: 700,
           }}
@@ -833,10 +845,10 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
           role="status"
           style={{
             padding: '8px 10px',
-            borderRadius: 12,
-            background: 'rgba(59,130,246,0.10)',
-            border: '1px solid rgba(96,165,250,0.32)',
-            color: '#dbeafe',
+            borderRadius: 'var(--ath-radius, 14px)',
+            background: 'var(--info-soft, rgba(56,189,248,0.14))',
+            border: '1px solid var(--info, #1e90ff)',
+            color: 'var(--info, #1e90ff)',
             fontSize: 11,
             fontWeight: 600,
             lineHeight: 1.4,
@@ -870,10 +882,10 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             alignItems: 'center',
             gap: 8,
             padding: '10px 12px',
-            borderRadius: 14,
-            background: 'linear-gradient(135deg, rgba(250,204,21,0.18), rgba(245,158,11,0.08))',
-            border: '1px solid rgba(250,204,21,0.45)',
-            color: '#fef3c7',
+            borderRadius: 'var(--ath-radius, 14px)',
+            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+            border: '1px solid var(--warning, #ffa502)',
+            color: 'var(--warning, #ffa502)',
             fontSize: 12,
             fontWeight: 700,
           }}
@@ -934,9 +946,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                   maxWidth: 170,
                   minHeight: 44,
                   padding: '7px 10px',
-                  borderRadius: 12,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                  background: active ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
+                  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                   color: active ? ACCENT : WHITE,
                   textAlign: 'left',
                   cursor: 'pointer',
@@ -977,10 +989,10 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
         data-session="focus-card"
         style={{
           padding: 12,
-          borderRadius: 18,
+          borderRadius: 'var(--ath-radius, 14px)',
           background: SURFACE,
-          border: `1px solid rgba(255,255,255,0.09)`,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
+          border: `1px solid var(--border-subtle, rgba(255,255,255,0.08))`,
+          boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -1035,8 +1047,8 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             style={{
               marginTop: 10,
               padding: 10,
-              borderRadius: 12,
-              background: 'rgba(255,255,255,0.04)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              background: 'var(--surface-2, #181d26)',
               border: `1px solid ${BORDER}`,
             }}
           >
@@ -1063,11 +1075,11 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 flexWrap: 'wrap',
                 marginTop: 10,
                 padding: '8px 10px',
-                borderRadius: 12,
-                background: 'rgba(59,130,246,0.07)',
-                border: '1px solid rgba(96,165,250,0.16)',
+                borderRadius: 'var(--ath-radius, 14px)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                border: '1px solid var(--info, #1e90ff)',
                 fontSize: 11,
-                color: '#dbeafe',
+                color: 'var(--info, #1e90ff)',
               }}
             >
               <span style={{ fontWeight: 800 }}>
@@ -1075,7 +1087,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 {target.rir != null ? target.rir : '—'}
               </span>
               {lastActualSource && (
-                <span style={{ color: '#bfdbfe' }}>
+                <span style={{ color: 'var(--info, #1e90ff)' }}>
                   · {lastActualSource.label}: {wText(lastActualSource.weight)}×{lastActualSource.reps}
                   {lastActual?.rpe
                     ? ` @ RPE ${lastActual.rpe}`
@@ -1085,10 +1097,10 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 </span>
               )}
               {!lastActual && prevSessionHint?.rir != null && !lastActualSource && (
-                <span style={{ color: '#bfdbfe' }}>· прошлый RIR {prevSessionHint.rir}</span>
+                <span style={{ color: 'var(--info, #1e90ff)' }}>· прошлый RIR {prevSessionHint.rir}</span>
               )}
               {best && best.bestE1RM > 0 && (
-                <span style={{ color: '#93c5fd', fontWeight: 700 }}>
+                <span style={{ color: 'var(--info, #1e90ff)', fontWeight: 700 }}>
                   · лучший e1RM {wText(best.bestE1RM)} {weightUnitLabel(units)}
                 </span>
               )}
@@ -1100,7 +1112,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 type="button"
                 data-act="focus-quick-plan"
                 onClick={() => patch({ weight: target.weight, reps: target.reps })}
-                style={{ ...PILL, fontSize: 11 }}
+                style={{ minHeight: 44, ...PILL, fontSize: 11 }}
               >
                 По плану {wText(target.weight)}×{target.reps}
               </button>
@@ -1109,7 +1121,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                   type="button"
                   data-act="focus-quick-repeat"
                   onClick={() => patch({ weight: lastActualSource.weight, reps: lastActualSource.reps })}
-                  style={{ ...PILL, fontSize: 11 }}
+                  style={{ minHeight: 44, ...PILL, fontSize: 11 }}
                 >
                   Как в прошлый раз {wText(lastActualSource.weight)}×{lastActualSource.reps}
                 </button>
@@ -1118,7 +1130,13 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 type="button"
                 data-act="focus-quick-plus"
                 onClick={() => patch({ weight: Math.max(0, Math.round((display.weight + stepKg) * 10) / 10) })}
-                style={{ ...PILL, fontSize: 11, color: ACCENT, borderColor: 'rgba(0,230,138,0.28)' }}
+                style={{
+                  minHeight: 44,
+                  ...PILL,
+                  fontSize: 11,
+                  color: ACCENT,
+                  borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
+                }}
               >
                 +{wText(stepKg)} {weightUnitLabel(units)}
               </button>
@@ -1131,9 +1149,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 style={{
                   marginTop: 8,
                   padding: '8px 10px',
-                  borderRadius: 12,
-                  background: 'rgba(0,230,138,0.06)',
-                  border: '1px solid rgba(0,230,138,0.18)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                 }}
               >
                 <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>
@@ -1155,7 +1173,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                         minHeight: 44,
                         fontSize: 11,
                         color: ACCENT,
-                        borderColor: 'rgba(0,230,138,0.3)',
+                        borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
                       }}
                     >
                       Применить: {wText(suggestion.weight)} {weightUnitLabel(units)} × {suggestion.reps}
@@ -1169,8 +1187,8 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               <div
                 style={{
                   padding: 8,
-                  borderRadius: 14,
-                  background: 'rgba(255,255,255,0.04)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-2, #181d26)',
                   border: `1px solid ${BORDER}`,
                 }}
               >
@@ -1193,11 +1211,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     aria-label={`Минус ${wText(stepKg)} ${weightUnitLabel(units)}`}
                     onClick={() => patch({ weight: Math.max(0, Math.round((display.weight - stepKg) * 10) / 10) })}
                     style={{
+                      minHeight: 44,
                       width: 48,
                       height: 48,
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       border: `1px solid ${BORDER}`,
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
                       color: WHITE,
                       fontSize: 22,
                       fontWeight: 900,
@@ -1220,9 +1239,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                       width: '100%',
                       boxSizing: 'border-box',
                       height: 48,
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       border: `1px solid ${BORDER}`,
-                      background: 'rgba(255,255,255,0.04)',
+                      background: 'var(--surface-2, #181d26)',
                       color: WHITE,
                       textAlign: 'center',
                       fontSize: 24,
@@ -1237,11 +1256,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     aria-label={`Плюс ${wText(stepKg)} ${weightUnitLabel(units)}`}
                     onClick={() => patch({ weight: Math.round((display.weight + stepKg) * 10) / 10 })}
                     style={{
+                      minHeight: 44,
                       width: 48,
                       height: 48,
-                      borderRadius: 12,
-                      border: '1px solid rgba(0,230,138,0.3)',
-                      background: 'rgba(0,230,138,0.12)',
+                      borderRadius: 'var(--ath-radius, 14px)',
+                      border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                       color: ACCENT,
                       fontSize: 22,
                       fontWeight: 900,
@@ -1256,8 +1276,8 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               <div
                 style={{
                   padding: 8,
-                  borderRadius: 14,
-                  background: 'rgba(255,255,255,0.04)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-2, #181d26)',
                   border: `1px solid ${BORDER}`,
                 }}
               >
@@ -1280,11 +1300,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     aria-label="Минус одно повторение"
                     onClick={() => patch({ reps: Math.max(1, Math.round(display.reps) - 1) })}
                     style={{
+                      minHeight: 44,
                       width: 48,
                       height: 48,
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       border: `1px solid ${BORDER}`,
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
                       color: WHITE,
                       fontSize: 22,
                       fontWeight: 900,
@@ -1307,9 +1328,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                       width: '100%',
                       boxSizing: 'border-box',
                       height: 48,
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       border: `1px solid ${BORDER}`,
-                      background: 'rgba(255,255,255,0.04)',
+                      background: 'var(--surface-2, #181d26)',
                       color: WHITE,
                       textAlign: 'center',
                       fontSize: 24,
@@ -1324,11 +1345,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     aria-label="Плюс одно повторение"
                     onClick={() => patch({ reps: Math.min(100, Math.round(display.reps) + 1) })}
                     style={{
+                      minHeight: 44,
                       width: 48,
                       height: 48,
-                      borderRadius: 12,
-                      border: '1px solid rgba(0,230,138,0.3)',
-                      background: 'rgba(0,230,138,0.12)',
+                      borderRadius: 'var(--ath-radius, 14px)',
+                      border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                       color: ACCENT,
                       fontSize: 22,
                       fontWeight: 900,
@@ -1360,9 +1382,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     style={{
                       minHeight: 44,
                       padding: '7px 10px',
-                      borderRadius: 20,
+                      borderRadius: 999,
                       border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                      background: active ? 'rgba(0,230,138,0.13)' : 'rgba(255,255,255,0.04)',
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                       color: active ? ACCENT : WHITE,
                       fontSize: 11,
                       fontWeight: 800,
@@ -1393,9 +1415,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                           minHeight: 44,
                           minWidth: 44,
                           padding: '7px 9px',
-                          borderRadius: 20,
+                          borderRadius: 999,
                           border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                          background: active ? 'rgba(0,230,138,0.13)' : 'rgba(255,255,255,0.04)',
+                          background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                           color: active ? ACCENT : WHITE,
                           fontSize: 11,
                           fontWeight: 800,
@@ -1415,7 +1437,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               type="button"
               data-act={isLogged ? 'focus-update-set' : 'focus-log-set'}
               onClick={handleLog}
-              style={{ ...PRIMARY, marginTop: 10 }}
+              style={{ minHeight: 44, ...PRIMARY, marginTop: 10 }}
             >
               {isLogged ? '✓ Обновить подход' : '✓ Записать подход'}
             </button>
@@ -1425,7 +1447,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 type="button"
                 data-act="focus-more"
                 onClick={() => setMoreOpen(true)}
-                style={{ ...PILL, flex: '1 1 96px', fontSize: 11 }}
+                style={{ minHeight: 44, ...PILL, flex: '1 1 96px', fontSize: 11 }}
               >
                 Ещё: RPE · RIR · техника
               </button>
@@ -1438,11 +1460,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     setSelectedSetIdx(null);
                   }}
                   style={{
+                    minHeight: 44,
                     ...PILL,
                     flex: '1 1 96px',
                     fontSize: 11,
-                    color: '#fca5a5',
-                    borderColor: 'rgba(248,113,113,0.3)',
+                    color: 'var(--danger, #ff4757)',
+                    borderColor: 'var(--danger, #ff4757)',
                   }}
                 >
                   Удалить подход
@@ -1480,14 +1503,18 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     minHeight: 44,
                     minWidth: 58,
                     padding: '6px 10px',
-                    borderRadius: 12,
+                    borderRadius: 'var(--ath-radius, 14px)',
                     border: active
                       ? `1px solid ${ACCENT}`
                       : l
-                        ? '1px solid rgba(34,197,94,0.35)'
+                        ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
                         : `1px solid ${BORDER}`,
-                    background: active ? 'rgba(0,230,138,0.14)' : l ? 'rgba(34,197,94,0.10)' : 'rgba(255,255,255,0.04)',
-                    color: active ? ACCENT : l ? '#86efac' : WHITE,
+                    background: active
+                      ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                      : l
+                        ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                        : 'var(--surface-2, #181d26)',
+                    color: active ? ACCENT : l ? 'var(--accent, #00e68a)' : WHITE,
                     fontSize: 11,
                     fontWeight: 800,
                     fontVariantNumeric: 'tabular-nums',
@@ -1519,12 +1546,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             style={{
               marginTop: 10,
               padding: '10px 12px',
-              borderRadius: 14,
-              background: 'rgba(34,197,94,0.09)',
-              border: '1px solid rgba(34,197,94,0.3)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 900, color: '#86efac' }}>
+            <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--accent, #00e68a)' }}>
               {allDone ? '✓ Все подходы дня записаны' : '✓ Упражнение выполнено'}
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
@@ -1552,7 +1579,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 type="button"
                 data-act="focus-add-set"
                 onClick={() => p.onAddSet(ei)}
-                style={{ ...PILL, flex: '1 1 110px', fontSize: 11 }}
+                style={{ minHeight: 44, ...PILL, flex: '1 1 110px', fontSize: 11 }}
               >
                 ＋ Ещё подход
               </button>
@@ -1569,14 +1596,14 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             flexWrap: 'wrap',
             marginTop: 10,
             paddingTop: 10,
-            borderTop: `1px solid rgba(255,255,255,0.07)`,
+            borderTop: `1px solid var(--border-subtle, rgba(255,255,255,0.08))`,
           }}
         >
           <button
             type="button"
             data-act="focus-add-set"
             onClick={() => p.onAddSet(ei)}
-            style={{ ...PILL, fontSize: 11 }}
+            style={{ minHeight: 44, ...PILL, fontSize: 11 }}
           >
             ＋ Подход
           </button>
@@ -1584,7 +1611,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             type="button"
             data-act="focus-duplicate-set"
             onClick={() => p.onDuplicateLastSet(ei)}
-            style={{ ...PILL, fontSize: 11 }}
+            style={{ minHeight: 44, ...PILL, fontSize: 11 }}
           >
             ⧉ Дубль
           </button>
@@ -1592,7 +1619,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             type="button"
             data-act="focus-swap"
             onClick={() => setSwapOpen(true)}
-            style={{ ...PILL, fontSize: 11 }}
+            style={{ minHeight: 44, ...PILL, fontSize: 11 }}
           >
             ⇄ Замена
           </button>
@@ -1602,7 +1629,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             disabled={safePos <= 0}
             onClick={() => p.onReorder(ei, -1)}
             aria-label="Поднять упражнение выше"
-            style={{ ...PILL, fontSize: 11, opacity: safePos <= 0 ? 0.4 : 1 }}
+            style={{ minHeight: 44, ...PILL, fontSize: 11, opacity: safePos <= 0 ? 0.4 : 1 }}
           >
             ↑
           </button>
@@ -1612,7 +1639,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             disabled={safePos >= focusList.length - 1}
             onClick={() => p.onReorder(ei, 1)}
             aria-label="Опустить упражнение ниже"
-            style={{ ...PILL, fontSize: 11, opacity: safePos >= focusList.length - 1 ? 0.4 : 1 }}
+            style={{ minHeight: 44, ...PILL, fontSize: 11, opacity: safePos >= focusList.length - 1 ? 0.4 : 1 }}
           >
             ↓
           </button>
@@ -1620,7 +1647,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             type="button"
             data-act="focus-add-exercise"
             onClick={() => setAddExOpen(true)}
-            style={{ ...PILL, fontSize: 11 }}
+            style={{ minHeight: 44, ...PILL, fontSize: 11 }}
           >
             ＋ Упражнение
           </button>
@@ -1628,7 +1655,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             type="button"
             data-act="focus-skip-exercise"
             onClick={() => p.onSkipExercise(ei)}
-            style={{ ...PILL, fontSize: 11, color: MUTED }}
+            style={{ minHeight: 44, ...PILL, fontSize: 11, color: MUTED }}
           >
             ⏭ Пропустить
           </button>
@@ -1646,7 +1673,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             position: 'fixed',
             inset: 0,
             zIndex: 80,
-            background: 'rgba(0,0,0,0.62)',
+            background: 'rgba(6, 8, 12, 0.82)',
             display: 'flex',
             alignItems: 'flex-end',
             justifyContent: 'center',
@@ -1662,11 +1689,11 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               maxWidth: 480,
               maxHeight: '88vh',
               overflowY: 'auto',
-              background: '#141821',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 18,
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              borderRadius: 'var(--ath-radius, 14px)',
               padding: 14,
-              boxShadow: '0 18px 44px rgba(0,0,0,0.5)',
+              boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -1677,7 +1704,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 type="button"
                 aria-label="Закрыть дополнительные параметры"
                 onClick={() => setMoreOpen(false)}
-                style={{ ...PILL, minWidth: 44, padding: '8px 10px' }}
+                style={{ minHeight: 44, ...PILL, minWidth: 44, padding: '8px 10px' }}
               >
                 ✕
               </button>
@@ -1730,9 +1757,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     style={{
                       minHeight: 44,
                       minWidth: 48,
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                      background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                       color: active ? ACCENT : WHITE,
                       fontSize: 13,
                       fontWeight: 800,
@@ -1761,9 +1788,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     style={{
                       minHeight: 44,
                       minWidth: 44,
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                      background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                       color: active ? ACCENT : WHITE,
                       fontSize: 13,
                       fontWeight: 800,
@@ -1783,9 +1810,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 style={{
                   width: 68,
                   height: 44,
-                  borderRadius: 12,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   border: `1px solid ${BORDER}`,
-                  background: 'rgba(255,255,255,0.04)',
+                  background: 'var(--surface-2, #181d26)',
                   color: WHITE,
                   textAlign: 'center',
                   fontSize: 13,
@@ -1816,9 +1843,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     style={{
                       minHeight: 44,
                       padding: '8px 12px',
-                      borderRadius: 20,
+                      borderRadius: 999,
                       border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                      background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                       color: active ? ACCENT : WHITE,
                       fontSize: 11,
                       fontWeight: 800,
@@ -1856,9 +1883,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                       style={{
                         minHeight: 44,
                         padding: '8px 10px',
-                        borderRadius: 20,
+                        borderRadius: 999,
                         border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                        background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                        background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                         color: active ? ACCENT : WHITE,
                         fontSize: 11,
                         fontWeight: 800,
@@ -1886,9 +1913,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     style={{
                       minHeight: 44,
                       padding: '8px 12px',
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                      background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                       color: active ? ACCENT : WHITE,
                       fontSize: 12,
                       fontWeight: 800,
@@ -1902,7 +1929,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               <button
                 type="button"
                 onClick={() => patch({ techniqueScore: undefined })}
-                style={{ ...PILL, fontSize: 11 }}
+                style={{ minHeight: 44, ...PILL, fontSize: 11 }}
               >
                 Снять
               </button>
@@ -1921,9 +1948,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     boxSizing: 'border-box',
                     minHeight: 44,
                     marginTop: 4,
-                    borderRadius: 12,
+                    borderRadius: 'var(--ath-radius, 14px)',
                     border: `1px solid ${BORDER}`,
-                    background: 'rgba(255,255,255,0.04)',
+                    background: 'var(--surface-2, #181d26)',
                     color: WHITE,
                     padding: '8px 10px',
                     fontSize: 13,
@@ -1943,9 +1970,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     boxSizing: 'border-box',
                     height: 44,
                     marginTop: 4,
-                    borderRadius: 12,
+                    borderRadius: 'var(--ath-radius, 14px)',
                     border: `1px solid ${BORDER}`,
-                    background: 'rgba(255,255,255,0.04)',
+                    background: 'var(--surface-2, #181d26)',
                     color: WHITE,
                     textAlign: 'center',
                     fontSize: 13,
@@ -1967,9 +1994,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     boxSizing: 'border-box',
                     height: 44,
                     marginTop: 4,
-                    borderRadius: 12,
+                    borderRadius: 'var(--ath-radius, 14px)',
                     border: `1px solid ${BORDER}`,
-                    background: 'rgba(255,255,255,0.04)',
+                    background: 'var(--surface-2, #181d26)',
                     color: WHITE,
                     textAlign: 'center',
                     fontSize: 13,
@@ -2001,9 +2028,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     style={{
                       minHeight: 44,
                       padding: '8px 10px',
-                      borderRadius: 20,
+                      borderRadius: 999,
                       border: active ? `1px solid ${ACCENT}` : `1px solid ${BORDER}`,
-                      background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                       color: active ? ACCENT : WHITE,
                       fontSize: 11,
                       fontWeight: 800,
@@ -2025,9 +2052,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 width: '100%',
                 boxSizing: 'border-box',
                 minHeight: 44,
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius, 14px)',
                 border: `1px solid ${BORDER}`,
-                background: 'rgba(255,255,255,0.04)',
+                background: 'var(--surface-2, #181d26)',
                 color: WHITE,
                 padding: '8px 10px',
                 fontSize: 13,
@@ -2060,13 +2087,14 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                       value={p.mmcVals[vk] ?? def}
                       onChange={(e) => p.onPatchMmc(vk, Math.max(0, Math.min(10, Number(e.target.value) || 0)))}
                       style={{
+                        minHeight: 48,
                         width: '100%',
                         boxSizing: 'border-box',
                         height: 44,
                         marginTop: 4,
-                        borderRadius: 12,
+                        borderRadius: 'var(--ath-radius, 14px)',
                         border: `1px solid ${BORDER}`,
-                        background: 'rgba(255,255,255,0.04)',
+                        background: 'var(--surface-2, #181d26)',
                         color: WHITE,
                         textAlign: 'center',
                         fontSize: 13,
@@ -2104,7 +2132,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             position: 'fixed',
             inset: 0,
             zIndex: 80,
-            background: 'rgba(0,0,0,0.62)',
+            background: 'rgba(6, 8, 12, 0.82)',
             display: 'flex',
             alignItems: 'flex-end',
             justifyContent: 'center',
@@ -2120,9 +2148,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               maxWidth: 480,
               maxHeight: '86vh',
               overflowY: 'auto',
-              background: '#141821',
-              borderRadius: 18,
-              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'var(--surface-1, #12161d)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               padding: 12,
             }}
           >
@@ -2140,13 +2168,13 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     data-session="swap-logged-note"
                     style={{
                       fontSize: 11,
-                      color: '#fbbf24',
+                      color: 'var(--warning, #ffa502)',
                       marginTop: 6,
                       lineHeight: 1.4,
                       padding: '7px 9px',
-                      borderRadius: 10,
-                      background: 'rgba(251,191,36,0.10)',
-                      border: '1px solid rgba(251,191,36,0.28)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                      border: '1px solid var(--warning, #ffa502)',
                     }}
                   >
                     Уже записано {loggedInExCount} подх.: они останутся за «{ex.name}», а «{swapPicked.name}» начнётся с
@@ -2175,7 +2203,13 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                       setSwapPicked(null);
                       setSwapOpen(false);
                     }}
-                    style={{ ...PILL, minHeight: 48, fontSize: 13, color: ACCENT, borderColor: 'rgba(0,230,138,0.32)' }}
+                    style={{
+                      ...PILL,
+                      minHeight: 48,
+                      fontSize: 13,
+                      color: ACCENT,
+                      borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
+                    }}
                   >
                     Заменить в плане
                   </button>

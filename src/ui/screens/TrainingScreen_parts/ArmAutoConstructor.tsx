@@ -378,7 +378,11 @@ function AdRoot({ rootClass, children, busy }: { rootClass: string; children: Re
   // чтобы результат не разошёлся с изменёнными параметрами (stale-seq guard — тоже).
   return (
     <div
-      className={isNativeApp() ? `${rootClass} arm-apk ad-wrap planner-root` : `${rootClass} ad-wrap planner-root`}
+      className={
+        isNativeApp()
+          ? `${rootClass} arm-apk ad-wrap planner-root ath-scope`
+          : `${rootClass} ad-wrap planner-root ath-scope`
+      }
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -606,7 +610,7 @@ function AdField({ label, children }: { label: React.ReactNode; children: React.
   const styled = React.Children.map(children, (ch) => {
     if (React.isValidElement(ch) && (ch.type === 'input' || ch.type === 'select'))
       return React.cloneElement(ch as React.ReactElement<any>, {
-        style: { ...(ch.props as any).style, ...IN, width: '100%' },
+        style: { ...(ch.props as any).style, ...IN, minHeight: 48, width: '100%' },
       });
     return ch;
   });
@@ -642,16 +646,15 @@ function AdChip({
       onClick={onClick}
       style={{
         padding: '8px 12px',
-        borderRadius: 999,
-        fontSize: 11,
-        fontWeight: !!active ? 800 : 500,
+        borderRadius: 'var(--ath-radius-sm, 10px)',
+        fontSize: 12,
+        fontWeight: !!active ? 700 : 500,
         cursor: 'pointer',
         minHeight: 44,
-        border: !!active ? '1px solid var(--ad-acc)' : '1px solid rgba(255,255,255,0.1)',
-        background: !!active
-          ? 'linear-gradient(135deg, var(--ad-acc) 0%, var(--ad-acc-deep) 100%)'
-          : 'rgba(255,255,255,0.04)',
-        color: !!active ? 'var(--ad-acc-ink)' : 'var(--ad-text)',
+        border: !!active ? '1px solid var(--accent-line)' : '1px solid var(--border-subtle)',
+        background: !!active ? 'var(--accent-soft)' : 'var(--surface-2)',
+        color: !!active ? 'var(--accent)' : 'var(--text)',
+        fontVariantNumeric: 'tabular-nums',
       }}
       {...rest}
     >
@@ -677,7 +680,13 @@ function AdBtn({
       className={`ad-btn${block ? ' ad-btn-block' : ''}${hero ? ' ad-btn-hero' : ''}`}
       data-variant={variant}
       onClick={onClick}
-      style={{ ...st, ...(block ? { width: '100%' } : {}), ...(hero ? { fontSize: 14, padding: '14px 16px' } : {}) }}
+      style={{
+        ...st,
+        minHeight: hero ? 56 : 48,
+        borderRadius: hero ? 'var(--ath-radius, 14px)' : 'var(--ath-radius-sm, 10px)',
+        ...(block ? { width: '100%' } : {}),
+        ...(hero ? { fontSize: 14, padding: '14px 16px' } : {}),
+      }}
       {...rest}
     >
       {children}
@@ -4919,28 +4928,38 @@ export function ArmAutoConstructor() {
                 minWidth: 56,
                 textAlign: 'center',
                 padding: '6px 10px',
-                borderRadius: 14,
-                background: 'linear-gradient(135deg, rgba(0,230,138,0.25), rgba(0,200,160,0.08))',
-                border: '1px solid rgba(0,230,138,0.4)',
-                boxShadow: '0 4px 16px rgba(0,230,138,0.25)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--accent-soft)',
+                border: '1px solid var(--accent-line)',
+                boxShadow: 'none',
               }}
             >
-              <b style={{ fontSize: 20, fontWeight: 900, color: 'var(--ad-text)', fontVariantNumeric: 'tabular-nums' }}>
+              <b style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>
                 {rankedShown[0]?.score ?? 0}
               </b>
-              <span style={{ display: 'block', fontSize: 9, color: 'var(--ad-text)' }}>баллов</span>
+              <span
+                style={{
+                  display: 'block',
+                  fontSize: 10,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                баллов
+              </span>
             </div>
             <div
               className="ad-hero-name"
-              style={{ fontSize: 12, fontWeight: 800, color: 'var(--ad-text)', lineHeight: 1.3, minWidth: 0 }}
+              style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', lineHeight: 1.3, minWidth: 0 }}
             >
               {best.name}
               <span
                 style={{
                   display: 'block',
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 500,
-                  color: 'var(--ad-text)',
+                  color: 'var(--text-dim)',
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
@@ -5470,7 +5489,7 @@ export function ArmAutoConstructor() {
             {/* Аудит 2026-11: калибровка workMax одним тестом (5–8 повт @RIR 2 / холд). */}
             <div
               data-arm="calibration"
-              style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.08)' }}
+              style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}
             >
               <div className="ad-sec-t">🧪 Калибровка (один замер → workMax)</div>
               <AdGrid cols="3">
@@ -5672,7 +5691,7 @@ export function ArmAutoConstructor() {
             {/* Roadmap §5 п.8: технический курикулум — 8 дриллов, стадии, чек-лист ошибок. */}
             <div
               data-arm="technique"
-              style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.08)' }}
+              style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}
             >
               <div className="ad-sec-t">🧭 Техника: курикулум (1 дрилл/нед)</div>
               <div className="ad-muted" style={{ fontSize: 12, marginBottom: 6 }}>
@@ -7380,9 +7399,9 @@ export function ArmAutoConstructor() {
                                         alignItems: 'flex-end',
                                         marginTop: 6,
                                         padding: '8px 10px',
-                                        borderRadius: 10,
-                                        background: 'rgba(255,255,255,0.03)',
-                                        border: '1px solid rgba(255,255,255,0.08)',
+                                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                                        background: 'var(--surface-2)',
+                                        border: '1px solid var(--border-subtle)',
                                       }}
                                     >
                                       <AdField label="Сеты">
@@ -9094,9 +9113,9 @@ export function ArmAutoConstructor() {
                     style={{
                       marginTop: 8,
                       padding: '8px 10px',
-                      borderRadius: 10,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--border-subtle)',
                     }}
                   >
                     <div className="ad-sec-t">

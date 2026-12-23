@@ -96,15 +96,13 @@ export const TrainingModal: React.FC<TrainingModalProps> = ({ title, onClose, ch
           boxShadow: '0 20px 70px rgba(0,0,0,0.5)',
         }}
       >
-        {/* Шапка окна закреплена внутри прокручиваемого диалога: заголовок и ✕
-            остаются на месте, контент проезжает под непрозрачной полосой. */}
+        {/* Шапка окна — в потоке диалога: без плавающих sticky-полос. */}
         <div
           className="training-modal-head"
           data-training-modal-head="1"
           style={{
-            position: 'sticky',
-            top: 0,
-            zIndex: 5,
+            position: 'relative',
+            zIndex: 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',

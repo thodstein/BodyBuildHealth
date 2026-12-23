@@ -53,8 +53,8 @@ describe('WeightDiary — акцент профиля без сырого зел
     );
     await act(async () => {});
     const dialog = screen.getByRole('dialog', { name: 'Дневник веса и замеров' });
-    expect(dialog.getAttribute('style')).toContain(withAlpha(colors.primary, '24'));
-    expect(dialog.getAttribute('style')).toContain(withAlpha(colors.primary, '12'));
+    // Athletic Precision: фон окна дневника — плоский surface-canvas (без акцентного радиального градиента).
+    expect(dialog.getAttribute('style')).toContain('background: var(--surface-canvas');
     const html = container.innerHTML;
     expect(html).toContain(withAlpha(colors.primary, '1a'));
     expect(html).toContain(withAlpha(colors.primary, '2e'));

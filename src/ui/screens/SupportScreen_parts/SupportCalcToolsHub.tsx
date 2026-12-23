@@ -20,9 +20,8 @@ import { useCalcT } from '../support-calc-i18n';
 
 const ACCENT = '#00e68a';
 const GLASS: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.42)',
-  border: '1px solid rgba(255,255,255,0.07)',
-  backdropFilter: 'blur(12px)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   transition: 'all 0.18s ease',
 } as any;
 const CARD: React.CSSProperties = { ...GLASS, borderRadius: 14, padding: 12, marginBottom: 10 } as any;
@@ -147,8 +146,8 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
         style={{
           ...CARD,
           padding: 16,
-          background: 'linear-gradient(135deg, rgba(0,230,138,0.12), rgba(96,165,250,0.08), rgba(139,92,246,0.06))',
-          border: '1px solid rgba(255,255,255,0.08)',
+          background: 'var(--surface-1, #12161d)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           position: 'relative',
           overflow: 'hidden',
           borderRadius: 18,
@@ -163,21 +162,21 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'linear-gradient(135deg,#00e68a,#00c853)',
-              color: '#000',
+              background: 'var(--accent, #00e68a)',
+              color: 'var(--accent-contrast, #06281c)',
               fontWeight: 900,
               fontSize: 18,
-              boxShadow: '0 4px 16px rgba(0,230,138,0.35)',
+              boxShadow: 'none',
               flexShrink: 0,
             }}
           >
             🧮
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.3px' }}>
+            <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.15, letterSpacing: '-0.3px' }}>
               {t('Точечные расчёты')}
             </div>
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.35 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary, rgba(248,250,252,0.82))', lineHeight: 1.35 }}>
               {t('6 инструментов · помощник, не второй калькулятор')}
             </div>
           </div>
@@ -194,8 +193,8 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
-              border: '1px solid rgba(0,230,138,0.35)',
-              background: 'rgba(0,230,138,0.12)',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
               color: ACCENT,
               fontSize: 11,
               fontWeight: 800,
@@ -208,16 +207,16 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
         <div
           style={{
             fontSize: 11.5,
-            color: 'rgba(255,255,255,0.78)',
-            background: 'rgba(0,0,0,0.18)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            color: 'var(--text-secondary, rgba(248,250,252,0.82))',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             borderRadius: 12,
             padding: '10px 12px',
             lineHeight: 1.5,
             position: 'relative',
           }}
         >
-          <b style={{ color: '#fff' }}>{t('Как это работает:')}</b>
+          <b style={{ color: 'var(--text, #f8fafc)' }}>{t('Как это работает:')}</b>
           {t(' каждый инструмент отвечает на один точечный вопрос (форма, доза, синергия, тайминг, замена, паспорт). Полный план, стек и расписание строит')}
           <b style={{ color: ACCENT }}>{t(' калькулятор поддержки')}</b>
           {t('. ААС и рецептурные здесь не дозируются.')}
@@ -233,9 +232,8 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
           zIndex: 5,
           margin: '0 0 10px',
           padding: '8px 8px',
-          background: 'rgba(10,10,12,0.72)',
-          backdropFilter: 'blur(10px)',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
+          background: 'var(--surface-1, #12161d)',
+          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           display: 'flex',
           gap: 6,
           overflowX: 'auto',

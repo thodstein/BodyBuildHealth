@@ -22,7 +22,9 @@ export const JournalScreen: React.FC<{
       onBack={onBack}
       testId="journal"
     >
-      <ProfileAthleteLogTab key={athleteId ?? 'all'} initialAthleteId={athleteId} onOpenCoach={onOpenCoach} />
+      <div className="ath-scope">
+        <ProfileAthleteLogTab key={athleteId ?? 'all'} initialAthleteId={athleteId} onOpenCoach={onOpenCoach} />
+      </div>
     </ToolScreenShell>
   );
 };

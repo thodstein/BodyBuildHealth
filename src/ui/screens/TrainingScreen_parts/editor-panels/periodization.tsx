@@ -3,7 +3,7 @@
  * F4.6: вынесено из ProgramEditorPanels.tsx.
  */
 import React from 'react';
-import { CARD, DIM, DIM_STRONG, ACCENT } from '../training-ui';
+import { CARD, DIM, DIM_STRONG, ACCENT } from '../ManualUI';
 import { distributePhases } from '../../../../engines/periodization';
 import { prescribeLoad } from '../../../../engines/bb/bb-autocoach.engine';
 import { loadTrainingProfile } from '../training-profile';
@@ -44,7 +44,7 @@ export const AutoPeriodizationPanel: React.FC<{
   return (
     <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #60a5fa' }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: '#60a5fa', marginBottom: 8 }}>📈 Авто-периодизация</div>
-      <div style={{ display: 'flex', height: 20, borderRadius: 10, overflow: 'hidden', marginBottom: 8 }}>
+      <div style={{ display: 'flex', height: 20, borderRadius: 'var(--ath-radius-sm, 10px)', overflow: 'hidden', marginBottom: 8 }}>
         {phases.map((p, i) => {
           const c = pc[p.phase] || '#666';
           const w = p.weeks.length;
@@ -74,7 +74,7 @@ export const AutoPeriodizationPanel: React.FC<{
         const range = ws.length > 0 ? `${ws[0]}–${ws[ws.length - 1]}` : '—';
         return (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', fontSize: 11 }}>
-            <div style={{ width: 8, height: 8, borderRadius: 10, background: c, flexShrink: 0 }} />
+            <div style={{ width: 8, height: 8, borderRadius: 'var(--ath-radius-sm, 10px)', background: c, flexShrink: 0 }} />
             <span style={{ color: c, fontWeight: 700, minWidth: 100 }}>{PHASE_LABELS_SP[p.phase] || p.phase}</span>
             <span style={{ color: DIM }}>
               нед {range} ({ws.length} нед)

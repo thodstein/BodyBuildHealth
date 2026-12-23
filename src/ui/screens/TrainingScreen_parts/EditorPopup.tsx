@@ -13,7 +13,7 @@
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
-import { ACCENT, IN } from './training-ui';
+import { ACCENT, IN } from './ManualUI';
 
 /** Фокусируемые элементы диалога. tabindex="-1" — только программный фокус (roving listbox). */
 const FOCUSABLE_SELECTOR =
@@ -172,7 +172,7 @@ export const EditorOverlay: React.FC<{ onClose: () => void; children: React.Reac
       aria-label={label}
       tabIndex={-1}
       data-testid="editor-popup-overlay"
-      className="train-editoroverlay"
+      className="train-editoroverlay ath-scope"
       onClick={onClose}
       style={{
         position: 'fixed',
@@ -181,7 +181,7 @@ export const EditorOverlay: React.FC<{ onClose: () => void; children: React.Reac
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(0,0,0,0.85)',
+        background: 'rgba(6, 8, 12, 0.82)',
         outline: 'none',
       }}
     >
@@ -195,9 +195,10 @@ const editorSheet: React.CSSProperties = {
   width: '92%',
   maxWidth: 340,
   maxHeight: '78vh',
-  borderRadius: 16,
-  background: '#18181b',
-  border: '1px solid rgba(255,255,255,0.1)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  boxShadow: 'var(--ath-shadow-elevated, 0 14px 36px rgba(0,0,0,0.42))',
   overflow: 'hidden',
 };
 
@@ -206,10 +207,10 @@ const editorSheetCloseBtn: React.CSSProperties = {
   marginTop: 12,
   padding: '10px',
   minHeight: 44,
-  borderRadius: 8,
-  border: '1px solid rgba(255,255,255,0.1)',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   background: 'transparent',
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   fontWeight: 700,
   fontSize: 12,
   cursor: 'pointer',
@@ -225,7 +226,7 @@ const editorOptionBtn: React.CSSProperties = {
   width: '100%',
   minHeight: 44,
   padding: '10px 12px',
-  borderRadius: 10,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   cursor: 'pointer',
   textAlign: 'left',
   fontSize: 11,
@@ -390,7 +391,7 @@ export const EditorPopupSelect: React.FC<{
       {open && (
         <EditorOverlay onClose={close} label={title}>
           <div onClick={(e) => e.stopPropagation()} style={editorSheet}>
-            <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+            <div style={{ height: 3, background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' }} />
             <div
               style={{
                 padding: '14px 16px',
@@ -431,9 +432,9 @@ export const EditorPopupSelect: React.FC<{
                         ...editorOptionBtn,
                         flexDirection: 'column',
                         alignItems: 'stretch',
-                        background: isSel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                        border: isSel ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                        color: isSel ? ACCENT : '#fff',
+                        background: isSel ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border: isSel ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: isSel ? ACCENT : 'var(--text, #f8fafc)',
                         fontWeight: isSel ? 700 : 400,
                       }}
                     >
@@ -445,7 +446,7 @@ export const EditorPopupSelect: React.FC<{
                         <span
                           style={{
                             fontSize: 10,
-                            color: isSel ? 'rgba(0,230,138,0.75)' : '#fff',
+                            color: isSel ? ACCENT : 'var(--text-muted, rgba(248,250,252,0.58))',
                             fontWeight: 400,
                             marginTop: 2,
                           }}
@@ -515,7 +516,7 @@ export const EditorPopupNumber: React.FC<{
       {open && (
         <EditorOverlay onClose={close} label={title}>
           <div onClick={(e) => e.stopPropagation()} style={editorSheet}>
-            <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+            <div style={{ height: 3, background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' }} />
             <div
               style={{
                 padding: '14px 16px',
@@ -554,9 +555,9 @@ export const EditorPopupNumber: React.FC<{
                       }}
                       style={{
                         ...editorOptionBtn,
-                        background: isSel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                        border: isSel ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                        color: isSel ? ACCENT : '#fff',
+                        background: isSel ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border: isSel ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: isSel ? ACCENT : 'var(--text, #f8fafc)',
                         fontWeight: isSel ? 700 : 400,
                       }}
                     >

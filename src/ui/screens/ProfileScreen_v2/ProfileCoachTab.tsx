@@ -489,22 +489,23 @@ const formFromAthlete = (a: CoachAthlete): AthleteForm => ({
 });
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: 14,
 };
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  minHeight: 44,
-  borderRadius: 12,
+  minHeight: 48,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   padding: '10px 12px',
   // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
   fontSize: 16,
-  color: '#fff',
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  color: 'var(--text, #f8fafc)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   outline: 'none',
   boxSizing: 'border-box',
 };
@@ -521,7 +522,7 @@ const labelStyle: React.CSSProperties = {
 const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   minHeight: 44,
   padding: '8px 14px',
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   fontSize: 12.5,
   fontWeight: 800,
   cursor: 'pointer',
@@ -529,15 +530,15 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   border:
     tone === 'primary'
       ? '1px solid transparent'
-      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'rgba(255,255,255,0.14)'}`,
+      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
   color:
-    tone === 'primary' ? 'var(--accent-contrast, #04222a)' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
+    tone === 'primary' ? 'var(--accent-contrast, #04222a)' : tone === 'danger' ? '#fca5a5' : 'var(--text-secondary, rgba(248,250,252,0.82))',
   background:
     tone === 'primary'
-      ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
+      ? 'var(--accent-gradient, linear-gradient(135deg, #34d399, #22c55e))'
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
-        : 'rgba(255,255,255,0.05)',
+        : 'var(--surface-2, #181d26)',
 });
 
 export const ProfileCoachTab: React.FC<{
@@ -2634,7 +2635,7 @@ export const ProfileCoachTab: React.FC<{
         data-coach="locked"
         style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: 10 }}
       >
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', display: 'flex', alignItems: 'center', gap: 8 }}>
           <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
             <NativeIcon name="sliders" size={15} />
           </span>
@@ -2709,7 +2710,7 @@ export const ProfileCoachTab: React.FC<{
               display: 'grid',
               gap: 8,
               padding: 10,
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: '1px solid rgba(239,68,68,0.35)',
               background: 'rgba(239,68,68,0.08)',
             }}
@@ -2773,7 +2774,7 @@ export const ProfileCoachTab: React.FC<{
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
-              style={{ fontSize: 14.5, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}
+              style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--text, #f8fafc)', display: 'flex', alignItems: 'center', gap: 8 }}
             >
               <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
                 <NativeIcon name="award" size={15} />
@@ -2816,10 +2817,10 @@ export const ProfileCoachTab: React.FC<{
                 top: 5,
                 height: 34,
                 borderRadius: 999,
-                border: `1px solid ${state.enabled ? withAlpha(ACCENT, '99') : 'rgba(255,255,255,0.14)'}`,
+                border: `1px solid ${state.enabled ? withAlpha(ACCENT, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
                 background: state.enabled
-                  ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
-                  : 'rgba(255,255,255,0.08)',
+                  ? 'var(--accent-gradient, linear-gradient(135deg, #34d399, #22c55e))'
+                  : 'var(--border-subtle, rgba(255,255,255,0.08))',
                 transition: 'background 0.18s ease, border 0.18s ease',
               }}
             />
@@ -2833,7 +2834,7 @@ export const ProfileCoachTab: React.FC<{
                 height: 26,
                 borderRadius: '50%',
                 background: '#fff',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
+                boxShadow: 'none',
                 transition: 'left 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)',
               }}
             />
@@ -2848,11 +2849,11 @@ export const ProfileCoachTab: React.FC<{
               alignItems: 'center',
               gap: 8,
               padding: '8px 10px',
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               background: withAlpha(ACCENT, '18'),
               border: `1px solid ${withAlpha(ACCENT, '40')}`,
               fontSize: 12,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
             }}
           >
             <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
@@ -2932,7 +2933,7 @@ export const ProfileCoachTab: React.FC<{
                       alignItems: 'center',
                       gap: 6,
                       padding: '8px 12px',
-                      borderRadius: 999,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       fontSize: 12.5,
                       fontWeight: 700,
@@ -2942,14 +2943,14 @@ export const ProfileCoachTab: React.FC<{
                           ? 'rgba(167,139,250,0.85)'
                           : isActive
                             ? withAlpha(ACCENT, '70')
-                            : 'rgba(255,255,255,0.12)'
+                            : 'var(--border-subtle, rgba(255,255,255,0.08))'
                       }`,
                       background: isOpen
                         ? 'rgba(167,139,250,0.18)'
                         : isActive
                           ? withAlpha(ACCENT, '1f')
-                          : 'rgba(255,255,255,0.04)',
-                      color: isActive || isOpen ? '#fff' : 'rgba(255,255,255,0.7)',
+                          : 'var(--surface-2, #181d26)',
+                      color: isActive || isOpen ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                     }}
                   >
                     {isActive ? '✓ ' : ''}
@@ -3024,7 +3025,7 @@ export const ProfileCoachTab: React.FC<{
           {/* Разделы */}
           <div style={cardStyle} data-coach="sections">
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Разделы')}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Разделы')}</div>
               <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
                 {pickText(
                   locale,
@@ -3049,14 +3050,14 @@ export const ProfileCoachTab: React.FC<{
                     style={{
                       minHeight: 44,
                       padding: '8px 13px',
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       fontSize: 12.5,
                       fontWeight: 700,
                       textAlign: 'left',
-                      border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'rgba(255,255,255,0.12)'}`,
-                      background: on ? withAlpha(ACCENT, '1f') : 'rgba(255,255,255,0.04)',
-                      color: on ? '#fff' : 'rgba(255,255,255,0.62)',
+                      border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                      background: on ? withAlpha(ACCENT, '1f') : 'var(--surface-2, #181d26)',
+                      color: on ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                     }}
                   >
                     {on ? '✓ ' : ''}
@@ -3183,7 +3184,7 @@ export const ProfileCoachTab: React.FC<{
           <div style={cardStyle} data-coach="athletes">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 120 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Атлеты')}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Атлеты')}</div>
                 <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
                   {pickText(
                     locale,
@@ -3356,7 +3357,7 @@ export const ProfileCoachTab: React.FC<{
                 data-coach="inbox"
                 style={{
                   marginTop: 10,
-                  borderRadius: 12,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   border: `1px solid ${withAlpha(colors.warning, '33')}`,
                   background: withAlpha(colors.warning, '0c'),
                   padding: 10,
@@ -3389,12 +3390,12 @@ export const ProfileCoachTab: React.FC<{
                         minHeight: 44,
                         padding: '6px 0',
                         cursor: 'pointer',
-                        color: 'rgba(255,255,255,0.86)',
+                        color: 'var(--text-secondary, rgba(248,250,252,0.82))',
                         fontSize: 11.5,
                         lineHeight: 1.4,
                       }}
                     >
-                      <span style={{ fontWeight: 800, color: '#fff', flexShrink: 0 }}>{item.athleteName}</span>
+                      <span style={{ fontWeight: 800, color: 'var(--text, #f8fafc)', flexShrink: 0 }}>{item.athleteName}</span>
                       <span style={{ color: colors.textMuted }}>{item.text}</span>
                     </button>
                   ))}
@@ -3415,9 +3416,9 @@ export const ProfileCoachTab: React.FC<{
               style={{
                 marginTop: 12,
                 padding: 12,
-                borderRadius: 14,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px dashed rgba(255,255,255,0.14)',
+                borderRadius: 'var(--ath-radius, 14px)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
               }}
               data-coach="form"
             >
@@ -3629,13 +3630,13 @@ export const ProfileCoachTab: React.FC<{
                             minHeight: 44,
                             minWidth: 44,
                             padding: '8px 12px',
-                            borderRadius: 12,
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
                             cursor: 'pointer',
                             fontSize: 12,
                             fontWeight: 700,
-                            border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'rgba(255,255,255,0.12)'}`,
-                            background: on ? withAlpha(ACCENT, '1f') : 'rgba(255,255,255,0.04)',
-                            color: on ? '#fff' : 'rgba(255,255,255,0.62)',
+                            border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                            background: on ? withAlpha(ACCENT, '1f') : 'var(--surface-2, #181d26)',
+                            color: on ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                           }}
                         >
                           {on ? '✓ ' : ''}
@@ -3728,21 +3729,21 @@ export const ProfileCoachTab: React.FC<{
                     data-athlete-id={a.id}
                     data-active={isActive}
                     style={{
-                      borderRadius: 14,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       padding: 12,
-                      border: `1px solid ${isActive ? withAlpha(ACCENT, '66') : 'rgba(255,255,255,0.10)'}`,
-                      background: isActive ? withAlpha(ACCENT, '12') : 'rgba(255,255,255,0.03)',
+                      border: `1px solid ${isActive ? withAlpha(ACCENT, '66') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                      background: isActive ? withAlpha(ACCENT, '12') : 'var(--surface-2, #181d26)',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{a.name}</div>
+                      <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{a.name}</div>
                       {isActive && (
                         <span
                           style={{
                             fontSize: 10.5,
                             fontWeight: 800,
                             padding: '3px 8px',
-                            borderRadius: 999,
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
                             color: 'var(--accent-contrast, #04222a)',
                             background: ACCENT,
                           }}
@@ -3757,10 +3758,10 @@ export const ProfileCoachTab: React.FC<{
                             fontSize: 10.5,
                             fontWeight: 800,
                             padding: '3px 8px',
-                            borderRadius: 999,
-                            color: a.status === 'archived' ? 'rgba(255,255,255,0.62)' : '#fde68a',
-                            background: a.status === 'archived' ? 'rgba(255,255,255,0.06)' : 'rgba(253,230,138,0.12)',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
+                            color: a.status === 'archived' ? 'var(--text-dim, rgba(248,250,252,0.68))' : '#fde68a',
+                            background: a.status === 'archived' ? 'var(--surface-2, #181d26)' : 'rgba(253,230,138,0.12)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           }}
                         >
                           {statusLabel(a.status)}
@@ -3775,7 +3776,7 @@ export const ProfileCoachTab: React.FC<{
                     </div>
                     <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 3 }}>{meta.join(' · ')}</div>
                     {(a.direction || a.goal) && (
-                      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 5, lineHeight: 1.45 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary, rgba(248,250,252,0.82))', marginTop: 5, lineHeight: 1.45 }}>
                         {a.direction}
                         {a.direction && a.goal ? ' · ' : ''}
                         {a.goal}
@@ -3809,10 +3810,10 @@ export const ProfileCoachTab: React.FC<{
                           style={{
                             fontSize: 10.5,
                             padding: '3px 8px',
-                            borderRadius: 999,
-                            color: 'rgba(255,255,255,0.7)',
-                            background: 'rgba(255,255,255,0.06)',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
+                            color: 'var(--text-dim, rgba(248,250,252,0.68))',
+                            background: 'var(--surface-2, #181d26)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           }}
                         >
                           {sectionLabel(id)}
@@ -3825,7 +3826,7 @@ export const ProfileCoachTab: React.FC<{
                           style={{
                             fontSize: 10.5,
                             padding: '3px 8px',
-                            borderRadius: 999,
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
                             color: colors.primary,
                             background: withAlpha(ACCENT, '1a'),
                             border: `1px solid ${withAlpha(ACCENT, '2e')}`,
@@ -4124,7 +4125,7 @@ export const ProfileCoachTab: React.FC<{
                             fontSize: 11,
                             fontWeight: 800,
                             padding: '4px 9px',
-                            borderRadius: 999,
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
                             color: '#1b1033',
                             background: '#a78bfa',
                           }}
@@ -4258,7 +4259,7 @@ export const ProfileCoachTab: React.FC<{
           <div style={cardStyle} data-coach="programs">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 140 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Мои программы')}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Мои программы')}</div>
                 <div style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.45 }}>
                   {programs.items.length
                     ? pickText(
@@ -4337,9 +4338,9 @@ export const ProfileCoachTab: React.FC<{
                       data-coach="program"
                       style={{
                         padding: '10px 12px',
-                        borderRadius: 12,
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
                       {renameProgramId === t.id ? (
@@ -4374,7 +4375,7 @@ export const ProfileCoachTab: React.FC<{
                         </div>
                       ) : (
                         <>
-                          <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{t.name}</div>
+                          <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{t.name}</div>
                           <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 3, lineHeight: 1.45 }}>
                             {pickText(
                               locale,
@@ -4471,12 +4472,12 @@ export const ProfileCoachTab: React.FC<{
                 style={{
                   marginTop: 12,
                   padding: 12,
-                  borderRadius: 14,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   background: withAlpha(ACCENT, '0f'),
                   border: `1px solid ${withAlpha(ACCENT, '40')}`,
                 }}
               >
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                   {pickText(locale, `Выдать: ${issue.title}`, `Issue: ${issue.title}`)}
                 </div>
                 <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}>
@@ -4500,7 +4501,7 @@ export const ProfileCoachTab: React.FC<{
                         ariaLabel={pickText(locale, `Выбрать атлета ${a.name}`, `Select athlete ${a.name}`)}
                         accent={ACCENT}
                         extraData={{ 'data-athlete-id': a.id }}
-                        style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12.5 }}
+                        style={{ color: 'var(--text-secondary, rgba(248,250,252,0.82))', fontSize: 12.5 }}
                         trailing={
                           <span style={{ fontSize: 10.5, color: colors.textMuted }}>
                             {L('заменит текущую', 'replaces current')}
@@ -4593,7 +4594,7 @@ export const ProfileCoachTab: React.FC<{
                 style={{
                   fontSize: 13.5,
                   fontWeight: 800,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
@@ -4630,12 +4631,12 @@ export const ProfileCoachTab: React.FC<{
                     style={{
                       marginTop: 10,
                       padding: '10px 12px',
-                      borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.10)',
-                      background: 'rgba(255,255,255,0.03)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: 'var(--surface-2, #181d26)',
                     }}
                   >
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', wordBreak: 'break-word' }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', wordBreak: 'break-word' }}>
                       {s.label}
                     </div>
                     <div
@@ -4707,7 +4708,7 @@ export const ProfileCoachTab: React.FC<{
                 style={{
                   fontSize: 13.5,
                   fontWeight: 800,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
@@ -4768,12 +4769,12 @@ export const ProfileCoachTab: React.FC<{
                   style={{
                     marginTop: 10,
                     padding: '10px 12px',
-                    borderRadius: 12,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     border: '1px solid rgba(239,68,68,0.28)',
                     background: 'rgba(239,68,68,0.06)',
                   }}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', wordBreak: 'break-all' }}>{id}</div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text, #f8fafc)', wordBreak: 'break-all' }}>{id}</div>
                   <div style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}>
                     {L('база есть, записи в реестре нет', 'database exists, no registry entry')}
                   </div>
@@ -4819,7 +4820,7 @@ export const ProfileCoachTab: React.FC<{
                 style={{
                   fontSize: 13.5,
                   fontWeight: 800,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,

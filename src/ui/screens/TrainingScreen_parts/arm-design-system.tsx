@@ -40,7 +40,7 @@ export function AdRoot({
   }, []);
   return (
     <div
-      className={isNativeApp() ? `${rootClass} arm-apk ad-wrap` : `${rootClass} ad-wrap`}
+      className={isNativeApp() ? `${rootClass} arm-apk ad-wrap ath-scope` : `${rootClass} ad-wrap ath-scope`}
       style={maxWidth ? { maxWidth } : undefined}
     >
       {children}
@@ -331,7 +331,10 @@ export function AdSheetSelect({
           // Скоуп-обёртка: шит живёт в body (fixed ровно по вьюпорту, без
           // влияния backdrop-filter/transform предков), а классы .ad-* цепляются.
           // В native — тот же arm-apk скоуп, чтобы работали APK-правила шита.
-          <div className={isNativeApp() ? 'train-arm arm-apk' : 'train-arm'} data-arm="sheet-portal">
+          <div
+            className={isNativeApp() ? 'train-arm arm-apk ath-scope' : 'train-arm ath-scope'}
+            data-arm="sheet-portal"
+          >
             <style>
               {
                 '@keyframes adPopFade{from{opacity:0}to{opacity:1}}@keyframes adPopSheetUp{from{opacity:0;transform:translateY(8px) scale(0.98)}to{opacity:1;transform:none}}'
@@ -355,10 +358,10 @@ export function AdSheetSelect({
                   width: '88%',
                   maxWidth: 420,
                   maxHeight: '78vh',
-                  borderRadius: 16,
-                  background: 'var(--ad-sheet-bg)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border-subtle)',
+                  boxShadow: 'var(--ath-shadow-card)',
                   padding: 0,
                   // overflow: hidden задаётся классом .ad-sheet-card в arm-design.css:
                   // глобальный mobile-рул styles.css (`div[style*='overflow: hidden']`)
@@ -372,7 +375,7 @@ export function AdSheetSelect({
                   style={{
                     height: 3,
                     flexShrink: 0,
-                    background: 'linear-gradient(90deg, var(--ad-acc), var(--ad-acc))',
+                    background: 'var(--accent)',
                   }}
                 />
                 <div style={{ padding: '14px 16px', overflowY: 'auto', maxHeight: 'calc(78vh - 3px)' }}>
@@ -407,14 +410,15 @@ export function AdSheetSelect({
                         width: '100%',
                         marginBottom: 6,
                         padding: '10px 12px',
-                        minHeight: 44,
-                        borderRadius: 10,
+                        minHeight: 48,
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
                         textAlign: 'left',
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: o.id === value ? 700 : 400,
-                        background: o.id === value ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                        border: o.id === value ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                        color: o.id === value ? 'var(--ad-acc)' : 'var(--ad-text)',
+                        background: o.id === value ? 'var(--accent-soft)' : 'var(--surface-3)',
+                        border: o.id === value ? '1px solid var(--accent-line)' : '1px solid var(--border-subtle)',
+                        color: o.id === value ? 'var(--accent)' : 'var(--text)',
+                        fontVariantNumeric: 'tabular-nums',
                       }}
                     >
                       <span
@@ -435,9 +439,9 @@ export function AdSheetSelect({
                           className="ad-sheet-desc"
                           style={{
                             display: 'block',
-                            fontSize: 9,
+                            fontSize: 11,
                             fontWeight: 400,
-                            color: 'var(--ad-text)',
+                            color: 'var(--text-muted)',
                             marginTop: 2,
                             lineHeight: 1.4,
                           }}
@@ -453,13 +457,13 @@ export function AdSheetSelect({
                     onClick={() => setOpen(false)}
                     style={{
                       width: '100%',
-                      minHeight: 44,
+                      minHeight: 48,
                       marginTop: 12,
                       padding: '10px',
-                      borderRadius: 8,
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      background: 'transparent',
-                      color: 'var(--ad-text)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: '1px solid var(--border-subtle)',
+                      background: 'var(--surface-1)',
+                      color: 'var(--text)',
                       fontWeight: 700,
                       fontSize: 12,
                       cursor: 'pointer',

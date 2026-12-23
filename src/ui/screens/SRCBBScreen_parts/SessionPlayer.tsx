@@ -210,7 +210,7 @@ export { withoutSetNumber };
 
 // Фаза 3: карточки/кнопки/поля — из единого кита training-ui.
 const CARD = TRAIN_CARD;
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--accent, #00e68a)';
 
 const BTN = TRAIN_BTN;
 const BTN_GHOST = TRAIN_BTN_GHOST;
@@ -227,7 +227,13 @@ const SkipBar: React.FC<{ reasons: string[]; onSkip: (reason: string) => void; l
     <div style={{ marginTop: 8 }} data-session="skip-bar">
       <button
         type="button"
-        style={{ ...BTN_GHOST, width: '100%', color: '#fff', borderColor: 'rgba(255,255,255,0.08)' }}
+        style={{
+          minHeight: 44,
+          ...BTN_GHOST,
+          width: '100%',
+          color: 'var(--text, #f8fafc)',
+          borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+        }}
         onClick={() => setOpen((v) => !v)}
         data-session="skip-trigger"
         aria-expanded={open}
@@ -249,9 +255,9 @@ const SkipBar: React.FC<{ reasons: string[]; onSkip: (reason: string) => void; l
                   flex: '1 1 120px',
                   minHeight: 44,
                   fontSize: 11,
-                  background: reason === r ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
-                  borderColor: reason === r ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
-                  color: reason === r ? 'var(--accent)' : '#fff',
+                  background: reason === r ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  borderColor: reason === r ? 'var(--accent, #00e68a)' : 'var(--border-subtle, rgba(255,255,255,0.08))',
+                  color: reason === r ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                 }}
               >
                 {r}
@@ -275,15 +281,15 @@ const SkipBar: React.FC<{ reasons: string[]; onSkip: (reason: string) => void; l
   );
 };
 const IN = TRAIN_IN;
-const LABEL: React.CSSProperties = { color: '#fff', fontSize: 11, margin: '4px 0 2px' };
-const H: React.CSSProperties = { color: '#fff', fontSize: 14, fontWeight: 600, margin: '4px 0 6px' };
+const LABEL: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 11, margin: '4px 0 2px' };
+const H: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 14, fontWeight: 600, margin: '4px 0 6px' };
 const SMALL = TRAIN_SMALL;
 const ROW: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
   padding: '6px 0',
-  borderBottom: '1px solid rgba(255,255,255,0.04)',
+  borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 };
 
 /** Отдых из плана: явный 0 — «без отдыха», отсутствующее/битое значение — дефолт (90 с). */
@@ -4527,10 +4533,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             gap: 8,
             marginBottom: 8,
             padding: 8,
-            borderRadius: 10,
-            background: 'rgba(255,80,80,0.12)',
-            border: '1px solid rgba(255,80,80,0.45)',
-            color: '#fff',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+            border: '1px solid var(--danger, #ff4757)',
+            color: 'var(--text, #f8fafc)',
             fontSize: 11,
           }}
         >
@@ -4545,9 +4551,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               minWidth: 44,
               padding: '6px 10px',
               borderRadius: 8,
-              border: '1px solid rgba(255,255,255,0.25)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               background: 'transparent',
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               fontSize: 11,
               fontWeight: 700,
               cursor: 'pointer',
@@ -4568,10 +4574,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             gap: 8,
             marginBottom: 8,
             padding: 8,
-            borderRadius: 10,
-            background: 'rgba(255,80,80,0.12)',
-            border: '1px solid rgba(255,80,80,0.45)',
-            color: '#fff',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+            border: '1px solid var(--danger, #ff4757)',
+            color: 'var(--text, #f8fafc)',
             fontSize: 11,
           }}
         >
@@ -4586,9 +4592,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               minWidth: 44,
               padding: '6px 10px',
               borderRadius: 8,
-              border: '1px solid rgba(255,255,255,0.25)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               background: 'transparent',
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               fontSize: 11,
               fontWeight: 700,
               cursor: 'pointer',
@@ -4610,10 +4616,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             gap: 8,
             marginBottom: 8,
             padding: '10px 12px',
-            borderRadius: 10,
-            background: 'rgba(245,158,11,0.10)',
-            border: '1px solid rgba(245,158,11,0.38)',
-            color: '#fff',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+            border: '1px solid var(--warning, #ffa502)',
+            color: 'var(--text, #f8fafc)',
             fontSize: 12,
             fontWeight: 700,
           }}
@@ -4639,9 +4645,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               minWidth: 44,
               padding: '6px 12px',
               borderRadius: 8,
-              border: '1px solid rgba(245,158,11,0.45)',
+              border: '1px solid var(--warning, #ffa502)',
               background: 'transparent',
-              color: '#f59e0b',
+              color: 'var(--warning, #ffa502)',
               fontSize: 11,
               fontWeight: 800,
               cursor: 'pointer',
@@ -4705,17 +4711,17 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               style={{
                 fontSize: 10,
                 fontWeight: 800,
-                color: '#00e68a',
+                color: 'var(--accent, #00e68a)',
                 padding: '2px 7px',
-                borderRadius: 20,
-                background: 'rgba(0,230,138,0.10)',
-                border: '1px solid rgba(0,230,138,0.20)',
+                borderRadius: 999,
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
               }}
             >
               Неделя {weekNumber}
               {focus ? ` · ${focus}` : ''}
             </span>
-            <span style={{ fontSize: 10, color: '#fff' }}>
+            <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
               {ruCount(totalWeeklySets, RU_SETS)} · {volumeLabel(totalWeeklyVol, units)} · {days[dayIdx]?.label || ''}
             </span>
             <span
@@ -4723,10 +4729,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 fontSize: 9,
                 fontWeight: 700,
                 padding: '2px 6px',
-                borderRadius: 20,
-                background: 'rgba(0,230,138,0.10)',
-                color: '#00e68a',
-                border: '1px solid rgba(0,230,138,0.18)',
+                borderRadius: 999,
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -4750,10 +4756,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 style={{
                   minHeight: 44,
                   padding: '6px 10px',
-                  borderRadius: 20,
-                  border: focusMode ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.14)',
-                  background: focusMode ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
-                  color: focusMode ? 'var(--accent)' : '#fff',
+                  borderRadius: 999,
+                  border: focusMode
+                    ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                    : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: focusMode ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  color: focusMode ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                   fontSize: 10,
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -4797,6 +4805,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 aria-label={`Выбрать ${d.label}`}
                 onClick={() => selectDay(i)}
                 style={{
+                  minHeight: 44,
                   minWidth: 122,
                   flex: '0 0 auto',
                   scrollSnapAlign: 'start',
@@ -4804,16 +4813,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   position: 'relative',
                   overflow: 'hidden',
                   padding: '10px 12px',
-                  borderRadius: 14,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   cursor: locked && !active ? 'not-allowed' : 'pointer',
-                  background: active
-                    ? `linear-gradient(135deg, rgba(0,230,138,0.18), rgba(16,185,129,0.10)), ${PLAYER_SURFACE}`
-                    : 'rgba(255,255,255,0.06)',
-                  border: active ? '1px solid rgba(0,230,138,0.32)' : '1px solid rgba(255,255,255,0.08)',
-                  borderLeft: `3px solid ${active ? '#00e68a' : 'rgba(255,255,255,0.12)'}`,
+                  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  border: active
+                    ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  borderLeft: `3px solid ${active ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
                   boxShadow: active
-                    ? '0 6px 18px rgba(0,230,138,0.18), inset 0 1px 0 rgba(255,255,255,0.06)'
-                    : '0 2px 10px rgba(0,0,0,0.12)',
+                    ? 'none'
+                    : 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
                   opacity: locked && !active ? 0.42 : 1,
                   transition: 'all 0.22s ease',
                   // Без backdrop-filter: плотный фон той же палитры (blur — дорогой композитинг при скролле).
@@ -4827,8 +4836,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     right: 0,
                     height: 2,
                     background: active
-                      ? 'linear-gradient(90deg,#00e68a,#00c853)'
-                      : 'linear-gradient(90deg, rgba(255,255,255,0.08), transparent)',
+                      ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                      : 'var(--surface-subtle, rgba(255,255,255,0.045))',
                     opacity: active ? 1 : 0.5,
                   }}
                 />
@@ -4838,7 +4847,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     fontWeight: 800,
                     letterSpacing: 0.5,
                     textTransform: 'uppercase',
-                    color: active ? '#00e68a' : 'rgba(255,255,255,0.55)',
+                    color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                     marginBottom: 4,
                     display: 'flex',
                     alignItems: 'center',
@@ -4853,8 +4862,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      background: active ? '#00e68a' : 'rgba(255,255,255,0.08)',
-                      color: active ? '#000' : 'rgba(255,255,255,0.65)',
+                      background: active ? 'var(--accent, #00e68a)' : 'var(--surface-3, #202733)',
+                      color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                       fontSize: 9,
                       fontWeight: 800,
                     }}
@@ -4868,7 +4877,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     fontSize: 12,
                     fontWeight: 800,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     lineHeight: 1.15,
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
@@ -4883,10 +4892,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       fontSize: 9,
                       fontWeight: 700,
                       padding: '2px 6px',
-                      borderRadius: 20,
-                      background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.06)',
-                      color: active ? '#00e68a' : '#fff',
-                      border: `1px solid ${active ? 'rgba(0,230,138,0.22)' : 'rgba(255,255,255,0.08)'}`,
+                      borderRadius: 999,
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                      color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
+                      border: `1px solid ${active ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                     }}
                   >
                     {exCnt} упр.
@@ -4896,10 +4905,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       fontSize: 9,
                       fontWeight: 600,
                       padding: '2px 6px',
-                      borderRadius: 20,
-                      background: 'rgba(255,255,255,0.04)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      borderRadius: 999,
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     {ruCount(totalSets, RU_SETS)}
@@ -4911,10 +4920,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         fontSize: 9,
                         fontWeight: 800,
                         padding: '2px 6px',
-                        borderRadius: 20,
-                        background: 'rgba(96,165,250,0.12)',
-                        color: '#60a5fa',
-                        border: '1px solid rgba(96,165,250,0.28)',
+                        borderRadius: 999,
+                        background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                        color: 'var(--info, #1e90ff)',
+                        border: '1px solid var(--info, #1e90ff)',
                       }}
                     >
                       Сегодня
@@ -4929,15 +4938,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       right: 8,
                       width: 18,
                       height: 18,
-                      borderRadius: 18,
-                      background: '#00e68a',
-                      color: '#000',
+                      borderRadius: 'var(--ath-radius, 14px)',
+                      background: 'var(--accent, #00e68a)',
+                      color: 'var(--accent-contrast, #06281c)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       fontSize: 10,
                       fontWeight: 800,
-                      boxShadow: '0 2px 8px rgba(0,230,138,0.35)',
+                      boxShadow: 'none',
                     }}
                   >
                     ✓
@@ -4972,6 +4981,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               onClick={() => goPhase(p.id)}
               disabled={disabled}
               style={{
+                minHeight: 44,
                 flex: 1,
                 minWidth: 56,
                 padding: '6px 8px',
@@ -4980,13 +4990,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 fontSize: 9,
                 fontWeight: 700,
                 opacity: disabled ? 0.45 : 1,
-                border: active ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
+                border: active
+                  ? '1px solid var(--accent, #00e68a)'
+                  : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: active
-                  ? 'rgba(0,230,138,0.14)'
+                  ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                   : doneStep
-                    ? 'rgba(34,197,94,0.08)'
-                    : 'rgba(255,255,255,0.04)',
-                color: active ? 'var(--accent)' : doneStep ? '#22c55e' : '#fff',
+                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                    : 'var(--surface-2, #181d26)',
+                color: active ? 'var(--accent, #00e68a)' : doneStep ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -5009,21 +5021,24 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               style={{
                 marginBottom: 8,
                 padding: 10,
-                borderRadius: 12,
-                background: readinessToday.verdict.level === 'red' ? 'rgba(255,82,82,0.10)' : 'rgba(251,191,36,0.10)',
-                border: `1px solid ${readinessToday.verdict.level === 'red' ? 'rgba(255,82,82,0.35)' : 'rgba(251,191,36,0.35)'}`,
+                borderRadius: 'var(--ath-radius, 14px)',
+                background:
+                  readinessToday.verdict.level === 'red'
+                    ? 'var(--danger-soft, rgba(255,71,87,0.14))'
+                    : 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: `1px solid ${readinessToday.verdict.level === 'red' ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)'}`,
               }}
             >
               <div
                 style={{
-                  color: readinessToday.verdict.level === 'red' ? '#ff5252' : '#fbbf24',
+                  color: readinessToday.verdict.level === 'red' ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)',
                   fontSize: 11,
                   fontWeight: 800,
                 }}
               >
                 🌅 Чек-ин: готовность {readinessToday.verdict.score}/100
               </div>
-              <div style={{ color: '#fff', fontSize: 10, marginTop: 2, lineHeight: 1.45 }}>
+              <div style={{ color: 'var(--text, #f8fafc)', fontSize: 10, marginTop: 2, lineHeight: 1.45 }}>
                 {readinessToday.verdict.summary} Изменения касаются только этой тренировки; план недели не изменён.
                 {readinessToday.verdict.noFailure ? ' Работаем без отказа (RIR ≥ 1).' : ''}
               </div>
@@ -5040,19 +5055,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               else begin();
             }}
             style={{
+              minHeight: 44,
               width: '100%',
               padding: '14px 16px',
-              borderRadius: 14,
+              borderRadius: 'var(--ath-radius, 14px)',
               border: 'none',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               gap: 12,
-              background: 'linear-gradient(135deg, #00e68a, #00c853)',
-              color: '#000',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+              color: 'var(--accent-contrast, #06281c)',
               fontWeight: 800,
               fontSize: 14,
-              boxShadow: '0 6px 20px rgba(0,230,138,0.28)',
+              boxShadow: 'none',
               transition: 'transform 0.15s, boxShadow 0.15s',
             }}
           >
@@ -5060,8 +5076,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               style={{
                 width: 36,
                 height: 36,
-                borderRadius: 10,
-                background: 'rgba(0,0,0,0.12)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--surface-2, #181d26)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -5098,31 +5114,31 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 style={{
                   marginTop: 8,
                   padding: '8px 10px',
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.07)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
                   fontSize: 10,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   lineHeight: 1.4,
                 }}
               >
                 {warmup && (
                   <div data-pl="day-warmup">
-                    <span style={{ color: '#fb923c', fontWeight: 800 }}>🔥 Разминка:</span>{' '}
+                    <span style={{ color: 'var(--warning, #ffa502)', fontWeight: 800 }}>🔥 Разминка:</span>{' '}
                     {localizeKgText(warmup, units).slice(0, 240)}
                   </div>
                 )}
                 {fightSim && (
                   <div data-pl="day-fightsim">
-                    <span style={{ color: '#f87171', fontWeight: 800 }}>🥊 Формат боя недели:</span>{' '}
+                    <span style={{ color: 'var(--danger, #ff4757)', fontWeight: 800 }}>🥊 Формат боя недели:</span>{' '}
                     {localizeKgText(fightSim, units)}
                   </div>
                 )}
                 {dayNote && (
-                  <div data-pl="day-note" style={{ color: '#e4e4e7' }}>
+                  <div data-pl="day-note" style={{ color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                     📝 {localizeKgText(dayNote, units).slice(0, 240)}
                   </div>
                 )}
@@ -5151,30 +5167,37 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     marginTop: 8,
                     padding: 12,
-                    borderRadius: 14,
-                    background: 'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(59,130,246,0.07))',
-                    border: '1px solid rgba(0,230,138,0.22)',
+                    borderRadius: 'var(--ath-radius, 14px)',
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                    border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <div style={{ color: '#fff', fontSize: 13, fontWeight: 800 }}>⏯ Незавершённая тренировка</div>
+                    <div style={{ color: 'var(--text, #f8fafc)', fontSize: 13, fontWeight: 800 }}>
+                      ⏯ Незавершённая тренировка
+                    </div>
                     <span
-                      style={{ fontSize: 10, fontWeight: 800, color: '#00e68a', fontVariantNumeric: 'tabular-nums' }}
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        color: 'var(--accent, #00e68a)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
                     >
                       {sum.progressPct}%
                     </span>
                   </div>
-                  <div style={{ color: '#fff', fontSize: 11, marginTop: 4 }}>
+                  <div style={{ color: 'var(--text, #f8fafc)', fontSize: 11, marginTop: 4 }}>
                     {sum.focus} · {sum.date} · {ruCount(sum.setsDone, RU_APPROACHES)} ·{' '}
                     {volumeLabel(sum.volumeKg, units)}
                   </div>
                   {sum.currentExercise && (
-                    <div style={{ color: '#fff', fontSize: 10, marginTop: 2, opacity: 0.85 }}>
+                    <div style={{ color: 'var(--text, #f8fafc)', fontSize: 10, marginTop: 2, opacity: 0.85 }}>
                       Последнее: {sum.currentExercise}
                     </div>
                   )}
                   {!sameDay && (
-                    <div style={{ color: '#f59e0b', fontSize: 10, marginTop: 4 }}>
+                    <div style={{ color: 'var(--warning, #ffa502)', fontSize: 10, marginTop: 4 }}>
                       ⚠ План дня изменился — продолжить можно, но цель подходов будет от текущего дня.
                     </div>
                   )}
@@ -5217,12 +5240,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       style={{
                         marginTop: 6,
                         padding: 8,
-                        borderRadius: 10,
-                        background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.10)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
-                      <div style={{ color: '#fff', fontSize: 10, lineHeight: 1.4, marginBottom: 6 }}>
+                      <div style={{ color: 'var(--text, #f8fafc)', fontSize: 10, lineHeight: 1.4, marginBottom: 6 }}>
                         Начать новую тренировку? Незавершённая сохранится в дневник.
                       </div>
                       <div style={{ display: 'flex', gap: 8 }}>
@@ -5274,11 +5297,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               const estMin = Math.round((totalSets * (45 + avgRest) + 300) / 60); // 45с на подход + отдых + 5 мин разминка
               return (
                 <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 10, color: '#fff' }}>
+                  <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                     📋 {work.length} упр. · {ruCount(totalSets, RU_SETS)} · ~{estMin} мин
                   </span>
                   {last && last.durationMin > 0 && (
-                    <span style={{ fontSize: 10, color: estMin > last.durationMin ? '#f59e0b' : '#22c55e' }}>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        color: estMin > last.durationMin ? 'var(--warning, #ffa502)' : 'var(--accent, #00e68a)',
+                      }}
+                    >
                       (прошлая: {last.durationMin} мин)
                     </span>
                   )}
@@ -5292,26 +5320,33 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 {last.date} {last.startTime}–{last.endTime} · {last.focus} · {last.exercises.length} упр.
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, marginTop: 6 }}>
-                <div style={{ padding: 4, borderRadius: 4, background: 'rgba(255,255,255,0.04)' }}>
-                  <div style={{ fontSize: 9, color: '#fff' }}>Тоннаж</div>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
+                <div style={{ padding: 4, borderRadius: 4, background: 'var(--surface-2, #181d26)' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Тоннаж</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text, #f8fafc)' }}>
                     {volumeLabel(last.totalVolume, units)}
                   </div>
                 </div>
-                <div style={{ padding: 4, borderRadius: 4, background: 'rgba(255,255,255,0.04)' }}>
-                  <div style={{ fontSize: 9, color: '#fff' }}>Подходы</div>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>{last.totalSets}</div>
+                <div style={{ padding: 4, borderRadius: 4, background: 'var(--surface-2, #181d26)' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Подходы</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text, #f8fafc)' }}>{last.totalSets}</div>
                 </div>
-                <div style={{ padding: 4, borderRadius: 4, background: 'rgba(255,255,255,0.04)' }}>
-                  <div style={{ fontSize: 9, color: '#fff' }}>Длительность</div>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>{last.durationMin} мин</div>
+                <div style={{ padding: 4, borderRadius: 4, background: 'var(--surface-2, #181d26)' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Длительность</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text, #f8fafc)' }}>
+                    {last.durationMin} мин
+                  </div>
                 </div>
               </div>
               {planned.volume > 0 && last.totalVolume > 0 && (
-                <div style={{ marginTop: 6, fontSize: 10, color: '#fff' }}>
+                <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                   План сегодня: {volumeLabel(planned.volume, units)} · {ruCount(planned.sets, RU_SETS)}
                   {last.totalVolume > 0 && (
-                    <span style={{ color: planned.volume > last.totalVolume ? '#f59e0b' : '#22c55e', marginLeft: 4 }}>
+                    <span
+                      style={{
+                        color: planned.volume > last.totalVolume ? 'var(--warning, #ffa502)' : 'var(--accent, #00e68a)',
+                        marginLeft: 4,
+                      }}
+                    >
                       ({planned.volume > last.totalVolume ? '+' : ''}
                       {Math.round(((planned.volume - last.totalVolume) / last.totalVolume) * 100)}% к прошлой)
                     </span>
@@ -5357,7 +5392,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       📋 Детали дня — {work.length} упр. · {ruCount(totalSets, RU_SETS)} · {volumeLabel(tonnage, units)}{' '}
                       · {avgRest != null ? `~${avgRest}с отдых` : 'отдых не задан'}
                     </div>
-                    <span style={{ color: '#fff', fontSize: 11 }}>{dayDetailsOpen ? '▲' : '▼'}</span>
+                    <span style={{ color: 'var(--text, #f8fafc)', fontSize: 11 }}>{dayDetailsOpen ? '▲' : '▼'}</span>
                   </div>
                   {dayDetailsOpen && (
                     <div style={{ marginTop: 2 }}>
@@ -5374,7 +5409,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         return (
                           <div key={ei} style={{ ...ROW, gap: 8, alignItems: 'flex-start' }}>
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 12, color: '#fff', fontWeight: 600 }}>
+                              <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 600 }}>
                                 {ex.name}
                                 {ex.supersetGroup != null && (
                                   <span
@@ -5383,8 +5418,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                       marginLeft: 6,
                                       padding: '1px 5px',
                                       borderRadius: 4,
-                                      background: 'rgba(168,85,247,0.18)',
-                                      color: '#c084fc',
+                                      background: 'var(--surface-2, #181d26)',
+                                      color: 'var(--accent-purple, #a78bfa)',
                                       fontWeight: 800,
                                     }}
                                     title="Суперсет: упражнения пары выполняются без отдыха между ними"
@@ -5398,7 +5433,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                   const lbl = techniqueLabel(t);
                                   return lbl ? (
                                     <span
-                                      style={{ fontSize: 9, marginLeft: 6, color: '#f87171', fontWeight: 700 }}
+                                      style={{
+                                        fontSize: 9,
+                                        marginLeft: 6,
+                                        color: 'var(--danger, #ff4757)',
+                                        fontWeight: 700,
+                                      }}
                                       title={
                                         techniqueChainParts(
                                           {
@@ -5419,7 +5459,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                   ) : null;
                                 })()}
                               </div>
-                              <div style={{ fontSize: 9, color: 'var(--text-faint)' }}>
+                              <div style={{ fontSize: 9, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>
                                 {ex.muscleGroup || ex.group || ''}
                                 {plates ? ` · ${plates}` : ''}
                               </div>
@@ -5427,11 +5467,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             <div style={{ fontSize: 10, color: ACCENT, fontWeight: 700, whiteSpace: 'nowrap' }}>
                               {ex.targetSets.length}×{setsStr}
                             </div>
-                            <div style={{ fontSize: 10, color: '#fff', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', whiteSpace: 'nowrap' }}>
                               {firstW ? withUnit(firstW, units) : 'вес тела'}
                             </div>
-                            <div style={{ fontSize: 10, color: '#fff', whiteSpace: 'nowrap' }}>RIR {rirStr ?? '—'}</div>
-                            <div style={{ fontSize: 10, color: '#fff', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', whiteSpace: 'nowrap' }}>
+                              RIR {rirStr ?? '—'}
+                            </div>
+                            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', whiteSpace: 'nowrap' }}>
                               {validPlanRestSec(ex.restSec) !== undefined ? `~${ex.restSec}с` : 'отдых —'}
                             </div>
                           </div>
@@ -5466,13 +5508,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 style={{
                   position: 'relative',
                   overflow: 'hidden',
-                  borderRadius: 16,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   padding: '14px 14px 12px',
-                  background: isDone
-                    ? `linear-gradient(135deg, rgba(34,197,94,0.20), rgba(16,185,129,0.12)), ${PLAYER_SURFACE}`
-                    : `linear-gradient(135deg, rgba(249,115,22,0.20), rgba(251,146,60,0.12), rgba(167,139,250,0.12)), ${PLAYER_SURFACE}`,
-                  border: `1px solid ${isDone ? 'rgba(34,197,94,0.28)' : 'rgba(249,115,22,0.22)'}`,
-                  boxShadow: isDone ? '0 4px 20px rgba(34,197,94,0.18)' : '0 4px 20px rgba(249,115,22,0.12)',
+                  background: isDone ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  border: `1px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--warning, #ffa502)'}`,
+                  boxShadow: isDone ? 'none' : 'none',
                 }}
               >
                 <div
@@ -5483,7 +5523,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     width: 96,
                     height: 96,
                     borderRadius: 96,
-                    background: `radial-gradient(circle, ${isDone ? 'rgba(34,197,94,0.18)' : 'rgba(249,115,22,0.16)'}, transparent 70%)`,
+                    background: `radial-gradient(circle, ${isDone ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))'}, transparent 70%)`,
                     pointerEvents: 'none',
                   }}
                 />
@@ -5502,27 +5542,28 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         style={{
                           width: 32,
                           height: 32,
-                          borderRadius: 10,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           background: isDone
-                            ? 'linear-gradient(135deg,#22c55e,#16a34a)'
-                            : 'linear-gradient(135deg,#f97316,#ea580c)',
-                          color: '#fff',
+                            ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                            : 'var(--warning, #ffa502)',
+                          color: 'var(--text, #f8fafc)',
                           fontSize: 16,
                           fontWeight: 800,
-                          boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
+                          boxShadow:
+                            'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
                           flexShrink: 0,
                         }}
                       >
                         {isDone ? '✓' : '🔥'}
                       </span>
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', lineHeight: 1 }}>
+                        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1 }}>
                           Разминка · {day.label}
                         </div>
-                        <div style={{ fontSize: 10, color: '#fff', marginTop: 1, lineHeight: 1.2 }}>
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 1, lineHeight: 1.2 }}>
                           {warmupBlocks.length} блока · {total} пунктов · {mins} мин · группы дня учтены
                         </div>
                       </div>
@@ -5533,10 +5574,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           fontSize: 9,
                           fontWeight: 700,
                           padding: '3px 8px',
-                          borderRadius: 20,
-                          background: isDone ? 'rgba(34,197,94,0.18)' : 'rgba(255,255,255,0.07)',
-                          color: isDone ? '#22c55e' : '#fff',
-                          border: `1px solid ${isDone ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.1)'}`,
+                          borderRadius: 999,
+                          background: isDone ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                          color: isDone ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
+                          border: `1px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                         }}
                       >
                         {done}/{total} пунктов
@@ -5548,8 +5589,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       width: 56,
                       height: 56,
                       borderRadius: 28,
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -5562,19 +5603,27 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         position: 'absolute',
                         inset: 4,
                         borderRadius: 24,
-                        background: `conic-gradient(${isDone ? '#22c55e' : '#f97316'} ${pct * 3.6}deg, rgba(255,255,255,0.08) 0deg)`,
+                        background: `conic-gradient(${isDone ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)'} ${pct * 3.6}deg, var(--surface-3, #202733) 0deg)`,
                         mask: 'radial-gradient(circle 18px at center, transparent 18px, black 19px)',
                         WebkitMask: 'radial-gradient(circle 18px at center, transparent 18px, black 19px)',
                       }}
                     />
-                    <span style={{ fontSize: 13, fontWeight: 800, color: isDone ? '#22c55e' : '#fff' }}>{pct}%</span>
+                    <span
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 800,
+                        color: isDone ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
+                      }}
+                    >
+                      {pct}%
+                    </span>
                   </div>
                 </div>
                 <div
                   style={{
                     height: 6,
                     borderRadius: 3,
-                    background: 'rgba(255,255,255,0.08)',
+                    background: 'var(--surface-3, #202733)',
                     overflow: 'hidden',
                     marginTop: 10,
                   }}
@@ -5585,10 +5634,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       width: `${pct}%`,
                       borderRadius: 3,
                       background: isDone
-                        ? 'linear-gradient(90deg,#22c55e,#16a34a)'
-                        : 'linear-gradient(90deg,#f97316,#fb923c)',
+                        ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                        : 'var(--warning, #ffa502)',
                       transition: 'width 0.4s ease',
-                      boxShadow: isDone ? '0 0 8px rgba(34,197,94,0.45)' : '0 0 8px rgba(249,115,22,0.35)',
+                      boxShadow: isDone ? 'none' : 'none',
                     }}
                   />
                 </div>
@@ -5600,24 +5649,24 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         ? {
                             label: '⚡ Быстро',
                             sub: '5 мин',
-                            color: '#f59e0b',
-                            bg: 'rgba(245,158,11,0.12)',
-                            border: 'rgba(245,158,11,0.28)',
+                            color: 'var(--warning, #ffa502)',
+                            bg: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                            border: 'var(--warning, #ffa502)',
                           }
                         : modeOpt === 'standard'
                           ? {
                               label: '⚖️ Стандарт',
                               sub: '9 мин',
-                              color: '#22c55e',
-                              bg: 'rgba(34,197,94,0.12)',
-                              border: 'rgba(34,197,94,0.28)',
+                              color: 'var(--accent, #00e68a)',
+                              bg: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                              border: 'var(--accent-line, rgba(0,230,138,0.45))',
                             }
                           : {
                               label: '🎯 Полная',
                               sub: '14 мин',
-                              color: '#a78bfa',
-                              bg: 'rgba(167,139,250,0.12)',
-                              border: 'rgba(167,139,250,0.28)',
+                              color: 'var(--accent-purple, #a78bfa)',
+                              bg: 'var(--surface-2, #181d26)',
+                              border: 'var(--accent-purple, #a78bfa)',
                             };
                     return (
                       <button
@@ -5682,6 +5731,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           setWarmupTimer(null);
                         }}
                         style={{
+                          minHeight: 44,
                           flex: 1,
                           minWidth: 72,
                           padding: '5px 6px',
@@ -5689,9 +5739,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           cursor: 'pointer',
                           fontSize: 9,
                           fontWeight: 700,
-                          background: active ? cfg.bg : 'rgba(255,255,255,0.04)',
-                          color: active ? cfg.color : 'rgba(255,255,255,0.60)',
-                          border: `1px solid ${active ? cfg.border : 'rgba(255,255,255,0.08)'}`,
+                          background: active ? cfg.bg : 'var(--surface-2, #181d26)',
+                          color: active ? cfg.color : 'var(--text-dim, rgba(248,250,252,0.68))',
+                          border: `1px solid ${active ? cfg.border : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                           display: 'flex',
                           flexDirection: 'column',
                           alignItems: 'center',
@@ -5704,7 +5754,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     );
                   })}
                 </div>
-                <div style={{ fontSize: 9, color: '#fff', marginTop: 6, lineHeight: 1.3 }}>
+                <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.3 }}>
                   Отмечайте пункты по ходу · разминка пишется в дневник при переходе к основной части ·{' '}
                   {isDone ? 'отлично — все пункты отмечены!' : 'минимум: 50% для хорошей готовности'}
                 </div>
@@ -5721,11 +5771,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               data-act="warmup-to-main"
               onClick={startMain}
               style={{
+                minHeight: 44,
                 ...BTN,
                 flex: 1,
-                background: 'linear-gradient(135deg,#f97316,#ea580c)',
-                color: '#fff',
-                boxShadow: '0 4px 16px rgba(249,115,22,0.28)',
+                background: 'var(--warning, #ffa502)',
+                color: 'var(--text, #f8fafc)',
+                boxShadow: 'none',
               }}
             >
               🚀 К основной части
@@ -5743,15 +5794,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 setWarmupDone(next);
               }}
               style={{
+                minHeight: 44,
                 padding: '10px 12px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 fontSize: 11,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
-                background: 'rgba(34,197,94,0.12)',
-                color: '#22c55e',
-                border: '1px solid rgba(34,197,94,0.22)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
               }}
             >
               ✓ Всё готово
@@ -5763,35 +5815,35 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 ? {
                     icon: '🏃',
                     title: 'Общая разминка',
-                    color: '#06b6d4',
-                    bg: 'rgba(6,182,214,0.07)',
-                    border: 'rgba(6,182,214,0.24)',
+                    color: 'var(--accent-cyan, #38bdf8)',
+                    bg: 'var(--info-soft, rgba(56,189,248,0.14))',
+                    border: 'var(--accent-cyan, #38bdf8)',
                     desc: 'Пульс + кровоток',
                   }
                 : b.type === 'mobility'
                   ? {
                       icon: '🤸',
                       title: 'Суставы + зоны',
-                      color: '#f59e0b',
-                      bg: 'rgba(245,158,11,0.07)',
-                      border: 'rgba(245,158,11,0.24)',
+                      color: 'var(--warning, #ffa502)',
+                      bg: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                      border: 'var(--warning, #ffa502)',
                       desc: 'Подвижность целевых суставов и мышц',
                     }
                   : b.type === 'activation'
                     ? {
                         icon: '⚡',
                         title: 'Активация',
-                        color: '#22c55e',
-                        bg: 'rgba(34,197,94,0.07)',
-                        border: 'rgba(34,197,94,0.24)',
+                        color: 'var(--accent, #00e68a)',
+                        bg: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                        border: 'var(--accent-line, rgba(0,230,138,0.45))',
                         desc: 'Включение каждой рабочей группы',
                       }
                     : {
                         icon: '🏋️',
                         title: 'Подводящие подходы',
-                        color: '#a78bfa',
-                        bg: 'rgba(167,139,250,0.07)',
-                        border: 'rgba(167,139,250,0.24)',
+                        color: 'var(--accent-purple, #a78bfa)',
+                        bg: 'var(--surface-2, #181d26)',
+                        border: 'var(--accent-purple, #a78bfa)',
                         desc: 'К рабочим весам · техника',
                       };
             const total = b.exercises.length;
@@ -5805,12 +5857,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 style={{
                   position: 'relative',
                   overflow: 'hidden',
-                  borderRadius: 14,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   padding: '10px 10px 8px',
-                  background: allDone ? 'rgba(34,197,94,0.10)' : PLAYER_SURFACE,
-                  border: `1px solid ${allDone ? 'rgba(34,197,94,0.22)' : meta.border}`,
-                  borderLeft: `3px solid ${allDone ? '#22c55e' : meta.color}`,
-                  boxShadow: allDone ? '0 2px 14px rgba(34,197,94,0.10)' : '0 2px 14px rgba(0,0,0,0.14)',
+                  background: allDone ? 'var(--accent-soft, rgba(0,230,138,0.14))' : PLAYER_SURFACE,
+                  border: `1px solid ${allDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : meta.border}`,
+                  borderLeft: `3px solid ${allDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : meta.color}`,
+                  boxShadow: allDone
+                    ? 'none'
+                    : 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
                 }}
               >
                 <div
@@ -5820,7 +5874,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     left: 0,
                     right: 0,
                     height: 2,
-                    background: `linear-gradient(90deg, ${meta.color}, transparent)`,
+                    background: `var(--surface-subtle, rgba(255,255,255,0.045))`,
                     opacity: allDone ? 0.9 : 0.65,
                   }}
                 />
@@ -5843,12 +5897,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         alignItems: 'center',
                         justifyContent: 'center',
                         background: allDone
-                          ? 'linear-gradient(135deg,#22c55e,#16a34a)'
-                          : `linear-gradient(135deg, ${meta.color}, ${meta.color}CC)`,
-                        color: '#fff',
+                          ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                          : `var(--surface-2, #181d26)`,
+                        color: 'var(--text, #f8fafc)',
                         fontSize: 14,
                         flexShrink: 0,
-                        boxShadow: `0 2px 8px ${meta.color}33`,
+                        boxShadow: 'none',
                       }}
                     >
                       {allDone ? '✓' : meta.icon}
@@ -5858,13 +5912,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         style={{
                           fontSize: 11,
                           fontWeight: 800,
-                          color: allDone ? '#22c55e' : meta.color,
+                          color: allDone ? 'var(--accent, #00e68a)' : meta.color,
                           lineHeight: 1,
                         }}
                       >
                         {meta.title}
                       </div>
-                      <div style={{ fontSize: 9, color: '#fff', lineHeight: 1.2 }}>{meta.desc}</div>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', lineHeight: 1.2 }}>{meta.desc}</div>
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -5873,10 +5927,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         fontSize: 8,
                         fontWeight: 700,
                         padding: '2px 6px',
-                        borderRadius: 20,
-                        background: allDone ? 'rgba(34,197,94,0.14)' : meta.bg,
-                        color: allDone ? '#22c55e' : meta.color,
-                        border: `1px solid ${allDone ? 'rgba(34,197,94,0.28)' : meta.border}`,
+                        borderRadius: 999,
+                        background: allDone ? 'var(--accent-soft, rgba(0,230,138,0.14))' : meta.bg,
+                        color: allDone ? 'var(--accent, #00e68a)' : meta.color,
+                        border: `1px solid ${allDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : meta.border}`,
                       }}
                     >
                       ⏱ {b.durationSec}с
@@ -5886,10 +5940,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         fontSize: 9,
                         fontWeight: 700,
                         padding: '3px 7px',
-                        borderRadius: 20,
-                        background: allDone ? '#22c55e' : 'rgba(255,255,255,0.06)',
-                        color: allDone ? '#000' : '#fff',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        borderRadius: 999,
+                        background: allDone ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
+                        color: allDone ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
                       {done}/{total}
@@ -5901,14 +5955,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         aria-expanded={!collapsed}
                         onClick={() => setWarmupOpen((o) => ({ ...o, [i]: !o[i] }))}
                         style={{
+                          minHeight: 44,
                           fontSize: 9,
                           fontWeight: 700,
                           padding: '3px 7px',
-                          borderRadius: 20,
+                          borderRadius: 999,
                           cursor: 'pointer',
-                          background: 'rgba(255,255,255,0.07)',
-                          color: '#fff',
-                          border: '1px solid rgba(255,255,255,0.10)',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         {collapsed ? 'Развернуть' : 'Свернуть'}
@@ -5922,13 +5977,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       <div
                         style={{
                           fontSize: 9,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           lineHeight: 1.35,
                           marginBottom: 7,
                           padding: '5px 8px',
                           borderRadius: 8,
-                          background: 'rgba(255,255,255,0.04)',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         <span style={{ color: meta.color, fontWeight: 700 }}>ℹ </span>
@@ -5939,7 +5994,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       style={{
                         height: 3,
                         borderRadius: 2,
-                        background: 'rgba(255,255,255,0.06)',
+                        background: 'var(--surface-2, #181d26)',
                         overflow: 'hidden',
                         marginBottom: 7,
                       }}
@@ -5949,7 +6004,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           height: '100%',
                           width: `${pct}%`,
                           borderRadius: 2,
-                          background: allDone ? '#22c55e' : meta.color,
+                          background: allDone ? 'var(--accent, #00e68a)' : meta.color,
                           transition: 'width 0.3s ease',
                         }}
                       />
@@ -5984,23 +6039,24 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                   toggleWarmup(i, j);
                                 }}
                                 style={{
+                                  minHeight: 44,
                                   flex: 1,
                                   display: 'flex',
                                   alignItems: 'flex-start',
                                   gap: 10,
                                   padding: '9px 10px',
-                                  borderRadius: 12,
+                                  borderRadius: 'var(--ath-radius, 14px)',
                                   cursor: 'pointer',
                                   textAlign: 'left',
                                   minWidth: 0,
                                   background: isDone
-                                    ? 'linear-gradient(135deg, rgba(34,197,94,0.13), rgba(16,185,129,0.07))'
-                                    : 'rgba(255,255,255,0.035)',
-                                  border: `1px solid ${isDone ? 'rgba(34,197,94,0.28)' : 'rgba(255,255,255,0.07)'}`,
-                                  borderLeft: `3px solid ${isDone ? '#22c55e' : meta.color}`,
+                                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                                    : 'var(--surface-2, #181d26)',
+                                  border: `1px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                                  borderLeft: `3px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : meta.color}`,
                                   boxShadow: isDone
-                                    ? '0 3px 12px rgba(34,197,94,0.16), inset 0 1px 0 rgba(255,255,255,0.06)'
-                                    : '0 1px 8px rgba(0,0,0,0.10)',
+                                    ? 'none'
+                                    : 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
                                   opacity: isDone ? 0.92 : 1,
                                   transition: 'all 0.22s ease',
                                   position: 'relative',
@@ -6018,12 +6074,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     flexShrink: 0,
                                     marginTop: 1,
                                     background: isDone
-                                      ? 'linear-gradient(135deg,#22c55e,#16a34a)'
-                                      : `linear-gradient(135deg, ${meta.color}, ${meta.color}CC)`,
-                                    color: '#fff',
+                                      ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                                      : `var(--surface-2, #181d26)`,
+                                    color: 'var(--text, #f8fafc)',
                                     fontSize: 12,
                                     fontWeight: 800,
-                                    boxShadow: `0 2px 8px ${isDone ? 'rgba(34,197,94,0.28)' : meta.color + '33'}`,
+                                    boxShadow: 'none',
                                   }}
                                 >
                                   {isDone ? '✓' : j + 1}
@@ -6033,7 +6089,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     style={{
                                       fontSize: 11.5,
                                       fontWeight: isDone ? 600 : 700,
-                                      color: isDone ? 'rgba(255,255,255,0.78)' : '#fff',
+                                      color: isDone
+                                        ? 'var(--text-secondary, rgba(248,250,252,0.82))'
+                                        : 'var(--text, #f8fafc)',
                                       textDecoration: isDone ? 'line-through' : 'none',
                                       lineHeight: 1.35,
                                       display: 'block',
@@ -6056,10 +6114,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                         fontSize: 9,
                                         fontWeight: 800,
                                         padding: '2px 7px',
-                                        borderRadius: 20,
-                                        background: isDone ? 'rgba(34,197,94,0.14)' : meta.bg,
-                                        color: isDone ? '#86efac' : meta.color,
-                                        border: `1px solid ${isDone ? 'rgba(34,197,94,0.22)' : meta.border}`,
+                                        borderRadius: 999,
+                                        background: isDone ? 'var(--accent-soft, rgba(0,230,138,0.14))' : meta.bg,
+                                        color: isDone ? 'var(--accent, #00e68a)' : meta.color,
+                                        border: `1px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : meta.border}`,
                                       }}
                                     >
                                       {dose}
@@ -6068,7 +6126,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                       <span
                                         style={{
                                           fontSize: 9,
-                                          color: isDone ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.62)',
+                                          color: isDone
+                                            ? 'var(--text-muted, rgba(248,250,252,0.58))'
+                                            : 'var(--text-dim, rgba(248,250,252,0.68))',
                                           wordBreak: 'break-word',
                                           lineHeight: 1.3,
                                         }}
@@ -6088,12 +6148,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     justifyContent: 'center',
                                     flexShrink: 0,
                                     marginTop: 1,
-                                    background: isDone ? '#22c55e' : 'rgba(255,255,255,0.06)',
-                                    color: isDone ? '#000' : 'rgba(255,255,255,0.38)',
-                                    border: `1px solid ${isDone ? '#22c55e' : 'rgba(255,255,255,0.09)'}`,
+                                    background: isDone ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
+                                    color: isDone
+                                      ? 'var(--accent-contrast, #06281c)'
+                                      : 'var(--text-faint, rgba(248,250,252,0.48))',
+                                    border: `1px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                                     fontSize: 11,
                                     fontWeight: 800,
-                                    boxShadow: isDone ? '0 2px 8px rgba(34,197,94,0.28)' : 'none',
+                                    boxShadow: isDone ? 'none' : 'none',
                                     transition: 'all 0.2s',
                                   }}
                                 >
@@ -6124,15 +6186,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                       setWarmupTimer({ i, j, endsAt: Date.now() + 30_000, total: 30 });
                                     }}
                                     style={{
+                                      minHeight: 44,
                                       alignSelf: 'center',
                                       padding: '7px 9px',
-                                      borderRadius: 10,
+                                      borderRadius: 'var(--ath-radius-sm, 10px)',
                                       fontSize: 10,
                                       fontWeight: 700,
                                       cursor: 'pointer',
-                                      border: '1px solid rgba(255,255,255,0.10)',
-                                      background: 'rgba(255,255,255,0.08)',
-                                      color: '#fff',
+                                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                      background: 'var(--surface-3, #202733)',
+                                      color: 'var(--text, #f8fafc)',
                                       flexShrink: 0,
                                     }}
                                     aria-label={`Таймер 30с для ${label}`}
@@ -6160,6 +6223,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       setWarmupDone(next);
                     }}
                     style={{
+                      minHeight: 44,
                       marginTop: 7,
                       width: '100%',
                       padding: '6px 10px',
@@ -6167,9 +6231,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       cursor: 'pointer',
                       fontSize: 9,
                       fontWeight: 700,
-                      background: done === total ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)',
-                      color: done === total ? '#22c55e' : 'rgba(255,255,255,0.65)',
-                      border: `1px solid ${done === total ? 'rgba(34,197,94,0.22)' : 'rgba(255,255,255,0.08)'}`,
+                      background:
+                        done === total ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                      color: done === total ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                      border: `1px solid ${done === total ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                     }}
                   >
                     {done === total ? '↩ Сбросить блок' : `✓ Отметить весь блок (${total})`}
@@ -6187,7 +6252,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               startMain();
             }}
           />
-          <div style={{ fontSize: 9, color: '#fff', textAlign: 'center', lineHeight: 1.3, marginTop: 2 }}>
+          <div
+            style={{ fontSize: 9, color: 'var(--text, #f8fafc)', textAlign: 'center', lineHeight: 1.3, marginTop: 2 }}
+          >
             Активация подбирается под группы дня — каждая рабочая мышца получает мобильность и «включение» · без ленты —
             bodyweight-замены уже включены · подводящие — с весом в подсказке (~{weightUnitLabel(units)})
           </div>
@@ -6286,7 +6353,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               >
                 🏋️ {gymProfile.name}
               </button>
-              <button style={BTN} onClick={() => exitSession(true)} title="Завершить тренировку">
+              <button style={{ ...BTN, minHeight: 44 }} onClick={() => exitSession(true)} title="Завершить тренировку">
                 ⏹ Завершить
               </button>
             </div>
@@ -6312,9 +6379,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 style={{
                   marginBottom: 8,
                   padding: '8px 10px',
-                  borderRadius: 10,
-                  background: 'rgba(0,230,138,0.05)',
-                  border: '1px solid rgba(0,230,138,0.15)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                 }}
               >
                 <div
@@ -6331,17 +6398,17 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       style={{
                         fontSize: 26,
                         fontWeight: 800,
-                        color: pct === 100 ? '#22c55e' : ACCENT,
+                        color: pct === 100 ? 'var(--accent, #00e68a)' : ACCENT,
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
                       {pct}%
                     </span>
-                    <span style={{ fontSize: 11, color: '#fff' }}>
+                    <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                       {doneSets}/{totalSets} подходов
                     </span>
                   </div>
-                  <div style={{ display: 'flex', gap: 10, fontSize: 10, color: '#fff' }}>
+                  <div style={{ display: 'flex', gap: 10, fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                     <span>
                       ⚡ {volumeNumber(doneVol, units)} / {volumeLabel(planned.volume, units)}
                     </span>
@@ -6362,13 +6429,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         minHeight: 44,
                         minWidth: 44,
                         padding: '6px 10px',
-                        borderRadius: 20,
+                        borderRadius: 999,
                         cursor: 'pointer',
-                        background: sessionPaused ? 'rgba(245,158,11,0.14)' : 'transparent',
-                        color: sessionPaused ? '#f59e0b' : '#fff',
+                        background: sessionPaused ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'transparent',
+                        color: sessionPaused ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)',
                         fontSize: 10,
                         fontWeight: 700,
-                        border: sessionPaused ? '1px solid rgba(245,158,11,0.45)' : '1px solid rgba(255,255,255,0.16)',
+                        border: sessionPaused
+                          ? '1px solid var(--warning, #ffa502)'
+                          : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                       }}
                     >
                       {sessionPaused ? '▶ Продолжить' : '⏸ Пауза'}
@@ -6379,7 +6448,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     height: 6,
                     borderRadius: 3,
-                    background: 'rgba(255,255,255,0.08)',
+                    background: 'var(--surface-3, #202733)',
                     overflow: 'hidden',
                     marginTop: 6,
                   }}
@@ -6389,7 +6458,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       height: '100%',
                       width: `${pct}%`,
                       borderRadius: 3,
-                      background: pct === 100 ? '#22c55e' : 'var(--accent)',
+                      background: pct === 100 ? 'var(--accent, #00e68a)' : 'var(--accent, #00e68a)',
                       transition: 'width 0.3s ease',
                     }}
                   />
@@ -6417,9 +6486,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 minHeight: 50,
                 marginBottom: 8,
                 fontSize: 13,
-                background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                color: '#000',
-                boxShadow: '0 6px 20px rgba(0,230,138,0.26)',
+                background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                color: 'var(--accent-contrast, #06281c)',
+                boxShadow: 'none',
               }}
             >
               ✓ Все подходы записаны — к заминке
@@ -6433,6 +6502,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             aria-expanded={volOpen}
             onClick={() => setVolOpen((v) => !v)}
             style={{
+              minHeight: 44,
               width: '100%',
               display: 'flex',
               alignItems: 'center',
@@ -6440,11 +6510,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               gap: 8,
               marginBottom: 10,
               padding: '7px 10px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
-              background: 'rgba(99,102,241,0.06)',
-              border: '1px solid rgba(99,102,241,0.15)',
-              color: '#a78bfa',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--accent-purple, #a78bfa)',
+              color: 'var(--accent-purple, #a78bfa)',
               fontSize: 10,
               fontWeight: 800,
             }}
@@ -6474,12 +6544,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     style={{
                       marginBottom: 10,
                       padding: '8px 10px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       opacity: 0.6,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.07)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     У упражнений дня не указаны группы мышц — считать объём не по чему.
@@ -6497,9 +6567,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     marginBottom: 8,
                     padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(99,102,241,0.06)',
-                    border: '1px solid rgba(99,102,241,0.15)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--accent-purple, #a78bfa)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -6507,14 +6577,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       style={{
                         fontSize: 9,
                         fontWeight: 800,
-                        color: '#a78bfa',
+                        color: 'var(--accent-purple, #a78bfa)',
                         letterSpacing: 0.3,
                         textTransform: 'uppercase',
                       }}
                     >
                       Объём: сессия и ориентир недели
                     </span>
-                    <span style={{ fontSize: 8.5, color: '#fff', opacity: 0.6 }}>
+                    <span style={{ fontSize: 8.5, color: 'var(--text, #f8fafc)', opacity: 0.6 }}>
                       ≈{trainingDays} трен./нед · прогноз по плану сессии ·{' '}
                       {(
                         {
@@ -6542,7 +6612,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           style={{
                             fontSize: 9,
                             padding: '3px 8px',
-                            borderRadius: 20,
+                            borderRadius: 999,
                             background: `${color}18`,
                             color,
                             border: `1px solid ${color}40`,
@@ -6571,7 +6641,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               height: 6,
                               borderRadius: 6,
                               background: color,
-                              boxShadow: `0 0 6px ${color}`,
+                              boxShadow: 'none',
                             }}
                           />
                         </span>
@@ -6584,7 +6654,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           {/* режимы суперсета и круга — современные карточки-кнопки */}
           <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span
-              style={{ fontSize: 9, fontWeight: 700, color: '#fff', letterSpacing: 0.3, textTransform: 'uppercase' }}
+              style={{
+                fontSize: 9,
+                fontWeight: 700,
+                color: 'var(--text, #f8fafc)',
+                letterSpacing: 0.3,
+                textTransform: 'uppercase',
+              }}
             >
               Режим
             </span>
@@ -6596,20 +6672,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 toggleSupersetMode();
               }}
               style={{
+                minHeight: 44,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 11px',
-                borderRadius: 20,
+                borderRadius: 999,
                 cursor: 'pointer',
                 fontSize: 11,
                 fontWeight: 700,
-                border: supersetMode ? '1px solid rgba(245,158,11,0.32)' : '1px solid rgba(255,255,255,0.09)',
-                background: supersetMode
-                  ? 'linear-gradient(135deg, rgba(245,158,11,0.18), rgba(217,119,6,0.10))'
-                  : 'rgba(255,255,255,0.04)',
-                color: supersetMode ? '#f59e0b' : '#fff',
-                boxShadow: supersetMode ? '0 3px 12px rgba(245,158,11,0.18)' : 'none',
+                border: supersetMode
+                  ? '1px solid var(--warning, #ffa502)'
+                  : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: supersetMode ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
+                color: supersetMode ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)',
+                boxShadow: supersetMode ? 'none' : 'none',
                 transition: 'all 0.2s',
               }}
             >
@@ -6621,8 +6698,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: supersetMode ? '#f59e0b' : 'rgba(255,255,255,0.08)',
-                  color: supersetMode ? '#000' : 'rgba(255,255,255,0.6)',
+                  background: supersetMode ? 'var(--warning, #ffa502)' : 'var(--surface-3, #202733)',
+                  color: supersetMode ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                   fontSize: 10,
                 }}
               >
@@ -6638,20 +6715,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 toggleCircuitMode();
               }}
               style={{
+                minHeight: 44,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 11px',
-                borderRadius: 20,
+                borderRadius: 999,
                 cursor: 'pointer',
                 fontSize: 11,
                 fontWeight: 700,
-                border: circuitMode ? '1px solid rgba(139,92,246,0.32)' : '1px solid rgba(255,255,255,0.09)',
-                background: circuitMode
-                  ? 'linear-gradient(135deg, rgba(139,92,246,0.16), rgba(99,102,241,0.10))'
-                  : 'rgba(255,255,255,0.04)',
-                color: circuitMode ? '#a78bfa' : '#fff',
-                boxShadow: circuitMode ? '0 3px 12px rgba(139,92,246,0.18)' : 'none',
+                border: circuitMode
+                  ? '1px solid var(--accent-purple, #a78bfa)'
+                  : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: circuitMode ? 'var(--surface-2, #181d26)' : 'var(--surface-2, #181d26)',
+                color: circuitMode ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)',
+                boxShadow: circuitMode ? 'none' : 'none',
                 transition: 'all 0.2s',
               }}
             >
@@ -6663,8 +6741,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: circuitMode ? '#8b5cf6' : 'rgba(255,255,255,0.08)',
-                  color: circuitMode ? '#fff' : 'rgba(255,255,255,0.6)',
+                  background: circuitMode ? 'var(--accent-purple, #a78bfa)' : 'var(--surface-3, #202733)',
+                  color: circuitMode ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                   fontSize: 10,
                 }}
               >
@@ -6680,20 +6758,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 setPlateOpen((v) => !v);
               }}
               style={{
+                minHeight: 44,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 11px',
-                borderRadius: 20,
+                borderRadius: 999,
                 cursor: 'pointer',
                 fontSize: 11,
                 fontWeight: 700,
-                border: plateOpen ? '1px solid rgba(0,230,138,0.32)' : '1px solid rgba(255,255,255,0.09)',
-                background: plateOpen
-                  ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
-                  : 'rgba(255,255,255,0.04)',
-                color: plateOpen ? '#00e68a' : '#fff',
-                boxShadow: plateOpen ? '0 3px 12px rgba(0,230,138,0.18)' : 'none',
+                border: plateOpen
+                  ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                  : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: plateOpen ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                color: plateOpen ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
+                boxShadow: plateOpen ? 'none' : 'none',
                 transition: 'all 0.2s',
               }}
             >
@@ -6705,8 +6784,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: plateOpen ? '#00e68a' : 'rgba(255,255,255,0.08)',
-                  color: plateOpen ? '#000' : 'rgba(255,255,255,0.6)',
+                  background: plateOpen ? 'var(--accent, #00e68a)' : 'var(--surface-3, #202733)',
+                  color: plateOpen ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                   fontSize: 10,
                 }}
               >
@@ -6718,12 +6797,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               <span
                 style={{
                   fontSize: 9,
-                  color: supersetMode ? '#f59e0b' : '#a78bfa',
+                  color: supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)',
                   fontWeight: 600,
-                  background: supersetMode ? 'rgba(245,158,11,0.08)' : 'rgba(139,92,246,0.08)',
+                  background: supersetMode ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
                   padding: '3px 8px',
-                  borderRadius: 20,
-                  border: `1px solid ${supersetMode ? 'rgba(245,158,11,0.18)' : 'rgba(139,92,246,0.18)'}`,
+                  borderRadius: 999,
+                  border: `1px solid ${supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)'}`,
                 }}
               >
                 {supersetMode ? 'Выберите 2+ упражнения • короткий отдых' : 'Минимальный отдых между упражнениями'}
@@ -6738,13 +6817,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 { key: 'Space', label: 'залогировать подход' },
                 { key: 'R', label: 'таймер отдыха' },
               ].map((h) => (
-                <span key={h.key} style={{ fontSize: 8, color: 'var(--text-faint)' }}>
+                <span key={h.key} style={{ fontSize: 8, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>
                   <kbd
                     style={{
                       padding: '1px 4px',
                       borderRadius: 3,
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       fontSize: 8,
                       fontFamily: 'monospace',
                     }}
@@ -6768,12 +6847,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     padding: '2px 10px',
                     borderRadius: 6,
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'transparent',
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     cursor: 'pointer',
                     fontSize: 11,
-                    minHeight: 28,
+                    minHeight: 44,
                   }}
                   aria-label="Закрыть калькулятор блинов"
                 >
@@ -6807,14 +6886,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     alignItems: 'baseline',
                     gap: 8,
                     flexWrap: 'wrap',
-                    borderTop: '1px solid rgba(56,189,248,0.14)',
+                    borderTop: '1px solid var(--accent-cyan, #38bdf8)',
                   }}
                 >
-                  <span style={{ color: '#38bdf8', fontSize: 13, fontWeight: 700 }}>
+                  <span style={{ color: 'var(--accent-cyan, #38bdf8)', fontSize: 13, fontWeight: 700 }}>
                     🔥 {shownExerciseName(ex, ei)}
                   </span>
-                  <span style={{ color: '#fff', fontSize: 11, opacity: 0.65 }}>({ex.muscleGroup})</span>
-                  <span style={{ color: '#38bdf8', fontSize: 10, fontWeight: 700 }}>
+                  <span style={{ color: 'var(--text, #f8fafc)', fontSize: 11, opacity: 0.65 }}>({ex.muscleGroup})</span>
+                  <span style={{ color: 'var(--accent-cyan, #38bdf8)', fontSize: 10, fontWeight: 700 }}>
                     Разминка · не входит в рабочий объём
                   </span>
                 </div>
@@ -6834,11 +6913,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 style={{
                   marginTop: 8,
                   padding: '8px 0',
-                  borderTop: '1px solid rgba(255,255,255,0.04)',
+                  borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   background: supersetExercises.includes(ei)
                     ? supersetMode
-                      ? 'rgba(245,158,11,0.05)'
-                      : 'rgba(139,92,246,0.05)'
+                      ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                      : 'var(--surface-2, #181d26)'
                     : 'transparent',
                   borderRadius: supersetExercises.includes(ei) ? 8 : 0,
                   paddingLeft: supersetExercises.includes(ei) ? 8 : 0,
@@ -6861,26 +6940,23 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       toggleExerciseInSuperset(ei);
                     }}
                     style={{
+                      minHeight: 44,
                       display: 'flex',
                       alignItems: 'center',
                       gap: 10,
                       width: '100%',
                       padding: '8px 10px',
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       cursor: 'pointer',
                       textAlign: 'left',
                       background: supersetExercises.includes(ei)
                         ? supersetMode
-                          ? 'linear-gradient(135deg, rgba(245,158,11,0.14), rgba(217,119,6,0.08))'
-                          : 'linear-gradient(135deg, rgba(139,92,246,0.13), rgba(99,102,241,0.08))'
-                        : 'rgba(255,255,255,0.03)',
-                      border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'rgba(245,158,11,0.32)' : 'rgba(139,92,246,0.30)') : 'rgba(255,255,255,0.07)'}`,
-                      borderLeft: `3px solid ${supersetExercises.includes(ei) ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.12)'}`,
-                      boxShadow: supersetExercises.includes(ei)
-                        ? supersetMode
-                          ? '0 3px 12px rgba(245,158,11,0.18)'
-                          : '0 3px 12px rgba(139,92,246,0.18)'
-                        : 'none',
+                          ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                          : 'var(--surface-2, #181d26)'
+                        : 'var(--surface-2, #181d26)',
+                      border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                      borderLeft: `3px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                      boxShadow: supersetExercises.includes(ei) ? (supersetMode ? 'none' : 'none') : 'none',
                       transition: 'all 0.2s',
                     }}
                   >
@@ -6895,10 +6971,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         flexShrink: 0,
                         background: supersetExercises.includes(ei)
                           ? supersetMode
-                            ? 'linear-gradient(135deg,#f59e0b,#d97706)'
-                            : 'linear-gradient(135deg,#8b5cf6,#6366f1)'
-                          : 'rgba(255,255,255,0.08)',
-                        color: supersetExercises.includes(ei) ? '#fff' : 'rgba(255,255,255,0.45)',
+                            ? 'var(--warning, #ffa502)'
+                            : 'var(--accent-purple, #a78bfa)'
+                          : 'var(--surface-3, #202733)',
+                        color: supersetExercises.includes(ei)
+                          ? 'var(--text, #f8fafc)'
+                          : 'var(--text-muted, rgba(248,250,252,0.58))',
                         fontSize: 12,
                         fontWeight: 800,
                       }}
@@ -6906,16 +6984,28 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       {supersetExercises.includes(ei) ? '✓' : ei + 1}
                     </span>
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ color: '#fff', fontSize: 13, fontWeight: 700, lineHeight: 1.2, display: 'block' }}>
+                      <span
+                        style={{
+                          color: 'var(--text, #f8fafc)',
+                          fontSize: 13,
+                          fontWeight: 700,
+                          lineHeight: 1.2,
+                          display: 'block',
+                        }}
+                      >
                         {shownExerciseName(ex, ei)}{' '}
-                        <span style={{ color: '#fff', fontWeight: 400, fontSize: 11 }}>({ex.muscleGroup})</span>
+                        <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 400, fontSize: 11 }}>
+                          ({ex.muscleGroup})
+                        </span>
                       </span>
                       <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}>
                         {(() => {
                           const t = ex.targetSets[ex.targetSets.length - 1]?.technique;
                           const lbl = techniqueLabel(t);
                           return lbl ? (
-                            <span style={{ fontSize: 9, color: '#f87171', fontWeight: 700 }}>💥 {lbl}</span>
+                            <span style={{ fontSize: 9, color: 'var(--danger, #ff4757)', fontWeight: 700 }}>
+                              💥 {lbl}
+                            </span>
                           ) : null;
                         })()}
                         <span
@@ -6923,18 +7013,18 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             fontSize: 9,
                             fontWeight: 700,
                             padding: '1px 6px',
-                            borderRadius: 20,
+                            borderRadius: 999,
                             background: supersetExercises.includes(ei)
                               ? supersetMode
-                                ? 'rgba(245,158,11,0.16)'
-                                : 'rgba(139,92,246,0.16)'
-                              : 'rgba(255,255,255,0.06)',
+                                ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                                : 'var(--surface-2, #181d26)'
+                              : 'var(--text-faint, rgba(248,250,252,0.48))',
                             color: supersetExercises.includes(ei)
                               ? supersetMode
-                                ? '#f59e0b'
-                                : '#a78bfa'
-                              : 'rgba(255,255,255,0.5)',
-                            border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'rgba(245,158,11,0.22)' : 'rgba(139,92,246,0.22)') : 'rgba(255,255,255,0.06)'}`,
+                                ? 'var(--warning, #ffa502)'
+                                : 'var(--accent-purple, #a78bfa)'
+                              : 'var(--text-muted, rgba(248,250,252,0.58))',
+                            border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                           }}
                         >
                           {supersetExercises.includes(ei)
@@ -6952,14 +7042,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         fontSize: 9,
                         fontWeight: 700,
                         padding: '4px 8px',
-                        borderRadius: 20,
+                        borderRadius: 999,
                         background: supersetExercises.includes(ei)
                           ? supersetMode
-                            ? '#f59e0b'
-                            : '#8b5cf6'
-                          : 'rgba(255,255,255,0.06)',
-                        color: supersetExercises.includes(ei) ? '#fff' : 'rgba(255,255,255,0.55)',
-                        border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.08)'}`,
+                            ? 'var(--warning, #ffa502)'
+                            : 'var(--accent-purple, #a78bfa)'
+                          : 'var(--surface-2, #181d26)',
+                        color: supersetExercises.includes(ei)
+                          ? 'var(--text, #f8fafc)'
+                          : 'var(--text-dim, rgba(248,250,252,0.68))',
+                        border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                       }}
                     >
                       {supersetExercises.includes(ei) ? '✓ выбрано' : '+'}
@@ -6967,14 +7059,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   </button>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ color: '#fff', fontSize: 13, fontWeight: 600, flex: 1 }}>
+                    <div style={{ color: 'var(--text, #f8fafc)', fontSize: 13, fontWeight: 600, flex: 1 }}>
                       {shownExerciseName(ex, ei)}{' '}
-                      <span style={{ color: '#fff', fontWeight: 400 }}>({ex.muscleGroup})</span>
+                      <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 400 }}>({ex.muscleGroup})</span>
                       {shownExerciseName(ex, ei) !== ex.name && (
                         <span
                           data-pl="ex-swapped"
                           title={`План: ${ex.name}`}
-                          style={{ fontSize: 9, marginLeft: 6, color: 'var(--accent)', fontWeight: 700 }}
+                          style={{ fontSize: 9, marginLeft: 6, color: 'var(--accent, #00e68a)', fontWeight: 700 }}
                         >
                           ⇄ заменено: {ex.name}
                         </span>
@@ -6984,7 +7076,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         const lbl = techniqueLabel(t);
                         return lbl ? (
                           <span
-                            style={{ fontSize: 9, marginLeft: 6, color: '#f87171', fontWeight: 700 }}
+                            style={{ fontSize: 9, marginLeft: 6, color: 'var(--danger, #ff4757)', fontWeight: 700 }}
                             title="Техника на последнем подходе"
                           >
                             💥 {lbl}
@@ -6996,7 +7088,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         if (plannedTempo) {
                           return (
                             <span
-                              style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }}
+                              style={{
+                                fontSize: 10,
+                                color: 'var(--text-faint, rgba(248,250,252,0.48))',
+                                marginLeft: 6,
+                              }}
                               title="Плановый темп упражнения"
                             >
                               ⏱ {plannedTempo}
@@ -7015,18 +7111,25 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         ].includes(canonMuscle);
                         const t = TEMPO_PRESETS[recommendTempo('hypertrophy', isCompound ? 'compound' : 'isolation')];
                         return (
-                          <span style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }} title={t?.nameRu}>
+                          <span
+                            style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))', marginLeft: 6 }}
+                            title={t?.nameRu}
+                          >
                             ⏱ {formatTempo(t?.tempo)}
                           </span>
                         );
                       })()}
                       {ex.warmupActivator && (
-                        <span style={{ fontSize: 10, marginLeft: 6, color: '#38bdf8', fontWeight: 700 }}>
+                        <span
+                          style={{ fontSize: 10, marginLeft: 6, color: 'var(--accent-cyan, #38bdf8)', fontWeight: 700 }}
+                        >
                           🔥 Активация (не в раб. объём)
                         </span>
                       )}
                       {ex.side && ex.side !== 'both' && (
-                        <span style={{ fontSize: 10, marginLeft: 6, color: '#fbbf24', fontWeight: 700 }}>
+                        <span
+                          style={{ fontSize: 10, marginLeft: 6, color: 'var(--warning, #ffa502)', fontWeight: 700 }}
+                        >
                           ↔ Слабая: {ex.side === 'left' ? 'левая' : 'правая'} первой
                         </span>
                       )}
@@ -7036,7 +7139,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           data-pl="ex-technique"
                           style={{
                             fontSize: 10,
-                            color: '#38bdf8',
+                            color: 'var(--accent-cyan, #38bdf8)',
                             fontWeight: 600,
                             marginTop: 2,
                             lineHeight: 1.35,
@@ -7061,7 +7164,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             data-pl="ex-rom"
                             style={{
                               fontSize: 10,
-                              color: '#fbbf24',
+                              color: 'var(--warning, #ffa502)',
                               fontWeight: 600,
                               marginTop: 2,
                               lineHeight: 1.35,
@@ -7075,7 +7178,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         <div
                           style={{
                             fontSize: 10,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             fontWeight: 400,
                             marginTop: 2,
                             lineHeight: 1.35,
@@ -7103,18 +7206,19 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           setTechOpen((p) => ({ ...p, [ex.name]: !p[ex.name] }));
                         }}
                         style={{
+                          minHeight: 44,
                           marginLeft: 6,
                           padding: '3px 8px',
                           borderRadius: 8,
                           fontSize: 9,
                           cursor: 'pointer',
                           border: techOpen[ex.name]
-                            ? '1px solid rgba(0,230,138,0.30)'
-                            : '1px solid rgba(255,255,255,0.10)',
+                            ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           background: techOpen[ex.name]
-                            ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                            : 'rgba(255,255,255,0.04)',
-                          color: techOpen[ex.name] ? '#00e68a' : '#fff',
+                            ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                            : 'var(--surface-2, #181d26)',
+                          color: techOpen[ex.name] ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                           fontWeight: 600,
                         }}
                       >
@@ -7141,13 +7245,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             cursor: 'pointer',
                             border:
                               swapSheet?.ei === ei
-                                ? '1px solid rgba(0,230,138,0.30)'
-                                : '1px solid rgba(255,255,255,0.10)',
+                                ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                                : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             background:
                               swapSheet?.ei === ei
-                                ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                                : 'rgba(255,255,255,0.04)',
-                            color: swapSheet?.ei === ei ? '#00e68a' : '#fff',
+                                ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                                : 'var(--surface-2, #181d26)',
+                            color: swapSheet?.ei === ei ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                             fontWeight: 700,
                           }}
                         >
@@ -7167,10 +7271,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                   marginTop: 6,
                                   padding: '6px 8px',
                                   borderRadius: 8,
-                                  background: 'rgba(255,255,255,0.03)',
-                                  border: '1px solid rgba(255,255,255,0.06)',
+                                  background: 'var(--surface-2, #181d26)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   fontSize: 10,
-                                  color: '#fff',
+                                  color: 'var(--text, #f8fafc)',
                                 }}
                               >
                                 Нет данных по технике для «{ex.name}»
@@ -7182,14 +7286,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 marginTop: 6,
                                 padding: '8px 10px',
                                 borderRadius: 8,
-                                background: 'rgba(0,230,138,0.05)',
-                                border: '1px solid rgba(0,230,138,0.14)',
+                                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                                 fontSize: 10,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 lineHeight: 1.5,
                               }}
                             >
-                              <span style={{ color: '#00e68a', fontWeight: 700 }}>🎯 Техника:</span> {tech}
+                              <span style={{ color: 'var(--accent, #00e68a)', fontWeight: 700 }}>🎯 Техника:</span>{' '}
+                              {tech}
                             </div>
                           );
                         })()}
@@ -7205,14 +7310,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         style={{
                           padding: '7px 10px',
                           borderRadius: 8,
-                          border: '1px solid rgba(255,255,255,0.12)',
-                          background: 'rgba(255,255,255,0.04)',
-                          color: '#fff',
+                          border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
                           fontSize: 10,
                           fontWeight: 700,
                           cursor: 'pointer',
                           flexShrink: 0,
-                          minHeight: 34,
+                          minHeight: 44,
                         }}
                       >
                         ▶ Развернуть
@@ -7248,7 +7353,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   return (
                     <div
                       data-pl="ex-swap-kept"
-                      style={{ marginTop: 4, fontSize: 10, color: 'var(--text-faint)', lineHeight: 1.35 }}
+                      style={{
+                        marginTop: 4,
+                        fontSize: 10,
+                        color: 'var(--text-faint, rgba(248,250,252,0.48))',
+                        lineHeight: 1.35,
+                      }}
                     >
                       Ранее записано: {kept} подх. · {ex.name} (остаются в дневнике отдельно)
                     </div>
@@ -7264,12 +7374,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         width: 24,
                         height: 8,
                         borderRadius: 4,
-                        background: loggedSet[keyFor(ei, si)] ? '#00e68a' : 'rgba(255,255,255,0.1)',
+                        background: loggedSet[keyFor(ei, si)] ? 'var(--accent, #00e68a)' : 'var(--surface-3, #202733)',
                         transition: 'background 0.3s ease',
                       }}
                     />
                   ))}
-                  <span style={{ fontSize: 9, color: '#fff', marginLeft: 4 }}>
+                  <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginLeft: 4 }}>
                     {ex.targetSets.filter((_, si) => loggedSet[keyFor(ei, si)]).length}/{ex.targetSets.length}
                   </span>
                 </div>
@@ -7287,7 +7397,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     const tLast = ex.targetSets[ex.targetSets.length - 1];
                     const w = weightRangeNumber(t0.weight, tLast.weight, units);
                     return (
-                      <div data-pl="ex-summary" style={{ fontSize: 10, color: '#fff', opacity: 0.72, marginTop: 3 }}>
+                      <div
+                        data-pl="ex-summary"
+                        style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.72, marginTop: 3 }}
+                      >
                         цель {ex.targetSets.length}×{targetRepsLabel(t0)} · {w} {weightUnitLabel(units)}
                       </div>
                     );
@@ -7299,15 +7412,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       marginTop: 6,
                       padding: '8px 10px',
                       borderRadius: 8,
-                      background: supersetMode ? 'rgba(245,158,11,0.08)' : 'rgba(139,92,246,0.08)',
-                      border: `1px solid ${supersetMode ? 'rgba(245,158,11,0.22)' : 'rgba(139,92,246,0.22)'}`,
+                      background: supersetMode ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
+                      border: `1px solid ${supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)'}`,
                     }}
                   >
                     <div
                       style={{
                         fontSize: 10,
                         fontWeight: 700,
-                        color: supersetMode ? '#f59e0b' : '#8b5cf6',
+                        color: supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)',
                         marginBottom: 4,
                         display: 'flex',
                         alignItems: 'center',
@@ -7315,7 +7428,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       }}
                     >
                       <span>{supersetMode ? '🔄 Суперсет:' : '⭕ Круг:'}</span>
-                      <span style={{ fontSize: 9, color: '#fff', opacity: 0.7 }}>
+                      <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.7 }}>
                         отдых {getSupersetRestTime()}с между упр.
                       </span>
                     </div>
@@ -7326,26 +7439,32 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           style={{
                             fontSize: 9,
                             padding: '2px 8px',
-                            borderRadius: 12,
+                            borderRadius: 'var(--ath-radius, 14px)',
                             background:
-                              exIdx === ei ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.10)',
-                            color: exIdx === ei ? '#000' : '#fff',
+                              exIdx === ei
+                                ? supersetMode
+                                  ? 'var(--warning, #ffa502)'
+                                  : 'var(--accent-purple, #a78bfa)'
+                                : 'var(--surface-3, #202733)',
+                            color: exIdx === ei ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                             fontWeight: exIdx === ei ? 800 : 600,
                             border:
                               exIdx === ei
-                                ? `1px solid ${supersetMode ? '#f59e0b' : '#8b5cf6'}`
-                                : '1px solid rgba(255,255,255,0.12)',
-                            boxShadow:
-                              exIdx === ei
-                                ? supersetMode
-                                  ? '0 0 8px rgba(245,158,11,0.4)'
-                                  : '0 0 8px rgba(139,92,246,0.4)'
-                                : 'none',
+                                ? `1px solid ${supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)'}`
+                                : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                            boxShadow: exIdx === ei ? (supersetMode ? 'none' : 'none') : 'none',
                           }}
                         >
                           {order + 1}. {shownExerciseName(day?.exercises[exIdx], exIdx) || `Упр ${exIdx + 1}`}
                           {exIdx === ei && (
-                            <span style={{ marginLeft: 4, color: supersetMode ? '#fff200' : '#fff' }}>← ТЫ</span>
+                            <span
+                              style={{
+                                marginLeft: 4,
+                                color: supersetMode ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)',
+                              }}
+                            >
+                              ← ТЫ
+                            </span>
                           )}
                         </span>
                       ))}
@@ -7400,8 +7519,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   if (logged && !editSet[k]) {
                     return (
                       <div key={si} style={{ ...ROW, flexWrap: 'nowrap', gap: 8, alignItems: 'center' }}>
-                        <span style={{ color: '#22c55e', fontSize: 11, fontWeight: 800, width: 52 }}>✓ {si + 1}</span>
-                        <span style={{ color: '#fff', fontSize: 11, flex: 1, minWidth: 0 }}>
+                        <span style={{ color: 'var(--accent, #00e68a)', fontSize: 11, fontWeight: 800, width: 52 }}>
+                          ✓ {si + 1}
+                        </span>
+                        <span style={{ color: 'var(--text, #f8fafc)', fontSize: 11, flex: 1, minWidth: 0 }}>
                           {withUnit(a.weight, units)} × {a.reps}
                           {rirText}
                           {a.rpe ? ` · RPE ${a.rpe}` : ''}
@@ -7411,7 +7532,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               <span
                                 data-pl="set-hold-logged"
                                 title="Секунды удержания изометрии"
-                                style={{ marginLeft: 4, color: '#38bdf8', fontWeight: 700 }}
+                                style={{ marginLeft: 4, color: 'var(--accent-cyan, #38bdf8)', fontWeight: 700 }}
                               >
                                 ⏱ {hold}с
                               </span>
@@ -7420,7 +7541,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           {setNote && (
                             <span
                               data-pl="set-note"
-                              style={{ display: 'block', color: '#fbbf24', fontSize: 10, lineHeight: 1.35 }}
+                              style={{
+                                display: 'block',
+                                color: 'var(--warning, #ffa502)',
+                                fontSize: 10,
+                                lineHeight: 1.35,
+                              }}
                             >
                               📝 {setNote}
                             </span>
@@ -7433,6 +7559,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           title={`Удалить подход ${si + 1}`}
                           onClick={() => deleteSet(ei, si)}
                           style={{
+                            minHeight: 44,
                             width: 44,
                             height: 44,
                             flexShrink: 0,
@@ -7440,9 +7567,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             alignItems: 'center',
                             justifyContent: 'center',
                             borderRadius: 8,
-                            border: '1px solid rgba(248,113,113,0.28)',
-                            background: 'rgba(248,113,113,0.08)',
-                            color: '#f87171',
+                            border: '1px solid var(--danger, #ff4757)',
+                            background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                            color: 'var(--danger, #ff4757)',
                             fontSize: 15,
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -7455,11 +7582,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           data-act="edit-set"
                           onClick={() => setEditSet((p) => ({ ...p, [k]: true }))}
                           style={{
+                            minHeight: 44,
                             padding: '4px 10px',
                             borderRadius: 8,
-                            border: '1px solid rgba(255,255,255,0.12)',
-                            background: 'rgba(255,255,255,0.04)',
-                            color: '#fff',
+                            border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                            background: 'var(--surface-2, #181d26)',
+                            color: 'var(--text, #f8fafc)',
                             fontSize: 10,
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -7476,8 +7604,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       key={si}
                       style={{ ...ROW, flexWrap: 'wrap', gap: 6, ...(isCurrent ? {} : { display: 'none' }) }}
                     >
-                      <span style={{ color: '#fff', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
-                      <span style={{ color: '#fff', fontSize: 11, width: 90 }}>
+                      <span style={{ color: 'var(--text, #f8fafc)', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
+                      <span style={{ color: 'var(--text, #f8fafc)', fontSize: 11, width: 90 }}>
                         цель {unitLessWeight(t.weight, units)}
                         {weightUnitLabel(units)}×{targetRepsLabel(t)}@RIR{t.rir}
                       </span>
@@ -7486,7 +7614,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         <span
                           data-pl="set-pct"
                           title="Цель плана в % от 1RM"
-                          style={{ fontSize: 10, color: '#60a5fa', fontWeight: 700 }}
+                          style={{ fontSize: 10, color: 'var(--info, #1e90ff)', fontWeight: 700 }}
                         >
                           🎯 {t.pct}% 1RM
                         </span>
@@ -7495,14 +7623,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         <span
                           data-pl="set-target-velocity"
                           title="Целевая скорость штанги (VBT) — ориентир, не измерение"
-                          style={{ fontSize: 10, color: '#a78bfa', fontWeight: 700 }}
+                          style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}
                         >
                           ≈ {t.targetVelocity} м/с
                         </span>
                       )}
                       {t.technique && (
                         <span
-                          style={{ fontSize: 10, color: '#f87171', fontWeight: 700 }}
+                          style={{ fontSize: 10, color: 'var(--danger, #ff4757)', fontWeight: 700 }}
                           title={
                             techniqueChainParts(
                               {
@@ -7524,7 +7652,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         </span>
                       )}
                       {t.weight > 0 && (
-                        <span style={{ fontSize: 9, color: 'var(--text-faint)', width: '100%', paddingLeft: 52 }}>
+                        <span
+                          style={{
+                            fontSize: 9,
+                            color: 'var(--text-faint, rgba(248,250,252,0.48))',
+                            width: '100%',
+                            paddingLeft: 52,
+                          }}
+                        >
                           🏋️ {formatPlates(t.weight, ex.name, units)}
                         </span>
                       )}
@@ -7547,30 +7682,48 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               style={{
                                 padding: '6px 8px',
                                 borderRadius: 8,
-                                background: 'rgba(59,130,246,0.06)',
-                                border: '1px solid rgba(59,130,246,0.15)',
+                                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                                border: '1px solid var(--info, #1e90ff)',
                                 fontSize: 10,
                               }}
                             >
                               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                                <span style={{ color: '#60a5fa', fontWeight: 700 }}>
+                                <span style={{ color: 'var(--info, #1e90ff)', fontWeight: 700 }}>
                                   📅 {prev.date} · {prevEx.sets.length} подх.
                                 </span>
-                                <span style={{ color: wDiff === 0 ? '#fff' : wDiff > 0 ? '#22c55e' : '#f59e0b' }}>
+                                <span
+                                  style={{
+                                    color:
+                                      wDiff === 0
+                                        ? 'var(--text, #f8fafc)'
+                                        : wDiff > 0
+                                          ? 'var(--accent, #00e68a)'
+                                          : 'var(--warning, #ffa502)',
+                                  }}
+                                >
                                   вес {wDiff > 0 ? '+' : ''}
                                   {unitLessWeight(wDiff, units)}
                                   {weightUnitLabel(units)}
                                 </span>
-                                <span style={{ color: rDiff === 0 ? '#fff' : rDiff > 0 ? '#22c55e' : '#f59e0b' }}>
+                                <span
+                                  style={{
+                                    color:
+                                      rDiff === 0
+                                        ? 'var(--text, #f8fafc)'
+                                        : rDiff > 0
+                                          ? 'var(--accent, #00e68a)'
+                                          : 'var(--warning, #ffa502)',
+                                  }}
+                                >
                                   повт {rDiff > 0 ? '+' : ''}
                                   {rDiff}
                                 </span>
-                                <span style={{ color: '#fff' }}>RPE {lastSet.rpe}</span>
-                                <span style={{ color: '#60a5fa', fontWeight: 600 }}>
+                                <span style={{ color: 'var(--text, #f8fafc)' }}>RPE {lastSet.rpe}</span>
+                                <span style={{ color: 'var(--info, #1e90ff)', fontWeight: 600 }}>
                                   1RM {unitLessWeight(prev1RM, units)}
                                   {weightUnitLabel(units)}
                                 </span>
-                                <span style={{ color: '#fff', opacity: 0.6 }}>
+                                <span style={{ color: 'var(--text, #f8fafc)', opacity: 0.6 }}>
                                   цель {unitLessWeight(target1RM, units)}
                                   {weightUnitLabel(units)}
                                 </span>
@@ -7582,9 +7735,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                           <div
                             style={{
-                              background: 'rgba(255,255,255,0.04)',
-                              border: '1px solid rgba(255,255,255,0.08)',
-                              borderRadius: 10,
+                              background: 'var(--surface-2, #181d26)',
+                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               padding: 6,
                               display: 'flex',
                               alignItems: 'center',
@@ -7603,12 +7756,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 }));
                               }}
                               style={{
+                                minHeight: 44,
                                 width: 44,
                                 height: 44,
-                                borderRadius: 10,
-                                border: '1px solid rgba(255,255,255,0.10)',
-                                background: 'rgba(255,255,255,0.06)',
-                                color: '#fff',
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                background: 'var(--surface-2, #181d26)',
+                                color: 'var(--text, #f8fafc)',
                                 fontSize: 18,
                                 fontWeight: 800,
                                 flexShrink: 0,
@@ -7657,12 +7811,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 }));
                               }}
                               style={{
+                                minHeight: 44,
                                 width: 44,
                                 height: 44,
-                                borderRadius: 10,
-                                border: '1px solid rgba(0,230,138,0.22)',
-                                background: 'rgba(0,230,138,0.12)',
-                                color: '#00e68a',
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                color: 'var(--accent, #00e68a)',
                                 fontSize: 18,
                                 fontWeight: 800,
                                 flexShrink: 0,
@@ -7674,9 +7829,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           </div>
                           <div
                             style={{
-                              background: 'rgba(255,255,255,0.04)',
-                              border: '1px solid rgba(255,255,255,0.08)',
-                              borderRadius: 10,
+                              background: 'var(--surface-2, #181d26)',
+                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               padding: 6,
                               display: 'flex',
                               alignItems: 'center',
@@ -7695,12 +7850,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 }));
                               }}
                               style={{
+                                minHeight: 44,
                                 width: 44,
                                 height: 44,
-                                borderRadius: 10,
-                                border: '1px solid rgba(255,255,255,0.10)',
-                                background: 'rgba(255,255,255,0.06)',
-                                color: '#fff',
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                background: 'var(--surface-2, #181d26)',
+                                color: 'var(--text, #f8fafc)',
                                 fontSize: 18,
                                 fontWeight: 800,
                                 flexShrink: 0,
@@ -7741,12 +7897,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), reps: a.reps + 1 } }));
                               }}
                               style={{
+                                minHeight: 44,
                                 width: 44,
                                 height: 44,
-                                borderRadius: 10,
-                                border: '1px solid rgba(0,230,138,0.22)',
-                                background: 'rgba(0,230,138,0.12)',
-                                color: '#00e68a',
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                color: 'var(--accent, #00e68a)',
                                 fontSize: 18,
                                 fontWeight: 800,
                                 flexShrink: 0,
@@ -7758,7 +7915,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           </div>
                         </div>
                         {!loggedSet[k] && prefill[k] && prefill[k].weight !== t.weight && (
-                          <div data-pl="set-prefill" style={{ fontSize: 10, color: '#60a5fa', paddingLeft: 2 }}>
+                          <div
+                            data-pl="set-prefill"
+                            style={{ fontSize: 10, color: 'var(--info, #1e90ff)', paddingLeft: 2 }}
+                          >
                             ↺ из прошлой тренировки: {withUnit(prefill[k].weight, units)} × {prefill[k].reps} —
                             подтвердите «OK»
                           </div>
@@ -7782,12 +7942,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             >
                               {intensity.isRecord ? '🏆' : '🎯'} {intensity.pct}% от лучшего
                             </span>
-                            <span style={{ color: '#fff', opacity: 0.6 }}>
+                            <span style={{ color: 'var(--text, #f8fafc)', opacity: 0.6 }}>
                               {intensity.label} · лучший {unitLessWeight(intensity.bestE1RM ?? 0, units)}{' '}
                               {weightUnitLabel(units)}
                             </span>
                             {intensity.isRecord && !logged && (
-                              <span style={{ color: '#00e68a', fontWeight: 700 }}>рекорд, если запишете</span>
+                              <span style={{ color: 'var(--accent, #00e68a)', fontWeight: 700 }}>
+                                рекорд, если запишете
+                              </span>
                             )}
                           </div>
                         )}
@@ -7804,16 +7966,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                   setActual((p) => ({ ...p, [k]: { ...a, rpe: v } }));
                                 }}
                                 style={{
+                                  minHeight: 44,
                                   minWidth: 32,
                                   height: 32,
                                   borderRadius: 8,
                                   border:
-                                    a.rpe === v ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
+                                    a.rpe === v
+                                      ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   background:
                                     a.rpe === v
-                                      ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
-                                      : 'rgba(255,255,255,0.04)',
-                                  color: a.rpe === v ? '#00e68a' : 'rgba(255,255,255,0.70)',
+                                      ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                                      : 'var(--surface-2, #181d26)',
+                                  color:
+                                    a.rpe === v ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                                   fontSize: 11,
                                   fontWeight: 700,
                                   cursor: 'pointer',
@@ -7871,7 +8037,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               }
                             />
                             <input
-                              style={{ ...IN, width: 74, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
+                              style={{
+                                minHeight: 48,
+                                ...IN,
+                                width: 74,
+                                textAlign: 'center',
+                                padding: '6px 4px',
+                                fontSize: 11,
+                              }}
                               type="text"
                               placeholder={plannedTempo ? `темп ${plannedTempo}` : 'темп факт'}
                               value={a.tempo ?? ''}
@@ -7904,7 +8077,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               style={{ display: 'flex', alignItems: 'center', gap: 4 }}
                               title="Секунды удержания изометрии"
                             >
-                              <span style={{ fontSize: 10, color: '#38bdf8', fontWeight: 700 }}>⏱</span>
+                              <span style={{ fontSize: 10, color: 'var(--accent-cyan, #38bdf8)', fontWeight: 700 }}>
+                                ⏱
+                              </span>
                               <SetOptionalNumberField
                                 style={{ ...IN, width: 64, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
                                 type="text"
@@ -7938,11 +8113,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 ? BTN_GHOST
                                 : {
                                     ...BTN,
-                                    background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                                    boxShadow: '0 4px 14px rgba(0,230,138,0.28)',
+                                    background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                                    boxShadow: 'none',
                                     minHeight: 44,
                                     padding: '10px 14px',
-                                    borderRadius: 12,
+                                    borderRadius: 'var(--ath-radius, 14px)',
                                     fontSize: 14,
                                   }),
                               flexShrink: 0,
@@ -7958,7 +8133,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 ...BTN_GHOST,
                                 fontSize: 11,
                                 padding: '10px 10px',
-                                borderRadius: 12,
+                                borderRadius: 'var(--ath-radius, 14px)',
                                 minHeight: 44,
                               }}
                               onClick={() => {
@@ -8001,9 +8176,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 width: '100%',
                                 fontSize: 10,
                                 fontWeight: 700,
-                                color: '#f87171',
-                                background: 'rgba(248,113,113,0.10)',
-                                border: '1px solid rgba(248,113,113,0.25)',
+                                color: 'var(--danger, #ff4757)',
+                                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                                border: '1px solid var(--danger, #ff4757)',
                                 borderRadius: 8,
                                 padding: '5px 8px',
                               }}
@@ -8018,9 +8193,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 width: '100%',
                                 fontSize: 10,
                                 fontWeight: 700,
-                                color: '#60a5fa',
-                                background: 'rgba(96,165,250,0.08)',
-                                border: '1px solid rgba(96,165,250,0.22)',
+                                color: 'var(--info, #1e90ff)',
+                                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                                border: '1px solid var(--info, #1e90ff)',
                                 borderRadius: 8,
                                 padding: '5px 8px',
                               }}
@@ -8044,7 +8219,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 marginTop: 2,
                               }}
                             >
-                              <span style={{ fontSize: 9, fontWeight: 800, color: '#fff', letterSpacing: 0.3 }}>
+                              <span
+                                style={{
+                                  fontSize: 9,
+                                  fontWeight: 800,
+                                  color: 'var(--text, #f8fafc)',
+                                  letterSpacing: 0.3,
+                                }}
+                              >
                                 Техника
                               </span>
                               {([3, 4, 5] as const).map((v) => {
@@ -8095,14 +8277,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     style={{
                                       minHeight: 44,
                                       padding: '6px 10px',
-                                      borderRadius: 10,
+                                      borderRadius: 'var(--ath-radius-sm, 10px)',
                                       border: active
-                                        ? '1px solid rgba(0,230,138,0.30)'
-                                        : '1px solid rgba(255,255,255,0.08)',
+                                        ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                                        : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       background: active
-                                        ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
-                                        : 'rgba(255,255,255,0.04)',
-                                      color: active ? '#00e68a' : 'rgba(255,255,255,0.75)',
+                                        ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                                        : 'var(--surface-2, #181d26)',
+                                      color: active
+                                        ? 'var(--accent, #00e68a)'
+                                        : 'var(--text-secondary, rgba(248,250,252,0.82))',
                                       fontSize: 10,
                                       fontWeight: 700,
                                       cursor: 'pointer',
@@ -8114,7 +8298,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               })}
                               <span
                                 data-pl="set-technique-current"
-                                style={{ fontSize: 9, color: '#fff', opacity: 0.7 }}
+                                style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.7 }}
                               >
                                 {typeof a.techniqueScore === 'number' && a.techniqueScore >= 3
                                   ? `· ${a.techniqueScore}/5`
@@ -8123,7 +8307,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             </div>
                             <div
                               data-pl="set-technique-legend"
-                              style={{ width: '100%', fontSize: 9, color: '#fff', opacity: 0.6 }}
+                              style={{ width: '100%', fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.6 }}
                             >
                               Оценка техники: 5 — чисто · 4 — мелкие ошибки · 3 — заметные ошибки
                             </div>
@@ -8151,12 +8335,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             style={{
                               width: '100%',
                               marginTop: 4,
-                              minHeight: 40,
+                              minHeight: 44,
                               padding: '10px 0',
-                              borderRadius: 10,
-                              border: '1px dashed rgba(255,255,255,0.12)',
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
+                              border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
                               background: 'transparent',
-                              color: 'var(--text-faint)',
+                              color: 'var(--text-faint, rgba(248,250,252,0.48))',
                               fontSize: 11,
                               cursor: 'pointer',
                             }}
@@ -8171,7 +8355,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           style={{
                             width: '100%',
                             fontSize: 10,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             paddingLeft: 56,
                             display: 'flex',
                             gap: 10,
@@ -8179,26 +8363,55 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             alignItems: 'center',
                           }}
                         >
-                          <span style={{ color: '#fff' }}>🏋️ {formatPlates(a.weight, ex.name, units)}</span>
+                          <span style={{ color: 'var(--text, #f8fafc)' }}>
+                            🏋️ {formatPlates(a.weight, ex.name, units)}
+                          </span>
                           <span>
                             факт{' '}
-                            <b style={{ color: '#fff' }}>
+                            <b style={{ color: 'var(--text, #f8fafc)' }}>
                               {unitLessWeight(a.weight, units)}
                               {weightUnitLabel(units)}×{a.reps}
                             </b>
                             {a.rpe > 0 ? `@RPE${a.rpe}` : ''}
                           </span>
-                          <span style={{ color: dW === 0 ? '#fff' : dW > 0 ? '#22c55e' : '#f59e0b' }}>
+                          <span
+                            style={{
+                              color:
+                                dW === 0
+                                  ? 'var(--text, #f8fafc)'
+                                  : dW > 0
+                                    ? 'var(--accent, #00e68a)'
+                                    : 'var(--warning, #ffa502)',
+                            }}
+                          >
                             Δвес {dW > 0 ? '+' : ''}
                             {weightDeltaNumber(dW, units)}
                             {units === 'imperial' ? ` ${weightUnitLabel(units)}` : ''}
                           </span>
-                          <span style={{ color: dR === 0 ? '#fff' : dR > 0 ? '#22c55e' : '#f59e0b' }}>
+                          <span
+                            style={{
+                              color:
+                                dR === 0
+                                  ? 'var(--text, #f8fafc)'
+                                  : dR > 0
+                                    ? 'var(--accent, #00e68a)'
+                                    : 'var(--warning, #ffa502)',
+                            }}
+                          >
                             Δповт {dR > 0 ? '+' : ''}
                             {dR}
                           </span>
                           {a.rpe > 0 && (
-                            <span style={{ color: rpeDelta > 0 ? '#ef4444' : rpeDelta < -1 ? '#22c55e' : '#fff' }}>
+                            <span
+                              style={{
+                                color:
+                                  rpeDelta > 0
+                                    ? 'var(--danger, #ff4757)'
+                                    : rpeDelta < -1
+                                      ? 'var(--accent, #00e68a)'
+                                      : 'var(--text, #f8fafc)',
+                              }}
+                            >
                               RPE vs цели({targetRPE}): {rpeDelta > 0 ? '+' : ''}
                               {rpeDelta}
                             </span>
@@ -8221,17 +8434,17 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             marginTop: 4,
                             padding: '6px 8px',
                             borderRadius: 8,
-                            background: 'rgba(245,158,11,0.08)',
-                            border: '1px solid rgba(245,158,11,0.18)',
+                            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                            border: '1px solid var(--warning, #ffa502)',
                             fontSize: 10,
                           }}
                         >
-                          <span style={{ color: '#f59e0b', fontWeight: 700 }}>📈 Прогрессия: </span>
+                          <span style={{ color: 'var(--warning, #ffa502)', fontWeight: 700 }}>📈 Прогрессия: </span>
                           {(() => {
                             const inc = a.weight >= 40 ? 2.5 : 1;
                             if (a.rpe <= 7 && a.reps >= t.reps) {
                               return (
-                                <span style={{ color: '#22c55e' }}>
+                                <span style={{ color: 'var(--accent, #00e68a)' }}>
                                   ✅ цель достигнута легко → след. сет {unitLessWeight(a.weight + inc, units)}
                                   {weightUnitLabel(units)}×{targetRepsLabel(t)} (или +1-2 повт)
                                 </span>
@@ -8239,7 +8452,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             }
                             if (a.rpe >= 9) {
                               return (
-                                <span style={{ color: '#ef4444' }}>
+                                <span style={{ color: 'var(--danger, #ff4757)' }}>
                                   ⚠ слишком тяжело → держи {unitLessWeight(a.weight, units)}
                                   {weightUnitLabel(units)}, добери повторы до {targetRepsLabel(t)}
                                 </span>
@@ -8247,14 +8460,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             }
                             if (a.reps < t.reps) {
                               return (
-                                <span style={{ color: '#f59e0b' }}>
+                                <span style={{ color: 'var(--warning, #ffa502)' }}>
                                   🔄 недобор повт → повтори {unitLessWeight(a.weight, units)}
                                   {weightUnitLabel(units)}, цель {targetRepsLabel(t)}
                                 </span>
                               );
                             }
                             return (
-                              <span style={{ color: '#fff' }}>
+                              <span style={{ color: 'var(--text, #f8fafc)' }}>
                                 ➡ держи {unitLessWeight(a.weight, units)}
                                 {weightUnitLabel(units)}×{targetRepsLabel(t)}, следующая неделя +
                                 {unitLessWeight(a.weight >= 40 ? 2.5 : 1, units)}
@@ -8268,10 +8481,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       <span
                         style={{
                           fontSize: 8,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           cursor: 'pointer',
                           userSelect: 'none',
-                          borderBottom: '1px dashed rgba(255,255,255,0.15)',
+                          borderBottom: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
                         }}
                         onClick={() => setMMCOpen(mmco === k ? '' : k)}
                       >
@@ -8294,17 +8507,24 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             return (
                               <label
                                 key={f}
-                                style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: '#fff' }}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  fontSize: 9,
+                                  color: 'var(--text, #f8fafc)',
+                                }}
                               >
                                 <span style={{ minWidth: 42 }}>{label}</span>
                                 <input
                                   style={{
+                                    minHeight: 48,
                                     width: 32,
                                     padding: '2px 4px',
                                     borderRadius: 4,
-                                    border: '1px solid rgba(255,255,255,0.08)',
-                                    background: 'rgba(255,255,255,0.04)',
-                                    color: '#fff',
+                                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                    background: 'var(--surface-2, #181d26)',
+                                    color: 'var(--text, #f8fafc)',
                                     fontSize: 9,
                                     textAlign: 'center',
                                   }}
@@ -8335,8 +8555,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     <div data-pl="set-queue" style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6 }}>
                       {queued.map(({ t, si, k }) => (
                         <div key={k} style={{ ...ROW, gap: 8, alignItems: 'center', opacity: 0.82 }}>
-                          <span style={{ color: 'var(--text-faint)', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
-                          <span style={{ color: '#fff', fontSize: 11, flex: 1, minWidth: 0 }}>
+                          <span style={{ color: 'var(--text-faint, rgba(248,250,252,0.48))', fontSize: 11, width: 52 }}>
+                            Сет {si + 1}
+                          </span>
+                          <span style={{ color: 'var(--text, #f8fafc)', fontSize: 11, flex: 1, minWidth: 0 }}>
                             {unitLessWeight(t.weight, units)} {weightUnitLabel(units)} × {targetRepsLabel(t)} · RIR{' '}
                             {t.rir}
                           </span>
@@ -8350,14 +8572,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             style={{
                               padding: '6px 12px',
                               borderRadius: 8,
-                              border: '1px solid rgba(255,255,255,0.12)',
-                              background: 'rgba(255,255,255,0.04)',
-                              color: '#fff',
+                              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                              background: 'var(--surface-2, #181d26)',
+                              color: 'var(--text, #f8fafc)',
                               fontSize: 10,
                               fontWeight: 700,
                               cursor: 'pointer',
                               flexShrink: 0,
-                              minHeight: 34,
+                              minHeight: 44,
                             }}
                           >
                             ▶ Открыть
@@ -8401,24 +8623,30 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         marginTop: 6,
                         padding: '6px 10px',
                         borderRadius: 8,
-                        background: over ? 'rgba(239,68,68,0.1)' : 'rgba(0,230,138,0.08)',
-                        border: '1px solid ' + (over ? 'rgba(239,68,68,0.3)' : 'rgba(0,230,138,0.2)'),
+                        background: over
+                          ? 'var(--danger-soft, rgba(255,71,87,0.14))'
+                          : 'var(--accent-soft, rgba(0,230,138,0.14))',
+                        border:
+                          '1px solid ' + (over ? 'var(--danger, #ff4757)' : 'var(--accent-line, rgba(0,230,138,0.45))'),
                       }}
                     >
                       {vl && (
-                        <div style={{ fontSize: 10, fontWeight: 700, color: over ? '#ef4444' : ACCENT }}>
+                        <div style={{ fontSize: 10, fontWeight: 700, color: over ? 'var(--danger, #ff4757)' : ACCENT }}>
                           ⚡ VBT: потеря скорости {vl.lossPct}% ({vl.bestVelocity}→{vl.lastVelocity} м/с, порог {thr}%)
                         </div>
                       )}
                       {vl && (
-                        <div style={{ fontSize: 10, color: '#fff' }}>
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                           {over
                             ? '🔴 СТОП — порог превышен, заканчивайте подход'
                             : '🟢 ещё ~' + vl.remainingReps + ' повторов до порога'}{' '}
                           · {velocityLossZone(vl.lossPct)}
                         </div>
                       )}
-                      <div data-pl="vbt-advice" style={{ fontSize: 10, color: '#fff', marginTop: 3, fontWeight: 700 }}>
+                      <div
+                        data-pl="vbt-advice"
+                        style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 3, fontWeight: 700 }}
+                      >
                         {advice.action === 'decrease'
                           ? '⬇ '
                           : advice.action === 'increase'
@@ -8445,11 +8673,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           }}
                           style={{
                             marginTop: 4,
-                            minHeight: 34,
+                            minHeight: 44,
                             padding: '6px 10px',
                             borderRadius: 8,
-                            border: '1px solid rgba(0,230,138,0.3)',
-                            background: 'rgba(0,230,138,0.10)',
+                            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                             color: ACCENT,
                             fontSize: 10,
                             fontWeight: 800,
@@ -8460,7 +8688,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           {weightUnitLabel(units)} (план {unitLessWeight(plannedNext, units)})
                         </button>
                       )}
-                      <div style={{ fontSize: 9, color: '#fff', opacity: 0.6, marginTop: 3, lineHeight: 1.4 }}>
+                      <div
+                        style={{
+                          fontSize: 9,
+                          color: 'var(--text, #f8fafc)',
+                          opacity: 0.6,
+                          marginTop: 3,
+                          lineHeight: 1.4,
+                        }}
+                      >
                         {advice.notes[0]}
                       </div>
                     </div>
@@ -8474,16 +8710,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     flexWrap: 'wrap',
                     alignItems: 'center',
                     padding: '6px 8px',
-                    borderRadius: 12,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    borderRadius: 'var(--ath-radius, 14px)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <span
                     style={{
                       fontSize: 8,
                       fontWeight: 800,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       letterSpacing: 0.3,
                       textTransform: 'uppercase',
                     }}
@@ -8510,17 +8746,18 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           setVbtIntent(it);
                         }}
                         style={{
+                          minHeight: 44,
                           padding: '4px 9px',
-                          borderRadius: 20,
+                          borderRadius: 999,
                           fontSize: 10,
                           fontWeight: 700,
                           cursor: 'pointer',
-                          border: active ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
-                          background: active
-                            ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                            : 'rgba(255,255,255,0.04)',
-                          color: active ? '#00e68a' : 'rgba(255,255,255,0.75)',
-                          boxShadow: active ? '0 2px 10px rgba(0,230,138,0.14)' : 'none',
+                          border: active
+                            ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                          color: active ? 'var(--accent, #00e68a)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
+                          boxShadow: active ? 'none' : 'none',
                           transition: 'all 0.2s',
                         }}
                       >
@@ -8541,16 +8778,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     flexWrap: 'wrap',
                     alignItems: 'center',
                     padding: '6px 8px',
-                    borderRadius: 12,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    borderRadius: 'var(--ath-radius, 14px)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <span
                     style={{
                       fontSize: 8,
                       fontWeight: 800,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       letterSpacing: 0.3,
                       textTransform: 'uppercase',
                     }}
@@ -8588,16 +8825,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         style={{
                           padding: '4px 10px',
                           minHeight: 44,
-                          borderRadius: 20,
+                          borderRadius: 999,
                           fontSize: 10,
                           fontWeight: 700,
                           cursor: 'pointer',
-                          border: active ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
-                          background: active
-                            ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.08))'
-                            : 'rgba(255,255,255,0.04)',
-                          color: active ? '#00e68a' : '#fff',
-                          boxShadow: active ? '0 2px 10px rgba(0,230,138,0.14)' : 'none',
+                          border: active
+                            ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                          color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
+                          boxShadow: active ? 'none' : 'none',
                           transition: 'all 0.2s',
                         }}
                       >
@@ -8616,19 +8853,19 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     style={{
                       padding: '4px 10px',
                       minHeight: 44,
-                      borderRadius: 20,
+                      borderRadius: 999,
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
                       border:
                         timerPreset === 'custom'
-                          ? '1px solid rgba(0,230,138,0.30)'
-                          : '1px solid rgba(255,255,255,0.08)',
+                          ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background:
                         timerPreset === 'custom'
-                          ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.08))'
-                          : 'rgba(255,255,255,0.04)',
-                      color: timerPreset === 'custom' ? '#00e68a' : '#fff',
+                          ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                          : 'var(--surface-2, #181d26)',
+                      color: timerPreset === 'custom' ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                       transition: 'all 0.2s',
                     }}
                   >
@@ -8637,14 +8874,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   {timerPreset !== 'plan' && hasPlanRest && (
                     <span
                       data-session="rest-preset-note"
-                      style={{ fontSize: 8, color: '#fff', opacity: 0.55, letterSpacing: 0.2 }}
+                      style={{ fontSize: 8, color: 'var(--text, #f8fafc)', opacity: 0.55, letterSpacing: 0.2 }}
                     >
                       перекрывает план
                     </span>
                   )}
                   {timerPreset === 'custom' && (
                     <input
-                      style={{ ...IN, width: 52, fontSize: 10, padding: '4px 6px', borderRadius: 8 }}
+                      style={{ minHeight: 48, ...IN, width: 52, fontSize: 10, padding: '4px 6px', borderRadius: 8 }}
                       type="number"
                       min={30}
                       max={300}
@@ -8661,17 +8898,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       setAutoStartRest(!autoStartRest);
                     }}
                     style={{
+                      minHeight: 44,
                       padding: '4px 10px',
-                      borderRadius: 20,
+                      borderRadius: 999,
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
-                      border: autoStartRest ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
+                      border: autoStartRest
+                        ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                        : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background: autoStartRest
-                        ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                        : 'rgba(255,255,255,0.04)',
-                      color: autoStartRest ? '#00e68a' : 'rgba(255,255,255,0.65)',
-                      boxShadow: autoStartRest ? '0 2px 10px rgba(0,230,138,0.12)' : 'none',
+                        ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                        : 'var(--surface-2, #181d26)',
+                      color: autoStartRest ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                      boxShadow: autoStartRest ? 'none' : 'none',
                       transition: 'all 0.2s',
                     }}
                   >
@@ -8685,18 +8925,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       setTimerSoundSettings((v) => ({ ...v, sound: !v.sound }));
                     }}
                     style={{
+                      minHeight: 44,
                       padding: '4px 10px',
-                      borderRadius: 20,
+                      borderRadius: 999,
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
                       border: timerSoundSettings.sound
-                        ? '1px solid rgba(0,230,138,0.30)'
-                        : '1px solid rgba(255,255,255,0.08)',
+                        ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                        : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background: timerSoundSettings.sound
-                        ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                        : 'rgba(255,255,255,0.04)',
-                      color: timerSoundSettings.sound ? '#00e68a' : 'rgba(255,255,255,0.65)',
+                        ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                        : 'var(--surface-2, #181d26)',
+                      color: timerSoundSettings.sound
+                        ? 'var(--accent, #00e68a)'
+                        : 'var(--text-dim, rgba(248,250,252,0.68))',
                       transition: 'all 0.2s',
                     }}
                   >
@@ -8710,18 +8953,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       setTimerSoundSettings((v) => ({ ...v, vibrate: !v.vibrate }));
                     }}
                     style={{
+                      minHeight: 44,
                       padding: '4px 10px',
-                      borderRadius: 20,
+                      borderRadius: 999,
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
                       border: timerSoundSettings.vibrate
-                        ? '1px solid rgba(0,230,138,0.30)'
-                        : '1px solid rgba(255,255,255,0.08)',
+                        ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                        : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background: timerSoundSettings.vibrate
-                        ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                        : 'rgba(255,255,255,0.04)',
-                      color: timerSoundSettings.vibrate ? '#00e68a' : 'rgba(255,255,255,0.65)',
+                        ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                        : 'var(--surface-2, #181d26)',
+                      color: timerSoundSettings.vibrate
+                        ? 'var(--accent, #00e68a)'
+                        : 'var(--text-dim, rgba(248,250,252,0.68))',
                       transition: 'all 0.2s',
                     }}
                   >
@@ -8735,18 +8981,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       setTimerSoundSettings((v) => ({ ...v, voice: !v.voice }));
                     }}
                     style={{
+                      minHeight: 44,
                       padding: '4px 10px',
-                      borderRadius: 20,
+                      borderRadius: 999,
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
                       border: timerSoundSettings.voice
-                        ? '1px solid rgba(0,230,138,0.30)'
-                        : '1px solid rgba(255,255,255,0.08)',
+                        ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                        : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background: timerSoundSettings.voice
-                        ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                        : 'rgba(255,255,255,0.04)',
-                      color: timerSoundSettings.voice ? '#00e68a' : 'rgba(255,255,255,0.65)',
+                        ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                        : 'var(--surface-2, #181d26)',
+                      color: timerSoundSettings.voice
+                        ? 'var(--accent, #00e68a)'
+                        : 'var(--text-dim, rgba(248,250,252,0.68))',
                       transition: 'all 0.2s',
                     }}
                   >
@@ -8758,7 +9007,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 <div style={{ marginTop: 6 }}>
                   <button
                     onClick={() => startInterExTimer(120)}
-                    style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px' }}
+                    style={{ minHeight: 44, ...BTN_GHOST, fontSize: 10, padding: '4px 10px' }}
                   >
                     ⏱ Отдых между упражнениями (2 мин)
                   </button>
@@ -8778,15 +9027,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       marginTop: 8,
                       padding: '8px 12px',
                       borderRadius: 8,
-                      background: supersetMode ? 'rgba(245,158,11,0.08)' : 'rgba(139,92,246,0.08)',
-                      border: `1px solid ${supersetMode ? 'rgba(245,158,11,0.3)' : 'rgba(139,92,246,0.3)'}`,
+                      background: supersetMode ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
+                      border: `1px solid ${supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)'}`,
                     }}
                   >
                     <div
                       style={{
                         fontSize: 11,
                         fontWeight: 600,
-                        color: supersetMode ? '#f59e0b' : '#8b5cf6',
+                        color: supersetMode ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)',
                         marginBottom: 6,
                       }}
                     >
@@ -8800,15 +9049,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             fontSize: 10,
                             padding: '2px 8px',
                             borderRadius: 4,
-                            background: 'rgba(255,255,255,0.08)',
-                            color: '#fff',
+                            background: 'var(--surface-3, #202733)',
+                            color: 'var(--text, #f8fafc)',
                           }}
                         >
                           {order + 1}. {shownExerciseName(day?.exercises[exIdx], exIdx) || `Упр ${exIdx + 1}`}
                         </span>
                       ))}
                     </div>
-                    <div style={{ fontSize: 9, color: '#fff', marginTop: 6 }}>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 6 }}>
                       {supersetMode
                         ? `Короткий отдых (${getSupersetRestTime()}с) между упражнениями, полный отдых после всех`
                         : 'Минимальный отдых между упражнениями, отдых после завершения круга'}
@@ -8841,13 +9090,19 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               marginBottom: 8,
               flexWrap: 'wrap',
               padding: '6px 8px',
-              borderRadius: 12,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <span
-              style={{ fontSize: 9, fontWeight: 800, color: '#fff', letterSpacing: 0.3, textTransform: 'uppercase' }}
+              style={{
+                fontSize: 9,
+                fontWeight: 800,
+                color: 'var(--text, #f8fafc)',
+                letterSpacing: 0.3,
+                textTransform: 'uppercase',
+              }}
             >
               sRPE
             </span>
@@ -8862,27 +9117,29 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   setSessionRPE(r);
                 }}
                 style={{
+                  minHeight: 44,
                   minWidth: 30,
                   padding: '5px 9px',
-                  borderRadius: 20,
+                  borderRadius: 999,
                   fontSize: 11,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  border: sessionRPE === r ? '1px solid rgba(0,230,138,0.32)' : '1px solid rgba(255,255,255,0.09)',
-                  background:
+                  border:
                     sessionRPE === r
-                      ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
-                      : 'rgba(255,255,255,0.04)',
-                  color: sessionRPE === r ? '#00e68a' : '#fff',
-                  boxShadow: sessionRPE === r ? '0 2px 10px rgba(0,230,138,0.16)' : 'none',
+                      ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background:
+                    sessionRPE === r ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  color: sessionRPE === r ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
+                  boxShadow: sessionRPE === r ? 'none' : 'none',
                   transition: 'all 0.2s',
                 }}
               >
                 {r}
               </button>
             ))}
-            <span style={{ fontSize: 9, fontWeight: 700, color: '#fff', marginLeft: 2 }}>·</span>
-            <span style={{ fontSize: 9, fontWeight: 700, color: '#fff' }}>мин</span>
+            <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text, #f8fafc)', marginLeft: 2 }}>·</span>
+            <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>мин</span>
             <SessionMinutesField
               clock={sessionClock}
               value={sessionDur}
@@ -8918,7 +9175,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               const pct = total > 0 ? Math.round((done / total) * 100) : 0;
               const totalSec = cooldownBlocks.reduce((s, b) => s + (b.durationSec || 0), 0);
               return (
-                <span style={{ fontSize: 10, fontWeight: 600, color: pct === 100 ? '#22c55e' : ACCENT }}>
+                <span style={{ fontSize: 10, fontWeight: 600, color: pct === 100 ? 'var(--accent, #00e68a)' : ACCENT }}>
                   {done}/{total} · {pct}%{totalSec > 0 ? ` · ~${Math.round((totalSec / 60) * 10) / 10} мин` : ''}
                 </span>
               );
@@ -8933,7 +9190,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 style={{
                   height: 4,
                   borderRadius: 2,
-                  background: 'rgba(255,255,255,0.08)',
+                  background: 'var(--surface-3, #202733)',
                   overflow: 'hidden',
                   marginBottom: 8,
                 }}
@@ -8943,7 +9200,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     height: '100%',
                     width: `${pct}%`,
                     borderRadius: 2,
-                    background: pct === 100 ? '#22c55e' : ACCENT,
+                    background: pct === 100 ? 'var(--accent, #00e68a)' : ACCENT,
                     transition: 'width 0.3s ease',
                   }}
                 />
@@ -8963,8 +9220,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               marginBottom: 10,
               fontSize: 12,
               fontWeight: 800,
-              color: '#00e68a',
-              borderColor: 'rgba(0,230,138,0.30)',
+              color: 'var(--accent, #00e68a)',
+              borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
             }}
           >
             ✓ К итогам тренировки
@@ -8975,32 +9232,32 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 ? {
                     icon: '🏃',
                     title: 'Лёгкое кардио',
-                    color: '#06b6d4',
-                    bg: 'rgba(6,182,214,0.08)',
-                    border: 'rgba(6,182,214,0.22)',
+                    color: 'var(--accent-cyan, #38bdf8)',
+                    bg: 'var(--info-soft, rgba(56,189,248,0.14))',
+                    border: 'var(--accent-cyan, #38bdf8)',
                   }
                 : b.type === 'stretch'
                   ? {
                       icon: '🧘',
                       title: 'Стретчинг',
-                      color: '#a78bfa',
-                      bg: 'rgba(167,139,250,0.08)',
-                      border: 'rgba(167,139,250,0.22)',
+                      color: 'var(--accent-purple, #a78bfa)',
+                      bg: 'var(--surface-2, #181d26)',
+                      border: 'var(--accent-purple, #a78bfa)',
                     }
                   : b.type === 'breathing'
                     ? {
                         icon: '🌬️',
                         title: 'Дыхание',
-                        color: '#38bdf8',
-                        bg: 'rgba(56,189,248,0.08)',
-                        border: 'rgba(56,189,248,0.22)',
+                        color: 'var(--accent-cyan, #38bdf8)',
+                        bg: 'var(--info-soft, rgba(56,189,248,0.14))',
+                        border: 'var(--accent-cyan, #38bdf8)',
                       }
                     : {
                         icon: '💆',
                         title: 'Восстановление',
-                        color: '#22c55e',
-                        bg: 'rgba(34,197,94,0.08)',
-                        border: 'rgba(34,197,94,0.22)',
+                        color: 'var(--accent, #00e68a)',
+                        bg: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                        border: 'var(--accent-line, rgba(0,230,138,0.45))',
                       };
             const cTotal = b.exercises.length;
             const cDone = b.exercises.filter((_, j) => cooldownDone[`c_${i}_${j}`]).length;
@@ -9013,13 +9270,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 style={{
                   position: 'relative',
                   overflow: 'hidden',
-                  borderRadius: 14,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   padding: '10px 10px 8px',
                   marginBottom: 8,
-                  background: cAllDone ? 'rgba(34,197,94,0.10)' : PLAYER_SURFACE,
-                  border: `1px solid ${cAllDone ? 'rgba(34,197,94,0.22)' : cMeta.border}`,
-                  borderLeft: `3px solid ${cAllDone ? '#22c55e' : cMeta.color}`,
-                  boxShadow: cAllDone ? '0 2px 14px rgba(34,197,94,0.10)' : '0 2px 14px rgba(0,0,0,0.14)',
+                  background: cAllDone ? 'var(--accent-soft, rgba(0,230,138,0.14))' : PLAYER_SURFACE,
+                  border: `1px solid ${cAllDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : cMeta.border}`,
+                  borderLeft: `3px solid ${cAllDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : cMeta.color}`,
+                  boxShadow: cAllDone
+                    ? 'none'
+                    : 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
                 }}
               >
                 <div
@@ -9029,7 +9288,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     left: 0,
                     right: 0,
                     height: 2,
-                    background: `linear-gradient(90deg, ${cMeta.color}, transparent)`,
+                    background: `var(--surface-subtle, rgba(255,255,255,0.045))`,
                     opacity: cAllDone ? 0.9 : 0.65,
                   }}
                 />
@@ -9052,11 +9311,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         alignItems: 'center',
                         justifyContent: 'center',
                         background: cAllDone
-                          ? 'linear-gradient(135deg,#22c55e,#16a34a)'
-                          : `linear-gradient(135deg, ${cMeta.color}, ${cMeta.color}CC)`,
-                        color: '#fff',
+                          ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                          : `var(--surface-2, #181d26)`,
+                        color: 'var(--text, #f8fafc)',
                         fontSize: 14,
-                        boxShadow: `0 2px 8px ${cMeta.color}33`,
+                        boxShadow: 'none',
                       }}
                     >
                       {cAllDone ? '✓' : cMeta.icon}
@@ -9066,13 +9325,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         style={{
                           fontSize: 11,
                           fontWeight: 800,
-                          color: cAllDone ? '#22c55e' : cMeta.color,
+                          color: cAllDone ? 'var(--accent, #00e68a)' : cMeta.color,
                           lineHeight: 1,
                         }}
                       >
                         {cMeta.title}
                       </div>
-                      <div style={{ fontSize: 9, color: '#fff', lineHeight: 1.2 }}>⏱ {b.durationSec}с</div>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', lineHeight: 1.2 }}>
+                        ⏱ {b.durationSec}с
+                      </div>
                     </div>
                   </div>
                   <span
@@ -9080,10 +9341,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       fontSize: 9,
                       fontWeight: 700,
                       padding: '3px 7px',
-                      borderRadius: 20,
-                      background: cAllDone ? '#22c55e' : cMeta.bg,
-                      color: cAllDone ? '#000' : cMeta.color,
-                      border: `1px solid ${cAllDone ? 'rgba(34,197,94,0.28)' : cMeta.border}`,
+                      borderRadius: 999,
+                      background: cAllDone ? 'var(--accent, #00e68a)' : cMeta.bg,
+                      color: cAllDone ? 'var(--accent-contrast, #06281c)' : cMeta.color,
+                      border: `1px solid ${cAllDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : cMeta.border}`,
                     }}
                   >
                     {cDone}/{cTotal}
@@ -9095,14 +9356,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       aria-expanded={!cCollapsed}
                       onClick={() => setCoolOpen((o) => ({ ...o, [i]: !o[i] }))}
                       style={{
+                        minHeight: 44,
                         fontSize: 9,
                         fontWeight: 700,
                         padding: '3px 7px',
-                        borderRadius: 20,
+                        borderRadius: 999,
                         cursor: 'pointer',
-                        background: 'rgba(255,255,255,0.07)',
-                        color: '#fff',
-                        border: '1px solid rgba(255,255,255,0.10)',
+                        background: 'var(--surface-2, #181d26)',
+                        color: 'var(--text, #f8fafc)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
                       {cCollapsed ? 'Развернуть' : 'Свернуть'}
@@ -9115,13 +9377,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       <div
                         style={{
                           fontSize: 9,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           lineHeight: 1.35,
                           marginBottom: 7,
                           padding: '5px 8px',
                           borderRadius: 8,
-                          background: 'rgba(255,255,255,0.04)',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         <span style={{ color: cMeta.color, fontWeight: 700 }}>ℹ </span>
@@ -9132,7 +9394,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       style={{
                         height: 3,
                         borderRadius: 2,
-                        background: 'rgba(255,255,255,0.06)',
+                        background: 'var(--surface-2, #181d26)',
                         overflow: 'hidden',
                         marginBottom: 7,
                       }}
@@ -9142,7 +9404,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           height: '100%',
                           width: `${cPct}%`,
                           borderRadius: 2,
-                          background: cAllDone ? '#22c55e' : cMeta.color,
+                          background: cAllDone ? 'var(--accent, #00e68a)' : cMeta.color,
                           transition: 'width 0.3s ease',
                         }}
                       />
@@ -9174,21 +9436,24 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                   toggleCooldown(i, j);
                                 }}
                                 style={{
+                                  minHeight: 44,
                                   flex: 1,
                                   display: 'flex',
                                   alignItems: 'flex-start',
                                   gap: 10,
                                   padding: '9px 10px',
-                                  borderRadius: 12,
+                                  borderRadius: 'var(--ath-radius, 14px)',
                                   cursor: 'pointer',
                                   textAlign: 'left',
                                   minWidth: 0,
                                   background: isDone
-                                    ? 'linear-gradient(135deg, rgba(34,197,94,0.13), rgba(16,185,129,0.07))'
-                                    : 'rgba(255,255,255,0.035)',
-                                  border: `1px solid ${isDone ? 'rgba(34,197,94,0.28)' : 'rgba(255,255,255,0.07)'}`,
-                                  borderLeft: `3px solid ${isDone ? '#22c55e' : cMeta.color}`,
-                                  boxShadow: isDone ? '0 3px 12px rgba(34,197,94,0.14)' : '0 1px 8px rgba(0,0,0,0.10)',
+                                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                                    : 'var(--surface-2, #181d26)',
+                                  border: `1px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                                  borderLeft: `3px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : cMeta.color}`,
+                                  boxShadow: isDone
+                                    ? 'none'
+                                    : 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
                                   opacity: isDone ? 0.92 : 1,
                                   transition: 'all 0.2s',
                                 }}
@@ -9204,12 +9469,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     flexShrink: 0,
                                     marginTop: 1,
                                     background: isDone
-                                      ? 'linear-gradient(135deg,#22c55e,#16a34a)'
-                                      : `linear-gradient(135deg, ${cMeta.color}, ${cMeta.color}CC)`,
-                                    color: '#fff',
+                                      ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                                      : `var(--surface-2, #181d26)`,
+                                    color: 'var(--text, #f8fafc)',
                                     fontSize: 12,
                                     fontWeight: 800,
-                                    boxShadow: `0 2px 8px ${isDone ? 'rgba(34,197,94,0.28)' : cMeta.color + '33'}`,
+                                    boxShadow: 'none',
                                   }}
                                 >
                                   {isDone ? '✓' : j + 1}
@@ -9219,7 +9484,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     style={{
                                       fontSize: 11.5,
                                       fontWeight: isDone ? 600 : 700,
-                                      color: isDone ? 'rgba(255,255,255,0.78)' : '#fff',
+                                      color: isDone
+                                        ? 'var(--text-secondary, rgba(248,250,252,0.82))'
+                                        : 'var(--text, #f8fafc)',
                                       textDecoration: isDone ? 'line-through' : 'none',
                                       lineHeight: 1.35,
                                       display: 'block',
@@ -9242,10 +9509,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                         fontSize: 9,
                                         fontWeight: 800,
                                         padding: '2px 7px',
-                                        borderRadius: 20,
-                                        background: isDone ? 'rgba(34,197,94,0.14)' : cMeta.bg,
-                                        color: isDone ? '#86efac' : cMeta.color,
-                                        border: `1px solid ${isDone ? 'rgba(34,197,94,0.22)' : cMeta.border}`,
+                                        borderRadius: 999,
+                                        background: isDone ? 'var(--accent-soft, rgba(0,230,138,0.14))' : cMeta.bg,
+                                        color: isDone ? 'var(--accent, #00e68a)' : cMeta.color,
+                                        border: `1px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : cMeta.border}`,
                                       }}
                                     >
                                       ⏱ {ex.durationSec}с
@@ -9254,7 +9521,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                       <span
                                         style={{
                                           fontSize: 9,
-                                          color: isDone ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.62)',
+                                          color: isDone
+                                            ? 'var(--text-muted, rgba(248,250,252,0.58))'
+                                            : 'var(--text-dim, rgba(248,250,252,0.68))',
                                           lineHeight: 1.3,
                                         }}
                                       >
@@ -9273,9 +9542,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     justifyContent: 'center',
                                     flexShrink: 0,
                                     marginTop: 1,
-                                    background: isDone ? '#22c55e' : 'rgba(255,255,255,0.06)',
-                                    color: isDone ? '#000' : 'rgba(255,255,255,0.38)',
-                                    border: `1px solid ${isDone ? '#22c55e' : 'rgba(255,255,255,0.09)'}`,
+                                    background: isDone ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
+                                    color: isDone
+                                      ? 'var(--accent-contrast, #06281c)'
+                                      : 'var(--text-faint, rgba(248,250,252,0.48))',
+                                    border: `1px solid ${isDone ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                                     fontSize: 11,
                                     fontWeight: 800,
                                   }}
@@ -9309,15 +9580,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     }
                                   }}
                                   style={{
+                                    minHeight: 44,
                                     alignSelf: 'center',
                                     padding: '7px 9px',
-                                    borderRadius: 10,
+                                    borderRadius: 'var(--ath-radius-sm, 10px)',
                                     fontSize: 10,
                                     fontWeight: 700,
                                     cursor: isDone ? 'not-allowed' : 'pointer',
-                                    border: '1px solid rgba(56,189,248,0.22)',
-                                    background: isDone ? 'rgba(255,255,255,0.03)' : 'rgba(56,189,248,0.10)',
-                                    color: isDone ? 'rgba(255,255,255,0.32)' : '#38bdf8',
+                                    border: '1px solid var(--accent-cyan, #38bdf8)',
+                                    background: isDone
+                                      ? 'var(--surface-2, #181d26)'
+                                      : 'var(--info-soft, rgba(56,189,248,0.14))',
+                                    color: isDone
+                                      ? 'var(--text-faint, rgba(248,250,252,0.48))'
+                                      : 'var(--accent-cyan, #38bdf8)',
                                     flexShrink: 0,
                                     opacity: isDone ? 0.55 : 1,
                                   }}
@@ -9336,7 +9612,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               </div>
             );
           })}
-          <button style={{ ...BTN, width: '100%', marginTop: 12 }} onClick={() => exitSession()}>
+          <button style={{ minHeight: 44, ...BTN, width: '100%', marginTop: 12 }} onClick={() => exitSession()}>
             ✓ Завершить и выйти
           </button>
           <SkipBar
@@ -9358,8 +9634,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               margin: '-12px -12px 10px',
               padding: '12px 12px 10px',
               borderRadius: '14px 14px 0 0',
-              background: 'linear-gradient(135deg, rgba(0,230,138,0.18), rgba(96,165,250,0.10))',
-              borderBottom: '1px solid rgba(255,255,255,0.06)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               display: 'flex',
               alignItems: 'center',
               gap: 10,
@@ -9373,8 +9649,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(0,230,138,0.18)',
-                border: '1px solid rgba(0,230,138,0.30)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                 fontSize: 17,
                 flexShrink: 0,
               }}
@@ -9382,14 +9658,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               🏁
             </span>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                 {done ? '✅ Тренировка завершена' : 'Тренировка закрыта'}
               </div>
               {/* Пустое завершение (done === null) не печатает «undefined» в дате. */}
               <div
                 style={{
                   fontSize: 10,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   opacity: 0.9,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -9406,8 +9682,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   fontWeight: 800,
                   padding: '4px 9px',
                   borderRadius: 999,
-                  background: 'rgba(0,0,0,0.22)',
-                  color: '#fff',
+                  background: 'var(--surface-2, #181d26)',
+                  color: 'var(--text, #f8fafc)',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -9422,13 +9698,17 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               style={{
                 marginBottom: 10,
                 padding: '10px 12px',
-                borderRadius: 12,
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.10)',
+                borderRadius: 'var(--ath-radius, 14px)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 4 }}>Подходы не записаны</div>
-              <div style={{ fontSize: 10, color: '#fff', opacity: 0.85, lineHeight: 1.4, marginBottom: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
+                Подходы не записаны
+              </div>
+              <div
+                style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.85, lineHeight: 1.4, marginBottom: 8 }}
+              >
                 Тренировка закрыта без единого подхода — в дневник ничего не попало.
               </div>
               <button
@@ -9438,7 +9718,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   setPhase('ready');
                   setDone(null);
                 }}
-                style={{ ...BTN, width: '100%', background: 'transparent', border: '1px solid rgba(255,255,255,0.18)' }}
+                style={{
+                  minHeight: 44,
+                  ...BTN,
+                  width: '100%',
+                  background: 'transparent',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                }}
               >
                 ← Вернуться к старту
               </button>
@@ -9476,7 +9762,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 /* ignore */
               }
             }}
-            style={{ ...BTN, width: '100%', marginBottom: 10 }}
+            style={{ minHeight: 44, ...BTN, width: '100%', marginBottom: 10 }}
           >
             ✓ Готово — к тренировкам
           </button>
@@ -9536,22 +9822,23 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               style={{
                 marginTop: 8,
                 padding: 10,
-                borderRadius: 10,
-                background: 'rgba(59,130,246,0.06)',
-                border: '1px solid rgba(59,130,246,0.2)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                border: '1px solid var(--info, #1e90ff)',
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--info, #1e90ff)' }}>
                 🎯 Оценка 1RM (Epley) по лучшему сету
               </div>
               <div style={{ ...SMALL, marginTop: 4 }}>
-                <b style={{ color: '#fff' }}>{topE1RM.exercise}</b>: {unitLessWeight(topE1RM.weight, units)}
+                <b style={{ color: 'var(--text, #f8fafc)' }}>{topE1RM.exercise}</b>:{' '}
+                {unitLessWeight(topE1RM.weight, units)}
                 {weightUnitLabel(units)}×{topE1RM.reps} → e1RM ≈{' '}
-                <b style={{ color: '#60a5fa' }}>
+                <b style={{ color: 'var(--info, #1e90ff)' }}>
                   {unitLessWeight(topE1RM.e1rm, units)} {weightUnitLabel(units)}
                 </b>
               </div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
                 Обновите workMax для этой группы в профиле, если e1RM выше текущего — веса в плане пересчитаются.
               </div>
             </div>
@@ -9561,16 +9848,26 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               style={{
                 marginTop: 10,
                 padding: 10,
-                borderRadius: 10,
-                background: anyDeload ? 'rgba(239,68,68,0.06)' : 'rgba(0,230,138,0.05)',
-                border: '1px solid ' + (anyDeload ? 'rgba(239,68,68,0.25)' : 'rgba(0,230,138,0.18)'),
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: anyDeload
+                  ? 'var(--danger-soft, rgba(255,71,87,0.14))'
+                  : 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border:
+                  '1px solid ' + (anyDeload ? 'var(--danger, #ff4757)' : 'var(--accent-line, rgba(0,230,138,0.45))'),
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 700, color: anyDeload ? '#ef4444' : ACCENT, marginBottom: 6 }}>
+              <div
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: anyDeload ? 'var(--danger, #ff4757)' : ACCENT,
+                  marginBottom: 6,
+                }}
+              >
                 {anyDeload ? '⚠ Прогрессия + сигнал делода' : '📈 Прогрессия к следующей сессии (double progression)'}
               </div>
               {anyDeload && (
-                <div style={{ fontSize: 10, color: '#fca5a5', marginBottom: 6 }}>
+                <div style={{ fontSize: 10, color: 'var(--danger, #ff4757)', marginBottom: 6 }}>
                   Высокий RPE на нескольких сетах или плато — сделайте разгрузку: объём −15–20%, интенсивность
                   сохраните. Цель ниже уже с учётом 90%.
                 </div>
@@ -9580,16 +9877,18 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   key={i}
                   style={{
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     lineHeight: 1.5,
                     marginBottom: 4,
                     paddingLeft: 4,
-                    borderLeft: '2px solid ' + (s.kind === 'deload' ? '#ef4444' : 'rgba(0,230,138,0.4)'),
+                    borderLeft:
+                      '2px solid ' +
+                      (s.kind === 'deload' ? 'var(--danger, #ff4757)' : 'var(--accent-line, rgba(0,230,138,0.45))'),
                   }}
                 >
-                  <b style={{ color: '#fff' }}>{s.name}</b> {localizeSetCode(s.from, units)} →{' '}
-                  <b style={{ color: '#fff' }}>{localizeSetCode(s.to, units)}</b>.{' '}
-                  <span style={{ color: '#fff' }}>{localizeKgText(s.note, units)}</span>
+                  <b style={{ color: 'var(--text, #f8fafc)' }}>{s.name}</b> {localizeSetCode(s.from, units)} →{' '}
+                  <b style={{ color: 'var(--text, #f8fafc)' }}>{localizeSetCode(s.to, units)}</b>.{' '}
+                  <span style={{ color: 'var(--text, #f8fafc)' }}>{localizeKgText(s.note, units)}</span>
                 </div>
               ))}
             </div>
@@ -9606,6 +9905,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 setDoneMoreOpen((v) => !v);
               }}
               style={{
+                minHeight: 44,
                 marginTop: 10,
                 width: '100%',
                 display: 'flex',
@@ -9613,11 +9913,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 justifyContent: 'space-between',
                 gap: 8,
                 padding: '10px 12px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                color: '#fff',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                color: 'var(--text, #f8fafc)',
                 fontSize: 11,
                 fontWeight: 700,
               }}
@@ -9634,20 +9934,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     marginTop: 10,
                     padding: 10,
-                    borderRadius: 10,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     background:
                       rirFeedback.sessionQuality === 'отлично'
-                        ? 'rgba(0,230,138,0.06)'
+                        ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                         : rirFeedback.sessionQuality === 'плохо'
-                          ? 'rgba(239,68,68,0.06)'
-                          : 'rgba(234,179,8,0.06)',
+                          ? 'var(--danger-soft, rgba(255,71,87,0.14))'
+                          : 'var(--warning, #ffa502)',
                     border:
                       '1px solid ' +
                       (rirFeedback.sessionQuality === 'отлично'
-                        ? 'rgba(0,230,138,0.2)'
+                        ? 'var(--accent-line, rgba(0,230,138,0.45))'
                         : rirFeedback.sessionQuality === 'плохо'
-                          ? 'rgba(239,68,68,0.25)'
-                          : 'rgba(234,179,8,0.25)'),
+                          ? 'var(--danger, #ff4757)'
+                          : 'var(--warning, #ffa502)'),
                   }}
                 >
                   <div
@@ -9656,10 +9956,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       fontWeight: 700,
                       color:
                         rirFeedback.sessionQuality === 'отлично'
-                          ? '#00e68a'
+                          ? 'var(--accent, #00e68a)'
                           : rirFeedback.sessionQuality === 'плохо'
-                            ? '#ef4444'
-                            : '#eab308',
+                            ? 'var(--danger, #ff4757)'
+                            : 'var(--warning, #ffa502)',
                       marginBottom: 6,
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -9667,7 +9967,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     }}
                   >
                     <span>🎯 RIR-калибровка: {rirFeedback.sessionQuality}</span>
-                    <span style={{ fontSize: 10, fontWeight: 400, color: '#fff' }}>
+                    <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>
                       bias {rirFeedback.overallBias > 0 ? '+' : ''}
                       {rirFeedback.overallBias} RIR
                     </span>
@@ -9677,28 +9977,28 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       key={i}
                       style={{
                         fontSize: 10,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         lineHeight: 1.5,
                         marginBottom: 4,
                         paddingLeft: 4,
                         borderLeft:
                           '2px solid ' +
                           (Math.abs(f.bias) > 1
-                            ? '#ef4444'
+                            ? 'var(--danger, #ff4757)'
                             : Math.abs(f.bias) > 0.3
-                              ? '#eab308'
-                              : 'rgba(0,230,138,0.4)'),
+                              ? 'var(--warning, #ffa502)'
+                              : 'var(--accent, #00e68a)'),
                       }}
                     >
-                      <b style={{ color: '#fff' }}>{f.name}</b>
-                      <span style={{ color: '#fff' }}>
+                      <b style={{ color: 'var(--text, #f8fafc)' }}>{f.name}</b>
+                      <span style={{ color: 'var(--text, #f8fafc)' }}>
                         {' '}
                         bias {f.bias > 0 ? '+' : ''}
                         {f.bias} · согласованность {f.consistency}% — {f.recommendation}
                       </span>
                     </div>
                   ))}
-                  <div style={{ fontSize: 9, color: '#fff', marginTop: 6 }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 6 }}>
                     RIR-калибровка накапливается: чем больше подходов с RPE, тем точнее рекомендации.
                   </div>
                 </div>
@@ -9708,9 +10008,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     marginTop: 10,
                     padding: 10,
-                    borderRadius: 10,
-                    background: 'rgba(0,230,138,0.06)',
-                    border: '1px solid rgba(0,230,138,0.18)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                    border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                   }}
                 >
                   <div style={{ ...LABEL, color: ACCENT }}>
@@ -9721,25 +10021,31 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     {!doneBlocks.includes('totals') && (
                       <>
                         <div style={SMALL}>
-                          Тоннаж: <b style={{ color: '#fff' }}>{roundedWeightNumber(lms.metrics.tonnage, units)}</b>{' '}
+                          Тоннаж:{' '}
+                          <b style={{ color: 'var(--text, #f8fafc)' }}>
+                            {roundedWeightNumber(lms.metrics.tonnage, units)}
+                          </b>{' '}
                           {weightUnitLabel(units)}
                         </div>
                         <div style={SMALL}>
-                          КПШ: <b style={{ color: '#fff' }}>{lms.metrics.kpsh}</b>
+                          КПШ: <b style={{ color: 'var(--text, #f8fafc)' }}>{lms.metrics.kpsh}</b>
                         </div>
                       </>
                     )}
                     <div style={SMALL}>
-                      Инт.отн: <b style={{ color: '#fff' }}>{lms.metrics.relIntensity.toFixed(3)}</b>
+                      Инт.отн: <b style={{ color: 'var(--text, #f8fafc)' }}>{lms.metrics.relIntensity.toFixed(3)}</b>
                     </div>
                     <div style={SMALL}>
-                      УОИ: <b style={{ color: '#fff' }}>{lms.metrics.uoi.toFixed(3)}</b>
+                      УОИ: <b style={{ color: 'var(--text, #f8fafc)' }}>{lms.metrics.uoi.toFixed(3)}</b>
                     </div>
                     <div style={SMALL}>
-                      Инт.Ф+Б: <b style={{ color: '#fff' }}>{Math.round(lms.metrics.intFB)}</b>
+                      Инт.Ф+Б: <b style={{ color: 'var(--text, #f8fafc)' }}>{Math.round(lms.metrics.intFB)}</b>
                     </div>
                     <div style={SMALL}>
-                      Ср.вес: <b style={{ color: '#fff' }}>{roundedWeightNumber(lms.metrics.avgWeight, units)}</b>{' '}
+                      Ср.вес:{' '}
+                      <b style={{ color: 'var(--text, #f8fafc)' }}>
+                        {roundedWeightNumber(lms.metrics.avgWeight, units)}
+                      </b>{' '}
                       {weightUnitLabel(units)} · {lms.minutes} мин
                     </div>
                   </div>
@@ -9763,16 +10069,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     marginTop: 10,
                     padding: 10,
-                    borderRadius: 10,
-                    background: 'rgba(245,158,11,0.06)',
-                    border: '1px solid rgba(245,158,11,0.18)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                    border: '1px solid var(--warning, #ffa502)',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 11,
                       fontWeight: 700,
-                      color: '#f59e0b',
+                      color: 'var(--warning, #ffa502)',
                       marginBottom: 6,
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -9783,12 +10089,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     <button
                       onClick={() => setRestHistory([])}
                       style={{
+                        minHeight: 44,
                         fontSize: 9,
                         padding: '2px 8px',
                         borderRadius: 4,
-                        border: '1px solid rgba(255,255,255,0.15)',
+                        border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                         background: 'transparent',
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         cursor: 'pointer',
                       }}
                     >
@@ -9798,17 +10105,17 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, marginBottom: 6 }}>
                     <div style={SMALL}>
                       Всего отдыха:{' '}
-                      <b style={{ color: '#fff' }}>
+                      <b style={{ color: 'var(--text, #f8fafc)' }}>
                         {Math.floor(restHistory.reduce((s, r) => s + r.duration, 0) / 60)}
                       </b>{' '}
                       мин
                     </div>
                     <div style={SMALL}>
-                      Периодов: <b style={{ color: '#fff' }}>{restHistory.length}</b>
+                      Периодов: <b style={{ color: 'var(--text, #f8fafc)' }}>{restHistory.length}</b>
                     </div>
                     <div style={SMALL}>
                       Средний:{' '}
-                      <b style={{ color: '#fff' }}>
+                      <b style={{ color: 'var(--text, #f8fafc)' }}>
                         {Math.round(restHistory.reduce((s, r) => s + r.duration, 0) / restHistory.length)}
                       </b>{' '}
                       сек
@@ -9822,16 +10129,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           display: 'flex',
                           justifyContent: 'space-between',
                           fontSize: 9,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           padding: '2px 4px',
-                          borderBottom: '1px solid rgba(255,255,255,0.04)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         <span style={{ flex: 1 }}>{r.exercise}</span>
                         <span style={{ color: ACCENT, fontVariantNumeric: 'tabular-nums' }}>
                           {Math.floor(r.duration / 60)}:{String(r.duration % 60).padStart(2, '0')}
                         </span>
-                        <span style={{ color: '#fff', marginLeft: 8 }}>{r.timestamp}</span>
+                        <span style={{ color: 'var(--text, #f8fafc)', marginLeft: 8 }}>{r.timestamp}</span>
                       </div>
                     ))}
                   </div>
@@ -9844,12 +10151,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     marginTop: 10,
                     padding: 10,
-                    borderRadius: 10,
-                    background: 'rgba(59,130,246,0.06)',
-                    border: '1px solid rgba(59,130,246,0.2)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                    border: '1px solid var(--info, #1e90ff)',
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa', marginBottom: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--info, #1e90ff)', marginBottom: 6 }}>
                     📊 Сравнение с предыдущей сессией ({sessionComparison.older.date})
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 4 }}>
@@ -9886,14 +10193,23 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       return (
                         <div
                           key={item.label}
-                          style={{ padding: 6, borderRadius: 6, background: 'rgba(255,255,255,0.04)' }}
+                          style={{ padding: 6, borderRadius: 6, background: 'var(--surface-2, #181d26)' }}
                         >
-                          <div style={{ fontSize: 9, color: '#fff' }}>{item.label}</div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
+                          <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>{item.label}</div>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                             {item.isKg ? roundedWeightNumber(item.cur, units) : Math.round(item.cur)}
                             {item.isKg ? weightUnitLabel(units) : item.unit}
                           </div>
-                          <div style={{ fontSize: 9, color: positive ? '#22c55e' : delta < 0 ? '#ef4444' : '#fff' }}>
+                          <div
+                            style={{
+                              fontSize: 9,
+                              color: positive
+                                ? 'var(--accent, #00e68a)'
+                                : delta < 0
+                                  ? 'var(--danger, #ff4757)'
+                                  : 'var(--text, #f8fafc)',
+                            }}
+                          >
                             {delta > 0 ? '+' : ''}
                             {item.isKg ? roundedWeightNumber(delta, units) : delta} ({pct > 0 ? '+' : ''}
                             {pct}%)
@@ -9911,9 +10227,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   style={{
                     marginTop: 10,
                     padding: 10,
-                    borderRadius: 10,
-                    background: 'rgba(0,230,138,0.04)',
-                    border: '1px solid rgba(0,230,138,0.15)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                    border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                   }}
                 >
                   <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>
@@ -9927,11 +10243,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         padding: '4px 0',
-                        borderBottom: i < exerciseBestDeltas.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none',
+                        borderBottom:
+                          i < exerciseBestDeltas.length - 1
+                            ? '1px solid var(--border-subtle, rgba(255,255,255,0.08))'
+                            : 'none',
                       }}
                     >
-                      <span style={{ fontSize: 10, color: 'var(--text)', flex: 1 }}>{d.name}</span>
-                      <span style={{ fontSize: 10, color: '#fff', marginRight: 6 }}>
+                      <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', flex: 1 }}>{d.name}</span>
+                      <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginRight: 6 }}>
                         {unitLessWeight(d.prevBest, units)} → {unitLessWeight(d.currentBest, units)}
                         {weightUnitLabel(units)}
                       </span>
@@ -9939,7 +10258,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         style={{
                           fontSize: 10,
                           fontWeight: 700,
-                          color: d.delta > 0 ? '#22c55e' : d.delta < 0 ? '#ef4444' : '#fff',
+                          color:
+                            d.delta > 0
+                              ? 'var(--accent, #00e68a)'
+                              : d.delta < 0
+                                ? 'var(--danger, #ff4757)'
+                                : 'var(--text, #f8fafc)',
                           minWidth: 50,
                           textAlign: 'right',
                         }}
@@ -9956,7 +10280,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           )}
 
           <button
-            style={{ ...BTN_GHOST, width: '100%', marginTop: 8 }}
+            style={{ minHeight: 44, ...BTN_GHOST, width: '100%', marginTop: 8 }}
             onClick={() => {
               if (!done) return;
               // Текст собирает движок: тот же отчёт, что в дневнике и на экране.
@@ -10000,7 +10324,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           <button
             type="button"
             data-act="session-done-close"
-            style={{ ...BTN, width: '100%', marginTop: 8 }}
+            style={{ minHeight: 44, ...BTN, width: '100%', marginTop: 8 }}
             onClick={() => {
               // Итог — конечный экран плеера: явный выход обратно в зону проведения.
               try {
@@ -10013,7 +10337,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             ✓ Готово — к тренировкам
           </button>
           <button
-            style={{ ...BTN_GHOST, width: '100%', marginTop: 8 }}
+            style={{ minHeight: 44, ...BTN_GHOST, width: '100%', marginTop: 8 }}
             onClick={() => {
               // Только свою запись: иначе кнопка стирала бы уже начатую тренировку
               // (вторая вкладка/виджет), легшую в ключ после завершения.
@@ -10038,7 +10362,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           </button>
           {days.length > 1 && dayIdx < days.length - 1 && (
             <button
-              style={{ ...BTN, width: '100%', marginTop: 8 }}
+              style={{ minHeight: 44, ...BTN, width: '100%', marginTop: 8 }}
               onClick={() => {
                 setDone(null);
                 setDoneMoreOpen(false);
@@ -10092,7 +10416,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               position: 'fixed',
               inset: 0,
               zIndex: 9600,
-              background: 'rgba(0,0,0,0.62)',
+              background: 'rgba(6, 8, 12, 0.82)',
               display: 'flex',
               alignItems: 'flex-end',
               justifyContent: 'center',
@@ -10105,14 +10429,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               style={{
                 width: '100%',
                 maxWidth: 420,
-                background: '#141821',
-                border: '1px solid rgba(255,255,255,0.10)',
-                borderRadius: 16,
+                background: 'var(--surface-1, #12161d)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                borderRadius: 'var(--ath-radius, 14px)',
                 padding: 14,
-                boxShadow: '0 18px 40px rgba(0,0,0,0.45)',
+                boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
               }}
             >
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginBottom: 6 }}>Завершить тренировку?</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
+                Завершить тренировку?
+              </div>
               {(() => {
                 const liveExit = liveSessionRef.current ?? session;
                 const setsDoneCount = (liveExit?.exercises || []).reduce((s, e) => s + (e.sets || []).length, 0);
@@ -10142,9 +10468,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           key={label}
                           style={{
                             padding: '7px 8px',
-                            borderRadius: 10,
-                            background: 'rgba(255,255,255,0.04)',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
+                            background: 'var(--surface-2, #181d26)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           }}
                         >
                           <div
@@ -10153,7 +10479,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             {label}
                           </div>
                           <div
-                            style={{ fontSize: 13, color: '#fff', fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}
+                            style={{
+                              fontSize: 13,
+                              color: 'var(--text, #f8fafc)',
+                              fontWeight: 900,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
                           >
                             {value}
                           </div>
@@ -10161,11 +10492,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       ))}
                     </div>
                     {prCnt > 0 && (
-                      <div style={{ fontSize: 11, color: '#fde68a', fontWeight: 800, marginBottom: 8 }}>
+                      <div style={{ fontSize: 11, color: 'var(--warning, #ffa502)', fontWeight: 800, marginBottom: 8 }}>
                         🏆 Новых рекордов в подходе: {prCnt}
                       </div>
                     )}
-                    <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45, marginBottom: 8 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.45, marginBottom: 8 }}>
                       Записанные подходы сохранятся в дневник, незаполненные останутся в плане.
                     </div>
                     <div
@@ -10194,10 +10525,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             style={{
                               minHeight: 44,
                               minWidth: 44,
-                              borderRadius: 12,
-                              border: active ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.14)',
-                              background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
-                              color: active ? 'var(--accent)' : '#fff',
+                              borderRadius: 'var(--ath-radius, 14px)',
+                              border: active
+                                ? '1px solid var(--accent, #00e68a)'
+                                : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                              background: active
+                                ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                                : 'var(--surface-2, #181d26)',
+                              color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                               fontSize: 12,
                               fontWeight: 800,
                               cursor: 'pointer',
@@ -10230,10 +10565,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           boxSizing: 'border-box',
                           minHeight: 44,
                           marginTop: 4,
-                          borderRadius: 10,
-                          border: '1px solid rgba(255,255,255,0.14)',
-                          background: 'rgba(255,255,255,0.04)',
-                          color: '#fff',
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
                           padding: '8px 10px',
                           fontSize: 12,
                         }}

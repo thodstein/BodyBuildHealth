@@ -34,7 +34,7 @@ const ZONE_LABEL: Record<Zone, string> = {
 };
 
 const ACCENT = 'var(--accent, #00e68a)';
-const BODY = 'rgba(255,255,255,0.14)';
+const BODY = 'var(--border-strong, rgba(255,255,255,0.16))';
 
 /** Простая силуэт-схема: голова, торс, руки, ноги; целевая зона подсвечена. */
 export const BbExerciseIllustration: React.FC<BbExerciseIllustrationProps> = ({ muscle, size = 64 }) => {

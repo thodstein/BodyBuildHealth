@@ -70,10 +70,9 @@ export const WeekDaySelector: React.FC<WeekDaySelectorProps> = ({
       style={{
         padding: 14,
         borderRadius: 18,
-        background: 'linear-gradient(135deg, #18181b 0%, #1e1e22 100%)',
+        background: 'var(--surface-1, #12161d)',
         border: '1px solid rgba(255,255,255,0.06)',
         boxShadow: '0 6px 24px rgba(0,0,0,0.18)',
-        backdropFilter: 'blur(8px)',
       }}
     >
       <div
@@ -161,7 +160,7 @@ export const WeekDaySelector: React.FC<WeekDaySelectorProps> = ({
             padding: '7px 12px',
             borderRadius: 10,
             border: selectedDate === today ? '1.5px solid #00e68a' : '1px solid rgba(0,230,138,0.18)',
-            background: selectedDate === today ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : 'rgba(0,230,138,0.08)',
+            background: selectedDate === today ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'rgba(0,230,138,0.08)',
             color: selectedDate === today ? '#000' : '#00e68a',
             fontSize: 10,
             fontWeight: 800,
@@ -232,9 +231,9 @@ export const WeekDaySelector: React.FC<WeekDaySelectorProps> = ({
                 borderRadius: 14,
                 cursor: 'pointer',
                 background: isSelected
-                  ? 'linear-gradient(135deg,#00e68a,#00c8a0)'
+                  ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
                   : isToday
-                    ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(0,200,160,0.08))'
+                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                     : hasData
                       ? 'rgba(255,255,255,0.03)'
                       : 'transparent',
@@ -268,9 +267,9 @@ export const WeekDaySelector: React.FC<WeekDaySelectorProps> = ({
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.background = isSelected
-                  ? 'linear-gradient(135deg,#00e68a,#00c8a0)'
+                  ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
                   : isToday
-                    ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(0,200,160,0.08))'
+                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                     : hasData
                       ? 'rgba(255,255,255,0.03)'
                       : 'transparent';

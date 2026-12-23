@@ -381,28 +381,29 @@ const editorBaseOf = (n: CoachNote): EditorBase => ({
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  minHeight: 44,
-  borderRadius: 12,
+  minHeight: 48,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   padding: '10px 12px',
   fontSize: 16,
-  color: '#fff',
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  color: 'var(--text, #f8fafc)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   outline: 'none',
   boxSizing: 'border-box',
 };
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: 14,
 };
 
 const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   minHeight: 44,
   padding: '8px 14px',
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   fontSize: 12.5,
   fontWeight: 800,
   cursor: 'pointer',
@@ -410,14 +411,14 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   border:
     tone === 'primary'
       ? '1px solid transparent'
-      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'rgba(255,255,255,0.14)'}`,
-  color: tone === 'primary' ? '#2a1a02' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
+      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+  color: tone === 'primary' ? 'var(--accent-contrast, #2a1a02)' : tone === 'danger' ? '#fca5a5' : 'var(--text-secondary, rgba(248,250,252,0.82))',
   background:
     tone === 'primary'
-      ? `linear-gradient(135deg, ${AMBER}, #f97316)`
+      ? 'var(--accent-gradient, linear-gradient(135deg, #f59e0b, #f97316))'
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
-        : 'rgba(255,255,255,0.05)',
+        : 'var(--surface-2, #181d26)',
 });
 
 const fmtDate = (iso: string, locale: Locale): string =>
@@ -3180,8 +3181,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{
               padding: '1px 5px',
               borderRadius: 5,
-              background: 'rgba(255,255,255,0.09)',
-              border: '1px solid rgba(255,255,255,0.10)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               fontSize: 11.5,
               wordBreak: 'break-word',
             }}
@@ -3259,7 +3260,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{
               fontSize: size,
               fontWeight: 800,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               margin: bi ? '10px 0 4px' : '0 0 4px',
               lineHeight: 1.35,
               wordBreak: 'break-word',
@@ -3277,7 +3278,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             data-md="p"
             style={{
               fontSize: 12.5,
-              color: 'rgba(255,255,255,0.82)',
+              color: 'var(--text-secondary, rgba(248,250,252,0.82))',
               lineHeight: 1.55,
               margin: bi ? '8px 0 0' : 0,
               whiteSpace: 'pre-wrap',
@@ -3321,7 +3322,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             <span
               style={{
                 whiteSpace: 'pre-wrap',
-                color: item.checked ? colors.textSubtle : 'rgba(255,255,255,0.82)',
+                color: item.checked ? colors.textSubtle : 'var(--text-secondary, rgba(248,250,252,0.82))',
                 textDecoration: item.checked ? 'line-through' : undefined,
               }}
             >
@@ -3347,10 +3348,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{
               margin: bi ? '8px 0 0' : 0,
               padding: '8px 10px',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(255,255,255,0.05)',
-              color: '#fff',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
               fontSize: 12,
               lineHeight: 1.5,
               overflowX: 'auto',
@@ -3387,7 +3388,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <hr
             key={key}
             data-md="hr"
-            style={{ border: 'none', borderTop: '1px solid rgba(255,255,255,0.14)', margin: '10px 0' }}
+            style={{ border: 'none', borderTop: '1px solid var(--border-strong, rgba(255,255,255,0.16))', margin: '10px 0' }}
           />
         );
       }
@@ -4910,13 +4911,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const folderFilterChipStyle = (active: boolean): React.CSSProperties => ({
     minHeight: 44,
     padding: '4px 12px',
-    borderRadius: 999,
+    borderRadius: 'var(--ath-radius-sm, 10px)',
     fontSize: 11.5,
     fontWeight: 700,
     cursor: 'pointer',
-    border: `1px solid ${active ? withAlpha(AMBER, '88') : 'rgba(255,255,255,0.14)'}`,
-    background: active ? withAlpha(AMBER, '26') : 'rgba(255,255,255,0.05)',
-    color: active ? AMBER : 'rgba(255,255,255,0.82)',
+    border: `1px solid ${active ? withAlpha(AMBER, '88') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+    background: active ? withAlpha(AMBER, '26') : 'var(--surface-2, #181d26)',
+    color: active ? AMBER : 'var(--text-secondary, rgba(248,250,252,0.82))',
     fontVariantNumeric: 'tabular-nums',
   });
   const emptyHint = (): string => {
@@ -5010,7 +5011,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               <NativeIcon name="file" size={16} />
             </span>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>{L('Заметки')}</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Заметки')}</div>
               <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
                 {pick(locale, `${liveCount} из ${COACH_NOTES_MAX}`, `${liveCount} of ${COACH_NOTES_MAX}`)}
                 {trashCount > 0 ? pick(locale, ` · в корзине ${trashCount}`, ` · in trash ${trashCount}`) : ''}
@@ -5211,9 +5212,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{
               marginTop: 8,
               padding: '10px 12px',
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(255,255,255,0.03)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
               display: 'flex',
               flexDirection: 'column',
               gap: 8,
@@ -5320,9 +5321,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{
               marginTop: 8,
               padding: '10px 12px',
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(255,255,255,0.03)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
               display: 'flex',
               flexDirection: 'column',
               gap: 8,
@@ -5538,13 +5539,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       minHeight: 44,
                       minWidth: 44,
                       padding: '4px 10px',
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       fontSize: 11.5,
                       fontWeight: 700,
                       cursor: 'pointer',
-                      border: `1px solid ${folderColorDraft == null ? withAlpha(AMBER, '88') : 'rgba(255,255,255,0.14)'}`,
-                      background: folderColorDraft == null ? withAlpha(AMBER, '26') : 'rgba(255,255,255,0.05)',
-                      color: folderColorDraft == null ? AMBER : 'rgba(255,255,255,0.82)',
+                      border: `1px solid ${folderColorDraft == null ? withAlpha(AMBER, '88') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                      background: folderColorDraft == null ? withAlpha(AMBER, '26') : 'var(--surface-2, #181d26)',
+                      color: folderColorDraft == null ? AMBER : 'var(--text-secondary, rgba(248,250,252,0.82))',
                     }}
                   >
                     {L('Без цвета')}
@@ -5565,12 +5566,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           minWidth: 44,
                           minHeight: 44,
                           padding: 0,
-                          borderRadius: 12,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          border: `1px solid ${active ? hex : 'rgba(255,255,255,0.14)'}`,
+                          border: `1px solid ${active ? hex : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
                           background: withAlpha(hex, active ? '44' : '1f'),
                         }}
                       >
@@ -5579,7 +5580,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           style={{
                             width: 16,
                             height: 16,
-                            borderRadius: 999,
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
                             background: hex,
                             display: 'inline-block',
                           }}
@@ -5647,9 +5648,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         flexWrap: 'wrap',
                         alignItems: 'center',
                         padding: '6px 8px',
-                        borderRadius: 10,
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        background: 'rgba(255,255,255,0.03)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background: 'var(--surface-2, #181d26)',
                       }}
                     >
                       <span
@@ -5657,7 +5658,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         style={{
                           width: 10,
                           height: 10,
-                          borderRadius: 999,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           background: hex,
                           flexShrink: 0,
                         }}
@@ -5669,7 +5670,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           minWidth: 80,
                           fontSize: 12.5,
                           fontWeight: 700,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           wordBreak: 'break-word',
                         }}
                       >
@@ -5682,7 +5683,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           style={{
                             fontSize: 10.5,
                             padding: '2px 7px',
-                            borderRadius: 999,
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
                             border: `1px solid ${withAlpha(AMBER, '59')}`,
                             background: withAlpha(AMBER, '1f'),
                             color: AMBER,
@@ -5772,7 +5773,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{
               marginTop: 8,
               padding: '10px 12px',
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: `1px solid ${withAlpha(AMBER, '55')}`,
               background: withAlpha(AMBER, '12'),
               display: 'flex',
@@ -5787,7 +5788,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 `File “${importPending.fileName}”: notes ${importPending.items.length}${importPending.folders.length > 0 ? `, folders ${importPending.folders.length}` : ''}${importPending.skipped > 0 ? `, skipped rows: ${importPending.skipped}` : ''}${importPending.attachmentsDropped > 0 ? `, without attachments (file bytes are not included in JSON): ${importPending.attachmentsDropped}` : ''}. Existing notes are not replaced: identical duplicates are skipped, and notes with a taken id and different content get a new id.`,
               )}
             </div>
-            <div data-notes="import-counts" style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.45 }}>
+            <div data-notes="import-counts" style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
               {pick(
                 locale,
                 `Будет добавлено: ${importPreview.added}${importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}${importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}${importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}`,
@@ -6067,8 +6068,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     maxHeight: 240,
                     overflowY: 'auto',
                     padding: 4,
-                    borderRadius: 12,
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: colors.bgSolid,
                   }}
                 >
@@ -6094,10 +6095,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           minHeight: 44,
                           textAlign: 'left',
                           padding: '8px 10px',
-                          borderRadius: 10,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           border: `1px solid ${active ? withAlpha(AMBER, '66') : 'transparent'}`,
-                          background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
-                          color: '#fff',
+                          background: active ? withAlpha(AMBER, '20') : 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
                           fontSize: 12.5,
                           fontWeight: active ? 800 : 600,
                           cursor: 'pointer',
@@ -6204,13 +6205,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   style={{
                     minHeight: 44,
                     padding: '4px 12px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     fontSize: 11.5,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    border: `1px solid ${active ? withAlpha(AMBER, '88') : 'rgba(255,255,255,0.14)'}`,
-                    background: active ? withAlpha(AMBER, '26') : 'rgba(255,255,255,0.05)',
-                    color: active ? AMBER : 'rgba(255,255,255,0.82)',
+                    border: `1px solid ${active ? withAlpha(AMBER, '88') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                    background: active ? withAlpha(AMBER, '26') : 'var(--surface-2, #181d26)',
+                    color: active ? AMBER : 'var(--text-secondary, rgba(248,250,252,0.82))',
                   }}
                 >
                   {L(label)}
@@ -6234,13 +6235,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               style={{
                 minHeight: 44,
                 padding: '4px 10px',
-                borderRadius: 999,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 fontSize: 11.5,
                 fontWeight: 700,
                 cursor: 'pointer',
-                border: `1px solid ${tagFilter === 'all' ? withAlpha(AMBER, '88') : 'rgba(255,255,255,0.14)'}`,
-                background: tagFilter === 'all' ? withAlpha(AMBER, '26') : 'rgba(255,255,255,0.05)',
-                color: tagFilter === 'all' ? AMBER : 'rgba(255,255,255,0.82)',
+                border: `1px solid ${tagFilter === 'all' ? withAlpha(AMBER, '88') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                background: tagFilter === 'all' ? withAlpha(AMBER, '26') : 'var(--surface-2, #181d26)',
+                color: tagFilter === 'all' ? AMBER : 'var(--text-secondary, rgba(248,250,252,0.82))',
               }}
             >
               {L('Все')}
@@ -6258,13 +6259,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   style={{
                     minHeight: 44,
                     padding: '4px 10px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     fontSize: 11.5,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    border: `1px solid ${active ? withAlpha(AMBER, '88') : 'rgba(255,255,255,0.14)'}`,
-                    background: active ? withAlpha(AMBER, '26') : 'rgba(255,255,255,0.05)',
-                    color: active ? AMBER : 'rgba(255,255,255,0.82)',
+                    border: `1px solid ${active ? withAlpha(AMBER, '88') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                    background: active ? withAlpha(AMBER, '26') : 'var(--surface-2, #181d26)',
+                    color: active ? AMBER : 'var(--text-secondary, rgba(248,250,252,0.82))',
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
@@ -6357,7 +6358,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           </div>
           {editorLockedGate ? (
             <div data-notes="lock-gate" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('🔒 Заметка заблокирована')}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('🔒 Заметка заблокирована')}</div>
               <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
                 {pick(
                   locale,
@@ -6964,7 +6965,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       style={{
                         fontSize: 11,
                         padding: '2px 8px',
-                        borderRadius: 999,
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
                         border: `1px solid ${withAlpha(AMBER, '59')}`,
                         background: withAlpha(AMBER, '1f'),
                         color: AMBER,
@@ -7195,9 +7196,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         position: 'relative',
                         padding: 6,
                         paddingRight: 44,
-                        borderRadius: 12,
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        background: 'rgba(255,255,255,0.04)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background: 'var(--surface-2, #181d26)',
                         maxWidth: 240,
                       }}
                     >
@@ -7226,7 +7227,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       ) : a.kind === 'pdf' ? (
                         <div
                           data-notes="attach-kind-label"
-                          style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', padding: '8px 4px' }}
+                          style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)', padding: '8px 4px' }}
                         >
                           📄 PDF
                         </div>
@@ -7309,7 +7310,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           padding: 0,
                           border: 'none',
                           background: 'transparent',
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           cursor: 'pointer',
                           display: 'grid',
                           placeItems: 'center',
@@ -7321,7 +7322,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             width: 24,
                             height: 24,
                             borderRadius: 8,
-                            border: '1px solid rgba(255,255,255,0.16)',
+                            border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                             background: 'rgba(0,0,0,0.45)',
                             fontSize: 12,
                             lineHeight: '22px',
@@ -7413,7 +7414,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       placeholder={pick(locale, `Пункт ${i + 1}`, `Item ${i + 1}`)}
                       aria-label={pick(locale, `Пункт чек-листа ${i + 1}`, `Checklist item ${i + 1}`)}
                       data-notes="checklist-input"
-                      style={{ ...inputStyle, flex: 1, minHeight: 44, padding: '7px 10px', fontSize: 16 }}
+                      style={{ ...inputStyle, flex: 1, minHeight: 48, padding: '7px 10px', fontSize: 16 }}
                     />
                     <button
                       type="button"
@@ -7526,9 +7527,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       style={{
                         marginTop: ti === 0 ? 0 : 10,
                         padding: '8px 10px',
-                        borderRadius: 12,
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        background: 'rgba(255,255,255,0.03)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background: 'var(--surface-2, #181d26)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 6,
@@ -7567,7 +7568,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 data-col-index={ci}
                                 style={{
                                   ...inputStyle,
-                                  minHeight: 44,
+                                  minHeight: 48,
                                   padding: '7px 8px',
                                   fontSize: 16,
                                   fontWeight: 700,
@@ -7626,7 +7627,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 data-col-index={ci}
                                 style={{
                                   ...inputStyle,
-                                  minHeight: 44,
+                                  minHeight: 48,
                                   padding: '7px 8px',
                                   fontSize: 16,
                                   flex: '1 1 110px',
@@ -7786,8 +7787,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           maxHeight: 240,
                           overflowY: 'auto',
                           padding: 4,
-                          borderRadius: 12,
-                          border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           background: colors.bgSolid,
                         }}
                       >
@@ -7813,10 +7814,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 minHeight: 44,
                                 textAlign: 'left',
                                 padding: '8px 10px',
-                                borderRadius: 10,
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
                                 border: `1px solid ${active ? withAlpha(AMBER, '66') : 'transparent'}`,
-                                background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
-                                color: '#fff',
+                                background: active ? withAlpha(AMBER, '20') : 'var(--surface-2, #181d26)',
+                                color: 'var(--text, #f8fafc)',
                                 fontSize: 12.5,
                                 fontWeight: active ? 800 : 600,
                                 cursor: 'pointer',
@@ -7879,8 +7880,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           maxHeight: 240,
                           overflowY: 'auto',
                           padding: 4,
-                          borderRadius: 12,
-                          border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           background: colors.bgSolid,
                         }}
                       >
@@ -7910,10 +7911,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 gap: 8,
                                 textAlign: 'left',
                                 padding: '8px 10px',
-                                borderRadius: 10,
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
                                 border: `1px solid ${active ? withAlpha(AMBER, '66') : 'transparent'}`,
-                                background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
-                                color: '#fff',
+                                background: active ? withAlpha(AMBER, '20') : 'var(--surface-2, #181d26)',
+                                color: 'var(--text, #f8fafc)',
                                 fontSize: 12.5,
                                 fontWeight: active ? 800 : 600,
                                 cursor: 'pointer',
@@ -7926,7 +7927,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   style={{
                                     width: 10,
                                     height: 10,
-                                    borderRadius: 999,
+                                    borderRadius: 'var(--ath-radius-sm, 10px)',
                                     background: hex,
                                     flexShrink: 0,
                                   }}
@@ -8017,9 +8018,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       style={{
                         marginTop: 8,
                         padding: '10px 12px',
-                        borderRadius: 12,
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        background: 'rgba(255,255,255,0.03)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background: 'var(--surface-2, #181d26)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 8,
@@ -8064,10 +8065,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                     minHeight: 44,
                                     textAlign: 'left',
                                     padding: '6px 10px',
-                                    borderRadius: 10,
-                                    border: `1px solid ${active ? withAlpha(AMBER, '66') : 'rgba(255,255,255,0.10)'}`,
-                                    background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
-                                    color: '#fff',
+                                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                                    border: `1px solid ${active ? withAlpha(AMBER, '66') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                                    background: active ? withAlpha(AMBER, '20') : 'var(--surface-2, #181d26)',
+                                    color: 'var(--text, #f8fafc)',
                                     fontSize: 12,
                                     cursor: 'pointer',
                                     display: 'flex',
@@ -8096,22 +8097,22 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               data-notes="history-preview"
                               style={{
                                 padding: '8px 10px',
-                                borderRadius: 10,
-                                border: '1px solid rgba(255,255,255,0.10)',
-                                background: 'rgba(255,255,255,0.03)',
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                background: 'var(--surface-2, #181d26)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 gap: 4,
                               }}
                             >
-                              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', wordBreak: 'break-word' }}>
+                              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', wordBreak: 'break-word' }}>
                                 {selectedHistoryVersion.title || L('Без заголовка')}
                               </div>
                               {selectedHistoryVersion.body ? (
                                 <div
                                   style={{
                                     fontSize: 12,
-                                    color: 'rgba(255,255,255,0.78)',
+                                    color: 'var(--text-secondary, rgba(248,250,252,0.82))',
                                     whiteSpace: 'pre-wrap',
                                     wordBreak: 'break-word',
                                     lineHeight: 1.5,
@@ -8289,10 +8290,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               tabIndex={-1}
               style={{
                 ...cardStyle,
-                borderColor: n.pinned ? withAlpha(AMBER, '59') : 'rgba(255,255,255,0.10)',
-                background: n.pinned
-                  ? `linear-gradient(160deg, ${withAlpha(AMBER, '14')}, rgba(255,255,255,0.02))`
-                  : cardStyle.background,
+                borderColor: n.pinned ? withAlpha(AMBER, '59') : 'var(--border-subtle, rgba(255,255,255,0.08))',
+                background: n.pinned ? withAlpha(AMBER, '14') : cardStyle.background,
               }}
             >
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
@@ -8334,7 +8333,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       style={{
                         fontSize: 13.5,
                         fontWeight: 800,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         lineHeight: 1.35,
                         wordBreak: 'break-word',
                         minWidth: 0,
@@ -8359,7 +8358,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         style={{
                           fontSize: 10.5,
                           padding: '2px 7px',
-                          borderRadius: 999,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           border: `1px solid ${withAlpha(AMBER, '59')}`,
                           background: withAlpha(AMBER, '24'),
                           color: AMBER,
@@ -8548,7 +8547,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               data-note-id={n.id}
                               style={{
                                 fontSize: 12.5,
-                                color: 'rgba(255,255,255,0.82)',
+                                color: 'var(--text-secondary, rgba(248,250,252,0.82))',
                                 marginTop: 5,
                                 lineHeight: 1.5,
                                 display: 'flex',
@@ -8562,7 +8561,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             <div
                               style={{
                                 fontSize: 12.5,
-                                color: 'rgba(255,255,255,0.72)',
+                                color: 'var(--text-dim, rgba(248,250,252,0.68))',
                                 marginTop: 5,
                                 lineHeight: 1.5,
                                 whiteSpace: 'pre-wrap',
@@ -8641,7 +8640,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               borderCollapse: 'collapse',
                               width: '100%',
                               fontSize: 12,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                             }}
                           >
                             <thead>
@@ -8652,8 +8651,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                     style={{
                                       textAlign: 'left',
                                       padding: '4px 8px',
-                                      border: '1px solid rgba(255,255,255,0.14)',
-                                      background: 'rgba(255,255,255,0.06)',
+                                      border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                      background: 'var(--surface-2, #181d26)',
                                       fontWeight: 800,
                                       wordBreak: 'break-word',
                                     }}
@@ -8671,7 +8670,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                       key={ci}
                                       style={{
                                         padding: '4px 8px',
-                                        border: '1px solid rgba(255,255,255,0.10)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         wordBreak: 'break-word',
                                       }}
                                     >
@@ -8726,8 +8725,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                       padding: 0,
                                       width: 88,
                                       height: 88,
-                                      border: '1px solid rgba(255,255,255,0.14)',
-                                      borderRadius: 12,
+                                      border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                      borderRadius: 'var(--ath-radius-sm, 10px)',
                                       background: 'transparent',
                                       cursor: 'pointer',
                                       overflow: 'hidden',
@@ -8768,8 +8767,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 style={{
                                   fontSize: 11,
                                   color: colors.textSubtle,
-                                  border: '1px dashed rgba(255,255,255,0.18)',
-                                  borderRadius: 10,
+                                  border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
+                                  borderRadius: 'var(--ath-radius-sm, 10px)',
                                   padding: '10px 12px',
                                 }}
                               >
@@ -8782,8 +8781,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 style={{
                                   fontSize: 11,
                                   color: colors.textSubtle,
-                                  border: '1px dashed rgba(255,255,255,0.18)',
-                                  borderRadius: 10,
+                                  border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
+                                  borderRadius: 'var(--ath-radius-sm, 10px)',
                                   padding: '10px 12px',
                                 }}
                               >
@@ -8825,8 +8824,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             style={{
                               fontSize: 11,
                               color: colors.textSubtle,
-                              border: '1px dashed rgba(255,255,255,0.18)',
-                              borderRadius: 10,
+                              border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               padding: '8px 12px',
                             }}
                           >
@@ -8839,8 +8838,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             style={{
                               fontSize: 11,
                               color: colors.textSubtle,
-                              border: '1px dashed rgba(255,255,255,0.18)',
-                              borderRadius: 10,
+                              border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               padding: '8px 12px',
                             }}
                           >
@@ -8858,8 +8857,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               style={{
                                 fontSize: 11,
                                 color: colors.textSubtle,
-                                border: '1px dashed rgba(255,255,255,0.18)',
-                                borderRadius: 10,
+                                border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
                                 padding: '8px 12px',
                               }}
                             >
@@ -8875,7 +8874,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           >
                             <span
                               data-notes="attach-kind-label"
-                              style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}
+                              style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}
                             >
                               📄 PDF
                             </span>
@@ -8945,9 +8944,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   padding: '4px 6px',
                                   borderRadius: 8,
                                   cursor: 'pointer',
-                                  border: '1px solid rgba(255,255,255,0.08)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   background: 'transparent',
-                                  color: c.done ? colors.textSubtle : '#fff',
+                                  color: c.done ? colors.textSubtle : 'var(--text, #f8fafc)',
                                   fontSize: 12,
                                   textDecoration: c.done ? 'line-through' : undefined,
                                 }}
@@ -8960,7 +8959,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                     height: 16,
                                     marginTop: 1,
                                     borderRadius: 5,
-                                    border: `1px solid ${c.done ? withAlpha(AMBER, '99') : 'rgba(255,255,255,0.25)'}`,
+                                    border: `1px solid ${c.done ? withAlpha(AMBER, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
                                     background: c.done ? withAlpha(AMBER, '33') : 'transparent',
                                     color: AMBER,
                                     fontSize: 11,
@@ -9007,10 +9006,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               style={{
                                 fontSize: 10.5,
                                 padding: '3px 8px',
-                                borderRadius: 999,
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
                                 color: colors.textSubtle,
-                                background: 'rgba(255,255,255,0.05)',
-                                border: '1px solid rgba(255,255,255,0.12)',
+                                background: 'var(--surface-2, #181d26)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                               }}
                             >
                               {L('Без папки')}
@@ -9026,7 +9025,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             style={{
                               fontSize: 10.5,
                               padding: '3px 8px',
-                              borderRadius: 999,
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: 5,
@@ -9040,7 +9039,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               style={{
                                 width: 8,
                                 height: 8,
-                                borderRadius: 999,
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
                                 background: hex,
                                 display: 'inline-block',
                               }}
@@ -9069,7 +9068,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               display: 'inline-flex',
                               alignItems: 'center',
                               padding: '3px 10px',
-                              borderRadius: 999,
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               cursor: 'pointer',
                               color: AMBER,
                               background: withAlpha(AMBER, '1f'),
@@ -9085,7 +9084,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         style={{
                           fontSize: 10.5,
                           padding: '3px 8px',
-                          borderRadius: 999,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           color: AMBER,
                           background: withAlpha(AMBER, '1f'),
                           border: `1px solid ${withAlpha(AMBER, '40')}`,
@@ -9151,7 +9150,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         style={{
                           fontSize: 10.5,
                           padding: '3px 8px',
-                          borderRadius: 999,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           color: AMBER,
                           background: withAlpha(AMBER, '1f'),
                           border: `1px solid ${withAlpha(AMBER, '40')}`,
@@ -9448,7 +9447,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <img
             src={viewer.url}
             alt={L('Вложение заметки')}
-            style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 12, objectFit: 'contain' }}
+            style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 'var(--ath-radius-sm, 10px)', objectFit: 'contain' }}
           />
           <button
             ref={viewerCloseRef}
@@ -9466,10 +9465,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               minWidth: 44,
               minHeight: 44,
               padding: '10px 14px',
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               background: 'rgba(0,0,0,0.6)',
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               fontSize: 14,
               fontWeight: 800,
               cursor: 'pointer',
@@ -9492,10 +9491,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               bottom: 28,
               minHeight: 44,
               padding: '10px 16px',
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               background: 'rgba(0,0,0,0.6)',
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               fontSize: 12.5,
               fontWeight: 800,
               cursor: 'pointer',

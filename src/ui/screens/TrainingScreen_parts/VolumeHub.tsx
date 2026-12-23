@@ -11,21 +11,17 @@ import type { ProExerciseRow } from '../../../engines/volume-optimizer-pro.engin
 import { ruCount } from '../../../engines/ru-plural';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--accent, #00e68a)';
 const ROWS_KEY = 'he_volume_hub_rows_v1';
 const RU_ROWS: readonly [string, string, string] = ['строка', 'строки', 'строк'];
-const GLASS: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.42)',
-  border: '1px solid rgba(255,255,255,0.07)',
-  backdropFilter: 'blur(12px)',
-  transition: 'all 0.18s ease',
-};
 const CARD: React.CSSProperties = {
-  ...GLASS,
-  borderRadius: 14,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
   padding: 12,
   marginBottom: 10,
-  transition: 'all 0.18s ease',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
+  transition: 'border-color 0.18s ease, background-color 0.18s ease',
 };
 
 type HubMode = 'volume' | 'tonnage' | 'plates';
@@ -35,7 +31,7 @@ const MODE_DEFS: Array<{ m: HubMode; label: string; icon: string; desc: string; 
     m: 'volume',
     label: 'Объём',
     icon: '📐',
-    accent: '#22c55e',
+    accent: 'var(--success, #2ed573)',
     desc: 'MEV/MAV/MRV, оптимизация, SFR, прогрессия',
     hint: 'По мышцам · сеты vs MEV/MAV/MRV · частота · SFR',
   },
@@ -43,7 +39,7 @@ const MODE_DEFS: Array<{ m: HubMode; label: string; icon: string; desc: string; 
     m: 'tonnage',
     label: 'Тоннаж',
     icon: '⚖️',
-    accent: '#3b82f6',
+    accent: 'var(--info, #1e90ff)',
     desc: 'Тоннаж/КПШ/УОИ, Прилепин + INOL',
     hint: 'вес×репы×сеты · INOL · зоны Прилепина · становая ×0.75',
   },
@@ -51,7 +47,7 @@ const MODE_DEFS: Array<{ m: HubMode; label: string; icon: string; desc: string; 
     m: 'plates',
     label: 'Блины',
     icon: '🥞',
-    accent: '#f59e0b',
+    accent: 'var(--warning, #ffa502)',
     desc: 'Грифы 8 типов, блины, %1RM, разминка',
     hint: 'Подбор блинов · 1RM-пресеты · SVG грифа · разминка',
   },
@@ -144,43 +140,31 @@ export const VolumeHub: React.FC<{
 
   return (
     <div
-      className="train-volumehub"
-      style={{ padding: '10px 8px 18px', color: '#fff', maxWidth: 760, margin: '0 auto' }}
+      className="train-volumehub ath-scope"
+      style={{ padding: '10px 8px 18px', color: 'var(--text, #f8fafc)', maxWidth: 760, margin: '0 auto' }}
     >
       {/* header */}
       <div
         style={{
           ...CARD,
           padding: '14px 14px 12px',
-          background: 'linear-gradient(135deg,rgba(34,197,94,0.10),rgba(59,130,246,0.07))',
-          border: '1px solid rgba(34,197,94,0.18)',
+          border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
           position: 'relative',
           overflow: 'hidden',
         }}
       >
-        <div
-          style={{
-            position: 'absolute',
-            top: -18,
-            right: -18,
-            width: 110,
-            height: 110,
-            borderRadius: 110,
-            background: 'radial-gradient(circle,rgba(34,197,94,0.16),transparent 70%)',
-            pointerEvents: 'none',
-          }}
-        />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           <div
             style={{
               width: 34,
               height: 34,
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'linear-gradient(135deg,#00e68a,#00c853)',
-              color: '#000',
+              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
+              color: ACCENT,
               fontWeight: 900,
               fontSize: 16,
             }}
@@ -188,8 +172,8 @@ export const VolumeHub: React.FC<{
             📐
           </div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#fff', lineHeight: 1 }}>Объём — единый хаб</div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.1 }}>Объём — единый хаб</div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}>
               MEV/MAV/MRV + тоннаж/КПШ + блины — один расчёт без дублей
             </div>
           </div>
@@ -198,8 +182,8 @@ export const VolumeHub: React.FC<{
               fontSize: 10,
               padding: '4px 8px',
               borderRadius: 20,
-              background: 'rgba(34,197,94,0.12)',
-              border: '1px solid rgba(34,197,94,0.22)',
+              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
               color: ACCENT,
               fontWeight: 800,
               whiteSpace: 'nowrap',
@@ -211,15 +195,15 @@ export const VolumeHub: React.FC<{
         <div
           style={{
             fontSize: 10,
-            color: '#fff',
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.06)',
-            borderRadius: 10,
+            color: 'var(--text-dim, rgba(248, 250, 252, 0.68))',
+            background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+            border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: '8px 10px',
             lineHeight: 1.45,
           }}
         >
-          <b style={{ color: '#fff' }}>Как читать:</b> «Объём» — по мышцам (сеты vs MEV/MAV/MRV, частота). «Тоннаж» —
+          <b style={{ color: 'var(--text, #f8fafc)' }}>Как читать:</b> «Объём» — по мышцам (сеты vs MEV/MAV/MRV, частота). «Тоннаж» —
           вес×репы×сеты + INOL + зоны Прилепина. «Блины» — подбор блинов под гриф/вес, 1RM-% пресеты, SVG. Строки
           сохраняются автоматически и общие для всех 3 вкладок. Источники: Israetel MEV/MAV/MRV, Helms 2019,
           Schoenfeld 2017, Prilepin 1974 + Hristov INOL.
@@ -242,11 +226,11 @@ export const VolumeHub: React.FC<{
                 padding: 10,
                 textAlign: 'left',
                 cursor: 'pointer',
-                borderTop: isActive ? `1px solid ${d.accent}55` : '1px solid rgba(255,255,255,0.07)',
-                borderRight: isActive ? `1px solid ${d.accent}55` : '1px solid rgba(255,255,255,0.07)',
-                borderBottom: isActive ? `1px solid ${d.accent}55` : '1px solid rgba(255,255,255,0.07)',
+                borderTop: isActive ? `1px solid ${d.accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                borderRight: isActive ? `1px solid ${d.accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                borderBottom: isActive ? `1px solid ${d.accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                 borderLeft: `3px solid ${d.accent}`,
-                background: isActive ? `${d.accent}12` : 'rgba(24,24,27,0.42)',
+                background: isActive ? 'var(--surface-2, #181d26)' : 'var(--surface-1, #12161d)',
                 minHeight: 72,
               }}
             >
@@ -261,10 +245,10 @@ export const VolumeHub: React.FC<{
               >
                 {d.icon} {d.label}
               </div>
-              <div style={{ fontSize: 12, fontWeight: 900, color: '#fff', lineHeight: 1.2, marginTop: 4 }}>
+              <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.2, marginTop: 4 }}>
                 {kpiText(d.m)}
               </div>
-              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)', marginTop: 4, lineHeight: 1.3 }}>{d.desc}</div>
+              <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', marginTop: 4, lineHeight: 1.3 }}>{d.desc}</div>
             </button>
           );
         })}
@@ -276,9 +260,8 @@ export const VolumeHub: React.FC<{
           position: 'static',
           margin: '-2px -8px 10px',
           padding: '8px',
-          background: 'rgba(10,10,12,0.72)',
-          backdropFilter: 'blur(10px)',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
+          background: 'var(--surface-1, #12161d)',
+          borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
           display: 'flex',
           gap: 6,
           overflowX: 'auto',
@@ -306,9 +289,9 @@ export const VolumeHub: React.FC<{
                 fontSize: 11,
                 fontWeight: 800,
                 whiteSpace: 'nowrap',
-                border: isActive ? `1px solid ${accent}` : '1px solid rgba(255,255,255,0.08)',
-                background: isActive ? `${accent}18` : 'rgba(255,255,255,0.04)',
-                color: isActive ? accent : '#fff',
+                border: isActive ? `1px solid ${accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                background: isActive ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                color: isActive ? accent : 'var(--text, #f8fafc)',
                 transition: 'all 0.16s',
               }}
             >
@@ -319,11 +302,11 @@ export const VolumeHub: React.FC<{
       </div>
 
       {/* content */}
-      <div style={{ ...CARD, padding: 0, overflow: 'hidden', background: 'rgba(24,24,27,0.30)' }}>
+      <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
         <div
           style={{
             padding: '8px 10px',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
+            borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
             display: 'flex',
             alignItems: 'center',
             gap: 8,
@@ -337,8 +320,8 @@ export const VolumeHub: React.FC<{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: `${active.accent}18`,
-              border: `1px solid ${active.accent}33`,
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
               fontSize: 14,
             }}
           >
@@ -348,7 +331,7 @@ export const VolumeHub: React.FC<{
             <div style={{ fontSize: 12, fontWeight: 900, color: active.accent }}>
               {active.label} · {active.desc}
             </div>
-            <div style={{ fontSize: 10, color: '#fff' }}>{active.hint}</div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{active.hint}</div>
           </div>
         </div>
         <div style={{ padding: 10 }}>
@@ -377,9 +360,9 @@ export const VolumeHub: React.FC<{
               flex: 1,
               padding: 10,
               borderRadius: 10,
-              border: '1px solid rgba(34,197,94,0.3)',
-              background: 'rgba(34,197,94,0.07)',
-              color: '#22c55e',
+              border: '1px solid var(--success, #2ed573)',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--success, #2ed573)',
               fontWeight: 800,
               fontSize: 11,
               cursor: 'pointer',
@@ -397,9 +380,9 @@ export const VolumeHub: React.FC<{
               flex: 1,
               padding: 10,
               borderRadius: 10,
-              border: '1px solid rgba(59,130,246,0.3)',
-              background: 'rgba(59,130,246,0.07)',
-              color: '#60a5fa',
+              border: '1px solid var(--info, #1e90ff)',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--info, #1e90ff)',
               fontWeight: 800,
               fontSize: 11,
               cursor: 'pointer',
@@ -417,9 +400,9 @@ export const VolumeHub: React.FC<{
               flex: 1,
               padding: 10,
               borderRadius: 10,
-              border: '1px solid rgba(245,158,11,0.3)',
-              background: 'rgba(245,158,11,0.07)',
-              color: '#f59e0b',
+              border: '1px solid var(--warning, #ffa502)',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--warning, #ffa502)',
               fontWeight: 800,
               fontSize: 11,
               cursor: 'pointer',
@@ -431,7 +414,7 @@ export const VolumeHub: React.FC<{
         )}
       </div>
 
-      <div style={{ fontSize: 10, color: '#fff', textAlign: 'center', marginTop: 10, lineHeight: 1.45, opacity: 0.9 }}>
+      <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}>
         Строки общие: «Объём», «Тоннаж» и «Блины» — три проекции одного VolumeInput ({ruCount(hubRows.length, RU_ROWS)}). Deep-link:
         ?volmode=volume|tonnage|plates&amp;weight=КГ.
       </div>

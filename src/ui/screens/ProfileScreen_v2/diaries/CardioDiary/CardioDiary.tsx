@@ -938,16 +938,13 @@ ${archiveNote}
               fontSize: 12.5,
               fontWeight: 600,
               lineHeight: 1.55,
-              color: 'rgba(255,255,255,0.85)',
-              background: 'rgba(255,255,255,0.05)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              borderRadius: 15,
+              color: 'var(--text-secondary, rgba(248,250,252,0.82))',
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius: 'var(--ath-radius, 14px)',
               padding: '12px 14px',
               marginTop: 12,
               marginBottom: 12,
-              boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
             }}
           >
             {HINT_ICON[weekHint.kind] ?? '💡'} {pick(locale, `Нед ${weekHint.week}:`, `Wk ${weekHint.week}:`)}{' '}

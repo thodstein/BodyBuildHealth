@@ -60,12 +60,12 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
           data-bb="session-sfr-toggle"
           onClick={() => setOpen((v) => !v)}
           style={{
-            minHeight: 36,
+            minHeight: 44,
             padding: '4px 10px',
             borderRadius: 8,
-            border: '1px solid rgba(56,189,248,0.35)',
-            background: 'rgba(56,189,248,0.08)',
-            color: '#93c5fd',
+            border: '1px solid var(--accent-cyan, #38bdf8)',
+            background: 'var(--info-soft, rgba(56,189,248,0.14))',
+            color: 'var(--info, #1e90ff)',
             fontSize: 10,
             fontWeight: 700,
             cursor: 'pointer',
@@ -74,7 +74,7 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
           {open ? '▲ Скрыть отклик SFR' : `📊 Отклик упражнения${blendedSfr != null ? ` (SFR ${blendedSfr}/5)` : ''}`}
         </button>
         {savedSummary && (
-          <span data-bb="session-sfr-saved" style={{ fontSize: 10, color: '#22c55e', fontWeight: 700 }}>
+          <span data-bb="session-sfr-saved" style={{ fontSize: 10, color: 'var(--accent, #00e68a)', fontWeight: 700 }}>
             ✓ Записано (личный SFR {savedSummary.personalSfr}/5
             {blendedSfr != null ? ` → микс ${blendedSfr}/5` : ''})
           </span>
@@ -87,16 +87,16 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
           style={{
             marginTop: 6,
             padding: '8px 10px',
-            borderRadius: 10,
-            background: 'rgba(15,23,42,0.45)',
-            border: '1px solid rgba(56,189,248,0.22)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--accent-cyan, #38bdf8)',
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 10, color: '#fff' }}>Памп (1–5):</span>
+            <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Памп (1–5):</span>
             <div style={{ display: 'flex', gap: 4 }}>
               {PUMP_LEVELS.map((n) => (
                 <button
@@ -107,11 +107,11 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
                   onClick={() => setPump(n)}
                   style={{
                     minWidth: 34,
-                    minHeight: 34,
+                    minHeight: 44,
                     borderRadius: 8,
-                    border: pump === n ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.16)',
-                    background: pump === n ? 'rgba(34,197,94,0.2)' : 'transparent',
-                    color: pump === n ? '#4ade80' : '#cbd5e1',
+                    border: pump === n ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                    background: pump === n ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
+                    color: pump === n ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -124,7 +124,7 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 10, color: '#fff' }}>Усталость / DOMS (1–5):</span>
+            <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Усталость / DOMS (1–5):</span>
             <div style={{ display: 'flex', gap: 4 }}>
               {SORENESS_LEVELS.map((n) => (
                 <button
@@ -135,11 +135,11 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
                   onClick={() => setSoreness(n)}
                   style={{
                     minWidth: 34,
-                    minHeight: 34,
+                    minHeight: 44,
                     borderRadius: 8,
-                    border: soreness === n ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.16)',
-                    background: soreness === n ? 'rgba(245,158,11,0.2)' : 'transparent',
-                    color: soreness === n ? '#fbbf24' : '#cbd5e1',
+                    border: soreness === n ? '1px solid var(--warning, #ffa502)' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                    background: soreness === n ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'transparent',
+                    color: soreness === n ? 'var(--warning, #ffa502)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -152,7 +152,7 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 10, color: '#fff' }}>Суставы дискомфорт (0–3):</span>
+            <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Суставы дискомфорт (0–3):</span>
             <div style={{ display: 'flex', gap: 4 }}>
               {JOINT_LEVELS.map((n) => (
                 <button
@@ -163,11 +163,11 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
                   onClick={() => setJoint(n)}
                   style={{
                     minWidth: 34,
-                    minHeight: 34,
+                    minHeight: 44,
                     borderRadius: 8,
-                    border: joint === n ? '1px solid #f87171' : '1px solid rgba(255,255,255,0.16)',
-                    background: joint === n ? 'rgba(248,113,113,0.2)' : 'transparent',
-                    color: joint === n ? '#fca5a5' : '#cbd5e1',
+                    border: joint === n ? '1px solid var(--danger, #ff4757)' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                    background: joint === n ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'transparent',
+                    color: joint === n ? 'var(--danger, #ff4757)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -184,12 +184,12 @@ export const SessionSfrFeedbackRow: React.FC<SessionSfrFeedbackRowProps> = ({
             data-bb="session-sfr-save"
             onClick={handleSave}
             style={{
-              minHeight: 40,
+              minHeight: 44,
               padding: '6px 12px',
               borderRadius: 8,
-              border: '1px solid rgba(34,197,94,0.5)',
-              background: 'rgba(34,197,94,0.16)',
-              color: '#4ade80',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              color: 'var(--accent, #00e68a)',
               fontSize: 11,
               fontWeight: 700,
               cursor: 'pointer',

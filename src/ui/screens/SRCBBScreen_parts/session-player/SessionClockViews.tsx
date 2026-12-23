@@ -21,17 +21,20 @@ export const SessionTimerButton: React.FC<{
       onClick={onToggle}
       title={running ? 'Пауза' : 'Продолжить'}
       style={{
+        minHeight: 44,
         display: 'flex',
         alignItems: 'center',
         gap: 4,
         padding: '2px 8px',
-        borderRadius: 20,
+        borderRadius: 999,
         cursor: 'pointer',
         background: 'transparent',
-        color: '#fff',
+        color: 'var(--text, #f8fafc)',
         fontSize: 10,
         fontWeight: 700,
-        border: running ? '1px solid rgba(255,255,255,0.16)' : '1px solid rgba(0,230,138,0.28)',
+        border: running
+          ? '1px solid var(--border-strong, rgba(255,255,255,0.16))'
+          : '1px solid var(--accent-line, rgba(0,230,138,0.45))',
       }}
     >
       {running ? '⏸' : '▶'} <b style={{ fontVariantNumeric: 'tabular-nums' }}>{formatClock(elapsed)}</b>
@@ -55,14 +58,15 @@ export const SessionMinutesField: React.FC<{
   return (
     <input
       style={{
+        minHeight: 48,
         width: 58,
         padding: '4px 6px',
         borderRadius: 8,
         fontSize: 11,
         textAlign: 'center',
-        border: '1px solid rgba(255,255,255,0.12)',
-        background: 'rgba(255,255,255,0.06)',
-        color: '#fff',
+        border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+        background: 'var(--surface-2, #181d26)',
+        color: 'var(--text, #f8fafc)',
       }}
       type="number"
       min={1}

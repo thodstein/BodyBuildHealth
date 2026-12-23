@@ -14,7 +14,7 @@ import { manualBbWeeksOf, withManualBbWeeks } from '../../../engines/manual-cons
 import { TravelWeekCard } from './TravelWeekCard';
 import { ExecutionCorrectionsCard } from './ExecutionCorrectionsCard';
 import { BbWeightCalibrationCard } from './BbWeightCalibrationCard';
-import { ACCENT, CARD, DIM } from './training-ui';
+import { ACCENT, CARD, DIM } from './ManualUI';
 
 export interface ManualBbProToolsCardProps {
   program: UserProgram;

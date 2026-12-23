@@ -304,13 +304,13 @@ export const CbCampIntelCard: React.FC<{
         {rows.map((r) => (
           <InfoBanner key={r.key} tone={r.tone === 'danger' ? 'warn' : r.tone === 'warn' ? 'warn' : 'info'}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <Highlight color={r.tone === 'ok' ? '#34c759' : r.tone === 'warn' ? '#f59e0b' : '#ef4444'}>
+              <Highlight color={r.tone === 'ok' ? 'var(--success, #2ed573)' : r.tone === 'warn' ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)'}>
                 {r.icon} {r.title}
               </Highlight>
-              <span data-cb={r.dataCb} style={{ color: '#fff' }}>
+              <span data-cb={r.dataCb} style={{ color: 'var(--text, #f8fafc)' }}>
                 {r.body}
               </span>
-              {r.badge && <Badge color={r.tone === 'ok' ? '#34c759' : '#f59e0b'}>{r.badge}</Badge>}
+              {r.badge && <Badge color={r.tone === 'ok' ? 'var(--success, #2ed573)' : 'var(--warning, #ffa502)'}>{r.badge}</Badge>}
             </span>
           </InfoBanner>
         ))}

@@ -141,12 +141,13 @@ export function ArmLiveLogCard(props: {
 
   return (
     <div
+      className="ath-scope"
       data-arm="live-log"
       style={{
         marginBottom: 10,
-        borderRadius: 14,
-        border: '1px solid rgba(0,230,138,0.25)',
-        background: 'rgba(0,230,138,0.05)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        border: '1px solid var(--border-subtle)',
+        background: 'var(--surface-2)',
         padding: '8px 10px',
       }}
     >
@@ -159,9 +160,9 @@ export function ArmLiveLogCard(props: {
           style={{
             minHeight: 44,
             padding: '6px 10px',
-            borderRadius: 20,
-            border: '1px solid rgba(255,255,255,0.16)',
-            background: 'rgba(255,255,255,0.04)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--surface-3)',
             color: 'var(--text)',
             fontSize: 11,
             fontWeight: 700,
@@ -192,10 +193,10 @@ export function ArmLiveLogCard(props: {
                 style={{
                   minHeight: 44,
                   padding: '6px 10px',
-                  borderRadius: 20,
-                  border: i === exIdx ? '1px solid rgba(0,230,138,0.5)' : '1px solid rgba(255,255,255,0.14)',
-                  background: i === exIdx ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
-                  color: 'var(--text)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: i === exIdx ? '1px solid var(--accent-line)' : '1px solid var(--border-subtle)',
+                  background: i === exIdx ? 'var(--accent-soft)' : 'var(--surface-3)',
+                  color: i === exIdx ? 'var(--accent)' : 'var(--text)',
                   fontSize: 11,
                   whiteSpace: 'nowrap',
                   cursor: 'pointer',
@@ -218,7 +219,18 @@ export function ArmLiveLogCard(props: {
                 ['Холд, с', holdSec, setHoldSec, 'numeric'],
               ] as const
             ).map(([label, val, set, mode]) => (
-              <label key={label} style={{ display: 'grid', gap: 2, fontSize: 10, minWidth: 68 }}>
+              <label
+                key={label}
+                style={{
+                  display: 'grid',
+                  gap: 2,
+                  fontSize: 11,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: 'var(--text-muted)',
+                  minWidth: 68,
+                }}
+              >
                 <span>{label}</span>
                 <input
                   value={val}
@@ -226,14 +238,15 @@ export function ArmLiveLogCard(props: {
                   onChange={(e) => set(e.target.value.replace(/[^\d.,]/g, ''))}
                   aria-label={label}
                   style={{
-                    minHeight: 44,
+                    minHeight: 48,
                     width: 72,
-                    borderRadius: 10,
-                    border: '1px solid rgba(255,255,255,0.16)',
-                    background: 'rgba(0,0,0,0.25)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--surface-1)',
                     color: 'var(--text)',
                     padding: '6px 8px',
-                    fontSize: 13,
+                    fontSize: 16,
+                    fontVariantNumeric: 'tabular-nums',
                   }}
                 />
               </label>
@@ -244,9 +257,9 @@ export function ArmLiveLogCard(props: {
               style={{
                 minHeight: 44,
                 padding: '6px 10px',
-                borderRadius: 12,
-                border: '1px solid rgba(255,255,255,0.16)',
-                background: 'rgba(255,255,255,0.04)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--border-subtle)',
+                background: 'var(--surface-3)',
                 color: 'var(--text)',
                 fontSize: 11,
                 cursor: 'pointer',
@@ -260,10 +273,10 @@ export function ArmLiveLogCard(props: {
               style={{
                 minHeight: 44,
                 padding: '6px 12px',
-                borderRadius: 12,
-                border: '1px solid rgba(0,230,138,0.4)',
-                background: 'rgba(0,230,138,0.16)',
-                color: 'var(--text)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--accent-line)',
+                background: 'var(--accent-soft)',
+                color: 'var(--accent)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -290,7 +303,17 @@ export function ArmLiveLogCard(props: {
                 ['Боль запястья 0–10', wrist, setWrist],
               ] as const
             ).map(([label, val, set]) => (
-              <label key={label} style={{ display: 'grid', gap: 2, fontSize: 10 }}>
+              <label
+                key={label}
+                style={{
+                  display: 'grid',
+                  gap: 2,
+                  fontSize: 11,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: 'var(--text-muted)',
+                }}
+              >
                 <span>{label}</span>
                 <input
                   value={val}
@@ -298,14 +321,15 @@ export function ArmLiveLogCard(props: {
                   onChange={(e) => set(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
                   aria-label={label}
                   style={{
-                    minHeight: 44,
+                    minHeight: 48,
                     width: 96,
-                    borderRadius: 10,
-                    border: '1px solid rgba(255,255,255,0.16)',
-                    background: 'rgba(0,0,0,0.25)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--surface-1)',
                     color: 'var(--text)',
                     padding: '6px 8px',
-                    fontSize: 13,
+                    fontSize: 16,
+                    fontVariantNumeric: 'tabular-nums',
                   }}
                 />
               </label>
@@ -316,10 +340,10 @@ export function ArmLiveLogCard(props: {
               style={{
                 minHeight: 44,
                 padding: '6px 12px',
-                borderRadius: 12,
-                border: '1px solid rgba(0,230,138,0.5)',
-                background: 'rgba(0,230,138,0.22)',
-                color: 'var(--text)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--accent-line)',
+                background: 'var(--accent-soft)',
+                color: 'var(--accent)',
                 fontSize: 12,
                 fontWeight: 800,
                 cursor: 'pointer',

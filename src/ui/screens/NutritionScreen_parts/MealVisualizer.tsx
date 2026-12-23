@@ -220,7 +220,7 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
                       padding: '6px 10px',
                       borderRadius: 10,
                       border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
-                      background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                      background: active ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                       color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
                       fontSize: 11,
                       fontWeight: active ? 700 : 500,
@@ -236,26 +236,26 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
 
           {/* KPI strip */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-            <div style={{ background: '#202023', borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Энергия</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>{totals.totalKcal}</div>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>ккал</div>
             </div>
-            <div style={{ background: '#202023', borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Плотность</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: totals.density > 220 ? '#fbbf24' : '#60a5fa' }}>
                 {totals.density}
               </div>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>ккал/100г</div>
             </div>
-            <div style={{ background: '#202023', borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Б / Ж / У</div>
               <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginTop: 2 }}>
                 {Math.round(totals.totalP)}/{Math.round(totals.totalF)}/{Math.round(totals.totalC)}
               </div>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>г суммарно</div>
             </div>
-            <div style={{ background: '#202023', borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 10, padding: '8px 6px', textAlign: 'center' }}>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>mTOR / BB</div>
               <div style={{ fontSize: 12, fontWeight: 800, color: totals.mps.hitMps ? '#00e68a' : '#fbbf24', marginTop: 2 }}>
                 {totals.mps.hitMps ? '🧬 mTOR ✓' : `${(totals.mps.leucineMg / 1000).toFixed(1)}г лейц`}
@@ -302,7 +302,7 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
               {QUADRANT_META.map((q) => {
                 const qPct = Math.round((totals.quadrantW[q.key] / totals.totalW) * 100);
                 return (
-                  <div key={q.key} style={{ background: '#18181b', borderRadius: 8, padding: '6px 6px' }}>
+                  <div key={q.key} style={{ background: 'var(--surface-1, #12161d)', borderRadius: 8, padding: '6px 6px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: q.color, fontWeight: 700 }}>
                       <span>{q.icon}</span>
                       <span>{qPct}%</span>

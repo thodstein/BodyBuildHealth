@@ -133,7 +133,7 @@ export const WeeklyReviewCard: React.FC<Props> = ({
               style={{
                 marginTop: 8, minHeight: 44, width: '100%', padding: '8px 12px', borderRadius: 12, cursor: 'pointer',
                 fontSize: 12, fontWeight: 800, color: '#0A0A0A', border: 'none',
-                background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               }}
             >
               {at && !at.allowAutoApply

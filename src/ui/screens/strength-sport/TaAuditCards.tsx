@@ -60,9 +60,9 @@ const ci80Text = (ci: [number, number], L: (ru: string, en: string) => string): 
 const entryBtnStyle: React.CSSProperties = {
   padding: '10px 12px',
   borderRadius: 9,
-  border: '0.5px solid rgba(255,255,255,0.18)',
-  background: 'rgba(255,255,255,0.06)',
-  color: '#fff',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 11,
   fontVariantNumeric: 'tabular-nums',
   cursor: 'pointer',
@@ -76,9 +76,9 @@ const entryBtnStyle: React.CSSProperties = {
 const actionBtnStyle: React.CSSProperties = {
   padding: '10px 14px',
   borderRadius: 10,
-  border: '0.5px solid rgba(255,255,255,0.18)',
-  background: 'rgba(255,255,255,0.06)',
-  color: '#fff',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 12,
   fontWeight: 600,
   cursor: 'pointer',
@@ -296,7 +296,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             {volume.weeks.map((w) => (
               <div
                 key={w.week}
-                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.deload ? TEXT_3 : '#fff' }}
+                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.deload ? TEXT_3 : 'var(--text, #f8fafc)' }}
               >
                 <b style={{ minWidth: 36 }}>{L(`Н${w.week}`, `W${w.week}`)}</b>
                 <span>{L(`рывок ${w.snatchReps}`, `snatch ${w.snatchReps}`)}</span>
@@ -337,7 +337,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             {inol.weeks.map((w) => (
               <div
                 key={w.week}
-                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.status === 'high' ? '#ff9f0a' : '#fff' }}
+                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.status === 'high' ? '#ff9f0a' : 'var(--text, #f8fafc)' }}
               >
                 <b style={{ minWidth: 36 }}>{L(`Н${w.week}`, `W${w.week}`)}</b>
                 <span>{L(ruLabel(PHASE_RU, w.phase), PHASE_EN[w.phase] ?? w.phase)}</span>
@@ -470,7 +470,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               : L('power/hang-блок', 'power/hang block')
           }
         >
-          <div style={{ fontSize: 12, color: '#fff' }}>{readiness.note}</div>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>{readiness.note}</div>
           {readiness.missing.length > 0 && (
             <div style={{ fontSize: 11, color: '#ff9f0a', marginTop: 6 }}>
               {L('Не отмечено:', 'Not marked:')} {readiness.missing.join(', ')}
@@ -489,7 +489,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           defaultOpen={false}
           summary={L('IWF 5-летние группы', 'IWF 5-year groups')}
         >
-          <div style={{ fontSize: 12, color: '#fff' }}>{masters.note}</div>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>{masters.note}</div>
           {masters.periodizationNote && (
             <div style={{ fontSize: 11, color: TEXT_3, marginTop: 6 }}>{masters.periodizationNote}</div>
           )}
@@ -658,7 +658,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 type="button"
                 data-ss="attempts-clear-confirm-yes"
                 onClick={clearAttemptLog}
-                style={{ ...actionBtnStyle, border: '0.5px solid rgba(255,159,10,0.5)', color: '#ff9f0a' }}
+                style={{ ...actionBtnStyle, border: '1px solid rgba(255,159,10,0.5)', color: '#ff9f0a' }}
               >
                 {L('Очистить', 'Clear')}
               </button>
@@ -694,9 +694,9 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
                     borderRadius: 8,
                     padding: 8,
-                    background: 'rgba(58,58,60,0.72)',
-                    color: '#fff',
-                    border: '0.5px solid rgba(255,255,255,0.18)',
+                    background: 'var(--surface-2, #181d26)',
+                    color: 'var(--text, #f8fafc)',
+                    border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                   }}
                 />
               </label>
@@ -765,9 +765,9 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 fontSize: 10,
                 borderRadius: 8,
                 padding: 6,
-                background: 'rgba(58,58,60,0.72)',
-                color: '#fff',
-                border: '0.5px solid rgba(255,255,255,0.18)',
+                background: 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               }}
             />
           )}

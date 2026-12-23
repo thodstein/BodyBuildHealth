@@ -29,37 +29,91 @@
 const KEY = 'he_planner_apply';
 type Listener = (payload: PlannerApply | null) => void;
 
-export type PlannerApplyKind = 'split' | 'pri' | 'weakpoints' | 'pm' | 'tempo' | 'tempo_rollback' | 'rir' | 'deload' | 'volume' | 'peak' | 'methodology' | 'program' | 'design' | 'macrocycle' | 'cardio' | 'annual_block' | 'limiter' | 'bb_nutrition' | 'arm_cycle' | 'ss_cycle' | 'combat_cycle' | 'combat_plan' | 'cycle';
+export type PlannerApplyKind =
+  | 'split'
+  | 'pri'
+  | 'weakpoints'
+  | 'pm'
+  | 'tempo'
+  | 'tempo_rollback'
+  | 'rir'
+  | 'deload'
+  | 'volume'
+  | 'peak'
+  | 'methodology'
+  | 'program'
+  | 'design'
+  | 'macrocycle'
+  | 'cardio'
+  | 'annual_block'
+  | 'limiter'
+  | 'bb_nutrition'
+  | 'arm_cycle'
+  | 'ss_cycle'
+  | 'combat_cycle'
+  | 'combat_plan'
+  | 'cycle';
 
-export interface SplitPayload { cycle: string[][]; name?: string }
-export interface PmPayload { squat?: number; bench?: number; dead?: number; lift?: string; value?: number }
+export interface SplitPayload {
+  cycle: string[][];
+  name?: string;
+}
+export interface PmPayload {
+  squat?: number;
+  bench?: number;
+  dead?: number;
+  lift?: string;
+  value?: number;
+}
 /**
  * Неделя спец-блока армлифтинга в мосте (зеркало `ArmliftSpecWeek`).
  * Аудит 2026-10 было→стало: тип объявлял только `{week,focus,target,volume}`,
  * а хаб отправляет ещё `targetSets`/`dayMap`/`detail` — получатель терял их молча.
  */
 export interface ArmliftSpecWeekPayload {
-  week: number; focus: string; target: string; volume: string;
+  week: number;
+  focus: string;
+  target: string;
+  volume: string;
   targetSets?: Record<string, number>;
   dayMap?: Record<string, string>;
   detail?: string;
 }
-export interface WeakpointsPayload { groups?: string[]; lift?: string; orthopedic?: unknown; currentPain?: string[]; diagnosticExerciseMap?: Record<string, string[]>; diagnosticDayMap?: Record<string, number[]>; plWeakPoints?: { lift: string; weakPoint: string; days?: number[] }[]; weakGroupExerciseMap?: Record<string, string[]>; weakGroupDayMap?: Record<string, number[]>;
+export interface WeakpointsPayload {
+  groups?: string[];
+  lift?: string;
+  orthopedic?: unknown;
+  currentPain?: string[];
+  diagnosticExerciseMap?: Record<string, string[]>;
+  diagnosticDayMap?: Record<string, number[]>;
+  plWeakPoints?: { lift: string; weakPoint: string; days?: number[] }[];
+  weakGroupExerciseMap?: Record<string, string[]>;
+  weakGroupDayMap?: Record<string, number[]>;
   /** Movement PRO P2/P4/P5 (LiftMasterCard/PlDeadpoints → ПЛ/ручной): всё опционально, приёмник валидирует. */
   diagnosticWeakSide?: 'left' | 'right' | null;
   diagnosticProtocolMap?: Record<string, { pct?: number; reps?: number; sets?: number; rir?: number }>;
   redBlocked?: boolean;
   /** ББ-диагностика (BBDiagnosticsHub → BbAutoConstructor, kind 'weakpoints', source 'intellectual').
    *  Все поля опциональны — ПЛ/ручной путь их игнорирует. Раньше ехали через `as any` с обеих сторон. */
-  weakPoints?: string[]; weakZonesGranular?: string[]; weakMusclesCanonical?: string[];
-  preferredExerciseIds?: string[]; exerciseSwap?: { oldId: string; newId: string };
-  labDiagnosis?: unknown; labCorrection?: { type: string; targetId?: string | null; targetName?: string } & Record<string, unknown>; labDelta?: unknown;
-  bbDiagScore?: number; bbDiagLevel?: string; verification?: unknown;
+  weakPoints?: string[];
+  weakZonesGranular?: string[];
+  weakMusclesCanonical?: string[];
+  preferredExerciseIds?: string[];
+  exerciseSwap?: { oldId: string; newId: string };
+  labDiagnosis?: unknown;
+  labCorrection?: { type: string; targetId?: string | null; targetName?: string } & Record<string, unknown>;
+  labDelta?: unknown;
+  bbDiagScore?: number;
+  bbDiagLevel?: string;
+  verification?: unknown;
   /** Э0.6: каналы, реально заполненные в хабе (video/vbt/mobility/grip) — чтобы
    *  в плане называть, чего именно не хватает, а не выводить «35%» из воздуха. */
   verificationChannels?: string[];
-  symmetry?: unknown; stimulus?: unknown; perMuscleAcwr?: Record<string, { ratio: number; zone: string }>;
-  ohs?: { totalScore: number; failed: number }; vbt?: { lossPct: number; zone: string } | null;
+  symmetry?: unknown;
+  stimulus?: unknown;
+  perMuscleAcwr?: Record<string, { ratio: number; zone: string }>;
+  ohs?: { totalScore: number; failed: number };
+  vbt?: { lossPct: number; zone: string } | null;
   /** Движения ББ v2 (BBDiagnosticsHub → BbAutoConstructor): драйвер скрининга + односторонний + VBT-флаг (всё опционально). */
   movementDriver?: { driver: string; label: string; fix: string; confidence: number } | null;
   singleLeg?: { weakSide: 'left' | 'right' | null; text: string } | null;
@@ -91,20 +145,42 @@ export interface WeakpointsPayload { groups?: string[]; lift?: string; orthopedi
    *  by design — VBT живёт в Анализе силы). Оставлено для совместимости сохранённых payload'ов;
    *  новым кодом не заполнять. */
   vbtLossPct?: number | null;
-  weakCauses?: unknown; weakHeads?: string[];
+  weakCauses?: unknown;
+  weakHeads?: string[];
   /** PRO-CORR: детали коррекций библиотеки (хаб шлёт, приёмник/экспорт читают; без — тихо). */
   /** K7: детали коррекций — + опциональная реальная доза (вес/отдых/повторы/альтернатива); старый формат без них цел. */
   correctiveDetail?: Array<{
-    id: string; zone: string; exerciseId: string; protocol: string; cues: string[]; source: string;
-    weightHint?: number | null; bodyweight?: boolean; restSec?: number; reps?: number; repsMax?: number; rir?: number;
-    phase?: string; level?: string; alt?: string[];
+    id: string;
+    zone: string;
+    exerciseId: string;
+    protocol: string;
+    cues: string[];
+    source: string;
+    weightHint?: number | null;
+    bodyweight?: boolean;
+    restSec?: number;
+    reps?: number;
+    repsMax?: number;
+    rir?: number;
+    phase?: string;
+    level?: string;
+    alt?: string[];
   }> | null;
   /** Форма свободная (движок SpecBlock: weeks/lengthWeeks/donors/dayMap/rationale);
    *  приёмник валидирует поля перед применением. */
   specBlock?: unknown;
   sleepHours?: number | null;
   /** PRO-2 (BBDiagnosticsHub P1–P5/P7 → BbAutoConstructor): всё опционально, приёмник только сохраняет. */
-  lrVerdicts?: Array<{ group: string; left: number; right: number; asymPct: number | null; weakSide: string | null; verdict: string; topUpSets: number; text: string }>;
+  lrVerdicts?: Array<{
+    group: string;
+    left: number;
+    right: number;
+    asymPct: number | null;
+    weakSide: string | null;
+    verdict: string;
+    topUpSets: number;
+    text: string;
+  }>;
   /** LEGACY-чтение: movement-мост v2 эти поля НЕ шлёт (нагрузка — чужие хабы).
    * Оставлены для чтения старых сохранённых payloads; новым кодом не заполнять. */
   readiness?: { level: string; advice: string; reasons: string[] };
@@ -115,7 +191,17 @@ export interface WeakpointsPayload { groups?: string[]; lift?: string; orthopedi
   /** PRO-3 (BBDiagnosticsHub R1–R7 → BbAutoConstructor): LEGACY-чтение, см. выше. */
   lvp?: { lift: string; r2: number; e1rm: number | null; text: string } | null;
   tendon?: { elbow: string; shoulder: string; elbowLevel: string; shoulderLevel: string } | null;
-  returnTo?: { text: string; stages: Array<{ stage: number; title: string; volume: string; rir: string; note: string; action?: { volumeMult: number; rirShift: number; bannedPatterns: string[] } }> } | null;
+  returnTo?: {
+    text: string;
+    stages: Array<{
+      stage: number;
+      title: string;
+      volume: string;
+      rir: string;
+      note: string;
+      action?: { volumeMult: number; rirShift: number; bannedPatterns: string[] };
+    }>;
+  } | null;
   /** S3: активная ступень возврата (ручной выбор 1–3) + её исполняемое действие. */
   returnStage?: string | null;
   returnAction?: { volumeMult: number; rirShift: number; bannedPatterns: string[] } | null;
@@ -129,16 +215,65 @@ export interface WeakpointsPayload { groups?: string[]; lift?: string; orthopedi
   /** PRO-3 W-AL (ArmliftingDiagnosticsHub → ArmAutoConstructor) + P4 red-flags: всё опционально. */
   armDiscipline?: string;
   armLiftingVerdict?: string;
-  armLifting?: { weakest: string | null; avgPct: number | null; totalKg: number; rows: Array<{ implement: string; display: string; scorePct: number | null; level: string; internal: boolean }>; weakestWr?: string | null; avgWrPct?: number | null; avgInternalPct?: number | null; prescription?: string; weightClass?: string; rulesNote?: string; lms?: { label: string; steps: number[] }; diagWeakLink?: string; diagCause?: string; diagConfidence?: string; diagImplement?: string; diagFailurePoint?: string; diagFaultIds?: string[]; diagCues?: string[]; diagCorrections?: Array<{ id: string; title: string; protocol: string }>; diagSpecBlock?: ArmliftSpecWeekPayload[]; diagCauseDetail?: { cause: string; confidence: number; evidence: string[]; fix: string }; armliftExercises?: Array<{ exId: string; sets: number; dayTag?: string; intensityPct?: number; rir?: number; holdSeconds?: number }>; armliftSpec?: Array<{ week: number; targetSets: Record<string, number>; dayMap: Record<string, string> }>; armliftWeakArmNote?: string; armliftOrderNote?: string; armliftCompleteness?: { pct: number; missing: string[] } };
+  armLifting?: {
+    weakest: string | null;
+    avgPct: number | null;
+    totalKg: number;
+    rows: Array<{ implement: string; display: string; scorePct: number | null; level: string; internal: boolean }>;
+    weakestWr?: string | null;
+    avgWrPct?: number | null;
+    avgInternalPct?: number | null;
+    prescription?: string;
+    weightClass?: string;
+    rulesNote?: string;
+    lms?: { label: string; steps: number[] };
+    diagWeakLink?: string;
+    diagCause?: string;
+    diagConfidence?: string;
+    diagImplement?: string;
+    diagFailurePoint?: string;
+    diagFaultIds?: string[];
+    diagCues?: string[];
+    diagCorrections?: Array<{ id: string; title: string; protocol: string }>;
+    diagSpecBlock?: ArmliftSpecWeekPayload[];
+    diagCauseDetail?: { cause: string; confidence: number; evidence: string[]; fix: string };
+    armliftExercises?: Array<{
+      exId: string;
+      sets: number;
+      dayTag?: string;
+      intensityPct?: number;
+      rir?: number;
+      holdSeconds?: number;
+    }>;
+    armliftSpec?: Array<{ week: number; targetSets: Record<string, number>; dayMap: Record<string, string> }>;
+    armliftWeakArmNote?: string;
+    armliftOrderNote?: string;
+    armliftCompleteness?: { pct: number; missing: string[] };
+  };
   armRedFlags?: string[];
   armProfile?: { leftKg?: number; rightKg?: number; bwKg?: number; rtKg?: number; pinchKg?: number; hubKg?: number };
   /** PRO-5 №5: ось/warmup из humerus-чеклиста хаба (всё опционально, приёмник только добавляет флаги). */
-  armAxisCheck?: { trunkRotatedTowardAttack?: boolean; wristElbowShoulderAligned?: boolean; wristBehindShoulder?: boolean; fightingFromDefense?: boolean; wristExtendedDorsally?: boolean; coldNoWarmup?: boolean; sideMaxAttempt?: boolean };
+  armAxisCheck?: {
+    trunkRotatedTowardAttack?: boolean;
+    wristElbowShoulderAligned?: boolean;
+    wristBehindShoulder?: boolean;
+    fightingFromDefense?: boolean;
+    wristExtendedDorsally?: boolean;
+    coldNoWarmup?: boolean;
+    sideMaxAttempt?: boolean;
+  };
   armWarmupDone?: boolean;
   /** J7 орто-скрининг (OrthoScreenCard → конструкторы): всё опционально, приёмники только сохраняют/гарды. */
   orthoFlags?: Array<{ id: string; joint: string; level: string; label: string; action: string }>;
   orthoSummary?: string;
-  orthoGuards?: { pauseOverhead?: boolean; limitDeepSquat?: boolean; yokeGate?: boolean; closedChainOnly?: boolean; blockedPatterns?: string[]; mobilityAdd?: string[] };
+  orthoGuards?: {
+    pauseOverhead?: boolean;
+    limitDeepSquat?: boolean;
+    yokeGate?: boolean;
+    closedChainOnly?: boolean;
+    blockedPatterns?: string[];
+    mobilityAdd?: string[];
+  };
   /** PRO combat (диагностика/орто → CombatConstructor, kind 'weakpoints'): всё опционально, приёмник только сохраняет. */
   combatNeckLevel?: number | null;
   combatConcussion?: number | null;
@@ -153,41 +288,148 @@ export interface PriPayload {
   volumeSets?: number;
 }
 export type TempoApplyMode = 'all' | 'compound' | 'isolation' | 'skip_deload';
-export interface TempoPayload { eccentric: number; bottomPause?: number; concentric: number; topPause?: number; label?: string; mode?: TempoApplyMode; explosive?: boolean }
+/** explosive — «взрывной» темп (X-0-X-0): TempoTab передаёт флаг вместе с нотацией. */
+export interface TempoPayload {
+  eccentric: number;
+  bottomPause?: number;
+  concentric: number;
+  topPause?: number;
+  label?: string;
+  mode?: TempoApplyMode;
+  explosive?: boolean;
+}
 /** Откат последнего применения темпа (данные не нужны — читается снимок he_tempo_prev_v1). */
-export interface TempoRollbackPayload { [key: string]: unknown }
-export interface RirPayload { rirShift: number; label?: string }
-export interface DeloadPayload { volumeMult: number; rirShift: number; weeks: number[]; label?: string }
-export interface VolumePayload { sets: Record<string, number>; label?: string }
-export interface PeakPayload { volumeMult?: number; rirTarget?: number; label?: string; weeks?: unknown; protocol?: unknown; peakCycleId?: string }
-export interface MethodologyPayload { methodName: string; category?: string }
-export interface ProgramPayload { cycleId?: string; [key: string]: unknown }
-export interface DesignPayload { design: unknown; fillExercises?: boolean; daysPerWeek?: number; level?: string; goal?: string }
-export interface MacrocyclePayload { macro: unknown; level?: string; goal?: string; daysPerWeek?: number }
-export interface CardioPayload { cycleId?: string; cycle?: unknown }
-export interface BBNutritionPayload { kcal?: number; proteinG?: number; trainDays?: number[]; heavyDays?: number[]; insulinIU?: number; insulinCarbsG?: number; weeklySets?: number; splitId?: string; label?: string; weightKg?: number; sex?: 'male' | 'female'; goal?: string }
-export interface AnnualBlockPayload { blockKey: string; program?: unknown }
+export interface TempoRollbackPayload {
+  [key: string]: unknown;
+}
+export interface RirPayload {
+  rirShift: number;
+  label?: string;
+}
+export interface DeloadPayload {
+  volumeMult: number;
+  rirShift: number;
+  weeks: number[];
+  label?: string;
+}
+export interface VolumePayload {
+  sets: Record<string, number>;
+  label?: string;
+}
+export interface PeakPayload {
+  volumeMult?: number;
+  rirTarget?: number;
+  label?: string;
+  weeks?: unknown;
+  protocol?: unknown;
+  peakCycleId?: string;
+}
+export interface MethodologyPayload {
+  methodName: string;
+  category?: string;
+}
+export interface ProgramPayload {
+  cycleId?: string;
+  [key: string]: unknown;
+}
+export interface DesignPayload {
+  design: unknown;
+  fillExercises?: boolean;
+  daysPerWeek?: number;
+  level?: string;
+  goal?: string;
+}
+export interface MacrocyclePayload {
+  macro: unknown;
+  level?: string;
+  goal?: string;
+  daysPerWeek?: number;
+}
+export interface CardioPayload {
+  cycleId?: string;
+  cycle?: unknown;
+}
+export interface BBNutritionPayload {
+  kcal?: number;
+  proteinG?: number;
+  trainDays?: number[];
+  heavyDays?: number[];
+  insulinIU?: number;
+  insulinCarbsG?: number;
+  weeklySets?: number;
+  splitId?: string;
+  label?: string;
+  weightKg?: number;
+  sex?: 'male' | 'female';
+  goal?: string;
+}
+export interface AnnualBlockPayload {
+  blockKey: string;
+  program?: unknown;
+}
 /** Именной арм-цикл из каталога библиотеки → конструктор армрестлинга/армлифтинга. */
-export interface ArmCyclePayload { cycleId: string }
+export interface ArmCyclePayload {
+  cycleId: string;
+}
 /** Интернет-цикл ТА/стронга из каталога библиотеки → конструктор ТА/стронга. */
-export interface SSCyclePayload { cycleId: string }
+export interface SSCyclePayload {
+  cycleId: string;
+}
 /** Именной цикл единоборств из библиотеки → CombatConstructor (дисциплина/цель/уровень/недели/дни/паттерн). */
-export interface CombatCyclePayload { cycleId: string }
+export interface CombatCyclePayload {
+  cycleId: string;
+}
 /** G1: возврат к плану единоборств (баннер «← В план» в зоне выполнения). */
-export interface CombatPlanPayload { planId: string }
+export interface CombatPlanPayload {
+  planId: string;
+}
 /** СРЦ-цикл из «Периодизации» (rankCycles) → ПЛ-авто (выбор цикла + пересборка). */
-export interface CyclePayload { cycleId: string }
+export interface CyclePayload {
+  cycleId: string;
+}
 
 /** Калькулятор «Лимитирующие факторы движения»: выбранные упражнения + категорийные протоколы.
  *  key = `${lift}|${category}|${optionId}`. Протокол — из опции (не из раскладки цикла). */
-export interface LimiterProtocolShape { sets: number; reps: number; pct: number; rir: number; tempo?: string; rest?: string; holdSec?: number; note?: string }
+export interface LimiterProtocolShape {
+  sets: number;
+  reps: number;
+  pct: number;
+  rir: number;
+  tempo?: string;
+  rest?: string;
+  holdSec?: number;
+  note?: string;
+}
 export interface LimiterPayload {
   limiterExerciseMap?: Record<string, string[]>;
   limiterProtocolMap?: Record<string, { protocol: LimiterProtocolShape; category: string }>;
   limiterDayMap?: Record<string, number[]>;
 }
 
-export type PlannerApplyData = SplitPayload | PmPayload | WeakpointsPayload | PriPayload | TempoPayload | TempoRollbackPayload | RirPayload | DeloadPayload | VolumePayload | PeakPayload | MethodologyPayload | ProgramPayload | DesignPayload | MacrocyclePayload | CardioPayload | AnnualBlockPayload | LimiterPayload | BBNutritionPayload | ArmCyclePayload | SSCyclePayload | CombatCyclePayload | CombatPlanPayload | CyclePayload;
+export type PlannerApplyData =
+  | SplitPayload
+  | PmPayload
+  | WeakpointsPayload
+  | PriPayload
+  | TempoPayload
+  | TempoRollbackPayload
+  | RirPayload
+  | DeloadPayload
+  | VolumePayload
+  | PeakPayload
+  | MethodologyPayload
+  | ProgramPayload
+  | DesignPayload
+  | MacrocyclePayload
+  | CardioPayload
+  | AnnualBlockPayload
+  | LimiterPayload
+  | BBNutritionPayload
+  | ArmCyclePayload
+  | SSCyclePayload
+  | CombatCyclePayload
+  | CombatPlanPayload
+  | CyclePayload;
 
 /** Типобезопасная карта данных для публичного канала. */
 export interface PlannerApplyDataByKind {
@@ -233,7 +475,12 @@ export interface PlannerApply {
 }
 
 export function getPlannerApply(): PlannerApply | null {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v; } catch { return null; }
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    return v;
+  } catch {
+    return null;
+  }
 }
 
 export function applyToPlanner<K extends PlannerApplyKind>(p: {
@@ -258,11 +505,18 @@ export function applyToPlanner<K extends PlannerApplyKind>(p: {
   if (!target && src === 'intellectual') {
     try {
       const w: any = typeof window !== 'undefined' ? window : {};
-      target = w.__intellectual_cycle_id || JSON.parse(localStorage.getItem('he_pl_session') || '{}')?.selectedCycleId || undefined;
+      target =
+        w.__intellectual_cycle_id ||
+        JSON.parse(localStorage.getItem('he_pl_session') || '{}')?.selectedCycleId ||
+        undefined;
     } catch {}
   }
   const payload: PlannerApply = { ...p, ts: Date.now(), source: src, targetCycleId: target };
-  try { localStorage.setItem(KEY, JSON.stringify(payload)); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(payload));
+  } catch {
+    /* ignore */
+  }
   window.dispatchEvent(new CustomEvent('planner-apply', { detail: payload }));
 }
 
@@ -274,7 +528,11 @@ export function setPlannerSource(src: PlannerSource, cycleId?: string): void {
 }
 
 export function clearPlannerApply(): void {
-  try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* ignore */
+  }
   window.dispatchEvent(new CustomEvent('planner-apply', { detail: null }));
 }
 

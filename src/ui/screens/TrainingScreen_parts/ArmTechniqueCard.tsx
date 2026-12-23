@@ -63,7 +63,7 @@ export function ArmTechniqueCard({
   };
 
   return (
-    <div className="train-armtech" data-arm="tech-card">
+    <div className="train-armtech ath-scope" data-arm="tech-card">
       <AdCard>
         <div className="ad-sec-t">🎯 Диагностика слабых звеньев</div>
         <p className="ad-muted">Где проваливаешься за столом? Отметь — получишь слабые мышцы и упражнения.</p>

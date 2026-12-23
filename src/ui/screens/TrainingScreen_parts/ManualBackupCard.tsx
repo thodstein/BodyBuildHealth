@@ -549,8 +549,8 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
         ...(open && dragOver
           ? {
               border: `1px dashed ${ACCENT}`,
-              background: 'linear-gradient(180deg, rgba(0,230,138,0.14), rgba(0,230,138,0.05))',
-              boxShadow: '0 0 0 2px rgba(0,230,138,0.18), inset 0 1px 0 rgba(255,255,255,0.06)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              boxShadow: 'none',
             }
           : {}),
         padding: open ? 12 : '4px 10px',
@@ -584,12 +584,12 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
             padding: 0,
             border: 'none',
             background: 'transparent',
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             textAlign: 'left',
             cursor: 'pointer',
           }}
         >
-          <span id="manual-backup-title" style={{ fontSize: 12.5, fontWeight: 850, color: '#fff', ...ONE_LINE }}>
+          <span id="manual-backup-title" style={{ fontSize: 12.5, fontWeight: 850, color: 'var(--text, #f8fafc)', ...ONE_LINE }}>
             🗂 Бэкап планировщика
           </span>
           {open && (
@@ -598,7 +598,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
                 fontSize: 9,
                 fontWeight: 700,
                 color: ACCENT,
-                background: 'rgba(0,230,138,0.10)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                 border: `1px solid ${ACCENT_BORDER}`,
                 borderRadius: 999,
                 padding: '2px 8px',
@@ -757,7 +757,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
             minHeight: 44,
             minWidth: 0,
             padding: '8px 10px',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             border: `1px solid ${pressed ? ACCENT_BORDER : 'rgba(255,255,255,0.14)'}`,
             background: pressed ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)',
             color: pressed ? '#fff' : DIM_STRONG,
@@ -784,9 +784,9 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
                 flexDirection: 'column',
                 gap: 4,
                 padding: '8px 10px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 border: `1px solid ${ACCENT_BORDER}`,
-                background: 'rgba(0,230,138,0.06)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                 fontSize: 11,
                 lineHeight: 1.5,
                 minWidth: 0,
@@ -1038,7 +1038,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
             color: toneColor,
             background: toneBg,
             border: `1px solid ${toneBorder}`,
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: '8px 10px',
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',

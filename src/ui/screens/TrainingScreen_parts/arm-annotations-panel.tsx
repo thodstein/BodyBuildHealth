@@ -118,11 +118,12 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
                 width: '100%',
                 minHeight: 48,
                 padding: '10px 12px',
-                borderRadius: 8,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 background: 'var(--ad-field)',
-                border: '1px solid var(--ad-edge2)',
+                border: '1px solid var(--ad-edge)',
                 color: 'var(--ad-text)',
-                fontSize: 15,
+                fontSize: 16,
+                fontVariantNumeric: 'tabular-nums',
                 textAlign: 'left',
               }}
             />

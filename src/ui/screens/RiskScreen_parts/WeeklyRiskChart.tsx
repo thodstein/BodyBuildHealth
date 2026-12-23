@@ -15,7 +15,7 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
   const [hoverWeek, setHoverWeek] = useState<number | null>(null);
   const displayWeek = hoverWeek != null ? hoverWeek : selectedWeek;
 
-  if (rawData.length === 0) return <div style={{ color:'#fff',textAlign:'center',padding:20 }}>Нет данных динамики</div>;
+  if (rawData.length === 0) return <div style={{ color: 'var(--text, #f8fafc)',textAlign:'center',padding:20 }}>Нет данных динамики</div>;
 
   // NOTE: тоггл «Средний/Понедельно» раньше ни на что не влиял (мёртвый
   // контрол): обе ветки рисовали одни и те же точки. «Средний» теперь —
@@ -53,15 +53,15 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
   const activePoint = safeWeek != null ? data[safeWeek] : null;
 
   return (
-    <div className="card risk-weekly-chart" style={{ padding: 16, borderRadius:18, background:'rgba(20,22,30,0.55)', border:'1px solid rgba(255,255,255,0.09)', boxShadow:'0 12px 30px rgba(0,0,0,0.20)' }}>
+    <div className="card risk-weekly-chart" style={{ padding: 16, borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, marginBottom:10, flexWrap:'wrap' }}>
-        <span style={{ fontSize:14, fontWeight:800, color:'#fff' }}>📈 Динамика рисков</span>
-        <div style={{ display:'flex', gap:4, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:999, padding:3 }}>
+        <span style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)' }}>📈 Динамика рисков</span>
+        <div style={{ display:'flex', gap:4, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:999, padding:3 }}>
           {(['average','week'] as const).map(m => (
             <button key={m} onClick={() => onModeChange(m)} style={{
-              minHeight:44, padding:'10px 18px', borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', border:'none',
+              minHeight:48, padding:'10px 18px', borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', border:'none',
               background: mode === m ? 'var(--accent)' : 'transparent',
-              color: mode === m ? '#000' : '#fff', transition:'all 0.15s',
+              color: mode === m ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))', transition:'all 0.15s',
             }}>{m === 'average' ? 'Средний' : 'Понедельно'}</button>
           ))}
         </div>
@@ -69,8 +69,8 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
 
       {/* Hover/Selected values card */}
       {activePoint && (
-        <div style={{ display:'flex', gap:12, alignItems:'center', marginBottom:8, padding:'10px 12px', borderRadius:12, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>
-          <div style={{ fontSize:12, fontWeight:800, color:'#fff' }}>Нед. {activePoint.week}{mode === 'average' ? ' · среднее' : ''}</div>
+        <div style={{ display:'flex', gap:12, alignItems:'center', marginBottom:8, padding:'10px 12px', borderRadius:12, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+          <div style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)' }}>Нед. {activePoint.week}{mode === 'average' ? ' · среднее' : ''}</div>
           <div style={{ fontSize:13, fontWeight:800, color:getRiskColor(activePoint.overallNet) }}>Net: {Math.round(activePoint.overallNet)}%</div>
           <div style={{ fontSize:13, fontWeight:800, color:getRiskColor(activePoint.overallRaw) }}>Raw: {Math.round(activePoint.overallRaw)}%</div>
         </div>
@@ -83,7 +83,7 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
           return (
             <g key={f}>
               <line x1={pad.left} y1={y} x2={chartW - pad.right} y2={y} stroke="rgba(255,255,255,0.06)" strokeWidth={0.5} />
-              <text x={pad.left - 4} y={y + 3} fill="#fff" fontSize={10} fontWeight={700} textAnchor="end">{Math.round(maxVal * f)}%</text>
+              <text x={pad.left - 4} y={y + 3} fill="var(--text, #f8fafc)" fontSize={10} fontWeight={700} textAnchor="end">{Math.round(maxVal * f)}%</text>
             </g>
           );
         })}
@@ -124,13 +124,13 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
 
         {/* X axis labels */}
         {data.map((d, i) => i % Math.max(1, Math.floor(data.length / 6)) === 0 ? (
-          <text key={`l${i}`} x={toX(i)} y={chartH - 8} fill="#fff" fontSize={10} fontWeight={700} textAnchor="middle">Нед.{d.week}</text>
+          <text key={`l${i}`} x={toX(i)} y={chartH - 8} fill="var(--text, #f8fafc)" fontSize={10} fontWeight={700} textAnchor="middle">Нед.{d.week}</text>
         ) : null)}
       </svg>
 
       {/* Slider for week selection — APK: крупный тач */}
       <div style={{ marginTop: 10, display:'flex', alignItems:'center', gap:10 }}>
-        <span style={{ fontSize:12, fontWeight:800, color:'#fff', whiteSpace:'nowrap', minWidth:30, textAlign:'right' }}>
+        <span style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap', minWidth:30, textAlign:'right' }}>
           {data.length > 0 ? `1` : ''}
         </span>
         <input type="range" min={0} max={Math.max(0, data.length - 1)} value={safeWeek ?? 0}
@@ -140,7 +140,7 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
             setHoverWeek(null);
           }}
           style={{ flex:1, accentColor:'var(--accent)', height:28, cursor:'pointer' }} />
-        <span style={{ fontSize:12, fontWeight:800, color:'#fff', whiteSpace:'nowrap', minWidth:30 }}>
+        <span style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap', minWidth:30 }}>
           {data.length > 0 ? `${data.length}` : ''}
         </span>
       </div>
@@ -156,7 +156,7 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onWeekSelect(idx); setHoverWeek(null); } }} style={{
               width:10, height:10, borderRadius:'50%', cursor:'pointer', flexShrink:0,
               background: safeWeek === idx ? 'var(--accent)' : 'rgba(255,255,255,0.12)',
-              boxShadow: safeWeek === idx ? '0 0 8px var(--accent)' : 'none',
+              boxShadow: safeWeek === idx ? 'none' : 'none',
               transition:'all 0.2s',
             }} />
           );
@@ -164,7 +164,7 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
       </div>
 
       {/* Legend */}
-      <div style={{ display:'flex', gap:16, marginTop:10, fontSize:12, fontWeight:700, color:'#fff', justifyContent:'center' }}>
+      <div style={{ display:'flex', gap:16, marginTop:10, fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)', justifyContent:'center' }}>
         <span style={{ display:'flex', alignItems:'center', gap:4 }}>
           <span style={{ width:16, height:3, background:'var(--accent)', borderRadius:2 }} /> Net риск
         </span>

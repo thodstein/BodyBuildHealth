@@ -126,7 +126,7 @@ export const StrengthPelvicFloorCard: React.FC = () => {
           `entries ${summary.count} · days with symptoms ${summary.daysWithSymptoms}`,
         )}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: '#fff', lineHeight: 1.5 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
           <div>
             <b>{L('Факты (проверенные источники).', 'Facts (verified sources).')}</b>{' '}
             {L('Недержание у тяжелоатлеток —', 'Incontinence among female weightlifters —')}{' '}
@@ -248,7 +248,7 @@ export const StrengthPelvicFloorCard: React.FC = () => {
             <button
               type="button"
               onClick={() => setLog(loadPelvicLog())}
-              style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+              style={{ ...BTN_SMALL, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
             >
               {L('Перечитать отметки', 'Reload entries')}
             </button>

@@ -132,7 +132,7 @@ import {
   IN,
   panelStyle,
   STEP_PILL,
-} from './training-ui';
+} from './ManualUI';
 import {
   ManualHeader,
   ManualStepper,
@@ -360,7 +360,7 @@ const ManualToast: React.FC<{ text: string }> = ({ text }) => (
       zIndex: 1500,
       pointerEvents: 'none',
       padding: '10px 14px',
-      borderRadius: 12,
+      borderRadius: 'var(--ath-radius-sm, 10px)',
       background: 'rgba(16,18,26,0.94)',
       border: '1px solid rgba(0,230,138,0.4)',
       color: ACCENT,
@@ -411,13 +411,13 @@ const MODE_META: Record<ManualMode, { label: string; icon: string; hint: string;
     label: 'Стандартный',
     icon: '✋',
     hint: 'Базовая ручная сборка программы, загрузка и редактирование, отчёт по кнопке',
-    color: '#00e68a',
+    color: 'var(--accent, #00e68a)',
   },
   pro: {
     label: 'Профессиональный',
     icon: '🎓',
     hint: 'Полный инструментарий тренера: профиль, лаб-коррекция, периодизация, методики, качества, замены, фидер-сеты и др.',
-    color: '#a78bfa',
+    color: 'var(--accent-purple, #a78bfa)',
   },
 };
 
@@ -429,7 +429,7 @@ const ManualModeToggle: React.FC<{ mode: ManualMode; onMode: (m: ManualMode) => 
       display: 'flex',
       gap: 4,
       padding: 4,
-      borderRadius: 12,
+      borderRadius: 'var(--ath-radius-sm, 10px)',
       background: 'rgba(24,24,27,0.15)',
       border: '1px solid rgba(255,255,255,0.04)',
       flexWrap: 'wrap',
@@ -569,7 +569,7 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
         ...CARD,
         padding: expanded ? 12 : '4px 10px',
         borderLeft: '3px solid #00e68a',
-        background: 'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(96,165,250,0.06))',
+        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
         display: 'flex',
         flexDirection: 'column',
         gap: expanded ? 8 : 0,
@@ -596,13 +596,13 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
             padding: 0,
             border: 'none',
             background: 'transparent',
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             textAlign: 'left',
             cursor: 'pointer',
           }}
         >
           <span style={{ fontSize: 16, flexShrink: 0 }}>👋</span>
-          <span style={{ fontSize: 12.5, fontWeight: 900, color: '#fff', flex: '1 1 auto', ...ONE_LINE }}>
+          <span style={{ fontSize: 12.5, fontWeight: 900, color: 'var(--text, #f8fafc)', flex: '1 1 auto', ...ONE_LINE }}>
             Как работает ручной конструктор
           </span>
           <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap', flexShrink: 0 }}>3 шага · 1 мин</span>
@@ -644,9 +644,9 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
                 className="manual-onboard-card"
                 style={{
                   padding: 8,
-                  borderRadius: 10,
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 3,
@@ -658,9 +658,9 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
                   style={{
                     width: 24,
                     height: 24,
-                    borderRadius: 12,
-                    background: '#00e68a',
-                    color: '#06281c',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--accent, #00e68a)',
+                    color: 'var(--accent-contrast, #06281c)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -671,7 +671,7 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
                 >
                   {s.n}
                 </div>
-                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#fff' }}>
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                   {s.icon} {s.title}
                 </div>
                 <div style={{ fontSize: 10, color: DIM, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{s.desc}</div>
@@ -709,7 +709,7 @@ const ManualQuickTile: React.FC<{
     aria-label={tpl.title + ' — ' + tpl.days + ' дн/нед, ' + levelLabel}
     style={{
       padding: '7px 9px',
-      borderRadius: 10,
+      borderRadius: 'var(--ath-radius-sm, 10px)',
       cursor: disabled ? 'wait' : 'pointer',
       opacity: disabled ? 0.55 : 1,
       textAlign: 'left',
@@ -837,9 +837,9 @@ const QuickTemplatesEmptyState: React.FC<{ onReset: () => void }> = ({ onReset }
       alignItems: 'center',
       gap: 8,
       padding: '10px 8px',
-      borderRadius: 12,
+      borderRadius: 'var(--ath-radius-sm, 10px)',
       border: '1px dashed rgba(255,255,255,0.14)',
-      background: 'rgba(255,255,255,0.02)',
+      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
     }}
   >
     <span style={{ fontSize: 11, color: DIM }}>Ничего не найдено</span>
@@ -941,8 +941,8 @@ const ManualCreateRow: React.FC<{ onNew: (dir: 'bb' | 'pl' | 'hybrid' | 'arm') =
       data-manual-action="new-pl"
       style={{
         ...MANUAL_ACTION_BTN,
-        color: '#a78bfa',
-        background: 'linear-gradient(180deg, rgba(167,139,250,0.20), rgba(167,139,250,0.10))',
+        color: 'var(--accent-purple, #a78bfa)',
+        background: 'rgba(167,139,250,0.14)',
         borderColor: 'rgba(167,139,250,0.4)',
       }}
       title="Создать ПЛ-программу с нуля"
@@ -963,7 +963,7 @@ const ManualCreateRow: React.FC<{ onNew: (dir: 'bb' | 'pl' | 'hybrid' | 'arm') =
       style={{
         ...MANUAL_ACTION_BTN,
         color: '#3b82f6',
-        background: 'linear-gradient(180deg, rgba(59,130,246,0.20), rgba(59,130,246,0.10))',
+        background: 'var(--info-soft, rgba(56,189,248,0.14))',
         borderColor: 'rgba(59,130,246,0.4)',
       }}
       title="Создать powerbuilder-программу (сила + масса)"
@@ -980,8 +980,8 @@ const ManualCreateRow: React.FC<{ onNew: (dir: 'bb' | 'pl' | 'hybrid' | 'arm') =
       data-manual-action="new-arm"
       style={{
         ...MANUAL_ACTION_BTN,
-        color: '#f59e0b',
-        background: 'linear-gradient(180deg, rgba(245,158,11,0.20), rgba(245,158,11,0.10))',
+        color: 'var(--warning, #f59e0b)',
+        background: 'var(--warn-soft, rgba(255,165,2,0.14))',
         borderColor: 'rgba(245,158,11,0.4)',
       }}
       title="Создать армрестлинг-программу"
@@ -2388,13 +2388,13 @@ export const ProgramManagerPanel: React.FC = () => {
     const { issues, errCount, warnCount, quality, qualityThrew, bbMetrics, totalExercises, overMrv, belowMev } =
       finalSummary;
     return (
-      <div className="manual-constructor manual-final" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="manual-constructor manual-final ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {/* Сводка программы */}
         <div style={{ ...CARD, padding: 12, borderLeft: `3px solid ${DIR_COLOR[dir]}` }}>
           <div
             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}
           >
-            <span style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>{p.meta.title}</span>
+            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{p.meta.title}</span>
             {quality && <ScoreBadge score={quality.score} grade={quality.grade} />}
             <span style={{ fontSize: 11, fontWeight: 700, color: DIR_COLOR[dir] }}>
               {dir === 'bb' ? '💪 ' : dir === 'pl' ? '🏆 ' : '⚡ '}
@@ -2562,16 +2562,16 @@ export const ProgramManagerPanel: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
-                  background: 'linear-gradient(135deg, rgba(34,197,94,0.10), rgba(255,255,255,0.02))',
+                  background: 'var(--ok-soft, rgba(46,213,115,0.14))',
                 }}
               >
                 <span
                   style={{
                     width: 32,
                     height: 32,
-                    borderRadius: 16,
+                    borderRadius: 'var(--ath-radius, 14px)',
                     background: '#22c55e',
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2764,7 +2764,7 @@ export const ProgramManagerPanel: React.FC = () => {
                           fontSize: 10,
                           fontWeight: 800,
                           background: (c as any).ok ? '#22c55e' : '#ef4444',
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                         }}
                       >
                         {(c as any).ok ? '✓' : '✕'}
@@ -2790,7 +2790,7 @@ export const ProgramManagerPanel: React.FC = () => {
                             borderRadius: 6,
                             border: '1px solid rgba(239,68,68,0.22)',
                             background: 'rgba(239,68,68,0.08)',
-                            color: '#ef4444',
+                            color: 'var(--danger, #ef4444)',
                             cursor: 'pointer',
                             whiteSpace: 'nowrap',
                           }}
@@ -2817,9 +2817,9 @@ export const ProgramManagerPanel: React.FC = () => {
               minHeight: 52,
               fontSize: 13,
               fontWeight: 800,
-              background: 'linear-gradient(135deg,#00e68a,#00c853)',
-              color: '#06281c',
-              boxShadow: '0 6px 18px rgba(0,230,138,0.25)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+              color: 'var(--accent-contrast, #06281c)',
+              boxShadow: 'none',
             }}
             onClick={() => {
               if (commit('Сборка завершена')) closeEditor();
@@ -2840,7 +2840,7 @@ export const ProgramManagerPanel: React.FC = () => {
                 minHeight: 40,
                 fontSize: 11,
                 borderColor: 'rgba(239,68,68,0.22)',
-                color: '#ef4444',
+                color: 'var(--danger, #ef4444)',
               }}
               onClick={closeEditor}
             >
@@ -2849,7 +2849,7 @@ export const ProgramManagerPanel: React.FC = () => {
           </div>
           <div style={{ ...CARD, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>📤 Экспорт и шаринг</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📤 Экспорт и шаринг</span>
               <span style={{ fontSize: 10, color: DIM }}>JSON · ICS · буфер</span>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -2874,9 +2874,9 @@ export const ProgramManagerPanel: React.FC = () => {
                     fontSize: 11,
                     minHeight: 32,
                     borderRadius: 6,
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'rgba(0,0,0,0.25)',
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                   }}
                 />
               </label>
@@ -2902,9 +2902,9 @@ export const ProgramManagerPanel: React.FC = () => {
                     fontSize: 11,
                     minHeight: 32,
                     borderRadius: 6,
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'rgba(0,0,0,0.25)',
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                   }}
                 />
               </label>
@@ -3007,7 +3007,7 @@ export const ProgramManagerPanel: React.FC = () => {
                   label: DIR_LABEL[editing.meta.direction] ?? editing.meta.direction,
                   color: DIR_COLOR[editing.meta.direction],
                 },
-                { label: editing.meta.level, color: '#fff' },
+                { label: editing.meta.level, color: 'var(--text, #f8fafc)' },
               ]}
             />
             {renderMstepNav()}
@@ -3037,7 +3037,7 @@ export const ProgramManagerPanel: React.FC = () => {
                 label: DIR_LABEL[editing.meta.direction] ?? editing.meta.direction,
                 color: DIR_COLOR[editing.meta.direction],
               },
-              { label: editing.meta.level, color: '#fff' },
+              { label: editing.meta.level, color: 'var(--text, #f8fafc)' },
             ]}
           />
           {renderMstepNav()}
@@ -3164,7 +3164,7 @@ export const ProgramManagerPanel: React.FC = () => {
 
   if (programs.length === 0) {
     return (
-      <div ref={rootRef} className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div ref={rootRef} className="manual-constructor ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <ManualStickyTop innerRef={stickyHeadRef}>
           <ManualHeader
             title="✋ Ручной конструктор"
@@ -3177,8 +3177,8 @@ export const ProgramManagerPanel: React.FC = () => {
             }
             info={UNIFIED_CONSTRUCTOR_HINT}
             chips={[
-              { label: allLibraryPrograms.length + ' шаблонов', color: '#00e68a' },
-              { label: ruCount(plCycles.length, RU_CYCLES), color: '#a78bfa' },
+              { label: allLibraryPrograms.length + ' шаблонов', color: 'var(--accent, #00e68a)' },
+              { label: ruCount(plCycles.length, RU_CYCLES), color: 'var(--accent-purple, #a78bfa)' },
               {
                 label: '✋ Единый конструктор',
                 color: ACCENT,
@@ -3241,9 +3241,9 @@ export const ProgramManagerPanel: React.FC = () => {
               style={{
                 ...MANUAL_ACTION_BTN,
                 minHeight: 44,
-                background: 'rgba(255,255,255,0.04)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                 border: '1px dashed rgba(167,139,250,0.35)',
-                color: '#a78bfa',
+                color: 'var(--accent-purple, #a78bfa)',
                 boxShadow: 'none',
               }}
               title="Визард: программа по цели и уровню за 30 секунд"
@@ -3264,9 +3264,9 @@ export const ProgramManagerPanel: React.FC = () => {
               style={{
                 ...MANUAL_ACTION_BTN,
                 minHeight: 44,
-                background: 'rgba(0,230,138,0.08)',
-                border: '1px solid rgba(0,230,138,0.22)',
-                color: '#00e68a',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                color: 'var(--accent, #00e68a)',
                 boxShadow: 'none',
               }}
               title="Импортировать программу из JSON файла"
@@ -3303,7 +3303,7 @@ export const ProgramManagerPanel: React.FC = () => {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', flex: 1, minWidth: 0, ...ONE_LINE }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)', flex: 1, minWidth: 0, ...ONE_LINE }}>
                   🚀 Быстрый старт
                 </span>
                 <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap' }}>
@@ -3380,11 +3380,11 @@ export const ProgramManagerPanel: React.FC = () => {
                 alignItems: 'flex-start',
                 gap: 3,
                 padding: '12px 12px',
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
-                background: 'linear-gradient(180deg, rgba(0,230,138,0.10), rgba(255,255,255,0.02))',
-                border: '1px solid rgba(0,230,138,0.22)',
-                color: '#fff',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                color: 'var(--text, #f8fafc)',
                 minHeight: 64,
                 boxShadow: '0 2px 10px rgba(0,0,0,0.12)',
                 textAlign: 'left',
@@ -3392,8 +3392,8 @@ export const ProgramManagerPanel: React.FC = () => {
               onClick={() => setPickerOpen('bb')}
             >
               <span style={{ fontSize: 16 }}>🔍</span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#00e68a' }}>Библиотека</span>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>Библиотека</span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                 {allLibraryPrograms.length} программ · клон
               </span>
             </button>
@@ -3405,11 +3405,11 @@ export const ProgramManagerPanel: React.FC = () => {
                 alignItems: 'flex-start',
                 gap: 3,
                 padding: '12px 12px',
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
-                background: 'linear-gradient(180deg, rgba(167,139,250,0.10), rgba(255,255,255,0.02))',
+                background: 'rgba(167,139,250,0.14)',
                 border: '1px solid rgba(167,139,250,0.22)',
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 minHeight: 64,
                 boxShadow: '0 2px 10px rgba(0,0,0,0.12)',
                 textAlign: 'left',
@@ -3417,8 +3417,8 @@ export const ProgramManagerPanel: React.FC = () => {
               onClick={() => setPickerOpen('pl')}
             >
               <span style={{ fontSize: 16 }}>📥</span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa' }}>LMS-цикл</span>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>LMS-цикл</span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                 {plCycles.length} ПЛ-циклов · immutable
               </span>
             </button>
@@ -3496,7 +3496,7 @@ export const ProgramManagerPanel: React.FC = () => {
   // bulk-selection:end
 
   return (
-    <div ref={rootRef} className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div ref={rootRef} className="manual-constructor ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <ManualStickyTop innerRef={stickyHeadRef}>
         <ManualHeader
           title="✋ Ручной конструктор"
@@ -3506,7 +3506,7 @@ export const ProgramManagerPanel: React.FC = () => {
             UNIFIED_CONSTRUCTOR_HINT
           }
           chips={[
-            { label: programs.length + ' сохранено', color: '#00e68a' },
+            { label: programs.length + ' сохранено', color: 'var(--accent, #00e68a)' },
             {
               label: '✋ Единый конструктор',
               color: ACCENT,
@@ -3582,7 +3582,7 @@ export const ProgramManagerPanel: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', flex: 1, minWidth: 0, ...ONE_LINE }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)', flex: 1, minWidth: 0, ...ONE_LINE }}>
                 🚀 Быстрый старт
               </span>
               {quickGridVisible && !hasActiveQuickFilters && (
@@ -3645,9 +3645,9 @@ export const ProgramManagerPanel: React.FC = () => {
             style={{
               ...MANUAL_ACTION_BTN,
               minHeight: 44,
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(0,230,138,0.28)',
-              color: '#00e68a',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+              color: 'var(--accent, #00e68a)',
               boxShadow: 'none',
             }}
             title="Библиотека шаблонов — клон в свою программу"
@@ -3665,9 +3665,9 @@ export const ProgramManagerPanel: React.FC = () => {
             style={{
               ...MANUAL_ACTION_BTN,
               minHeight: 44,
-              background: 'rgba(255,255,255,0.04)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
               border: '1px solid rgba(167,139,250,0.32)',
-              color: '#a78bfa',
+              color: 'var(--accent-purple, #a78bfa)',
               boxShadow: 'none',
             }}
             title="ПЛ-циклы LMS — клон в свою программу"
@@ -3685,9 +3685,9 @@ export const ProgramManagerPanel: React.FC = () => {
             style={{
               ...MANUAL_ACTION_BTN,
               minHeight: 44,
-              background: 'rgba(255,255,255,0.04)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
               border: '1px dashed rgba(167,139,250,0.35)',
-              color: '#a78bfa',
+              color: 'var(--accent-purple, #a78bfa)',
               boxShadow: 'none',
             }}
             title="Визард: программа по цели и уровню за 30 секунд"
@@ -3877,7 +3877,7 @@ export const ProgramManagerPanel: React.FC = () => {
                   right: 4,
                   width: 24,
                   height: 24,
-                  borderRadius: 12,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   border: 'none',
                   background: 'rgba(255,255,255,0.08)',
                   color: DIM,
@@ -3932,9 +3932,9 @@ export const ProgramManagerPanel: React.FC = () => {
               gap: 6,
               marginBottom: 8,
               padding: '8px 10px',
-              borderRadius: 12,
-              background: 'rgba(0,230,138,0.06)',
-              border: '1px solid rgba(0,230,138,0.18)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -4054,9 +4054,9 @@ export const ProgramManagerPanel: React.FC = () => {
             borderRadius: 999,
             fontSize: 9.5,
             fontWeight: 600,
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.09)',
-            color: '#fff',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: 'var(--text, #f8fafc)',
             whiteSpace: 'nowrap',
             flexShrink: 0,
           };
@@ -4081,10 +4081,10 @@ export const ProgramManagerPanel: React.FC = () => {
             width: '100%',
             minHeight: 44,
             padding: '6px 10px',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             border: 'none',
             background: 'transparent',
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             fontSize: 11.5,
             fontWeight: 700,
             textAlign: 'left',
@@ -4152,7 +4152,7 @@ export const ProgramManagerPanel: React.FC = () => {
                     minWidth: 44,
                     minHeight: 44,
                     padding: 0,
-                    borderRadius: 12,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     border: `1px solid ${
                       bulkSelected.includes(p.meta.id) ? 'rgba(0,230,138,0.55)' : 'rgba(255,255,255,0.18)'
                     }`,
@@ -4192,10 +4192,10 @@ export const ProgramManagerPanel: React.FC = () => {
                   gap: '4px 8px',
                   padding: '8px 10px',
                   marginBottom: 6,
-                  borderRadius: 14,
-                  background: `linear-gradient(135deg, ${dc}14, rgba(24,24,27,0.6))`,
-                  border: `1px solid ${dc}30`,
-                  boxShadow: '0 2px 10px rgba(0,0,0,0.15)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-1, #12161d)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
                 }}
               >
                 <div
@@ -4251,7 +4251,7 @@ export const ProgramManagerPanel: React.FC = () => {
                     style={{
                       fontSize: 12.5,
                       fontWeight: 800,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       flex: 1,
                       minWidth: 0,
                       whiteSpace: 'nowrap',
@@ -4335,9 +4335,9 @@ export const ProgramManagerPanel: React.FC = () => {
                       padding: 0,
                       marginLeft: 2,
                       flexShrink: 0,
-                      color: 'rgba(255,255,255,0.65)',
+                      color: 'var(--text-dim, rgba(248,250,252,0.68))',
                       borderColor: 'rgba(255,255,255,0.10)',
-                      background: 'rgba(255,255,255,0.04)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                     }}
                   >
                     <span aria-hidden>⋯</span>
@@ -4416,7 +4416,7 @@ export const ProgramManagerPanel: React.FC = () => {
                     📋
                   </button>
                   <button
-                    style={{ ...iconBtn, color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}
+                    style={{ ...iconBtn, color: 'var(--danger, #ef4444)', borderColor: 'rgba(239,68,68,0.3)' }}
                     onClick={() => removeProgram(p.meta.id)}
                     title="Удалить"
                     aria-label="Удалить программу"
@@ -4464,9 +4464,9 @@ export const ProgramManagerPanel: React.FC = () => {
                       gap: 2,
                       marginTop: 2,
                       padding: 4,
-                      borderRadius: 12,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       background: 'rgba(0,0,0,0.28)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     {progMenuActions.map((item) => (
@@ -4479,7 +4479,7 @@ export const ProgramManagerPanel: React.FC = () => {
                           setProgMenuId(null);
                           item.onClick();
                         }}
-                        style={{ ...menuItem, ...(item.danger ? { color: '#ef4444' } : {}) }}
+                        style={{ ...menuItem, ...(item.danger ? { color: 'var(--danger, #ef4444)' } : {}) }}
                       >
                         <span aria-hidden style={{ width: 18, textAlign: 'center', fontSize: 13 }}>
                           {item.icon}
@@ -4539,7 +4539,7 @@ export const ProgramManagerPanel: React.FC = () => {
               style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b' }}>⚖ Сравнение</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--warning, #f59e0b)' }}>⚖ Сравнение</span>
                 <button
                   style={{ ...BTN_GHOST, padding: '6px 10px', fontSize: 11, minHeight: 44 }}
                   onClick={() => setCompareIds([])}
@@ -4574,7 +4574,7 @@ export const ProgramManagerPanel: React.FC = () => {
                     style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 0', fontSize: 11 }}
                   >
                     <span style={{ color: DIM_STRONG, minWidth: 50 }}>{GROUP_RU[m] ?? m}</span>
-                    <span style={{ color: '#00e68a', fontWeight: 700, minWidth: 28, textAlign: 'right' }}>{va}</span>
+                    <span style={{ color: 'var(--accent, #00e68a)', fontWeight: 700, minWidth: 28, textAlign: 'right' }}>{va}</span>
                     <span
                       style={{
                         color: delta > 0 ? '#22c55e' : delta < 0 ? '#ef4444' : DIM,
@@ -4585,7 +4585,7 @@ export const ProgramManagerPanel: React.FC = () => {
                     >
                       {delta > 0 ? '+' + delta : delta === 0 ? '0' : delta}
                     </span>
-                    <span style={{ color: '#a78bfa', fontWeight: 700, minWidth: 28, textAlign: 'right' }}>{vb}</span>
+                    <span style={{ color: 'var(--accent-purple, #a78bfa)', fontWeight: 700, minWidth: 28, textAlign: 'right' }}>{vb}</span>
                   </div>
                 );
               })}

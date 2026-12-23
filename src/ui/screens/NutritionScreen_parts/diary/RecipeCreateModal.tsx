@@ -36,7 +36,7 @@ const inputStyle: React.CSSProperties = {
   width: '100%',
   padding: '12px 14px',
   borderRadius: 12,
-  background: '#202023',
+  background: 'var(--surface-2, #181d26)',
   border: '1px solid rgba(255,255,255,0.07)',
   color: '#fff',
   fontSize: 14,
@@ -206,7 +206,6 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
         alignItems: 'center',
         justifyContent: 'center',
         background: 'rgba(0,0,0,0.72)',
-        backdropFilter: 'blur(8px)',
         padding: 12,
       }}
     >
@@ -219,7 +218,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
           overflowY: 'auto',
           padding: 16,
           borderRadius: 18,
-          background: '#18181b',
+          background: 'var(--surface-1, #12161d)',
           border: '1px solid rgba(0,230,138,0.14)',
           boxShadow: '0 20px 40px rgba(0,0,0,0.45)',
         }}
@@ -230,7 +229,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
               width: 32,
               height: 32,
               borderRadius: 10,
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -310,7 +309,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
                     fontSize: 11,
                     fontWeight: 700,
                     border: meal === m.id ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
-                    background: meal === m.id ? 'rgba(0,230,138,0.14)' : '#202023',
+                    background: meal === m.id ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                     color: meal === m.id ? '#00e68a' : 'rgba(255,255,255,0.65)',
                   }}
                 >
@@ -344,7 +343,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
                   key={m.l}
                   style={{
                     textAlign: 'center',
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     borderRadius: 12,
                     padding: '8px 4px',
                     border: `1px solid ${m.c}18`,
@@ -436,7 +435,7 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
               cursor: 'pointer',
               border: 'none',
               minHeight: 48,
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               color: '#000',
               fontSize: 13,
               fontWeight: 800,

@@ -240,7 +240,6 @@ export const AddToBaseModal: React.FC<Props> = ({ open, initial, onClose, onSave
         inset: 0,
         zIndex: 1210,
         background: 'rgba(0,0,0,0.66)',
-        backdropFilter: 'blur(2px)',
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',

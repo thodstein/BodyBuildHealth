@@ -114,7 +114,7 @@ export const LibraryZone: React.FC<Props> = (p) => {
   const totals = React.useMemo(libraryTotals, []);
 
   return (
-    <div className="train-library" data-lib-tab={p.tab}>
+    <div className="train-library ath-scope" data-lib-tab={p.tab}>
       <section className="lib-hero" data-lib-hero={p.tab} aria-label={`Раздел библиотеки: ${cur.title}`}>
         <div className="lib-hero-main">
           <span className="lib-hero-icon" aria-hidden="true">

@@ -31,7 +31,7 @@ const localDay = (value: string | Date): Date => {
 };
 import { MiniLineChart, MiniBarChart } from './DiaryChart';
 import { WeeklyTargetsCard, SectionHeader, DiaryEmptyState } from './diary-cards';
-import { diaryStyles as style, GRP_RU, GROUP_COLORS, ACCENT } from './diary-tokens';
+import { GRP_RU, GROUP_COLORS } from './diary-tokens';
 import { useDiaryHub, type DiaryHubCtx } from './diary-hub-context';
 import { localIsoDate, weekdayMon0, weekStartIsoMon } from './diary-shared';
 import {
@@ -52,6 +52,37 @@ import {
   RU_TRAININGS,
   RU_WEEKS,
 } from '../../../engines/ru-plural';
+
+const ACCENT = 'var(--accent, #00e68a)';
+const CARD: React.CSSProperties = {
+  padding: 12,
+  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(, )',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
+  marginBottom: 8,
+};
+const LABEL: React.CSSProperties = {
+  fontSize: 10,
+  color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
+  fontWeight: 700,
+  letterSpacing: '0.3px',
+  textTransform: 'uppercase',
+  marginBottom: 8,
+};
+const INPUT: React.CSSProperties = {
+  width: '100%',
+  minHeight: 48,
+  padding: '10px 12px',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(, )',
+  color: 'var(--text, #f8fafc)',
+  fontSize: 14,
+  boxSizing: 'border-box',
+  outline: 'none',
+  transition: 'border-color .15s, box-shadow .15s',
+};
 
 export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
   const {
@@ -118,9 +149,9 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
   }, [historyWorkouts, tprofile?.daysPerWeek]);
   if (!analytics) {
     return (
-      <div className="train-diaryanalytics" style={style.card}>
-        <div style={style.label}>📊 Аналитика</div>
-        <div style={{ fontSize: 11, color: '#fff', textAlign: 'center', padding: 20, lineHeight: 1.5 }}>
+      <div className="train-diaryanalytics ath-scope" style={CARD}>
+        <div style={LABEL}>📊 Аналитика</div>
+        <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', textAlign: 'center', padding: 20, lineHeight: 1.5 }}>
           Нет данных для аналитики. Запишите хотя бы 2 тренировки — здесь появится объём, интенсивность, баланс мышц и
           прогресс.
         </div>
@@ -128,12 +159,12 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           <button
             onClick={() => hub.setMode('record' as any)}
             style={{
-              padding: '7px 12px',
+              minHeight: 44, padding: '7px 12px',
               borderRadius: 999,
               fontSize: 11,
               fontWeight: 700,
               background: 'var(--accent)',
-              color: '#000',
+              color: 'var(--accent-contrast, #06281c)',
               border: 'none',
               cursor: 'pointer',
             }}
@@ -145,70 +176,70 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
     );
   }
   return (
-    <div className="train-diaryanalytics">
+    <div className="train-diaryanalytics ath-scope">
       {analytics ? (
         <>
           <div
             className="ta-stats"
             style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}
           >
-            <div style={style.card}>
-              <div style={{ fontSize: 10, color: '#fff' }}>Объём/7 дн.</div>
+            <div style={CARD}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Объём/7 дн.</div>
               <div style={{ fontSize: 18, fontWeight: 800, color: ACCENT }}>
                 {analytics.volume.weeklyVolumeKg.toLocaleString()} кг
               </div>
               {analytics.volume.hasPreviousPeriod ? (
-                <div style={{ fontSize: 10, color: analytics.volume.volumeTrend >= 0 ? '#22c55e' : '#ef4444' }}>
+                <div style={{ fontSize: 10, color: analytics.volume.volumeTrend >= 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}>
                   {analytics.volume.volumeTrend >= 0 ? '↑' : '↓'} {Math.abs(analytics.volume.volumeTrend)}% vs пред. 7
                   дн.
                 </div>
               ) : (
-                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>нет базы для сравнения</div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>нет базы для сравнения</div>
               )}
             </div>
-            <div style={style.card}>
-              <div style={{ fontSize: 10, color: '#fff' }}>Интенсивность (RPE)</div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#60a5fa' }}>
+            <div style={CARD}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Интенсивность (RPE)</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--info, #1e90ff)' }}>
                 {analytics.intensity.avgIntensity > 0 ? `${analytics.intensity.avgIntensity}%` : '—'}
               </div>
               <div
                 style={{
                   fontSize: 10,
-                  color: analytics.intensity.avgIntensity > 0 ? '#fff' : 'rgba(255,255,255,0.55)',
+                  color: analytics.intensity.avgIntensity > 0 ? 'var(--text, #f8fafc)' : 'var(--text-muted, rgba(248, 250, 252, 0.58))',
                 }}
               >
                 {analytics.intensity.avgIntensity > 0 ? `средний RPE ${analytics.intensity.avgRPE}` : 'RPE не оценён'}
               </div>
             </div>
-            <div style={style.card}>
-              <div style={{ fontSize: 10, color: '#fff' }}>Усталость</div>
+            <div style={CARD}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Усталость</div>
               <div
                 style={{
                   fontSize: 18,
                   fontWeight: 800,
                   color:
                     analytics.fatigue.weeklyFatigue > 0.7
-                      ? '#ef4444'
+                      ? 'var(--danger, #ff4757)'
                       : analytics.fatigue.weeklyFatigue > 0.4
-                        ? '#f59e0b'
-                        : '#22c55e',
+                        ? 'var(--warning, #ffa502)'
+                        : 'var(--success, #2ed573)',
                 }}
               >
                 {Math.round(analytics.fatigue.weeklyFatigue * 100)}%
               </div>
             </div>
-            <div style={style.card}>
-              <div style={{ fontSize: 10, color: '#fff' }}>Готовность</div>
+            <div style={CARD}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Готовность</div>
               <div
                 style={{
                   fontSize: 18,
                   fontWeight: 800,
                   color:
                     analytics.recovery.readinessEstimate > 60
-                      ? '#22c55e'
+                      ? 'var(--success, #2ed573)'
                       : analytics.recovery.readinessEstimate > 40
-                        ? '#f59e0b'
-                        : '#ef4444',
+                        ? 'var(--warning, #ffa502)'
+                        : 'var(--danger, #ff4757)',
                 }}
               >
                 {analytics.recovery.readinessEstimate}%
@@ -247,8 +278,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const ww = 300;
               const h = 50;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>⚖️ Объём + вес тела</div>
+                <div style={CARD}>
+                  <div style={LABEL}>⚖️ Объём + вес тела</div>
                   <svg width="100%" viewBox={`0 0 ${ww} ${h}`} style={{ display: 'block' }}>
                     {last12.map((w, i) => {
                       const bh = (w.vol / volMax) * (h - 4);
@@ -260,7 +291,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                           width={Math.max(2, ww / last12.length - 4)}
                           height={bh}
                           rx={2}
-                          fill="rgba(0,230,138,0.25)"
+                          fill="var(--accent-soft, rgba(0, 230, 138, 0.14))"
                         />
                       );
                     })}
@@ -273,7 +304,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                           )
                           .join(' ')}
                         fill="none"
-                        stroke="#f59e0b"
+                        stroke="var(--warning, #ffa502)"
                         strokeWidth={1.5}
                         strokeLinejoin="round"
                       />
@@ -285,7 +316,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       justifyContent: 'space-between',
                       marginTop: 2,
                       fontSize: 8,
-                      color: 'rgba(255,255,255,0.25)',
+                      color: 'var(--text-faint, rgba(248, 250, 252, 0.48))',
                     }}
                   >
                     <span>🟢 объём (кг)</span>
@@ -320,25 +351,25 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const volDelta = lwVol > 0 ? Math.round(((twVol - lwVol) / lwVol) * 100) : 0;
               const setsDelta = lwSets > 0 ? Math.round(((twSets - lwSets) / lwSets) * 100) : 0;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>📊 Неделя vs предыдущая</div>
+                <div style={CARD}>
+                  <div style={LABEL}>📊 Неделя vs предыдущая</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 9, color: '#fff' }}>Тренировок</div>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>
-                        {twWorkouts} <span style={{ fontSize: 10, color: '#fff' }}>vs {lwWorkouts}</span>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Тренировок</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
+                        {twWorkouts} <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>vs {lwWorkouts}</span>
                       </div>
                     </div>
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 9, color: '#fff' }}>Тоннаж</div>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: volDelta >= 0 ? '#22c55e' : '#ef4444' }}>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Тоннаж</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: volDelta >= 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}>
                         {volDelta >= 0 ? '+' : ''}
                         {volDelta}%
                       </div>
                     </div>
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 9, color: '#fff' }}>Подходы</div>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: setsDelta >= 0 ? '#22c55e' : '#ef4444' }}>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Подходы</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: setsDelta >= 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}>
                         {setsDelta >= 0 ? '+' : ''}
                         {setsDelta}%
                       </div>
@@ -348,39 +379,39 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               );
             })()}
           {/* Intensity distribution */}
-          <div style={style.card}>
+          <div style={CARD}>
             <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4 }}>Распределение нагрузки</div>
             <div style={{ display: 'flex', height: 10, borderRadius: 6, overflow: 'hidden', marginBottom: 4 }}>
-              <div style={{ width: `${analytics.intensity.intensityDistribution.strength}%`, background: '#ef4444' }} />
+              <div style={{ width: `${analytics.intensity.intensityDistribution.strength}%`, background: 'var(--danger, #ff4757)' }} />
               <div
-                style={{ width: `${analytics.intensity.intensityDistribution.hypertrophy}%`, background: '#f59e0b' }}
+                style={{ width: `${analytics.intensity.intensityDistribution.hypertrophy}%`, background: 'var(--warning, #ffa502)' }}
               />
               <div
-                style={{ width: `${analytics.intensity.intensityDistribution.endurance}%`, background: '#22c55e' }}
+                style={{ width: `${analytics.intensity.intensityDistribution.endurance}%`, background: 'var(--success, #2ed573)' }}
               />
             </div>
-            <div style={{ display: 'flex', gap: 10, fontSize: 10, color: '#fff' }}>
+            <div style={{ display: 'flex', gap: 10, fontSize: 10, color: 'var(--text, #f8fafc)' }}>
               <span>🔴 1–6 повт. {analytics.intensity.intensityDistribution.strength}%</span>
               <span>🟠 7–12 повт. {analytics.intensity.intensityDistribution.hypertrophy}%</span>
               <span>🟢 13+ повт. {analytics.intensity.intensityDistribution.endurance}%</span>
             </div>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
+            <div style={{ fontSize: 9, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', marginTop: 3 }}>
               зоны по числу повторов, не по %1RM
             </div>
           </div>
           {/* Volume by group stacked bars — ACWR/MRV демотированы к хабам */}
           {totals.some((t) => t > 0) && (
-            <div style={style.card}>
+            <div style={CARD}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <div style={style.label}>📊 Объём по неделям (сеты)</div>
+                <div style={LABEL}>📊 Объём по неделям (сеты)</div>
                 <span
                   style={{
                     fontSize: 9,
                     padding: '2px 8px',
                     borderRadius: 20,
-                    background: 'rgba(59,130,246,0.08)',
-                    border: '1px solid rgba(59,130,246,0.18)',
-                    color: '#3b82f6',
+                    background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
+                    border: '1px solid var(--info-soft, rgba(56, 189, 248, 0.14))',
+                    color: 'var(--info, #1e90ff)',
                   }}
                 >
                   факт · история
@@ -389,9 +420,9 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               <div
                 style={{
                   fontSize: 9,
-                  color: '#fff',
-                  background: 'rgba(59,130,246,0.06)',
-                  border: '1px solid rgba(59,130,246,0.14)',
+                  color: 'var(--text, #f8fafc)',
+                  background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
+                  border: '1px solid var(--info-soft, rgba(56, 189, 248, 0.14))',
                   borderRadius: 8,
                   padding: '6px 8px',
                   marginBottom: 6,
@@ -412,7 +443,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         height: '100%',
                         borderRadius: 3,
                         overflow: 'visible',
-                        background: t > 0 ? 'transparent' : 'rgba(255,255,255,0.02)',
+                        background: t > 0 ? 'transparent' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                       }}
                     >
                       {groups.map((g) => {
@@ -423,7 +454,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             key={g}
                             style={{
                               flex: v,
-                              background: GROUP_COLORS[g] || '#888',
+                              background: GROUP_COLORS[g] || 'var(--text-muted, rgba(248, 250, 252, 0.58))',
                               minHeight: 2,
                               borderRadius: 1,
                               cursor: 'pointer',
@@ -443,12 +474,12 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               {/* Неделя labels */}
               <div style={{ display: 'flex', gap: 2, marginBottom: 6 }}>
                 {totals.map((_, wi) => (
-                  <span key={wi} style={{ flex: 1, textAlign: 'center', fontSize: 8, color: '#fff' }}>
+                  <span key={wi} style={{ flex: 1, textAlign: 'center', fontSize: 8, color: 'var(--text, #f8fafc)' }}>
                     Н{wi + 1}
                   </span>
                 ))}
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, color: '#fff' }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                 {groups
                   .filter((g) => (wsg[g]?.reduce((s: number, x: number) => s + x, 0) || 0) > 0)
                   .map((g) => (
@@ -458,7 +489,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                           width: 6,
                           height: 6,
                           borderRadius: 1,
-                          background: GROUP_COLORS[g] || '#888',
+                          background: GROUP_COLORS[g] || 'var(--text-muted, rgba(248, 250, 252, 0.58))',
                           display: 'inline-block',
                         }}
                       />
@@ -473,21 +504,21 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     position: 'fixed',
                     left: barTooltip.x + 8,
                     top: barTooltip.y - 30,
-                    background: '#18181b',
-                    border: '1px solid rgba(255,255,255,0.15)',
+                    background: 'var(--surface-1, #12161d)',
+                    border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.16))',
                     borderRadius: 6,
                     padding: '4px 8px',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     zIndex: 9999,
                     pointerEvents: 'none',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  <span style={{ color: GROUP_COLORS[barTooltip.group] || '#888', fontWeight: 700 }}>
+                  <span style={{ color: GROUP_COLORS[barTooltip.group] || 'var(--text-muted, rgba(248, 250, 252, 0.58))', fontWeight: 700 }}>
                     {GRP_RU[barTooltip.group] || barTooltip.group}
                   </span>
-                  <span style={{ marginLeft: 6, color: '#fff' }}>
+                  <span style={{ marginLeft: 6, color: 'var(--text, #f8fafc)' }}>
                     Н{barTooltip.week}: {ruCount(barTooltip.sets, RU_SETS)}
                   </span>
                 </div>
@@ -495,8 +526,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             </div>
           )}
           {/* Volume by group */}
-          <div style={style.card}>
-            <div style={style.label}>Объём по группам</div>
+          <div style={CARD}>
+            <div style={LABEL}>Объём по группам</div>
             {Object.entries(analytics.volume.volumeByGroup)
               .sort(([, a], [, b]) => (b as number) - (a as number))
               .slice(0, 8)
@@ -505,7 +536,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 const maxVol3 = Math.max(...Object.values(analytics.volume.volumeByGroup).map((v2) => v2 as number), 1);
                 return (
                   <div key={group} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                    <span style={{ width: 80, fontSize: 10, color: '#fff', textAlign: 'right' }}>
+                    <span style={{ width: 80, fontSize: 10, color: 'var(--text, #f8fafc)', textAlign: 'right' }}>
                       {GRP_RU[group] || group}
                     </span>
                     <div
@@ -513,7 +544,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         flex: 1,
                         height: 6,
                         borderRadius: 4,
-                        background: 'rgba(255,255,255,0.05)',
+                        background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         overflow: 'hidden',
                       }}
                     >
@@ -521,12 +552,12 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         style={{
                           width: `${(v / maxVol3) * 100}%`,
                           height: '100%',
-                          background: '#8b5cf6',
+                          background: 'var(--accent-purple, #a78bfa)',
                           borderRadius: 4,
                         }}
                       />
                     </div>
-                    <span style={{ fontSize: 10, color: '#fff', width: 50 }}>{Math.round(v).toLocaleString()} кг</span>
+                    <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', width: 50 }}>{Math.round(v).toLocaleString()} кг</span>
                   </div>
                 );
               })}
@@ -548,9 +579,9 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const maxVol4 = Math.max(...Object.values(volByGroup), 1);
               const avgVol = Object.values(volByGroup).reduce((s, v) => s + v, 0) / groups.length;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>⚖️ Баланс мышц</div>
-                  <div style={{ fontSize: 9, color: '#fff', marginBottom: 4 }}>
+                <div style={CARD}>
+                  <div style={LABEL}>⚖️ Баланс мышц</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                     средний объём: {Math.round(avgVol).toLocaleString()} кг
                   </div>
                   {groups
@@ -561,14 +592,14 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       const ratio = v / avgVol;
                       const color =
                         ratio > 1.3
-                          ? '#ef4444'
+                          ? 'var(--danger, #ff4757)'
                           : ratio > 1.1
-                            ? '#f59e0b'
+                            ? 'var(--warning, #ffa502)'
                             : ratio < 0.5
-                              ? '#ef4444'
+                              ? 'var(--danger, #ff4757)'
                               : ratio < 0.7
-                                ? '#f59e0b'
-                                : '#22c55e';
+                                ? 'var(--warning, #ffa502)'
+                                : 'var(--success, #2ed573)';
                       const label =
                         ratio > 1.3
                           ? 'перегруз'
@@ -581,7 +612,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                                 : 'ok';
                       return (
                         <div key={g} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                          <span style={{ width: 70, fontSize: 10, color: '#fff', textAlign: 'right' }}>
+                          <span style={{ width: 70, fontSize: 10, color: 'var(--text, #f8fafc)', textAlign: 'right' }}>
                             {GRP_RU[g] || g}
                           </span>
                           <div
@@ -589,7 +620,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               flex: 1,
                               height: 6,
                               borderRadius: 4,
-                              background: 'rgba(255,255,255,0.05)',
+                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                               overflow: 'hidden',
                               position: 'relative',
                             }}
@@ -601,7 +632,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                                 top: 0,
                                 bottom: 0,
                                 width: 1,
-                                background: 'rgba(255,255,255,0.15)',
+                                background: 'var(--surface-3, #202733)',
                               }}
                             />
                             <div
@@ -628,12 +659,12 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               // Относительная сила: e1RM ÷ вес тела (из синхронизированного дневника веса)
               const bw = measurements.length > 0 ? measurements[measurements.length - 1].weightKg || 0 : 0;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>
+                <div style={CARD}>
+                  <div style={LABEL}>
                     🏆 Расчётный 1RM{' '}
                     {bw > 0 && (
                       <span
-                        style={{ fontSize: 9, color: '#fff', fontWeight: 400, textTransform: 'none', marginLeft: 6 }}
+                        style={{ fontSize: 9, color: 'var(--text, #f8fafc)', fontWeight: 400, textTransform: 'none', marginLeft: 6 }}
                       >
                         вес тела: {bw} кг
                       </span>
@@ -651,9 +682,9 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                           key={exId2}
                           style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, fontSize: 11 }}
                         >
-                          <span style={{ color: '#fff' }}>{ex?.name || exId2}</span>
+                          <span style={{ color: 'var(--text, #f8fafc)' }}>{ex?.name || exId2}</span>
                           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            {ratio && <span style={{ fontSize: 9, color: '#fff' }}>×{ratio} МТ</span>}
+                            {ratio && <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>×{ratio} МТ</span>}
                             <span>
                               <strong style={{ color: ACCENT }}>{Math.round(rm as number)} кг</strong>
                               <span
@@ -661,7 +692,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                                   marginLeft: 6,
                                   fontSize: 10,
                                   color:
-                                    trend === undefined ? 'rgba(255,255,255,0.55)' : trend >= 0 ? '#22c55e' : '#ef4444',
+                                    trend === undefined ? 'var(--surface-3, #202733)' : trend >= 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)',
                                 }}
                               >
                                 {trend === undefined ? 'нет базы' : `${trend >= 0 ? '↑' : '↓'} ${Math.abs(trend)}%`}
@@ -700,12 +731,12 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             // WRPF-таблиц нет; ФПР даёт только жим отдельно — присед/тяга у женщин честно пропускаются).
             const fedForDiary: any = sex === 'female' ? 'fpr_classic' : 'wrpf_untested';
             return (
-              <div style={style.card}>
-                <div style={style.label}>
+              <div style={CARD}>
+                <div style={LABEL}>
                   🏅 Нормативы ПЛ ({sex === 'female' ? '♀ ФПР классика' : 'WRPF, raw'} · {bw} кг ·{' '}
                   {sex === 'female' ? '43-84+ кат.' : '60-140+ кат.'})
                 </div>
-                <div style={{ fontSize: 9, color: '#fff', marginBottom: 6, lineHeight: 1.4 }}>
+                <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 6, lineHeight: 1.4 }}>
                   e1RM из дневника → разряд по ближайшей категории (
                   {sex === 'female'
                     ? 'ФПР классика; отдельные таблицы только на жим — присед/тягу смотрите тоталом'
@@ -727,9 +758,9 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         fontSize: 11,
                       }}
                     >
-                      <span style={{ color: '#fff' }}>{EXERCISE_CATALOG.find((e) => e.id === id)?.name || id}</span>
+                      <span style={{ color: 'var(--text, #f8fafc)' }}>{EXERCISE_CATALOG.find((e) => e.id === id)?.name || id}</span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 10, color: '#fff' }}>{Math.round(rm)} кг</span>
+                        <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{Math.round(rm)} кг</span>
                         {cls.achievedRank ? (
                           <span
                             style={{
@@ -737,19 +768,19 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               fontWeight: 800,
                               color:
                                 cls.achievedRank === 'kms'
-                                  ? '#22c55e'
+                                  ? 'var(--success, #2ed573)'
                                   : cls.achievedRank === 'ms'
-                                    ? '#60a5fa'
-                                    : '#f59e0b',
+                                    ? 'var(--info, #1e90ff)'
+                                    : 'var(--warning, #ffa502)',
                               padding: '1px 8px',
                               borderRadius: 8,
-                              background: 'rgba(255,255,255,0.04)',
+                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                             }}
                           >
                             {RANK_LABELS[cls.achievedRank as keyof typeof RANK_LABELS]}
                           </span>
                         ) : (
-                          <span style={{ fontSize: 9, color: '#fff' }}>
+                          <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                             до {RANK_LABELS[cls.nextRank as keyof typeof RANK_LABELS]}: {cls.kgToNext} кг
                           </span>
                         )}
@@ -763,7 +794,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           {/* Оверлей e1RM по мезоциклам (если записи тегированы mesocycleId) */}
           {historyWorkouts.some((w) => (w as any).mesocycleId) &&
             (() => {
-              const MESO_COLORS = ['#00e68a', '#60a5fa', '#a855f7', '#f59e0b', '#ec4899'];
+              const MESO_COLORS = ['var(--accent, #00e68a)', 'var(--info, #1e90ff)', 'var(--accent-purple, #a78bfa)', 'var(--warning, #ffa502)', 'var(--accent-pink, #f472b6)'];
               const byEx = new Map<string, { meso: string; date: string; e1rm: number }[]>();
               historyWorkouts.forEach((w: any) => {
                 const meso = w.mesocycleId;
@@ -798,11 +829,11 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 .slice(0, 2);
               if (exercises.length === 0) return null;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>🔀 Прогресс по мезоциклам (e1RM)</div>
+                <div style={CARD}>
+                  <div style={LABEL}>🔀 Прогресс по мезоциклам (e1RM)</div>
                   {exercises.map((ex) => (
                     <div key={ex.name} style={{ marginBottom: 8 }}>
-                      <div style={{ fontSize: 10, color: '#fff', marginBottom: 2 }}>{ex.name}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 2 }}>{ex.name}</div>
                       <MiniLineChart
                         data={[]}
                         series={ex.mesos.map((m) => ({
@@ -850,8 +881,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const targets = [...new Set([...weak.map((w) => w.group), ...profileWeak])].slice(0, 3);
               if (targets.length === 0) return null;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>🎯 Слабые места → рекомендации</div>
+                <div style={CARD}>
+                  <div style={LABEL}>🎯 Слабые места → рекомендации</div>
                   {targets.map((g) => {
                     const weakInfo = weak.find((w) => w.group === g);
                     const exs = getExercisesByGroup(g);
@@ -866,28 +897,28 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                           marginBottom: 6,
                           padding: '6px 8px',
                           borderRadius: 8,
-                          background: 'rgba(255,255,255,0.03)',
+                          background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{GRP_RU[g] || g}</span>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{GRP_RU[g] || g}</span>
                           {weakInfo ? (
-                            <span style={{ fontSize: 9, color: '#f59e0b' }}>
+                            <span style={{ fontSize: 9, color: 'var(--warning, #ffa502)' }}>
                               {Math.round(weakInfo.ratio * 100)}% от среднего объёма
                             </span>
                           ) : (
-                            <span style={{ fontSize: 9, color: '#60a5fa' }}>из профиля</span>
+                            <span style={{ fontSize: 9, color: 'var(--info, #1e90ff)' }}>из профиля</span>
                           )}
                         </div>
                         {picks.length > 0 && (
-                          <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>
+                          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>
                             {picks.map((e, i) => `${i > 0 ? ' · ' : ''}${e.name}`)}
                           </div>
                         )}
                       </div>
                     );
                   })}
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                     Группы ниже 70% среднего объёма за последние 12 сессий + слабые точки из профиля; упражнения — из
                     каталога.
                   </div>
@@ -926,8 +957,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 .slice(0, 10);
               if (prs.length === 0) return null;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>🏆 Личные рекорды</div>
+                <div style={CARD}>
+                  <div style={LABEL}>🏆 Личные рекорды</div>
                   {prs.map((pr, i) => (
                     <div
                       key={pr.name + i}
@@ -940,15 +971,15 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       }}
                     >
                       <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        <span style={{ color: '#fff', marginRight: 4 }}>#{i + 1}</span>
-                        <span style={{ color: '#fff' }}>{pr.name}</span>
+                        <span style={{ color: 'var(--text, #f8fafc)', marginRight: 4 }}>#{i + 1}</span>
+                        <span style={{ color: 'var(--text, #f8fafc)' }}>{pr.name}</span>
                       </div>
                       <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <strong style={{ color: ACCENT }}>
                           {pr.weight}кг×{pr.reps}
                         </strong>
-                        <span style={{ marginLeft: 4, color: '#fff' }}>e1RM {pr.e1rm}</span>
-                        <span style={{ marginLeft: 6, fontSize: 9, color: 'rgba(255,255,255,0.25)' }}>
+                        <span style={{ marginLeft: 4, color: 'var(--text, #f8fafc)' }}>e1RM {pr.e1rm}</span>
+                        <span style={{ marginLeft: 6, fontSize: 9, color: 'var(--text-faint, rgba(248, 250, 252, 0.48))' }}>
                           {pr.date.slice(5)}
                         </span>
                       </div>
@@ -959,45 +990,45 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             })()}
           {/* Fatigue metrics */}
           <SectionHeader icon="⚡" title="Усталость и восстановление" hint="монотонность · ЦНС · делод" />
-          <div style={style.card}>
-            <div style={style.label}>Метрики усталости</div>
+          <div style={CARD}>
+            <div style={LABEL}>Метрики усталости</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, fontSize: 10 }}>
               <div
                 style={{
-                  background: 'rgba(255,255,255,0.03)',
+                  background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                   borderRadius: 6,
                   padding: '4px 6px',
                   textAlign: 'center',
                 }}
               >
-                <div style={{ color: '#fff', fontSize: 10 }}>Монотонность</div>
-                <div style={{ fontWeight: 700, color: analytics.fatigue.monotony > 2 ? '#ef4444' : ACCENT }}>
+                <div style={{ color: 'var(--text, #f8fafc)', fontSize: 10 }}>Монотонность</div>
+                <div style={{ fontWeight: 700, color: analytics.fatigue.monotony > 2 ? 'var(--danger, #ff4757)' : ACCENT }}>
                   {analytics.fatigue.monotony.toFixed(1)}
                 </div>
               </div>
               <div
                 style={{
-                  background: 'rgba(255,255,255,0.03)',
+                  background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                   borderRadius: 6,
                   padding: '4px 6px',
                   textAlign: 'center',
                 }}
               >
-                <div style={{ color: '#fff', fontSize: 10 }}>Напряжение</div>
-                <div style={{ fontWeight: 700, color: analytics.fatigue.strain > 300 ? '#ef4444' : ACCENT }}>
+                <div style={{ color: 'var(--text, #f8fafc)', fontSize: 10 }}>Напряжение</div>
+                <div style={{ fontWeight: 700, color: analytics.fatigue.strain > 300 ? 'var(--danger, #ff4757)' : ACCENT }}>
                   {Math.round(analytics.fatigue.strain)}
                 </div>
               </div>
               <div
                 style={{
-                  background: 'rgba(255,255,255,0.03)',
+                  background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                   borderRadius: 6,
                   padding: '4px 6px',
                   textAlign: 'center',
                 }}
               >
-                <div style={{ color: '#fff', fontSize: 10 }}>ЦНС</div>
-                <div style={{ fontWeight: 700, color: analytics.fatigue.cnsFatigue > 0.7 ? '#ef4444' : ACCENT }}>
+                <div style={{ color: 'var(--text, #f8fafc)', fontSize: 10 }}>ЦНС</div>
+                <div style={{ fontWeight: 700, color: analytics.fatigue.cnsFatigue > 0.7 ? 'var(--danger, #ff4757)' : ACCENT }}>
                   {Math.round(analytics.fatigue.cnsFatigue * 100)}%
                 </div>
               </div>
@@ -1045,14 +1076,14 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               return (
                 <div
                   style={{
-                    ...style.card,
-                    border: `1px solid ${level === 'high' ? 'rgba(239,68,68,0.3)' : 'rgba(245,158,11,0.3)'}`,
-                    background: level === 'high' ? 'rgba(239,68,68,0.05)' : 'rgba(245,158,11,0.05)',
+                    ...CARD,
+                    border: `1px solid ${level === 'high' ? 'var(--danger-soft, rgba(255, 71, 87, 0.14))' : 'var(--warn-soft, rgba(255, 165, 2, 0.14))'}`,
+                    background: level === 'high' ? 'var(--danger-soft, rgba(255, 71, 87, 0.14))' : 'var(--warn-soft, rgba(255, 165, 2, 0.14))',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                     <span style={{ fontSize: 14 }}>{level === 'high' ? '🚨' : '⚠️'}</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: level === 'high' ? '#ef4444' : '#f59e0b' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: level === 'high' ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)' }}>
                       Риск перетренированности: {level === 'high' ? 'высокий' : 'умеренный'}
                     </span>
                   </div>
@@ -1061,10 +1092,10 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       key={i}
                       style={{
                         fontSize: 10,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         marginBottom: 3,
                         paddingLeft: 8,
-                        borderLeft: `2px solid ${level === 'high' ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'}`,
+                        borderLeft: `2px solid ${level === 'high' ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)'}`,
                       }}
                     >
                       • {r}
@@ -1076,9 +1107,9 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         marginTop: 6,
                         padding: '6px 8px',
                         borderRadius: 6,
-                        background: 'rgba(239,68,68,0.08)',
+                        background: 'var(--danger-soft, rgba(255, 71, 87, 0.14))',
                         fontSize: 10,
-                        color: '#ef4444',
+                        color: 'var(--danger, #ff4757)',
                       }}
                     >
                       Рекомендация: 3-5 дней активного восстановления, снижение объёма на 40-60%
@@ -1106,18 +1137,18 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               return (
                 <div
                   style={{
-                    ...style.card,
-                    border: '1px solid rgba(96,165,250,0.3)',
-                    background: 'rgba(96,165,250,0.05)',
+                    ...CARD,
+                    border: '1px solid var(--info, #1e90ff)',
+                    background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                     <span style={{ fontSize: 14 }}>📉</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--info, #1e90ff)' }}>
                       Рекомендация: разгрузочная неделя
                     </span>
                   </div>
-                  <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                     {ruCount(weeksSinceDeload, RU_WEEKS)} подряд без снижения объёма. Тренд объёма растёт (
                     {Math.round(trend)} → {ruCount(Math.round(avgVol), RU_SETS)}). Рекомендуется неделя объёмом ~50% (
                     {ruCount(Math.round(avgVol * 0.5), RU_SETS)}) с RIR 3-4.
@@ -1127,9 +1158,9 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       marginTop: 6,
                       padding: '4px 8px',
                       borderRadius: 6,
-                      background: 'rgba(96,165,250,0.08)',
+                      background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
                       fontSize: 9,
-                      color: '#60a5fa',
+                      color: 'var(--info, #1e90ff)',
                     }}
                   >
                     Пример: снизить веса на 10-15%, увеличить RIR до 3-4, убрать изолирующие упражнения
@@ -1149,20 +1180,20 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const lastRPE = rpes[rpes.length - 1];
               const trend = lastRPE > avgRPE * 1.15 ? 'high' : lastRPE < avgRPE * 0.85 ? 'low' : 'normal';
               const trendLabel = trend === 'high' ? '⚠ выше нормы' : trend === 'low' ? '✓ ниже нормы' : 'в норме';
-              const trendColor = trend === 'high' ? '#ef4444' : trend === 'low' ? '#22c55e' : '#fff';
+              const trendColor = trend === 'high' ? 'var(--danger, #ff4757)' : trend === 'low' ? 'var(--success, #2ed573)' : 'var(--text, #f8fafc)';
               return (
-                <div style={style.card}>
+                <div style={CARD}>
                   <div
                     style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}
                   >
-                    <div style={style.label}>📊 RPE по сессиям</div>
+                    <div style={LABEL}>📊 RPE по сессиям</div>
                     <span style={{ fontSize: 9, color: trendColor }}>{trendLabel}</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Sparkline data={rpes} width={100} height={24} color={trend === 'high' ? '#ef4444' : '#f59e0b'} />
+                    <Sparkline data={rpes} width={100} height={24} color={trend === 'high' ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)'} />
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ fontSize: 16, fontWeight: 800, color: ACCENT }}>{avgRPE.toFixed(1)}</div>
-                      <div style={{ fontSize: 9, color: '#fff' }}>avg RPE</div>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>avg RPE</div>
                     </div>
                   </div>
                 </div>
@@ -1185,26 +1216,26 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const maxCount = Math.max(1, ...counts);
               const total = allRPEs.length;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>📊 Распределение RPE</div>
+                <div style={CARD}>
+                  <div style={LABEL}>📊 Распределение RPE</div>
                   <div style={{ display: 'flex', gap: 3, alignItems: 'flex-end', height: 50 }}>
                     {bins.map((b, i) => {
                       const h = Math.max(2, (counts[i] / maxCount) * 46);
                       const pct = Math.round((counts[i] / total) * 100);
-                      const color = b <= 6 ? '#22c55e' : b <= 7 ? '#60a5fa' : b <= 8 ? '#f59e0b' : '#ef4444';
+                      const color = b <= 6 ? 'var(--success, #2ed573)' : b <= 7 ? 'var(--info, #1e90ff)' : b <= 8 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
                       return (
                         <div
                           key={b}
                           style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}
                         >
-                          <div style={{ fontSize: 7, color: '#fff' }}>{pct}%</div>
+                          <div style={{ fontSize: 7, color: 'var(--text, #f8fafc)' }}>{pct}%</div>
                           <div style={{ width: '100%', height: h, background: color, borderRadius: 2 }} />
-                          <div style={{ fontSize: 8, color: '#fff' }}>{b}</div>
+                          <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)' }}>{b}</div>
                         </div>
                       );
                     })}
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff', marginTop: 4, textAlign: 'center' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 4, textAlign: 'center' }}>
                     Всего {ruCount(total, RU_MEASUREMENTS)} RPE
                   </div>
                 </div>
@@ -1243,19 +1274,19 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 .slice(0, 6);
               if (exercises.length === 0) return null;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>🏋️ Прогресс по упражнениям</div>
+                <div style={CARD}>
+                  <div style={LABEL}>🏋️ Прогресс по упражнениям</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                     {exercises.map((ex) => (
                       <div
                         key={ex.name}
-                        style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 6, padding: '4px 6px' }}
+                        style={{ background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', borderRadius: 6, padding: '4px 6px' }}
                       >
                         <div
                           style={{
                             fontSize: 9,
                             fontWeight: 600,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -1268,12 +1299,12 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             data={ex.data}
                             width={50}
                             height={14}
-                            color={ex.delta > 0 ? '#22c55e' : '#ef4444'}
+                            color={ex.delta > 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)'}
                             showDots={false}
                           />
                           <div style={{ fontSize: 9, textAlign: 'right' }}>
-                            <div style={{ fontWeight: 700, color: '#fff' }}>{ex.latest}кг</div>
-                            <div style={{ color: ex.delta > 0 ? '#22c55e' : '#ef4444', fontSize: 8 }}>
+                            <div style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{ex.latest}кг</div>
+                            <div style={{ color: ex.delta > 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)', fontSize: 8 }}>
                               {ex.delta > 0 ? '+' : ''}
                               {ex.delta}
                             </div>
@@ -1326,14 +1357,14 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               return (
                 <div
                   style={{
-                    ...style.card,
-                    border: '1px solid rgba(245,158,11,0.3)',
-                    background: 'rgba(245,158,11,0.05)',
+                    ...CARD,
+                    border: '1px solid var(--warn-soft, rgba(255, 165, 2, 0.14))',
+                    background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                     <span style={{ fontSize: 14 }}>⚠️</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #ffa502)' }}>
                       Плато: {plateaued.length} упр.
                     </span>
                   </div>
@@ -1345,19 +1376,19 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         padding: '3px 0',
-                        borderBottom: '1px solid rgba(255,255,255,0.03)',
+                        borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                       }}
                     >
                       <div>
-                        <span style={{ fontSize: 10, color: '#fff' }}>{p.name}</span>
-                        <span style={{ fontSize: 9, color: '#fff', marginLeft: 4 }}>
+                        <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{p.name}</span>
+                        <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginLeft: 4 }}>
                           {ruCount(p.sessions, RU_SESSIONS)}
                         </span>
                       </div>
-                      <span style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>{p.best}кг</span>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--warning, #ffa502)' }}>{p.best}кг</span>
                     </div>
                   ))}
-                  <div style={{ marginTop: 4, fontSize: 9, color: '#fff' }}>
+                  <div style={{ marginTop: 4, fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                     💡 Попробуйте: изменить хват, темп, диапазон повторов или добавить assistance
                   </div>
                 </div>
@@ -1415,46 +1446,46 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const consistency = weekData.filter((w) => w.count >= 3).length;
               const perfectWeeks = weekData.filter((w) => w.count >= 4).length;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>📅 Регулярность</div>
+                <div style={CARD}>
+                  <div style={LABEL}>📅 Регулярность</div>
                   <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                     <div
                       style={{
                         flex: 1,
                         textAlign: 'center',
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         borderRadius: 6,
                         padding: '4px 6px',
                       }}
                     >
                       <div style={{ fontSize: 16, fontWeight: 800, color: ACCENT }}>{avgPerWeek.toFixed(1)}</div>
-                      <div style={{ fontSize: 9, color: '#fff' }}>трен/нед</div>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>трен/нед</div>
                     </div>
                     <div
                       style={{
                         flex: 1,
                         textAlign: 'center',
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         borderRadius: 6,
                         padding: '4px 6px',
                       }}
                     >
-                      <div style={{ fontSize: 16, fontWeight: 800, color: '#22c55e' }}>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--success, #2ed573)' }}>
                         {consistency}/{weeks}
                       </div>
-                      <div style={{ fontSize: 9, color: '#fff' }}>стабильных</div>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>стабильных</div>
                     </div>
                     <div
                       style={{
                         flex: 1,
                         textAlign: 'center',
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         borderRadius: 6,
                         padding: '4px 6px',
                       }}
                     >
-                      <div style={{ fontSize: 16, fontWeight: 800, color: '#f59e0b' }}>{perfectWeeks}</div>
-                      <div style={{ fontSize: 9, color: '#fff' }}>идеальных</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--warning, #ffa502)' }}>{perfectWeeks}</div>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>идеальных</div>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 2, alignItems: 'flex-end', height: 32 }}>
@@ -1462,18 +1493,18 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       const h = Math.min((w.count / 5) * 100, 100);
                       const color =
                         w.count >= 4
-                          ? '#22c55e'
+                          ? 'var(--success, #2ed573)'
                           : w.count >= 3
-                            ? '#f59e0b'
+                            ? 'var(--warning, #ffa502)'
                             : w.count >= 1
-                              ? '#ef4444'
-                              : 'rgba(255,255,255,0.05)';
+                              ? 'var(--danger, #ff4757)'
+                              : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))';
                       return (
                         <div
                           key={i}
                           style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}
                         >
-                          <div style={{ fontSize: 8, color: '#fff' }}>{w.count}</div>
+                          <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)' }}>{w.count}</div>
                           <div
                             style={{ width: '100%', height: `${h}%`, minHeight: 2, background: color, borderRadius: 2 }}
                           />
@@ -1526,21 +1557,21 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 }, 0);
               return (
                 <div className="ta-streak" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-                  <div style={{ ...style.card, textAlign: 'center' }}>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: currentStreak >= 3 ? '#22c55e' : ACCENT }}>
+                  <div style={{ ...CARD, textAlign: 'center' }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: currentStreak >= 3 ? 'var(--success, #2ed573)' : ACCENT }}>
                       {currentStreak}
                     </div>
-                    <div style={{ fontSize: 9, color: '#fff' }}>🔥 Серия дней</div>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>🔥 Серия дней</div>
                   </div>
-                  <div style={{ ...style.card, textAlign: 'center' }}>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#f59e0b' }}>{maxStreak}</div>
-                    <div style={{ fontSize: 9, color: '#fff' }}>🏆 Макс. серия</div>
+                  <div style={{ ...CARD, textAlign: 'center' }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--warning, #ffa502)' }}>{maxStreak}</div>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>🏆 Макс. серия</div>
                   </div>
-                  <div style={{ ...style.card, textAlign: 'center' }}>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: recentPRs > 0 ? '#a855f7' : '#fff' }}>
+                  <div style={{ ...CARD, textAlign: 'center' }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: recentPRs > 0 ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)' }}>
                       {recentPRs}
                     </div>
-                    <div style={{ fontSize: 9, color: '#fff' }}>⭐ PR за 7д</div>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>⭐ PR за 7д</div>
                   </div>
                 </div>
               );
@@ -1579,16 +1610,16 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               if (groups.length === 0) return null;
               const maxSets = Math.max(1, ...groups.flatMap((g) => g.data));
               const heat = (v: number) => {
-                if (v === 0) return 'rgba(255,255,255,0.04)';
+                if (v === 0) return 'var(--surface-subtle, rgba(255, 255, 255, 0.045))';
                 const t = v / maxSets;
-                if (t > 0.7) return 'rgba(239,68,68,0.65)';
-                if (t > 0.45) return 'rgba(245,158,11,0.55)';
-                if (t > 0.2) return 'rgba(0,230,138,0.4)';
-                return 'rgba(0,230,138,0.15)';
+                if (t > 0.7) return 'var(--danger-soft, rgba(255, 71, 87, 0.14))';
+                if (t > 0.45) return 'var(--warn-soft, rgba(255, 165, 2, 0.14))';
+                if (t > 0.2) return 'var(--accent-line, rgba(0, 230, 138, 0.45))';
+                return 'var(--accent-soft, rgba(0, 230, 138, 0.14))';
               };
               return (
-                <div className="ta-freq" style={style.card}>
-                  <div style={style.label}>💪 Частота по группам (подходы/нед)</div>
+                <div className="ta-freq" style={CARD}>
+                  <div style={LABEL}>💪 Частота по группам (подходы/нед)</div>
                   <div
                     style={{
                       display: 'grid',
@@ -1597,15 +1628,15 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       alignItems: 'center',
                     }}
                   >
-                    <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.25)', textAlign: 'right' }}>Н-8…Н-1</span>
+                    <span style={{ fontSize: 8, color: 'var(--text-faint, rgba(248, 250, 252, 0.48))', textAlign: 'right' }}>Н-8…Н-1</span>
                     {Array.from({ length: weeks }, (_, i) => (
-                      <span key={i} style={{ fontSize: 8, color: '#fff', textAlign: 'center' }}>
+                      <span key={i} style={{ fontSize: 8, color: 'var(--text, #f8fafc)', textAlign: 'center' }}>
                         {i + 1}
                       </span>
                     ))}
                     {groups.map(({ group, total, data }) => (
                       <React.Fragment key={group}>
-                        <span style={{ fontSize: 9, color: '#fff', textAlign: 'right' }}>{GRP_RU[group] || group}</span>
+                        <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', textAlign: 'right' }}>{GRP_RU[group] || group}</span>
                         {data.map((v, wi) => (
                           <div
                             key={wi}
@@ -1620,10 +1651,10 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             }}
                             title={`${GRP_RU[group] || group}: ${ruCount(v, RU_APPROACHES)}`}
                           >
-                            {v > 0 && <span style={{ fontSize: 7, color: '#fff' }}>{v}</span>}
+                            {v > 0 && <span style={{ fontSize: 7, color: 'var(--text, #f8fafc)' }}>{v}</span>}
                           </div>
                         ))}
-                        <span style={{ fontSize: 9, color: '#fff', textAlign: 'right' }}>{total}</span>
+                        <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', textAlign: 'right' }}>{total}</span>
                       </React.Fragment>
                     ))}
                   </div>
@@ -1635,7 +1666,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       justifyContent: 'flex-end',
                       marginTop: 6,
                       fontSize: 8,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     <span>меньше</span>
@@ -1674,19 +1705,19 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               });
               const maxSets = Math.max(1, ...dayData.map((d) => d.sets));
               return (
-                <div className="ta-days" style={style.card}>
-                  <div style={style.label}>📅 Дни тренировок</div>
+                <div className="ta-days" style={CARD}>
+                  <div style={LABEL}>📅 Дни тренировок</div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
                     {dayData.map((d, i) => {
                       const intensity = d.sets / maxSets;
                       const bg =
                         intensity > 0.7
-                          ? 'rgba(0,230,138,0.2)'
+                          ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))'
                           : intensity > 0.3
-                            ? 'rgba(0,230,138,0.1)'
+                            ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))'
                             : intensity > 0
-                              ? 'rgba(0,230,138,0.05)'
-                              : 'rgba(255,255,255,0.02)';
+                              ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))'
+                              : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))';
                       return (
                         <div
                           key={i}
@@ -1696,17 +1727,17 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             style={{
                               fontSize: 10,
                               fontWeight: 700,
-                              color: d.workouts > 0 ? '#00e68a' : 'rgba(255,255,255,0.2)',
+                              color: d.workouts > 0 ? 'var(--accent, #00e68a)' : 'var(--text-faint, rgba(248, 250, 252, 0.48))',
                             }}
                           >
                             {d.name}
                           </div>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', margin: '2px 0' }}>
+                          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', margin: '2px 0' }}>
                             {d.workouts}
                           </div>
-                          <div style={{ fontSize: 8, color: '#fff' }}>{ruCount(d.sets, RU_SETS)}</div>
+                          <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)' }}>{ruCount(d.sets, RU_SETS)}</div>
                           {d.topGroup !== '—' && (
-                            <div style={{ fontSize: 7, color: '#fff', marginTop: 1 }}>{d.topGroup}</div>
+                            <div style={{ fontSize: 7, color: 'var(--text, #f8fafc)', marginTop: 1 }}>{d.topGroup}</div>
                           )}
                         </div>
                       );
@@ -1735,20 +1766,20 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               if (sorted.length === 0) return null;
               const maxCount = sorted[0][1].count;
               return (
-                <div style={style.card}>
-                  <div style={style.label}>🔥 Частота упражнений</div>
+                <div style={CARD}>
+                  <div style={LABEL}>🔥 Частота упражнений</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {sorted.map(([name, data], i) => {
                       const pct = data.count / maxCount;
-                      const color = data.group ? (GRP_RU[data.group] ? '#00e68a' : '#60a5fa') : '#a855f7';
+                      const color = data.group ? (GRP_RU[data.group] ? 'var(--accent, #00e68a)' : 'var(--info, #1e90ff)') : 'var(--accent-purple, #a78bfa)';
                       return (
                         <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <div style={{ fontSize: 9, color: '#fff', width: 14, textAlign: 'right' }}>{i + 1}</div>
+                          <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', width: 14, textAlign: 'right' }}>{i + 1}</div>
                           <div
                             style={{
                               flex: 1,
                               height: 14,
-                              background: 'rgba(255,255,255,0.03)',
+                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                               borderRadius: 3,
                               overflow: 'hidden',
                               position: 'relative',
@@ -1758,7 +1789,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               style={{
                                 height: '100%',
                                 width: `${pct * 100}%`,
-                                background: `${color}33`,
+                                background: color,
                                 borderRadius: 3,
                                 transition: 'width 0.3s',
                               }}
@@ -1769,15 +1800,15 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                                 left: 4,
                                 top: 1,
                                 fontSize: 8,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 lineHeight: 12,
                               }}
                             >
                               {name}
                             </span>
                           </div>
-                          <div style={{ fontSize: 9, color: '#fff', width: 30, textAlign: 'right' }}>{data.count}×</div>
-                          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.25)', width: 24, textAlign: 'right' }}>
+                          <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', width: 30, textAlign: 'right' }}>{data.count}×</div>
+                          <div style={{ fontSize: 8, color: 'var(--text-faint, rgba(248, 250, 252, 0.48))', width: 24, textAlign: 'right' }}>
                             {data.sets}с
                           </div>
                         </div>
@@ -1813,19 +1844,19 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const nSessions = lastWorkouts.length;
               const sessionsWord = nSessions === 1 ? 'тренировку' : nSessions < 5 ? 'тренировки' : 'тренировок';
               return (
-                <div style={style.card}>
-                  <div style={style.label}>⏱ Время под нагрузкой</div>
+                <div style={CARD}>
+                  <div style={LABEL}>⏱ Время под нагрузкой</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                     <div style={{ textAlign: 'center' }}>
                       <div style={{ fontSize: 18, fontWeight: 800, color: ACCENT }}>{avgMin} мин</div>
-                      <div style={{ fontSize: 10, color: '#fff' }}>Среднее за сессию</div>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Среднее за сессию</div>
                     </div>
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 18, fontWeight: 800, color: '#60a5fa' }}>{totalMin} мин</div>
-                      <div style={{ fontSize: 10, color: '#fff' }}>{`Всего за ${nSessions} ${sessionsWord}`}</div>
+                      <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--info, #1e90ff)' }}>{totalMin} мин</div>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{`Всего за ${nSessions} ${sessionsWord}`}</div>
                     </div>
                   </div>
-                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', textAlign: 'center', marginTop: 4 }}>
+                  <div style={{ fontSize: 9, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', textAlign: 'center', marginTop: 4 }}>
                     ≈3 с/повтор — оценка
                   </div>
                 </div>
@@ -1856,30 +1887,30 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const last = densities[densities.length - 1];
               const trend = last.setsPerMin > avgSetsPerMin * 1.1;
               return (
-                <div style={{ ...style.card, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div style={{ ...CARD, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <div>
-                    <div style={{ fontSize: 9, color: '#fff', marginBottom: 2 }}>⚡ Плотность</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, color: trend ? '#f59e0b' : ACCENT }}>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 2 }}>⚡ Плотность</div>
+                    <div style={{ fontSize: 16, fontWeight: 800, color: trend ? 'var(--warning, #ffa502)' : ACCENT }}>
                       {avgSetsPerMin.toFixed(2)}
                     </div>
-                    <div style={{ fontSize: 9, color: '#fff' }}>сетов/мин (avg)</div>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>сетов/мин (avg)</div>
                     <Sparkline
                       data={densities.map((d) => d.setsPerMin)}
                       width={60}
                       height={14}
-                      color={trend ? '#f59e0b' : '#00e68a'}
+                      color={trend ? 'var(--warning, #ffa502)' : 'var(--accent, #00e68a)'}
                       showDots={false}
                     />
                   </div>
                   <div>
-                    <div style={{ fontSize: 9, color: '#fff', marginBottom: 2 }}>📊 Объём/мин</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, color: '#60a5fa' }}>{Math.round(avgVolPerMin)}</div>
-                    <div style={{ fontSize: 9, color: '#fff' }}>кг/мин (avg)</div>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 2 }}>📊 Объём/мин</div>
+                    <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--info, #1e90ff)' }}>{Math.round(avgVolPerMin)}</div>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>кг/мин (avg)</div>
                     <Sparkline
                       data={densities.map((d) => d.volPerMin)}
                       width={60}
                       height={14}
-                      color="#60a5fa"
+                      color="var(--info, #1e90ff)"
                       showDots={false}
                     />
                   </div>
@@ -1893,8 +1924,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               const vols = recent.map((w) => w.exercises.reduce((s: number, e: any) => s + e.totalVolume, 0));
               const maxVol = Math.max(1, ...vols);
               return (
-                <div style={style.card}>
-                  <div style={style.label}>📊 Объём за сессию</div>
+                <div style={CARD}>
+                  <div style={LABEL}>📊 Объём за сессию</div>
                   <div style={{ display: 'flex', gap: 2, alignItems: 'flex-end', height: 50 }}>
                     {vols.map((v, i) => {
                       const h = Math.max(2, (v / maxVol) * 46);
@@ -1910,11 +1941,11 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               width: '100%',
                               height: h,
                               borderRadius: 2,
-                              background: isMax ? '#22c55e' : isMin ? '#ef4444' : '#00e68a',
+                              background: isMax ? 'var(--success, #2ed573)' : isMin ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)',
                               opacity: isMax ? 1 : 0.6,
                             }}
                           />
-                          <div style={{ fontSize: 7, color: '#fff' }}>{(v / 1000).toFixed(1)}т</div>
+                          <div style={{ fontSize: 7, color: 'var(--text, #f8fafc)' }}>{(v / 1000).toFixed(1)}т</div>
                         </div>
                       );
                     })}
@@ -1925,17 +1956,17 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           {/* Trend sparklines */}
           {totals.filter((t) => t > 0).length >= 2 && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              <div style={style.card}>
-                <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>Объём (сеты/нед)</div>
+              <div style={CARD}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>Объём (сеты/нед)</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Sparkline data={totals} width={60} height={20} color="#00e68a" />
-                  <span style={{ fontSize: 10, color: totals[7] > totals[0] ? '#22c55e' : '#ef4444', fontWeight: 600 }}>
+                  <Sparkline data={totals} width={60} height={20} color="var(--accent, #00e68a)" />
+                  <span style={{ fontSize: 10, color: totals[7] > totals[0] ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)', fontWeight: 600 }}>
                     {totals[7] > totals[0] ? '↑' : '↓'} {ruCount(Math.abs(totals[7] - totals[0]), RU_SETS)}
                   </span>
                 </div>
               </div>
-              <div style={style.card}>
-                <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>Напряжение</div>
+              <div style={CARD}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>Напряжение</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Sparkline
                     data={[
@@ -1946,12 +1977,12 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     ]}
                     width={60}
                     height={20}
-                    color="#a855f7"
+                    color="var(--accent-purple, #a78bfa)"
                   />
                   <span
                     style={{
                       fontSize: 10,
-                      color: analytics.fatigue.weeklyFatigue > 0.7 ? '#ef4444' : '#22c55e',
+                      color: analytics.fatigue.weeklyFatigue > 0.7 ? 'var(--danger, #ff4757)' : 'var(--success, #2ed573)',
                       fontWeight: 600,
                     }}
                   >
@@ -1963,17 +1994,17 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           )}
           {/* Fatigue trend by week */}
           {diaryProgress.length >= 3 && (
-            <div style={style.card}>
-              <div style={style.label}>📉 Тренды по неделям</div>
+            <div style={CARD}>
+              <div style={LABEL}>📉 Тренды по неделям</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                 <div>
-                  <div style={{ fontSize: 9, color: '#fff', marginBottom: 2 }}>Объём (кг/нед)</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 2 }}>Объём (кг/нед)</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Sparkline
                       data={diaryProgress.slice(-8).map((w) => w.totalVolume / 1000)}
                       width={70}
                       height={20}
-                      color="#00e68a"
+                      color="var(--accent, #00e68a)"
                     />
                     {diaryProgress.length >= 2 && (
                       <span
@@ -1982,8 +2013,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                           fontWeight: 600,
                           color:
                             diaryProgress[diaryProgress.length - 1].totalVolume > diaryProgress[0].totalVolume
-                              ? '#22c55e'
-                              : '#ef4444',
+                              ? 'var(--success, #2ed573)'
+                              : 'var(--danger, #ff4757)',
                         }}
                       >
                         {diaryProgress[diaryProgress.length - 1].totalVolume > diaryProgress[0].totalVolume ? '↑' : '↓'}{' '}
@@ -1998,16 +2029,16 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 9, color: '#fff', marginBottom: 2 }}>Тренировок/нед</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 2 }}>Тренировок/нед</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Sparkline
                       data={diaryProgress.slice(-8).map((w) => w.workoutCount)}
                       width={70}
                       height={20}
-                      color="#60a5fa"
+                      color="var(--info, #1e90ff)"
                     />
                     {diaryProgress.length >= 2 && (
-                      <span style={{ fontSize: 10, fontWeight: 600, color: '#60a5fa' }}>
+                      <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--info, #1e90ff)' }}>
                         {diaryProgress[diaryProgress.length - 1].workoutCount} ×
                       </span>
                     )}
@@ -2033,45 +2064,45 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             const fatTrend = recent[recent.length - 1]?.fatigue < recent[0]?.fatigue;
             const readinessScore = Math.round(avgRecovery * 0.6 + (100 - avgFatigue) * 0.4);
             return (
-              <div style={style.card}>
-                <div style={style.label}>💚 Восстановление</div>
+              <div style={CARD}>
+                <div style={LABEL}>💚 Восстановление</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 9, color: '#fff' }}>Восстановление</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: avgRecovery >= 50 ? '#22c55e' : '#ef4444' }}>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Восстановление</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: avgRecovery >= 50 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}>
                       {Math.round(avgRecovery)}%
                     </div>
                     <Sparkline
                       data={recent.map((r) => r.recovery)}
                       width={50}
                       height={12}
-                      color={recTrend ? '#22c55e' : '#ef4444'}
+                      color={recTrend ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)'}
                       showDots={false}
                     />
                   </div>
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 9, color: '#fff' }}>Усталость</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: avgFatigue <= 50 ? '#22c55e' : '#f59e0b' }}>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Усталость</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: avgFatigue <= 50 ? 'var(--success, #2ed573)' : 'var(--warning, #ffa502)' }}>
                       {Math.round(avgFatigue)}%
                     </div>
                     <Sparkline
                       data={recent.map((r) => r.fatigue)}
                       width={50}
                       height={12}
-                      color={fatTrend ? '#22c55e' : '#f59e0b'}
+                      color={fatTrend ? 'var(--success, #2ed573)' : 'var(--warning, #ffa502)'}
                       showDots={false}
                     />
                   </div>
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 9, color: '#fff' }}>Readiness</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: readinessScore >= 50 ? '#22c55e' : '#ef4444' }}>
+                    <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Readiness</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: readinessScore >= 50 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}>
                       {readinessScore}%
                     </div>
                     <Sparkline
                       data={recent.map((r) => r.recovery * 0.6 + (100 - r.fatigue) * 0.4)}
                       width={50}
                       height={12}
-                      color={readinessScore >= 50 ? '#22c55e' : '#ef4444'}
+                      color={readinessScore >= 50 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)'}
                       showDots={false}
                     />
                   </div>
@@ -2110,59 +2141,59 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 .flatMap((w) => w.exercises.map((ex) => ({ name: ex.exerciseName, e1rm: ex.estimated1RM || 0 })))
                 .sort((a, b) => b.e1rm - a.e1rm)[0];
               return (
-                <div style={style.card}>
-                  <div style={style.label}>📋 Итоги недели</div>
+                <div style={CARD}>
+                  <div style={LABEL}>📋 Итоги недели</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 6 }}>
                     <div
                       style={{
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         borderRadius: 6,
                         padding: '4px 6px',
                         textAlign: 'center',
                       }}
                     >
-                      <div style={{ fontSize: 9, color: '#fff' }}>Тренировок</div>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Тренировок</div>
                       <div style={{ fontSize: 16, fontWeight: 800, color: ACCENT }}>{lastWeek.length}</div>
                     </div>
                     <div
                       style={{
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         borderRadius: 6,
                         padding: '4px 6px',
                         textAlign: 'center',
                       }}
                     >
-                      <div style={{ fontSize: 9, color: '#fff' }}>Подходов</div>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: '#60a5fa' }}>{totalSetsW}</div>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Подходов</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--info, #1e90ff)' }}>{totalSetsW}</div>
                     </div>
                     <div
                       style={{
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         borderRadius: 6,
                         padding: '4px 6px',
                         textAlign: 'center',
                       }}
                     >
-                      <div style={{ fontSize: 9, color: '#fff' }}>Тоннаж</div>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: '#a855f7' }}>
+                      <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Тоннаж</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
                         {(totalVol / 1000).toFixed(1)}т
                       </div>
                     </div>
                   </div>
                   {sorted.length > 0 && (
-                    <div style={{ fontSize: 10, color: '#fff' }}>
-                      <span style={{ color: '#fff' }}>Топ: </span>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
+                      <span style={{ color: 'var(--text, #f8fafc)' }}>Топ: </span>
                       {sorted.map(([name, data], i) => (
                         <span key={i}>
                           {i > 0 && ' · '}
-                          <span style={{ color: '#fff' }}>{name}</span>
-                          <span style={{ color: '#fff' }}> ({Math.round(data.vol).toLocaleString()} кг)</span>
+                          <span style={{ color: 'var(--text, #f8fafc)' }}>{name}</span>
+                          <span style={{ color: 'var(--text, #f8fafc)' }}> ({Math.round(data.vol).toLocaleString()} кг)</span>
                         </span>
                       ))}
                     </div>
                   )}
                   {bestPR && bestPR.e1rm > 0 && (
-                    <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>
                       🏆 Лучший e1RM: <span style={{ color: ACCENT, fontWeight: 700 }}>{bestPR.name}</span>{' '}
                       {Math.round(bestPR.e1rm)} кг
                     </div>
@@ -2171,18 +2202,18 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               );
             })()}
           {/* Expert analytics toggle */}
-          <div style={style.card}>
+          <div style={CARD}>
             <button
               className="ta-expert"
               onClick={() => setHubAnalyticsExpanded(!hubAnalyticsExpanded)}
               style={{
-                width: '100%',
+                minHeight: 44, width: '100%',
                 padding: '10px 14px',
-                borderRadius: 10,
-                border: '1px solid rgba(168,85,247,0.25)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--accent-purple, #a78bfa)',
                 cursor: 'pointer',
-                background: hubAnalyticsExpanded ? 'rgba(168,85,247,0.08)' : 'transparent',
-                color: '#a855f7',
+                background: hubAnalyticsExpanded ? 'var(--surface-2, #181d26)' : 'transparent',
+                color: 'var(--accent-purple, #a78bfa)',
                 fontWeight: 600,
                 fontSize: 11,
               }}
@@ -2237,8 +2268,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     const h = 60;
                     const ww = 300;
                     return (
-                      <div style={style.card}>
-                        <div style={style.label}>📊 Объём по неделям (тоннаж, кг)</div>
+                      <div style={CARD}>
+                        <div style={LABEL}>📊 Объём по неделям (тоннаж, кг)</div>
                         <svg width="100%" viewBox={`0 0 ${ww} ${h}`} style={{ display: 'block' }}>
                           {weeks.map(([wk, data], i) => {
                             const bh = (data.vol / volMax) * (h - 12);
@@ -2254,16 +2285,16 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                                   rx={3}
                                   fill={
                                     data.vol >= volMax * 0.8
-                                      ? '#22c55e'
+                                      ? 'var(--success, #2ed573)'
                                       : data.vol >= volMax * 0.5
-                                        ? '#60a5fa'
-                                        : 'rgba(255,255,255,0.15)'
+                                        ? 'var(--info, #1e90ff)'
+                                        : 'var(--surface-3, #202733)'
                                   }
                                 />
-                                <text x={x + bw / 2} y={h - bh - 10} textAnchor="middle" fill="#fff" fontSize={7}>
+                                <text x={x + bw / 2} y={h - bh - 10} textAnchor="middle" fill="var(--text, #f8fafc)" fontSize={7}>
                                   {data.vol >= 1000 ? `${(data.vol / 1000).toFixed(1)}т` : data.vol}
                                 </text>
-                                <text x={x + bw / 2} y={h - 1} textAnchor="middle" fill="#fff" fontSize={6}>
+                                <text x={x + bw / 2} y={h - 1} textAnchor="middle" fill="var(--text, #f8fafc)" fontSize={6}>
                                   {wk.slice(5, 10)}
                                 </text>
                               </g>
@@ -2311,8 +2342,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       0,
                     );
                     return (
-                      <div style={style.card}>
-                        <div style={style.label}>
+                      <div style={CARD}>
+                        <div style={LABEL}>
                           📅 {now.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })} (итого)
                         </div>
                         <div
@@ -2325,27 +2356,27 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         >
                           <div>
                             <div style={{ fontSize: 14, fontWeight: 800, color: ACCENT }}>{monthW.length}</div>
-                            <div style={{ fontSize: 8, color: '#fff' }}>тренировок</div>
+                            <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)' }}>тренировок</div>
                           </div>
                           <div>
-                            <div style={{ fontSize: 14, fontWeight: 800, color: '#60a5fa' }}>
+                            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--info, #1e90ff)' }}>
                               {(totalVol / 1000).toFixed(1)}т
                             </div>
-                            <div style={{ fontSize: 8, color: '#fff' }}>тоннаж</div>
+                            <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)' }}>тоннаж</div>
                           </div>
                           <div>
-                            <div style={{ fontSize: 14, fontWeight: 800, color: '#a855f7' }}>{totalSets}</div>
-                            <div style={{ fontSize: 8, color: '#fff' }}>подходов</div>
+                            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>{totalSets}</div>
+                            <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)' }}>подходов</div>
                           </div>
                           <div>
-                            <div style={{ fontSize: 14, fontWeight: 800, color: '#f59e0b' }}>{avgRPE}</div>
-                            <div style={{ fontSize: 8, color: '#fff' }}>RPE avg</div>
+                            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--warning, #ffa502)' }}>{avgRPE}</div>
+                            <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)' }}>RPE avg</div>
                           </div>
                           <div>
-                            <div style={{ fontSize: 14, fontWeight: 800, color: prCount > 0 ? '#22c55e' : '#fff' }}>
+                            <div style={{ fontSize: 14, fontWeight: 800, color: prCount > 0 ? 'var(--success, #2ed573)' : 'var(--text, #f8fafc)' }}>
                               {prCount}
                             </div>
-                            <div style={{ fontSize: 8, color: '#fff' }}>PR</div>
+                            <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)' }}>PR</div>
                           </div>
                         </div>
                       </div>
@@ -2407,8 +2438,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       MUSCLES.forEach((m) => muscleSets[m].push(weekSets[m]));
                     }
                     return (
-                      <div style={style.card}>
-                        <div style={style.label}>📊 Ландмарки объёма (средняя/нед, последние {recent.length})</div>
+                      <div style={CARD}>
+                        <div style={LABEL}>📊 Ландмарки объёма (средняя/нед, последние {recent.length})</div>
                         <div style={{ display: 'grid', gap: 3 }}>
                           {MUSCLES.map((m) => {
                             const avg =
@@ -2419,7 +2450,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             const mrv = MRV[m] || 20;
                             const ratio = avg / mrv;
                             const color =
-                              avg < mev ? '#ef4444' : avg < mrv * 0.7 ? '#22c55e' : avg < mrv ? '#f59e0b' : '#ef4444';
+                              avg < mev ? 'var(--danger, #ff4757)' : avg < mrv * 0.7 ? 'var(--success, #2ed573)' : avg < mrv ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
                             const label =
                               avg < mev
                                 ? 'Ниже MEV'
@@ -2430,13 +2461,13 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                                     : 'Over MRV';
                             return (
                               <div key={m} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10 }}>
-                                <span style={{ width: 70, color: '#fff', textAlign: 'right' }}>{GRP_RU[m] || m}</span>
+                                <span style={{ width: 70, color: 'var(--text, #f8fafc)', textAlign: 'right' }}>{GRP_RU[m] || m}</span>
                                 <div
                                   style={{
                                     flex: 1,
                                     height: 8,
                                     borderRadius: 3,
-                                    background: 'rgba(255,255,255,0.06)',
+                                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                                     position: 'relative',
                                     overflow: 'hidden',
                                   }}
@@ -2459,14 +2490,14 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                                       top: -1,
                                       width: 1,
                                       height: 10,
-                                      background: '#fff',
+                                      background: 'var(--text, #f8fafc)',
                                     }}
                                   />
                                 </div>
                                 <span style={{ minWidth: 35, textAlign: 'right', fontWeight: 600, color }}>
                                   {Math.round(avg)}
                                 </span>
-                                <span style={{ fontSize: 8, color: '#fff', minWidth: 55 }}>/ {mrv} MRV</span>
+                                <span style={{ fontSize: 8, color: 'var(--text, #f8fafc)', minWidth: 55 }}>/ {mrv} MRV</span>
                                 <span style={{ fontSize: 8, color }}>{label}</span>
                               </div>
                             );
@@ -2504,9 +2535,9 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     const h = 50;
                     const ww = 280;
                     return (
-                      <div style={style.card}>
-                        <div style={style.label}>⚡ Кривая усталости</div>
-                        <div style={{ fontSize: 9, color: '#fff', marginBottom: 4 }}>
+                      <div style={CARD}>
+                        <div style={LABEL}>⚡ Кривая усталости</div>
+                        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                           RPE (синий) + объём (зелёный) по сессиям
                         </div>
                         <svg width="100%" viewBox={`0 0 ${ww} ${h}`} style={{ display: 'block' }}>
@@ -2518,7 +2549,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               )
                               .join(' ')}
                             fill="none"
-                            stroke="#60a5fa"
+                            stroke="var(--info, #1e90ff)"
                             strokeWidth={2}
                             strokeLinejoin="round"
                           />
@@ -2530,7 +2561,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               )
                               .join(' ')}
                             fill="none"
-                            stroke="#22c55e"
+                            stroke="var(--success, #2ed573)"
                             strokeWidth={1.5}
                             strokeDasharray="4 2"
                             strokeLinejoin="round"
@@ -2542,15 +2573,15 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               cx={(i / Math.max(fatigueData.length - 1, 1)) * ww}
                               cy={h - (v / fMax) * (h - 4) - 2}
                               r={2}
-                              fill="#60a5fa"
+                              fill="var(--info, #1e90ff)"
                             />
                           ))}
                         </svg>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
-                          <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.25)' }}>
+                          <span style={{ fontSize: 8, color: 'var(--text-faint, rgba(248, 250, 252, 0.48))' }}>
                             {last12[0]?.date.slice(5, 10)}
                           </span>
-                          <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.25)' }}>
+                          <span style={{ fontSize: 8, color: 'var(--text-faint, rgba(248, 250, 252, 0.48))' }}>
                             {last12[last12.length - 1]?.date.slice(5, 10)}
                           </span>
                         </div>
@@ -2561,7 +2592,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             <div
                               style={{
                                 fontSize: 9,
-                                color: avg >= 8 ? '#ef4444' : avg >= 6.5 ? '#f59e0b' : '#22c55e',
+                                color: avg >= 8 ? 'var(--danger, #ff4757)' : avg >= 6.5 ? 'var(--warning, #ffa502)' : 'var(--success, #2ed573)',
                                 marginTop: 4,
                               }}
                             >
@@ -2626,28 +2657,28 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     velocities.sort((a, b) => b.velocity - a.velocity);
                     if (velocities.length === 0) return null;
                     return (
-                      <div style={style.card}>
-                        <div style={style.label}>🚀 Скорость прогресса (кг/нед)</div>
-                        <div style={{ fontSize: 9, color: '#fff', marginBottom: 4 }}>
+                      <div style={CARD}>
+                        <div style={LABEL}>🚀 Скорость прогресса (кг/нед)</div>
+                        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                           Изменение 1ПМ по мышечным группам
                         </div>
                         <div style={{ display: 'grid', gap: 3 }}>
                           {velocities.map((v) => (
                             <div key={v.group} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10 }}>
-                              <span style={{ width: 70, color: '#fff', textAlign: 'right' }}>
+                              <span style={{ width: 70, color: 'var(--text, #f8fafc)', textAlign: 'right' }}>
                                 {GRP_RU[v.group] || v.group}
                               </span>
                               <span
                                 style={{
                                   fontWeight: 700,
-                                  color: v.velocity > 0 ? '#22c55e' : v.velocity < 0 ? '#ef4444' : '#fff',
+                                  color: v.velocity > 0 ? 'var(--success, #2ed573)' : v.velocity < 0 ? 'var(--danger, #ff4757)' : 'var(--text, #f8fafc)',
                                   minWidth: 40,
                                 }}
                               >
                                 {v.velocity > 0 ? '+' : ''}
                                 {v.velocity}
                               </span>
-                              <span style={{ fontSize: 9, color: '#fff' }}>
+                              <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                                 кг/нед ({v.first}→{v.last}кг, {v.sessions} упр.)
                               </span>
                             </div>
@@ -2682,14 +2713,14 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     const h = 40;
                     const ww = 280;
                     return (
-                      <div style={style.card}>
-                        <div style={style.label}>⏱ Плотность тренировок</div>
-                        <div style={{ fontSize: 9, color: '#fff', marginBottom: 4 }}>Подходы/минуту по сессиям</div>
+                      <div style={CARD}>
+                        <div style={LABEL}>⏱ Плотность тренировок</div>
+                        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>Подходы/минуту по сессиям</div>
                         <svg width="100%" viewBox={`0 0 ${ww} ${h}`} style={{ display: 'block' }}>
                           {densityData.map((d, i) => {
                             const bh = (d.setsPerMin / maxD) * (h - 4);
                             const color =
-                              d.setsPerMin >= 0.25 ? '#22c55e' : d.setsPerMin >= 0.15 ? '#f59e0b' : '#ef4444';
+                              d.setsPerMin >= 0.25 ? 'var(--success, #2ed573)' : d.setsPerMin >= 0.15 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
                             return (
                               <rect
                                 key={i}
@@ -2710,16 +2741,16 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             justifyContent: 'space-between',
                             marginTop: 2,
                             fontSize: 8,
-                            color: 'rgba(255,255,255,0.25)',
+                            color: 'var(--text-faint, rgba(248, 250, 252, 0.48))',
                           }}
                         >
                           <span>{densityData[0]?.date}</span>
                           <span>{densityData[densityData.length - 1]?.date}</span>
                         </div>
                         <div style={{ display: 'flex', gap: 8, marginTop: 4, fontSize: 9 }}>
-                          <span style={{ color: '#22c55e' }}>🟢 ≥0.25 (высокая)</span>
-                          <span style={{ color: '#f59e0b' }}>🟡 0.15-0.25</span>
-                          <span style={{ color: '#ef4444' }}>🔴 &lt;0.15 (много отдыха)</span>
+                          <span style={{ color: 'var(--success, #2ed573)' }}>🟢 ≥0.25 (высокая)</span>
+                          <span style={{ color: 'var(--warning, #ffa502)' }}>🟡 0.15-0.25</span>
+                          <span style={{ color: 'var(--danger, #ff4757)' }}>🔴 &lt;0.15 (много отдыха)</span>
                         </div>
                         {densityData.length >= 2 &&
                           (() => {
@@ -2727,7 +2758,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             const first = densityData[0];
                             const trend = last.setsPerMin - first.setsPerMin;
                             return (
-                              <div style={{ fontSize: 9, color: trend > 0 ? '#22c55e' : '#f59e0b', marginTop: 4 }}>
+                              <div style={{ fontSize: 9, color: trend > 0 ? 'var(--success, #2ed573)' : 'var(--warning, #ffa502)', marginTop: 4 }}>
                                 Плотность: {last.setsPerMin} подход/мин ({trend >= 0 ? '+' : ''}
                                 {trend.toFixed(2)} за период)
                               </div>
@@ -2766,17 +2797,17 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     if (avgDuration <= 0 || avgExercises <= 0) return null;
                     const predictByExercises = (n: number) => Math.round((avgDuration * n) / avgExercises);
                     return (
-                      <div style={style.card}>
-                        <div style={style.label}>⏱ Прогноз времени</div>
-                        <div style={{ fontSize: 9, color: '#fff', marginBottom: 4 }}>
+                      <div style={CARD}>
+                        <div style={LABEL}>⏱ Прогноз времени</div>
+                        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                           На основе последних {ruCount(last10.length, RU_TRAININGS)} (ср. {avgDuration} мин)
                         </div>
                         <div
                           style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, textAlign: 'center' }}
                         >
                           {[4, 6, 8].map((n) => (
-                            <div key={n} style={{ padding: 6, borderRadius: 6, background: 'rgba(255,255,255,0.03)' }}>
-                              <div style={{ fontSize: 9, color: '#fff' }}>{n} упр.</div>
+                            <div key={n} style={{ padding: 6, borderRadius: 6, background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))' }}>
+                              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>{n} упр.</div>
                               <div style={{ fontSize: 16, fontWeight: 800, color: ACCENT }}>
                                 {predictByExercises(n)}
                                 <span style={{ fontSize: 10, fontWeight: 400 }}> мин</span>
@@ -2784,7 +2815,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             </div>
                           ))}
                         </div>
-                        <div style={{ fontSize: 9, color: '#fff', marginTop: 4, textAlign: 'center' }}>
+                        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 4, textAlign: 'center' }}>
                           Ср. {ruCount(avgSets, RU_APPROACHES)} / {avgExercises} упр. / {avgDuration} мин
                         </div>
                       </div>
@@ -2823,8 +2854,8 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     const h = 40;
                     const ww = 280;
                     return (
-                      <div style={style.card}>
-                        <div style={style.label}>📊 Качество сессий</div>
+                      <div style={CARD}>
+                        <div style={LABEL}>📊 Качество сессий</div>
                         <svg width="100%" viewBox={`0 0 ${ww} ${h}`} style={{ display: 'block' }}>
                           <polyline
                             points={scores
@@ -2834,7 +2865,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               )
                               .join(' ')}
                             fill="none"
-                            stroke="#a855f7"
+                            stroke="var(--accent-purple, #a78bfa)"
                             strokeWidth={2}
                             strokeLinejoin="round"
                           />
@@ -2844,7 +2875,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               cx={(i / Math.max(scores.length - 1, 1)) * ww}
                               cy={h - (s.score / maxS) * (h - 6) - 3}
                               r={2}
-                              fill={s.score >= 70 ? '#22c55e' : s.score >= 50 ? '#f59e0b' : '#ef4444'}
+                              fill={s.score >= 70 ? 'var(--success, #2ed573)' : s.score >= 50 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)'}
                             />
                           ))}
                         </svg>
@@ -2854,7 +2885,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             justifyContent: 'space-between',
                             marginTop: 2,
                             fontSize: 8,
-                            color: 'rgba(255,255,255,0.25)',
+                            color: 'var(--text-faint, rgba(248, 250, 252, 0.48))',
                           }}
                         >
                           <span>{scores[0]?.date}</span>
@@ -2869,7 +2900,7 @@ export const DiaryAnalyticsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                               <div
                                 style={{
                                   fontSize: 9,
-                                  color: last.score >= 70 ? '#22c55e' : last.score >= 50 ? '#f59e0b' : '#ef4444',
+                                  color: last.score >= 70 ? 'var(--success, #2ed573)' : last.score >= 50 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)',
                                   marginTop: 4,
                                 }}
                               >

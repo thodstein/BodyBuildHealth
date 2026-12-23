@@ -123,7 +123,7 @@ const MADE_BTN_STYLE: React.CSSProperties = {
   flex: '1 1 110px',
   minHeight: 44,
   background: 'rgba(48,209,88,0.16)',
-  border: '0.5px solid rgba(48,209,88,0.40)',
+  border: '1px solid rgba(48,209,88,0.40)',
   color: TEXT_1,
 };
 
@@ -132,7 +132,7 @@ const MISS_BTN_STYLE: React.CSSProperties = {
   flex: '1 1 110px',
   minHeight: 44,
   background: 'rgba(255,159,10,0.16)',
-  border: '0.5px solid rgba(255,159,10,0.40)',
+  border: '1px solid rgba(255,159,10,0.40)',
   color: TEXT_1,
 };
 
@@ -141,7 +141,7 @@ const SKIP_BTN_STYLE: React.CSSProperties = {
   flex: '1 1 110px',
   minHeight: 44,
   background: 'rgba(142,142,147,0.16)',
-  border: '0.5px solid rgba(142,142,147,0.40)',
+  border: '1px solid rgba(142,142,147,0.40)',
   color: TEXT_1,
 };
 
@@ -1193,7 +1193,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       padding: '10px 12px',
                       borderRadius: RADIUS_MD,
                       background: 'rgba(255,159,10,0.08)',
-                      border: '0.5px solid rgba(255,159,10,0.30)',
+                      border: '1px solid rgba(255,159,10,0.30)',
                     }}
                   >
                     <div
@@ -1312,8 +1312,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                     flexWrap: 'wrap',
                     padding: '10px 12px',
                     borderRadius: RADIUS_MD,
-                    background: 'rgba(58,58,60,0.36)',
-                    border: `0.5px solid ${SEPARATOR}`,
+                    background: 'var(--surface-2, #181d26)',
+                    border: `1px solid ${SEPARATOR}`,
                   }}
                 >
                   <span style={LABEL}>{L('Отдых', 'Rest')}</span>
@@ -1371,7 +1371,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       padding: '8px 10px',
                       borderRadius: RADIUS_SM,
                       background: 'rgba(0,230,138,0.06)',
-                      border: `0.5px solid ${ACCENT_BORDER}`,
+                      border: `1px solid ${ACCENT_BORDER}`,
                     }}
                   >
                     <span style={{ ...HINT_SM, fontWeight: 700, color: TEXT_1 }}>
@@ -1436,8 +1436,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                           gap: 8,
                           padding: 10,
                           borderRadius: RADIUS_MD,
-                          background: 'rgba(0,0,0,0.14)',
-                          border: `0.5px solid ${SEPARATOR}`,
+                          background: 'var(--surface-2, #181d26)',
+                          border: `1px solid ${SEPARATOR}`,
                         }}
                       >
                         <div
@@ -1473,7 +1473,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                   borderRadius: 5,
                                   background: 'rgba(168,85,247,0.14)',
                                   color: '#d8b4fe',
-                                  border: '0.5px solid rgba(168,85,247,0.30)',
+                                  border: '1px solid rgba(168,85,247,0.30)',
                                   whiteSpace: 'nowrap',
                                 }}
                               >
@@ -1569,8 +1569,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                   gap: 4,
                                   padding: '8px 10px',
                                   borderRadius: RADIUS_SM,
-                                  background: 'rgba(255,255,255,0.04)',
-                                  border: `0.5px solid ${SEPARATOR}`,
+                                  background: 'var(--surface-2, #181d26)',
+                                  border: `1px solid ${SEPARATOR}`,
                                   fontSize: 12.5,
                                   color: TEXT_1,
                                   lineHeight: 1.45,
@@ -1588,7 +1588,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                   <div
                                     data-ss="runner-why-set"
                                     style={{
-                                      borderTop: `0.5px solid ${SEPARATOR}`,
+                                      borderTop: `1px solid ${SEPARATOR}`,
                                       paddingTop: 4,
                                       display: 'flex',
                                       flexDirection: 'column',
@@ -1699,8 +1699,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                 gap: 6,
                                 padding: '10px 12px',
                                 borderRadius: RADIUS_SM,
-                                background: 'rgba(58,58,60,0.36)',
-                                border: `0.5px solid ${SEPARATOR}`,
+                                background: 'var(--surface-2, #181d26)',
+                                border: `1px solid ${SEPARATOR}`,
                               }}
                             >
                               <div style={{ ...ROW, gap: 8 }}>
@@ -2046,8 +2046,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
             gap: 6,
             padding: '10px 12px',
             borderRadius: RADIUS_MD,
-            background: 'rgba(58,58,60,0.36)',
-            border: `0.5px solid ${SEPARATOR}`,
+            background: 'var(--surface-2, #181d26)',
+            border: `1px solid ${SEPARATOR}`,
           }}
         >
           <span style={LABEL}>{L('Аналитика make/miss и объёма', 'Make/miss and volume analytics')}</span>
@@ -2190,8 +2190,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                 alignItems: 'center',
                 padding: '8px 10px',
                 borderRadius: RADIUS_SM,
-                background: 'rgba(58,58,60,0.36)',
-                border: `0.5px solid ${SEPARATOR}`,
+                background: 'var(--surface-2, #181d26)',
+                border: `1px solid ${SEPARATOR}`,
                 fontSize: 12,
                 color: TEXT_1,
                 fontVariantNumeric: 'tabular-nums',

@@ -141,12 +141,12 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
                   alignItems: 'center',
                   gap: 8,
                   flexWrap: 'wrap',
-                  border: '0.5px solid rgba(84,84,88,0.34)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                   borderRadius: 12,
                   padding: '8px 10px',
-                  background: 'rgba(58,58,60,0.30)',
+                  background: 'var(--surface-2, #181d26)',
                   fontSize: 12,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   lineHeight: 1.4,
                 }}
               >
@@ -191,8 +191,8 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
             style={{
               ...BTN_SMALL,
               minHeight: 44,
-              background: 'rgba(255,255,255,0.06)',
-              color: '#fff',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
               opacity: busy ? 0.5 : 1,
             }}
           >
@@ -205,7 +205,7 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
             data-reminders-status={status.status}
             role="status"
             aria-live="polite"
-            style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}
+            style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
           >
             {statusText(status, L)}
           </div>

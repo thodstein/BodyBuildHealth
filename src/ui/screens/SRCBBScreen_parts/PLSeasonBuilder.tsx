@@ -102,9 +102,9 @@ const btnMini: React.CSSProperties = {
   cursor: 'pointer',
   fontWeight: 700,
   fontSize: 10,
-  border: '1px solid rgba(255,255,255,0.12)',
-  background: 'rgba(255,255,255,0.03)',
-  color: '#fff',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
 };
 const segBtn = (active: boolean): React.CSSProperties => ({
   padding: '5px 10px',
@@ -112,19 +112,19 @@ const segBtn = (active: boolean): React.CSSProperties => ({
   cursor: 'pointer',
   fontWeight: 700,
   fontSize: 10,
-  border: active ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.1)',
-  background: active ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.03)',
-  color: active ? '#c4b5fd' : '#fff',
+  border: active ? '1px solid var(--accent-purple, #a78bfa)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: active ? 'var(--surface-2, #181d26)' : 'var(--surface-2, #181d26)',
+  color: active ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)',
 });
 const selStyle: React.CSSProperties = {
   width: '100%',
-  background: 'rgba(0,0,0,0.3)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   borderRadius: 6,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   padding: '4px 6px',
   fontSize: 11,
-  minHeight: 32,
+  minHeight: 44,
 };
 const consentBtnOk: React.CSSProperties = {
   padding: '4px 8px',
@@ -132,9 +132,9 @@ const consentBtnOk: React.CSSProperties = {
   cursor: 'pointer',
   fontWeight: 700,
   fontSize: 10,
-  border: '1px solid #22c55e',
-  background: 'rgba(34,197,94,0.15)',
-  color: '#22c55e',
+  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+  color: 'var(--accent, #00e68a)',
 };
 const consentBtnNo: React.CSSProperties = {
   padding: '4px 8px',
@@ -142,9 +142,9 @@ const consentBtnNo: React.CSSProperties = {
   cursor: 'pointer',
   fontWeight: 700,
   fontSize: 10,
-  border: '1px solid rgba(255,255,255,0.15)',
-  background: 'rgba(255,255,255,0.05)',
-  color: '#fff',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
 };
 
 export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
@@ -611,16 +611,16 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
           marginTop: 6,
           padding: 8,
           borderRadius: 8,
-          background: consented ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.08)',
-          border: consented ? '1px solid rgba(34,197,94,0.25)' : '1px solid rgba(239,68,68,0.3)',
+          background: consented ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))',
+          border: consented ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--danger, #ff4757)',
         }}
       >
-        <div style={{ fontSize: 10, fontWeight: 700, color: consented ? '#22c55e' : '#ef4444', marginBottom: 4 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, color: consented ? 'var(--accent, #00e68a)' : 'var(--danger, #ff4757)', marginBottom: 4 }}>
           {consented
             ? `✓ Согласие дано: ${raw.mode === 'proposed_shrink' ? `сжать ${orig}→${slot.weeks}` : `растянуть ${orig}→${slot.weeks}`} по согласию`
             : `⚠️ Требуется согласие: цикл «${chosen.cycle.meta.title}» ${orig} нед не влезает в окно ${slot.weeks} нед`}
         </div>
-        <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.4, marginBottom: 6 }}>
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.4, marginBottom: 6 }}>
           Предложение: {raw.notes.join(' · ')}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -632,7 +632,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                   setConsents(next);
                   saveSeasonStateValue(seasonMode, undefined, undefined, undefined, next);
                 }}
-                style={consentBtnOk}
+                style={{ ...(consentBtnOk), minHeight: 44 }}
               >
                 ✓ Согласен, применить {orig}→{slot.weeks}
               </button>
@@ -642,7 +642,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                   setConsents(next);
                   saveSeasonStateValue(seasonMode, undefined, undefined, undefined, next);
                 }}
-                style={consentBtnNo}
+                style={{ ...(consentBtnNo), minHeight: 44 }}
                 title="Оригинал цикла не изменяется: слот пропускается, раскладка сезона остаётся прежней"
               >
                 ✕ Пропустить слот (цикл не меняем)
@@ -652,7 +652,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                   setPickMode('manual');
                   saveSeasonStateValue(seasonMode, undefined, 'manual');
                 }}
-                style={consentBtnNo}
+                style={{ ...(consentBtnNo), minHeight: 44 }}
               >
                 🔄 Выбрать другой цикл
               </button>
@@ -664,7 +664,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                 setConsents(next);
                 saveSeasonStateValue(seasonMode, undefined, undefined, undefined, next);
               }}
-              style={consentBtnNo}
+              style={{ ...(consentBtnNo), minHeight: 44 }}
             >
               ↩ Отозвать согласие
             </button>
@@ -685,23 +685,23 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
         key={idx}
         style={{
           padding: 8,
-          borderRadius: 10,
+          borderRadius: 'var(--ath-radius-sm, 10px)',
           background: isBlocked
-            ? 'rgba(239,68,68,0.04)'
+            ? 'var(--danger-soft, rgba(255,71,87,0.14))'
             : slot.enabled
-              ? 'rgba(0,230,138,0.04)'
-              : 'rgba(255,255,255,0.02)',
+              ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+              : 'var(--surface-subtle, rgba(255,255,255,0.045))',
           border: isBlocked
-            ? '1px solid rgba(239,68,68,0.3)'
+            ? '1px solid var(--danger, #ff4757)'
             : slot.enabled
-              ? '1px solid rgba(0,230,138,0.18)'
-              : '1px solid rgba(255,255,255,0.06)',
+              ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12 }}>{PERIOD_ICON[slot.period]}</span>
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{slot.label}</span>
-          <span style={{ fontSize: 10, color: '#fff' }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{slot.label}</span>
+          <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
             ({slot.weeksMin}–{slot.weeksMax} нед)
           </span>
           {isBlocked && (
@@ -709,8 +709,8 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               style={{
                 fontSize: 10,
                 fontWeight: 800,
-                color: '#ef4444',
-                background: 'rgba(239,68,68,0.15)',
+                color: 'var(--danger, #ff4757)',
+                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                 padding: '1px 6px',
                 borderRadius: 6,
               }}
@@ -723,7 +723,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               onClick={() => moveSlot(idx, -1)}
               title="Переместить раньше"
               aria-label="Переместить слот раньше"
-              style={{ ...btnMini }}
+              style={{  minHeight: 44,...btnMini }}
             >
               ◀
             </button>
@@ -731,7 +731,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               onClick={() => moveSlot(idx, 1)}
               title="Переместить позже"
               aria-label="Переместить слот позже"
-              style={{ ...btnMini }}
+              style={{  minHeight: 44,...btnMini }}
             >
               ▶
             </button>
@@ -740,9 +740,10 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               title={slot.enabled ? 'Отключить период' : 'Включить период'}
               aria-label={slot.enabled ? 'Отключить период' : 'Включить период'}
               style={{
-                ...btnMini,
-                border: slot.enabled ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.2)',
-                color: slot.enabled ? '#00e68a' : '#fff',
+
+                minHeight: 44,                ...btnMini,
+                border: slot.enabled ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                color: slot.enabled ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
               }}
             >
               {slot.enabled ? '✓' : '○'}
@@ -752,7 +753,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                 onClick={() => removeSlot(idx)}
                 title="Удалить слот"
                 aria-label="Удалить слот"
-                style={{ ...btnMini, color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)' }}
+                style={{  minHeight: 44,...btnMini, color: 'var(--danger, #ff4757)', border: '1px solid var(--danger, #ff4757)' }}
               >
                 ✕
               </button>
@@ -760,7 +761,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
           </span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, alignItems: 'center' }}>
-          <div style={{ fontSize: 10, color: '#fff' }}>Недель в периоде</div>
+          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Недель в периоде</div>
           <input
             type="number"
             min={slot.weeksMin}
@@ -769,11 +770,12 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
             disabled={!slot.enabled}
             onChange={(e) => setSlotWeeks(idx, Number(e.target.value))}
             style={{
-              width: '100%',
-              background: 'rgba(0,0,0,0.3)',
-              border: '1px solid rgba(255,255,255,0.12)',
+
+              minHeight: 48,              width: '100%',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               padding: '4px 8px',
               fontSize: 12,
             }}
@@ -815,8 +817,8 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                     fontWeight: active ? 700 : 500,
                     cursor: 'pointer',
                     border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                    background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, rgba(255,255,255,0.03))',
-                    color: active ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
+                    background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                    color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                   }}
                 >
                   {c.cycle.meta.title} · {c.cycle.meta.level} · {c.cycle.meta.weeks} нед
@@ -826,20 +828,20 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
           </div>
         )}
         {slot.enabled && chosen && (
-          <div style={{ marginTop: 6, fontSize: 10, lineHeight: 1.5, color: '#fff' }}>
+          <div style={{ marginTop: 6, fontSize: 10, lineHeight: 1.5, color: 'var(--text, #f8fafc)' }}>
             {isBlocked ? (
-              <b style={{ color: '#ef4444' }}>⛔ Требует согласия: </b>
+              <b style={{ color: 'var(--danger, #ff4757)' }}>⛔ Требует согласия: </b>
             ) : pickMode === 'auto' ? (
-              <b style={{ color: '#00e68a' }}>🏆 Рекомендован: </b>
+              <b style={{ color: 'var(--accent, #00e68a)' }}>🏆 Рекомендован: </b>
             ) : (
-              <b style={{ color: '#60a5fa' }}>Выбран: </b>
+              <b style={{ color: 'var(--info, #1e90ff)' }}>Выбран: </b>
             )}
             {chosen.cycle.meta.title}
-            <span style={{ display: 'block', color: '#fff' }}>
+            <span style={{ display: 'block', color: 'var(--text, #f8fafc)' }}>
               {seg ? seg.fit.notes.join(' · ') : chosen.rationale.join(' · ')}
             </span>
             {seg && seg.fit.mode !== 'strict_skip' && seg.fit.mode !== 'exact' && !seg.fit.needsConsent && (
-              <span style={{ display: 'block', color: '#22c55e', fontWeight: 700 }}>
+              <span style={{ display: 'block', color: 'var(--accent, #00e68a)', fontWeight: 700 }}>
                 ⬇ сжат по согласию {seg.fit.notes[0] ?? ''}
               </span>
             )}
@@ -860,7 +862,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               setCompPickMode('auto');
               saveSeasonStateValue(seasonMode, undefined, undefined, undefined, undefined, 'auto');
             }}
-            style={segBtn(compPickMode === 'auto')}
+            style={{ ...(segBtn(compPickMode === 'auto')), minHeight: 44 }}
           >
             🤖 Авто-подбор
           </button>
@@ -869,7 +871,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               setCompPickMode('manual');
               saveSeasonStateValue(seasonMode, undefined, undefined, undefined, undefined, 'manual');
             }}
-            style={segBtn(compPickMode === 'manual')}
+            style={{ ...(segBtn(compPickMode === 'manual')), minHeight: 44 }}
           >
             👆 Выбрать вручную
           </button>
@@ -885,15 +887,15 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                 padding: 8,
                 marginBottom: 6,
                 borderRadius: 8,
-                background: isBlocked ? 'rgba(239,68,68,0.04)' : 'rgba(255,255,255,0.02)',
-                border: isBlocked ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                background: isBlocked ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                border: isBlocked ? '1px solid var(--danger, #ff4757)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
-              <div style={{ fontSize: 10, fontWeight: 700, color: isBlocked ? '#ef4444' : '#fbbf24', marginBottom: 4 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: isBlocked ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)', marginBottom: 4 }}>
                 {seg.meetName} (нед {seg.meetWeek}) · окно {seg.availableWeeks} нед · тапер {seg.taperWeeks} нед
                 {taper.postMeet ? ' + пост' : ''}{' '}
                 {isBlocked && (
-                  <span style={{ background: 'rgba(239,68,68,0.15)', padding: '1px 6px', borderRadius: 6 }}>
+                  <span style={{ background: 'var(--danger-soft, rgba(255,71,87,0.14))', padding: '1px 6px', borderRadius: 6 }}>
                     ⛔ Требует согласия
                   </span>
                 )}
@@ -944,8 +946,8 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                             fontWeight: active ? 700 : 500,
                             cursor: 'pointer',
                             border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                            background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, rgba(255,255,255,0.03))',
-                            color: active ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
+                            background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                            color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                           }}
                         >
                           {cyc.meta.title} · {cyc.meta.level} · {cyc.meta.weeks} нед
@@ -955,39 +957,39 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                   </div>
                 </>
               )}
-              <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                 {seg.cycleId ? (
                   <>
                     Цикл: <b>{seg.cycleTitle}</b> ({seg.cycleWeeks} нед) →{' '}
                     {seg.fitMode === 'skip' ? (
                       'только старт'
                     ) : seg.fitMode === 'strict_skip' ? (
-                      <span style={{ color: '#ef4444', fontWeight: 700 }}>⛔ без согласия — пропущен</span>
+                      <span style={{ color: 'var(--danger, #ff4757)', fontWeight: 700 }}>⛔ без согласия — пропущен</span>
                     ) : (
                       `${seg.fitWeeks} нед`
                     )}
                     {seg.fitMode === 'proposed_shrink' && !seg.needsConsent && (
-                      <span style={{ color: '#22c55e', fontWeight: 700 }}>
+                      <span style={{ color: 'var(--accent, #00e68a)', fontWeight: 700 }}>
                         {' '}
                         · ⬇ сжат по согласию {seg.cycleWeeks}→{seg.fitWeeks}
                       </span>
                     )}
                     {seg.fitMode === 'proposed_extend' && !seg.needsConsent && (
-                      <span style={{ color: '#22c55e', fontWeight: 700 }}> · ⬆ растянут по согласию</span>
+                      <span style={{ color: 'var(--accent, #00e68a)', fontWeight: 700 }}> · ⬆ растянут по согласию</span>
                     )}
                     {seg.needsConsent && seg.fitMode !== 'strict_skip' && (
-                      <span style={{ color: '#f59e0b', fontWeight: 700 }}>
+                      <span style={{ color: 'var(--warning, #ffa502)', fontWeight: 700 }}>
                         {' '}
                         · ⬇ предлагается сжать {seg.cycleWeeks}→{seg.fitWeeks}
                       </span>
                     )}
-                    {seg.fitMode === 'exact' && <span style={{ color: '#22c55e', fontWeight: 700 }}> · ✓ точно</span>}
+                    {seg.fitMode === 'exact' && <span style={{ color: 'var(--accent, #00e68a)', fontWeight: 700 }}> · ✓ точно</span>}
                   </>
                 ) : (
                   'Поддерживающий объём (последняя неделя цикла)'
                 )}
                 {seg.notes.slice(1).map((n, ni) => (
-                  <span key={ni} style={{ display: 'block', color: '#fff' }}>
+                  <span key={ni} style={{ display: 'block', color: 'var(--text, #f8fafc)' }}>
                     {n}
                   </span>
                 ))}
@@ -998,18 +1000,18 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                     marginTop: 6,
                     padding: 8,
                     borderRadius: 8,
-                    background: compConsents[seg.meetId] === true ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.08)',
+                    background: compConsents[seg.meetId] === true ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))',
                     border:
                       compConsents[seg.meetId] === true
-                        ? '1px solid rgba(34,197,94,0.25)'
-                        : '1px solid rgba(239,68,68,0.3)',
+                        ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                        : '1px solid var(--danger, #ff4757)',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 10,
                       fontWeight: 700,
-                      color: compConsents[seg.meetId] === true ? '#22c55e' : '#ef4444',
+                      color: compConsents[seg.meetId] === true ? 'var(--accent, #00e68a)' : 'var(--danger, #ff4757)',
                       marginBottom: 4,
                     }}
                   >
@@ -1035,7 +1037,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                               next,
                             );
                           }}
-                          style={consentBtnOk}
+                          style={{ ...(consentBtnOk), minHeight: 44 }}
                         >
                           ✓ Согласен, применить {seg.cycleWeeks}→{seg.availableWeeks}
                         </button>
@@ -1054,7 +1056,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                               next,
                             );
                           }}
-                          style={consentBtnNo}
+                          style={{ ...(consentBtnNo), minHeight: 44 }}
                         >
                           ✕ Оставить как есть
                         </button>
@@ -1075,7 +1077,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                             next,
                           );
                         }}
-                        style={consentBtnNo}
+                        style={{ ...(consentBtnNo), minHeight: 44 }}
                       >
                         ↩ Отозвать согласие
                       </button>
@@ -1086,12 +1088,12 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
             </div>
           );
         })}
-        <div style={{ fontSize: 10, color: '#fff' }}>
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
           Итого: {compGap.totalPlanWeeks} нед плана, у каждого старта пик-блок (вход в пик + mock + тапер + старт
           {taper.postMeet ? ' + пост' : ''}).
         </div>
         {(compGap.emptyWeeks?.length ?? 0) > 0 && (
-          <div data-pl="season-empty-weeks" style={{ fontSize: 10, color: '#f87171', marginTop: 4 }}>
+          <div data-pl="season-empty-weeks" style={{ fontSize: 10, color: 'var(--danger, #ff4757)', marginTop: 4 }}>
             ⚠ Без тренировочного блока: нед {compGap.emptyWeeks!.join(', ')} · тренировочных недель{' '}
             {compGap.trainingWeeks} из {compGap.totalPlanWeeks} — сборка плана заблокирована, выберите цикл или сдвиньте
             старт.
@@ -1115,7 +1117,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               setSeasonMode('single');
               saveSeasonStateValue('single');
             }}
-            style={segBtn(seasonMode === 'single')}
+            style={{ ...(segBtn(seasonMode === 'single')), minHeight: 44 }}
           >
             🎯 Одиночный цикл
           </button>
@@ -1124,7 +1126,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               setSeasonMode('season');
               saveSeasonStateValue('season');
             }}
-            style={segBtn(seasonMode === 'season')}
+            style={{ ...(segBtn(seasonMode === 'season')), minHeight: 44 }}
           >
             🧩 Сезон
           </button>
@@ -1133,10 +1135,10 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
     >
       {seasonMode === 'season' && (
         <>
-          <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>
+          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
             Периоды-микроциклы: выносливость 6–20 · сила 6–12 · скорость/координация 6–10 · пик 8–10 нед. Включите
             нужные, задайте недели, порядок. Авто-подбор подберёт лучший цикл под каждый период.{' '}
-            <b style={{ color: '#f59e0b' }}>Любое изменение раскладки — только по вашему согласию.</b>
+            <b style={{ color: 'var(--warning, #ffa502)' }}>Любое изменение раскладки — только по вашему согласию.</b>
           </div>
           <div
             style={{
@@ -1149,20 +1151,20 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
             {slots.map((slot, idx) => renderSlot(slot, idx))}
           </div>
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
-            <span style={{ fontSize: 10, color: '#fff', alignSelf: 'center' }}>＋ Добавить период:</span>
-            <button type="button" onClick={() => addSlot('endurance')} style={btnMini}>
+            <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', alignSelf: 'center' }}>＋ Добавить период:</span>
+            <button type="button" onClick={() => addSlot('endurance')} style={{ ...(btnMini), minHeight: 44 }}>
               🏃 Выносливость
             </button>
-            <button type="button" onClick={() => addSlot('strength')} style={btnMini}>
+            <button type="button" onClick={() => addSlot('strength')} style={{ ...(btnMini), minHeight: 44 }}>
               💪 Сила
             </button>
-            <button type="button" onClick={() => addSlot('speed')} style={btnMini}>
+            <button type="button" onClick={() => addSlot('speed')} style={{ ...(btnMini), minHeight: 44 }}>
               ⚡ Скорость
             </button>
-            <button type="button" onClick={() => addSlot('peak')} style={btnMini}>
+            <button type="button" onClick={() => addSlot('peak')} style={{ ...(btnMini), minHeight: 44 }}>
               🎯 Пик
             </button>
-            <span style={{ fontSize: 9, color: '#fff', alignSelf: 'center' }}>(дубль — напр. сила→скорость→сила)</span>
+            <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', alignSelf: 'center' }}>(дубль — напр. сила→скорость→сила)</span>
           </div>
           <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
             <button type="button"
@@ -1170,7 +1172,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                 setPickMode('auto');
                 saveSeasonStateValue(seasonMode, undefined, 'auto');
               }}
-              style={segBtn(pickMode === 'auto')}
+              style={{ ...(segBtn(pickMode === 'auto')), minHeight: 44 }}
             >
               🤖 Авто-подбор циклов
             </button>
@@ -1179,24 +1181,24 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                 setPickMode('manual');
                 saveSeasonStateValue(seasonMode, undefined, 'manual');
               }}
-              style={segBtn(pickMode === 'manual')}
+              style={{ ...(segBtn(pickMode === 'manual')), minHeight: 44 }}
             >
               👆 Выбрать вручную
             </button>
           </div>
           {pickMode === 'manual' && seasonPlan.segments.length === 0 && (
-            <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>
+            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
               Включите хотя бы один период, чтобы выбрать для него цикл.
             </div>
           )}
-          {slotSummary && <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>📅 Сезон: {slotSummary}</div>}
+          {slotSummary && <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 8 }}>📅 Сезон: {slotSummary}</div>}
           {hasBlockedSegments && (
             <div
               style={{
                 fontSize: 10,
-                color: '#ef4444',
-                background: 'rgba(239,68,68,0.08)',
-                border: '1px solid rgba(239,68,68,0.3)',
+                color: 'var(--danger, #ff4757)',
+                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                border: '1px solid var(--danger, #ff4757)',
                 borderRadius: 8,
                 padding: 8,
                 marginBottom: 8,
@@ -1224,8 +1226,8 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               borderRadius: 8,
               border: 'none',
               cursor: hasBlockedSegments ? 'not-allowed' : 'pointer',
-              background: hasBlockedSegments ? 'rgba(100,100,100,0.3)' : 'linear-gradient(135deg,#a855f7,#7c3aed)',
-              color: '#fff',
+              background: hasBlockedSegments ? 'var(--surface-2, #181d26)' : 'var(--accent-purple, #a78bfa)',
+              color: 'var(--text, #f8fafc)',
               fontWeight: 800,
               fontSize: 12,
               minHeight: 44,

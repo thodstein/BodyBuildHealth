@@ -13,6 +13,34 @@ import { colors, PROFILE_ACCENT_RGB_VAR } from '../ui';
 export const FONT =
   "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif";
 
+/**
+ * Тёмная палитра Athletic Precision для полноэкранных дневников: дневники —
+ * тёмные fixed-окна (внутренний текст исторически белый), поэтому локально
+ * фиксируем surface/text токены, чтобы светлая тема приложения не превращала
+ * их карточки в белые. Спредьте в style корневого окна дневника.
+ */
+export const diaryDarkTokens = {
+  '--surface-canvas': '#090b0f',
+  '--surface-1': '#12161d',
+  '--surface-2': '#181d26',
+  '--surface-3': '#202733',
+  '--border-subtle': 'rgba(255, 255, 255, 0.08)',
+  '--border-strong': 'rgba(255, 255, 255, 0.16)',
+  '--text': '#f8fafc',
+  '--text-secondary': 'rgba(248, 250, 252, 0.82)',
+  '--text-dim': 'rgba(248, 250, 252, 0.68)',
+  '--text-muted': 'rgba(248, 250, 252, 0.58)',
+  '--text-faint': 'rgba(248, 250, 252, 0.48)',
+  '--ath-shadow-card': '0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)',
+  '--pf-bg': 'rgba(18, 22, 29, 0.92)',
+  '--pf-bg-solid': '#12161d',
+  '--pf-border': 'rgba(255, 255, 255, 0.08)',
+  '--pf-border-hover': 'rgba(255, 255, 255, 0.16)',
+  '--pf-text': '#f8fafc',
+  '--pf-text-muted': 'rgba(248, 250, 252, 0.68)',
+  '--pf-text-subtle': 'rgba(248, 250, 252, 0.52)',
+} as React.CSSProperties;
+
 // ── helpers ────────────────────────────────────────────────────────────
 
 const hexToRgb = (hex: string): [number, number, number] => {
@@ -41,24 +69,20 @@ const rgba = (accent: string, a: number) => {
 export const btnBase = (accent: string): React.CSSProperties => ({
   minHeight: 44,
   padding: '10px 17px',
-  borderRadius: 14,
-  border: `1px solid rgba(255,255,255,0.11)`,
-  background: 'rgba(255,255,255,0.06)',
-  // средний blur — дешевле для GPU, на мобилках отключится через CSS
-  backdropFilter: 'blur(6px)',
-  WebkitBackdropFilter: 'blur(6px)',
-  color: '#fff',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   cursor: 'pointer',
   fontSize: 13.5,
   fontWeight: 700,
   fontFamily: FONT,
-  transition: 'all 0.18s cubic-bezier(0.25,0.46,0.45,0.94)',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease',
   whiteSpace: 'nowrap',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
   gap: 8,
-  boxShadow: '0 4px 14px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.06)',
   letterSpacing: '-0.1px',
 });
 
@@ -66,15 +90,14 @@ export const btnPrimary = (accent: string): React.CSSProperties => ({
   ...btnBase(accent),
   background: `linear-gradient(135deg, ${accent}, ${rgba(accent, 0.72)})`,
   border: `1px solid ${rgba(accent, 0.65)}`,
-  color: '#0a0a0f',
+  color: 'var(--accent-contrast, #0a0a0f)',
   fontWeight: 800,
-  boxShadow: `0 6px 22px ${rgba(accent, 0.35)}, 0 2px 8px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.25)`,
 });
 
 export const btnGhost = (accent: string): React.CSSProperties => ({
   ...btnBase(accent),
-  background: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(255,255,255,0.08)',
+  background: 'transparent',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 });
 
 export const btnDanger: React.CSSProperties = {
@@ -117,12 +140,11 @@ export const chip = (accent: string): React.CSSProperties => ({
   fontSize: 12.5,
   fontWeight: 700,
   cursor: 'pointer',
-  border: `1px solid rgba(255,255,255,0.11)`,
-  background: 'rgba(255,255,255,0.05)',
-  // без blur — чип без стекла быстрее рендерится
-  color: 'rgba(255,255,255,0.65)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text-dim, rgba(248,250,252,0.68))',
   fontFamily: FONT,
-  transition: 'all 0.18s ease',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease',
   letterSpacing: '-0.1px',
   whiteSpace: 'nowrap',
   display: 'inline-flex',
@@ -133,9 +155,8 @@ export const chip = (accent: string): React.CSSProperties => ({
 export const chipActive = (accent: string): React.CSSProperties => ({
   ...chip(accent),
   borderColor: rgba(accent, 0.6),
-  background: `linear-gradient(135deg, ${rgba(accent, 0.24)}, ${rgba(accent, 0.1)})`,
-  color: '#fff',
-  boxShadow: `0 4px 16px ${rgba(accent, 0.24)}, inset 0 1px 0 rgba(255,255,255,0.12)`,
+  background: rgba(accent, 0.2),
+  color: 'var(--text, #f8fafc)',
   fontWeight: 800,
 });
 
@@ -144,9 +165,9 @@ export const segWrap: React.CSSProperties = {
   display: 'inline-flex',
   gap: 4,
   padding: 4,
-  background: 'rgba(255,255,255,0.05)',
-  borderRadius: 15,
-  border: '1px solid rgba(255,255,255,0.08)',
+  background: 'var(--surface-2, #181d26)',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   maxWidth: '100%',
   overflowX: 'auto',
   scrollbarWidth: 'none',
@@ -154,17 +175,16 @@ export const segWrap: React.CSSProperties = {
 export const segBtn = (active: boolean, accent: string): React.CSSProperties => ({
   minHeight: 44,
   padding: '0 16px',
-  borderRadius: 11,
+  borderRadius: 8,
   cursor: 'pointer',
-  border: 'none',
+  border: '1px solid transparent',
   fontSize: 12.5,
   fontWeight: active ? 800 : 600,
   fontFamily: FONT,
   whiteSpace: 'nowrap',
-  color: active ? '#0a0a0f' : 'rgba(255,255,255,0.6)',
-  background: active ? `linear-gradient(135deg, ${accent}, ${rgba(accent, 0.75)})` : 'transparent',
-  boxShadow: active ? `0 4px 14px ${rgba(accent, 0.32)}, inset 0 1px 0 rgba(255,255,255,0.2)` : 'none',
-  transition: 'all 0.18s ease',
+  color: active ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+  background: active ? rgba(accent, 0.22) : 'transparent',
+  transition: 'background-color 0.14s ease, color 0.14s ease',
 });
 
 // ── Заголовки секций ───────────────────────────────────────────────────
@@ -189,13 +209,10 @@ export const sectionTitleAccent = (accent: string): React.CSSProperties => ({
 // ── Карточки ───────────────────────────────────────────────────────────
 
 export const statCard: React.CSSProperties = {
-  background: 'linear-gradient(180deg, rgba(30,30,36,0.88), rgba(18,18,22,0.9))',
-  // лёгкий blur — тяжёлый 18px сильно тормозит на Telegram WebView
-  backdropFilter: 'blur(8px)',
-  WebkitBackdropFilter: 'blur(8px)',
-  borderRadius: 18,
-  border: `1px solid rgba(255,255,255,0.09)`,
-  boxShadow: '0 10px 28px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.06)',
+  background: 'var(--surface-1, #12161d)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: 15,
   display: 'flex',
   flexDirection: 'column',
@@ -223,28 +240,23 @@ export const heroCard = (accent: string): React.CSSProperties => ({
   ...statCard,
   padding: 17,
   marginBottom: 14,
-  borderRadius: 20,
-  background: `linear-gradient(135deg, ${rgba(accent, 0.17)} 0%, ${rgba(accent, 0.05)} 42%, rgba(255,255,255,0.02) 100%), rgba(24,24,30,0.85)`,
-  border: `1px solid ${rgba(accent, 0.28)}`,
-  boxShadow: `0 14px 40px rgba(0,0,0,0.36), 0 0 0 1px ${rgba(accent, 0.1)} inset, inset 0 1px 0 rgba(255,255,255,0.08)`,
+  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1, #12161d)',
+  border: `1px solid ${rgba(accent, 0.36)}`,
+  boxShadow: 'var(--ath-shadow-card)',
 });
 
 // ── Шапка / контейнер ──────────────────────────────────────────────────
 
 export const header: React.CSSProperties = {
-  position: 'sticky',
-  top: 0,
-  zIndex: 6,
+  position: 'static',
   padding: '10px 14px',
   display: 'flex',
   gap: 8,
   flexWrap: 'wrap',
   alignItems: 'center',
-  background: 'rgba(14,14,18,0.88)',
-  backdropFilter: 'blur(16px)',
-  WebkitBackdropFilter: 'blur(16px)',
-  borderBottom: `1px solid rgba(255,255,255,0.08)`,
-  boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+  background: 'var(--surface-1, #12161d)',
+  borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 };
 
 export const main: React.CSSProperties = {
@@ -256,6 +268,7 @@ export const main: React.CSSProperties = {
 // оболочка страницы (фон) — используйте как style={diaryShell(accent)}
 export const diaryShell = (accent: string): React.CSSProperties => {
   return {
+    ...diaryDarkTokens,
     position: 'fixed',
     inset: 0,
     // Явные края — фолбэк для WebView без поддержки inset (иначе оверлей схлопывается).
@@ -264,11 +277,7 @@ export const diaryShell = (accent: string): React.CSSProperties => {
     right: 0,
     bottom: 0,
     zIndex: 2000,
-    background:
-      `radial-gradient(900px 520px at 14% -10%, ${rgba(accent, 0.13)}, transparent 62%),` +
-      `radial-gradient(720px 460px at 100% 0%, ${rgba(accent, 0.07)}, transparent 58%),` +
-      `radial-gradient(900px 600px at 50% 115%, rgba(255,255,255,0.04), transparent 60%),` +
-      `#0a0a0d`,
+    background: 'var(--surface-canvas, #090b0f)',
     color: colors.text,
     overflowY: 'auto',
     overflowX: 'hidden',
@@ -361,9 +370,9 @@ export const diaryInput: React.CSSProperties = {
   boxSizing: 'border-box',
   minHeight: 48,
   padding: '12px 14px',
-  borderRadius: 14,
-  border: '1px solid rgba(255,255,255,0.11)',
-  background: 'rgba(255,255,255,0.06)',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
   color: colors.text,
   fontSize: 16,
   fontFamily: FONT,
@@ -377,9 +386,9 @@ export const diarySelect: React.CSSProperties = {
     boxSizing: 'border-box',
     minHeight: 48,
     padding: '12px 14px',
-    borderRadius: 14,
-    border: '1px solid rgba(255,255,255,0.11)',
-    background: 'rgba(255,255,255,0.06)',
+    borderRadius: 'var(--ath-radius-sm, 10px)',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    background: 'var(--surface-2, #181d26)',
     color: colors.text,
     fontSize: 16,
     fontFamily: FONT,
@@ -396,8 +405,8 @@ export const diaryScrollbarCss = (accent: string) => `
   .diary-scrollbar::-webkit-scrollbar-track { background: transparent; }
   .diary-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
   .diary-scrollbar::-webkit-scrollbar-thumb:hover { background: ${rgba(accent, 0.4)}; background-clip: content-box; }
-  .diary-card { transition: transform 0.14s ease, box-shadow 0.14s ease; contain: layout paint; }
-  .diary-card:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.05); }
+  .diary-card { transition: border-color 0.14s ease; contain: layout paint; }
+  .diary-card:hover { border-color: var(--border-strong, rgba(255, 255, 255, 0.16)); }
   @media (max-width: 768px) {
     .diary-card, .diary-scrollbar, [style*="backdrop-filter"] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   }

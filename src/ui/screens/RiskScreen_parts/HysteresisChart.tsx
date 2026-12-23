@@ -76,7 +76,7 @@ export const HysteresisChart: React.FC = () => {
   }, [drugs, selectedIdx]);
 
   if (!result || !result.points.length) {
-    return <div className="risk-hysteresis" style={{ padding: 20, textAlign: 'center', color: '#fff', fontSize: 12 }}>Добавьте препараты в курс для симуляции гистерезиса</div>;
+    return <div className="risk-hysteresis" style={{ padding: 20, textAlign: 'center', color: 'var(--text, #f8fafc)', fontSize: 12 }}>Добавьте препараты в курс для симуляции гистерезиса</div>;
   }
 
   // SVG chart
@@ -100,10 +100,10 @@ export const HysteresisChart: React.FC = () => {
     .join(' ');
 
   return (
-    <div className="risk-hysteresis" style={{ marginTop: 12, background: 'rgba(20,22,30,0.55)', border: '1px solid rgba(255,255,255,0.09)', borderRadius: 18, padding: 16, overflowX: 'hidden', boxShadow:'0 12px 30px rgba(0,0,0,0.20)' }}>
+    <div className="risk-hysteresis" style={{ marginTop: 12, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', padding: 16, overflowX: 'hidden', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>🧪 Гистерезис — PK/PD</div>
-        <div style={{ fontSize: 11, color: '#fff' }}>dMarker/dt = (E−Marker)/τ</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>🧪 Гистерезис — PK/PD</div>
+        <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>dMarker/dt = (E−Marker)/τ</div>
       </div>
 
       {/* Drug selector */}
@@ -113,9 +113,9 @@ export const HysteresisChart: React.FC = () => {
             const ph = PHARMA_DB[d.substanceId] as any;
             return (
               <button key={i} onClick={() => setSelectedIdx(i)} style={{
-                minHeight:44, padding: '10px 16px', borderRadius: 999, fontSize: 13, fontWeight:800, cursor: 'pointer',
-                background: i === selectedIdx ? 'var(--accent)' : 'rgba(255,255,255,0.06)',
-                color: i === selectedIdx ? '#000' : '#fff',
+                minHeight:48, padding: '10px 16px', borderRadius: 999, fontSize: 13, fontWeight:800, cursor: 'pointer',
+                background: i === selectedIdx ? 'var(--accent)' : 'var(--surface-2, #181d26)',
+                color: i === selectedIdx ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                 border: '1px solid ' + (i === selectedIdx ? 'var(--accent)' : 'rgba(255,255,255,0.10)'),
               }}>
                 {ph?.name || d.substanceId}
@@ -136,19 +136,19 @@ export const HysteresisChart: React.FC = () => {
         {/* Marker — thick green */}
         <path d={markerPath} fill="none" stroke="#00e68a" strokeWidth={2.5} />
         {/* Time labels */}
-        <text x={MARGIN.left} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="#fff" textAnchor="middle">0</text>
-        <text x={scaleX(maxHours * 0.5)} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="#fff" textAnchor="middle">{Math.round(maxHours / 2)}ч</text>
-        <text x={scaleX(maxHours)} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="#fff" textAnchor="middle">{Math.round(maxHours)}ч</text>
+        <text x={MARGIN.left} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="var(--text, #f8fafc)" textAnchor="middle">0</text>
+        <text x={scaleX(maxHours * 0.5)} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="var(--text, #f8fafc)" textAnchor="middle">{Math.round(maxHours / 2)}ч</text>
+        <text x={scaleX(maxHours)} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="var(--text, #f8fafc)" textAnchor="middle">{Math.round(maxHours)}ч</text>
         {/* Y-axis label */}
-        <text x={2} y={MARGIN.top + INNER_H / 2} fontSize={10} fontWeight={700} fill="#fff" textAnchor="middle" transform={`rotate(-90, 4, ${MARGIN.top + INNER_H / 2})`}>Эффект</text>
+        <text x={2} y={MARGIN.top + INNER_H / 2} fontSize={10} fontWeight={700} fill="var(--text, #f8fafc)" textAnchor="middle" transform={`rotate(-90, 4, ${MARGIN.top + INNER_H / 2})`}>Эффект</text>
       </svg>
 
       {/* Legend */}
-      <div style={{ display: 'flex', gap: 10, fontSize: 12, fontWeight:700, color:'#fff', marginTop: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 10, fontSize: 12, fontWeight:700, color: 'var(--text, #f8fafc)', marginTop: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
         <span><span style={{ color: '#60a5fa', fontWeight: 800 }}>━</span> Концентрация</span>
-        <span><span style={{ color: '#00e68a', fontWeight: 800 }}>━</span> Биомаркер</span>
-        <span style={{ color: '#fff' }}>Пик: +{result.peakMarkerTime.toFixed(0)}ч</span>
-        <span style={{ color: '#fff' }}>Стаб: {result.timeToSteadyState.toFixed(0)}ч</span>
+        <span><span style={{ color: 'var(--accent, #00e68a)', fontWeight: 800 }}>━</span> Биомаркер</span>
+        <span style={{ color: 'var(--text, #f8fafc)' }}>Пик: +{result.peakMarkerTime.toFixed(0)}ч</span>
+        <span style={{ color: 'var(--text, #f8fafc)' }}>Стаб: {result.timeToSteadyState.toFixed(0)}ч</span>
       </div>
     </div>
   );

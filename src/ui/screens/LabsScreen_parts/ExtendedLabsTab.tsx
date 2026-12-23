@@ -180,16 +180,16 @@ export default function ExtendedLabsTab({
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
         <span style={{ fontSize: 18 }}>🔬</span>
         <span style={{ fontSize: 14, fontWeight: 700, flex: 1 }}>Расширенная панель анализов</span>
-        <span style={{ fontSize: 10, color: '#fff' }}>{Object.keys(UCUM_MAP).length} маркеров</span>
+        <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{Object.keys(UCUM_MAP).length} маркеров</span>
       </div>
 
-      <div style={{ fontSize:11, color:'#fff', marginBottom:10, lineHeight:1.5 }}>
+      <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginBottom:10, lineHeight:1.5 }}>
         Все маркеры из каталога UCUM, сгруппированные по панелям. Ввод с авто-заполнением из существующих анализов для выбранной фазы. Коррекция референсов под разные лаборатории.
       </div>
 
       {/* Л10: пометка женских порогов (только sex=female) */}
       {sex === 'female' && (
-        <div data-female-labs-note style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', fontSize:11, color:'#fff', lineHeight:1.45 }}>
+        <div data-female-labs-note style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.45 }}>
           {FEMALE_LABS_TAB_NOTE}
         </div>
       )}
@@ -201,26 +201,26 @@ export default function ExtendedLabsTab({
             <button key={key} onClick={() => onPhaseChange(key)} aria-pressed={active} style={{
               display:'flex', alignItems:'center', gap:12, padding:'12px 16px', borderRadius:14, minHeight:56, flexShrink:0, scrollSnapAlign:'start',
               whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.18s ease',
-              background: active ? 'linear-gradient(135deg, rgba(var(--labs-accent-rgb, 0,230,138),0.18) 0%, rgba(var(--labs-accent-rgb, 0,230,138),0.06) 100%)' : 'rgba(21,38,66,0.60)',
-              border: active ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid rgba(140,190,255,0.14)',
-              boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.28)' : 'none',
-              color:'#fff',
+              background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+              border: active ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: active ? 'none' : 'none',
+              color: 'var(--text, #f8fafc)',
             }}>
               <span style={{ width:18, height:18, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', border: active ? '2px solid var(--labs-accent, #00e68a)' : '2px solid rgba(255,255,255,0.22)', background: active ? 'var(--labs-accent, #00e68a)' : 'transparent' }}>
-                {active && <span style={{ width:8, height:8, borderRadius:'50%', background:'#0a1a08' }} />}
+                {active && <span style={{ width:8, height:8, borderRadius:'50%', background:'var(--accent-contrast, #06281c)' }} />}
               </span>
-              <span style={{ fontSize:13, fontWeight:800, color: active ? 'var(--labs-accent, #00e68a)' : '#fff' }}>{label}</span>
+              <span style={{ fontSize:13, fontWeight:800, color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))' }}>{label}</span>
             </button>
           );
         })}
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-        <span style={{ fontSize: 10, color: '#fff' }}>
+        <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
           {filledCount} / {Object.keys(UCUM_MAP).length} заполнено
         </span>
         {/* Проход 157: дата бланка, а не дата сохранения. */}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: '#fff' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: 'var(--text, #f8fafc)' }}>
           Дата бланка
           <input
             type="date"
@@ -229,15 +229,15 @@ export default function ExtendedLabsTab({
             value={entryDate}
             onChange={e => setEntryDate(e.target.value)}
             style={{
-              padding: '6px 8px', background: 'rgba(0,0,0,0.30)', border: '1px solid rgba(140,190,255,0.16)',
-              borderRadius: 8, color: '#fff', fontSize: 11, minHeight: 36, boxSizing: 'border-box',
+              padding: '6px 8px', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius: 8, color: 'var(--text, #f8fafc)', fontSize: 11, minHeight: 36, boxSizing: 'border-box',
             }}
           />
         </label>
         <button onClick={handleSave} disabled={saving || filledCount === 0} style={{
           padding: '8px 16px', borderRadius: 10, border: 'none', cursor: (saving || filledCount === 0) ? 'not-allowed' : 'pointer',
-          background: saved ? '#22c55e' : filledCount > 0 ? 'var(--accent)' : 'rgba(21,38,66,0.60)',
-          color: saved ? '#fff' : filledCount > 0 ? '#000' : '#fff',
+          background: saved ? '#22c55e' : filledCount > 0 ? 'var(--accent)' : 'var(--surface-2, #181d26)',
+          color: saved ? '#fff' : filledCount > 0 ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
           fontWeight: 700, fontSize: 11, transition: 'all 0.2s',
         }}>
           {saving ? '⏳' : saved ? '✓ Сохранено' : `💾 Сохранить (${filledCount})`}
@@ -247,7 +247,7 @@ export default function ExtendedLabsTab({
       {/* Проход 155: «Сохранено» больше не значит «всё сохранено» — поле без числа
           раньше выбрасывалось молча. */}
       {skipped.length > 0 && (
-        <div data-lab-save-skipped={skipped.length} style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.25)', fontSize:11, color:'#fff', lineHeight:1.5 }}>
+        <div data-lab-save-skipped={skipped.length} style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.25)', fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>
           <div style={{ fontWeight:800, color:'#fbbf24', marginBottom:4 }}>⚠ Не сохранено — {skipped.length}: в записи нет числа</div>
           {skipped.map(s => (
             <div key={s.name + s.text} data-lab-save-skipped-field={s.name}>• {s.name} «{s.text}» — {s.reason}</div>
@@ -262,15 +262,15 @@ export default function ExtendedLabsTab({
         const isOpen = openPanels[panel.id];
         const panelFilled = uniqueCodes.filter(c => values[c] && values[c].trim() !== '').length;
         return (
-          <div key={panel.id} style={{ marginBottom:8, borderRadius:14, overflow:'hidden', border:'1px solid rgba(140,190,255,0.12)', background:'rgba(21,38,66,0.45)', borderLeft:'3px solid var(--labs-accent, #00e68a)' }}>
+          <div key={panel.id} style={{ marginBottom:8, borderRadius:14, overflow:'hidden', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-1, #12161d)', borderLeft:'3px solid var(--labs-accent, #00e68a)' }}>
             <button onClick={() => setOpenPanels(prev => ({ ...prev, [panel.id]: !prev[panel.id] }))} style={{
               display:'flex', alignItems:'center', gap:8, width:'100%', padding:'12px 12px', cursor:'pointer', minHeight:52,
-              background:'transparent', border:'none', color:'#fff', fontSize:13, fontWeight:800, textAlign:'left',
+              background:'transparent', border:'none', color: 'var(--text, #f8fafc)', fontSize:13, fontWeight:800, textAlign:'left',
             }}>
               <span style={{ fontSize:12, transition:'transform 0.2s', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', flexShrink:0 }}>▶</span>
               <span style={{ flexShrink:0 }}>{panel.icon}</span>
               <span style={{ flex:1, minWidth:0 }}>{panel.label}</span>
-              <span style={{ fontSize:11, color: panelFilled === uniqueCodes.length ? 'var(--accent)' : '#fff', fontWeight:800, flexShrink:0 }}>
+              <span style={{ fontSize:11, color: panelFilled === uniqueCodes.length ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))', fontWeight:800, flexShrink:0 }}>
                 {panelFilled}/{uniqueCodes.length}
               </span>
             </button>
@@ -292,14 +292,14 @@ export default function ExtendedLabsTab({
                     const side = typed ? boundProvesSide(typed.bound, typed.value, norm.lln, norm.uln) : undefined;
                     const rowColor = hasVal
                       ? (side === 'high' ? '#ef4444' : side === 'low' ? '#f97316' : typed!.bound ? '#94a3b8' : 'var(--accent)')
-                      : '#fff';
+                      : 'var(--text, #f8fafc)';
                     return (
                       <div key={code} style={{
                         display:'flex', alignItems:'center', gap:6, padding:'10px 10px', borderRadius:12, minHeight:48,
-                        background: hasVal ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.08)' : existing ? 'rgba(59,130,246,0.08)' : 'rgba(255,255,255,0.02)',
-                        border:`1px solid ${hasVal ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.18)' : existing ? 'rgba(59,130,246,0.16)' : 'rgba(140,190,255,0.10)'}`,
+                        background: hasVal ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.08)' : existing ? 'rgba(59,130,246,0.08)' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border:`1px solid ${hasVal ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.18)' : existing ? 'rgba(59,130,246,0.16)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                       }}>
-                        <span style={{ fontSize:11, fontWeight:700, minWidth:80, color:'#fff', flexShrink:0 }}>
+                        <span style={{ fontSize:11, fontWeight:700, minWidth:80, color: 'var(--text, #f8fafc)', flexShrink:0 }}>
                           {info.name}
                         </span>
                         <input
@@ -309,13 +309,13 @@ export default function ExtendedLabsTab({
                           type="text"
                           inputMode="decimal" aria-label={info.name}
                           style={{
-                            width:64, padding:'8px 8px', background:'rgba(0,0,0,0.30)', border:'1px solid rgba(140,190,255,0.16)', minHeight:40,
+                            width:64, padding:'8px 8px', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', minHeight:48,
                             borderRadius:10, color: rowColor,
                             fontSize:12, fontWeight:700, textAlign:'right',
                           }}
                         />
-                        <span style={{ fontSize:10, color:'#fff', minWidth:32, fontWeight:600 }}>{info.prefUnit}</span>
-                        <span data-female-lab-row={norm.female ? code : undefined} style={{ fontSize:10, color:'#fff', minWidth:56, fontWeight:600 }}>
+                        <span style={{ fontSize:10, color: 'var(--text, #f8fafc)', minWidth:32, fontWeight:600 }}>{info.prefUnit}</span>
+                        <span data-female-lab-row={norm.female ? code : undefined} style={{ fontSize:10, color: 'var(--text, #f8fafc)', minWidth:56, fontWeight:600 }}>
                           {norm.lln}–{norm.uln}{norm.female ? ' ♀' : ''}
                         </span>
                         {existing && !hasVal && (

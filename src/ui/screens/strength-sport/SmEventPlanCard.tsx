@@ -95,7 +95,7 @@ const eventAttempts = (eventPlan: SMEventPlan | null, L: Translate): React.React
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {eventPlan.formatLines.map((line, i) => (
-          <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.4 }}>
+          <div key={i} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
             {line}
           </div>
         ))}
@@ -218,14 +218,14 @@ export const SmEventPlanCard: React.FC<Props> = ({ plan }) => {
                       background: 'rgba(255,159,10,0.08)',
                       padding: '10px 12px',
                       borderRadius: 12,
-                      border: '0.5px solid rgba(255,159,10,0.18)',
+                      border: '1px solid rgba(255,159,10,0.18)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 5,
                     }}
                   >
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <b style={{ fontSize: 12, color: '#fff' }}>{labelFor(event.id)}</b>
+                      <b style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>{labelFor(event.id)}</b>
                       <Badge>{formatFor(event)}</Badge>
                       <Badge>{L(`шаг ${stepFor(event.id)} кг`, `step ${stepFor(event.id)} kg`)}</Badge>
                     </div>
@@ -305,10 +305,10 @@ export const SmEventPlanCard: React.FC<Props> = ({ plan }) => {
                       background: 'rgba(255,159,10,0.08)',
                       padding: '10px 12px',
                       borderRadius: 12,
-                      border: '0.5px solid rgba(255,159,10,0.18)',
+                      border: '1px solid rgba(255,159,10,0.18)',
                     }}
                   >
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                       {L('🚜 Йок', '🚜 Yoke')} {(yPlan.warmup[0] as any)?.distanceM || 20}
                       {L('м cap', 'm cap')} {(yPlan.warmup[0] as any)?.timeCapS || 60}
                       {L('с', 's')}
@@ -330,10 +330,10 @@ export const SmEventPlanCard: React.FC<Props> = ({ plan }) => {
                       background: 'rgba(255,159,10,0.08)',
                       padding: '10px 12px',
                       borderRadius: 12,
-                      border: '0.5px solid rgba(255,159,10,0.18)',
+                      border: '1px solid rgba(255,159,10,0.18)',
                     }}
                   >
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{L('🪵 Лог', '🪵 Log')}</div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{L('🪵 Лог', '🪵 Log')}</div>
                     <div style={{ marginTop: 8, fontSize: 16 }}>{eventAttempts(lPlan, L)}</div>
                   </div>
                 )}
@@ -342,7 +342,7 @@ export const SmEventPlanCard: React.FC<Props> = ({ plan }) => {
                 <div
                   style={{
                     background: 'rgba(59,130,246,0.08)',
-                    border: '0.5px solid rgba(59,130,246,0.18)',
+                    border: '1px solid rgba(59,130,246,0.18)',
                     padding: '8px 10px',
                     borderRadius: 10,
                     fontSize: 11,

@@ -251,15 +251,15 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
     flexDirection: 'column',
     gap: 8,
     fontSize: 12,
-    color: '#fff',
+    color: 'var(--text, #f8fafc)',
     lineHeight: 1.45,
   };
   const chipRow: React.CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' };
   const box: React.CSSProperties = {
-    border: '0.5px solid rgba(84,84,88,0.34)',
+    border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
     borderRadius: 12,
     padding: '8px 10px',
-    background: 'rgba(58,58,60,0.30)',
+    background: 'var(--surface-2, #181d26)',
     display: 'flex',
     flexDirection: 'column',
     gap: 6,
@@ -431,7 +431,7 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
               {painVerdict.text}
             </InfoBanner>
             {painVerdict.advice && (
-              <div data-ss="pain-advice" style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>
+              <div data-ss="pain-advice" style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                 {painVerdict.advice}
               </div>
             )}
@@ -529,7 +529,7 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                     flexDirection: 'column',
                     gap: 2,
                     padding: '4px 0',
-                    borderTop: '0.5px solid rgba(255,255,255,0.08)',
+                    borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -544,7 +544,7 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                       {L(criterionStateRu[c.state], criterionStateEn[c.state])}
                     </Badge>
                   </div>
-                  <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>{c.rule}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>{c.rule}</div>
                   <div style={noteStyle}>
                     {L('Источник:', 'Source:')} {c.source}
                   </div>
@@ -583,7 +583,7 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                       data-ss="pain-return-stage"
                       data-stage={st.stage}
                       style={{
-                        borderLeft: '3px solid rgba(255,255,255,0.22)',
+                        borderLeft: '3px solid var(--border-strong, rgba(255,255,255,0.16))',
                         paddingLeft: 8,
                         display: 'flex',
                         flexDirection: 'column',
@@ -596,7 +596,7 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                       <div style={{ fontSize: 11 }}>
                         {st.volume} · {st.rir}
                       </div>
-                      <div style={{ fontSize: 11, color: '#fff' }}>{st.note}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>{st.note}</div>
                     </div>
                   ))}
                 </div>

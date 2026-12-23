@@ -25,13 +25,13 @@ export const NotesScreen: React.FC<{ initialSubTab?: string; onBack?: () => void
     flex: 1,
     minHeight: 44,
     padding: '8px 12px',
-    borderRadius: 12,
+    borderRadius: 'var(--ath-radius-sm, 10px)',
     fontSize: 13,
     fontWeight: 800,
     cursor: 'pointer',
-    border: active ? '1px solid var(--profile-accent, #34d399)' : '1px solid var(--pf-border, rgba(255,255,255,0.14))',
-    color: active ? '#06231a' : 'var(--pf-text-muted, rgba(255,255,255,0.68))',
-    background: active ? 'var(--profile-accent, #34d399)' : 'rgba(255,255,255,0.05)',
+    border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+    background: active ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
   });
 
   return (
@@ -47,6 +47,7 @@ export const NotesScreen: React.FC<{ initialSubTab?: string; onBack?: () => void
       onBack={onBack}
       testId="notes"
     >
+      <div className="ath-scope">
       <div
         role="tablist"
         aria-label={pick(locale, 'Разделы заметок', 'Notes sections')}
@@ -87,6 +88,7 @@ export const NotesScreen: React.FC<{ initialSubTab?: string; onBack?: () => void
           <ShoppingListPanel />
         </div>
       )}
+      </div>
     </ToolScreenShell>
   );
 };

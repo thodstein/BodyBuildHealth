@@ -98,7 +98,7 @@ export const FemalePharmaCalculator: React.FC<{ cycleDay?: number; labs?: Record
             <select
               value={entry.drugId}
               onChange={e => setDrugFor(i, e.target.value)}
-              style={{ width:'100%', padding:'10px 12px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:12, marginBottom:8 }}
+              style={{ width:'100%', padding:'10px 12px', borderRadius:10, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:12, marginBottom:8 }}
             >
               {FEMALE_AAS_OPTIONS.map(id => (
                 <option key={id} value={id} style={{ background:'#1a1a1e', color:'#fff' }}>
@@ -108,7 +108,7 @@ export const FemalePharmaCalculator: React.FC<{ cycleDay?: number; labs?: Record
             </select>
             <div style={{ display:'flex', gap:8, alignItems:'center' }}>
               <input type="number" value={entry.doseMgWeek} onChange={e => setDoseFor(i, parseFloat(e.target.value) || 0)}
-                style={{ flex:1, padding:'12px', borderRadius:12, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:13, fontWeight:700, boxSizing:'border-box', outline:'none', minHeight:44 }} />
+                style={{ flex:1, padding:'12px', borderRadius:12, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:13, fontWeight:700, boxSizing:'border-box', outline:'none', minHeight:44 }} />
               <span style={{ fontSize:11, color:'#fff', fontWeight:700, whiteSpace:'nowrap' }}>мг/нед</span>
             </div>
           </div>

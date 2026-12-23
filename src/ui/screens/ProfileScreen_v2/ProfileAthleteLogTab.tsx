@@ -55,29 +55,30 @@ const ls = (): Storage | null => {
 };
 
 const inputStyle: React.CSSProperties = {
-  minHeight: 44,
-  borderRadius: 12,
+  minHeight: 48,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   padding: '10px 12px',
   fontSize: 16,
-  color: '#fff',
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  color: 'var(--text, #f8fafc)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   outline: 'none',
   boxSizing: 'border-box',
   width: '100%',
 };
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: '1px solid rgba(255,255,255,0.10)',
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
+  boxShadow: 'var(--ath-shadow-card)',
   padding: 14,
 };
 
 const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   minHeight: 44,
   padding: '8px 14px',
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   fontSize: 12.5,
   fontWeight: 800,
   cursor: 'pointer',
@@ -85,14 +86,14 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   border:
     tone === 'primary'
       ? '1px solid transparent'
-      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'rgba(255,255,255,0.14)'}`,
-  color: tone === 'primary' ? '#1b1033' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
+      : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+  color: tone === 'primary' ? 'var(--accent-contrast, #1b1033)' : tone === 'danger' ? '#fca5a5' : 'var(--text-secondary, rgba(248,250,252,0.82))',
   background:
     tone === 'primary'
-      ? `linear-gradient(135deg, ${VIOLET}, #8b5cf6)`
+      ? 'var(--accent-gradient, linear-gradient(135deg, #a78bfa, #8b5cf6))'
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
-        : 'rgba(255,255,255,0.05)',
+        : 'var(--surface-2, #181d26)',
 });
 
 const label = (text: string): React.CSSProperties => ({
@@ -563,7 +564,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
             <NativeIcon name="activity" size={16} />
           </span>
-          <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: '#fff' }}>{L('Журнал атлета')}</div>
+          <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Журнал атлета')}</div>
           <button
             type="button"
             data-log="export-csv"
@@ -624,8 +625,8 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                 maxHeight: 240,
                 overflowY: 'auto',
                 padding: 4,
-                borderRadius: 12,
-                border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: colors.bgSolid,
               }}
             >
@@ -651,10 +652,10 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                       minHeight: 44,
                       textAlign: 'left',
                       padding: '8px 10px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       border: `1px solid ${active ? withAlpha(VIOLET, '66') : 'transparent'}`,
-                      background: active ? withAlpha(VIOLET, '20') : 'rgba(255,255,255,0.03)',
-                      color: '#fff',
+                      background: active ? withAlpha(VIOLET, '20') : 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
                       fontSize: 12.5,
                       fontWeight: active ? 800 : 600,
                       cursor: 'pointer',
@@ -697,9 +698,9 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                 key={cell.k}
                 style={{
                   padding: '8px 10px',
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 <div style={{ fontSize: 10.5, color: colors.textSubtle, fontWeight: 700 }}>{cell.k}</div>
@@ -707,7 +708,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                   style={{
                     fontSize: 13,
                     fontWeight: 800,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     marginTop: 3,
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -728,7 +729,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           </div>
         )}
         {best && (
-          <div data-log="best" style={{ marginTop: 10, fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
+          <div data-log="best" style={{ marginTop: 10, fontSize: 12, color: 'var(--text-secondary, rgba(248,250,252,0.82))' }}>
             {locale === 'en' ? (
               <>
                 Best recorded set · {bestExercise}: <strong>{best.weightKg} kg</strong> × {best.entry.reps} (
@@ -747,7 +748,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
       {/* Новая запись / правка записи */}
       <div style={cardStyle} data-log="form">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <div data-log="form-title" style={{ flex: 1, fontSize: 13, fontWeight: 800, color: '#fff' }}>
+          <div data-log="form-title" style={{ flex: 1, fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
             {editingId ? L('Правка записи') : L('Новая запись')}
           </div>
           {editingId && (
@@ -771,13 +772,13 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
               style={{
                 flex: 1,
                 minHeight: 44,
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 fontSize: 12.5,
                 fontWeight: 800,
-                border: `1px solid ${kind === k ? withAlpha(VIOLET, '80') : 'rgba(255,255,255,0.12)'}`,
-                background: kind === k ? withAlpha(VIOLET, '26') : 'rgba(255,255,255,0.04)',
-                color: kind === k ? '#fff' : colors.textMuted,
+                border: `1px solid ${kind === k ? withAlpha(VIOLET, '80') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                background: kind === k ? withAlpha(VIOLET, '26') : 'var(--surface-2, #181d26)',
+                color: kind === k ? 'var(--text, #f8fafc)' : colors.textMuted,
               }}
             >
               {k === 'lift' ? L('Подход') : L('Вес тела')}
@@ -829,10 +830,10 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                         style={{
                           minHeight: 44,
                           padding: '4px 10px',
-                          borderRadius: 999,
-                          border: '1px solid rgba(255,255,255,0.14)',
-                          background: exercise === x ? withAlpha(VIOLET, '26') : 'rgba(255,255,255,0.04)',
-                          color: exercise === x ? '#fff' : colors.textMuted,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                          background: exercise === x ? withAlpha(VIOLET, '26') : 'var(--surface-2, #181d26)',
+                          color: exercise === x ? 'var(--text, #f8fafc)' : colors.textMuted,
                           fontSize: 11.5,
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -949,7 +950,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
             <NativeIcon name="chart" size={16} />
           </span>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{L('Прогресс')}</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Прогресс')}</div>
         </div>
 
         {exercises.length === 0 ? (
@@ -981,10 +982,10 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     style={{
                       minHeight: 44,
                       padding: '4px 10px',
-                      borderRadius: 999,
-                      border: `1px solid ${active ? withAlpha(VIOLET, '80') : 'rgba(255,255,255,0.14)'}`,
-                      background: active ? withAlpha(VIOLET, '26') : 'rgba(255,255,255,0.04)',
-                      color: active ? '#fff' : colors.textMuted,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: `1px solid ${active ? withAlpha(VIOLET, '80') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                      background: active ? withAlpha(VIOLET, '26') : 'var(--surface-2, #181d26)',
+                      color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                       fontSize: 11.5,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -1030,7 +1031,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     y1={CHART_H - CHART_PAD_Y}
                     x2={CHART_W - CHART_PAD_X}
                     y2={CHART_H - CHART_PAD_Y}
-                    stroke="rgba(255,255,255,0.16)"
+                    stroke="var(--border-strong, rgba(255,255,255,0.16))"
                     strokeWidth={1}
                   />
                   <text x={4} y={CHART_PAD_Y + 4} fill={colors.textSubtle} fontSize={10}>
@@ -1072,9 +1073,9 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                       data-log="progress-point-label"
                       style={{
                         padding: '2px 8px',
-                        borderRadius: 999,
-                        background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
@@ -1086,7 +1087,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             )}
 
             <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
                 {L('Личные рекорды по упражнениям')}
               </div>
               {prs.length === 0 ? (
@@ -1110,15 +1111,15 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                         gap: 6,
                         flexWrap: 'wrap',
                         padding: '6px 10px',
-                        borderRadius: 10,
-                        background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         fontSize: 12,
-                        color: 'rgba(255,255,255,0.82)',
+                        color: 'var(--text-secondary, rgba(248,250,252,0.82))',
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      <span style={{ fontWeight: 800, color: '#fff' }}>{row.exercise}</span>
+                      <span style={{ fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{row.exercise}</span>
                       <span>
                         <strong>
                           {row.best.weightKg} {locale === 'en' ? 'kg' : 'кг'}
@@ -1166,13 +1167,13 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           >
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', wordBreak: 'break-word' }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', wordBreak: 'break-word' }}>
                   {e.kind === 'bodyweight' ? L('Вес тела') : e.exercise}
                 </div>
                 <div
                   style={{
                     fontSize: 12.5,
-                    color: 'rgba(255,255,255,0.78)',
+                    color: 'var(--text-secondary, rgba(248,250,252,0.82))',
                     marginTop: 3,
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -1194,13 +1195,13 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     minHeight: 44,
                     minWidth: 44,
                     padding: '4px 9px',
-                    borderRadius: 9,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     cursor: 'pointer',
                     fontSize: 12,
                     fontWeight: 800,
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: editingId === e.id ? withAlpha(VIOLET, '26') : 'transparent',
-                    color: editingId === e.id ? '#fff' : colors.textMuted,
+                    color: editingId === e.id ? 'var(--text, #f8fafc)' : colors.textMuted,
                   }}
                 >
                   ✎
@@ -1214,11 +1215,11 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     minHeight: 44,
                     minWidth: 44,
                     padding: '4px 9px',
-                    borderRadius: 9,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     cursor: 'pointer',
                     fontSize: 11,
                     fontWeight: 800,
-                    border: `1px solid ${confirmDeleteId === e.id ? 'rgba(239,68,68,0.6)' : 'rgba(255,255,255,0.12)'}`,
+                    border: `1px solid ${confirmDeleteId === e.id ? 'rgba(239,68,68,0.6)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                     background: confirmDeleteId === e.id ? 'rgba(239,68,68,0.2)' : 'transparent',
                     color: confirmDeleteId === e.id ? '#fecaca' : colors.textMuted,
                   }}

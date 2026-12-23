@@ -36,7 +36,7 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
 
   return (
     <div
-      className="tool-screen"
+      className="tool-screen ath-scope"
       data-screen={testId}
       style={{
         display: 'flex',
@@ -46,6 +46,7 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
         flex: '1 1 0',
         height: 'calc(100dvh - 120px)',
         minHeight: 0,
+        background: 'var(--surface-canvas, #090b0f)',
       }}
     >
       <div
@@ -58,10 +59,8 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
           // сверху — TG safe-top на web/TG (в APK safe-area уже держит #app).
           padding: 'calc(var(--tg-safe-top, 0px) + 10px) 104px 10px 12px',
           flexShrink: 0,
-          background: 'rgba(16,16,18,0.85)',
-          backdropFilter: 'blur(20px) saturate(160%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          background: 'var(--surface-1, #12161d)',
+          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         {onBack && (
@@ -73,15 +72,15 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
               padding: 0,
               cursor: 'pointer',
               fontSize: 17,
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(255,255,255,0.06)',
+              color: 'var(--text, #f8fafc)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               minHeight: 44,
               minWidth: 44,
-              borderRadius: 13,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               flexShrink: 0,
             }}
           >
@@ -93,27 +92,35 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
           style={{
             width: 36,
             height: 36,
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             color,
-            background: `linear-gradient(135deg, ${color}2e, ${color}0d)`,
-            border: `1px solid ${color}44`,
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             flexShrink: 0,
           }}
         >
           <NativeIcon name={icon} size={18} />
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', letterSpacing: -0.3, lineHeight: 1.15 }}>
+          <div
+            style={{
+              fontSize: 16,
+              fontWeight: 800,
+              color: 'var(--text, #f8fafc)',
+              letterSpacing: -0.3,
+              lineHeight: 1.15,
+            }}
+          >
             {title}
           </div>
           {subtitle && (
             <div
               style={{
                 fontSize: 10,
-                color: 'rgba(255,255,255,0.55)',
+                color: 'var(--text-dim, rgba(248,250,252,0.68))',
                 fontWeight: 600,
                 letterSpacing: '0.3px',
                 marginTop: 1,

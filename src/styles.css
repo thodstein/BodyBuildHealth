@@ -711,37 +711,26 @@ button.editor-schedule-cell {
 .manual-constructor--editor .editor-bottomnav {
   flex-shrink: 0;
 }
-/* Шапка ручного конструктора закреплена: карточка-заголовок и пилюли шагов
-   остаются на экране при прокрутке (раньше уезжали вместе с контентом —
-   «шапка бегала»). Полоса непрозрачная и во всю ширину скроллера: у
-   .tp-cbody (окно конструктора) padding 12px, поэтому растягиваем её полями
-   -12px/12px, а сверху добавляем «заплатку» тенью (см. box-shadow). */
+/* Шапка ручного конструктора — в потоке: Athletic Precision не использует
+   плавающие (sticky/fixed) шапки на мобильных экранах. */
 .manual-sticky-top {
-  position: -webkit-sticky;
-  position: sticky;
-  top: 0;
-  z-index: 40;
+  position: relative;
+  top: auto;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 10px;
   flex-shrink: 0;
-  margin: 0 -12px;
-  padding: 12px 12px 10px;
-  background: #0a0a0a;
-  /* Тень-«заплатка» сверху: Chrome липнет по content-box (с учётом padding
-     скроллера), и без неё в 12px-полосе над шапкой мелькал бы контент. */
-  box-shadow: 0 -12px 0 0 #0a0a0a;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin: 0;
+  padding: 0 0 8px;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
-/* Компактная панель действий редактора: «Сохранить» и «⋯» закреплены сразу
-   под шапкой (top = измеренная высота шапки, --manual-sticky-h), поэтому
-   сохранение всегда под рукой, а ряд экспорта прокручивается ниже.
-   Полоса непрозрачная — контент проезжает ПОД ней, не сквозь. */
+/* Компактная панель действий редактора — в потоке под шапкой. */
 .manual-constructor--editor .editor-compactbar {
-  position: -webkit-sticky;
-  position: sticky;
-  top: var(--manual-sticky-h, 0px);
-  z-index: 35;
+  position: relative;
+  top: auto;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -750,12 +739,10 @@ button.editor-schedule-cell {
      экране они не должны выдавливать «Сохранить» и «⋯». Высота панели меряется
      ResizeObserver'ом, поэтому перенос сам увеличивает --editor-compact-h. */
   flex-wrap: wrap;
-  /* Отрицательный верхний отступ съедает gap обёртки: в потоке полоса
-     примыкает к шапке вплотную, и при «залипании» ничего не прыгает. */
-  margin: -10px -12px 0;
-  padding: 8px 12px;
-  background: #0a0a0a;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin: 0;
+  padding: 8px 0;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 .editor-compactbar__state {
   display: inline-flex;
@@ -1187,11 +1174,11 @@ button.editor-schedule-cell {
     padding-bottom: calc(8px + env(safe-area-inset-bottom)) !important;
   }
   .training-modal-dialog > div:first-child {
-    position: sticky;
-    top: -8px;
-    z-index: 2;
+    position: relative;
+    top: auto;
+    z-index: 1;
     padding: 4px 0 8px;
-    background: var(--card-bg, #18181b);
+    background: transparent;
   }
   .macrocycle-control-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -39,7 +39,7 @@ const Series: React.FC<{
   const count = countText || ruCount(values.length, RU_WEEKS);
   return (
     <div data-cb="chart" data-chart={id || label} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <div style={{ fontSize: 10.5, color: '#fff', display: 'flex', justifyContent: 'space-between' }}>
+      <div style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', display: 'flex', justifyContent: 'space-between' }}>
         <Highlight color={color}>{label}</Highlight>
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>пик {f(max)} {unit}</span>
       </div>
@@ -52,8 +52,8 @@ const Series: React.FC<{
         </defs>
         {points.map((p, i) => {
           const x = PAD + (values.length > 1 ? (i * (W - PAD * 2)) / (values.length - 1) : 0);
-          return p.deload ? <rect key={`d${i}`} x={x - 2} y={PAD} width={4} height={H - PAD * 2} fill="#f59e0b" opacity="0.22" />
-            : p.taper ? <rect key={`t${i}`} x={x - 2} y={PAD} width={4} height={H - PAD * 2} fill="#60a5fa" opacity="0.2" /> : null;
+          return p.deload ? <rect key={`d${i}`} x={x - 2} y={PAD} width={4} height={H - PAD * 2} fill="var(--warning, #ffa502)" opacity="0.22" />
+            : p.taper ? <rect key={`t${i}`} x={x - 2} y={PAD} width={4} height={H - PAD * 2} fill="var(--info, #1e90ff)" opacity="0.2" /> : null;
         })}
         {area && <path d={area} fill={`url(#${gid})`} />}
         {path && <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
@@ -144,9 +144,9 @@ export const CbCampCharts: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
   return (
     <SectionCard icon="📈" title="Динамика лагеря" subtitle={`пик нед. ${s.peakWeek} · среднее ${ruCount(Math.round(s.avgSets), RU_SETS)} · деload ${s.deloadWeeks} · тапер ${s.taperWeeks}`} accent>
       <div className="cb-camp-charts" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <Series label="Сеты/нед" values={s.points.map(p => p.sets)} max={s.maxSets} unit="сетов" color="#a855f7" points={s.points} />
-        <Series label="Тоннаж/нед" values={s.points.map(p => p.tonnage)} max={s.maxTonnage} unit="кг" color="#34c759" points={s.points} />
-        <Series label="Интенсивность" values={s.points.map(p => p.intensity)} max={Math.max(0.01, ...s.points.map(p => p.intensity))} unit="" color="#60a5fa" points={s.points} fmt={(v) => `${Math.round(v * 100)}%`} />
+        <Series label="Сеты/нед" values={s.points.map(p => p.sets)} max={s.maxSets} unit="сетов" color="var(--accent-purple, #a78bfa)" points={s.points} />
+        <Series label="Тоннаж/нед" values={s.points.map(p => p.tonnage)} max={s.maxTonnage} unit="кг" color="var(--success, #2ed573)" points={s.points} />
+        <Series label="Интенсивность" values={s.points.map(p => p.intensity)} max={Math.max(0.01, ...s.points.map(p => p.intensity))} unit="" color="var(--info, #1e90ff)" points={s.points} fmt={(v) => `${Math.round(v * 100)}%`} />
         {showWeight && (
           <>
             <Series
@@ -156,16 +156,16 @@ export const CbCampCharts: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
               max={Math.max(...weightValues)}
               min={Math.min(...weightValues)}
               unit="кг"
-              color="#fb7185"
+              color="var(--accent-pink, #f472b6)"
               points={NO_MARKERS}
               fmt={(v) => v.toFixed(1)}
               countText={ruCount(weightValues.length, RU_MEASUREMENTS)}
             />
-            <div data-cb="chart-note" style={{ fontSize: 10, color: '#fff', opacity: 0.8 }}>
+            <div data-cb="chart-note" style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.8 }}>
               {extra.weight.note}
             </div>
             {extra.targetKg !== null && (
-              <div data-cb="weight-eta" style={{ fontSize: 10, color: '#fff', opacity: 0.8 }}>
+              <div data-cb="weight-eta" style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.8 }}>
                 {extra.weight.etaToTargetDays !== null
                   ? `До цели ${extra.targetKg} кг ≈ ${extra.weight.etaToTargetDays} дн.`
                   : `До цели ${extra.targetKg} кг: темп не позволяет прогноз (нужно ≥3 замеров и снижение).`}
@@ -180,7 +180,7 @@ export const CbCampCharts: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
             values={acwrValues}
             max={Math.max(0.01, ...acwrValues)}
             unit=""
-            color="#22d3ee"
+            color="var(--accent-cyan, #38bdf8)"
             points={NO_MARKERS}
             fmt={(v) => v.toFixed(2)}
             countText={ruCount(acwrValues.length, RU_POINTS)}
@@ -189,16 +189,16 @@ export const CbCampCharts: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
         {showAcwr && (() => {
           const last = extra.acwr[extra.acwr.length - 1];
           const col =
-            last.zone === 'dangerous' ? '#ef4444' : last.zone === 'caution' ? '#f59e0b' : last.zone === 'undertrained' ? '#60a5fa' : '#34c759';
+            last.zone === 'dangerous' ? '#ff4757' : last.zone === 'caution' ? '#ffa502' : last.zone === 'undertrained' ? '#38bdf8' : '#2ed573';
           return (
-            <div data-cb="acwr-zone" style={{ fontSize: 10.5, color: '#fff' }}>
+            <div data-cb="acwr-zone" style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)' }}>
               <Highlight color={col}>зона {last.zone}</Highlight> · последний {last.ratio.toFixed(2)} · ориентир, не прогноз травмы
             </div>
           );
         })()}
-        <div style={{ fontSize: 10, color: '#fff', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span><Highlight color="#f59e0b">▮</Highlight> деload</span>
-          <span><Highlight color="#60a5fa">▮</Highlight> тапер</span>
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <span><Highlight color="var(--warning, #ffa502)">▮</Highlight> деload</span>
+          <span><Highlight color="var(--info, #1e90ff)">▮</Highlight> тапер</span>
           <span>размах объёма <Highlight>{s.volumeRange}</Highlight> сетов</span>
         </div>
       </div>

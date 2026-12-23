@@ -1190,13 +1190,15 @@ export const TrainingScreen: React.FC<{
                 height: '100%',
                 objectFit: 'cover',
                 objectPosition: 'center top',
+                opacity: 0.5,
               }}
             />
             <div
               style={{
                 position: 'absolute',
                 inset: 0,
-                background: 'linear-gradient(transparent 50%, rgba(0,0,0,0.85))',
+                background:
+                  'linear-gradient(180deg, rgba(9,11,15,0.45) 0%, rgba(9,11,15,0.78) 45%, var(--surface-canvas, #090b0f) 100%)',
               }}
             />
             <div
@@ -1214,11 +1216,11 @@ export const TrainingScreen: React.FC<{
               <h1
                 className="training-hero-title tp-herotitle"
                 style={{
-                  fontSize: 22,
+                  fontSize: 26,
                   fontWeight: 800,
-                  color: '#fff',
-                  margin: '0 0 2px',
-                  textShadow: '0 2px 14px rgba(0,0,0,0.9)',
+                  color: 'var(--text, #f8fafc)',
+                  margin: '0 0 4px',
+                  letterSpacing: '-0.02em',
                 }}
               >
                 Тренировки
@@ -1226,11 +1228,10 @@ export const TrainingScreen: React.FC<{
               <p
                 className="training-hero-sub tp-herosub"
                 style={{
-                  fontSize: 11,
-                  color: '#fff',
+                  fontSize: 12.5,
+                  color: 'var(--text-dim, rgba(248,250,252,0.68))',
                   margin: '0 0 16px',
-                  lineHeight: 1.3,
-                  textShadow: '0 1px 8px rgba(0,0,0,0.8)',
+                  lineHeight: 1.45,
                 }}
               >
                 План, дневник, упражнения, калькуляторы и аналитика
@@ -1264,32 +1265,33 @@ export const TrainingScreen: React.FC<{
                         display: 'flex',
                         alignItems: 'center',
                         gap: 12,
-                        padding: '12px 14px',
-                        minHeight: 72,
-                        borderRadius: 16,
+                        padding: '10px 12px',
+                        minHeight: 68,
+                        borderRadius: 14,
                         cursor: 'pointer',
                         textAlign: 'left',
                         width: '100%',
-                        background: 'rgba(20,22,30,0.35)',
-                        border: '1px solid rgba(255,255,255,0.07)',
+                        background: 'var(--surface-1, #12161d)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         borderLeft: `3px solid ${group.color}`,
-                        color: '#fff',
-                        transition: 'all 0.2s',
+                        color: 'var(--text, #f8fafc)',
+                        boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
+                        transition: 'background-color 0.14s ease, border-color 0.14s ease',
                       }}
                     >
                       <div
                         className="tp-hicon"
                         style={{
-                          width: 48,
-                          height: 48,
-                          borderRadius: 14,
+                          width: 42,
+                          height: 42,
+                          borderRadius: 10,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0,
                           background: trainAlpha(group.color, '18'),
+                          border: `1px solid ${trainAlpha(group.color, '33')}`,
                           color: group.color,
-                          boxShadow: `0 0 16px ${trainAlpha(group.color, '30')}`,
                         }}
                       >
                         <NativeIcon name={group.icon} size={22} />
@@ -1301,30 +1303,30 @@ export const TrainingScreen: React.FC<{
                             fontSize: 14,
                             fontWeight: 800,
                             marginBottom: 2,
-                            color: group.color,
+                            color: 'var(--text, #f8fafc)',
                             lineHeight: 1.2,
                           }}
                         >
                           {group.title}
                         </div>
-                        <div className="tp-hsub" style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>
+                        <div className="tp-hsub" style={{ fontSize: 11.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.45 }}>
                           {group.subtitle}
                         </div>
                       </div>
                       <span
                         className="tp-hchev"
                         style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 12,
+                          width: 32,
+                          height: 32,
+                          borderRadius: 10,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0,
-                          background: 'rgba(255,255,255,0.06)',
-                          border: '1px solid rgba(255,255,255,0.08)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: group.color,
-                          fontSize: 15,
+                          fontSize: 14,
                           fontWeight: 800,
                         }}
                       >
@@ -1348,23 +1350,20 @@ export const TrainingScreen: React.FC<{
               zIndex: 101,
               display: 'flex',
               flexDirection: 'column',
-              background: `radial-gradient(1100px 520px at 15% -10%, ${trainAlpha(TRAIN_ACCENT_VAR, '14')}, transparent 60%), radial-gradient(900px 460px at 92% 4%, rgba(99,102,241,0.12), transparent 60%), radial-gradient(700px 380px at 60% 100%, rgba(236,72,153,0.08), transparent 60%), #0a0a0a`,
+              background: 'var(--surface-canvas, #090b0f)',
               overflow: 'auto',
             }}
           >
             <div
               className="tp-head"
               style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 2,
+                position: 'relative',
+                zIndex: 1,
                 flexShrink: 0,
                 padding: '10px 96px 10px 12px',
                 minHeight: 56,
-                background: 'rgba(10,10,12,0.75)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                borderBottom: '1px solid rgba(255,255,255,0.07)',
+                background: 'transparent',
+                borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
@@ -1396,9 +1395,9 @@ export const TrainingScreen: React.FC<{
                 <div
                   className="tp-title"
                   style={{
-                    fontSize: 14,
+                    fontSize: 15,
                     fontWeight: 800,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     letterSpacing: -0.2,
                     lineHeight: 1.2,
                     display: 'flex',
@@ -1415,7 +1414,7 @@ export const TrainingScreen: React.FC<{
                   className="tp-sub"
                   style={{
                     fontSize: 11,
-                    color: 'rgba(255,255,255,0.60)',
+                    color: 'var(--text-dim, rgba(248,250,252,0.68))',
                     marginTop: 2,
                     lineHeight: 1.3,
                     whiteSpace: 'nowrap',
@@ -1432,11 +1431,11 @@ export const TrainingScreen: React.FC<{
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  color: TRAIN_ACCENT_VAR,
-                  background: trainAlpha(TRAIN_ACCENT_VAR, '12'),
-                  border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`,
-                  borderRadius: 20,
-                  padding: '8px 12px',
+                  color: 'var(--accent, #00e68a)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                  borderRadius: 999,
+                  padding: '6px 11px',
                   minHeight: 32,
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -1465,12 +1464,11 @@ export const TrainingScreen: React.FC<{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
-                  padding: '12px 14px',
+                  padding: '10px 12px',
                   minHeight: 48,
                   borderRadius: 14,
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  backdropFilter: 'blur(10px)',
+                  background: 'var(--surface-1, #12161d)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 <span
@@ -1483,16 +1481,16 @@ export const TrainingScreen: React.FC<{
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
-                    background: trainAlpha(TRAIN_ACCENT_VAR, '12'),
-                    border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '18')}`,
-                    color: TRAIN_ACCENT_VAR,
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                    border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                    color: 'var(--accent, #00e68a)',
                   }}
                 >
                   <NativeIcon name="zap" size={16} />
                 </span>
                 <div
                   className="tp-hint-text"
-                  style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5, flex: 1 }}
+                  style={{ fontSize: 12, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.5, flex: 1 }}
                 >
                   Тренировки → <b style={{ color: TRAIN_ACCENT_VAR }}>Планирование</b> → Конструктор ·{' '}
                   {PLANNER_MODES.length} направлений · один клик до сборки
@@ -1502,7 +1500,7 @@ export const TrainingScreen: React.FC<{
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
-                    color: 'rgba(255,255,255,0.55)',
+                    color: 'var(--text-muted, rgba(248,250,252,0.58))',
                     whiteSpace: 'nowrap',
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -1543,22 +1541,17 @@ export const TrainingScreen: React.FC<{
                         gap: 10,
                         padding: '16px 14px 14px',
                         minHeight: 120,
-                        borderRadius: 18,
+                        borderRadius: 14,
                         cursor: 'pointer',
                         textAlign: 'left',
                         overflow: 'hidden',
-                        background: active
-                          ? `linear-gradient(135deg, ${trainAlpha(accent, '14')}, rgba(24,24,27,0.82))`
-                          : 'rgba(24,24,27,0.64)',
-                        backdropFilter: 'blur(12px)',
-                        WebkitBackdropFilter: 'blur(12px)',
-                        border: active ? `1px solid ${trainAlpha(accent, '55')}` : '1px solid rgba(255,255,255,0.07)',
+                        background: active ? 'var(--surface-2, #181d26)' : 'var(--surface-1, #12161d)',
+                        border: active
+                          ? '1px solid var(--border-strong, rgba(255,255,255,0.16))'
+                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         borderLeft: `3px solid ${accent}`,
-                        boxShadow: active
-                          ? `0 10px 28px ${trainAlpha(accent, '1E')}, inset 0 1px 0 rgba(255,255,255,0.06)`
-                          : '0 4px 18px rgba(0,0,0,0.22)',
-                        transition: 'all 0.22s ease',
-                        transform: active ? 'translateY(-1px)' : 'none',
+                        boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
+                        transition: 'background-color 0.14s ease, border-color 0.14s ease',
                       }}
                     >
                       <div
@@ -1568,9 +1561,8 @@ export const TrainingScreen: React.FC<{
                           top: 0,
                           left: 0,
                           right: 0,
-                          height: 3,
-                          background: `linear-gradient(90deg, ${accent}, transparent)`,
-                          opacity: active ? 1 : 0.85,
+                          height: 2,
+                          background: active ? accent : 'transparent',
                         }}
                       />
                       <div
@@ -1582,7 +1574,7 @@ export const TrainingScreen: React.FC<{
                           width: 86,
                           height: 86,
                           borderRadius: 86,
-                          background: `radial-gradient(circle, ${trainAlpha(accent, '18')}, transparent 70%)`,
+                          background: 'transparent',
                           pointerEvents: 'none',
                         }}
                       />
@@ -1600,11 +1592,10 @@ export const TrainingScreen: React.FC<{
                             alignItems: 'center',
                             justifyContent: 'center',
                             flexShrink: 0,
-                            background: `linear-gradient(135deg, ${accent}, ${trainAlpha(accent, 'CC')})`,
-                            color: active ? '#000' : '#fff',
+                            background: trainAlpha(accent, '18'),
+                            color: accent,
                             fontWeight: 800,
-                            boxShadow: `0 4px 16px ${trainAlpha(accent, '45')}`,
-                            border: `1px solid ${trainAlpha(accent, '66')}`,
+                            border: `1px solid ${trainAlpha(accent, '33')}`,
                           }}
                         >
                           <NativeIcon name={m.icon} size={22} />
@@ -1614,8 +1605,8 @@ export const TrainingScreen: React.FC<{
                             className="tp-ttitle"
                             style={{
                               fontSize: 14,
-                              fontWeight: 900,
-                              color: active ? accent : '#fff',
+                              fontWeight: 800,
+                              color: 'var(--text, #f8fafc)',
                               lineHeight: 1.2,
                               letterSpacing: -0.15,
                             }}
@@ -1627,7 +1618,7 @@ export const TrainingScreen: React.FC<{
                             style={{
                               fontSize: 10,
                               fontWeight: 700,
-                              color: 'rgba(255,255,255,0.52)',
+                              color: 'var(--text-muted, rgba(248,250,252,0.56))',
                               marginTop: 3,
                               letterSpacing: 0.2,
                               textTransform: 'uppercase',
@@ -1674,7 +1665,7 @@ export const TrainingScreen: React.FC<{
                         className="tp-desc"
                         style={{
                           fontSize: 12,
-                          color: 'rgba(255,255,255,0.70)',
+                          color: 'var(--text-dim, rgba(248,250,252,0.68))',
                           lineHeight: 1.55,
                           minHeight: 36,
                           position: 'relative',
@@ -1714,12 +1705,11 @@ export const TrainingScreen: React.FC<{
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            background: active ? accent : 'rgba(255,255,255,0.06)',
-                            color: active ? '#000' : 'rgba(255,255,255,0.55)',
-                            border: `1px solid ${active ? accent : 'rgba(255,255,255,0.08)'}`,
+                            background: active ? accent : 'var(--surface-2, #181d26)',
+                            color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                            border: active ? `1px solid ${accent}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             fontSize: 14,
                             fontWeight: 800,
-                            transition: 'all 0.2s',
                           }}
                         >
                           →
@@ -1737,7 +1727,7 @@ export const TrainingScreen: React.FC<{
                   gap: 8,
                   justifyContent: 'center',
                   fontSize: 11,
-                  color: 'rgba(255,255,255,0.45)',
+                  color: 'var(--text-muted, rgba(248,250,252,0.56))',
                   textAlign: 'center',
                   padding: '8px 4px',
                   lineHeight: 1.5,
@@ -1749,15 +1739,14 @@ export const TrainingScreen: React.FC<{
                     width: 6,
                     height: 6,
                     borderRadius: 6,
-                    background: trainAlpha(TRAIN_ACCENT_VAR, '55'),
-                    boxShadow: `0 0 8px ${trainAlpha(TRAIN_ACCENT_VAR, '45')}`,
+                    background: 'var(--accent, #00e68a)',
                     flexShrink: 0,
                   }}
                 />
                 Выбранный конструктор запомнится · Назад — «← На главную», вперёд — клик по карточке
                 <span
                   className="tp-dot"
-                  style={{ width: 6, height: 6, borderRadius: 6, background: 'rgba(99,102,241,0.45)', flexShrink: 0 }}
+                  style={{ width: 6, height: 6, borderRadius: 6, background: 'var(--border-strong, rgba(255,255,255,0.16))', flexShrink: 0 }}
                 />
               </div>
             </div>
@@ -1873,11 +1862,11 @@ export const TrainingScreen: React.FC<{
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  color: TRAIN_ACCENT_VAR,
-                  background: trainAlpha(TRAIN_ACCENT_VAR, '12'),
-                  border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`,
-                  borderRadius: 20,
-                  padding: '8px 12px',
+                  color: 'var(--accent, #00e68a)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                  borderRadius: 999,
+                  padding: '6px 11px',
                   minHeight: 32,
                   display: 'inline-flex',
                   alignItems: 'center',

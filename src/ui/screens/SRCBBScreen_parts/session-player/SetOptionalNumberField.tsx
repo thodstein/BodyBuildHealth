@@ -89,7 +89,7 @@ export const SetOptionalNumberField = React.memo(function SetOptionalNumberField
       value={draft}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      style={style}
+      style={{ ...style, minHeight: 48 }}
       onChange={(e) => {
         const raw = e.target.value;
         touchedRef.current = true;

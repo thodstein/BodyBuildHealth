@@ -406,8 +406,6 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                 padding:
                   '12px 12px calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px), 8px) + 12px)',
                 background: 'rgba(0,0,0,0.62)',
-                backdropFilter: 'blur(4px)',
-                WebkitBackdropFilter: 'blur(4px)',
               }}
             >
               <div

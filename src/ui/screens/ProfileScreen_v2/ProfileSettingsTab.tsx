@@ -1211,9 +1211,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: withAlpha(colors.primary, '66'),
-              color: '#fff',
-              background: `linear-gradient(135deg, ${withAlpha(colors.primary, '38')}, ${withAlpha(colors.primary, '12')})`,
+              borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-1, #12161d)',
             }}
           >
             <span
@@ -1221,7 +1221,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 display: 'inline-flex',
                 width: 30,
                 height: 30,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: withAlpha(colors.primary, '2e'),
@@ -1240,9 +1240,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: 'rgba(59,130,246,0.4)',
-              color: '#fff',
-              background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.07))',
+              borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-1, #12161d)',
             }}
           >
             <span
@@ -1250,7 +1250,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 display: 'inline-flex',
                 width: 30,
                 height: 30,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'rgba(59,130,246,0.18)',
@@ -1271,9 +1271,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: 'rgba(139,92,246,0.4)',
-              color: '#fff',
-              background: 'linear-gradient(135deg, rgba(139,92,246,0.22), rgba(139,92,246,0.07))',
+              borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-1, #12161d)',
             }}
           >
             <span
@@ -1281,7 +1281,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 display: 'inline-flex',
                 width: 30,
                 height: 30,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'rgba(139,92,246,0.18)',
@@ -1329,9 +1329,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: 'rgba(34,211,238,0.4)',
-              color: '#fff',
-              background: 'linear-gradient(135deg, rgba(34,211,238,0.22), rgba(34,211,238,0.07))',
+              borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-1, #12161d)',
             }}
           >
             <span
@@ -1339,7 +1339,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 display: 'inline-flex',
                 width: 30,
                 height: 30,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'rgba(34,211,238,0.18)',
@@ -1361,9 +1361,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: 'rgba(59,130,246,0.4)',
-              color: '#fff',
-              background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.07))',
+              borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-1, #12161d)',
             }}
           >
             <span
@@ -1371,7 +1371,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 display: 'inline-flex',
                 width: 30,
                 height: 30,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'rgba(59,130,246,0.18)',
@@ -1417,9 +1417,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: 'rgba(245,158,11,0.4)',
-              color: '#fff',
-              background: 'linear-gradient(135deg, rgba(245,158,11,0.20), rgba(245,158,11,0.06))',
+              borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-1, #12161d)',
             }}
           >
             <span
@@ -1427,7 +1427,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 display: 'inline-flex',
                 width: 30,
                 height: 30,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'rgba(245,158,11,0.16)',
@@ -1453,9 +1453,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: 'rgba(255,255,255,0.14)',
-              color: 'rgba(255,255,255,0.8)',
-              background: 'rgba(255,255,255,0.04)',
+              borderColor: 'var(--border-strong, rgba(255,255,255,0.16))',
+              color: 'var(--text-secondary, rgba(248,250,252,0.82))',
+              background: 'var(--surface-1, #12161d)',
             }}
           >
             <span
@@ -1463,11 +1463,11 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 display: 'inline-flex',
                 width: 30,
                 height: 30,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.12)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 flexShrink: 0,
               }}
             >
@@ -1484,9 +1484,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: 'rgba(239,68,68,0.45)',
-              color: '#fff',
-              background: 'linear-gradient(135deg, rgba(239,68,68,0.22), rgba(239,68,68,0.07))',
+              borderColor: 'var(--border-strong, rgba(255,255,255,0.16))',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-1, #12161d)',
             }}
           >
             <span
@@ -1494,7 +1494,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 display: 'inline-flex',
                 width: 30,
                 height: 30,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'rgba(239,68,68,0.16)',
@@ -1564,7 +1564,7 @@ const btnStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 12,
   padding: '12px 15px',
-  borderRadius: 16,
+  borderRadius: 'var(--ath-radius, 14px)',
   fontSize: 13.5,
   fontWeight: 800,
   cursor: 'pointer',
@@ -1572,5 +1572,5 @@ const btnStyle: React.CSSProperties = {
   minHeight: 56,
   transition: 'all 0.2s',
   textAlign: 'left',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07)',
+  boxShadow: 'var(--ath-shadow-card)',
 };

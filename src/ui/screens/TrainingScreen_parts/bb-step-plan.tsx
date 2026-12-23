@@ -201,7 +201,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                 onClick={() => onAdaptTravelWeek(wk.week, ['bodyweight', 'bands'])}
                 style={{
                   ...BTN_GHOST,
-                  borderColor: 'rgba(56,189,248,0.45)',
+                  borderColor: 'var(--info-soft, rgba(56,189,248,0.14))',
                   color: 'var(--info, #38bdf8)',
                   fontSize: 11,
                   padding: '4px 10px',
@@ -218,7 +218,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                 onClick={() => setMidWizardOpen((v) => !v)}
                 style={{
                   ...BTN_GHOST,
-                  borderColor: 'rgba(245,158,11,0.45)',
+                  borderColor: 'var(--warn-soft, rgba(255,165,2,0.14))',
                   color: 'var(--warning, #fbbf24)',
                   fontSize: 11,
                   padding: '4px 10px',
@@ -252,8 +252,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               marginBottom: 10,
               padding: '10px 12px',
               borderRadius: 12,
-              background: 'rgba(245,158,11,0.08)',
-              border: '1px solid rgba(245,158,11,0.28)',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+              border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
             }}
           >
             <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--warning, #fbbf24)', marginBottom: 6 }}>
@@ -277,7 +277,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   max={5}
                   step={1}
                   onCommit={setMidMissedDays}
-                  style={{ width: 48, ...IN }}
+                  style={{ ...IN, width: 48, minHeight: 48 }}
                 />
               </label>
               <button
@@ -292,7 +292,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   padding: '4px 10px',
                   fontSize: 11,
                   minHeight: 44,
-                  borderColor: midSkipWeek ? 'rgba(34,197,94,0.5)' : 'rgba(255,255,255,0.14)',
+                  borderColor: midSkipWeek ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--border-strong, rgba(255,255,255,0.16))',
                   color: midSkipWeek ? 'var(--success, #22c55e)' : 'var(--text, #fff)',
                 }}
               >
@@ -320,7 +320,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                     padding: '4px 6px',
                     borderRadius: 7,
                     background: 'var(--input-bg, rgba(15,18,24,0.85))',
-                    border: '1px solid var(--border, rgba(255,255,255,0.14))',
+                    border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                     color: 'var(--text, #fff)',
                     fontSize: 11,
                   }}
@@ -338,7 +338,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   padding: '4px 10px',
                   fontSize: 11,
                   minHeight: 44,
-                  borderColor: midTravelEq ? 'rgba(56,189,248,0.5)' : 'rgba(255,255,255,0.14)',
+                  borderColor: midTravelEq ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--border-strong, rgba(255,255,255,0.16))',
                   color: midTravelEq ? 'var(--info, #38bdf8)' : 'var(--text, #fff)',
                 }}
               >
@@ -407,8 +407,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                 defaultOpen={!view.ok || view.warnings.length > 0}
                 headerStyle={{
                   background: badge.ok
-                    ? 'linear-gradient(135deg, rgba(34,197,94,0.14), rgba(34,197,94,0.04))'
-                    : 'linear-gradient(135deg, rgba(239,68,68,0.14), rgba(239,68,68,0.04))',
+                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                    : 'var(--danger-soft, rgba(255,71,87,0.14))',
                   color: badge.ok ? 'var(--success, #22c55e)' : 'var(--danger, #ef4444)',
                 }}
                 badge={badge.label}
@@ -447,8 +447,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                       color: 'var(--bb-tint-facc15, #facc15)',
                       padding: '5px 8px',
                       borderRadius: 8,
-                      background: 'rgba(250,204,21,0.07)',
-                      border: '1px solid rgba(250,204,21,0.2)',
+                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                      border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                       marginBottom: 6,
                       lineHeight: 1.45,
                     }}
@@ -471,7 +471,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                           color: 'var(--bb-tint-fca5a5, #fca5a5)',
                           padding: '5px 8px',
                           borderRadius: 6,
-                          background: 'rgba(239,68,68,0.08)',
+                          background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                           marginBottom: 3,
                         }}
                       >
@@ -494,7 +494,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                           color: 'var(--bb-tint-fcd34d, #fcd34d)',
                           padding: '5px 8px',
                           borderRadius: 6,
-                          background: 'rgba(245,158,11,0.07)',
+                          background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                           marginBottom: 3,
                         }}
                       >
@@ -518,7 +518,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                           onClick={onAutoFixVolume}
                           style={{
                             ...BTN_GHOST,
-                            borderColor: 'rgba(0,230,138,0.4)',
+                            borderColor: 'var(--accent-soft, rgba(0,230,138,0.14))',
                             color: 'var(--accent, #00e68a)',
                             padding: '4px 10px',
                             fontSize: 10.5,
@@ -615,7 +615,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               title={`🔥 Тепловая карта объёма (неделя ${wk.week})`}
               defaultOpen={true}
               headerStyle={{
-                background: 'linear-gradient(135deg, rgba(96,165,250,0.12), rgba(96,165,250,0.04))',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
                 color: 'var(--info, #60a5fa)',
               }}
               badge={`${ruCount(muscles.length, RU_MUSCLES)} · прям/косв`}
@@ -658,7 +658,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                         <div style={{ fontSize: 10, color: 'var(--info, #60a5fa)' }}>
                           косв +{indirect} · эфф {effective}
                         </div>
-                        <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.1)', marginTop: 4 }}>
+                        <div style={{ height: 4, borderRadius: 2, background: 'var(--surface-2, #181d26)', marginTop: 4 }}>
                           <div style={{ height: '100%', borderRadius: 2, background: color, width: `${pct}%` }} />
                         </div>
                         {landmark && (
@@ -708,8 +708,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                 marginTop: 8,
                 padding: '10px 12px',
                 borderRadius: 12,
-                background: 'rgba(239,68,68,0.08)',
-                border: '1px solid rgba(239,68,68,0.3)',
+                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--danger, #ef4444)', marginBottom: 5 }}>
@@ -768,8 +768,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   fontSize: 10,
                   fontWeight: 800,
                   color: 'var(--accent-pink, #ec4899)',
-                  background: 'rgba(236,72,153,0.15)',
-                  border: '1px solid rgba(236,72,153,0.4)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 🎭 Пик-неделя
@@ -810,7 +810,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
           title="📈 Как прогрессирует этот план"
           defaultOpen={false}
           headerStyle={{
-            background: 'linear-gradient(135deg, rgba(34,197,94,0.10), rgba(34,197,94,0.03))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
             color: 'var(--success, #22c55e)',
           }}
           badge={methodologySpecFor(builtPlan.methodology).labelRu}
@@ -948,7 +948,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   style={{
                     marginTop: 8,
                     paddingTop: 6,
-                    borderTop: '1px solid var(--border, rgba(255,255,255,0.08))',
+                    borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     display: 'flex',
                     gap: 6,
                     alignItems: 'center',
@@ -1010,7 +1010,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                 <div
                   data-bb="week-progression-bars"
                   className="bb-auto-num"
-                  style={{ marginTop: 8, paddingTop: 6, borderTop: '1px solid var(--border, rgba(255,255,255,0.08))' }}
+                  style={{ marginTop: 8, paddingTop: 6, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
                 >
                   <div
                     style={{
@@ -1064,7 +1064,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                 ? 'var(--info, #38bdf8)'
                                 : active
                                   ? 'var(--accent, #00e68a)'
-                                  : 'rgba(168,85,247,0.55)',
+                                  : 'var(--surface-2, #181d26)',
                             }}
                           />
                           <span style={{ fontSize: 10, opacity: active ? 1 : 0.65, color: 'var(--text, #fff)' }}>
@@ -1084,7 +1084,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
           title="📅 Календарь мезоцикла (цвет = фаза)"
           defaultOpen={true}
           headerStyle={{
-            background: 'linear-gradient(135deg, rgba(168,85,247,0.12), rgba(168,85,247,0.04))',
+            background: 'var(--surface-2, #181d26)',
             color: 'var(--accent-purple, #a78bfa)',
           }}
           badge={`${W.length} нед`}
@@ -1143,7 +1143,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                           flex: 1,
                           height: 14,
                           borderRadius: 3,
-                          background: `linear-gradient(180deg,${PHASE_COLORS[ph]},${PHASE_COLORS[ph]}88)`,
+                          background: PHASE_COLORS[ph],
                           opacity: 0.15 + 0.85 * (ds / maxD),
                         }}
                       />
@@ -1190,17 +1190,17 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               title="📊 Твоя фактическая нагрузка (из дневника)"
               defaultOpen={true}
               headerStyle={{
-                background: 'linear-gradient(135deg, rgba(96,165,250,0.12), rgba(96,165,250,0.04))',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
                 color: 'var(--info, #60a5fa)',
               }}
               badge={`${zoneLabel}`}
             >
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, fontSize: 11 }}>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'rgba(96,165,250,0.06)' }}>
+                <div style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'var(--info-soft, rgba(56,189,248,0.14))' }}>
                   <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Сессий (7д)</div>
                   <div style={{ fontWeight: 700, color: 'var(--info, #60a5fa)' }}>{last7.length}</div>
                 </div>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'rgba(96,165,250,0.06)' }}>
+                <div style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'var(--info-soft, rgba(56,189,248,0.14))' }}>
                   <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Средний RPE</div>
                   <div style={{ fontWeight: 700, color: 'var(--info, #60a5fa)' }}>{avgRPE.toFixed(1)}</div>
                 </div>
@@ -1247,7 +1247,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               short={`Сеты: ${w1Sets}→${wCurSets} (${setsDiff >= 0 ? '+' : ''}${setsDiff}) · RIR: ${w1Rir.toFixed(1)}→${wCurRir.toFixed(1)} · Тоннаж: ${wtDiff >= 0 ? '+' : ''}${Math.round(wtDiff)}кг`}
               full={
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, fontSize: 11 }}>
-                  <div style={{ padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.03)' }}>
+                  <div style={{ padding: 8, borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                     <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Объём (сеты)</div>
                     <div style={{ fontWeight: 700 }}>
                       {w1Sets} → {wCurSets}{' '}
@@ -1257,7 +1257,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                       </span>
                     </div>
                   </div>
-                  <div style={{ padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.03)' }}>
+                  <div style={{ padding: 8, borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                     <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Средний RIR</div>
                     <div style={{ fontWeight: 700 }}>
                       {w1Rir.toFixed(1)} → {wCurRir.toFixed(1)}{' '}
@@ -1267,7 +1267,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                       </span>
                     </div>
                   </div>
-                  <div style={{ padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.03)' }}>
+                  <div style={{ padding: 8, borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                     <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Тоннаж (кг)</div>
                     <div style={{ fontWeight: 700 }}>
                       {Math.round(w1Wt)} → {Math.round(wCurWt)}{' '}
@@ -1311,7 +1311,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               title="📈 Прогрессия по неделям: RIR / объём / тоннаж"
               defaultOpen={true}
               headerStyle={{
-                background: 'linear-gradient(135deg, rgba(34,197,94,0.12), rgba(34,197,94,0.04))',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                 color: 'var(--success, #22c55e)',
               }}
               badge={`${W.length} нед`}
@@ -1405,7 +1405,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   marginTop: 4,
                   fontSize: 11,
                   color: 'var(--text, #fff)',
-                  borderTop: '1px solid rgba(255,255,255,0.05)',
+                  borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   paddingTop: 3,
                 }}
               >
@@ -1462,7 +1462,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               title={`🔄 Что сменилось с недели ${prev.week}`}
               defaultOpen={false}
               headerStyle={{
-                background: 'linear-gradient(135deg, rgba(168,85,247,0.10), rgba(168,85,247,0.03))',
+                background: 'var(--surface-2, #181d26)',
                 color: 'var(--accent-purple, #a78bfa)',
               }}
               badge={ruCount(rows.length, ['замена', 'замены', 'замен'])}
@@ -1504,12 +1504,11 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               <div
                 key={si}
                 style={{
-                  background: 'var(--card-bg, rgba(20,22,28,0.55))',
-                  backdropFilter: 'blur(18px) saturate(160%)',
-                  WebkitBackdropFilter: 'blur(18px) saturate(160%)',
-                  borderRadius: 14,
-                  border: `1px solid ${dayColor}30`,
+                  background: 'var(--surface-1, #12161d)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   borderLeft: `4px solid ${dayColor}`,
+                  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
                   overflow: 'hidden',
                 }}
               >
@@ -1522,7 +1521,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
                     padding: '14px 16px',
-                    background: `linear-gradient(135deg, ${dayColor}18, rgba(255,255,255,0.02))`,
+                    background: 'var(--surface-2, #181d26)',
                     gap: 12,
                   }}
                 >
@@ -1540,6 +1539,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                     style={{
                       flex: '1 1 220px',
                       minWidth: 0,
+                      minHeight: 44,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -1626,8 +1626,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        background: 'rgba(255,255,255,0.06)',
-                        border: '1px solid var(--border, rgba(255,255,255,0.1))',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         color: 'var(--text, #fff)',
                         fontSize: 14,
                         flexShrink: 0,
@@ -1654,7 +1654,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                       padding: '8px 12px',
                       borderRadius: 10,
                       border: '1px solid var(--accent, #00e68a)',
-                      background: 'rgba(0,230,138,0.14)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                       color: 'var(--accent, #00e68a)',
                       fontWeight: 800,
                       fontSize: 11,
@@ -1674,8 +1674,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                         ...BTN_GHOST,
                         padding: '4px 8px',
                         fontSize: 10,
-                        borderColor: 'rgba(168,85,247,0.4)',
-                        color: 'var(--bb-tint-c084fc, #c084fc)',
+                        borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: 'var(--accent, #00e68a)',
                         flexShrink: 0,
                         marginLeft: 'auto',
                         whiteSpace: 'nowrap',
@@ -1712,11 +1712,11 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                             style={{
                               fontSize: 10,
                               fontWeight: 700,
-                              color: 'rgba(96,165,250,0.85)',
+                              color: 'var(--info, #38bdf8)',
                               cursor: 'pointer',
                               padding: '4px 6px',
                               borderRadius: 6,
-                              background: 'rgba(96,165,250,0.06)',
+                              background: 'var(--info-soft, rgba(56,189,248,0.14))',
                             }}
                           >
                             🧭 Почему упражнения идут именно в таком порядке
@@ -1740,7 +1740,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                 style={{
                                   marginTop: 4,
                                   paddingTop: 4,
-                                  borderTop: '1px solid var(--border, rgba(255,255,255,0.08))',
+                                  borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   display: 'flex',
                                   flexDirection: 'column',
                                   gap: 2,
@@ -1829,9 +1829,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                             style={{
                               padding: '10px 12px',
                               marginBottom: 8,
-                              background: 'rgba(255,255,255,0.025)',
+                              background: 'var(--surface-2, #181d26)',
                               borderRadius: 10,
-                              border: '0.5px solid rgba(255,255,255,0.04)',
+                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             }}
                           >
                             {/* Красивая кнопка-заголовок упражнения — скрыть/раскрыть */}
@@ -1871,7 +1871,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       minWidth: 22,
                                       height: 22,
                                       borderRadius: '50%',
-                                      background: 'rgba(0,230,138,0.15)',
+                                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                                       color: 'var(--accent, #00e68a)',
                                       fontSize: 12,
                                       fontWeight: 800,
@@ -1903,8 +1903,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       display: 'inline-flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
-                                      background: 'rgba(255,255,255,0.06)',
-                                      border: '1px solid rgba(255,255,255,0.1)',
+                                      background: 'var(--surface-2, #181d26)',
+                                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       color: 'var(--text, #fff)',
                                       fontSize: 11,
                                       flexShrink: 0,
@@ -1966,9 +1966,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                         fontWeight: 800,
                                         padding: '2px 7px',
                                         borderRadius: 5,
-                                        background: 'rgba(168,85,247,0.18)',
+                                        background: 'var(--surface-2, #181d26)',
                                         color: 'var(--bb-tint-c084fc, #c084fc)',
-                                        border: '0.5px solid rgba(168,85,247,0.35)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       }}
                                     >
                                       🔗 {['A', 'B', 'C', 'D'][Number(e.supersetSlot) || 0] || 'A'}
@@ -1982,9 +1982,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                         fontWeight: 700,
                                         padding: '2px 7px',
                                         borderRadius: 5,
-                                        background: 'rgba(148,163,184,0.15)',
+                                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                                         color: 'var(--text-soft, #94a3b8)',
-                                        border: '0.5px solid rgba(148,163,184,0.3)',
+                                        border: '0.5px solid var(--surface-subtle, rgba(255,255,255,0.045))',
                                       }}
                                     >
                                       🔥 Разминка
@@ -1997,9 +1997,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                         fontWeight: 700,
                                         padding: '2px 7px',
                                         borderRadius: 5,
-                                        background: 'rgba(45,212,191,0.15)',
+                                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                                         color: 'var(--bb-tint-2dd4bf, #2dd4bf)',
-                                        border: '0.5px solid rgba(45,212,191,0.3)',
+                                        border: '0.5px solid var(--accent-soft, rgba(0,230,138,0.14))',
                                       }}
                                     >
                                       {backSubgroupLabel((e as any).backSubgroup)}
@@ -2013,9 +2013,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                           fontWeight: 700,
                                           padding: '2px 7px',
                                           borderRadius: 5,
-                                          background: 'rgba(232,121,249,0.15)',
+                                          background: 'var(--surface-2, #181d26)',
                                           color: 'var(--bb-tint-e879f9, #e879f9)',
-                                          border: '0.5px solid rgba(232,121,249,0.3)',
+                                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         }}
                                       >
                                         {armHeadLabel((e as any).movementPattern)}
@@ -2028,9 +2028,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                         fontWeight: 700,
                                         padding: '2px 7px',
                                         borderRadius: 5,
-                                        background: 'rgba(250,204,21,0.15)',
+                                        background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                                         color: 'var(--bb-tint-facc15, #facc15)',
-                                        border: '0.5px solid rgba(250,204,21,0.3)',
+                                        border: '0.5px solid var(--warn-soft, rgba(255,165,2,0.14))',
                                       }}
                                     >
                                       🔥 Отстающая
@@ -2072,8 +2072,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                     fontSize: 12,
                                     fontWeight: 600,
                                     cursor: 'pointer',
-                                    border: '1px solid rgba(0,230,138,0.2)',
-                                    background: 'rgba(0,230,138,0.06)',
+                                    border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
+                                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                                     color: 'var(--accent, #00e68a)',
                                   }}
                                 >
@@ -2102,8 +2102,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                     fontSize: 12,
                                     fontWeight: 600,
                                     cursor: 'pointer',
-                                    border: '1px solid rgba(255,255,255,0.1)',
-                                    background: 'rgba(255,255,255,0.03)',
+                                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                    background: 'var(--surface-2, #181d26)',
                                     color: 'var(--text, #fff)',
                                   }}
                                 >
@@ -2136,7 +2136,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                           flexWrap: 'wrap',
                                           padding: '6px 10px',
                                           borderRadius: 10,
-                                          background: 'rgba(255,255,255,0.04)',
+                                          background: 'var(--surface-2, #181d26)',
                                         }}
                                       >
                                         <div>
@@ -2146,7 +2146,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             min={0}
                                             max={20}
                                             onCommit={(v) => writeEdit({ sets: v })}
-                                            style={{ width: 48, ...IN }}
+                                            style={{ ...IN, width: 48, minHeight: 48 }}
                                           />
                                         </div>
                                         <div>
@@ -2156,7 +2156,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             min={1}
                                             max={30}
                                             onCommit={(v) => writeEdit({ reps: v })}
-                                            style={{ width: 48, ...IN }}
+                                            style={{ ...IN, width: 48, minHeight: 48 }}
                                           />
                                         </div>
                                         <div>
@@ -2166,7 +2166,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             min={0}
                                             max={500}
                                             onCommit={(v) => writeEdit({ weight: v })}
-                                            style={{ width: 55, ...IN }}
+                                            style={{ ...IN, width: 55, minHeight: 48 }}
                                           />
                                         </div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
@@ -2179,8 +2179,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                               borderRadius: 6,
                                               fontSize: 10,
                                               cursor: 'pointer',
-                                              border: '1px solid rgba(255,255,255,0.12)',
-                                              background: 'rgba(255,255,255,0.05)',
+                                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                              background: 'var(--surface-2, #181d26)',
                                               color: 'var(--text, #fff)',
                                             }}
                                           >
@@ -2192,7 +2192,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             max={360}
                                             step={15}
                                             onCommit={(v) => writeEdit({ restSeconds: v })}
-                                            style={{ width: 50, ...IN }}
+                                            style={{ ...IN, width: 50, minHeight: 48 }}
                                           />
                                           <button
                                             type="button"
@@ -2202,8 +2202,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                               borderRadius: 6,
                                               fontSize: 10,
                                               cursor: 'pointer',
-                                              border: '1px solid rgba(255,255,255,0.12)',
-                                              background: 'rgba(255,255,255,0.05)',
+                                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                              background: 'var(--surface-2, #181d26)',
                                               color: 'var(--text, #fff)',
                                             }}
                                           >
@@ -2218,7 +2218,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             value={curTempo}
                                             placeholder="3-1-1-0"
                                             onCommit={(v) => writeEdit({ tempo: v })}
-                                            style={{ width: 60, ...IN }}
+                                            style={{ ...IN, width: 60, minHeight: 48 }}
                                           />
                                           {['2-0-1-0', '3-1-1-0', '3-0-1-2', '4-0-1-0'].map((tp) => (
                                             <button
@@ -2233,9 +2233,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                                 border:
                                                   curTempo === tp
                                                     ? '1px solid var(--accent-purple, #a855f7)'
-                                                    : '1px solid rgba(255,255,255,0.1)',
+                                                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                                 background:
-                                                  curTempo === tp ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.03)',
+                                                  curTempo === tp ? 'var(--surface-2, #181d26)' : 'var(--surface-2, #181d26)',
                                                 color: 'var(--text, #fff)',
                                               }}
                                             >
@@ -2262,8 +2262,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             fontSize: 10,
                                             fontWeight: 700,
                                             cursor: 'pointer',
-                                            border: '1px solid rgba(96,165,250,0.4)',
-                                            background: 'rgba(96,165,250,0.12)',
+                                            border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
+                                            background: 'var(--info-soft, rgba(56,189,248,0.14))',
                                             color: 'var(--info, #60a5fa)',
                                           }}
                                         >
@@ -2313,8 +2313,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       marginTop: 6,
                                       padding: '7px 9px',
                                       borderRadius: 8,
-                                      background: 'rgba(255,255,255,0.03)',
-                                      border: '0.5px solid rgba(255,255,255,0.07)',
+                                      background: 'var(--surface-2, #181d26)',
+                                      border: '0.5px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                     }}
                                   >
                                     <div
@@ -2336,9 +2336,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             fontFamily: 'monospace',
                                             padding: '2px 7px',
                                             borderRadius: 5,
-                                            background: 'rgba(34,197,94,0.1)',
+                                            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                                             color: 'var(--bb-tint-86efac, #86efac)',
-                                            border: '0.5px solid rgba(34,197,94,0.25)',
+                                            border: '0.5px solid var(--accent-soft, rgba(0,230,138,0.14))',
                                           }}
                                         >
                                           {ln}
@@ -2352,9 +2352,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                             fontWeight: 700,
                                             padding: '2px 7px',
                                             borderRadius: 5,
-                                            background: 'rgba(248,113,113,0.12)',
+                                            background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                                             color: 'var(--bb-tint-fca5a5, #fca5a5)',
-                                            border: '0.5px solid rgba(248,113,113,0.35)',
+                                            border: '0.5px solid var(--danger-soft, rgba(255,71,87,0.14))',
                                           }}
                                         >
                                           💥 {setChain.label}: {setChain.parts.join(' → ')}
@@ -2371,8 +2371,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       marginTop: 6,
                                       padding: '6px 9px',
                                       borderRadius: 8,
-                                      background: 'rgba(34,197,94,0.06)',
-                                      border: '0.5px solid rgba(34,197,94,0.18)',
+                                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                      border: '0.5px solid var(--accent-soft, rgba(0,230,138,0.14))',
                                       fontSize: 10,
                                       color: 'var(--text, #fff)',
                                       lineHeight: 1.45,
@@ -2394,7 +2394,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       padding: '6px 10px',
                                       borderRadius: 8,
                                       background: 'var(--surface-subtle, rgba(0,230,138,0.05))',
-                                      border: '1px solid var(--border, rgba(0,230,138,0.16))',
+                                      border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                                       minHeight: 36,
                                       display: 'flex',
                                       alignItems: 'center',
@@ -2423,7 +2423,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       padding: '8px 10px',
                                       borderRadius: 8,
                                       background: 'var(--surface-subtle, rgba(255,255,255,0.025))',
-                                      border: '1px solid var(--border, rgba(255,255,255,0.06))',
+                                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       fontSize: 10,
                                       color: 'var(--text, #fff)',
                                       lineHeight: 1.5,
@@ -2481,7 +2481,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                           <div
                                             style={{
                                               paddingTop: 6,
-                                              borderTop: '1px solid var(--border, rgba(255,255,255,0.06))',
+                                              borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                             }}
                                           >
                                             <div
@@ -2546,7 +2546,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                         <div
                                           style={{
                                             paddingTop: 6,
-                                            borderTop: '1px solid var(--border, rgba(255,255,255,0.06))',
+                                            borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                           }}
                                         >
                                           <div
@@ -2562,7 +2562,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                                   fontSize: 10,
                                                   padding: '2px 6px',
                                                   borderRadius: 4,
-                                                  background: 'rgba(96,165,250,0.1)',
+                                                  background: 'var(--info-soft, rgba(56,189,248,0.14))',
                                                 }}
                                               >
                                                 {w.reps}×{w.load} кг
@@ -2583,7 +2583,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                           <div
                                             style={{
                                               paddingTop: 6,
-                                              borderTop: '1px solid var(--border, rgba(255,255,255,0.06))',
+                                              borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                             }}
                                           >
                                             <div
@@ -2603,7 +2603,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                                 style={{
                                                   marginTop: 4,
                                                   padding: '4px 6px',
-                                                  background: 'rgba(59,130,246,0.08)',
+                                                  background: 'var(--info-soft, rgba(56,189,248,0.14))',
                                                   borderRadius: 6,
                                                 }}
                                               >

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BoolChip, colors, glassCard, inputStyle, labelStyle, withAlpha } from '../../ui';
 import { formatProfileDate, pick, tr, useLocale } from '../../profile-i18n';
 import { NativeIcon } from '../../../../native/NativeIcons';
-import { btnBase, btnPrimary, chip, chipActive, main as pageMain } from '../diary-page-styles';
+import { btnBase, btnPrimary, chip, chipActive, diaryDarkTokens, main as pageMain } from '../diary-page-styles';
 import { DiaryHeader } from '../DiaryHeader';
 import { ruCount, RU_DAYS, RU_ENTRIES, RU_INJECTIONS } from '../../../../../engines/ru-plural';
 import { toastStore } from '../../../../../core/toast';
@@ -1352,6 +1352,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       aria-label={L('Дневник инъекций')}
       tabIndex={-1}
       style={{
+        ...diaryDarkTokens,
         position: 'fixed',
         inset: 0,
         top: 0,
@@ -1359,8 +1360,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         right: 0,
         bottom: 0,
         zIndex: 2000,
-        background:
-          'radial-gradient(1000px 560px at 14% -12%, rgba(245,158,11,0.13), transparent 64%), radial-gradient(780px 460px at 100% -6%, rgba(245,158,11,0.07), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
+        background: 'var(--surface-canvas, #090b0f)',
         color: colors.text,
         overflowY: 'auto',
         overflowX: 'hidden',

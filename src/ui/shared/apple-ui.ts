@@ -1,18 +1,17 @@
 /**
- * apple-ui.ts — shared Apple HIG tokens (CombatUI + StrengthUI + CardioUI).
- * Вынесено из дублирования 80% CARD/ROW/BTN/CHIP — теперь единый источник.
- * HIG: SF Pro, hairline 0.5, vibrancy 20px saturate 180%, spring motion.
+ * apple-ui.ts — shared UI tokens (CombatUI + StrengthUI + CardioUI).
+ * Переведено на Athletic Precision: плоские поверхности, токены, без glass/blur.
  */
 import React from 'react';
 
-export const GLASS_BG = 'rgba(44,44,46,0.78)';
-export const GLASS_BORDER = 'rgba(84,84,88,0.36)';
-export const GLASS_SHADOW = '0 1px 3px rgba(0,0,0,0.30), 0 4px 16px rgba(0,0,0,0.24)';
-export const VIBRANCY = 'blur(20px) saturate(180%)';
-export const SEPARATOR = 'rgba(84,84,88,0.36)';
-export const TEXT_1 = '#FFFFFF';
-export const TEXT_2 = '#FFFFFF';
-export const TEXT_3 = '#FFFFFF';
+export const GLASS_BG = 'var(--surface-1, #12161d)';
+export const GLASS_BORDER = 'var(--border-subtle, rgba(255,255,255,0.08))';
+export const GLASS_SHADOW = 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))';
+export const VIBRANCY = 'none';
+export const SEPARATOR = 'var(--border-subtle, rgba(255,255,255,0.08))';
+export const TEXT_1 = 'var(--text, #f8fafc)';
+export const TEXT_2 = 'var(--text-secondary, rgba(248,250,252,0.82))';
+export const TEXT_3 = 'var(--text-dim, rgba(248,250,252,0.68))';
 export const RADIUS_LG = 14;
 export const RADIUS_MD = 10;
 
@@ -20,47 +19,43 @@ const SF = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", 
 
 export const CARD: React.CSSProperties = {
   background: GLASS_BG,
-  border: `0.5px solid ${GLASS_BORDER}`,
+  border: `1px solid ${GLASS_BORDER}`,
   borderRadius: RADIUS_LG,
-  padding: 16,
+  padding: 14,
   display: 'flex',
   flexDirection: 'column',
   gap: 12,
   boxShadow: GLASS_SHADOW,
-  backdropFilter: VIBRANCY,
-  WebkitBackdropFilter: VIBRANCY,
   position: 'relative',
   overflow: 'hidden',
   fontFamily: SF,
 };
 export const ROW: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontFamily: SF };
 export const BTN: React.CSSProperties = {
-  padding: '11px 18px',
+  padding: '10px 14px',
   borderRadius: RADIUS_MD,
-  fontSize: 15,
-  fontWeight: 600,
+  fontSize: 13,
+  fontWeight: 700,
   cursor: 'pointer',
-  border: '0.5px solid rgba(84,84,88,0.36)',
-  background: 'rgba(58,58,60,0.72)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
   color: TEXT_1,
   minHeight: 44,
   whiteSpace: 'nowrap',
   fontFamily: SF,
-  letterSpacing: -0.01 * 15,
-  transition: 'all 0.20s cubic-bezier(0.2,0,0,1)',
-  backdropFilter: 'blur(20px)',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease',
 };
 export const CHIP: React.CSSProperties = {
-  padding: '8px 14px',
-  borderRadius: 20,
-  fontSize: 13,
-  fontWeight: 590,
+  padding: '8px 12px',
+  borderRadius: RADIUS_MD,
+  fontSize: 12.5,
+  fontWeight: 600,
   cursor: 'pointer',
-  border: '0.5px solid rgba(84,84,88,0.36)',
-  background: 'rgba(58,58,60,0.72)',
-  color: TEXT_1,
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: TEXT_2,
   whiteSpace: 'nowrap',
-  minHeight: 34,
+  minHeight: 44,
   fontFamily: SF,
-  transition: 'all 0.18s cubic-bezier(0.2,0,0,1)',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease',
 };

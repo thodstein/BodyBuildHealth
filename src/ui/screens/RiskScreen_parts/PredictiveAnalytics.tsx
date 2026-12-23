@@ -6,7 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { useDataLink } from '../../../core/data-link';
 import { predict, type ForecastPoint } from '../../../engines/predictive-analytics.engine';
 
-const GLASS = { background: 'rgba(20,22,30,0.55)', border: '1px solid rgba(255,255,255,0.09)', borderRadius: 18, padding: 16, boxShadow: '0 12px 30px rgba(0,0,0,0.20)' };
+const GLASS = { background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', padding: 16, boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
 
 export const PredictiveAnalytics: React.FC = () => {
   const linked = useDataLink();
@@ -38,24 +38,24 @@ export const PredictiveAnalytics: React.FC = () => {
     <div className="risk-predictive" style={{ ...GLASS, marginTop: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>📈 Предиктивная аналитика</div>
-          <div style={{ fontSize: 12, color: '#fff', marginTop:2 }}>ARIMA(1,1,1) / Holt-Winters · прогноз + 95% ДИ</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📈 Предиктивная аналитика</div>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop:2 }}>ARIMA(1,1,1) / Holt-Winters · прогноз + 95% ДИ</div>
         </div>
       </div>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         {availableMarkers.map(m => (
           <button key={m} onClick={() => setMarker(m)} style={{
-            minHeight:44, padding: '10px 16px', borderRadius: 999, fontSize: 13, fontWeight: marker === m ? 800 : 600, cursor: 'pointer',
-            background: marker === m ? 'rgba(129,140,248,0.18)' : 'rgba(255,255,255,0.06)',
+            minHeight:48, padding: '10px 16px', borderRadius: 999, fontSize: 13, fontWeight: marker === m ? 800 : 600, cursor: 'pointer',
+            background: marker === m ? 'rgba(129,140,248,0.18)' : 'var(--surface-2, #181d26)',
             border: marker === m ? '1px solid #818cf8' : '1px solid rgba(255,255,255,0.10)',
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
           }}>{m}</button>
         ))}
       </div>
 
       {allPoints.length < 2 ? (
-        <div style={{ fontSize: 12, color: '#fff', textAlign: 'center', padding: 18, lineHeight:1.5 }}>
+        <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', textAlign: 'center', padding: 18, lineHeight:1.5 }}>
           Недостаточно данных для прогноза. Добавьте минимум 2 измерения.
         </div>
       ) : (
@@ -96,10 +96,10 @@ export const PredictiveAnalytics: React.FC = () => {
             })}
           </svg>
 
-          <div style={{ display: 'flex', gap: 10, fontSize: 12, fontWeight:700, color: '#fff', justifyContent: 'center', marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 10, fontSize: 12, fontWeight:700, color: 'var(--text, #f8fafc)', justifyContent: 'center', marginTop: 8 }}>
             <span>🟢 Факт</span>
-            <span style={{ color: '#fff' }}>━ Прогноз</span>
-            <span style={{ color: '#fff' }}>┊ 95% ДИ</span>
+            <span style={{ color: 'var(--text, #f8fafc)' }}>━ Прогноз</span>
+            <span style={{ color: 'var(--text, #f8fafc)' }}>┊ 95% ДИ</span>
           </div>
 
           {/* Forecast table */}
@@ -107,9 +107,9 @@ export const PredictiveAnalytics: React.FC = () => {
             <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 8 }}>
               {forecast.slice(0, 6).map((f, i) => (
                 <div key={i} style={{ textAlign: 'center', padding: '10px 8px', borderRadius: 12, background: 'rgba(129,140,248,0.08)', border: '1px solid rgba(129,140,248,0.18)' }}>
-                  <div style={{ fontSize: 11, color: '#fff', fontWeight:700 }}>Неделя +{i + 1}</div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', marginTop:2 }}>{f.value}</div>
-                  <div style={{ fontSize: 11, color: '#fff', marginTop:2 }}>±{Math.round((f.ci95_high - f.ci95_low) / 2 * 100) / 100}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight:700 }}>Неделя +{i + 1}</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text, #f8fafc)', marginTop:2 }}>{f.value}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop:2 }}>±{Math.round((f.ci95_high - f.ci95_low) / 2 * 100) / 100}</div>
                 </div>
               ))}
             </div>

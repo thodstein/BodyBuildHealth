@@ -150,7 +150,7 @@ export const PredictiveAnalyticsScreen: React.FC = () => {
   }, [riskInput]);
 
   return (
-    <div className="screen predictive-analytics">
+    <div className="screen predictive-analytics ath-scope">
       <h2>Предиктивная аналитика — Сценарии «Что если»</h2>
 
       <div className="card" style={{ marginBottom: 16 }}>
@@ -220,7 +220,7 @@ export const PredictiveAnalyticsScreen: React.FC = () => {
                   onChange={(e) => handleInputChange('nutritionFactor', parseFloat(e.target.value))}
                   style={{ width: '100%' }}
                 />
-                <p style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                <p style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                   1.0 = среднее, {'>'}1.0 = хорошее, {'<'}1.0 = плохое
                 </p>
               </div>
@@ -235,7 +235,7 @@ export const PredictiveAnalyticsScreen: React.FC = () => {
                   onChange={(e) => handleInputChange('trainingFactor', parseFloat(e.target.value))}
                   style={{ width: '100%' }}
                 />
-                <p style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                <p style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                   1.0 = средняя, {'>'}1.0 = высокая, {'<'}1.0 = низкая
                 </p>
               </div>
@@ -250,7 +250,7 @@ export const PredictiveAnalyticsScreen: React.FC = () => {
                   onChange={(e) => handleInputChange('interventionResponse', parseFloat(e.target.value))}
                   style={{ width: '100%' }}
                 />
-                <p style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                <p style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                   Насколько хорошо организм реагирует на вмешательства (0–1)
                 </p>
               </div>
@@ -299,7 +299,7 @@ export const PredictiveAnalyticsScreen: React.FC = () => {
                           {values.net?.toFixed(1)}%
                         </span>
                       </div>
-                      <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-dim)' }}>
+                      <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                         Снижение риска: {(values.raw! > 0 ? ((1 - values.net! / values.raw!) * 100) : 0).toFixed(0)}%
                       </div>
                     </div>
@@ -334,13 +334,13 @@ export const PredictiveAnalyticsScreen: React.FC = () => {
 
       <div className="card">
         <h3>Прогноз готовности (7 дней)</h3>
-        <p style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 8 }}>Модель Хольта: прогноз на основе последних данных готовности.</p>
+        <p style={{ fontSize: 12, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom: 8 }}>Модель Хольта: прогноз на основе последних данных готовности.</p>
         <ReadinessForecastBlock initialHistory={readiness ? [readiness.recovery] : undefined} />
       </div>
 
       <div className="card">
         <h3>Тренд лабораторных показателей</h3>
-        <p style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 8 }}>Прогноз по данным анализов (HCT, АЛТ, и др.).</p>
+        <p style={{ fontSize: 12, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom: 8 }}>Прогноз по данным анализов (HCT, АЛТ, и др.).</p>
         <LabTrendBlock initialPoints={labs.length > 0 ? labs.slice(-7).map(l => l.value) : undefined} />
       </div>
     </div>
@@ -359,22 +359,22 @@ const ReadinessForecastBlock: React.FC<{ initialHistory?: number[] }> = ({ initi
     <div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
         {history.map((v, i) => (
-          <input key={i} type="number" value={v} onChange={e => { const h = [...history]; h[i] = parseFloat(e.target.value) || 0; setHistory(h); }} style={{ width: 48, padding: '4px 6px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center' }} />
+          <input key={i} type="number" value={v} onChange={e => { const h = [...history]; h[i] = parseFloat(e.target.value) || 0; setHistory(h); }} style={{ width: 48, padding: '4px 6px', borderRadius: 6, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center' }} />
         ))}
       </div>
-      <button onClick={calc} style={{ background: 'var(--accent-blue)', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, cursor: 'pointer' }}>Рассчитать прогноз</button>
+      <button onClick={calc} style={{ background: 'var(--accent-cyan, #38bdf8)', color: 'var(--text, #f8fafc)', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, cursor: 'pointer' }}>Рассчитать прогноз</button>
       {forecast && (
         <div style={{ marginTop: 10 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {forecast.values.map((v, i) => (
-              <div key={i} style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px', textAlign: 'center', minWidth: 48 }}>
+              <div key={i} style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px', textAlign: 'center', minWidth: 48 }}>
                 <div style={{ fontSize: 15, fontWeight: 700 }}>{v}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>Д+{i + 1}</div>
-                <div style={{ fontSize: 8, color: 'var(--text-dim)' }}>[{forecast.ci95[i][0]}–{forecast.ci95[i][1]}]</div>
+                <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>Д+{i + 1}</div>
+                <div style={{ fontSize: 8, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>[{forecast.ci95[i][0]}–{forecast.ci95[i][1]}]</div>
               </div>
             ))}
           </div>
-          {forecast.warnings.length > 0 && forecast.warnings.map((w, i) => <div key={i} style={{ fontSize: 11, color: '#FF9800', marginTop: 6 }}>{w}</div>)}
+          {forecast.warnings.length > 0 && forecast.warnings.map((w, i) => <div key={i} style={{ fontSize: 11, color: 'var(--warning, #ff9800)', marginTop: 6 }}>{w}</div>)}
         </div>
       )}
     </div>
@@ -393,32 +393,32 @@ const LabTrendBlock: React.FC<{ initialPoints?: number[] }> = ({ initialPoints }
     <div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
         {points.map((v, i) => (
-          <input key={i} type="number" value={v} onChange={e => { const p = [...points]; p[i] = parseFloat(e.target.value) || 0; setPoints(p); }} style={{ width: 48, padding: '4px 6px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center' }} />
+          <input key={i} type="number" value={v} onChange={e => { const p = [...points]; p[i] = parseFloat(e.target.value) || 0; setPoints(p); }} style={{ width: 48, padding: '4px 6px', borderRadius: 6, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center' }} />
         ))}
       </div>
-      <button onClick={calc} style={{ background: 'var(--accent-blue)', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, cursor: 'pointer' }}>Спрогнозировать тренд</button>
+      <button onClick={calc} style={{ background: 'var(--accent-cyan, #38bdf8)', color: 'var(--text, #f8fafc)', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, cursor: 'pointer' }}>Спрогнозировать тренд</button>
       {forecast && (
         <div style={{ marginTop: 10 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-            <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px', textAlign: 'center' }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{forecast.current}</div>
-              <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>Сейчас</div>
+              <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>Сейчас</div>
             </div>
-            <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px', textAlign: 'center' }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{forecast.w4}</div>
-              <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>4 нед</div>
+              <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>4 нед</div>
             </div>
-            <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px', textAlign: 'center' }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{forecast.w8}</div>
-              <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>8 нед</div>
+              <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>8 нед</div>
             </div>
-            <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px', textAlign: 'center' }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{forecast.w12}</div>
-              <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>12 нед</div>
+              <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>12 нед</div>
             </div>
           </div>
-          {forecast.alert && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 6 }}>{forecast.alert}</div>}
-          <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 4 }}>95% CI через 4 нед: [{forecast.ci95w4[0]}–{forecast.ci95w4[1]}] | 12 нед: [{forecast.ci95w12[0]}–{forecast.ci95w12[1]}]</div>
+          {forecast.alert && <div style={{ fontSize: 11, color: 'var(--danger, #ef4444)', marginTop: 6 }}>{forecast.alert}</div>}
+          <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginTop: 4 }}>95% CI через 4 нед: [{forecast.ci95w4[0]}–{forecast.ci95w4[1]}] | 12 нед: [{forecast.ci95w12[0]}–{forecast.ci95w12[1]}]</div>
         </div>
       )}
     </div>

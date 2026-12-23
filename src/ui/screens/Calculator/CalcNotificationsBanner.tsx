@@ -10,17 +10,17 @@ import type { NotificationRule } from '../../../engines/notification-engine';
 
 const TONE: Record<NotificationRule['priority'], { bg: string; border: string; color: string }> = {
   critical: {
-    bg: 'linear-gradient(135deg, rgba(239,68,68,0.14), rgba(239,68,68,0.05))',
+    bg: 'rgba(239,68,68,0.14)',
     border: 'rgba(239,68,68,0.45)',
     color: '#f87171',
   },
   warning: {
-    bg: 'linear-gradient(135deg, rgba(245,158,11,0.10), rgba(245,158,11,0.04))',
+    bg: 'rgba(245,158,11,0.10)',
     border: 'rgba(245,158,11,0.4)',
     color: '#fbbf24',
   },
   info: {
-    bg: 'linear-gradient(135deg, rgba(96,165,250,0.10), rgba(96,165,250,0.04))',
+    bg: 'rgba(96,165,250,0.10)',
     border: 'rgba(96,165,250,0.4)',
     color: '#60a5fa',
   },
@@ -67,7 +67,7 @@ export const CalcNotificationsBanner: React.FC<CalcNotificationsBannerProps> = (
                 minWidth: 0,
                 fontSize: 10,
                 lineHeight: 1.45,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
               }}
             >{rule.message}</span>
             <button

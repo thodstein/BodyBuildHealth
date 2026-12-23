@@ -11,7 +11,7 @@ import { ACCENT, DIM } from '../TrainingScreen_parts/diary-tokens';
 import { upsertCooldownLog, latestCooldownLog, COOLDOWN_SKIP_REASONS } from '../../../engines/cooldown.engine';
 import { localIsoDate } from '../../../core/local-date';
 
-const COOLDOWN_COLOR = '#38bdf8';
+const COOLDOWN_COLOR = 'var(--accent-cyan, #38bdf8)';
 
 // Проход 173: дата по умолчанию — календарный день пользователя (UTC-дата
 // местным утром записывала заминку во вчерашний день).
@@ -38,13 +38,13 @@ export const CooldownCheckinInline: React.FC<{ date: string; sessionId?: string;
   };
 
   const selectStyle: React.CSSProperties = {
-    width: '100%', padding: '5px 6px', borderRadius: 6, background: 'var(--input-bg)',
-    border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: 11, minHeight: 32, boxSizing: 'border-box',
+    width: '100%', padding: '5px 6px', borderRadius: 6, background: 'var(--surface-2, #181d26)',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', fontSize: 11, minHeight: 44, boxSizing: 'border-box',
   };
-  const labelStyle: React.CSSProperties = { fontSize: 9, color: '#fff', marginBottom: 3 };
+  const labelStyle: React.CSSProperties = { fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 3 };
 
   return (
-    <div className="pl-cooldowncheckin" style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 10, background: 'rgba(56,189,248,0.05)', border: '1px solid rgba(56,189,248,0.2)' }}>
+    <div className="pl-cooldowncheckin" style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--info-soft, rgba(56,189,248,0.14))', border: '1px solid var(--accent-cyan, #38bdf8)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
         <span style={{ fontSize: 10, fontWeight: 700, color: COOLDOWN_COLOR }}>❄️ Заминка</span>
         {saved && <span style={{ fontSize: 9, color: ACCENT }}>✓ сохранено</span>}
@@ -56,10 +56,10 @@ export const CooldownCheckinInline: React.FC<{ date: string; sessionId?: string;
             {([true, false, null] as const).map(v => (
               <button key={String(v)} type="button" onClick={() => { setDone(v); setSaved(false); }}
                 style={{
-                  flex: 1, padding: '5px 6px', borderRadius: 6, cursor: 'pointer', fontSize: 9, fontWeight: 600, minHeight: 32,
-                  border: done === v ? (v === false ? '1px solid #ef4444' : '1px solid #38bdf8') : '1px solid rgba(255,255,255,0.08)',
-                  background: done === v ? (v === false ? 'rgba(239,68,68,0.12)' : 'rgba(56,189,248,0.15)') : 'rgba(255,255,255,0.04)',
-                  color: done === v ? (v === false ? '#ef4444' : '#38bdf8') : '#fff',
+                  flex: 1, padding: '5px 6px', borderRadius: 6, cursor: 'pointer', fontSize: 9, fontWeight: 600, minHeight: 44,
+                  border: done === v ? (v === false ? '1px solid var(--danger, #ff4757)' : '1px solid var(--accent-cyan, #38bdf8)') : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: done === v ? (v === false ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--info-soft, rgba(56,189,248,0.14))') : 'var(--surface-2, #181d26)',
+                  color: done === v ? (v === false ? 'var(--danger, #ff4757)' : 'var(--accent-cyan, #38bdf8)') : 'var(--text, #f8fafc)',
                 }}>
                 {v === true ? '✓ да' : v === false ? '✕ нет' : '—'}
               </button>
@@ -81,8 +81,8 @@ export const CooldownCheckinInline: React.FC<{ date: string; sessionId?: string;
           </div>
         )}
         <button type="button" onClick={save} disabled={saved || done === null} aria-label="Сохранить чек-ин заминки"
-          style={{ padding: '6px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', minHeight: 32, fontSize: 10, fontWeight: 700,
-            background: saved || done === null ? 'rgba(255,255,255,0.08)' : 'linear-gradient(135deg,#38bdf8,#0284c7)', color: saved || done === null ? DIM : '#000' }}>
+          style={{ padding: '6px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', minHeight: 44, fontSize: 10, fontWeight: 700,
+            background: saved || done === null ? 'var(--surface-3, #202733)' : 'var(--accent-cyan, #38bdf8)', color: saved || done === null ? DIM : 'var(--accent-contrast, #06281c)' }}>
           {saved ? '✓' : '💾'}
         </button>
       </div>

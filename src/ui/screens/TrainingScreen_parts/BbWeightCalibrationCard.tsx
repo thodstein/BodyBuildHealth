@@ -30,10 +30,10 @@ import { ACCENT, BTN, BTN_GHOST, CARD, DIM } from './training-ui';
 type Tone = 'ok' | 'info' | 'warning' | 'error';
 
 const STATUS_STYLE: Record<Tone, React.CSSProperties> = {
-  ok: { color: '#4ade80', background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.25)' },
-  info: { color: '#93c5fd', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.28)' },
-  warning: { color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)' },
-  error: { color: '#f87171', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)' },
+  ok: { color: 'var(--accent, #00e68a)', background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))' },
+  info: { color: 'var(--info, #38bdf8)', background: 'var(--info-soft, rgba(56,189,248,0.14))', border: '1px solid var(--info, #38bdf8)' },
+  warning: { color: 'var(--warning, #ffa502)', background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--warning, #ffa502)' },
+  error: { color: 'var(--danger, #ff4757)', background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger, #ff4757)' },
 };
 
 function diaryKey(name: string | null | undefined): string {
@@ -110,14 +110,15 @@ const WeightInput: React.FC<{
         maxWidth: '100%',
         flexShrink: 0,
         boxSizing: 'border-box',
-        minHeight: 44,
+        minHeight: 48,
         textAlign: 'center',
-        background: hasVal ? 'rgba(0,230,138,0.12)' : 'var(--input-bg, rgba(255,255,255,0.06))',
-        color: 'var(--text, #fff)',
-        border: hasVal ? '1px solid rgba(0,230,138,0.4)' : '1px solid var(--border, rgba(255,255,255,0.1))',
-        borderRadius: 8,
+        background: hasVal ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+        color: 'var(--text, #f8fafc)',
+        border: hasVal ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        borderRadius: 'var(--ath-radius-sm, 10px)',
         padding: '8px 8px',
-        fontSize: 12,
+        fontSize: 16,
+        fontVariantNumeric: 'tabular-nums',
       }}
     />
   );
@@ -434,7 +435,7 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
             data-manual-bb-weights-profile-hint=""
             style={{
               fontSize: 10,
-              color: profileSaveCount > 0 ? DIM : '#fbbf24',
+              color: profileSaveCount > 0 ? DIM : 'var(--warning, #ffa502)',
               lineHeight: 1.45,
               overflowWrap: 'anywhere',
             }}
@@ -445,7 +446,7 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
           </div>
 
           {filled === 0 && (
-            <div style={{ fontSize: 10.5, color: '#fbbf24', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+            <div style={{ fontSize: 10.5, color: 'var(--warning, #ffa502)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
               Введите хотя бы один фактический вес (кг), чтобы пересчитать нагрузку.
             </div>
           )}
@@ -480,8 +481,8 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
                     data-manual-bb-weights-group={g.muscle}
                     style={{
                       borderRadius: 10,
-                      border: '1px solid var(--border, rgba(255,255,255,0.1))',
-                      background: 'rgba(255,255,255,0.02)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: 'var(--surface-2, #181d26)',
                       minWidth: 0,
                       boxSizing: 'border-box',
                     }}
@@ -533,8 +534,8 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
                               key={e.name}
                               data-manual-bb-weight-row={e.name}
                               style={{
-                                background: 'rgba(255,255,255,0.03)',
-                                border: '1px solid rgba(255,255,255,0.08)',
+                                background: 'var(--surface-2, #181d26)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                 borderRadius: 8,
                                 padding: '8px 10px',
                                 display: 'flex',

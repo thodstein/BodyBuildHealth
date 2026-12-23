@@ -69,10 +69,9 @@ export const DiarySection: React.FC<DiarySectionProps> = ({
       style={{
         padding: 12,
         borderRadius: 18,
-        background: 'linear-gradient(135deg, #18181b 0%, #1e1e22 100%)',
+        background: 'var(--surface-1, #12161d)',
         border: '1px solid rgba(255,255,255,0.06)',
         boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
-        backdropFilter: 'blur(8px)',
         display: 'flex',
         flexDirection: 'column',
         gap: 10,

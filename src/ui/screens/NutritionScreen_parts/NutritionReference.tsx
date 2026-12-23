@@ -116,21 +116,21 @@ export const NutritionReference: React.FC = () => {
       ]} />
 
       {/* Единственный поиск (дубль удалён) — липкий, как положено топ-уровню */}
-      <div data-ref="search" style={{ ...modernCardBg, padding: 12, position: 'sticky', top: 0, zIndex: 5, background: '#18181b' }}>
+      <div data-ref="search" style={{ ...modernCardBg, padding: 12, position: 'static', top: 'auto', zIndex: 5, background: 'var(--surface-1, #12161d)' }}>
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="🔍 Поиск по правилам, синергиям, продуктам, нормам…"
           aria-label="Поиск по справочнику"
-          style={{ width: '100%', padding: '12px 14px', minHeight: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)', background: '#202023', color: '#fff', fontSize: 16, outline: 'none', boxSizing: 'border-box', boxShadow: search ? '0 0 0 1px rgba(0,230,138,0.3)' : 'none' }}
+          style={{ width: '100%', padding: '12px 14px', minHeight: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)', background: 'var(--surface-2, #181d26)', color: '#fff', fontSize: 16, outline: 'none', boxSizing: 'border-box', boxShadow: search ? '0 0 0 1px rgba(0,230,138,0.3)' : 'none' }}
         />
         {search && (
-          <button onClick={() => setSearch('')} aria-label="Очистить поиск" style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>✕ Очистить поиск</button>
+          <button onClick={() => setSearch('')} aria-label="Очистить поиск" style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 10, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>✕ Очистить поиск</button>
         )}
       </div>
 
       {filtered && filtered.length > 0 && (
-        <div style={{ padding: '6px 8px', borderRadius: 10, background: '#202023', border: '1px solid rgba(255,255,255,0.06)', marginBottom: 4 }}>
+        <div style={{ padding: '6px 8px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 4 }}>
           <div style={{ fontSize: 12, color: '#fff', marginBottom: 4, fontWeight: 600 }}>Результатов: {filtered.length}</div>
           {filtered.slice(0, 30).map(item => (
             <div key={item.id} style={{ padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.03)', fontSize: 12, lineHeight: 1.5 }}>
@@ -143,7 +143,7 @@ export const NutritionReference: React.FC = () => {
       )}
 
       {filtered && filtered.length === 0 && (
-        <div style={{ padding: 14, borderRadius: 10, background: '#202023', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center', fontSize: 12, color: '#fff' }}>Ничего не найдено. Попробуйте другой запрос.</div>
+        <div style={{ padding: 14, borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', textAlign: 'center', fontSize: 12, color: '#fff' }}>Ничего не найдено. Попробуйте другой запрос.</div>
       )}
 
       {!search && (
@@ -151,7 +151,7 @@ export const NutritionReference: React.FC = () => {
       <SectionCard title={`🧮 Мои нормы (вес ${wKg} кг)`} isOpen={openSections.has('calc')} onToggle={() => toggle('calc')}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
           <span style={{ fontSize: 12, color: '#fff' }}>Вес, кг:</span>
-          <input value={weight} onChange={e => setWeight(e.target.value)} inputMode="decimal" aria-label="Вес для расчёта норм" style={{ width: 88, padding: '10px 12px', minHeight: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)', background: '#202023', color: '#fff', fontSize: 16 }} />
+          <input value={weight} onChange={e => setWeight(e.target.value)} inputMode="decimal" aria-label="Вес для расчёта норм" style={{ width: 88, padding: '10px 12px', minHeight: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)', background: 'var(--surface-2, #181d26)', color: '#fff', fontSize: 16 }} />
         </div>
         <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.7, fontVariantNumeric: 'tabular-nums' }}>
           <div>🥩 Белок: <b>{protLow}–{protHigh} г/сут</b> (1.6–2.2 г/кг)</div>
@@ -303,7 +303,7 @@ export const NutritionReference: React.FC = () => {
 };
 
 const SectionCard: React.FC<{ title: string; isOpen: boolean; onToggle: () => void; color?: string; children: React.ReactNode }> = ({ title, isOpen, onToggle, color, children }) => (
-  <div data-ref="section" style={{ ...modernCardBg, padding: 12, border: isOpen ? `1px solid ${color || '#00e68a'}18` : '1px solid rgba(255,255,255,0.06)', background: isOpen ? `${color || '#00e68a'}06` : '#18181b' }}>
+  <div data-ref="section" style={{ ...modernCardBg, padding: 12, border: isOpen ? `1px solid ${color || '#00e68a'}18` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: isOpen ? `${color || '#00e68a'}06` : 'var(--surface-1, #12161d)' }}>
     <button onClick={onToggle} aria-expanded={isOpen} aria-label={title} style={{ width: '100%', minHeight: 44, padding: '10px 12px', cursor: 'pointer', background: isOpen ? `${color || '#00e68a'}10` : 'rgba(255,255,255,0.02)', border: '1px solid transparent', borderRadius: 10, color: color || '#fff', fontWeight: 700, fontSize: 13, textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ width: 22, height: 22, borderRadius: 8, background: isOpen ? (color || '#00e68a') + '18' : 'rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, transition: 'transform 0.2s', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', color: isOpen ? (color || '#00e68a') : '#fff' }}>›</span>
       {title}
@@ -316,7 +316,7 @@ const SectionCard: React.FC<{ title: string; isOpen: boolean; onToggle: () => vo
 const RuleItem: React.FC<{ rule: ReferenceRule }> = ({ rule }) => {
   const [expanded, setExpanded] = useState(false);
   return (
-    <div style={{ borderRadius: 12, overflow: 'hidden', border: expanded ? `1px solid ${rule.color}20` : '1px solid rgba(255,255,255,0.06)', background: expanded ? `${rule.color}08` : '#202023', boxShadow: expanded ? `0 4px 12px ${rule.color}10` : 'none' }}>
+    <div style={{ borderRadius: 12, overflow: 'hidden', border: expanded ? `1px solid ${rule.color}20` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: expanded ? `${rule.color}08` : 'var(--surface-2, #181d26)', boxShadow: expanded ? `0 4px 12px ${rule.color}10` : 'none' }}>
       <button onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-label={rule.title} style={{ width: '100%', minHeight: 44, padding: '10px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, background: expanded ? `${rule.color}12` : 'transparent', border: 'none', color: '#fff', textAlign: 'left', fontSize: 12, fontWeight: 600 }}>
         <span style={{ width: 24, height: 24, borderRadius: 8, background: expanded ? rule.color + '20' : 'rgba(255,255,255,0.06)', color: expanded ? rule.color : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 10, transition: 'transform 0.2s', transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)', border: `1px solid ${expanded ? rule.color + '30' : 'rgba(255,255,255,0.06)'}` }}>›</span>
         <span style={{ flex: 1 }}>{rule.title}</span>
@@ -336,7 +336,7 @@ const RuleItem: React.FC<{ rule: ReferenceRule }> = ({ rule }) => {
 const FaqItem: React.FC<{ icon: string; q: string; a: string }> = ({ icon, q, a }) => {
   const [expanded, setExpanded] = useState(false);
   return (
-    <div style={{ borderRadius: 8, overflow: 'hidden', background: '#202023', border: '1px solid rgba(255,255,255,0.05)' }}>
+    <div style={{ borderRadius: 8, overflow: 'hidden', background: 'var(--surface-2, #181d26)', border: '1px solid rgba(255,255,255,0.05)' }}>
       <button onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-label={q} style={{ width: '100%', minHeight: 44, padding: '10px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', color: '#fff', textAlign: 'left', fontSize: 12, fontWeight: 600 }}>
         <span style={{ flexShrink: 0 }}>{icon}</span>
         <span style={{ flex: 1 }}>{q}</span>

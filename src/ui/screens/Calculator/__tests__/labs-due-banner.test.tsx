@@ -40,7 +40,7 @@ describe('LabsDueBanner keys', () => {
     expect(container.querySelector('.calc-labsdue')).not.toBeNull();
   });
 
-  it('закреплена по умолчанию: sticky под шапкой', () => {
+  it('по умолчанию в потоке (Athletic Precision: без плавающих шапок)', () => {
     const { container } = render(
       <LabsDueBanner
         systems={[
@@ -50,8 +50,8 @@ describe('LabsDueBanner keys', () => {
     );
     const root = container.querySelector('.calc-labsdue') as HTMLElement;
     expect(root?.dataset?.labsdue).toBe('pinned');
-    expect(root?.style?.position).toBe('sticky');
-    expect(root?.style?.top).toContain('56px');
+    expect(root?.style?.position).toBe('static');
+    expect(root?.style?.top).toBe('');
   });
 
   it('кнопка 📌 открепляет и персистит выбор', () => {

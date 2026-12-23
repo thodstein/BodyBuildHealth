@@ -58,7 +58,7 @@ const LABEL_STYLE: React.CSSProperties = {
   fontWeight: 700,
   textTransform: 'uppercase',
   letterSpacing: 0.5,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
 };
 const JOINT_KEYS = ['knee', 'hip', 'spine', 'shoulder', 'elbow', 'ankle'] as const;
 type JointKey = (typeof JOINT_KEYS)[number];
@@ -476,7 +476,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
         {instr && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div data-ss="technique-name" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>
+              <div data-ss="technique-name" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                 {instr.name}
               </div>
               <Badge>{instr.pattern}</Badge>
@@ -487,7 +487,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
               <div style={LABEL_STYLE}>{L('Техника', 'Technique')}</div>
               <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {instr.steps.map((step, i) => (
-                  <li key={i} style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>
+                  <li key={i} style={{ fontSize: 13, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                     {step}
                   </li>
                 ))}
@@ -497,7 +497,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             <div data-ss="technique-cues" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={LABEL_STYLE}>Cue</div>
               {instr.cues.map((cue, i) => (
-                <div key={i} style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>
+                <div key={i} style={{ fontSize: 13, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   → {cue}
                 </div>
               ))}
@@ -506,7 +506,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             <div data-ss="technique-mistakes" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={LABEL_STYLE}>{L('Ошибки', 'Mistakes')}</div>
               {instr.mistakes.map((mistake, i) => (
-                <div key={i} style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>
+                <div key={i} style={{ fontSize: 13, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   ⚠ {mistake}
                 </div>
               ))}
@@ -517,20 +517,20 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                 {profileRows.map((row) => (
                   <div key={row.hook} data-ss={row.hook} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <div style={LABEL_STYLE}>{row.label}</div>
-                    <div style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>{row.value}</div>
+                    <div style={{ fontSize: 13, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>{row.value}</div>
                   </div>
                 ))}
               </div>
             )}
 
             {restSeconds !== null && (
-              <div data-ss="technique-rest" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+              <div data-ss="technique-rest" style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                 {L('Отдых:', 'Rest:')} {L(`${restSeconds} с`, `${restSeconds} s`)}
               </div>
             )}
 
             {showPlanTempo && (
-              <div data-ss="technique-plan-tempo" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+              <div data-ss="technique-plan-tempo" style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                 {L('Темп плана:', 'Plan tempo:')} {planTempo}
               </div>
             )}
@@ -539,19 +539,19 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
               <div data-ss="technique-biomech" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <div style={LABEL_STYLE}>{L('Биомеханика (справочник)', 'Biomechanics (reference)')}</div>
                 {biomechRows.map((row) => (
-                  <div key={row.label} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                  <div key={row.label} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                     <span style={{ color: TEXT_3 }}>{row.label}: </span>
                     {row.value}
                   </div>
                 ))}
                 {biomechCues.length > 0 && (
-                  <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                     <span style={{ color: TEXT_3 }}>{L('Cue справочника: ', 'Reference cue: ')}</span>
                     {biomechCues.join(' → ')}
                   </div>
                 )}
                 {substitutionLabels.length > 0 && (
-                  <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                     <span style={{ color: TEXT_3 }}>{L('Замены: ', 'Substitutions: ')}</span>
                     {substitutionLabels.join(', ')}
                   </div>
@@ -566,7 +566,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
               <div data-ss="technique-target-muscle" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <div style={LABEL_STYLE}>{L('Целевая мышца (справочник)', 'Target muscle (reference)')}</div>
                 {(targetMuscle.nameRu || targetMuscle.group) && (
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                     {targetMuscle.nameRu || targetMuscle.group}
                     {targetMuscle.group ? (
                       <span style={{ fontWeight: 400, color: TEXT_3 }}>
@@ -580,7 +580,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                   </div>
                 )}
                 {targetMuscle.mmc && (
-                  <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                     <span style={{ color: TEXT_3 }}>MMC: </span>
                     {targetMuscle.mmc}
                   </div>
@@ -589,7 +589,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <div style={{ fontSize: 12, color: TEXT_3 }}>{L('Cue справочника', 'Reference cue')}</div>
                     {targetCues.map((cue, i) => (
-                      <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                      <div key={i} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                         → {cue}
                       </div>
                     ))}
@@ -599,7 +599,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <div style={{ fontSize: 12, color: TEXT_3 }}>{L('Ошибки справочника', 'Reference mistakes')}</div>
                     {targetMistakes.map((mistake, i) => (
-                      <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                      <div key={i} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                         ⚠ {mistake}
                       </div>
                     ))}
@@ -609,17 +609,17 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             )}
 
             {instr.alternatives.length > 0 && (
-              <div data-ss="technique-alts" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+              <div data-ss="technique-alts" style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                 {L('Альтернативы:', 'Alternatives:')} {instr.alternatives.join(', ')}
               </div>
             )}
             {instr.equipment.length > 0 && (
-              <div data-ss="technique-equipment" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+              <div data-ss="technique-equipment" style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                 {L('Инвентарь:', 'Equipment:')} {instr.equipment.join('; ')}
               </div>
             )}
             {instr.safety && instr.safety.length > 0 && (
-              <div data-ss="technique-safety" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+              <div data-ss="technique-safety" style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                 {instr.safety.join(' ')}
               </div>
             )}
@@ -632,7 +632,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+                style={{ ...BTN_SMALL, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
               >
                 {copyStatus === 'ok' ? L('Скопировано', 'Copied') : L('Копировать технику', 'Copy technique')}
               </button>

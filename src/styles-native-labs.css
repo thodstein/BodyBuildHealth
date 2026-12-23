@@ -61,14 +61,18 @@ html.app-native .labs-bottomtabs {
   }
 }
 
-/* КАПИТАЛ: янтарный focus, press, tabular, reduced-motion */
+/* Athletic Precision: фокус на акценте темы, press, tabular, reduced-motion */
 html.app-native .labs-body button:focus-visible,
 html.app-native .labs-body input:focus-visible,
 html.app-native .labs-body textarea:focus-visible,
-html.app-native .labs-body select:focus-visible {
-  outline: 2px solid rgba(255, 184, 0, 0.85) !important;
+html.app-native .labs-body select:focus-visible,
+html.app-native .screen.risk.ath-scope button:focus-visible,
+html.app-native .screen.risk.ath-scope input:focus-visible,
+html.app-native .screen.risk.ath-scope textarea:focus-visible,
+html.app-native .screen.risk.ath-scope select:focus-visible {
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
-  box-shadow: 0 0 0 4px rgba(255, 184, 0, 0.18) !important;
+  box-shadow: 0 0 0 4px var(--accent-soft) !important;
 }
 
 html.app-native .labs-body button:active {
@@ -100,4 +104,251 @@ html.app-native .labs-phase-row button:active {
   html.app-native .labs-phase-row {
     animation: none !important;
   }
+}
+
+
+/* ─── Athletic Precision: плоские поверхности и токены (Labs / Risk) ──
+ * Только APK. Перекрывает legacy-слой styles-native.css (стекло, navy-градиенты,
+ * скругления 18/20, 44px-таблетки) на корнях .screen.labs.ath-scope и
+ * .screen.risk.ath-scope. Все селекторы — под html.app-native. */
+
+/* Ink-иерархия: снимаем белый текст-гард legacy-слоя (в светлой теме — тёмные чернила). */
+html.app-native .screen.risk.ath-scope {
+  --text: #f8fafc !important;
+  --text-primary: #f8fafc !important;
+  --text-secondary: rgba(248, 250, 252, 0.82) !important;
+  --text-dim: rgba(248, 250, 252, 0.68) !important;
+  --text-muted: rgba(248, 250, 252, 0.58) !important;
+  --text-light: rgba(248, 250, 252, 0.88) !important;
+  --text-faint: rgba(248, 250, 252, 0.48) !important;
+  color: var(--text) !important;
+}
+
+html.app-native[data-apk-theme='light'] .screen.labs.ath-scope,
+html.app-native[data-apk-theme='light'] .screen.risk.ath-scope {
+  --surface-canvas: #eef2f6;
+  --surface-1: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --surface-subtle: rgba(15, 23, 42, 0.04);
+  --surface-hover: rgba(15, 23, 42, 0.075);
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.2);
+  --text: #0f172a !important;
+  --text-primary: #0f172a !important;
+  --text-secondary: rgba(15, 23, 42, 0.82) !important;
+  --text-dim: rgba(15, 23, 42, 0.66) !important;
+  --text-muted: rgba(15, 23, 42, 0.56) !important;
+  --text-light: rgba(15, 23, 42, 0.88) !important;
+  --text-faint: rgba(15, 23, 42, 0.45) !important;
+  --ath-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+/* Чернила контента: legacy-гард color:#fff !important → токен. */
+html.app-native .screen.labs.ath-scope .labs-body,
+html.app-native .screen.labs.ath-scope .labs-overview,
+html.app-native .screen.labs.ath-scope .labs-results,
+html.app-native .screen.labs.ath-scope .labs-labdiary,
+html.app-native .screen.labs.ath-scope .labs-labscatalog,
+html.app-native .screen.labs.ath-scope .labs-schedule,
+html.app-native .screen.labs.ath-scope .labs-sec-head,
+html.app-native .screen.labs.ath-scope .labs-kpi,
+html.app-native .screen.labs.ath-scope .labs-empty,
+html.app-native .screen.labs.ath-scope .labs-problems,
+html.app-native .screen.risk.ath-scope .risk-body,
+html.app-native .screen.risk.ath-scope .risk-overview,
+html.app-native .screen.risk.ath-scope .risk-spec,
+html.app-native .screen.risk.ath-scope .risk-details,
+html.app-native .screen.risk.ath-scope .risk-verify,
+html.app-native .screen.risk.ath-scope .risk-info,
+html.app-native .screen.risk.ath-scope .risk-calc-hero,
+html.app-native .screen.risk.ath-scope .risk-mc,
+html.app-native .screen.risk.ath-scope .risk-mdss,
+html.app-native .screen.risk.ath-scope .risk-compliance,
+html.app-native .screen.risk.ath-scope .risk-clinical,
+html.app-native .screen.risk.ath-scope .risk-reports,
+html.app-native .screen.risk.ath-scope .risk-labs,
+html.app-native .screen.risk.ath-scope .risk-matrix,
+html.app-native .screen.risk.ath-scope .risk-disclaimer {
+  color: var(--text, #f8fafc) !important;
+}
+
+/* Hero-сводка: плоские карточки на токенах. */
+html.app-native .screen.labs.ath-scope .labs-hero-stat,
+html.app-native .screen.risk.ath-scope .risk-hero-stat {
+  border-radius: var(--ath-radius, 14px) !important;
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.app-native .screen.labs.ath-scope .labs-hero-stat {
+  border-top: 2px solid var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+}
+
+html.app-native .screen.risk.ath-scope .risk-hero-stat {
+  border-top: 2px solid rgba(239, 68, 68, 0.55) !important;
+}
+
+html.app-native .screen.labs.ath-scope .labs-hero-stat-v,
+html.app-native .screen.risk.ath-scope .risk-hero-stat-v {
+  color: var(--text, #f8fafc) !important;
+}
+
+html.app-native .screen.labs.ath-scope .labs-hero-stat-l,
+html.app-native .screen.risk.ath-scope .risk-hero-stat-l {
+  color: var(--text-muted, rgba(248, 250, 252, 0.58)) !important;
+}
+
+/* Hero-карточки: flat surface-1, радиус 14, без стекла. */
+html.app-native .screen.labs.ath-scope .labs-hero-card {
+  min-height: 64px !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  padding: 12px 14px !important;
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+  color: var(--text, #f8fafc) !important;
+}
+
+html.app-native .screen.risk.ath-scope .risk-hero-card {
+  min-height: 64px !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  padding: 12px 14px !important;
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-left: 3px solid var(--accent) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Шапки разделов: в потоке, плоский surface-1, тач 48px. */
+html.app-native .screen.labs.ath-scope .labs-topnav,
+html.app-native .screen.risk.ath-scope .risk-topnav {
+  position: static !important;
+  top: auto !important;
+  background: var(--surface-1, #12161d) !important;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.app-native .screen.labs.ath-scope .labs-topnav button,
+html.app-native .screen.risk.ath-scope .risk-topnav button {
+  min-height: 48px !important;
+  min-width: 48px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+}
+
+/* Нижние табы анализов: fixed bottom разрешён, поверхность плоская. */
+html.app-native .screen.labs.ath-scope .labs-bottomtabs {
+  background: var(--surface-1, #12161d) !important;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.app-native .screen.labs.ath-scope .labs-bottomtabs button {
+  min-height: 48px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+}
+
+/* Сабтабы рисков: в потоке (не sticky), плоские, 48px. */
+html.app-native .screen.risk.ath-scope .risk-subtabs {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  background: var(--surface-1, #12161d) !important;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.app-native .screen.risk.ath-scope .risk-subtab {
+  min-height: 48px !important;
+  padding: 10px 14px !important;
+  font-size: 13px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  background: var(--surface-2, #181d26) !important;
+  color: var(--text-dim, rgba(248, 250, 252, 0.68)) !important;
+  box-shadow: none !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.app-native .screen.risk.ath-scope .risk-subtab[data-active='true'] {
+  background: var(--accent-gradient, var(--accent)) !important;
+  border-color: transparent !important;
+  color: var(--accent-contrast, #06281c) !important;
+  box-shadow: none !important;
+  font-weight: 800 !important;
+}
+
+/* Фильтры/фазы: 48px, радиус 10. */
+html.app-native .screen.labs.ath-scope .labs-filter-row button,
+html.app-native .screen.labs.ath-scope .labs-phase-row button {
+  min-height: 48px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+}
+
+/* KPI и пустые состояния: flat. */
+html.app-native .screen.labs.ath-scope .labs-kpi {
+  border-radius: var(--ath-radius, 14px) !important;
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.app-native .screen.labs.ath-scope .labs-empty {
+  background: var(--surface-1, #12161d) !important;
+  border: 1px dashed var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: none !important;
+}
+
+/* Карточки рисков и экспорт-лента: flat, без стекла. */
+html.app-native .screen.risk.ath-scope .card {
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.app-native .screen.risk.ath-scope .risk-verify-export {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  background: var(--surface-1, #12161d) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Поля ввода: flat surface-2, радиус 10, тач 48px. */
+html.app-native .screen.labs.ath-scope .labs-body input:not([type='checkbox']):not([type='radio']):not([type='range']),
+html.app-native .screen.labs.ath-scope .labs-body textarea,
+html.app-native .screen.labs.ath-scope .labs-body select,
+html.app-native .screen.risk.ath-scope .risk-body input[type='text'],
+html.app-native .screen.risk.ath-scope .risk-body input[type='number'],
+html.app-native .screen.risk.ath-scope .risk-body select {
+  min-height: 48px !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  background: var(--surface-2, #181d26) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text, #f8fafc) !important;
+}
+
+html.app-native .screen.labs.ath-scope .labs-body textarea,
+html.app-native .screen.risk.ath-scope .risk-body textarea {
+  min-height: 96px !important;
 }

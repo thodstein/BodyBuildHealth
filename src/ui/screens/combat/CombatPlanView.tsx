@@ -154,10 +154,10 @@ export const CbQualityMap: React.FC<{ plan: CombatPlan }> = ({ plan }) => (
             display: 'flex',
             gap: 8,
             alignItems: 'center',
-            background: 'rgba(255,255,255,0.02)',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
             padding: '8px 10px',
-            borderRadius: 12,
-            border: '0.5px solid rgba(255,255,255,0.04)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           <span
@@ -166,7 +166,7 @@ export const CbQualityMap: React.FC<{ plan: CombatPlan }> = ({ plan }) => (
               fontWeight: 700,
               letterSpacing: 0.5,
               textTransform: 'uppercase',
-              color: kind === 'neck' ? '#c4b5fd' : kind === 'grip' ? '#fbbf24' : '#6ee7b7',
+              color: kind === 'neck' ? '#a78bfa' : kind === 'grip' ? '#ffa502' : '#2ed573',
               minWidth: 48,
               display: 'flex',
               alignItems: 'center',
@@ -192,8 +192,8 @@ export const CbQualityMap: React.FC<{ plan: CombatPlan }> = ({ plan }) => (
                         .reduce((a, e) => a + e.sets, 0),
                     0,
                   );
-              let col = '#a855f7';
-              if (kind === 'core') col = sets < 4 ? '#f59e0b' : sets <= 10 ? '#a855f7' : '#eab308';
+              let col = '#a78bfa';
+              if (kind === 'core') col = sets < 4 ? '#ffa502' : sets <= 10 ? '#a78bfa' : '#ffa502';
               else {
                 const lm = getCombat(plan.level, kind as any);
                 const st = lm
@@ -205,14 +205,14 @@ export const CbQualityMap: React.FC<{ plan: CombatPlan }> = ({ plan }) => (
                         ? 'high'
                         : 'over'
                   : 'optimal';
-                col = st === 'below' ? '#f59e0b' : st === 'optimal' ? '#a855f7' : st === 'high' ? '#eab308' : '#ef4444';
+                col = st === 'below' ? '#ffa502' : st === 'optimal' ? '#a78bfa' : st === 'high' ? '#ffa502' : '#ff4757';
               }
               return (
                 <span
                   key={wk.week}
                   style={{
                     padding: '4px 8px',
-                    borderRadius: 10,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     background: col + '14',
                     border: `0.5px solid ${col}2e`,
                     color: col,
@@ -234,17 +234,19 @@ export const CbQualityMap: React.FC<{ plan: CombatPlan }> = ({ plan }) => (
       style={{
         fontSize: 11,
         color: TEXT_3,
-        background: 'rgba(255,255,255,0.03)',
+        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
         padding: '6px 10px',
         borderRadius: 8,
-        border: '0.5px solid rgba(255,255,255,0.06)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         display: 'flex',
         gap: 6,
         flexWrap: 'wrap',
       }}
     >
-      <Highlight color="#a855f7">Фиолетовый</Highlight> оптимум · <Highlight color="#f59e0b">янтарь</Highlight> недобор
-      · <Highlight color="#eab308">жёлтый</Highlight> высоко · <Highlight color="#ef4444">красный</Highlight> перебор
+      <Highlight color="var(--accent-purple, #a78bfa)">Фиолетовый</Highlight> оптимум ·{' '}
+      <Highlight color="var(--warning, #ffa502)">янтарь</Highlight> недобор ·{' '}
+      <Highlight color="var(--warning, #ffa502)">жёлтый</Highlight> высоко ·{' '}
+      <Highlight color="var(--danger, #ff4757)">красный</Highlight> перебор
     </div>
   </SectionCard>
 );
@@ -265,11 +267,11 @@ export const CbMesoCard: React.FC<{ prev: CombatPlan | null; nextInput: any }> =
             key={i}
             style={{
               fontSize: 11,
-              color: '#fff',
-              background: 'rgba(255,255,255,0.03)',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
               padding: '8px 10px',
-              borderRadius: 10,
-              border: '0.5px solid rgba(255,255,255,0.06)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               lineHeight: 1.45,
               fontVariantNumeric: 'tabular-nums',
             }}
@@ -299,9 +301,9 @@ const CONDITIONING_RU: Record<string, string> = {
   aerobic: 'Aerobic',
 };
 const CONDITIONING_REF: Record<string, { color: string; text: string }> = {
-  alactic: { color: '#a855f7', text: 'Alactic 8×10с' },
-  lactic: { color: '#ef4444', text: 'Lactic 5×3′' },
-  aerobic: { color: '#0ea5e9', text: 'Aerobic 40′ Zone2' },
+  alactic: { color: '#a78bfa', text: 'Alactic 8×10с' },
+  lactic: { color: '#ff4757', text: 'Lactic 5×3′' },
+  aerobic: { color: 'var(--accent-cyan, #38bdf8)', text: 'Aerobic 40′ Zone2' },
 };
 
 /** C-P1-1: подпись режима готовой программы в блоке источника. */
@@ -317,17 +319,17 @@ export const CbDiaryCard: React.FC<{ trends: DiaryTrendCB[] | null }> = ({ trend
     <SectionCard icon="📊" title="Дневник — тренды групп" subtitle="e1RM 28д vs пред. 28д · из вашего лога" accent>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {trends.map((t) => {
-          const col = t.changePct <= -5 ? '#f87171' : t.changePct < 0 ? '#fbbf24' : '#4ade80';
+          const col = t.changePct <= -5 ? '#ff4757' : t.changePct < 0 ? '#ffa502' : '#2ed573';
           const badge = t.changePct <= -5 ? 'слабо' : t.changePct < 0 ? 'плато' : 'рост';
           return (
             <span
               key={t.group}
               style={{
                 padding: '6px 10px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 background: `${col}14`,
                 border: `0.5px solid ${col}44`,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 fontSize: 11,
                 fontWeight: 700,
                 fontVariantNumeric: 'tabular-nums',
@@ -484,7 +486,7 @@ export const CombatPlanView: React.FC<Props> = ({
   );
 
   return (
-    <div className="combat-planview" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div className="combat-planview ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {/* Верхняя панель действий */}
       <div
         className="cb-plan-actions"
@@ -498,16 +500,13 @@ export const CombatPlanView: React.FC<Props> = ({
             style={{
               padding: '8px 12px',
               minHeight: 44,
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               fontSize: 11,
               fontWeight: 800,
               cursor: historyLen ? 'pointer' : 'default',
-              background: historyLen
-                ? 'linear-gradient(135deg, rgba(168,85,247,0.18), rgba(236,72,153,0.14))'
-                : 'rgba(255,255,255,0.04)',
-              color: historyLen ? '#d8b4fe' : '#fff',
-              border: `1px solid ${historyLen ? 'rgba(168,85,247,0.28)' : 'rgba(255,255,255,0.06)'}`,
-              backdropFilter: 'blur(8px)',
+              background: historyLen ? 'rgba(167,139,250,0.14)' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              color: historyLen ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)',
+              border: `1px solid ${historyLen ? 'rgba(167,139,250,0.28)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
             }}
           >
             ↩ Отменить {historyLen ? `(${historyLen})` : ''}
@@ -521,11 +520,11 @@ export const CombatPlanView: React.FC<Props> = ({
             className="cb-plan-msg"
             style={{
               fontSize: 11,
-              color: '#fff',
-              background: 'rgba(168,85,247,0.14)',
+              color: 'var(--text, #f8fafc)',
+              background: 'rgba(167,139,250,0.14)',
               padding: '5px 10px',
               borderRadius: 20,
-              border: '1px solid rgba(168,85,247,0.22)',
+              border: '1px solid rgba(167,139,250,0.22)',
             }}
           >
             {msg}
@@ -545,39 +544,45 @@ export const CombatPlanView: React.FC<Props> = ({
             className="cb-plan-stats"
             style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px,1fr))', gap: 8 }}
           >
-            <StatTile label="Недель" value={String(shown.weeks)} color="#a855f7" sub={shown.patternId} icon="📅" />
+            <StatTile
+              label="Недель"
+              value={String(shown.weeks)}
+              color="var(--accent-purple, #a78bfa)"
+              sub={shown.patternId}
+              icon="📅"
+            />
             <StatTile
               label="Сессий"
               value={String(shown.weeksData.reduce((a, w) => a + w.sessions.length, 0))}
-              color="#a855f7"
+              color="var(--accent-purple, #a78bfa)"
               sub="за цикл"
               icon="🗓️"
             />
             <StatTile
               label="Сетов"
               value={String(shown.weeksData.reduce((a, w) => a + (w.totalSets || 0), 0))}
-              color="#a855f7"
+              color="var(--accent-purple, #a78bfa)"
               sub="за цикл"
               icon="📊"
             />
             <StatTile
               label="Тоннаж"
               value={`${Math.round(shown.weeksData.reduce((a, w) => a + ((w as any).totalTonnage || 0), 0) / 1000)}т`}
-              color="#a855f7"
+              color="var(--accent-purple, #a78bfa)"
               sub="за цикл"
               icon="⚖️"
             />
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <Badge color="#a855f7" bg="rgba(168,85,247,0.12)" border="rgba(168,85,247,0.22)">
+            <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
               {shown.discipline}
             </Badge>
-            <Badge color="#a855f7" bg="rgba(168,85,247,0.12)" border="rgba(168,85,247,0.22)">
+            <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
               {shown.goal}
             </Badge>
             <Badge>{shown.patternId}</Badge>
             {(shown.inputSnapshot as any)?.fightDate && (
-              <Badge color="#ef4444" bg="rgba(239,68,68,0.10)" border="rgba(239,68,68,0.18)">
+              <Badge color="var(--danger, #ff4757)" bg="rgba(239,68,68,0.10)" border="rgba(239,68,68,0.18)">
                 🏁 бой {(shown.inputSnapshot as any).fightDate}
               </Badge>
             )}
@@ -585,7 +590,7 @@ export const CombatPlanView: React.FC<Props> = ({
           <CampStrip plan={shown} expandedWeek={expandedWeek} onPickWeek={setExpandedWeek} />
           {shown.outsideMetrics && (
             <InfoBanner tone={shown.outsideMetrics.interference === 'high' ? 'warn' : 'info'}>
-              <Highlight color={shown.outsideMetrics.interference === 'high' ? '#ff9f0a' : '#a855f7'}>
+              <Highlight color={shown.outsideMetrics.interference === 'high' ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)'}>
                 {shown.outsideMetrics.weeklyLoad} load
               </Highlight>{' '}
               → объём <Highlight>×{shown.outsideMetrics.volumeMultiplier}</Highlight> ·{' '}
@@ -617,19 +622,19 @@ export const CombatPlanView: React.FC<Props> = ({
                         display: 'flex',
                         gap: 8,
                         alignItems: 'center',
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                         padding: '8px 10px',
-                        borderRadius: 10,
-                        border: '0.5px solid rgba(255,255,255,0.06)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         flexWrap: 'wrap',
                       }}
                     >
-                      <Highlight color={wk.deload ? '#f59e0b' : (wk as any).taper ? '#60a5fa' : '#a855f7'}>
+                      <Highlight color={wk.deload ? 'var(--warning, #ffa502)' : (wk as any).taper ? 'var(--info, #1e90ff)' : 'var(--accent-purple, #a78bfa)'}>
                         Нед {wk.week}
                       </Highlight>
                       {nut.kcal != null ? (
                         <>
-                          <span style={{ fontSize: 11, color: '#fff' }}>
+                          <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                             {nut.kcal} ккал · P{nut.proteinG} C{nut.carbsG} · {nut.waterMl}мл · Na{nut.sodiumMg}мг
                           </span>
                           <span style={{ fontSize: 10, color: TEXT_3 }}>{nut.notes.slice(0, 1).join(' ')}</span>
@@ -645,7 +650,7 @@ export const CombatPlanView: React.FC<Props> = ({
                           </button>
                         </>
                       ) : (
-                        <span style={{ fontSize: 11, color: '#fff' }}>
+                        <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                           Укажите вес тела в антропометрии — макросы весогонки не рассчитаны
                         </span>
                       )}
@@ -682,13 +687,13 @@ export const CombatPlanView: React.FC<Props> = ({
                       gap: 6,
                       marginTop: 4,
                       padding: '10px 12px',
-                      borderRadius: 12,
-                      background: 'rgba(168,85,247,0.08)',
-                      border: '0.5px solid rgba(168,85,247,0.22)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'rgba(167,139,250,0.08)',
+                      border: '0.5px solid rgba(167,139,250,0.22)',
                     }}
                   >
                     <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                      <Highlight color="#a855f7">Раскладка КБЖУ по приёмам — неделя 1</Highlight>
+                      <Highlight color="var(--accent-purple, #a78bfa)">Раскладка КБЖУ по приёмам — неделя 1</Highlight>
                       <div data-cb="meal-count" style={{ marginLeft: 'auto', minWidth: 132 }}>
                         <CombatPopupSelect
                           label="Приёмов"
@@ -712,8 +717,8 @@ export const CombatPlanView: React.FC<Props> = ({
                             justifyContent: 'space-between',
                             gap: 8,
                             fontSize: 11,
-                            color: '#fff',
-                            background: 'rgba(255,255,255,0.03)',
+                            color: 'var(--text, #f8fafc)',
+                            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                             padding: '6px 8px',
                             borderRadius: 8,
                           }}
@@ -746,15 +751,17 @@ export const CombatPlanView: React.FC<Props> = ({
                 flexDirection: 'column',
                 gap: 4,
                 fontSize: 11,
-                color: '#fff',
-                background: 'rgba(168,85,247,0.07)',
+                color: 'var(--text, #f8fafc)',
+                background: 'rgba(167,139,250,0.07)',
                 padding: '8px 10px',
-                borderRadius: 10,
-                border: '0.5px solid rgba(168,85,247,0.22)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '0.5px solid rgba(167,139,250,0.22)',
                 lineHeight: 1.45,
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#d8b4fe' }}>Источник программы</div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
+                Источник программы
+              </div>
               <div style={{ fontWeight: 700 }}>
                 {shown.source.kind === 'ready_template' || shown.source.templateName || shown.source.templateId
                   ? shown.source.templateName || shown.source.templateId || 'Готовая программа'
@@ -762,12 +769,12 @@ export const CombatPlanView: React.FC<Props> = ({
               </div>
               {shown.source.author && (
                 <div style={{ color: TEXT_3 }}>
-                  Автор: <span style={{ color: '#fff' }}>{shown.source.author}</span>
+                  Автор: <span style={{ color: 'var(--text, #f8fafc)' }}>{shown.source.author}</span>
                 </div>
               )}
               {shown.source.mode && CB_SOURCE_MODE_RU[shown.source.mode] && (
                 <div style={{ color: TEXT_3 }}>
-                  Режим: <span style={{ color: '#fff' }}>{CB_SOURCE_MODE_RU[shown.source.mode]}</span>
+                  Режим: <span style={{ color: 'var(--text, #f8fafc)' }}>{CB_SOURCE_MODE_RU[shown.source.mode]}</span>
                 </div>
               )}
               {shown.source.notes?.length ? (
@@ -785,17 +792,17 @@ export const CombatPlanView: React.FC<Props> = ({
             <div
               style={{
                 fontSize: 11,
-                color: '#fff',
-                background: 'rgba(0,0,0,0.14)',
+                color: 'var(--text, #f8fafc)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                 padding: '8px 10px',
-                borderRadius: 10,
-                border: '0.5px solid rgba(255,255,255,0.06)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 lineHeight: 1.45,
               }}
             >
               {shown.rationale.slice(0, 3).map((r, i) => (
                 <div key={i} style={{ display: 'flex', gap: 6 }}>
-                  <span style={{ color: '#a855f7' }}>•</span>
+                  <span style={{ color: 'var(--accent-purple, #a78bfa)' }}>•</span>
                   <span>{r}</span>
                 </div>
               ))}
@@ -805,23 +812,33 @@ export const CombatPlanView: React.FC<Props> = ({
             const fact = (shown.rationale || []).find((r) => r.startsWith('Тапер-факт:'));
             return fact ? (
               <InfoBanner tone="info">
-                <Highlight color="#60a5fa">🏁 Тапер</Highlight> {fact.replace(/^Тапер-факт:\s*/, '')}
+                <Highlight color="var(--info, #1e90ff)">🏁 Тапер</Highlight> {fact.replace(/^Тапер-факт:\s*/, '')}
               </InfoBanner>
             ) : null;
           })()}
           <CbWhyPanel plan={shown} />
           <details
             style={{
-              background: 'rgba(255,255,255,0.03)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
               padding: '8px 10px',
-              borderRadius: 10,
-              border: '0.5px solid rgba(255,255,255,0.06)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
-            <summary style={{ fontSize: 11, fontWeight: 700, color: '#d8b4fe', cursor: 'pointer' }}>
+            <summary
+              style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)', cursor: 'pointer' }}
+            >
               📄 Подробный отчёт (текст)
             </summary>
-            <div style={{ fontSize: 11, color: '#fff', whiteSpace: 'pre-wrap', marginTop: 8, lineHeight: 1.5 }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: 'var(--text, #f8fafc)',
+                whiteSpace: 'pre-wrap',
+                marginTop: 8,
+                lineHeight: 1.5,
+              }}
+            >
               {buildCombatReport(shown)}
             </div>
           </details>
@@ -834,18 +851,18 @@ export const CombatPlanView: React.FC<Props> = ({
           style={{
             background: 'rgba(239,68,68,0.08)',
             border: '0.5px solid rgba(239,68,68,0.24)',
-            borderRadius: 14,
+            borderRadius: 'var(--ath-radius, 14px)',
             padding: '12px 14px',
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
             ⛔ Сборка заблокирована ({shown.validation.errors.length}) — до врача/исправления
           </div>
           {shown.validation.errors.map((e, i) => (
-            <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+            <div key={i} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
               • {e}
             </div>
           ))}
@@ -872,19 +889,21 @@ export const CombatPlanView: React.FC<Props> = ({
                 key={wi}
                 style={{
                   fontSize: 11,
-                  color: '#fff',
-                  background: 'rgba(255,255,255,0.03)',
+                  color: 'var(--text, #f8fafc)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   padding: '8px 10px',
-                  borderRadius: 10,
-                  border: '0.5px solid rgba(255,255,255,0.05)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   display: 'flex',
                   gap: 6,
                   flexWrap: 'wrap',
                   alignItems: 'center',
                 }}
               >
-                <Highlight color="#60a5fa">Нед {wi + 1}</Highlight>
-                <span style={{ fontWeight: 700, color: '#fff' }}>{ruLabel(PHASE_RU, shown.weeksData[wi]?.phase)}</span>
+                <Highlight color="var(--info, #1e90ff)">Нед {wi + 1}</Highlight>
+                <span style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
+                  {ruLabel(PHASE_RU, shown.weeksData[wi]?.phase)}
+                </span>
                 <span style={{ color: TEXT_3 }}>·</span>
                 {week.length ? (
                   week.map((s: any, si: number) => {
@@ -894,7 +913,7 @@ export const CombatPlanView: React.FC<Props> = ({
                     return (
                       <div key={si} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <Highlight
-                          color={s.modality === 'alactic' ? '#a855f7' : s.modality === 'lactic' ? '#ef4444' : '#0ea5e9'}
+                          color={s.modality === 'alactic' ? 'var(--accent-purple, #a78bfa)' : s.modality === 'lactic' ? 'var(--danger, #ff4757)' : 'var(--accent-cyan, #38bdf8)'}
                         >
                           {`${s.modality} ${s.durationMin}′ ${s.intervals || ''}`.trim()}
                         </Highlight>
@@ -931,7 +950,7 @@ export const CombatPlanView: React.FC<Props> = ({
             <div
               style={{
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 background: 'rgba(59,130,246,0.08)',
                 padding: '6px 10px',
                 borderRadius: 8,
@@ -962,9 +981,9 @@ export const CombatPlanView: React.FC<Props> = ({
             style={{
               ...BTN_SMALL,
               minHeight: 44,
-              background: 'rgba(255,255,255,0.06)',
-              color: '#fff',
-              border: '0.5px solid rgba(255,255,255,0.08)',
+              background: 'var(--surface-3, #202733)',
+              color: 'var(--text, #f8fafc)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             ↩ К текущей сборке
@@ -1008,21 +1027,19 @@ export const CombatPlanView: React.FC<Props> = ({
         const isOpen = expandedWeek === wk.week - 1;
         const tone = (PHASE_RU as any)[wk.phase]
           ? wk.deload
-            ? '#f59e0b'
+            ? '#ffa502'
             : (wk as any).taper
-              ? '#60a5fa'
-              : '#a855f7'
-          : '#a855f7';
+              ? '#38bdf8'
+              : '#a78bfa'
+          : '#a78bfa';
         return (
           <div
             key={wk.week}
             className="cb-plan-week"
             data-open={isOpen ? 'true' : 'false'}
             style={{
-              background: isOpen ? `linear-gradient(180deg, ${tone}10, rgba(20,22,28,0.55))` : 'rgba(20,22,28,0.55)',
-              backdropFilter: 'blur(18px) saturate(160%)',
-              WebkitBackdropFilter: 'blur(18px) saturate(160%)',
-              borderRadius: 14,
+              background: isOpen ? 'var(--surface-2, #181d26)' : 'var(--surface-1, #12161d)',
+              borderRadius: 'var(--ath-radius, 14px)',
               border: `1px solid ${tone}30`,
               borderLeft: `4px solid ${tone}`,
               overflow: 'hidden',
@@ -1041,7 +1058,7 @@ export const CombatPlanView: React.FC<Props> = ({
                 alignItems: 'center',
                 gap: 12,
                 padding: '14px 16px',
-                background: `linear-gradient(135deg, ${tone}18, rgba(255,255,255,0.02))`,
+                background: 'var(--surface-2, #181d26)',
                 border: 'none',
                 cursor: 'pointer',
                 textAlign: 'left' as const,
@@ -1054,12 +1071,12 @@ export const CombatPlanView: React.FC<Props> = ({
                   style={{
                     width: 36,
                     height: 36,
-                    borderRadius: 10,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     background: tone,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#000',
+                    color: 'var(--accent-contrast, #06281c)',
                     fontWeight: 900,
                     fontSize: 14,
                     flexShrink: 0,
@@ -1068,13 +1085,13 @@ export const CombatPlanView: React.FC<Props> = ({
                   {wk.week}
                 </span>
                 <div className="cb-plan-weektitle" style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.2 }}>
                     Неделя {wk.week} · {ruLabel(PHASE_RU, wk.phase)}
                   </div>
                   <div
                     style={{
                       fontSize: 11,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       opacity: 0.85,
                       marginTop: 2,
                       display: 'flex',
@@ -1100,9 +1117,9 @@ export const CombatPlanView: React.FC<Props> = ({
                         style={{
                           padding: '2px 7px',
                           borderRadius: 6,
-                          background: 'rgba(168,85,247,0.15)',
-                          color: '#d8b4fe',
-                          border: '1px solid rgba(168,85,247,0.3)',
+                          background: 'rgba(167,139,250,0.15)',
+                          color: 'var(--accent-purple, #a78bfa)',
+                          border: '1px solid rgba(167,139,250,0.3)',
                           fontWeight: 700,
                         }}
                       >
@@ -1115,7 +1132,7 @@ export const CombatPlanView: React.FC<Props> = ({
                           padding: '2px 7px',
                           borderRadius: 6,
                           background: 'rgba(34,197,94,0.15)',
-                          color: '#86efac',
+                          color: 'var(--success, #2ed573)',
                           border: '1px solid rgba(34,197,94,0.3)',
                           fontWeight: 700,
                         }}
@@ -1129,7 +1146,7 @@ export const CombatPlanView: React.FC<Props> = ({
                           padding: '2px 7px',
                           borderRadius: 6,
                           background: 'rgba(245,158,11,0.15)',
-                          color: '#f59e0b',
+                          color: 'var(--warning, #ffa502)',
                           border: '1px solid rgba(245,158,11,0.3)',
                           fontWeight: 700,
                         }}
@@ -1142,7 +1159,7 @@ export const CombatPlanView: React.FC<Props> = ({
                           padding: '2px 7px',
                           borderRadius: 6,
                           background: 'rgba(96,165,250,0.15)',
-                          color: '#60a5fa',
+                          color: 'var(--info, #1e90ff)',
                           border: '1px solid rgba(96,165,250,0.3)',
                           fontWeight: 700,
                         }}
@@ -1164,12 +1181,12 @@ export const CombatPlanView: React.FC<Props> = ({
                   width: 32,
                   height: 32,
                   borderRadius: 8,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'var(--surface-3, #202733)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   fontSize: 14,
                   flexShrink: 0,
                   transition: 'transform 0.2s',
@@ -1193,9 +1210,9 @@ export const CombatPlanView: React.FC<Props> = ({
                       fontWeight: 700,
                       padding: '3px 8px',
                       borderRadius: 6,
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '0.5px solid rgba(255,255,255,0.07)',
-                      color: '#fff',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     {SESSION_TAG_RU[s.sessionTag] || s.sessionTag} · {s.exercises.length}упр
@@ -1246,9 +1263,9 @@ export const CombatPlanView: React.FC<Props> = ({
                       ...BTN_SMALL,
                       padding: '6px 10px',
                       fontSize: 11,
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#fff',
+                      background: 'var(--surface-3, #202733)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     ⎙ Копировать неделю
@@ -1264,10 +1281,10 @@ export const CombatPlanView: React.FC<Props> = ({
                       className="cb-plan-sess"
                       data-open={sOpen ? 'true' : 'false'}
                       style={{
-                        background: 'rgba(20,22,28,0.55)',
+                        background: 'var(--surface-1, #12161d)',
                         border: `1px solid ${tone}30`,
                         borderLeft: `4px solid ${tone}`,
-                        borderRadius: 14,
+                        borderRadius: 'var(--ath-radius, 14px)',
                         overflow: 'hidden',
                       }}
                     >
@@ -1281,7 +1298,7 @@ export const CombatPlanView: React.FC<Props> = ({
                           justifyContent: 'space-between',
                           alignItems: 'center',
                           padding: '14px 16px',
-                          background: `linear-gradient(135deg, ${tone}18, rgba(255,255,255,0.02))`,
+                          background: 'var(--surface-2, #181d26)',
                           border: 'none',
                           cursor: 'pointer',
                           textAlign: 'left' as const,
@@ -1293,12 +1310,12 @@ export const CombatPlanView: React.FC<Props> = ({
                             style={{
                               width: 36,
                               height: 36,
-                              borderRadius: 10,
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               background: tone,
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              color: '#000',
+                              color: 'var(--accent-contrast, #06281c)',
                               fontWeight: 900,
                               fontSize: 14,
                               flexShrink: 0,
@@ -1307,13 +1324,15 @@ export const CombatPlanView: React.FC<Props> = ({
                             {sess.day}
                           </span>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>
+                            <div
+                              style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.2 }}
+                            >
                               День {sess.day} · {SESSION_TAG_RU[sess.sessionTag] || sess.sessionTag}
                             </div>
                             <div
                               style={{
                                 fontSize: 11,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 opacity: 0.85,
                                 marginTop: 2,
                                 display: 'flex',
@@ -1354,12 +1373,12 @@ export const CombatPlanView: React.FC<Props> = ({
                             width: 32,
                             height: 32,
                             borderRadius: 8,
-                            background: 'rgba(255,255,255,0.06)',
-                            border: '1px solid rgba(255,255,255,0.1)',
+                            background: 'var(--surface-3, #202733)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             fontSize: 14,
                             flexShrink: 0,
                             transition: 'transform 0.2s',
@@ -1409,7 +1428,7 @@ export const CombatPlanView: React.FC<Props> = ({
                               padding: '10px 14px',
                               marginBottom: 8,
                               fontSize: 13,
-                              borderRadius: 12,
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               opacity: !onStartSession || blocked ? 0.4 : 1,
                               cursor: !onStartSession || blocked ? 'default' : 'pointer',
                             }}
@@ -1434,7 +1453,7 @@ export const CombatPlanView: React.FC<Props> = ({
                               padding: '10px 14px',
                               marginBottom: 8,
                               fontSize: 13,
-                              borderRadius: 12,
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               ...blockedDim,
                             }}
                           >
@@ -1448,7 +1467,7 @@ export const CombatPlanView: React.FC<Props> = ({
                               style={{
                                 fontSize: 11,
                                 lineHeight: 1.45,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 opacity: 0.85,
                                 background: 'rgba(96,165,250,0.07)',
                                 borderLeft: '2px solid rgba(96,165,250,0.30)',
@@ -1467,9 +1486,9 @@ export const CombatPlanView: React.FC<Props> = ({
                               style={{
                                 padding: '10px 12px',
                                 marginBottom: 8,
-                                background: 'rgba(255,255,255,0.025)',
-                                borderRadius: 10,
-                                border: '0.5px solid rgba(255,255,255,0.04)',
+                                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                               }}
                             >
                               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -1478,8 +1497,8 @@ export const CombatPlanView: React.FC<Props> = ({
                                     minWidth: 22,
                                     height: 22,
                                     borderRadius: '50%',
-                                    background: 'rgba(168,85,247,0.16)',
-                                    color: '#c084fc',
+                                    background: 'rgba(167,139,250,0.16)',
+                                    color: 'var(--accent-purple, #a78bfa)',
                                     fontSize: 12,
                                     fontWeight: 800,
                                     display: 'inline-flex',
@@ -1496,7 +1515,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                     style={{
                                       fontSize: 14,
                                       fontWeight: 800,
-                                      color: '#fff',
+                                      color: 'var(--text, #f8fafc)',
                                       lineHeight: 1.25,
                                       letterSpacing: '-0.2px',
                                     }}
@@ -1510,9 +1529,9 @@ export const CombatPlanView: React.FC<Props> = ({
                                         fontWeight: 700,
                                         padding: '2px 7px',
                                         borderRadius: 5,
-                                        background: 'rgba(168,85,247,0.12)',
-                                        color: '#e9d5ff',
-                                        border: '0.5px solid rgba(168,85,247,0.25)',
+                                        background: 'rgba(167,139,250,0.12)',
+                                        color: 'var(--accent-purple, #a78bfa)',
+                                        border: '0.5px solid rgba(167,139,250,0.25)',
                                       }}
                                     >
                                       {ex.sets}×{ex.reps}
@@ -1525,7 +1544,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                           padding: '2px 7px',
                                           borderRadius: 5,
                                           background: 'rgba(34,197,94,0.10)',
-                                          color: '#86efac',
+                                          color: 'var(--success, #2ed573)',
                                           border: '0.5px solid rgba(34,197,94,0.22)',
                                         }}
                                       >
@@ -1539,9 +1558,9 @@ export const CombatPlanView: React.FC<Props> = ({
                                           fontWeight: 700,
                                           padding: '2px 7px',
                                           borderRadius: 5,
-                                          background: 'rgba(255,255,255,0.05)',
-                                          color: '#fff',
-                                          border: '0.5px solid rgba(255,255,255,0.08)',
+                                          background: 'var(--surface-2, #181d26)',
+                                          color: 'var(--text, #f8fafc)',
+                                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         }}
                                       >
                                         {ex.weight} кг
@@ -1554,7 +1573,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                           padding: '2px 7px',
                                           borderRadius: 5,
                                           background: 'rgba(251,191,36,0.12)',
-                                          color: '#fde68a',
+                                          color: 'var(--warning, #ffa502)',
                                           border: '0.5px solid rgba(251,191,36,0.28)',
                                         }}
                                       >
@@ -1569,7 +1588,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                           padding: '2px 7px',
                                           borderRadius: 5,
                                           background: 'rgba(59,130,246,0.12)',
-                                          color: '#bfdbfe',
+                                          color: 'var(--text-secondary, rgba(248,250,252,0.82))',
                                           border: '0.5px solid rgba(59,130,246,0.25)',
                                         }}
                                       >
@@ -1584,7 +1603,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                           padding: '2px 7px',
                                           borderRadius: 5,
                                           background: 'rgba(14,165,233,0.12)',
-                                          color: '#7dd3fc',
+                                          color: 'var(--accent-cyan, #38bdf8)',
                                           border: '0.5px solid rgba(14,165,233,0.25)',
                                         }}
                                         title="Целевая скорость по профилю движения при этом %1RM"
@@ -1598,10 +1617,10 @@ export const CombatPlanView: React.FC<Props> = ({
                                         fontWeight: 700,
                                         padding: '2px 7px',
                                         borderRadius: 5,
-                                        background: 'rgba(255,255,255,0.04)',
-                                        color: '#fff',
+                                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                        color: 'var(--text, #f8fafc)',
                                         opacity: 0.85,
-                                        border: '0.5px solid rgba(255,255,255,0.06)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       }}
                                     >
                                       RIR {ex.rir}
@@ -1612,10 +1631,10 @@ export const CombatPlanView: React.FC<Props> = ({
                                         fontWeight: 600,
                                         padding: '2px 7px',
                                         borderRadius: 5,
-                                        background: 'rgba(255,255,255,0.04)',
-                                        color: '#fff',
+                                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                        color: 'var(--text, #f8fafc)',
                                         opacity: 0.7,
-                                        border: '0.5px solid rgba(255,255,255,0.06)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       }}
                                     >
                                       {ex.tempo} · {ex.restSeconds}с
@@ -1628,7 +1647,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                           padding: '2px 7px',
                                           borderRadius: 5,
                                           background: 'rgba(96,165,250,0.10)',
-                                          color: '#60a5fa',
+                                          color: 'var(--info, #1e90ff)',
                                           border: '0.5px solid rgba(96,165,250,0.22)',
                                         }}
                                       >
@@ -1643,7 +1662,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                           padding: '2px 7px',
                                           borderRadius: 5,
                                           background: 'rgba(245,158,11,0.10)',
-                                          color: '#f59e0b',
+                                          color: 'var(--warning, #ffa502)',
                                           border: '0.5px solid rgba(245,158,11,0.22)',
                                         }}
                                       >
@@ -1723,9 +1742,9 @@ export const CombatPlanView: React.FC<Props> = ({
                                       width: 44,
                                       height: 44,
                                       borderRadius: 8,
-                                      background: 'rgba(255,255,255,0.06)',
-                                      border: '1px solid rgba(255,255,255,0.08)',
-                                      color: '#fff',
+                                      background: 'var(--surface-3, #202733)',
+                                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                      color: 'var(--text, #f8fafc)',
                                       cursor: 'pointer',
                                       fontSize: 14,
                                     }}
@@ -1740,9 +1759,9 @@ export const CombatPlanView: React.FC<Props> = ({
                                       width: 44,
                                       height: 44,
                                       borderRadius: 8,
-                                      background: 'rgba(255,255,255,0.06)',
-                                      border: '1px solid rgba(255,255,255,0.08)',
-                                      color: '#fff',
+                                      background: 'var(--surface-3, #202733)',
+                                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                      color: 'var(--text, #f8fafc)',
                                       cursor: 'pointer',
                                       fontSize: 14,
                                     }}
@@ -1777,7 +1796,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                   className="cb-plan-cue"
                                   style={{
                                     fontSize: 11,
-                                    color: '#c4b5fd',
+                                    color: 'var(--accent-purple, #a78bfa)',
                                     background: 'rgba(139,92,246,0.07)',
                                     borderLeft: '2px solid rgba(167,139,250,0.35)',
                                     padding: '6px 8px',
@@ -1793,7 +1812,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                   className="cb-plan-status"
                                   style={{
                                     fontSize: 11,
-                                    color: '#fcd34d',
+                                    color: 'var(--warning, #ffa502)',
                                     background: 'rgba(245,158,11,0.07)',
                                     borderLeft: '2px solid rgba(245,158,11,0.32)',
                                     padding: '6px 8px',
@@ -1806,7 +1825,9 @@ export const CombatPlanView: React.FC<Props> = ({
                               )}
                               <CbExerciseWhy ex={ex} plan={shown} week={wk.week} />
                               {ex.warmupSets && ex.warmupSets.length > 0 && (
-                                <div style={{ fontSize: 10.5, color: '#fff', opacity: 0.7, marginTop: 6 }}>
+                                <div
+                                  style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', opacity: 0.7, marginTop: 6 }}
+                                >
                                   Разминка: {ex.warmupSets.map((s) => `${s.reps}×${s.weight}кг`).join(' → ')} → рабочие
                                 </div>
                               )}
@@ -1820,9 +1841,9 @@ export const CombatPlanView: React.FC<Props> = ({
                                       fontFamily: 'ui-monospace, monospace',
                                       padding: '3px 8px',
                                       borderRadius: 5,
-                                      background: 'rgba(168,85,247,0.10)',
-                                      color: '#e9d5ff',
-                                      border: '0.5px solid rgba(168,85,247,0.25)',
+                                      background: 'rgba(167,139,250,0.10)',
+                                      color: 'var(--accent-purple, #a78bfa)',
+                                      border: '0.5px solid rgba(167,139,250,0.25)',
                                     }}
                                   >
                                     {setIdx + 1}. {s.reps}×{s.weight ? `${s.weight}кг` : '—'} RIR{s.rir}
@@ -1881,10 +1902,10 @@ export const CombatPlanView: React.FC<Props> = ({
               className="cb-export-blocked"
               style={{
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 background: 'rgba(239,68,68,0.08)',
                 padding: '8px 10px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 border: '0.5px solid rgba(239,68,68,0.24)',
               }}
             >
@@ -2031,10 +2052,10 @@ export const CombatPlanView: React.FC<Props> = ({
             style={{
               fontSize: 11,
               color: TEXT_3,
-              background: 'rgba(255,255,255,0.03)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
               padding: '8px 10px',
-              borderRadius: 10,
-              border: '0.5px solid rgba(255,255,255,0.06)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               display: 'flex',
               gap: 6,
               flexWrap: 'wrap',

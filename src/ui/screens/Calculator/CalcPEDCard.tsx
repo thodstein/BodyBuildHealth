@@ -128,7 +128,7 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
             </span>
           )}
         </span>
-        <span style={{ fontSize: 12, color:'rgba(255,255,255,0.72)', padding: '2px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.06)' }}>
+        <span style={{ fontSize: 12, color:'rgba(255,255,255,0.72)', padding: '2px 8px', borderRadius: 6, background: 'var(--surface-2, #181d26)' }}>
           {open ? '▲ свернуть' : '▼ развернуть'}
         </span>
       </div>
@@ -145,8 +145,8 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, padding: '3px 8px', borderRadius: 6, background: 'rgba(0,0,0,0.2)' }}>
                     <span style={{ flex: 1, fontSize: 9, color: 'var(--text)', fontWeight: 600 }}>{ped ? ped[1] : a.id}</span>
                     <input type="number" value={a.mgPerWeek ?? ''} onChange={e => changeMg(i, Number(e.target.value))}
-                      style={{ width: 60, padding: '3px 5px', fontSize: 9, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', borderRadius: 4 }} placeholder="мг/нед" />
-                    <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>мг/нед</span>
+                      style={{ width: 60, padding: '3px 5px', fontSize: 9, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', borderRadius: 4 }} placeholder="мг/нед" />
+                    <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>мг/нед</span>
                     <button onClick={() => removeAas(i)} style={{ background: 'rgba(239,68,68,0.12)', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: 9, padding: '2px 5px', borderRadius: 4 }}>✕</button>
                   </div>
                 );
@@ -178,7 +178,7 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
           )}
 
           {/* Кнопка добавить препарат — яркая, заметная */}
-          <button onClick={() => setPedPopup(true)} style={{ width: '100%', padding: '12px 10px', borderRadius: 10, fontSize: 13, fontWeight: 800, cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', border: 'none', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, boxShadow: '0 4px 14px rgba(0,230,138,0.35)' }}>
+          <button onClick={() => setPedPopup(true)} style={{ width: '100%', padding: '12px 10px', borderRadius: 10, fontSize: 13, fontWeight: 800, cursor: 'pointer', background: '#00e68a', border: 'none', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, boxShadow: '0 4px 14px rgba(0,230,138,0.35)' }}>
             <span style={{ fontSize: 16 }}>➕</span>
             <span>Добавить препарат</span>
           </button>
@@ -210,14 +210,14 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
 
           {/* Попап добавления препарата */}
           {pedPopup && (
-            <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)' }} onClick={() => setPedPopup(false)}>
-              <div onClick={e => e.stopPropagation()} style={{ width: '88%', maxWidth: 340, borderRadius: 16, background: '#1a1a1d', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+            <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(6,8,12,0.82)', }} onClick={() => setPedPopup(false)}>
+              <div onClick={e => e.stopPropagation()} style={{ width: '88%', maxWidth: 340, borderRadius: 16, background: 'var(--surface-1, #12161d)', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ height: 3, background: '#00e68a' }} />
                 <div style={{ padding: 16, overflowY: 'auto' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#00e68a', marginBottom: 8 }}>➕ Добавить препарат</div>
 
                   <select value={addPedId} onChange={e => setAddPedId(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 9, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', marginBottom: 8 }}>
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 9, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', marginBottom: 8 }}>
                     <option value="">— выбрать препарат —</option>
                     {PED_LIST.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                   </select>
@@ -225,19 +225,19 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
                   {addPedId && (
                     <>
                       <input type="number" value={addPedMg} onChange={e => setAddPedMg(e.target.value)} placeholder="Доза (мг/недель)"
-                        style={{ width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 9, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', marginBottom: 6 }} />
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 9, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', marginBottom: 6 }} />
                       <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
                         {(['inject', 'oral', 'subq'] as const).map(f => (
                           <button key={f} onClick={() => setAddPedForm(f)}
                             style={{ flex: 1, padding: '5px', borderRadius: 6, fontSize: 9, fontWeight: 600, cursor: 'pointer',
                               border: addPedForm === f ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
                               background: addPedForm === f ? 'rgba(0,230,138,0.1)' : 'transparent',
-                              color: addPedForm === f ? '#00e68a' : 'var(--text-dim)' }}>
+                              color: addPedForm === f ? '#00e68a' : 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                             {f === 'inject' ? 'Инж' : f === 'oral' ? 'Орал' : 'П/к'}
                           </button>
                         ))}
                       </div>
-                      <button onClick={addAas} style={{ width: '100%', padding: '10px', borderRadius: 10, fontSize: 10, fontWeight: 700, cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', border: 'none', color: '#000' }}>✅ Добавить</button>
+                      <button onClick={addAas} style={{ width: '100%', padding: '10px', borderRadius: 10, fontSize: 10, fontWeight: 700, cursor: 'pointer', background: '#00e68a', border: 'none', color: '#000' }}>✅ Добавить</button>
                     </>
                   )}
                 </div>

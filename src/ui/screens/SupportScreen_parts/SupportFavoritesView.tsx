@@ -273,7 +273,7 @@ export const SupportFavoritesView: React.FC<{ s: Record<string, any> }> = ({ s }
             return (
               <>
                 {/* Шапка плана: уровень, состав, режимы и управление — одним взглядом */}
-                <div style={{ borderRadius:16, padding:'12px 14px', marginBottom:10, background:'linear-gradient(135deg, rgba(0,230,138,0.09), rgba(0,0,0,0.22))', border:'1px solid rgba(0,230,138,0.20)', boxShadow:'0 4px 20px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.05)' }}>
+                <div style={{ borderRadius:'var(--ath-radius, 14px)', padding:'12px 14px', marginBottom:10, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
                   <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
                     <div style={{ flex:1, minWidth:0 }}>
                       <div style={{ fontSize:13, fontWeight:800, color:'#fff', letterSpacing:'-0.2px' }}>📋 Действующий план поддержки</div>
@@ -376,7 +376,7 @@ export const SupportFavoritesView: React.FC<{ s: Record<string, any> }> = ({ s }
                     existing.push({ id:Date.now(), date:new Date().toISOString(), plan });
                     writeSupportJSON('he_saved_support_plans', existing);
                     setPlanSaved(true);
-                  }} style={{ flex:1, padding:'12px', borderRadius:12, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:800, fontSize:13, minHeight:52 }}>💾 Сохранить план</button>
+                  }} style={{ flex:1, padding:'12px', borderRadius:12, border:'none', cursor:'pointer', background:'var(--accent, #00e68a)', color:'var(--accent-contrast, #06281c)', fontWeight:800, fontSize:13, minHeight:52 }}>💾 Сохранить план</button>
                 </div>
                 {planSubTab === 'active' && setPlanSaved && s.planSaved && <div style={{ textAlign:'center', fontSize:10, color:'#22c55e', marginTop:4 }}>✅ План сохранён</div>}
 
@@ -776,7 +776,7 @@ writeSupportJSON('he_support_report_current', report);
 // ещё и улетала в облако целиком, съедая квоту и трафик ради данных, которые
 // невозможно прочитать. Канон хранения: один источник на сущность.
 setReportGenerated(true);
-          }} style={{ width:'100%', padding:'10px', borderRadius:8, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:700, fontSize:11 }}>📊 Сгенерировать отчёт</button>
+          }} style={{ width:'100%', padding:'10px', borderRadius:8, border:'none', cursor:'pointer', background:'var(--accent, #00e68a)', color:'var(--accent-contrast, #06281c)', fontWeight:700, fontSize:11 }}>📊 Сгенерировать отчёт</button>
 
           {/* Archive */}
           {(() => {

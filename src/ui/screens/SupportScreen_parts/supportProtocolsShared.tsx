@@ -13,13 +13,11 @@ import {
 } from '../../../data/medical-protocol-meta';
 
 const baseCard: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.55)',
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  borderRadius: 'var(--ath-radius, 14px)',
   padding: 14,
-  border: '1px solid rgba(255,255,255,0.07)',
-  backdropFilter: 'blur(14px)',
-  WebkitBackdropFilter: 'blur(14px)',
-  boxShadow: '0 4px 20px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.04)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
 };
 
 export const cardBg: React.CSSProperties = { ...baseCard };
@@ -32,9 +30,9 @@ export const pillActive = (c: string): React.CSSProperties => ({
   whiteSpace: 'nowrap' as const,
   cursor: 'pointer',
   background: c,
-  color: '#000',
+  color: 'var(--accent-contrast, #06281c)',
   border: `1px solid ${c}`,
-  boxShadow: `0 2px 12px ${c}35`,
+  boxShadow: 'none',
   minHeight: 34,
   display: 'inline-flex',
   alignItems: 'center',
@@ -47,9 +45,9 @@ export const pillInactive = (): React.CSSProperties => ({
   fontWeight: 600,
   whiteSpace: 'nowrap' as const,
   cursor: 'pointer',
-  background: 'rgba(255,255,255,0.06)',
-  color: 'rgba(255,255,255,0.7)',
-  border: '1px solid rgba(255,255,255,0.08)',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text-secondary, rgba(248,250,252,0.82))',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   minHeight: 34,
   display: 'inline-flex',
   alignItems: 'center',
@@ -257,7 +255,7 @@ export const renderRow = (x: any, i: number, color: string) => (
 );
 
 export const renderPhase = (p: any, i: number) => (
-  <div key={i} style={{ borderRadius: 16, background: p.color + '0A', border: '1px solid ' + p.color + '22', padding: 14, backdropFilter: 'blur(10px)' }}>
+  <div key={i} style={{ borderRadius: 'var(--ath-radius, 14px)', background: 'var(--surface-1, #12161d)', border: '1px solid ' + p.color + '22', padding: 14 }}>
     <div style={{ fontSize: 13, fontWeight: 850, color: p.color, letterSpacing: '-0.2px' }}>{p.phase}</div>
     <div style={{ fontSize: 11, fontWeight: 700, color: p.color + 'CC', marginBottom: 4 }}>{p.label}</div>
     <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginBottom: 6, padding: '6px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.03)' }}>{p.condition}</div>
@@ -414,7 +412,7 @@ export const CrossCapCalculator: React.FC = () => {
 };
 
 export const StopBanner: React.FC<{ title: string; thresholds: string[] }> = ({ title, thresholds }) => (
-  <div style={{ borderRadius: 14, padding: '14px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)', backdropFilter: 'blur(10px)' }}>
+  <div style={{ borderRadius: 'var(--ath-radius, 14px)', padding: '14px', background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid rgba(239,68,68,0.22)' }}>
     <div style={{ fontSize: 12, fontWeight: 850, color: '#ef4444', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 24, height: 24, borderRadius: 8, background: 'rgba(239,68,68,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>🛑</span> {title}</div>
     {thresholds.map((t: string, i: number) => (
       <div key={i} style={{ fontSize: 11, color: '#fca5a5', lineHeight: 1.5, marginBottom: 3, paddingLeft: 8, borderLeft: '2px solid rgba(239,68,68,0.25)' }}>• {t}</div>
@@ -423,7 +421,7 @@ export const StopBanner: React.FC<{ title: string; thresholds: string[] }> = ({ 
 );
 
 export const ContraBanner: React.FC<{ items: string[] }> = ({ items }) => (
-  <div style={{ borderRadius: 14, padding: '14px', background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.22)', backdropFilter: 'blur(10px)' }}>
+  <div style={{ borderRadius: 'var(--ath-radius, 14px)', padding: '14px', background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid rgba(245,158,11,0.22)' }}>
     <div style={{ fontSize: 12, fontWeight: 850, color: '#f59e0b', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 24, height: 24, borderRadius: 8, background: 'rgba(245,158,11,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>⚠️</span> Что НЕ назначать / противопоказания</div>
     {items.map((t: string, i: number) => (
       <div key={i} style={{ fontSize: 11, color: '#fcd34d', lineHeight: 1.5, marginBottom: 3, paddingLeft: 8, borderLeft: '2px solid rgba(245,158,11,0.25)' }}>• {t}</div>
@@ -432,7 +430,7 @@ export const ContraBanner: React.FC<{ items: string[] }> = ({ items }) => (
 );
 
 export const CrossModuleLimitBanner: React.FC<{ substance: string; limit: string; current: string; warning: string }> = ({ substance, limit, current, warning }) => (
-  <div style={{ borderRadius: 14, padding: '14px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.28)', backdropFilter: 'blur(10px)' }}>
+  <div style={{ borderRadius: 'var(--ath-radius, 14px)', padding: '14px', background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid rgba(239,68,68,0.28)' }}>
     <div style={{ fontSize: 12, fontWeight: 850, color: '#ef4444', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 24, height: 24, borderRadius: 8, background: 'rgba(239,68,68,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>🚫</span> Кросс-модульный лимит: {substance}</div>
     <div style={{ fontSize: 11, color: '#fca5a5', lineHeight: 1.5, marginBottom: 2 }}>• Текущая сумма из нескольких протоколов: <b>{current}</b></div>
     <div style={{ fontSize: 11, color: '#fca5a5', lineHeight: 1.5, marginBottom: 2 }}>• Максимум по всем модулям: <b>{limit}</b></div>

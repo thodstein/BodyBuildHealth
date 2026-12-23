@@ -135,7 +135,7 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
     );
   const realValues = realWave.filter((r): r is number => r !== null);
   const isMass = program.meta.goal === 'hypertrophy' || program.meta.goal === 'recomposition';
-  const stroke = '#00e68a';
+  const stroke = 'var(--accent, #00e68a)';
   const fmtRir = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1));
   const chartAriaLabel =
     realValues.length === 0
@@ -144,7 +144,7 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
         ? `Волна RIR по неделям: ${ruCount(N, RU_WEEKS)}, диапазон ${fmtRir(Math.min(...realValues))}–${fmtRir(Math.max(...realValues))}`
         : `Волна RIR по неделям: ${ruCount(realValues.length, RU_WEEKS)} с RIR из ${N}, диапазон ${fmtRir(Math.min(...realValues))}–${fmtRir(Math.max(...realValues))}`;
   return (
-    <div className="train-rirwave" style={{ ...CARD, padding: 10 }}>
+    <div className="train-rirwave ath-scope" style={{ ...CARD, padding: 10 }}>
       <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 4 }}>
         📉 RIR-волна по неделям
         <span style={{ fontSize: 11, color: DIM, marginLeft: 6, fontWeight: 500 }}>
@@ -167,7 +167,7 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
             x2={chartW - 4}
             y1={chartH - 6 - (r / maxRir) * (chartH - 12)}
             y2={chartH - 6 - (r / maxRir) * (chartH - 12)}
-            stroke="rgba(255,255,255,0.05)"
+            stroke="var(--border-subtle, rgba(255,255,255,0.08))"
             strokeDasharray="2 2"
           />
         ))}
@@ -177,7 +177,7 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
         <path
           d={expPathD}
           fill="none"
-          stroke="rgba(255,255,255,0.25)"
+          stroke="var(--border-strong, rgba(255,255,255,0.16))"
           strokeWidth="1"
           strokeDasharray="3 3"
           strokeLinecap="round"
@@ -188,10 +188,10 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
         {realPoints.map((p) =>
           p ? <circle key={p.i} data-rir-point={p.i} cx={p.x} cy={p.y} r={2.5} fill={stroke} /> : null,
         )}
-        <text x={4} y={10} fontSize="8" fill="#fff">
+        <text x={4} y={10} fontSize="8" fill="var(--text, #f8fafc)">
           RIR0
         </text>
-        <text x={chartW - 24} y={10} fontSize="8" fill="#fff">
+        <text x={chartW - 24} y={10} fontSize="8" fill="var(--text, #f8fafc)">
           RIR5
         </text>
         {realWave.map((r, i) =>
@@ -202,7 +202,7 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
               x2={xForWeek(i)}
               y1={6}
               y2={chartH - 6}
-              stroke={isMass ? '#f59e0b' : '#22c55e'}
+              stroke={isMass ? 'var(--warning, #ffa502)' : 'var(--success, #22c55e)'}
               strokeDasharray="2 2"
               opacity="0.6"
             />
@@ -259,7 +259,7 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
           trainingYears: (tprofile as any).trainingYears,
         } as any);
   if (!q) return null;
-  const bar = q.score >= 75 ? '#22c55e' : q.score >= 50 ? '#f59e0b' : '#ef4444';
+  const bar = q.score >= 75 ? 'var(--success, #22c55e)' : q.score >= 50 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
   const pro = (q as any).proMeta as
     | {
         weeklyBudget: number;
@@ -268,7 +268,7 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
       }
     | undefined;
   return (
-    <div style={{ ...CARD, padding: 10, borderLeft: '2px solid ' + bar }}>
+    <div className="ath-scope" style={{ ...CARD, padding: 10, borderLeft: '2px solid ' + bar }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🏆 Качество (live PRO)</span>
         <span style={{ fontSize: 14, fontWeight: 800, color: bar, marginLeft: 'auto' }}>
@@ -277,7 +277,7 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
       </div>
       <div
         style={{
-          background: 'rgba(255,255,255,0.06)',
+          background: 'var(--surface-2, #181d26)',
           borderRadius: 6,
           height: 6,
           overflow: 'hidden',
@@ -291,12 +291,12 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
           {q.perMuscle.slice(0, 10).map((pm) => {
             const col =
               pm.status === 'over'
-                ? '#ef4444'
+                ? 'var(--danger, #ff4757)'
                 : pm.status === 'high'
-                  ? '#f59e0b'
+                  ? 'var(--warning, #ffa502)'
                   : pm.status === 'low'
-                    ? '#38bdf8'
-                    : '#22c55e';
+                    ? 'var(--accent-cyan, #38bdf8)'
+                    : 'var(--success, #22c55e)';
             const eff = (pm as any).effectivePeak != null ? ` eff ${(pm as any).effectivePeak}` : '';
             const labelRu = MUSCLE_LABEL_RU[pm.muscle] ?? pm.muscle;
             return (
@@ -308,8 +308,8 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
                   fontSize: 10,
                   padding: '2px 6px',
                   borderRadius: 6,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: `1px solid ${col}40`,
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: col,
                 }}
               >
@@ -325,7 +325,7 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
           Бюджет {ruCount(pro.weeklyBudget, RU_SETS)}/нед · лимит сессии{' '}
           {ruCount(pro.sessionLimits.maxWorkingSets, RU_SETS)} / {pro.sessionLimits.maxExercises} упр
           {pro.weeklyIssues?.length ? (
-            <span style={{ color: '#f59e0b' }}> · {pro.weeklyIssues.slice(0, 2).join(' · ')}</span>
+            <span style={{ color: 'var(--warning, #ffa502)' }}> · {pro.weeklyIssues.slice(0, 2).join(' · ')}</span>
           ) : null}
         </div>
       )}
@@ -333,10 +333,10 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
         <div
           style={{
             fontSize: 10,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             lineHeight: 1.5,
             paddingTop: 4,
-            borderTop: '1px solid rgba(255,255,255,0.06)',
+            borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           {q.issues.slice(0, 5).map((iss, i) => (
@@ -370,26 +370,26 @@ export const PlanStatsPanel: React.FC<PlanStatsPanelProps> = ({ program, execWee
     const m = calcBBPlanMetrics(userWeekToBBPlan(wk, program.meta.level), 1.0);
     const courseMark = onCourse ? ' 🅿 курс' : '';
     return (
-      <div style={{ ...CARD, padding: 10 }}>
+      <div className="ath-scope" style={{ ...CARD, padding: 10 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>
           📊 Статистика плана · нед {wk.week}
           {courseMark}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 6 }}>
           <div
-            style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.04)', borderRadius: 6, textAlign: 'center' }}
+            style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', textAlign: 'center' }}
           >
             <div style={{ fontSize: 11, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>Недель</div>
             <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>{program.bb.weeks.length}</div>
           </div>
           <div
-            style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.04)', borderRadius: 6, textAlign: 'center' }}
+            style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', textAlign: 'center' }}
           >
             <div style={{ fontSize: 11, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>Сессий/нед</div>
             <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>{wk.sessions.length}</div>
           </div>
           <div
-            style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.04)', borderRadius: 6, textAlign: 'center' }}
+            style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', textAlign: 'center' }}
           >
             <div style={{ fontSize: 11, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>Упражнений</div>
             <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>
@@ -397,7 +397,7 @@ export const PlanStatsPanel: React.FC<PlanStatsPanelProps> = ({ program, execWee
             </div>
           </div>
           <div
-            style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.04)', borderRadius: 6, textAlign: 'center' }}
+            style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', textAlign: 'center' }}
           >
             <div style={{ fontSize: 11, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>Сетов/нед</div>
             <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>
@@ -437,16 +437,17 @@ export const DupOverlayCard: React.FC<DupOverlayCardProps> = ({ program, onApply
   const options = DUP_SELECT_MODES.map((mode) => ({ id: mode, label: DUP_MODE_LABELS[mode] }));
   return (
     <div
+      className="ath-scope"
       data-dup-card=""
       data-testid="dup-overlay-card"
-      style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}
+      style={{ ...CARD, padding: 10, borderLeft: '3px solid var(--accent-purple, #a78bfa)' }}
     >
       <div style={{ fontSize: 12, fontWeight: 800, color: ACCENT, marginBottom: 4 }}>
         🧬 DUP (волновая периодизация)
       </div>
       <div style={{ fontSize: 11, color: DIM, lineHeight: 1.45, marginBottom: 8 }}>
         Чередование тяжёлых/памп/лёгких дней внутри недели (Schoenfeld 2017) — характер, повторы, RIR и вес.{' '}
-        Рекомендуем: <b style={{ color: '#fff' }}>{DUP_MODE_LABELS[recommended.mode]}</b>
+        Рекомендуем: <b style={{ color: 'var(--text, #f8fafc)' }}>{DUP_MODE_LABELS[recommended.mode]}</b>
       </div>
       {isHybrid && (
         <div data-dup-hybrid-hint="" style={{ fontSize: 11, color: DIM, lineHeight: 1.45, marginBottom: 8 }}>
@@ -478,7 +479,7 @@ export const DupOverlayCard: React.FC<DupOverlayCardProps> = ({ program, onApply
         </button>
       </div>
       {isBeginner && (
-        <div style={{ fontSize: 11, color: '#f59e0b', marginTop: 6, lineHeight: 1.4 }}>
+        <div style={{ fontSize: 11, color: 'var(--warning, #ffa502)', marginTop: 6, lineHeight: 1.4 }}>
           DUP не применяется новичкам — сначала база.
         </div>
       )}
@@ -514,10 +515,10 @@ export const WeeklyProgressionCard: React.FC<{ program: UserProgram }> = ({ prog
   }, [program]);
   if (metrics.rows.length === 0) return null;
   return (
-    <div data-weekly-metrics="" data-testid="weekly-progression-card" style={{ ...CARD, padding: 10 }}>
+    <div className="ath-scope" data-weekly-metrics="" data-testid="weekly-progression-card" style={{ ...CARD, padding: 10 }}>
       <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>📈 Динамика по неделям</div>
       {metrics.partial && (
-        <div data-weekly-partial="" style={{ fontSize: 10, color: '#f59e0b', marginBottom: 6, lineHeight: 1.4 }}>
+        <div data-weekly-partial="" style={{ fontSize: 10, color: 'var(--warning, #ffa502)', marginBottom: 6, lineHeight: 1.4 }}>
           ББ-часть (ПЛ-сила в цикле не входит)
         </div>
       )}
@@ -529,21 +530,21 @@ export const WeeklyProgressionCard: React.FC<{ program: UserProgram }> = ({ prog
             style={{
               padding: '5px 8px',
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.04)',
-              border: r.deload ? '1px solid rgba(245,158,11,0.25)' : '1px solid rgba(255,255,255,0.05)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: r.deload ? '1px solid var(--warning, #ffa502)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>Неделя {r.week}</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>Неделя {r.week}</span>
               <span style={{ fontSize: 10, color: DIM }}>· {WEEKLY_PHASE_LABELS[r.phase] ?? r.phase}</span>
               {r.deload && (
                 <span
                   style={{
                     fontSize: 9,
                     fontWeight: 700,
-                    color: '#f59e0b',
-                    background: 'rgba(245,158,11,0.12)',
-                    border: '1px solid rgba(245,158,11,0.3)',
+                    color: 'var(--warning, #ffa502)',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     borderRadius: 999,
                     padding: '1px 6px',
                   }}
@@ -567,29 +568,29 @@ export const WeeklyProgressionCard: React.FC<{ program: UserProgram }> = ({ prog
       <div style={{ marginTop: 6, fontSize: 11, color: DIM, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {metrics.partial ? (
           <>
-            <span style={{ color: '#f59e0b' }}>Итого по ББ-части:</span>
+            <span style={{ color: 'var(--warning, #ffa502)' }}>Итого по ББ-части:</span>
             <span>
               тоннаж:{' '}
-              <b style={{ color: '#fff' }}>
+              <b style={{ color: 'var(--text, #f8fafc)' }}>
                 {metrics.totalTonnage > 0 ? `${fmtTonnage(metrics.totalTonnage)} кг` : '—'}
               </b>
             </span>
             <span>
               лучший e1RM (Epley+RIR):{' '}
-              <b style={{ color: '#fff' }}>{metrics.bestE1rm != null ? `${fmtFixed1(metrics.bestE1rm)} кг` : '—'}</b>
+              <b style={{ color: 'var(--text, #f8fafc)' }}>{metrics.bestE1rm != null ? `${fmtFixed1(metrics.bestE1rm)} кг` : '—'}</b>
             </span>
           </>
         ) : (
           <>
             <span>
               Суммарный тоннаж:{' '}
-              <b style={{ color: '#fff' }}>
+              <b style={{ color: 'var(--text, #f8fafc)' }}>
                 {metrics.totalTonnage > 0 ? `${fmtTonnage(metrics.totalTonnage)} кг` : '—'}
               </b>
             </span>
             <span>
               Лучший e1RM (Epley+RIR):{' '}
-              <b style={{ color: '#fff' }}>{metrics.bestE1rm != null ? `${fmtFixed1(metrics.bestE1rm)} кг` : '—'}</b>
+              <b style={{ color: 'var(--text, #f8fafc)' }}>{metrics.bestE1rm != null ? `${fmtFixed1(metrics.bestE1rm)} кг` : '—'}</b>
             </span>
           </>
         )}

@@ -75,13 +75,13 @@ const EQUIPMENT_FILTERS: Array<{ id: string; label: string }> = Array.from(
 ).map((eq) => ({ id: eq, label: cyclesGuideEquipmentLabelRu(eq) }));
 
 const entryStyle: React.CSSProperties = {
-  border: '0.5px solid rgba(84,84,88,0.34)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   borderRadius: 12,
   padding: '8px 10px',
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
-  background: 'rgba(58,58,60,0.30)',
+  background: 'var(--surface-2, #181d26)',
 };
 
 const cmpGrid: React.CSSProperties = {
@@ -266,7 +266,7 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
         summary={`${summary.total} циклов · ТА ${summary.byMode.weightlifting} · стронг ${summary.byMode.strongman} · гибрид ${summary.byMode.hybrid}`}
       >
         <div
-          style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: '#fff', lineHeight: 1.45 }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
         >
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
             Поиск по циклам
@@ -428,7 +428,7 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
             return (
               <div key={entry.id} data-cycle-id={entry.id} data-cycle-mode={entry.mode} style={entryStyle}>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.35, flex: '1 1 160px' }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.35, flex: '1 1 160px' }}>
                     {entry.title}
                   </span>
                   <Badge color={color} bg={`${color}1A`} border={`${color}40`}>
@@ -436,7 +436,7 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                   </Badge>
                 </div>
 
-                <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>
+                <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   {entry.weeks} нед · {sessionsText(entry)} · {entry.periodRu} · уровень: {entry.levelsRu.join(' / ')}
                 </div>
                 <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
@@ -455,7 +455,7 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                 </div>
 
                 {entry.description && (
-                  <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>{entry.description}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>{entry.description}</div>
                 )}
 
                 <div
@@ -476,7 +476,7 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                     data-ss="cycle-toggle"
                     aria-expanded={expanded}
                     onClick={() => toggleExpanded(entry.id)}
-                    style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
+                    style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)' }}
                   >
                     {expanded ? 'Свернуть' : 'Подробнее'}
                   </button>
@@ -490,7 +490,7 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                       minHeight: 44,
                       ...(picked
                         ? { border: `1px solid ${ACCENT}`, color: ACCENT, background: ACCENT_SOFT }
-                        : { background: 'rgba(255,255,255,0.06)' }),
+                        : { background: 'var(--surface-2, #181d26)' }),
                     }}
                   >
                     {picked ? 'Убрать из сравнения' : 'В сравнение'}
@@ -501,7 +501,7 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                     data-copy-id={entry.id}
                     aria-label={`Скопировать: ${entry.title}`}
                     onClick={() => void handleCopy(entry.id, entry.title, formatCyclesGuideText(entry))}
-                    style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+                    style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
                   >
                     📋 Копировать
                   </button>
@@ -514,14 +514,14 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 4,
-                      borderTop: '0.5px solid rgba(255,255,255,0.10)',
+                      borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       paddingTop: 6,
                     }}
                   >
-                    <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                       <b>Как работает:</b> {entry.howItWorks}
                     </div>
-                    <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                       <b>Условия:</b> {entry.conditions.length > 0 ? entry.conditions.join('; ') : '—'}
                     </div>
                     <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
@@ -541,8 +541,8 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                 marginTop: 8,
                 padding: '10px 12px',
                 borderRadius: 12,
-                border: '0.5px solid rgba(84,84,88,0.34)',
-                background: 'rgba(58,58,60,0.30)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                background: 'var(--surface-2, #181d26)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 8,
@@ -557,14 +557,14 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                   justifyContent: 'space-between',
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.4 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
                   Сравнение циклов: A — {comparison.a.title} · B — {comparison.b.title}
                 </div>
                 <button
                   type="button"
                   data-ss="cycles-compare-clear"
                   onClick={clearPicked}
-                  style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
+                  style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)' }}
                 >
                   Очистить
                 </button>
@@ -590,9 +590,9 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                   style={{
                     ...cmpGrid,
                     fontSize: 11.5,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     padding: '4px 0',
-                    borderTop: '0.5px solid rgba(255,255,255,0.08)',
+                    borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <span>{row.label}</span>

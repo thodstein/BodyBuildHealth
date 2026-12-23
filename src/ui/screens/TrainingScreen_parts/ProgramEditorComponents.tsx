@@ -19,8 +19,8 @@ import {
   IN,
   SMALL,
   panelStyle,
-  UI_METRICS,
-} from './training-ui';
+} from './ManualUI';
+import { UI_METRICS } from './training-ui';
 import { useConfirmDialog } from './ConfirmDialog';
 import { createBlank, getReferencedCycle, userWeekToBBPlan } from '../../../engines/user-program/program-store';
 import type {
@@ -888,7 +888,7 @@ export const RirWaveControl: React.FC<{
       {open && (
         <div data-testid="rir-wave-panel" style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa', flex: 1 }}>≈ RIR-волна по неделям</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', flex: 1 }}>≈ RIR-волна по неделям</span>
             <button
               type="button"
               aria-label="Закрыть RIR-волну"
@@ -950,7 +950,7 @@ export const RirWaveControl: React.FC<{
           <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5, marginTop: 8 }}>
             {preview.length > 0 ? preview.join(' · ') : 'Нет недель — сначала добавьте неделю'}
           </div>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))', marginTop: 4 }}>
             RIR ±1 повтор — ориентир, не точное число.{' '}
             {level && level !== 'advanced' && level !== 'enhanced'
               ? 'Для новичков и средних минимум RIR 1: 0 — только опытным в последнюю неделю.'
@@ -1374,13 +1374,13 @@ const WeekExerciseSearch: React.FC<{
                 minWidth: 44,
                 padding: '6px 8px',
                 borderRadius: 8,
-                border: '1px solid rgba(255,255,255,0.10)',
-                background: 'rgba(255,255,255,0.04)',
-                color: '#fff',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                color: 'var(--text, #f8fafc)',
                 cursor: 'pointer',
               }}
             >
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{hit.exerciseName}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{hit.exerciseName}</span>
               <span
                 style={{
                   fontSize: 10,
@@ -1924,16 +1924,16 @@ const BBEditor: React.FC<{
         <div
           style={{
             fontSize: 10,
-            color: 'rgba(255,255,255,0.50)',
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            color: 'var(--text-muted, rgba(248,250,252,0.58))',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             borderRadius: 8,
             padding: '5px 8px',
             lineHeight: 1.4,
           }}
         >
-          <span style={{ fontWeight: 700, color: 'rgba(255,255,255,0.65)' }}>Канон расписания:</span>{' '}
-          <span style={{ color: '#f59e0b' }}>⭐</span> — рекомендованный порядок по умолчанию (Пн → Ср → Пт → Вт → Чт →
+          <span style={{ fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>Канон расписания:</span>{' '}
+          <span style={{ color: 'var(--warning, #f59e0b)' }}>⭐</span> — рекомендованный порядок по умолчанию (Пн → Ср → Пт → Вт → Чт →
           Сб → Вс), поэтому 3д — Пн·Ср·Пт, 4д — Пн·Ср·Пт·Вт, 5д — Пн·Ср·Пт·Вт·Чт. Любой день 0-6 можно поставить
           вручную.
         </div>
@@ -2133,7 +2133,7 @@ const BBEditor: React.FC<{
                     flex: '0 0 auto',
                     minWidth: 64,
                     padding: '6px 10px',
-                    borderRadius: 10,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -2260,7 +2260,7 @@ const BBEditor: React.FC<{
         };
         return (
           <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)', marginBottom: 4 }}>
               🎯 Слабые группы — быстрое добавление
             </div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -2275,7 +2275,7 @@ const BBEditor: React.FC<{
                     cursor: 'pointer',
                     background: 'rgba(167,139,250,0.10)',
                     border: '1px solid rgba(167,139,250,0.25)',
-                    color: '#a78bfa',
+                    color: 'var(--accent-purple, #a78bfa)',
                     fontWeight: 700,
                     minHeight: 44,
                   }}
@@ -2371,7 +2371,7 @@ const BBEditor: React.FC<{
               flexWrap: 'wrap',
             }}
           >
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)' }}>
               ⚡ Пустые тренировки — 1 клик до качества
             </span>
             <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>
@@ -2416,7 +2416,7 @@ const BBEditor: React.FC<{
               padding: 0,
               overflow: 'hidden',
               borderLeft: `4px solid ${{ accumulation: '#22c55e', intensification: '#f59e0b', deload: '#ef4444', peaking: '#a78bfa' }[w.phase] ?? '#22c55e'}`,
-              background: 'linear-gradient(180deg, rgba(26,28,38,0.72), rgba(20,22,32,0.52))',
+              background: 'var(--surface-1, #12161d)',
               outline: weekTouch.overIdx === wi ? '2px solid var(--accent, #00e68a)' : undefined,
               outlineOffset: weekTouch.overIdx === wi ? -2 : undefined,
             }}
@@ -2506,7 +2506,7 @@ const BBEditor: React.FC<{
                   height: 44,
                   flexShrink: 0,
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.10)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   background: isOpen ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
                   color: isOpen ? '#00e68a' : 'rgba(255,255,255,0.65)',
                   cursor: 'pointer',
@@ -2537,7 +2537,7 @@ const BBEditor: React.FC<{
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                     <div style={{ width: 3, height: 22, borderRadius: 2, background: pc, flexShrink: 0 }} />
-                    <span style={{ fontSize: 13, fontWeight: 850, color: '#fff', letterSpacing: -0.15 }}>
+                    <span style={{ fontSize: 13, fontWeight: 850, color: 'var(--text, #f8fafc)', letterSpacing: -0.15 }}>
                       Неделя {w.week}
                     </span>
                     {prog > 0 && (
@@ -2557,7 +2557,7 @@ const BBEditor: React.FC<{
                     )}
                     <span
                       className="editor-week-summary"
-                      style={{ fontSize: 11, color: 'rgba(255,255,255,0.52)', fontWeight: 500 }}
+                      style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 500 }}
                     >
                       {w.sessions.length} дн. · {totalExercises} упр. · {totalSets} подх.
                     </span>
@@ -2566,7 +2566,7 @@ const BBEditor: React.FC<{
                         style={{
                           fontSize: 10,
                           fontWeight: 800,
-                          color: '#ef4444',
+                          color: 'var(--danger, #ef4444)',
                           background: 'rgba(239,68,68,0.12)',
                           border: '1px solid rgba(239,68,68,0.28)',
                           borderRadius: 6,
@@ -2586,9 +2586,9 @@ const BBEditor: React.FC<{
                     width: 32,
                     height: 32,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.04)',
-                    color: 'rgba(255,255,255,0.65)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--text-dim, rgba(248,250,252,0.68))',
                     cursor: 'pointer',
                     fontSize: 12,
                   }}
@@ -2622,7 +2622,7 @@ const BBEditor: React.FC<{
                     borderRadius: 8,
                     border: '1px solid rgba(239,68,68,0.18)',
                     background: 'rgba(239,68,68,0.08)',
-                    color: '#ef4444',
+                    color: 'var(--danger, #ef4444)',
                     cursor: 'pointer',
                     fontSize: 12,
                   }}
@@ -2704,12 +2704,12 @@ const BBEditor: React.FC<{
               <label
                 style={{
                   fontSize: 11,
-                  color: 'rgba(255,255,255,0.55)',
+                  color: 'var(--text-muted, rgba(248,250,252,0.58))',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 4,
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   borderRadius: 8,
                   padding: '3px 8px',
                 }}
@@ -2767,7 +2767,7 @@ const BBEditor: React.FC<{
                     borderRadius: 8,
                     border: '1px solid rgba(167,139,250,0.22)',
                     background: 'rgba(167,139,250,0.08)',
-                    color: '#a78bfa',
+                    color: 'var(--accent-purple, #a78bfa)',
                     cursor: 'pointer',
                   }}
                   onClick={() => swapWeek(wi, wi - 1)}
@@ -2786,7 +2786,7 @@ const BBEditor: React.FC<{
                     borderRadius: 8,
                     border: '1px solid rgba(167,139,250,0.22)',
                     background: 'rgba(167,139,250,0.08)',
-                    color: '#a78bfa',
+                    color: 'var(--accent-purple, #a78bfa)',
                     cursor: 'pointer',
                   }}
                   onClick={() => swapWeek(wi, wi + 1)}
@@ -2809,11 +2809,11 @@ const BBEditor: React.FC<{
                   rows={2}
                   style={{
                     width: '100%',
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                     border: `1px solid ${ACCENT_LINE}`,
                     borderRadius: 8,
                     padding: '8px 10px',
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     fontSize: 11,
                     resize: 'vertical',
                     minHeight: 44,
@@ -2831,7 +2831,7 @@ const BBEditor: React.FC<{
                       fontSize: 11,
                       color: DIM,
                       padding: 8,
-                      background: 'rgba(255,255,255,0.02)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                       borderRadius: 8,
                     }}
                   >
@@ -2889,7 +2889,7 @@ const BBEditor: React.FC<{
           if (stale.length === 0) return null;
           return (
             <div style={{ ...CARD, padding: 10, borderLeft: '2px solid #f59e0b' }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b', marginBottom: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 6 }}>
                 🔄 Ротация — упражнения старше 4 недель
               </div>
               {stale.map(({ name, weeks: age, muscle }) => {
@@ -2908,7 +2908,7 @@ const BBEditor: React.FC<{
                     }}
                   >
                     <span style={{ color: DIM_STRONG, fontWeight: 700 }}>{name}</span>
-                    <span style={{ color: '#f59e0b', fontSize: 11 }}>{age} нед</span>
+                    <span style={{ color: 'var(--warning, #f59e0b)', fontSize: 11 }}>{age} нед</span>
                     {subs.length > 0 ? (
                       subs.map((sub, si) => (
                         <button
@@ -2935,7 +2935,7 @@ const BBEditor: React.FC<{
                             cursor: 'pointer',
                             background: 'rgba(245,158,11,0.10)',
                             border: '1px solid rgba(245,158,11,0.25)',
-                            color: '#f59e0b',
+                            color: 'var(--warning, #f59e0b)',
                             fontWeight: 700,
                             minHeight: 44,
                           }}
@@ -2958,7 +2958,7 @@ const BBEditor: React.FC<{
           style={{
             ...CARD_ACTION,
             borderColor: 'rgba(96,165,250,0.30)',
-            background: 'linear-gradient(180deg, rgba(96,165,250,0.10), rgba(255,255,255,0.02))',
+            background: 'var(--info-soft, rgba(56,189,248,0.14))',
             ...(body.weeks.length >= MAX_WEEKS_PER_PROGRAM ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
           }}
           onClick={addWeek}
@@ -2972,7 +2972,7 @@ const BBEditor: React.FC<{
           <span style={{ fontSize: 18, color: '#60a5fa' }}>＋</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
             <span style={{ fontSize: 12, fontWeight: 800, color: '#60a5fa' }}>Пустая неделя</span>
-            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>accumulation · 1 клик</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>accumulation · 1 клик</span>
           </div>
         </button>
         <button
@@ -2980,7 +2980,7 @@ const BBEditor: React.FC<{
           style={{
             ...CARD_ACTION,
             borderColor: 'rgba(0,230,138,0.28)',
-            background: 'linear-gradient(180deg, rgba(0,230,138,0.10), rgba(255,255,255,0.02))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
             ...(body.weeks.length >= MAX_WEEKS_PER_PROGRAM ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
           }}
           onClick={() => cloneWeek(body.weeks.length - 1)}
@@ -2993,10 +2993,10 @@ const BBEditor: React.FC<{
                 : 'Копия последней недели с прогрессией +2.5%'
           }
         >
-          <span style={{ fontSize: 18, color: '#00e68a' }}>⧉</span>
+          <span style={{ fontSize: 18, color: 'var(--accent, #00e68a)' }}>⧉</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#00e68a' }}>Копия +2.5%</span>
-            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>прогрессия веса · умно</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>Копия +2.5%</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>прогрессия веса · умно</span>
           </div>
         </button>
       </div>
@@ -3202,8 +3202,8 @@ const SessionListInner: React.FC<{
         <div
           style={{
             padding: 14,
-            borderRadius: 14,
-            background: 'linear-gradient(180deg, rgba(26,28,38,0.72), rgba(18,20,30,0.52))',
+            borderRadius: 'var(--ath-radius, 14px)',
+            background: 'var(--surface-1, #12161d)',
             border: '1px dashed rgba(0,230,138,0.35)',
             display: 'flex',
             flexDirection: 'column',
@@ -3217,8 +3217,8 @@ const SessionListInner: React.FC<{
               width: 36,
               height: 36,
               borderRadius: 18,
-              background: 'rgba(0,230,138,0.12)',
-              border: '1px solid rgba(0,230,138,0.18)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -3228,7 +3228,7 @@ const SessionListInner: React.FC<{
           >
             🗓
           </div>
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Неделя пуста — 1 клик до старта</div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>Неделя пуста — 1 клик до старта</div>
           <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5 }}>
             Выберите шаблон — интеллект уже учёл слабые группы и оборудование. Фиолетовые — приоритет +10%.
           </div>
@@ -3260,7 +3260,7 @@ const SessionListInner: React.FC<{
                       ? {
                           ...CARD_BTN,
                           border: '1px solid rgba(167,139,250,0.30)',
-                          background: 'linear-gradient(180deg, rgba(167,139,250,0.12), rgba(255,255,255,0.02))',
+                          background: 'rgba(167,139,250,0.14)',
                         }
                       : CARD_BTN),
                   }}
@@ -3282,7 +3282,7 @@ const SessionListInner: React.FC<{
                         style={{
                           fontSize: 9,
                           fontWeight: 800,
-                          color: '#a78bfa',
+                          color: 'var(--accent-purple, #a78bfa)',
                           background: 'rgba(167,139,250,0.14)',
                           border: '1px solid rgba(167,139,250,0.22)',
                           borderRadius: 6,
@@ -3293,7 +3293,7 @@ const SessionListInner: React.FC<{
                       </span>
                     )}
                   </span>
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                     {t.blocks.length} упр. · готово{hit > 0 ? ' · рекомендовано' : ''}
                   </span>
                 </button>
@@ -3301,9 +3301,9 @@ const SessionListInner: React.FC<{
             })()}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
-            <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+            <div style={{ flex: 1, height: 1, background: 'var(--surface-subtle, rgba(255,255,255,0.045))' }} />
             <span style={{ fontSize: 10, color: DIM }}>или</span>
-            <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+            <div style={{ flex: 1, height: 1, background: 'var(--surface-subtle, rgba(255,255,255,0.045))' }} />
           </div>
           <button
             style={{
@@ -3312,7 +3312,7 @@ const SessionListInner: React.FC<{
               fontSize: 11,
               minHeight: 38,
               borderColor: 'rgba(255,255,255,0.10)',
-              background: 'rgba(255,255,255,0.04)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
             }}
             onClick={addSession}
           >
@@ -3334,9 +3334,9 @@ const SessionListInner: React.FC<{
             style={{
               padding: 0,
               overflow: 'hidden',
-              borderRadius: 12,
-              background: 'linear-gradient(180deg, rgba(26,28,38,0.56), rgba(18,20,30,0.42))',
-              border: '1px solid rgba(255,255,255,0.07)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               borderLeft: `3px solid ${dc}`,
               boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
               outline: sessionTouch.overIdx === si ? '2px solid var(--accent, #00e68a)' : undefined,
@@ -3431,11 +3431,11 @@ const SessionListInner: React.FC<{
                       whiteSpace: 'nowrap',
                       fontSize: 12,
                       fontWeight: 700,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     {s.name || 'Без названия'}{' '}
-                    <span style={{ fontWeight: 400, color: 'rgba(255,255,255,0.45)' }}>· {s.blocks.length} упр.</span>
+                    <span style={{ fontWeight: 400, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>· {s.blocks.length} упр.</span>
                   </div>
                 </div>
               </div>
@@ -3463,8 +3463,8 @@ const SessionListInner: React.FC<{
                     justifyContent: 'center',
                     flexShrink: 0,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                     color: si === 0 ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.70)',
                     cursor: si === 0 ? 'not-allowed' : 'pointer',
                     fontSize: 10,
@@ -3485,8 +3485,8 @@ const SessionListInner: React.FC<{
                     justifyContent: 'center',
                     flexShrink: 0,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                     color: si === sessions.length - 1 ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.70)',
                     cursor: si === sessions.length - 1 ? 'not-allowed' : 'pointer',
                     fontSize: 10,
@@ -3525,9 +3525,9 @@ const SessionListInner: React.FC<{
                     justifyContent: 'center',
                     flexShrink: 0,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.04)',
-                    color: 'rgba(255,255,255,0.60)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--text-dim, rgba(248,250,252,0.68))',
                     cursor: 'pointer',
                     fontSize: 11,
                   }}
@@ -3577,7 +3577,7 @@ const SessionListInner: React.FC<{
                     borderRadius: 8,
                     border: '1px solid rgba(239,68,68,0.20)',
                     background: 'rgba(239,68,68,0.08)',
-                    color: '#ef4444',
+                    color: 'var(--danger, #ef4444)',
                     cursor: 'pointer',
                     fontSize: 11,
                   }}
@@ -3600,7 +3600,7 @@ const SessionListInner: React.FC<{
                   background: 'rgba(96,165,250,0.06)',
                 }}
               >
-                <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.62)' }}>Копировать в:</span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>Копировать в:</span>
                 {(weekTargets ?? []).map((target) => (
                   <button
                     key={target.index}
@@ -3628,12 +3628,12 @@ const SessionListInner: React.FC<{
                   </button>
                 ))}
                 {(weekTargets ?? []).length === 0 && (
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>
+                  <span style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>
                     других недель нет — добавьте неделю
                   </span>
                 )}
                 {(weekTargets ?? []).length > 0 && (weekTargets ?? []).every((target) => target.disabled) && (
-                  <span style={{ fontSize: 10, color: '#f59e0b' }}>все недели заполнены (7 дней)</span>
+                  <span style={{ fontSize: 10, color: 'var(--warning, #f59e0b)' }}>все недели заполнены (7 дней)</span>
                 )}
               </div>
             )}
@@ -3687,11 +3687,11 @@ const SessionListInner: React.FC<{
                     rows={2}
                     style={{
                       width: '100%',
-                      background: 'rgba(255,255,255,0.04)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                       border: `1px solid ${ACCENT_LINE}`,
                       borderRadius: 8,
                       padding: '8px 10px',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       fontSize: 11,
                       resize: 'vertical',
                       minHeight: 44,
@@ -3706,11 +3706,11 @@ const SessionListInner: React.FC<{
                       width: '100%',
                       minHeight: 44,
                       fontSize: 11,
-                      background: 'rgba(255,255,255,0.04)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                       border: `1px solid ${ACCENT_LINE}`,
                       borderRadius: 8,
                       padding: '8px 10px',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   />
                   <input
@@ -3722,11 +3722,11 @@ const SessionListInner: React.FC<{
                       width: '100%',
                       minHeight: 44,
                       fontSize: 11,
-                      background: 'rgba(255,255,255,0.04)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                       border: `1px solid ${ACCENT_LINE}`,
                       borderRadius: 8,
                       padding: '8px 10px',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   />
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -3745,14 +3745,14 @@ const SessionListInner: React.FC<{
                         width: 90,
                         minHeight: 44,
                         fontSize: 11,
-                        background: 'rgba(255,255,255,0.04)',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                         border: `1px solid ${ACCENT_LINE}`,
                         borderRadius: 8,
                         padding: '8px 10px',
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     />
-                    <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>⏱ мин</span>
+                    <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>⏱ мин</span>
                   </div>
                   {/* DUP/PRO: переопределение фазы и характера сессии (экспорт/CSV/DUP читают эти поля). */}
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -3878,7 +3878,7 @@ const SessionListInner: React.FC<{
             ...CARD_ACTION,
             width: '100%',
             borderColor: 'rgba(0,230,138,0.25)',
-            background: 'linear-gradient(180deg, rgba(0,230,138,0.10), rgba(255,255,255,0.02))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
             ...(atSessionLimit ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
           }}
           onClick={addSession}
@@ -3891,12 +3891,12 @@ const SessionListInner: React.FC<{
         >
           <span style={{ fontSize: 18 }}>＋</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#00e68a' }}>Добавить тренировочный день</span>
-            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>пустой день — назначьте Пн–Вс и фокус</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>Добавить тренировочный день</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>пустой день — назначьте Пн–Вс и фокус</span>
           </div>
         </button>
         {atSessionLimit && (
-          <div role="status" style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>
+          <div role="status" style={{ fontSize: 10, color: 'var(--warning, #f59e0b)', fontWeight: 700 }}>
             ⚠ Лимит {MAX_SESSIONS_PER_WEEK} дней в неделе: 8-й день сделает программу несохраняемой
           </div>
         )}
@@ -3919,8 +3919,8 @@ const SessionListInner: React.FC<{
               disabled={atSessionLimit}
             >
               <span style={{ fontSize: 16 }}>{t.icon}</span>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>{t.label}</span>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{t.blocks.length} упр. · готово</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{t.label}</span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>{t.blocks.length} упр. · готово</span>
             </button>
           ))}
         </div>
@@ -4524,9 +4524,9 @@ const BlockList: React.FC<{
         <div
           className="editor-empty-exercises"
           style={{
-            background: 'rgba(255,255,255,0.02)',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
             border: '1px dashed rgba(255,255,255,0.08)',
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: 12,
           }}
         >
@@ -4535,9 +4535,9 @@ const BlockList: React.FC<{
               style={{
                 width: 24,
                 height: 24,
-                borderRadius: 12,
-                background: '#00e68a',
-                color: '#06281c',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--accent, #00e68a)',
+                color: 'var(--accent-contrast, #06281c)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -4547,15 +4547,15 @@ const BlockList: React.FC<{
             >
               1
             </span>
-            <span className="editor-empty-exercises__title" style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
+            <span className="editor-empty-exercises__title" style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
               Шаг 1 — выберите группу мышц
             </span>
             <span
               style={{
                 marginLeft: 'auto',
                 fontSize: 10,
-                color: 'rgba(255,255,255,0.45)',
-                background: 'rgba(255,255,255,0.05)',
+                color: 'var(--text-faint, rgba(248,250,252,0.48))',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                 borderRadius: 6,
                 padding: '2px 6px',
               }}
@@ -4565,12 +4565,12 @@ const BlockList: React.FC<{
           </div>
           <div
             className="editor-empty-exercises__text"
-            style={{ fontSize: 10, color: 'rgba(255,255,255,0.60)', lineHeight: 1.5, marginTop: 6 }}
+            style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.5, marginTop: 6 }}
           >
             Выберите карточку — покажем упражнения под ваш зал, уровень и травмы.{' '}
-            <span style={{ color: '#a78bfa', fontWeight: 700 }}>Фиолетовые — слабые (+10%).</span> Далее:{' '}
-            <span style={{ color: '#fff', fontWeight: 700 }}>Шаг 2</span> — выберите упражнение,{' '}
-            <span style={{ color: '#fff', fontWeight: 700 }}>Шаг 3</span> — настройте подходы. Или «⚡ Заполнить пустые»
+            <span style={{ color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>Фиолетовые — слабые (+10%).</span> Далее:{' '}
+            <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Шаг 2</span> — выберите упражнение,{' '}
+            <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Шаг 3</span> — настройте подходы. Или «⚡ Заполнить пустые»
             — весь день за 1 клик.
           </div>
           <div className="editor-card-grid">
@@ -4632,7 +4632,7 @@ const BlockList: React.FC<{
                           ? {
                               ...CARD_BTN,
                               border: '1px solid rgba(167,139,250,0.30)',
-                              background: 'linear-gradient(180deg, rgba(167,139,250,0.12), rgba(255,255,255,0.02))',
+                              background: 'rgba(167,139,250,0.14)',
                             }
                           : CARD_BTN
                     }
@@ -4654,7 +4654,7 @@ const BlockList: React.FC<{
                           style={{
                             fontSize: 9,
                             fontWeight: 800,
-                            color: '#a78bfa',
+                            color: 'var(--accent-purple, #a78bfa)',
                             background: 'rgba(167,139,250,0.14)',
                             border: '1px solid rgba(167,139,250,0.22)',
                             borderRadius: 6,
@@ -4687,14 +4687,14 @@ const BlockList: React.FC<{
                 gap: 6,
                 marginTop: 6,
                 padding: 8,
-                borderRadius: 10,
-                background: 'rgba(0,230,138,0.06)',
-                border: '1px solid rgba(0,230,138,0.15)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                 alignItems: 'stretch',
               }}
             >
               <div className="editor-quick-filter-bar" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                   {GROUP_RU[quickGroup] ?? quickGroup}
                 </span>
                 <span style={{ fontSize: 10, color: DIM, fontWeight: 600, whiteSpace: 'nowrap' }}>
@@ -4730,11 +4730,11 @@ const BlockList: React.FC<{
                   placeholder="🔍 Фильтр по названию…"
                   style={{
                     flex: 1,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     borderRadius: 8,
                     padding: '6px 8px',
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     fontSize: 11,
                     minHeight: 32,
                   }}
@@ -4749,7 +4749,7 @@ const BlockList: React.FC<{
                     borderRadius: 6,
                     fontSize: 10,
                     border: 'none',
-                    background: 'rgba(255,255,255,0.06)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                     color: DIM,
                     cursor: 'pointer',
                   }}
@@ -4799,7 +4799,7 @@ const BlockList: React.FC<{
                         : ex.isWeak
                           ? '1px solid rgba(167,139,250,0.22)'
                           : '1px solid rgba(59,130,246,0.25)',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     <span
@@ -4834,7 +4834,7 @@ const BlockList: React.FC<{
                             border: '1px solid rgba(167,139,250,0.20)',
                             borderRadius: 6,
                             padding: '1px 4px',
-                            color: '#a78bfa',
+                            color: 'var(--accent-purple, #a78bfa)',
                           }}
                         >
                           слабая
@@ -4860,9 +4860,9 @@ const BlockList: React.FC<{
                       gridColumn: '1/-1',
                       padding: '8px 10px',
                       borderRadius: 8,
-                      border: '1px solid rgba(0,230,138,0.25)',
-                      background: 'rgba(0,230,138,0.06)',
-                      color: '#00e68a',
+                      border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                      color: 'var(--accent, #00e68a)',
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -4890,7 +4890,7 @@ const BlockList: React.FC<{
                 borderRadius: 8,
                 background: 'rgba(245,158,11,0.10)',
                 border: '1px solid rgba(245,158,11,0.30)',
-                color: '#f59e0b',
+                color: 'var(--warning, #f59e0b)',
                 fontSize: 11,
                 fontWeight: 700,
                 lineHeight: 1.35,
@@ -4903,7 +4903,7 @@ const BlockList: React.FC<{
             <span>УПРАЖНЕНИЯ</span>
             <span>{blocks.length} шт.</span>
             {selected.size > 0 && (
-              <span style={{ marginLeft: 8, fontSize: 10, color: '#00e68a' }}>выделено {selected.size}</span>
+              <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--accent, #00e68a)' }}>выделено {selected.size}</span>
             )}
           </div>
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', padding: '4px 0' }}>
@@ -4915,8 +4915,8 @@ const BlockList: React.FC<{
                 minWidth: 44,
                 minHeight: 44,
                 borderRadius: 6,
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                 color: DIM,
                 cursor: 'pointer',
               }}
@@ -4931,7 +4931,7 @@ const BlockList: React.FC<{
                 minWidth: 44,
                 minHeight: 44,
                 borderRadius: 6,
-                border: '1px solid rgba(255,255,255,0.08)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: 'transparent',
                 color: DIM,
                 cursor: 'pointer',
@@ -5017,7 +5017,7 @@ const BlockList: React.FC<{
                     borderRadius: 6,
                     border: '1px solid rgba(245,158,11,0.25)',
                     background: 'rgba(245,158,11,0.08)',
-                    color: '#f59e0b',
+                    color: 'var(--warning, #f59e0b)',
                     cursor: 'pointer',
                   }}
                 >
@@ -5033,7 +5033,7 @@ const BlockList: React.FC<{
                     borderRadius: 6,
                     border: '1px solid rgba(245,158,11,0.25)',
                     background: 'rgba(245,158,11,0.08)',
-                    color: '#f59e0b',
+                    color: 'var(--warning, #f59e0b)',
                     cursor: 'pointer',
                   }}
                 >
@@ -5081,7 +5081,7 @@ const BlockList: React.FC<{
                     borderRadius: 6,
                     border: '1px solid rgba(167,139,250,0.25)',
                     background: 'rgba(167,139,250,0.08)',
-                    color: '#a78bfa',
+                    color: 'var(--accent-purple, #a78bfa)',
                     cursor: 'pointer',
                   }}
                 >
@@ -5095,7 +5095,7 @@ const BlockList: React.FC<{
                     minWidth: 44,
                     minHeight: 44,
                     borderRadius: 6,
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'transparent',
                     color: DIM,
                     cursor: 'pointer',
@@ -5113,7 +5113,7 @@ const BlockList: React.FC<{
                     borderRadius: 6,
                     border: '1px solid rgba(239,68,68,0.25)',
                     background: 'rgba(239,68,68,0.08)',
-                    color: '#ef4444',
+                    color: 'var(--danger, #ef4444)',
                     cursor: 'pointer',
                   }}
                 >
@@ -5192,7 +5192,7 @@ const BlockList: React.FC<{
                                 flexDirection: 'row',
                                 gap: 8,
                                 border: '1px solid rgba(167,139,250,0.28)',
-                                background: 'linear-gradient(180deg, rgba(167,139,250,0.10), rgba(255,255,255,0.02))',
+                                background: 'rgba(167,139,250,0.14)',
                               }
                             : { ...CARD_BTN, minHeight: 48, padding: '8px 10px', flexDirection: 'row', gap: 8 }
                       }
@@ -5223,13 +5223,13 @@ const BlockList: React.FC<{
                 flexDirection: 'column',
                 gap: 6,
                 padding: '6px 8px',
-                borderRadius: 10,
-                background: 'rgba(0,230,138,0.06)',
-                border: '1px solid rgba(0,230,138,0.15)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
               }}
             >
               <div className="editor-quick-filter-bar" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                   {GROUP_RU[quickGroup] ?? quickGroup}
                 </span>
                 <span style={{ fontSize: 10, color: DIM, fontWeight: 600, whiteSpace: 'nowrap' }}>
@@ -5244,11 +5244,11 @@ const BlockList: React.FC<{
                   placeholder="🔍 Фильтр…"
                   style={{
                     flex: 1,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     borderRadius: 8,
                     padding: '5px 8px',
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     fontSize: 10,
                     minHeight: 30,
                   }}
@@ -5263,7 +5263,7 @@ const BlockList: React.FC<{
                     borderRadius: 6,
                     fontSize: 10,
                     border: 'none',
-                    background: 'rgba(255,255,255,0.06)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                     color: DIM,
                     cursor: 'pointer',
                   }}
@@ -5305,7 +5305,7 @@ const BlockList: React.FC<{
                       textAlign: 'left',
                       background: 'rgba(59,130,246,0.08)',
                       border: '1px solid rgba(59,130,246,0.22)',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     <span style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa' }}>+ {ex.name}</span>
@@ -5328,9 +5328,9 @@ const BlockList: React.FC<{
                       gridColumn: '1/-1',
                       padding: '8px 10px',
                       borderRadius: 8,
-                      border: '1px solid rgba(0,230,138,0.25)',
-                      background: 'rgba(0,230,138,0.06)',
-                      color: '#00e68a',
+                      border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                      color: 'var(--accent, #00e68a)',
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -5432,7 +5432,7 @@ const BlockList: React.FC<{
             <div
               style={{
                 fontSize: 10,
-                color: '#a78bfa',
+                color: 'var(--accent-purple, #a78bfa)',
                 background: 'rgba(167,139,250,0.10)',
                 border: '1px solid rgba(167,139,250,0.22)',
                 borderRadius: 6,
@@ -5444,10 +5444,10 @@ const BlockList: React.FC<{
               }}
             >
               <span>⊕ Суперсет</span>
-              <span style={{ color: 'rgba(255,255,255,0.65)' }}>
+              <span style={{ color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                 с {blocks.find((bl) => bl.id === b.supersetWith)?.exerciseName || '—'}
               </span>
-              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>без отдыха</span>
+              <span style={{ fontSize: 9, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>без отдыха</span>
             </div>
           )}
           {/* Ряд 1: drag + тип + упражнение + мышца + сеты */}
@@ -5627,12 +5627,12 @@ const BlockList: React.FC<{
                 flexWrap: 'wrap',
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(0,230,138,0.08)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                 border: '1px solid rgba(0,230,138,0.2)',
                 alignItems: 'center',
               }}
             >
-              <span style={{ fontSize: 10, color: '#00e68a', fontWeight: 700 }}>↗ Переместить в:</span>
+              <span style={{ fontSize: 10, color: 'var(--accent, #00e68a)', fontWeight: 700 }}>↗ Переместить в:</span>
               {otherSessions.map((os) => (
                 <button
                   key={os.idx}
@@ -5649,7 +5649,7 @@ const BlockList: React.FC<{
                     fontSize: 10,
                     minHeight: 32,
                     borderColor: 'rgba(0,230,138,0.25)',
-                    color: '#00e68a',
+                    color: 'var(--accent, #00e68a)',
                   }}
                 >
                   {os.name}
@@ -5698,7 +5698,7 @@ const BlockList: React.FC<{
                     borderTop: '1px dashed rgba(255,255,255,0.06)',
                   }}
                 >
-                  <span style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>🔥 Разминка:</span>
+                  <span style={{ fontSize: 10, color: 'var(--warning, #f59e0b)', fontWeight: 700 }}>🔥 Разминка:</span>
                   {warmup.map((wu, i) => (
                     <span key={i} style={{ fontSize: 10, color: DIM }}>
                       {wu.bar ? `гриф ${wu.load}кг×${wu.reps}` : `${wu.load}кг×${wu.reps}`}
@@ -5749,9 +5749,9 @@ const BlockList: React.FC<{
                     }}
                   >
                     <span style={{ fontSize: 10, color: '#22c55e', fontWeight: 750 }}>⏱</span>
-                    <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)' }}>
-                      темп <b style={{ color: '#fff' }}>{spec.notation}</b> · отдых{' '}
-                      <b style={{ color: '#fff' }}>{rest}s</b> · TUT <b style={{ color: '#fff' }}>~{tut}s</b>
+                    <span style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
+                      темп <b style={{ color: 'var(--text, #f8fafc)' }}>{spec.notation}</b> · отдых{' '}
+                      <b style={{ color: 'var(--text, #f8fafc)' }}>{rest}s</b> · TUT <b style={{ color: 'var(--text, #f8fafc)' }}>~{tut}s</b>
                     </span>
                     <button
                       style={{
@@ -5822,7 +5822,7 @@ const BlockList: React.FC<{
                   border: '1px solid rgba(167,139,250,0.2)',
                 }}
               >
-                <span style={{ fontSize: 11, color: '#a78bfa', fontWeight: 700 }}>⊕ Суперсет с:</span>
+                <span style={{ fontSize: 11, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>⊕ Суперсет с:</span>
                 <ExerciseLabPicker
                   value={blocks.find((bl) => bl.id === b.supersetWith)?.exerciseName || ''}
                   muscle={b.muscle}
@@ -5927,7 +5927,7 @@ const BlockList: React.FC<{
               aria-label="Удалить упражнение"
               style={{
                 ...ICON_CARD_BTN,
-                color: '#ef4444',
+                color: 'var(--danger, #ef4444)',
                 borderColor: 'rgba(239,68,68,0.22)',
                 background: 'rgba(239,68,68,0.08)',
               }}
@@ -5945,7 +5945,7 @@ const BlockList: React.FC<{
                   border: '1px solid rgba(245,158,11,0.18)',
                 }}
               >
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #f59e0b)', marginBottom: 4 }}>
                   🔄 Замены для «{b.exerciseName}»:
                 </div>
                 {substResults.map((r, ri) => (
@@ -5961,8 +5961,8 @@ const BlockList: React.FC<{
                       borderRadius: 4,
                       fontSize: 10,
                       cursor: 'pointer',
-                      background: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: DIM_STRONG,
                     }}
                   >
@@ -5994,8 +5994,8 @@ const BlockList: React.FC<{
         >
           <span style={{ fontSize: 16 }}>＋</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.1 }}>
-            <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>Упражнение</span>
-            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>база/изоляция + сеты</span>
+            <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>Упражнение</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>база/изоляция + сеты</span>
           </div>
         </button>
         <button
@@ -6012,7 +6012,7 @@ const BlockList: React.FC<{
           <span style={{ fontSize: 16 }}>📥</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.1 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: '#06b6d4' }}>Вставить</span>
-            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>из буфера</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>из буфера</span>
           </div>
         </button>
       </div>
@@ -6321,9 +6321,9 @@ const SetEditor: React.FC<{
           style={{
             fontSize: 11,
             fontWeight: 800,
-            color: 'rgba(255,255,255,0.55)',
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            color: 'var(--text-muted, rgba(248,250,252,0.58))',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             borderRadius: 20,
             padding: '2px 8px',
           }}
@@ -6342,7 +6342,7 @@ const SetEditor: React.FC<{
             padding: '4px 8px',
             fontSize: 10,
             fontWeight: 700,
-            color: 'rgba(255,255,255,0.45)',
+            color: 'var(--text-faint, rgba(248,250,252,0.48))',
             borderBottom: '1px solid rgba(255,255,255,0.06)',
           }}
         >
@@ -6377,9 +6377,9 @@ const SetEditor: React.FC<{
               fontSize: 10,
               padding: '3px 8px',
               borderRadius: 6,
-              border: '1px solid rgba(255,255,255,0.08)',
-              background: 'rgba(255,255,255,0.04)',
-              color: 'rgba(255,255,255,0.60)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              color: 'var(--text-dim, rgba(248,250,252,0.68))',
               cursor: 'pointer',
             }}
           >
@@ -6395,9 +6395,9 @@ const SetEditor: React.FC<{
               fontSize: 10,
               padding: '3px 8px',
               borderRadius: 6,
-              border: '1px solid rgba(255,255,255,0.08)',
-              background: 'rgba(255,255,255,0.04)',
-              color: 'rgba(255,255,255,0.60)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              color: 'var(--text-dim, rgba(248,250,252,0.68))',
               cursor: 'pointer',
             }}
           >
@@ -6409,8 +6409,8 @@ const SetEditor: React.FC<{
         <div
           key={i}
           style={{
-            background: 'rgba(0,230,138,0.05)',
-            border: '1px solid rgba(0,230,138,0.14)',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
             borderRadius: 8,
             padding: '6px 8px',
           }}
@@ -6434,7 +6434,7 @@ const SetEditor: React.FC<{
                 textAlign: 'center',
                 fontSize: 11,
                 fontWeight: 800,
-                color: 'rgba(255,255,255,0.55)',
+                color: 'var(--text-muted, rgba(248,250,252,0.58))',
               }}
             >
               {i + 1}
@@ -6476,9 +6476,9 @@ const SetEditor: React.FC<{
                     lineHeight: 1,
                     padding: 0,
                     borderRadius: 3,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--text, #f8fafc)',
                     cursor: 'pointer',
                   }}
                 >
@@ -6499,9 +6499,9 @@ const SetEditor: React.FC<{
                     lineHeight: 1,
                     padding: 0,
                     borderRadius: 3,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--text, #f8fafc)',
                     cursor: 'pointer',
                   }}
                 >
@@ -6539,9 +6539,9 @@ const SetEditor: React.FC<{
                     lineHeight: 1,
                     padding: 0,
                     borderRadius: 3,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--text, #f8fafc)',
                     cursor: 'pointer',
                   }}
                 >
@@ -6558,9 +6558,9 @@ const SetEditor: React.FC<{
                     lineHeight: 1,
                     padding: 0,
                     borderRadius: 3,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--text, #f8fafc)',
                     cursor: 'pointer',
                   }}
                 >
@@ -6665,9 +6665,9 @@ const SetEditor: React.FC<{
                     lineHeight: 1,
                     padding: 0,
                     borderRadius: 3,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--text, #f8fafc)',
                     cursor: 'pointer',
                   }}
                 >
@@ -6684,9 +6684,9 @@ const SetEditor: React.FC<{
                     lineHeight: 1,
                     padding: 0,
                     borderRadius: 3,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--text, #f8fafc)',
                     cursor: 'pointer',
                   }}
                 >
@@ -6715,7 +6715,7 @@ const SetEditor: React.FC<{
                 className="bb-set-calc"
                 style={{
                   border: 'none',
-                  background: 'rgba(0,230,138,0.12)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                   color: ACCENT,
                   cursor: 'pointer',
                   fontSize: 11,
@@ -6792,7 +6792,7 @@ const SetEditor: React.FC<{
               style={{
                 border: 'none',
                 background: 'rgba(239,68,68,0.08)',
-                color: '#ef4444',
+                color: 'var(--danger, #ef4444)',
                 cursor: 'pointer',
                 fontSize: 11,
                 padding: '4px 8px',
@@ -6815,13 +6815,13 @@ const SetEditor: React.FC<{
               flexWrap: 'wrap',
               padding: '6px 8px',
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <span
               className="editor-techniques-label"
-              style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.45)' }}
+              style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}
             >
               Техники:
             </span>
@@ -6886,7 +6886,7 @@ const SetEditor: React.FC<{
                 borderTop: '1px dashed rgba(255,255,255,0.1)',
               }}
             >
-              <span style={{ fontSize: 11, color: '#f59e0b', fontWeight: 700 }}>↓ Дроп:</span>
+              <span style={{ fontSize: 11, color: 'var(--warning, #f59e0b)', fontWeight: 700 }}>↓ Дроп:</span>
               <DecimalInput
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 40, minHeight: 44 }}
                 value={s.dropWeight ?? 0}
@@ -6920,7 +6920,7 @@ const SetEditor: React.FC<{
                 borderTop: '1px dashed rgba(255,255,255,0.1)',
               }}
             >
-              <span style={{ fontSize: 11, color: '#a78bfa', fontWeight: 700 }}>Мини:</span>
+              <span style={{ fontSize: 11, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>Мини:</span>
               <NumericDraftInput
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 34, minHeight: 44 }}
                 value={s.miniReps ?? 0}
@@ -6992,9 +6992,9 @@ const SetEditor: React.FC<{
         }}
         onClick={add}
       >
-        <span style={{ fontSize: 14, color: '#00e68a' }}>＋</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>Добавить подход</span>
-        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>RIR/вес/отдых</span>
+        <span style={{ fontSize: 14, color: 'var(--accent, #00e68a)' }}>＋</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)' }}>Добавить подход</span>
+        <span style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>RIR/вес/отдых</span>
       </button>
       <div
         style={{
@@ -7007,7 +7007,7 @@ const SetEditor: React.FC<{
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>📋 Шаблоны сетов</span>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>📋 Шаблоны сетов</span>
           <span style={{ fontSize: 10, color: DIM }}>карточки — 1 клик применит</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 6 }}>
@@ -7044,8 +7044,8 @@ const SetEditor: React.FC<{
                   setWeightMode(deriveWeightMode(nextSets[0]));
                 }}
               >
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>{key}</span>
-                <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>{key}</span>
+                <span style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                   {tmpl.sets}×{tmpl.reps} · RIR{tmpl.rir}
                 </span>
               </button>
@@ -7145,7 +7145,7 @@ const PLSetEditor: React.FC<{
                 style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 56, minHeight: 44 }}
                 onCommit={(pct) => updSet(i, { pct })}
               />
-              {w != null && <span style={{ fontSize: 10, color: '#a78bfa', fontWeight: 700 }}>→ {w}кг</span>}
+              {w != null && <span style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>→ {w}кг</span>}
               <span style={{ fontSize: 10, color: DIM }}>×</span>
               <NumericDraftInput
                 ariaLabel="Повторения"
@@ -7197,7 +7197,7 @@ const PLSetEditor: React.FC<{
                 style={{
                   border: 'none',
                   background: 'transparent',
-                  color: '#ef4444',
+                  color: 'var(--danger, #ef4444)',
                   cursor: 'pointer',
                   fontSize: 11,
                   padding: '4px 8px',
@@ -7222,9 +7222,9 @@ const PLSetEditor: React.FC<{
         }}
         onClick={addSet}
       >
-        <span style={{ fontSize: 14, color: '#a78bfa' }}>＋</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>Сет</span>
-        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>%×повт×RIR</span>
+        <span style={{ fontSize: 14, color: 'var(--accent-purple, #a78bfa)' }}>＋</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>Сет</span>
+        <span style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>%×повт×RIR</span>
       </button>
     </div>
   );
@@ -7832,7 +7832,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ ...panelStyle('#a78bfa'), padding: 10 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa', marginBottom: 4 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', marginBottom: 4 }}>
             📋 Проф. ПЛ-цикл (immutable)
           </div>
           {cycle ? (
@@ -7853,7 +7853,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                   fontSize: 11,
                   marginTop: 6,
                   minHeight: 44,
-                  color: '#f59e0b',
+                  color: 'var(--warning, #f59e0b)',
                   borderColor: 'rgba(245,158,11,0.3)',
                 }}
                 onClick={async () => {
@@ -7882,7 +7882,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                     padding: '8px 12px',
                     fontSize: 11,
                     minHeight: 44,
-                    color: '#a78bfa',
+                    color: 'var(--accent-purple, #a78bfa)',
                     borderColor: 'rgba(167,139,250,0.3)',
                   }}
                   onClick={startCustomCycle}
@@ -7977,7 +7977,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
   return (
     <div ref={plRootRef} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ ...panelStyle('#a78bfa'), padding: 10 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa', marginBottom: 4 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', marginBottom: 4 }}>
           ✏ Свой ПЛ-цикл — полное редактирование ({weeks.length} нед)
         </div>
         <div style={{ fontSize: 10, color: DIM }}>
@@ -8062,7 +8062,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
           gap: 6,
         }}
       >
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>⚡ Быстрый старт ПЛ — шаблоны дней</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>⚡ Быстрый старт ПЛ — шаблоны дней</div>
         <div style={{ fontSize: 10, color: DIM }}>
           Добавьте день из шаблона в первую неделю (или заполните пустые дни 1 кликом).
         </div>
@@ -8099,7 +8099,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                 fontSize: 11,
                 minHeight: 36,
                 borderColor: 'rgba(167,139,250,0.25)',
-                color: '#a78bfa',
+                color: 'var(--accent-purple, #a78bfa)',
                 ...(firstWeekFull ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
               }}
             >
@@ -8140,7 +8140,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                 border: '1px dashed rgba(167,139,250,0.3)',
               }}
             >
-              <span style={{ fontSize: 10, color: '#a78bfa', fontWeight: 700 }}>⚡ Пустые дни — 1 клик</span>
+              <span style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>⚡ Пустые дни — 1 клик</span>
               <span style={{ fontSize: 10, color: DIM, flex: '1 1 180px' }}>
                 Заполнит каждый пустой день базовым шаблоном (Присед/Жим/Тяга)
               </span>
@@ -8151,8 +8151,8 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                   padding: '6px 12px',
                   fontSize: 11,
                   minHeight: 32,
-                  background: 'linear-gradient(135deg,#a78bfa,#7c3aed)',
-                  color: '#fff',
+                  background: 'var(--accent-purple, #a78bfa)',
+                  color: 'var(--text, #f8fafc)',
                 }}
                 onClick={fillEmptyPL}
               >
@@ -8166,7 +8166,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
       {/* Слабые точки ПЛ — диагностика по движениям */}
       <div style={{ ...CARD, padding: 10, borderLeft: '2px solid #ef4444' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#ef4444' }}>🎯 Слабые точки ПЛ-движений</div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--danger, #ef4444)' }}>🎯 Слабые точки ПЛ-движений</div>
           <span style={{ fontSize: 10, color: DIM }}>{weakWeek ? `→ Неделя ${weakWeek.week}` : '→ нет недель'}</span>
         </div>
         {weakWeek && weakDays.length > 0 ? (
@@ -8256,7 +8256,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                         cursor: 'pointer',
                         background: 'rgba(239,68,68,0.08)',
                         border: '1px solid rgba(239,68,68,0.20)',
-                        color: '#ef4444',
+                        color: 'var(--danger, #ef4444)',
                         fontWeight: 700,
                         minHeight: 44,
                         textAlign: 'left',
@@ -8436,7 +8436,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                   width: 'auto',
                   minWidth: 44,
                   marginLeft: 'auto',
-                  color: '#ef4444',
+                  color: 'var(--danger, #ef4444)',
                   borderColor: 'rgba(239,68,68,0.22)',
                   background: 'rgba(239,68,68,0.08)',
                   padding: '6px 10px',
@@ -8483,7 +8483,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                     style={{
                       padding: 8,
                       borderRadius: 8,
-                      background: 'rgba(255,255,255,0.03)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                       border: '1px solid rgba(255,255,255,0.05)',
                       outline: plDayTouch.overIdx === di ? '2px solid var(--accent, #00e68a)' : undefined,
                       outlineOffset: plDayTouch.overIdx === di ? -2 : undefined,
@@ -8626,7 +8626,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                           ...ICON_CARD_BTN,
                           width: 'auto',
                           minWidth: 44,
-                          color: '#ef4444',
+                          color: 'var(--danger, #ef4444)',
                           borderColor: 'rgba(239,68,68,0.22)',
                           background: 'rgba(239,68,68,0.08)',
                           padding: '6px 10px',
@@ -8673,7 +8673,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                         style={{
                           marginBottom: 6,
                           padding: '8px 10px',
-                          borderRadius: 10,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           background: 'rgba(167,139,250,0.06)',
                           border: '1px solid rgba(167,139,250,0.14)',
                           outline:
@@ -8857,7 +8857,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                               minWidth: 44,
                               height: 44,
                               minHeight: 44,
-                              color: '#ef4444',
+                              color: 'var(--danger, #ef4444)',
                               borderColor: 'rgba(239,68,68,0.22)',
                               background: 'rgba(239,68,68,0.08)',
                               fontSize: 11,
@@ -8892,7 +8892,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                       style={{
                         ...CARD_ACTION,
                         borderColor: 'rgba(0,230,138,0.18)',
-                        background: 'rgba(0,230,138,0.06)',
+                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                         padding: '8px 12px',
                         ...(d.exercises.length >= MAX_BLOCKS_PER_DAY ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
                       }}
@@ -8904,8 +8904,8 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                           : 'Добавить упражнение'
                       }
                     >
-                      <span style={{ fontSize: 14, color: '#00e68a' }}>＋</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>Упражнение</span>
+                      <span style={{ fontSize: 14, color: 'var(--accent, #00e68a)' }}>＋</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)' }}>Упражнение</span>
                     </button>
                     {d.exercises.length >= MAX_BLOCKS_PER_DAY && (
                       <div role="status" aria-live="polite" style={{ fontSize: 10, color: '#fcd34d', marginTop: 2 }}>
@@ -8930,9 +8930,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                       : 'Добавить тренировочный день'
                   }
                 >
-                  <span style={{ fontSize: 14, color: '#a78bfa' }}>＋</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>День</span>
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>Пн–Вс + фокус</span>
+                  <span style={{ fontSize: 14, color: 'var(--accent-purple, #a78bfa)' }}>＋</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>День</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>Пн–Вс + фокус</span>
                 </button>
                 {/* Быстрое добавление упражнений из каталога в выбранный день недели */}
                 <div
@@ -8946,7 +8946,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                     borderLeft: '3px solid #00e68a',
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                     ⚡ Быстрое добавление упражнений
                   </div>
                   {w.days.length === 0 ? (
@@ -9091,12 +9091,12 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                                   cursor: 'pointer',
                                   minHeight: 44,
                                   textAlign: 'left',
-                                  background: 'rgba(0,230,138,0.06)',
-                                  border: '1px solid rgba(0,230,138,0.18)',
-                                  color: '#fff',
+                                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                                  color: 'var(--text, #f8fafc)',
                                 }}
                               >
-                                <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>+ {ex.name}</span>
+                                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)' }}>+ {ex.name}</span>
                                 <span style={{ fontSize: 10, color: DIM }}>
                                   {ex.type === 'compound'
                                     ? '🏋️ База'
@@ -9116,9 +9116,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                                   gridColumn: '1/-1',
                                   padding: '8px 10px',
                                   borderRadius: 8,
-                                  border: '1px solid rgba(0,230,138,0.25)',
-                                  background: 'rgba(0,230,138,0.06)',
-                                  color: '#00e68a',
+                                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                  color: 'var(--accent, #00e68a)',
                                   fontSize: 11,
                                   fontWeight: 700,
                                   cursor: 'pointer',
@@ -9146,14 +9146,14 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
             flex: 1,
             minWidth: 140,
             borderColor: 'rgba(96,165,250,0.22)',
-            background: 'linear-gradient(180deg, rgba(96,165,250,0.10), rgba(255,255,255,0.02))',
+            background: 'var(--info-soft, rgba(56,189,248,0.14))',
           }}
           onClick={addWeek}
         >
           <span style={{ fontSize: 16, color: '#60a5fa' }}>＋</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.1 }}>
             <span style={{ fontSize: 11, fontWeight: 800, color: '#60a5fa' }}>Неделя</span>
-            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>фаза + делод</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>фаза + делод</span>
           </div>
         </button>
         <div
@@ -9161,16 +9161,16 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
             flex: 1,
             minWidth: 160,
             padding: '8px 10px',
-            borderRadius: 12,
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             display: 'flex',
             flexDirection: 'column',
             gap: 2,
           }}
         >
           <span style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>💡 Подсказка</span>
-          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', lineHeight: 1.3 }}>
+          <span style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.3 }}>
             Каждая 4-я неделя — делод (−30%). Ротация упражнения каждые 4 недели — защита суставов.
           </span>
         </div>
@@ -9197,7 +9197,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
           if (stale.length === 0) return null;
           return (
             <div style={{ ...CARD, padding: 10, borderLeft: '2px solid #f59e0b' }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b', marginBottom: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 6 }}>
                 🔄 Ротация ПЛ — устаревшие упражнения ({stale.length})
               </div>
               <div style={{ fontSize: 10, color: DIM, marginBottom: 6 }}>Клик — заменить на аналог из каталога.</div>
@@ -9223,7 +9223,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, flexWrap: 'wrap' }}>
                       <span style={{ color: DIM_STRONG, fontWeight: 700 }}>{name}</span>
-                      <span style={{ color: '#f59e0b', fontSize: 11 }}>{age} нед</span>
+                      <span style={{ color: 'var(--warning, #f59e0b)', fontSize: 11 }}>{age} нед</span>
                     </div>
                     {subs.length > 0 ? (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 4 }}>
@@ -9249,7 +9249,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                               cursor: 'pointer',
                               background: 'rgba(245,158,11,0.10)',
                               border: '1px solid rgba(245,158,11,0.25)',
-                              color: '#f59e0b',
+                              color: 'var(--warning, #f59e0b)',
                               fontWeight: 600,
                               minHeight: 32,
                             }}

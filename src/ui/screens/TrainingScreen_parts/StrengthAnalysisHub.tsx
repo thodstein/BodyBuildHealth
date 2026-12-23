@@ -46,19 +46,26 @@ function downloadFile(name: string, content: string, mime: string) {
   }
 }
 
-const ACCENT = '#00e68a';
-const GLASS: React.CSSProperties = { background: 'rgba(24,24,27,0.42)', border: '1px solid rgba(255,255,255,0.07)', backdropFilter: 'blur(12px)', transition: 'all 0.18s ease' };
-const CARD: React.CSSProperties = { ...GLASS, borderRadius: 14, padding: 12, marginBottom: 10, transition: 'all 0.18s ease' };
+const ACCENT = 'var(--accent, #00e68a)';
+const CARD: React.CSSProperties = {
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
+  padding: 12,
+  marginBottom: 10,
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
+  transition: 'border-color 0.18s ease, background-color 0.18s ease',
+};
 
 type StrengthAnalysisHubMode = '1rm' | 'vbt' | 'relstrength' | 'norms' | 'analytics';
 
 export interface HubSnapshot { sex: Sex; bw: number; squat: number; bench: number; dead: number; ohp: number }
 const MODE_DEFS: Array<{ m: StrengthAnalysisHubMode; label: string; icon: string; desc: string; accent: string }> = [
-  { m: '1rm', label: '1RM', icon: '🎯', desc: '7 формул, консенсус', accent: '#00e68a' },
-  { m: 'vbt', label: 'VBT', icon: '⚡', desc: 'Скорость штанги', accent: '#3b82f6' },
-  { m: 'relstrength', label: 'Отн. сила', icon: '⚖️', desc: 'DOTS/Wilks/IPF GL сравнение', accent: '#a855f7' },
-  { m: 'norms', label: 'Нормативы', icon: '🏆', desc: 'Разряды + очки + попытки', accent: '#f59e0b' },
-  { m: 'analytics', label: 'Аналитика', icon: '📊', desc: 'Процентили, соотношения, MEV', accent: '#22c55e' },
+  { m: '1rm', label: '1RM', icon: '🎯', desc: '7 формул, консенсус', accent: 'var(--accent, #00e68a)' },
+  { m: 'vbt', label: 'VBT', icon: '⚡', desc: 'Скорость штанги', accent: 'var(--info, #1e90ff)' },
+  { m: 'relstrength', label: 'Отн. сила', icon: '⚖️', desc: 'DOTS/Wilks/IPF GL сравнение', accent: 'var(--accent-purple, #a78bfa)' },
+  { m: 'norms', label: 'Нормативы', icon: '🏆', desc: 'Разряды + очки + попытки', accent: 'var(--warning, #ffa502)' },
+  { m: 'analytics', label: 'Аналитика', icon: '📊', desc: 'Процентили, соотношения, MEV', accent: 'var(--success, #2ed573)' },
 ];
 
 const SNAP_KEY = 'he_strength_hub_snapshot_v1';
@@ -191,34 +198,33 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
     minHeight: 44,
     padding: '8px 10px',
     borderRadius: 10,
-    border: '1px solid rgba(255,255,255,0.10)',
-    background: 'rgba(255,255,255,0.04)',
-    color: '#fff',
+    border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+    background: 'var(--surface-2, #181d26)',
+    color: 'var(--text, #f8fafc)',
     fontWeight: 700,
     fontSize: 11,
     cursor: 'pointer',
   };
 
   return (
-    <div className="train-strength" style={{ padding: '10px 8px 18px', color: '#fff', maxWidth: 760, margin: '0 auto' }}>
+    <div className="train-strength ath-scope" style={{ padding: '10px 8px 18px', color: 'var(--text, #f8fafc)', maxWidth: 760, margin: '0 auto' }}>
       {/* header */}
-      <div style={{ ...CARD, padding: '14px 14px 12px', background: 'linear-gradient(135deg,rgba(0,230,138,0.10),rgba(168,85,247,0.07))', border: '1px solid rgba(0,230,138,0.18)', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: -18, right: -18, width: 110, height: 110, borderRadius: 110, background: 'radial-gradient(circle,rgba(0,230,138,0.16),transparent 70%)', pointerEvents: 'none' }} />
+      <div style={{ ...CARD, padding: '14px 14px 12px', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', position: 'relative', overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 900, fontSize: 16 }}>🏋️</div>
+          <div style={{ width: 34, height: 34, borderRadius: 'var(--ath-radius-sm, 10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', color: ACCENT, fontWeight: 900, fontSize: 16 }}>🏋️</div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#fff', lineHeight: 1 }}>Анализ силы — единый центр</div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>Один снапшот (пол/вес/присед/жим/тяга) → 1RM + VBT + отн. сила + нормативы + аналитика. Без дублей.</div>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.1 }}>Анализ силы — единый центр</div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}>Один снапшот (пол/вес/присед/жим/тяга) → 1RM + VBT + отн. сила + нормативы + аналитика. Без дублей.</div>
           </div>
-          <span style={{ fontSize: 10, padding: '4px 8px', borderRadius: 20, background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.22)', color: ACCENT, fontWeight: 800, whiteSpace: 'nowrap' }}>без дублей</span>
+          <span style={{ fontSize: 10, padding: '4px 10px', borderRadius: 999, background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', color: ACCENT, fontWeight: 800, whiteSpace: 'nowrap' }}>без дублей</span>
         </div>
-        <div style={{ fontSize: 10, color: '#fff', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px', lineHeight: 1.45 }}>
-          <b style={{ color: '#fff' }}>Как работает:</b> вверху — единый ввод (пол/вес/3 движения). Он один раз питает все 5 секций ниже. <span style={{ color: ACCENT }}>1RM</span> — 7 формул + консенсус, <span style={{ color: '#3b82f6' }}>VBT</span> — скорость, <span style={{ color: '#a855f7' }}>отн. сила</span> — DOTS/Wilks/IPF GL, <span style={{ color: '#f59e0b' }}>нормативы</span> — разряды + попытки, <span style={{ color: '#22c55e' }}>аналитика</span> — процентили. Переключение вкладок не сбрасывает ввод.
+        <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '8px 10px', lineHeight: 1.45 }}>
+          <b style={{ color: 'var(--text, #f8fafc)' }}>Как работает:</b> вверху — единый ввод (пол/вес/3 движения). Он один раз питает все 5 секций ниже. <span style={{ color: ACCENT }}>1RM</span> — 7 формул + консенсус, <span style={{ color: 'var(--info, #1e90ff)' }}>VBT</span> — скорость, <span style={{ color: 'var(--accent-purple, #a78bfa)' }}>отн. сила</span> — DOTS/Wilks/IPF GL, <span style={{ color: 'var(--warning, #ffa502)' }}>нормативы</span> — разряды + попытки, <span style={{ color: 'var(--success, #2ed573)' }}>аналитика</span> — процентили. Переключение вкладок не сбрасывает ввод.
         </div>
       </div>
 
       {/* единый снапшот */}
-      <div style={{ ...CARD, border: '1px solid rgba(0,230,138,0.16)', background: 'linear-gradient(135deg,rgba(0,230,138,0.07),rgba(255,255,255,0.02))' }}>
+      <div style={{ ...CARD, border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🎛 Единый снапшот — ваши данные</div>
           <button
@@ -227,10 +233,10 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
             style={{
               minHeight: 44,
               padding: '6px 12px',
-              borderRadius: 10,
-              border: '1px solid rgba(96,165,250,0.35)',
-              background: 'rgba(96,165,250,0.10)',
-              color: '#93c5fd',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--info, #1e90ff)',
+              background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
+              color: 'var(--info, #1e90ff)',
               fontSize: 11,
               fontWeight: 700,
               cursor: 'pointer',
@@ -244,8 +250,8 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
           <PopupNumber label="Вес тела, кг" value={bw} min={30} max={250} suffix=" кг" onChange={setBw} />
           <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'center', paddingBottom: 2 }}>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 10, color: '#fff' }}>Тотал</div>
-              <div style={{ fontSize: 18, fontWeight: 900, color: ACCENT }}>{total} <span style={{ fontSize: 10, color: '#fff' }}>кг</span></div>
+              <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>Тотал</div>
+              <div style={{ fontSize: 18, fontWeight: 900, color: ACCENT }}>{total} <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>кг</span></div>
             </div>
           </div>
           <PopupNumber label="Присед, кг" value={squat} min={0} suffix=" кг" onChange={setSquat} />
@@ -254,17 +260,17 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6, marginTop: 8 }}>
           <PopupNumber label="Жим стоя, кг" value={ohp} min={0} suffix=" кг" onChange={setOhp} />
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <span style={{ fontSize: 10, color: '#fff' }}>DOTS</span><b style={{ color: ACCENT }}>{dots}</b>
-            <span style={{ fontSize: 10, color: '#fff' }}>· Wilks</span><b style={{ color: '#fff' }}>{wilks}</b>
-            <span style={{ fontSize: 10, color: '#fff' }}>· IPF GL</span><b style={{ color: '#fff' }}>{ipfgl}</b>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))' }}>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>DOTS</span><b style={{ color: ACCENT }}>{dots}</b>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>· Wilks</span><b style={{ color: 'var(--text, #f8fafc)' }}>{wilks}</b>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>· IPF GL</span><b style={{ color: 'var(--text, #f8fafc)' }}>{ipfgl}</b>
           </div>
         </div>
-        <div style={{ fontSize: 10, color: '#fff', marginTop: 8, padding: '7px 10px', borderRadius: 9, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
-          Отн. сила: <b style={{ color: '#a855f7' }}>{report.relative}×BW</b> · класс <b style={{ color: ACCENT }}>{report.classification.label}</b> · {sex === 'male' ? '♂ мужские' : '♀ женские'} коэф. · Тотал {total} кг при {bw} кг
+        <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', marginTop: 8, padding: '7px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', textAlign: 'center' }}>
+          Отн. сила: <b style={{ color: 'var(--accent-purple, #a78bfa)' }}>{report.relative}×BW</b> · класс <b style={{ color: ACCENT }}>{report.classification.label}</b> · {sex === 'male' ? '♂ мужские' : '♀ женские'} коэф. · Тотал {total} кг при {bw} кг
         </div>
         {ratioAlert && (
-          <div style={{ fontSize: 10, color: '#fbbf24', marginTop: 6, padding: '6px 10px', borderRadius: 9, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', textAlign: 'center' }}>
+          <div style={{ fontSize: 10.5, color: 'var(--warning, #ffa502)', marginTop: 6, padding: '6px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))', border: '1px solid var(--warn-soft, rgba(255, 165, 2, 0.14))', textAlign: 'center' }}>
             ⚖️ {ratioAlert}
           </div>
         )}
@@ -274,23 +280,23 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6, marginBottom: 10 }}>
         <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: `3px solid ${ACCENT}`, minHeight: 68 }}>
           <div style={{ fontSize: 10, fontWeight: 800, color: ACCENT, letterSpacing: 0.4, textTransform: 'uppercase' }}>🎯 Тотал</div>
-          <div style={{ fontSize: 18, fontWeight: 900, color: '#fff' }}>{total} <span style={{ fontSize: 10, color: '#fff' }}>кг</span></div>
-          <div style={{ fontSize: 10, color: '#fff' }}>{report.relative}×BW</div>
+          <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{total} <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>кг</span></div>
+          <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{report.relative}×BW</div>
         </div>
-        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid #3b82f6', minHeight: 68 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: '#3b82f6', letterSpacing: 0.4, textTransform: 'uppercase' }}>🏆 DOTS / Wilks</div>
-          <div style={{ fontSize: 16, fontWeight: 900, color: '#fff' }}>{dots} <span style={{ fontSize: 10, color: '#fff' }}>/ {wilks}</span></div>
-          <div style={{ fontSize: 10, color: '#fff' }}>IPF GL {ipfgl}</div>
+        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid var(--info, #1e90ff)', minHeight: 68 }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--info, #1e90ff)', letterSpacing: 0.4, textTransform: 'uppercase' }}>🏆 DOTS / Wilks</div>
+          <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{dots} <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>/ {wilks}</span></div>
+          <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>IPF GL {ipfgl}</div>
         </div>
-        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid #a855f7', minHeight: 68 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: '#a855f7', letterSpacing: 0.4, textTransform: 'uppercase' }}>📊 Уровень</div>
-          <div style={{ fontSize: 14, fontWeight: 900, color: '#fff' }}>{report.classification.label}</div>
-          <div style={{ fontSize: 10, color: '#fff' }}>{report.lifts.squat.class} / {report.lifts.bench.class} / {report.lifts.deadlift.class}</div>
+        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid var(--accent-purple, #a78bfa)', minHeight: 68 }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', letterSpacing: 0.4, textTransform: 'uppercase' }}>📊 Уровень</div>
+          <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{report.classification.label}</div>
+          <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{report.lifts.squat.class} / {report.lifts.bench.class} / {report.lifts.deadlift.class}</div>
         </div>
-        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid #f59e0b', minHeight: 68 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: '#f59e0b', letterSpacing: 0.4, textTransform: 'uppercase' }}>⚖️ Присед / Жим / Тяга</div>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>{squat} / {bench} / {dead}</div>
-          <div style={{ fontSize: 10, color: '#fff' }}>{ohp} стоя</div>
+        <div style={{ ...CARD, marginBottom: 0, padding: 10, borderLeft: '3px solid var(--warning, #ffa502)', minHeight: 68 }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--warning, #ffa502)', letterSpacing: 0.4, textTransform: 'uppercase' }}>⚖️ Присед / Жим / Тяга</div>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{squat} / {bench} / {dead}</div>
+          <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{ohp} стоя</div>
         </div>
       </div>
 
@@ -307,7 +313,7 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
               );
             });
           }}
-          style={{ ...btnStyle, flex: '1 1 160px', border: '1px solid rgba(0,230,138,0.22)', background: 'rgba(0,230,138,0.10)', color: ACCENT, fontWeight: 800 }}
+          style={{ ...btnStyle, flex: '1 1 160px', border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))', background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))', color: ACCENT, fontWeight: 800 }}
         >
           📋 Копировать сводку тренеру
         </button>
@@ -371,14 +377,14 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
             if (typeof fn === 'function') fn('calc_plates');
             else notifyToast('🧮 Блины: Тренировки → Объём-хаб → Блины', 'info');
           }}
-          style={{ ...btnStyle, border: '1px solid rgba(59,130,246,0.25)', background: 'rgba(59,130,246,0.08)', color: '#60a5fa' }}
+          style={{ ...btnStyle, border: '1px solid var(--info, #1e90ff)', background: 'var(--info-soft, rgba(56, 189, 248, 0.14))', color: 'var(--info, #1e90ff)' }}
         >
           🧮 Раскладка блинов →
         </button>
       </div>
 
       {/* навигация по блокам */}
-      <div style={{ position: 'static', margin: '-2px -8px 10px', padding: '8px', background: 'rgba(10,10,12,0.72)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+      <div style={{ position: 'static', margin: '-2px -8px 10px', padding: '8px', background: 'var(--surface-1, #12161d)', borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
         {MODE_DEFS.map(({ m, label, icon, desc, accent }) => (
           <button
             key={m}
@@ -387,9 +393,9 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
             title={desc}
             style={{
               flex: '0 0 auto', minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 20, cursor: 'pointer', fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap',
-              border: mode === m ? `1px solid ${accent}` : '1px solid rgba(255,255,255,0.08)',
-              background: mode === m ? `${accent}18` : 'rgba(255,255,255,0.04)',
-              color: mode === m ? accent : '#fff', transition: 'all 0.16s',
+              border: mode === m ? `1px solid ${accent}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+              background: mode === m ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+              color: mode === m ? accent : 'var(--text, #f8fafc)', transition: 'all 0.16s',
             }}
           >
             <span>{icon}</span> {label}
@@ -398,12 +404,12 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
       </div>
 
       {/* content */}
-      <div style={{ ...CARD, padding: 0, overflow: 'hidden', background: 'rgba(24,24,27,0.30)' }}>
-        <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ width: 26, height: 26, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${MODE_DEFS.find((x) => x.m === mode)!.accent}18`, border: `1px solid ${MODE_DEFS.find((x) => x.m === mode)!.accent}33`, fontSize: 14 }}>{MODE_DEFS.find((x) => x.m === mode)!.icon}</span>
+      <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
+        <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ width: 26, height: 26, borderRadius: 'var(--ath-radius-sm, 10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', fontSize: 14 }}>{MODE_DEFS.find((x) => x.m === mode)!.icon}</span>
           <div>
             <div style={{ fontSize: 12, fontWeight: 900, color: MODE_DEFS.find((x) => x.m === mode)!.accent }}>{MODE_DEFS.find((x) => x.m === mode)!.label} · {MODE_DEFS.find((x) => x.m === mode)!.desc}</div>
-            <div style={{ fontSize: 10, color: '#fff' }}>{mode === '1rm' ? 'Вес×повторы → 1RM' : mode === 'vbt' ? 'Скорость штанги → %1RM/вес' : mode === 'relstrength' ? 'DOTS/Wilks/IPF GL вне категорий' : mode === 'norms' ? 'Разряды + очки + попытки' : 'Процентили и объём'}</div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>{mode === '1rm' ? 'Вес×повторы → 1RM' : mode === 'vbt' ? 'Скорость штанги → %1RM/вес' : mode === 'relstrength' ? 'DOTS/Wilks/IPF GL вне категорий' : mode === 'norms' ? 'Разряды + очки + попытки' : 'Процентили и объём'}</div>
           </div>
         </div>
         <div style={{ padding: 10 }}>
@@ -415,7 +421,7 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
         </div>
       </div>
 
-      <div style={{ fontSize: 10, color: '#fff', textAlign: 'center', marginTop: 10, opacity: 0.9, lineHeight: 1.45 }}>
+      <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}>
         Единый хаб без дублей — ввод пол/вес/тотал один раз, все секции читают один снапшот. Формулы: Epley/Brzycki/Lander/Lombardi/Mayhew/O'Conner/Wathen (1RM), Gonzalez-Badillo VBT, DOTS (BVDK 2019)/Wilks (1994)/IPF GL (2020, classic/equipped/total/bench), Rippetoe/Kilgore + Israetel MEV/MAV/MRV.
       </div>
     </div>

@@ -29,20 +29,20 @@ const whyItem = (it: CombatExplanationItem, key: string) => (
       gap: 3,
       padding: '7px 9px',
       borderRadius: 8,
-      background: it.active ? 'rgba(255,255,255,0.025)' : 'rgba(245,158,11,0.04)',
-      border: it.active ? '0.5px solid rgba(255,255,255,0.06)' : '0.5px dashed rgba(245,158,11,0.22)',
+      background: it.active ? 'var(--surface-subtle, rgba(255,255,255,0.045))' : 'rgba(245,158,11,0.04)',
+      border: it.active ? '1px solid var(--border-subtle, rgba(255,255,255,0.08))' : '1px dashed rgba(245,158,11,0.22)',
       opacity: it.active ? 1 : 0.82,
     }}
   >
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 11.5, fontWeight: 800, color: '#fff' }}>{it.label}:</span>
-      <span style={{ fontSize: 11.5, fontWeight: 700, color: it.active ? '#d8b4fe' : '#fde68a' }}>{it.value}</span>
+      <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{it.label}:</span>
+      <span style={{ fontSize: 11.5, fontWeight: 700, color: it.active ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)' }}>{it.value}</span>
       {!it.active && (
         <span
           style={{
             fontSize: 9.5,
             fontWeight: 800,
-            color: '#fcd34d',
+            color: 'var(--warning, #ffa502)',
             background: 'rgba(245,158,11,0.10)',
             border: '0.5px solid rgba(245,158,11,0.24)',
             borderRadius: 6,
@@ -59,9 +59,9 @@ const whyItem = (it: CombatExplanationItem, key: string) => (
           marginLeft: 'auto',
           fontSize: 9.5,
           fontWeight: 700,
-          color: '#c4b5fd',
-          background: 'rgba(168,85,247,0.10)',
-          border: '0.5px solid rgba(168,85,247,0.20)',
+          color: 'var(--accent-purple, #a78bfa)',
+          background: 'rgba(167,139,250,0.10)',
+          border: '0.5px solid rgba(167,139,250,0.20)',
           borderRadius: 6,
           padding: '2px 6px',
           whiteSpace: 'nowrap',
@@ -70,7 +70,7 @@ const whyItem = (it: CombatExplanationItem, key: string) => (
         {it.basis}
       </span>
     </div>
-    <span style={{ fontSize: 10.5, color: '#fff', opacity: 0.78, lineHeight: 1.4 }}>{it.effect}</span>
+    <span style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', opacity: 0.78, lineHeight: 1.4 }}>{it.effect}</span>
   </div>
 );
 
@@ -101,9 +101,9 @@ export const CbWhyPanel: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
         flexDirection: 'column',
         gap: 8,
         padding: '8px 10px',
-        borderRadius: 12,
-        background: 'rgba(255,255,255,0.03)',
-        border: '0.5px solid rgba(168,85,247,0.22)',
+        borderRadius: 'var(--ath-radius-sm, 10px)',
+        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+        border: '0.5px solid rgba(167,139,250,0.22)',
       }}
     >
       <button
@@ -121,10 +121,10 @@ export const CbWhyPanel: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
           width: '100%',
           minHeight: 44,
           padding: '10px 12px',
-          borderRadius: 10,
-          border: '0.5px solid rgba(168,85,247,0.24)',
-          background: 'rgba(168,85,247,0.10)',
-          color: '#fff',
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          border: '0.5px solid rgba(167,139,250,0.24)',
+          background: 'rgba(167,139,250,0.10)',
+          color: 'var(--text, #f8fafc)',
           fontSize: 12,
           fontWeight: 800,
           cursor: 'pointer',
@@ -143,7 +143,7 @@ export const CbWhyPanel: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
           data-cb="why-teaser"
           style={{
             fontSize: 10.5,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             opacity: 0.75,
             lineHeight: 1.35,
             whiteSpace: 'nowrap',
@@ -177,7 +177,7 @@ export const CbWhyPanel: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
                     gap: 6,
                     fontSize: 12,
                     fontWeight: 800,
-                    color: '#e9d5ff',
+                    color: 'var(--accent-purple, #a78bfa)',
                   }}
                 >
                   <span aria-hidden>{g.icon}</span>
@@ -185,7 +185,7 @@ export const CbWhyPanel: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
                 </div>
                 {g.items.map((it, i) => whyItem(it, `${g.id}-${it.id}-${i}`))}
                 {!g.items.length && !isPed && (
-                  <div style={{ fontSize: 10.5, color: '#fff', opacity: 0.6, lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', opacity: 0.6, lineHeight: 1.4 }}>
                     Параметры не заданы.
                   </div>
                 )}
@@ -212,12 +212,12 @@ export const CbWhyPanel: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
                 border: '0.5px solid rgba(245,158,11,0.24)',
               }}
             >
-              <div style={{ fontSize: 11.5, fontWeight: 800, color: '#fcd34d' }}>⚠️ Нет данных</div>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--warning, #ffa502)' }}>⚠️ Нет данных</div>
               {gaps.map((gap) => (
                 <div
                   key={gap.id}
                   data-gap-id={gap.id}
-                  style={{ fontSize: 10.5, color: '#fff', opacity: 0.82, lineHeight: 1.4 }}
+                  style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', opacity: 0.82, lineHeight: 1.4 }}
                 >
                   • {gap.text}
                 </div>
@@ -256,9 +256,9 @@ export const CbExerciseWhy: React.FC<{ ex: CombatExercise; plan: CombatPlan; wee
           minHeight: 44,
           padding: '8px 12px',
           borderRadius: 8,
-          border: '0.5px solid rgba(168,85,247,0.22)',
-          background: 'rgba(168,85,247,0.07)',
-          color: '#d8b4fe',
+          border: '0.5px solid rgba(167,139,250,0.22)',
+          background: 'rgba(167,139,250,0.07)',
+          color: 'var(--accent-purple, #a78bfa)',
           fontSize: 11,
           fontWeight: 700,
           cursor: 'pointer',
@@ -278,13 +278,13 @@ export const CbExerciseWhy: React.FC<{ ex: CombatExercise; plan: CombatPlan; wee
             marginTop: 6,
             padding: '8px 10px',
             borderRadius: 8,
-            border: '0.5px solid rgba(168,85,247,0.20)',
-            background: 'rgba(0,0,0,0.16)',
+            border: '0.5px solid rgba(167,139,250,0.20)',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
           }}
         >
           {why.lines.map((line, i) => (
-            <div key={`${line.label}-${i}`} style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.4 }}>
-              <span style={{ fontWeight: 800, color: '#d8b4fe' }}>{line.label}:</span> {line.text}
+            <div key={`${line.label}-${i}`} style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
+              <span style={{ fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>{line.label}:</span> {line.text}
             </div>
           ))}
         </div>

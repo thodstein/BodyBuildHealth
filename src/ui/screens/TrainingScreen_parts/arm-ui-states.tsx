@@ -140,7 +140,7 @@ export class ArmErrorBoundary extends React.Component<
   render() {
     if (this.state.error) {
       return (
-        <div className="arm-v2 train-arm">
+        <div className="arm-v2 train-arm ath-scope">
           <div className="av2-card" role="alert">
             <h2 className="av2-title">ARM-планировщик: ошибка интерфейса</h2>
             <p className="av2-sub">{String(this.state.error?.message || this.state.error)}</p>

@@ -98,9 +98,9 @@ export const StrengthCueLibraryCard: React.FC = () => {
             style={{
               minHeight: 44,
               borderRadius: 10,
-              border: '0.5px solid rgba(84,84,88,0.40)',
-              background: 'rgba(255,255,255,0.06)',
-              color: '#fff',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
               padding: '8px 10px',
               fontSize: 14,
             }}
@@ -117,25 +117,25 @@ export const StrengthCueLibraryCard: React.FC = () => {
             key={e.id}
             data-cue-id={e.id}
             style={{
-              border: '0.5px solid rgba(84,84,88,0.34)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 12,
               padding: '8px 10px',
               display: 'flex',
               flexDirection: 'column',
               gap: 4,
-              background: 'rgba(58,58,60,0.30)',
+              background: 'var(--surface-2, #181d26)',
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
               <Highlight>{e.label}</Highlight>
             </div>
-            <div style={{ fontSize: 11, color: '#fff' }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
               <b>{L('Причина:', 'Cause:')}</b> {e.cause}
             </div>
-            <div style={{ fontSize: 11, color: '#fff' }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
               <b>Cue:</b> {e.cue}
             </div>
-            <div style={{ fontSize: 11, color: '#fff' }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
               <b>{L('Дриллы:', 'Drills:')}</b> {e.drills.join('; ')}
             </div>
             <div style={{ fontSize: 10, color: TEXT_3 }}>
@@ -146,7 +146,7 @@ export const StrengthCueLibraryCard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void handleCopy(e.id, cuesAsText(e))}
-                style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff', minHeight: 44 }}
+                style={{ ...BTN_SMALL, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', minHeight: 44 }}
               >
                 {copyStatus?.id === e.id && copyStatus.ok
                   ? L('Скопировано', 'Copied')

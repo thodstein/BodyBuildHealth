@@ -127,7 +127,7 @@ export const SupportModals: React.FC<SupportModalsProps> = ({
 
           <button onClick={handleApply} data-sup-cta="primary" style={{
             width:'100%', padding:'10px', borderRadius:8, border:'none', cursor:'pointer',
-            background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:700, fontSize:12, marginBottom:6,
+            background:'var(--accent, #00e68a)', color:'var(--accent-contrast, #06281c)', fontWeight:700, fontSize:12, marginBottom:6,
           }          }>✅ Применить уровень{modalWantJoint ? ' + суставы' : ''}{modalWantBoost ? ' + усиление' : ''}</button>
           <button onClick={() => setModalLevel(null)} style={{ width:'100%', padding:'8px', borderRadius:8, border:'1px solid var(--border)', background:'transparent', color:'var(--text-dim)', cursor:'pointer', fontSize:10 }}>Назад</button>
         </>
@@ -143,7 +143,7 @@ export const SupportModals: React.FC<SupportModalsProps> = ({
             }}>❌ Отклонить</button>
             <button onClick={() => { setModalWantJoint(true); setModalSubScreen('result'); }} style={{
               flex:1, padding:'10px', borderRadius:8, border:'none', cursor:'pointer',
-              background:'linear-gradient(135deg,#8b5cf6,#7c3aed)', color:'#fff', fontWeight:700, fontSize:11,
+              background:'var(--accent-purple, #a78bfa)', color:'var(--accent-contrast, #06281c)', fontWeight:700, fontSize:11,
             }}>✅ Принять и добавить</button>
           </div>
         </>
@@ -159,7 +159,7 @@ export const SupportModals: React.FC<SupportModalsProps> = ({
             }}>❌ Отклонить</button>
             <button onClick={() => { setModalWantBoost(true); setModalSubScreen('result'); }} style={{
               flex:1, padding:'10px', borderRadius:8, border:'none', cursor:'pointer',
-              background:'linear-gradient(135deg,#ef4444,#dc2626)', color:'#fff', fontWeight:700, fontSize:11,
+              background:'var(--danger, #ef4444)', color:'#fff', fontWeight:700, fontSize:11,
             }}>✅ Принять и усилить</button>
           </div>
         </>
@@ -220,7 +220,7 @@ export const SupportModals: React.FC<SupportModalsProps> = ({
           <p style={{ fontSize:9, color:'var(--text-dim)', marginBottom:8 }}>Буст-препараты подбираются динамически по механизмам риска — закрывают пробелы покрытия. Нажмите «Усилить» для активации.</p>
           <div style={{ display:'flex', gap:6 }}>
             <button onClick={() => { setShowModal(null); }} style={{ flex:1, padding:'8px', borderRadius:8, border:'1px solid var(--border)', background:'transparent', color:'var(--text-dim)', cursor:'pointer', fontSize:10 }}>Отмена</button>
-            <button onClick={() => { setBoostEnabled(true); calcSupport(); setShowModal(null); }} style={{ flex:1, padding:'8px', borderRadius:8, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#ef4444,#dc2626)', color:'#000', fontWeight:700, fontSize:10 }}>Усилить стек</button>
+            <button onClick={() => { setBoostEnabled(true); calcSupport(); setShowModal(null); }} style={{ flex:1, padding:'8px', borderRadius:8, border:'none', cursor:'pointer', background:'var(--danger, #ef4444)', color:'#fff', fontWeight:700, fontSize:10 }}>Усилить стек</button>
           </div>
         </>
       )}

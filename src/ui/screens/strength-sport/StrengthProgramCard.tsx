@@ -129,7 +129,7 @@ const FIT_LABEL_EN: Record<StrengthSportCatalogMatchFit, string> = {
 
 function fitTone(fit: StrengthSportCatalogMatchFit): { color: string; bg: string; border: string } {
   if (fit === 'ok') return { color: ACCENT, bg: ACCENT_SOFT, border: ACCENT_BORDER };
-  if (fit === 'external') return { color: ACCENT_HYBRID, bg: 'rgba(255,255,255,0.06)', border: SEPARATOR };
+  if (fit === 'external') return { color: ACCENT_HYBRID, bg: 'var(--surface-2, #181d26)', border: SEPARATOR };
   if (fit === 'blocked') return { color: ACCENT_STRONG, bg: STRONG_SOFT, border: ACCENT_STRONG };
   return { color: ACCENT_STRONG, bg: STRONG_SOFT, border: STRONG_BORDER };
 }
@@ -213,7 +213,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
       ? L('источник указан', 'source specified')
       : L('источник не указан', 'source not specified');
   const provTone = isExternal
-    ? { color: ACCENT_HYBRID, bg: 'rgba(255,255,255,0.06)', border: SEPARATOR }
+    ? { color: ACCENT_HYBRID, bg: 'var(--surface-2, #181d26)', border: SEPARATOR }
     : sourceStatus === 'explicit'
       ? { color: ACCENT, bg: ACCENT_SOFT, border: ACCENT_BORDER }
       : { color: ACCENT_STRONG, bg: STRONG_SOFT, border: STRONG_BORDER };
@@ -267,8 +267,8 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
         gap: 8,
         padding: 12,
         borderRadius: RADIUS_MD,
-        background: 'rgba(58,58,60,0.36)',
-        border: `0.5px solid ${selected ? ACCENT : GLASS_BORDER}`,
+        background: 'var(--surface-2, #181d26)',
+        border: `1px solid ${selected ? ACCENT : GLASS_BORDER}`,
         minWidth: 0,
         boxSizing: 'border-box',
         overflowWrap: 'anywhere',
@@ -294,7 +294,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
         <Badge
           style={badgeStyle}
           color={SPORT_COLOR_RU[item.sport] ?? TEXT_1}
-          bg="rgba(255,255,255,0.06)"
+          bg="var(--surface-2, #181d26)"
           border={SEPARATOR}
         >
           {L(SPORT_LABEL_RU[item.sport] ?? item.sport, SPORT_LABEL_EN[item.sport] ?? item.sport)}
@@ -412,7 +412,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
           aria-expanded={open}
           aria-label={`${previewLabel}: ${item.title}`}
           onClick={togglePreview}
-          style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
+          style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)' }}
         >
           {open ? L('Свернуть', 'Collapse') : L('Превью', 'Preview')}
         </button>
@@ -430,7 +430,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
               minHeight: 44,
               ...(selected
                 ? { border: `1px solid ${ACCENT}`, color: ACCENT, background: ACCENT_SOFT }
-                : { background: 'rgba(255,255,255,0.06)' }),
+                : { background: 'var(--surface-2, #181d26)' }),
               opacity: pickDisabled ? 0.5 : 1,
               cursor: pickDisabled ? 'not-allowed' : 'pointer',
             }}
@@ -468,7 +468,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
-            borderTop: `0.5px solid ${SEPARATOR}`,
+            borderTop: `1px solid ${SEPARATOR}`,
             paddingTop: 8,
             fontSize: 12.5,
             color: TEXT_2,
@@ -518,7 +518,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
                 <div
                   key={week.week}
                   style={{
-                    border: `0.5px solid ${SEPARATOR}`,
+                    border: `1px solid ${SEPARATOR}`,
                     borderRadius: 10,
                     padding: '6px 8px',
                     display: 'flex',

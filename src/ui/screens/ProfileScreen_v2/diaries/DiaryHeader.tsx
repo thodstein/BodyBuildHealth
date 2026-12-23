@@ -114,19 +114,14 @@ export const DiaryHeader: React.FC<{
     <header
       className="diary-header"
       style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 10,
+        position: 'static',
         padding: '11px 14px 10px',
         display: 'flex',
         gap: 8,
         flexWrap: 'wrap',
         alignItems: 'center',
-        background: 'rgba(16,16,20,0.86)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-        borderBottom: '1px solid rgba(255,255,255,0.07)',
-        boxShadow: '0 8px 28px rgba(0,0,0,0.32)',
+        background: 'var(--surface-1, #12161d)',
+        borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
       }}
     >
       {/* акцентная тонкая линия сверху */}
@@ -147,12 +142,10 @@ export const DiaryHeader: React.FC<{
         style={{
           minHeight: 44,
           padding: '9px 15px',
-          borderRadius: 13,
-          border: '1px solid rgba(255,255,255,0.14)',
-          background: 'rgba(255,255,255,0.07)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          color: '#fff',
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          background: 'var(--surface-2, #181d26)',
+          color: 'var(--text, #f8fafc)',
           fontSize: 13,
           fontWeight: 700,
           fontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
@@ -160,7 +153,6 @@ export const DiaryHeader: React.FC<{
           display: 'inline-flex',
           alignItems: 'center',
           gap: 6,
-          boxShadow: '0 2px 10px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.06)',
           whiteSpace: 'nowrap',
         }}
         onClick={onClose}
@@ -210,7 +202,6 @@ export const DiaryHeader: React.FC<{
         style={{
           ...btnPrimary(accent),
           minHeight: 44,
-          boxShadow: `0 6px 20px ${withAlpha(accent, '35')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
         }}
         onClick={onAdd}
       >
@@ -276,12 +267,10 @@ export const DiaryHeader: React.FC<{
                 maxHeight: 'min(64vh, 440px)',
                 overflowY: 'auto',
                 padding: 6,
-                borderRadius: 16,
-                background: 'rgba(22,22,26,0.92)',
-                backdropFilter: 'blur(20px) saturate(160%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-                border: `1px solid ${withAlpha(accent, '33')}`,
-                boxShadow: '0 18px 46px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,255,255,0.06)',
+                borderRadius: 'var(--ath-radius, 14px)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                boxShadow: 'var(--ath-shadow-card)',
                 display: 'grid',
                 gap: 2,
               }}

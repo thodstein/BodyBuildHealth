@@ -48,18 +48,18 @@ const cardStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   fontSize: 12,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.45,
 };
 
 const entryStyle: React.CSSProperties = {
-  border: '0.5px solid rgba(245,158,11,0.22)',
+  border: '1px solid rgba(245,158,11,0.22)',
   borderRadius: 12,
   padding: '8px 10px',
   display: 'flex',
   flexDirection: 'column',
   gap: 6,
-  background: 'rgba(58,58,60,0.30)',
+  background: 'var(--surface-2, #181d26)',
 };
 
 const SECTION_LABEL_STYLE: React.CSSProperties = {
@@ -67,7 +67,7 @@ const SECTION_LABEL_STYLE: React.CSSProperties = {
   fontWeight: 700,
   textTransform: 'uppercase',
   letterSpacing: 0.5,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
 };
 
 const LIST_STYLE: React.CSSProperties = {
@@ -78,7 +78,7 @@ const LIST_STYLE: React.CSSProperties = {
   gap: 3,
 };
 
-const ITEM_STYLE: React.CSSProperties = { fontSize: 12.5, color: '#fff', lineHeight: 1.45 };
+const ITEM_STYLE: React.CSSProperties = { fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 };
 
 const DISCLAIMER_TEXT =
   'Образовательный методический ориентир, не регламент конкретных соревнований и не медицинская рекомендация; регламент (вес/дистанция/лимит/разворот) задаёт контест.';
@@ -94,7 +94,7 @@ function EventEntry({
   return (
     <article data-sm-event-id={entry.id} data-sm-event-kind={entry.eventClass} style={entryStyle}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ fontSize: 14, fontWeight: 800, color: '#fff', lineHeight: 1.3 }}>{entry.label}</span>
+        <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>{entry.label}</span>
         <Badge>{entry.eventClass}</Badge>
         <Badge>{entry.format}</Badge>
       </div>
@@ -174,7 +174,7 @@ function EventEntry({
           data-copy-id={entry.id}
           aria-label={L(`Скопировать: ${entry.label}`, `Copy: ${entry.label}`)}
           onClick={() => onCopy(entry.id, entry.label, formatSmEventPlaybook(entry))}
-          style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+          style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
         >
           {L('📋 Копировать', '📋 Copy')}
         </button>

@@ -32,7 +32,7 @@ const PRESET_BTN: React.CSSProperties = {
   minWidth: 44,
   padding: '10px 12px',
   fontSize: 12,
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'flex-start',

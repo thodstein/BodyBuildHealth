@@ -2,11 +2,11 @@
  * manual-sticky-modal.test.tsx — закреплённая шапка ручного планировщика и
  * модальных окон (Библиотека/циклы), плюс поведение TrainingModal.
  *
- * Контракт:
- *  1. CSS: .manual-sticky-top и .editor-compactbar липкие (sticky + -webkit-sticky).
+ * Контракт (Athletic Precision: без плавающих шапок):
+ *  1. CSS: .manual-sticky-top и .editor-compactbar в потоке (relative, не sticky).
  *  2. В обеих ветках хаба ручного планировщика (пусто / есть программы) шапка
- *     обёрнута в .manual-sticky-top и остаётся на месте при прокрутке.
- *  3. Шапка TrainingModal закреплена внутри прокручиваемого диалога; Escape,
+ *     обёрнута в .manual-sticky-top (историческое имя класса, позиционирование в потоке).
+ *  3. Шапка TrainingModal в потоке диалога; Escape,
  *     фон и системная «назад» закрывают окно; фокус не выбивается ререндером.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -29,28 +29,27 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('закреплённая шапка ручного планировщика', () => {
-  it('styles.css: .manual-sticky-top и .editor-compactbar липкие', () => {
+describe('шапка ручного планировщика в потоке (без плавающих шапок)', () => {
+  it('styles.css: .manual-sticky-top и .editor-compactbar не sticky', () => {
     const css = readFileSync('src/styles.css', 'utf8');
     const stickyTop = css.match(/\.manual-sticky-top\s*\{([^}]*)\}/);
     expect(stickyTop, 'нет правила .manual-sticky-top').toBeTruthy();
-    expect(stickyTop![1]).toMatch(/position:\s*-webkit-sticky/);
-    expect(stickyTop![1]).toMatch(/position:\s*sticky/);
-    expect(stickyTop![1]).toMatch(/top:\s*0/);
+    expect(stickyTop![1]).toMatch(/position:\s*relative/);
+    expect(stickyTop![1]).not.toMatch(/position:\s*sticky/);
 
     const compact = css.match(/\.manual-constructor--editor \.editor-compactbar\s*\{([^}]*)\}/);
     expect(compact, 'нет правила .editor-compactbar').toBeTruthy();
-    expect(compact![1]).toMatch(/position:\s*-webkit-sticky/);
-    expect(compact![1]).toMatch(/position:\s*sticky/);
+    expect(compact![1]).toMatch(/position:\s*relative/);
+    expect(compact![1]).not.toMatch(/position:\s*sticky/);
   });
 
-  it('планировщик: шапка окна выбора конструктора (.training-planning .tp-head) липкая', () => {
+  it('планировщик: шапка окна выбора конструктора (.training-planning .tp-head) в потоке', () => {
     const src = readFileSync('src/ui/screens/TrainingScreen.tsx', 'utf8');
     const idx = src.indexOf('className="tp-head"');
     expect(idx, 'нет .tp-head в TrainingScreen.tsx').toBeGreaterThan(0);
     const block = src.slice(idx, idx + 600);
-    expect(block).toMatch(/position:\s*'sticky'/);
-    expect(block).toMatch(/top:\s*0/);
+    expect(block).not.toMatch(/position:\s*'sticky'/);
+    expect(block).toMatch(/position:\s*'relative'/);
   });
 
   it('пустой хаб: шапка .manual-head внутри .manual-sticky-top', () => {
@@ -69,8 +68,8 @@ describe('закреплённая шапка ручного планировщ�
   });
 });
 
-describe('TrainingModal: липкая шапка и закрытие', () => {
-  it('шапка закреплена внутри диалога и не уезжает со скроллом', () => {
+describe('TrainingModal: шапка в потоке и закрытие', () => {
+  it('шапка в потоке диалога (без sticky)', () => {
     render(
       <TrainingModal title="Библиотека" onClose={() => undefined}>
         <div style={{ height: 1200 }}>контент</div>
@@ -79,8 +78,7 @@ describe('TrainingModal: липкая шапка и закрытие', () => {
     const dialog = screen.getByRole('dialog', { name: 'Библиотека' });
     const head = dialog.querySelector('[data-training-modal-head]') as HTMLElement;
     expect(head).not.toBeNull();
-    expect(head.style.position).toBe('sticky');
-    expect(head.style.top).toBe('0px');
+    expect(head.style.position).toBe('relative');
     expect(head.textContent).toContain('Библиотека');
   });
 

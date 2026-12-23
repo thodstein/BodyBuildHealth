@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colors, withAlpha } from '../../ui';
+import { diaryDarkTokens } from '../diary-page-styles';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import { DiaryHeader } from '../DiaryHeader';
 import { saveCsvApk, printHtmlApk } from '../../../../../core/apk-share';
@@ -187,18 +188,15 @@ const TrendSpark: React.FC<{ row: WeightEntry; rows: WeightEntry[]; goalDir: 1 |
 };
 
 const thStyle: React.CSSProperties = {
-  position: 'sticky',
-  top: 0,
-  zIndex: 1,
-  background: '#1c1c1e',
+  background: 'var(--surface-2, #181d26)',
   padding: '10px 8px',
   textAlign: 'left',
-  borderBottom: '1px solid rgba(255,255,255,0.08)',
+  borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   fontSize: 11,
   fontWeight: 800,
   letterSpacing: '0.6px',
   textTransform: 'uppercase',
-  color: 'rgba(255,255,255,0.55)',
+  color: 'var(--text-muted, rgba(248,250,252,0.58))',
 };
 
 const sum: React.CSSProperties = {
@@ -1702,6 +1700,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       aria-label={pick(locale, 'Дневник веса и замеров', 'Weight and measurement diary')}
       tabIndex={-1}
       style={{
+        ...diaryDarkTokens,
         position: 'fixed',
         inset: 0,
         top: 0,
@@ -1709,7 +1708,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         right: 0,
         bottom: 0,
         zIndex: 2000,
-        background: `radial-gradient(1000px 560px at 14% -12%, ${withAlpha(colors.primary, '24')}, transparent 64%), radial-gradient(820px 480px at 100% -6%, ${withAlpha(colors.primary, '12')}, transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a`,
+        background: 'var(--surface-canvas, #090b0f)',
         color: c.text,
         overflowY: 'auto',
         overflowX: 'hidden',

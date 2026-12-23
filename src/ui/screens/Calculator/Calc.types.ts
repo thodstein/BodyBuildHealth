@@ -2,10 +2,11 @@ import type React from 'react';
 import type { CalculatorState, LabSlice } from '../../../engines/support-plan';
 
 export const GLASS: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.15)',
-  border: '1px solid rgba(255,255,255,0.04)',
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
   padding: 12,
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
 };
 
 export const PILL: React.CSSProperties = {
@@ -21,17 +22,17 @@ export const PILL: React.CSSProperties = {
 export const INPUT: React.CSSProperties = {
   width: '100%',
   background: 'rgba(0,0,0,0.3)',
-  border: '1px solid rgba(255,255,255,0.08)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   borderRadius: 8,
   padding: '6px 10px',
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   fontSize: 11,
   boxSizing: 'border-box',
 };
 
 export const LABEL: React.CSSProperties = {
   fontSize: 9,
-  color: 'var(--text-dim)',
+  color: 'var(--text-dim, rgba(248,250,252,0.68))',
   marginBottom: 2,
   display: 'block',
 };

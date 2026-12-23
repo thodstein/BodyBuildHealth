@@ -79,7 +79,7 @@ export const MonthHeatCard: React.FC<MonthHeatCardProps> = ({
       style={{
         padding: 16,
         borderRadius: 18,
-        background: 'linear-gradient(135deg, #18181b 0%, #1e1e22 100%)',
+        background: 'var(--surface-1, #12161d)',
         border: '1px solid rgba(255,255,255,0.06)',
         boxShadow: '0 6px 24px rgba(0,0,0,0.18)',
       }}

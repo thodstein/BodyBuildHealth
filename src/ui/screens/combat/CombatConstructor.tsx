@@ -305,7 +305,7 @@ const rangeStyle: React.CSSProperties = {
   borderRadius: 999,
   appearance: 'none' as any,
   WebkitAppearance: 'none' as any,
-  background: 'rgba(255,255,255,0.08)',
+  background: 'var(--surface-3, #202733)',
   outline: 'none',
   cursor: 'pointer',
 };
@@ -340,7 +340,17 @@ const CbSec: React.FC<{
   return (
     <section
       className="kit-section"
-      style={{ ...bbCardChrome(ACCENT), marginBottom: 0, display: 'flex', flexDirection: 'column' }}
+      style={{
+        ...bbCardChrome(ACCENT),
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        borderTop: '2px solid var(--accent-purple, #a78bfa)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
+        marginBottom: 0,
+        display: 'flex',
+        flexDirection: 'column',
+      }}
     >
       <button
         type="button"
@@ -358,7 +368,7 @@ const CbSec: React.FC<{
           flexWrap: 'wrap',
           padding: 0,
           margin: 0,
-          minHeight: 28,
+          minHeight: 44,
           cursor: 'pointer',
           background: 'none',
           border: 'none',
@@ -368,13 +378,29 @@ const CbSec: React.FC<{
         }}
       >
         {icon && (
-          <span aria-hidden style={bbIconTile(ACCENT)}>
+          <span
+            aria-hidden
+            style={{
+              ...bbIconTile(ACCENT),
+              background: 'rgba(167,139,250,0.14)',
+              border: '1px solid var(--accent-purple, #a78bfa)',
+              color: 'var(--accent-purple, #a78bfa)',
+            }}
+          >
             {icon}
           </span>
         )}
         <span style={{ ...bbCardTitle, flex: '1 1 auto', minWidth: 0 }}>{text}</span>
         {!open && summary && (
-          <span className="cb-sec-sum" style={bbCardBadge(ACCENT)}>
+          <span
+            className="cb-sec-sum"
+            style={{
+              ...bbCardBadge(ACCENT),
+              background: 'rgba(167,139,250,0.14)',
+              border: '1px solid var(--accent-purple, #a78bfa)',
+              color: 'var(--accent-purple, #a78bfa)',
+            }}
+          >
             {summary}
           </span>
         )}
@@ -383,7 +409,7 @@ const CbSec: React.FC<{
           style={{
             marginLeft: !open && summary ? 0 : 'auto',
             fontSize: 11,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
             transition: 'transform 0.2s',
             display: 'inline-block',
@@ -393,7 +419,7 @@ const CbSec: React.FC<{
         </span>
       </button>
       {open && subtitle ? (
-        <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: 6 }}>{subtitle}</div>
+        <div style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45, marginTop: 6 }}>{subtitle}</div>
       ) : null}
       <div
         data-collapsed={!open}
@@ -2576,7 +2602,7 @@ export const CombatConstructor: React.FC = () => {
           top: '50%',
           transform: 'translateY(-50%)',
           pointerEvents: 'none',
-          color: '#fff',
+          color: 'var(--text, #f8fafc)',
           fontSize: 12,
         }}
       >
@@ -2744,13 +2770,13 @@ export const CombatConstructor: React.FC = () => {
     /* Корень — 1-в-1 с ББ-авто: без своих отступов и maxWidth, их даёт
        хост окна конструктора (.tp-cbody). */
     <div
-      className="combat-constructor"
+      className="combat-constructor ath-scope"
       data-step={step}
       style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
     >
-      <style>{`input[type="range"]{ -webkit-appearance:none; appearance:none; height:6px; border-radius:999px; background:rgba(255,255,255,0.08); }
-        input[type="range"]::-webkit-slider-thumb{ -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#a855f7,#ec4899); border:2px solid #fff; box-shadow:0 2px 10px rgba(168,85,247,0.42); cursor:pointer; }
-        input[type="range"]::-moz-range-thumb{ width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#a855f7,#ec4899); border:2px solid #fff; box-shadow:0 2px 10px rgba(168,85,247,0.42); cursor:pointer; }
+      <style>{`input[type="range"]{ -webkit-appearance:none; appearance:none; height:6px; border-radius:999px; background:var(--surface-3, #202733); }
+        input[type="range"]::-webkit-slider-thumb{ -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent-purple, #a78bfa); border:2px solid var(--surface-1, #12161d); cursor:pointer; }
+        input[type="range"]::-moz-range-thumb{ width:18px; height:18px; border-radius:50%; background:var(--accent-purple, #a78bfa); border:2px solid var(--surface-1, #12161d); cursor:pointer; }
         input[type="date"]{ color-scheme: dark; }
       `}</style>
 
@@ -2758,11 +2784,7 @@ export const CombatConstructor: React.FC = () => {
       <div style={PLANNER_HEAD_BAR}>
         <span style={PLANNER_HEAD_TITLE}>🥊 Единоборства — PRO силовая</span>
         <span className="cb-hero-step">
-          <Badge
-            color="#fff"
-            bg="linear-gradient(135deg, rgba(168,85,247,0.28), rgba(236,72,153,0.22))"
-            border="rgba(255,255,255,0.14)"
-          >
+          <Badge color="var(--text, #f8fafc)" bg="rgba(167,139,250,0.18)" border="rgba(167,139,250,0.38)">
             {isReadyPath
               ? '📚 Готовые программы'
               : isFastPath
@@ -2798,7 +2820,7 @@ export const CombatConstructor: React.FC = () => {
               flex: '1 1 150px',
               padding: '12px 14px',
               fontSize: 13,
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
             }}
           >
             📚 Готовые программы
@@ -2819,7 +2841,7 @@ export const CombatConstructor: React.FC = () => {
               flex: '1 1 150px',
               padding: '12px 14px',
               fontSize: 13,
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
             }}
           >
             ⚙ Генерация по данным
@@ -2868,38 +2890,52 @@ export const CombatConstructor: React.FC = () => {
         <div className="cb-status" style={{ ...ROW, justifyContent: 'space-between', gap: 8 }}>
           <div style={ROW}>
             {plan && (
-              <Badge color="#fff" bg="rgba(168,85,247,0.16)" border="rgba(168,85,247,0.30)" icon="📋">
+              <Badge color="var(--text, #f8fafc)" bg="rgba(167,139,250,0.16)" border="rgba(167,139,250,0.30)" icon="📋">
                 План {plan.weeks}нед · {plan.patternId}
               </Badge>
             )}
             {outsideMetrics && (
-              <Badge color="#c4b5fd" bg="rgba(168,85,247,0.10)" border="rgba(168,85,247,0.18)" icon="🥋">
+              <Badge
+                color="var(--accent-purple, #a78bfa)"
+                bg="rgba(167,139,250,0.10)"
+                border="rgba(167,139,250,0.18)"
+                icon="🥋"
+              >
                 Вне зала ×{outsideMetrics.volumeMultiplier}
               </Badge>
             )}
             {acwr && (
               <Badge
-                color={acwr.zone === 'dangerous' ? '#fecaca' : acwr.zone === 'caution' ? '#fde68a' : '#d8b4fe'}
+                color={
+                  acwr.zone === 'dangerous'
+                    ? 'var(--danger, #ff4757)'
+                    : acwr.zone === 'caution'
+                      ? 'var(--warning, #ffa502)'
+                      : 'var(--accent-purple, #a78bfa)'
+                }
                 bg={
                   acwr.zone === 'dangerous'
                     ? 'rgba(239,68,68,0.14)'
                     : acwr.zone === 'caution'
                       ? 'rgba(245,158,11,0.12)'
-                      : 'rgba(168,85,247,0.12)'
+                      : 'rgba(167,139,250,0.12)'
                 }
                 border={
                   acwr.zone === 'dangerous'
                     ? 'rgba(239,68,68,0.28)'
                     : acwr.zone === 'caution'
                       ? 'rgba(245,158,11,0.24)'
-                      : 'rgba(168,85,247,0.22)'
+                      : 'rgba(167,139,250,0.22)'
                 }
               >
                 ACWR {acwr.ratio} · {ruLabel(ZONE_RU, acwr.zone)}
               </Badge>
             )}
             {mevCalibration && Object.keys(mevCalibration).length > 0 && (
-              <span data-cb="mev-active" style={{ ...ROW, gap: 6, fontSize: 11, color: '#e9d5ff', fontWeight: 700 }}>
+              <span
+                data-cb="mev-active"
+                style={{ ...ROW, gap: 6, fontSize: 11, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}
+              >
                 📐 MEV-калибровка: {Object.keys(mevCalibration).length} групп
                 <button
                   type="button"
@@ -2926,8 +2962,8 @@ export const CombatConstructor: React.FC = () => {
                 ...PLANNER_FLASH,
                 marginBottom: 0,
                 color: ACCENT,
-                background: 'rgba(168,85,247,0.10)',
-                border: '1px solid rgba(168,85,247,0.24)',
+                background: 'rgba(167,139,250,0.10)',
+                border: '1px solid rgba(167,139,250,0.24)',
               }}
             >
               {msg}
@@ -3029,7 +3065,7 @@ export const CombatConstructor: React.FC = () => {
                 minWidth: 44,
                 padding: '14px 16px',
                 fontSize: 13,
-                borderRadius: 14,
+                borderRadius: 'var(--ath-radius, 14px)',
               }}
             >
               ⚡ Собрать план за 1 клик
@@ -3076,14 +3112,16 @@ export const CombatConstructor: React.FC = () => {
                 flexDirection: 'column',
                 gap: 6,
                 padding: '12px 14px',
-                borderRadius: 14,
-                background: 'linear-gradient(180deg, rgba(168,85,247,0.10), rgba(20,22,28,0.55))',
-                border: '1px solid rgba(168,85,247,0.26)',
+                borderRadius: 'var(--ath-radius, 14px)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid rgba(167,139,250,0.26)',
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>⚙ PRO-детали параметров</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+                ⚙ PRO-детали параметров
+              </div>
               <div style={{ display: 'grid', gap: 4 }}>
                 {proRows.map((r) => (
                   <div
@@ -3094,16 +3132,16 @@ export const CombatConstructor: React.FC = () => {
                       gap: 8,
                       flexWrap: 'wrap',
                       padding: '4px 0',
-                      borderBottom: '0.5px solid rgba(255,255,255,0.06)',
+                      borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
-                    <span style={{ fontWeight: 700, color: '#d8b4fe' }}>{r.label}</span>
-                    <span style={{ fontWeight: 700, color: '#fff' }}>{r.value}</span>
-                    <span style={{ flex: '1 1 100%', color: '#fff', opacity: 0.86 }}>{r.effect}</span>
+                    <span style={{ fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>{r.label}</span>
+                    <span style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{r.value}</span>
+                    <span style={{ flex: '1 1 100%', color: 'var(--text, #f8fafc)', opacity: 0.86 }}>{r.effect}</span>
                   </div>
                 ))}
               </div>
-              <div style={{ fontSize: 10.5, lineHeight: 1.45, color: '#fff', opacity: 0.9 }}>
+              <div style={{ fontSize: 10.5, lineHeight: 1.45, color: 'var(--text, #f8fafc)', opacity: 0.9 }}>
                 Доступны все 7 шагов и сырые входы — блок «Про» лишь показывает сводку продвинутых параметров и их
                 эффект; сами параметры редактируются в шагах 1–3.
               </div>
@@ -3204,14 +3242,14 @@ export const CombatConstructor: React.FC = () => {
                         onChange={(e) => setWeeks(Number(e.target.value))}
                         style={{ flex: 1 }}
                       />
-                      <Highlight color="#a855f7">{weeks}</Highlight>
+                      <Highlight color="var(--accent-purple, #a78bfa)">{weeks}</Highlight>
                     </div>
                     <div
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         fontSize: 10,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         marginTop: 2,
                         fontVariantNumeric: 'tabular-nums',
                       }}
@@ -3230,14 +3268,14 @@ export const CombatConstructor: React.FC = () => {
                         onChange={(e) => changeDays(Number(e.target.value))}
                         style={{ flex: 1 }}
                       />
-                      <Highlight color="#a855f7">{days}×</Highlight>
+                      <Highlight color="var(--accent-purple, #a78bfa)">{days}×</Highlight>
                     </div>
                     <div
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         fontSize: 10,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         marginTop: 2,
                         fontVariantNumeric: 'tabular-nums',
                       }}
@@ -3248,10 +3286,15 @@ export const CombatConstructor: React.FC = () => {
                   </Field>
                 </div>
                 <div
-                  style={{ gridColumn: '1 / -1', height: 0.5, background: 'rgba(84,84,88,0.36)', margin: '4px 0' }}
+                  style={{
+                    gridColumn: '1 / -1',
+                    height: 0.5,
+                    background: 'var(--border-subtle, rgba(255,255,255,0.08))',
+                    margin: '4px 0',
+                  }}
                 />
                 <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 11, color: '#fff' }}>
+                  <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                     Акценты: <Highlight>шея</Highlight> · <Highlight>хват</Highlight> · <Highlight>ротация</Highlight> ·{' '}
                     <Highlight>кор</Highlight>
                   </span>
@@ -3294,29 +3337,29 @@ export const CombatConstructor: React.FC = () => {
                 <span
                   style={{
                     fontSize: 11,
-                    color: '#fff',
-                    background: 'rgba(168,85,247,0.08)',
+                    color: 'var(--text, #f8fafc)',
+                    background: 'rgba(167,139,250,0.08)',
                     padding: '6px 10px',
                     borderRadius: 8,
-                    border: '1px solid rgba(168,85,247,0.14)',
+                    border: '1px solid rgba(167,139,250,0.14)',
                   }}
                 >
-                  <Highlight color="#a855f7">50% Accum</Highlight> 6-10/RIR2-3 → <Highlight>30% Trans</Highlight>{' '}
-                  3-6/RIR1-2 → <Highlight>20% Real</Highlight> RIR4
+                  <Highlight color="var(--accent-purple, #a78bfa)">50% Accum</Highlight> 6-10/RIR2-3 →{' '}
+                  <Highlight>30% Trans</Highlight> 3-6/RIR1-2 → <Highlight>20% Real</Highlight> RIR4
                 </span>
                 <span
                   style={{
                     fontSize: 11,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     background: 'rgba(59,130,246,0.06)',
                     padding: '6px 10px',
                     borderRadius: 8,
                     border: '1px solid rgba(59,130,246,0.14)',
                   }}
                 >
-                  <Highlight color="#3b82f6">Alactic 8×10с</Highlight> ·{' '}
-                  <Highlight color="#3b82f6">Lactic 5×3мин</Highlight> ·{' '}
-                  <Highlight color="#3b82f6">Aerobic 40′</Highlight>
+                  <Highlight color="var(--info, #1e90ff)">Alactic 8×10с</Highlight> ·{' '}
+                  <Highlight color="var(--info, #1e90ff)">Lactic 5×3мин</Highlight> ·{' '}
+                  <Highlight color="var(--info, #1e90ff)">Aerobic 40′</Highlight>
                 </span>
               </div>
             </SectionCard>
@@ -3386,15 +3429,16 @@ export const CombatConstructor: React.FC = () => {
                   display: 'flex',
                   gap: 6,
                   flexWrap: 'wrap',
-                  background: 'rgba(255,255,255,0.03)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   padding: '8px 10px',
-                  borderRadius: 10,
-                  border: '0.5px solid rgba(255,255,255,0.06)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   fontSize: 11,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                 }}
               >
-                Профиль: <Highlight color="#a855f7">{sex === 'male' ? 'Мужской' : 'Женский'}</Highlight> ·{' '}
+                Профиль:{' '}
+                <Highlight color="var(--accent-purple, #a78bfa)">{sex === 'male' ? 'Мужской' : 'Женский'}</Highlight> ·{' '}
                 <Highlight>{bodyweight > 30 ? `${bodyweight}кг` : 'кг'}</Highlight> · <Highlight>{age} лет</Highlight>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px,1fr))', gap: 10 }}>
@@ -3467,10 +3511,10 @@ export const CombatConstructor: React.FC = () => {
                       className="cb-redflags"
                       style={{
                         fontSize: 11,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         background: scr.blocked ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)',
                         padding: '8px 10px',
-                        borderRadius: 10,
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
                         border: scr.blocked ? '0.5px solid rgba(239,68,68,0.24)' : '0.5px solid rgba(245,158,11,0.18)',
                       }}
                     >
@@ -3563,7 +3607,7 @@ export const CombatConstructor: React.FC = () => {
                   ]}
                 />
               </div>
-              <div style={{ fontSize: 10.5, color: '#fff' }}>
+              <div style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)' }}>
                 Cutoff экстензии 3.71 N/кг
                 {bodyweight > 30
                   ? ` (≈${(bodyweight * 0.378).toFixed(1)}кг при ${bodyweight}кг)`
@@ -3628,9 +3672,9 @@ export const CombatConstructor: React.FC = () => {
                 onClick={() => setShowExactWM((v) => !v)}
                 style={{
                   ...BTN,
-                  background: showExactWM ? 'rgba(168,85,247,0.14)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${showExactWM ? 'rgba(168,85,247,0.28)' : 'rgba(255,255,255,0.07)'}`,
-                  color: showExactWM ? '#d8b4fe' : '#fff',
+                  background: showExactWM ? 'rgba(167,139,250,0.14)' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: `1px solid ${showExactWM ? 'rgba(167,139,250,0.28)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                  color: showExactWM ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)',
                   fontSize: 11,
                 }}
               >
@@ -3692,10 +3736,10 @@ export const CombatConstructor: React.FC = () => {
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 10,
-                        background: 'rgba(0,0,0,0.18)',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                         padding: 12,
-                        borderRadius: 12,
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         maxHeight: 340,
                         overflowY: 'auto',
                       }}
@@ -3705,7 +3749,7 @@ export const CombatConstructor: React.FC = () => {
                           <div
                             style={{
                               fontSize: 11,
-                              color: '#c4b5fd',
+                              color: 'var(--accent-purple, #a78bfa)',
                               fontWeight: 800,
                               marginBottom: 6,
                               letterSpacing: 0.5,
@@ -3725,7 +3769,7 @@ export const CombatConstructor: React.FC = () => {
                               <label
                                 key={id}
                                 style={{
-                                  color: '#fff',
+                                  color: 'var(--text, #f8fafc)',
                                   fontSize: 11,
                                   fontWeight: 700,
                                   display: 'flex',
@@ -3783,9 +3827,9 @@ export const CombatConstructor: React.FC = () => {
                   style={{
                     ...HINT_SM,
                     padding: '10px 12px',
-                    borderRadius: 10,
-                    background: 'rgba(168,85,247,0.08)',
-                    border: '1px solid rgba(168,85,247,0.22)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'rgba(167,139,250,0.08)',
+                    border: '1px solid rgba(167,139,250,0.22)',
                   }}
                 >
                   {testSuggestion.pending.length ? (
@@ -4153,7 +4197,7 @@ export const CombatConstructor: React.FC = () => {
                           onChange={(e) => setOrsSodium(Number(e.target.value))}
                           style={{ flex: 1 }}
                         />
-                        <Highlight color="#a855f7">{orsSodium}</Highlight>
+                        <Highlight color="var(--accent-purple, #a78bfa)">{orsSodium}</Highlight>
                       </div>
                     </Field>
                     <Field
@@ -4170,7 +4214,7 @@ export const CombatConstructor: React.FC = () => {
                           onChange={(e) => setWeightCutFiber(Number(e.target.value))}
                           style={{ flex: 1 }}
                         />
-                        <Highlight color="#a855f7">{weightCutFiber} г</Highlight>
+                        <Highlight color="var(--accent-purple, #a78bfa)">{weightCutFiber} г</Highlight>
                       </div>
                     </Field>
                     <Field
@@ -4187,7 +4231,7 @@ export const CombatConstructor: React.FC = () => {
                           onChange={(e) => setWeightCutSteps(Number(e.target.value))}
                           style={{ flex: 1 }}
                         />
-                        <Highlight color="#64d2ff">{(weightCutSteps / 1000).toFixed(0)}к</Highlight>
+                        <Highlight color="var(--accent-cyan, #38bdf8)">{(weightCutSteps / 1000).toFixed(0)}к</Highlight>
                       </div>
                     </Field>
                   </div>
@@ -4248,7 +4292,12 @@ export const CombatConstructor: React.FC = () => {
                         style={
                           sparringEnabled
                             ? BTN
-                            : ({ ...BTN, background: ACCENT_GRAD, color: '#fff', border: 'none' } as any)
+                            : ({
+                                ...BTN,
+                                background: ACCENT_GRAD,
+                                color: 'var(--accent-contrast, #06281c)',
+                                border: 'none',
+                              } as any)
                         }
                       >
                         Общий учёт
@@ -4258,7 +4307,12 @@ export const CombatConstructor: React.FC = () => {
                         style={
                           !sparringEnabled
                             ? BTN
-                            : ({ ...BTN, background: ACCENT_GRAD, color: '#fff', border: 'none' } as any)
+                            : ({
+                                ...BTN,
+                                background: ACCENT_GRAD,
+                                color: 'var(--accent-contrast, #06281c)',
+                                border: 'none',
+                              } as any)
                         }
                       >
                         Декомпозиция спарринга
@@ -4272,10 +4326,10 @@ export const CombatConstructor: React.FC = () => {
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 12,
-                        background: 'rgba(0,0,0,0.14)',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                         padding: 12,
-                        borderRadius: 12,
-                        border: '0.5px solid rgba(255,255,255,0.06)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
                       <Field label="Сессий вне зала" hint={`${outside.sessionsPerWeek}×/нед`}>
@@ -4290,7 +4344,7 @@ export const CombatConstructor: React.FC = () => {
                             }
                             style={{ flex: 1 }}
                           />
-                          <Highlight color="#a855f7">{outside.sessionsPerWeek}×</Highlight>
+                          <Highlight color="var(--accent-purple, #a78bfa)">{outside.sessionsPerWeek}×</Highlight>
                         </div>
                         <div
                           style={{
@@ -4332,7 +4386,13 @@ export const CombatConstructor: React.FC = () => {
                             style={{ flex: 1 }}
                           />
                           <Highlight
-                            color={outside.avgSRPE >= 8 ? '#ff3b30' : outside.avgSRPE >= 6 ? '#ff9f0a' : '#a855f7'}
+                            color={
+                              outside.avgSRPE >= 8
+                                ? 'var(--danger, #ff4757)'
+                                : outside.avgSRPE >= 6
+                                  ? 'var(--warning, #ffa502)'
+                                  : 'var(--accent-purple, #a78bfa)'
+                            }
                           >
                             RPE {outside.avgSRPE}
                           </Highlight>
@@ -4375,10 +4435,10 @@ export const CombatConstructor: React.FC = () => {
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))',
                         gap: 10,
-                        background: 'rgba(0,0,0,0.14)',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                         padding: 12,
-                        borderRadius: 12,
-                        border: '0.5px solid rgba(255,255,255,0.06)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
                       {/* Э1.1: факт из журнала спарринга (7 дней) → счётчики и длительность */}
@@ -4387,9 +4447,9 @@ export const CombatConstructor: React.FC = () => {
                           data-cb="spar-journal"
                           style={{
                             ...BTN,
-                            background: 'rgba(236,72,153,0.16)',
-                            color: '#fff',
-                            border: '1px solid rgba(236,72,153,0.3)',
+                            background: 'rgba(244,114,182,0.16)',
+                            color: 'var(--text, #f8fafc)',
+                            border: '1px solid rgba(244,114,182,0.3)',
                           }}
                           onClick={() => {
                             try {
@@ -4423,7 +4483,7 @@ export const CombatConstructor: React.FC = () => {
                             onChange={(e) => setSparringHard(Number(e.target.value))}
                             style={{ flex: 1 }}
                           />
-                          <Highlight color="#ff3b30">{sparringHard}×</Highlight>
+                          <Highlight color="var(--danger, #ff4757)">{sparringHard}×</Highlight>
                         </div>
                       </Field>
                       <Field label="Технический спарринг" hint={`RPE 5.5 · 60мин`}>
@@ -4436,7 +4496,7 @@ export const CombatConstructor: React.FC = () => {
                             onChange={(e) => setSparringTech(Number(e.target.value))}
                             style={{ flex: 1 }}
                           />
-                          <Highlight color="#64d2ff">{sparringTech}×</Highlight>
+                          <Highlight color="var(--accent-cyan, #38bdf8)">{sparringTech}×</Highlight>
                         </div>
                       </Field>
                       <Field label="Борьба" hint={`RPE 7.5 · 75мин`}>
@@ -4449,7 +4509,7 @@ export const CombatConstructor: React.FC = () => {
                             onChange={(e) => setSparringWrest(Number(e.target.value))}
                             style={{ flex: 1 }}
                           />
-                          <Highlight color="#a855f7">{sparringWrest}×</Highlight>
+                          <Highlight color="var(--accent-purple, #a78bfa)">{sparringWrest}×</Highlight>
                         </div>
                       </Field>
                       <div style={{ gridColumn: '1 / -1' }}>
@@ -4477,7 +4537,13 @@ export const CombatConstructor: React.FC = () => {
                   >
                     {outsideMetrics ? (
                       <span>
-                        <Highlight color={outsideMetrics.interference === 'high' ? '#ff9f0a' : '#a855f7'}>
+                        <Highlight
+                          color={
+                            outsideMetrics.interference === 'high'
+                              ? 'var(--warning, #ffa502)'
+                              : 'var(--accent-purple, #a78bfa)'
+                          }
+                        >
                           {outsideMetrics.weeklyLoad} load
                         </Highlight>{' '}
                         → объём зала <Highlight>×{outsideMetrics.volumeMultiplier}</Highlight> (
@@ -4536,19 +4602,22 @@ export const CombatConstructor: React.FC = () => {
         <div className="cb-pane" data-pane="split" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <SectionCard icon="✨" title="Рекомендация" subtitle="Подбор сплита по дням, вне зала и уровню" accent>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12, color: '#fff' }}>Рекомендуем:</span>
-              <Highlight color="#a855f7">
+              <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>Рекомендуем:</span>
+              <Highlight color="var(--accent-purple, #a78bfa)">
                 {recommendCombatPattern(days, outside?.sessionsPerWeek || 0, level).name}
               </Highlight>
-              <Badge color="#c4b5fd" bg="rgba(168,85,247,0.12)" border="rgba(168,85,247,0.22)">
+              <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
                 {recommendCombatPattern(days, outside?.sessionsPerWeek || 0, level).sessionsPerRotation}×/нед
               </Badge>
             </div>
-            <div style={{ fontSize: 11, color: '#fff' }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
               {patternId
                 ? `Выбран: ${COMBAT_PATTERNS.find((p) => p.id === patternId)?.name}`
                 : 'Авто-подбор по дням и нагрузке'}{' '}
-              · модель <b style={{ color: '#fff' }}>{ruLabel(PERIODIZATION_RU, periodizationModel ?? 'atr_10')}</b>
+              · модель{' '}
+              <b style={{ color: 'var(--text, #f8fafc)' }}>
+                {ruLabel(PERIODIZATION_RU, periodizationModel ?? 'atr_10')}
+              </b>
             </div>
           </SectionCard>
 
@@ -4586,7 +4655,7 @@ export const CombatConstructor: React.FC = () => {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {COMBAT_CYCLE_LIBRARY.filter((c) => cycFilter === 'all' || c.discipline === cycFilter).map((c) => {
-                const edge = DISCIPLINE_COLOR[c.discipline] || '#a855f7';
+                const edge = DISCIPLINE_COLOR[c.discipline] || '#a78bfa';
                 return (
                   <div
                     key={c.id}
@@ -4594,25 +4663,25 @@ export const CombatConstructor: React.FC = () => {
                     style={{
                       textAlign: 'left',
                       padding: '12px 14px',
-                      borderRadius: 14,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       fontSize: 12,
-                      background: 'linear-gradient(180deg, rgba(255,255,255,0.035), rgba(20,22,28,0.55))',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      background: 'var(--surface-1, #12161d)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       borderLeft: `4px solid ${edge}`,
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{c.name}</span>
+                      <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{c.name}</span>
                       <span
                         className="cb-cycle-meta"
                         style={{
                           fontSize: 12,
                           fontWeight: 800,
-                          color: '#d8b4fe',
-                          background: 'rgba(168,85,247,0.18)',
+                          color: 'var(--accent-purple, #a78bfa)',
+                          background: 'rgba(167,139,250,0.18)',
                           padding: '5px 12px',
                           borderRadius: 22,
-                          border: '1px solid rgba(168,85,247,0.33)',
+                          border: '1px solid rgba(167,139,250,0.33)',
                           whiteSpace: 'nowrap',
                           fontVariantNumeric: 'tabular-nums',
                         }}
@@ -4639,11 +4708,11 @@ export const CombatConstructor: React.FC = () => {
                         style={{
                           fontSize: 11,
                           fontWeight: 700,
-                          color: '#fff',
-                          background: 'rgba(255,255,255,0.06)',
+                          color: 'var(--text, #f8fafc)',
+                          background: 'var(--surface-3, #202733)',
                           padding: '4px 10px',
                           borderRadius: 22,
-                          border: '1px solid rgba(255,255,255,0.08)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         {ruLabel(LEVEL_RU, c.level)}
@@ -4652,11 +4721,11 @@ export const CombatConstructor: React.FC = () => {
                         style={{
                           fontSize: 11,
                           fontWeight: 700,
-                          color: '#fff',
-                          background: 'rgba(255,255,255,0.06)',
+                          color: 'var(--text, #f8fafc)',
+                          background: 'var(--surface-3, #202733)',
                           padding: '4px 10px',
                           borderRadius: 22,
-                          border: '1px solid rgba(255,255,255,0.08)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         {GOAL_RU[c.goal] || c.goal}
@@ -4665,18 +4734,20 @@ export const CombatConstructor: React.FC = () => {
                         style={{
                           fontSize: 11,
                           fontWeight: 700,
-                          color: '#fff',
-                          background: 'rgba(255,255,255,0.06)',
+                          color: 'var(--text, #f8fafc)',
+                          background: 'var(--surface-3, #202733)',
                           padding: '4px 10px',
                           borderRadius: 22,
-                          border: '1px solid rgba(255,255,255,0.08)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
                         {ruLabel(PERIODIZATION_RU, c.periodizationModel ?? 'atr_10')}
                       </span>
                     </div>
-                    <div style={{ fontSize: 12, color: '#fff', marginTop: 6, lineHeight: 1.45 }}>{c.blurb}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.45 }}>
+                      {c.blurb}
+                    </div>
                     <button
                       onClick={() => {
                         setDiscipline(c.discipline);
@@ -4704,7 +4775,7 @@ export const CombatConstructor: React.FC = () => {
                         marginTop: 8,
                         padding: '12px 14px',
                         fontSize: 13,
-                        borderRadius: 14,
+                        borderRadius: 'var(--ath-radius, 14px)',
                       }}
                     >
                       ✦ Применить «{c.name}»
@@ -4735,48 +4806,52 @@ export const CombatConstructor: React.FC = () => {
                   style={{
                     textAlign: 'left',
                     padding: '12px 14px',
-                    borderRadius: 14,
+                    borderRadius: 'var(--ath-radius, 14px)',
                     fontSize: 12,
                     cursor: 'pointer',
                     transition: 'all 0.18s ease',
                     minHeight: 72,
-                    background: active
-                      ? 'linear-gradient(180deg, rgba(168,85,247,0.14), rgba(20,22,28,0.55))'
-                      : 'rgba(20,22,28,0.55)',
-                    border: active ? '1px solid rgba(168,85,247,0.55)' : '1px solid rgba(255,255,255,0.08)',
-                    borderLeft: `4px solid ${active ? '#a855f7' : 'rgba(255,255,255,0.14)'}`,
+                    background: active ? 'var(--surface-2, #181d26)' : 'var(--surface-1, #12161d)',
+                    border: active
+                      ? '1px solid rgba(167,139,250,0.55)'
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    borderLeft: `4px solid ${active ? 'var(--accent-purple, #a78bfa)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 15, fontWeight: 800, color: '#fff', minWidth: 0 }}>{p.name}</span>
+                    <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', minWidth: 0 }}>
+                      {p.name}
+                    </span>
                     <span
                       className="cb-split-freq"
                       style={{
                         fontSize: 12,
                         fontWeight: 800,
-                        color: active ? '#d8b4fe' : '#fff',
-                        background: active ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.06)',
+                        color: active ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)',
+                        background: active ? 'rgba(167,139,250,0.18)' : 'var(--surface-3, #202733)',
                         padding: '5px 12px',
                         borderRadius: 22,
-                        border: `1px solid ${active ? 'rgba(168,85,247,0.33)' : 'rgba(255,255,255,0.07)'}`,
+                        border: `1px solid ${active ? 'rgba(167,139,250,0.33)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                         whiteSpace: 'nowrap',
                       }}
                     >
                       {p.sessionsPerRotation}×/нед
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: '#fff', marginTop: 6, lineHeight: 1.45 }}>{p.description}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.45 }}>
+                    {p.description}
+                  </div>
                   <div
                     className="cb-split-preview"
                     style={{
                       fontSize: 12,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       marginTop: 6,
                       fontFamily: 'ui-monospace, monospace',
-                      background: 'rgba(0,0,0,0.18)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                       padding: '6px 8px',
-                      borderRadius: 10,
-                      border: '1px solid rgba(255,255,255,0.05)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     {preview}
@@ -4786,7 +4861,7 @@ export const CombatConstructor: React.FC = () => {
                       className="cb-split-active"
                       style={{
                         fontSize: 12,
-                        color: '#d8b4fe',
+                        color: 'var(--accent-purple, #a78bfa)',
                         fontWeight: 800,
                         marginTop: 6,
                         display: 'flex',
@@ -4799,8 +4874,8 @@ export const CombatConstructor: React.FC = () => {
                           width: 8,
                           height: 8,
                           borderRadius: '50%',
-                          background: '#a855f7',
-                          boxShadow: '0 0 10px #a855f7',
+                          background: 'var(--accent-purple, #a78bfa)',
+                          boxShadow: 'none',
                           flexShrink: 0,
                         }}
                       />{' '}
@@ -4824,7 +4899,13 @@ export const CombatConstructor: React.FC = () => {
           <button
             onClick={() => void build()}
             className="cb-build"
-            style={{ ...BTN_PRIMARY, width: '100%', padding: '14px 16px', fontSize: 13, borderRadius: 14 }}
+            style={{
+              ...BTN_PRIMARY,
+              width: '100%',
+              padding: '14px 16px',
+              fontSize: 13,
+              borderRadius: 'var(--ath-radius, 14px)',
+            }}
           >
             ✦ Собрать PRO-план {patternId ? `· ${patternId}` : ''} ·{' '}
             {ruLabel(PERIODIZATION_RU, periodizationModel ?? 'atr_10')}
@@ -4924,39 +5005,45 @@ export const CombatConstructor: React.FC = () => {
               className="cb-plan-stats"
               style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px,1fr))', gap: 8 }}
             >
-              <StatTile label="Недель" value={String(plan.weeks)} color="#a855f7" sub={plan.patternId} icon="📅" />
+              <StatTile
+                label="Недель"
+                value={String(plan.weeks)}
+                color="var(--accent-purple, #a78bfa)"
+                sub={plan.patternId}
+                icon="📅"
+              />
               <StatTile
                 label="Сессий"
                 value={String(plan.weeksData.reduce((a, w) => a + w.sessions.length, 0))}
-                color="#a855f7"
+                color="var(--accent-purple, #a78bfa)"
                 sub="за цикл"
                 icon="🗓️"
               />
               <StatTile
                 label="Сетов"
                 value={String(plan.weeksData.reduce((a, w) => a + (w.totalSets || 0), 0))}
-                color="#a855f7"
+                color="var(--accent-purple, #a78bfa)"
                 sub="за цикл"
                 icon="📊"
               />
               <StatTile
                 label="Тоннаж"
                 value={`${Math.round(plan.weeksData.reduce((a, w) => a + ((w as any).totalTonnage || 0), 0) / 1000)}т`}
-                color="#a855f7"
+                color="var(--accent-purple, #a78bfa)"
                 sub="за цикл"
                 icon="⚖️"
               />
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <Badge color="#a855f7" bg="rgba(168,85,247,0.12)" border="rgba(168,85,247,0.22)">
+              <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
                 {plan.discipline}
               </Badge>
-              <Badge color="#a855f7" bg="rgba(168,85,247,0.12)" border="rgba(168,85,247,0.22)">
+              <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
                 {plan.goal}
               </Badge>
               <Badge>{plan.patternId}</Badge>
               {(plan.inputSnapshot as any)?.fightDate && (
-                <Badge color="#ef4444" bg="rgba(239,68,68,0.10)" border="rgba(239,68,68,0.18)">
+                <Badge color="var(--danger, #ff4757)" bg="rgba(239,68,68,0.10)" border="rgba(239,68,68,0.18)">
                   🏁 бой {(plan.inputSnapshot as any).fightDate}
                 </Badge>
               )}
@@ -4967,16 +5054,24 @@ export const CombatConstructor: React.FC = () => {
                   key={w.week}
                   style={{
                     padding: '4px 8px',
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '0.5px solid rgba(255,255,255,0.06)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     fontSize: 11,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
                   Н{w.week} ·{' '}
-                  <Highlight color={w.deload ? '#f59e0b' : (w as any).taper ? '#60a5fa' : '#a855f7'}>
+                  <Highlight
+                    color={
+                      w.deload
+                        ? 'var(--warning, #ffa502)'
+                        : (w as any).taper
+                          ? 'var(--info, #1e90ff)'
+                          : 'var(--accent-purple, #a78bfa)'
+                    }
+                  >
                     {w.totalSets}
                   </Highlight>{' '}
                   сетов
@@ -4985,7 +5080,13 @@ export const CombatConstructor: React.FC = () => {
             </div>
             {plan.outsideMetrics && (
               <InfoBanner tone={plan.outsideMetrics.interference === 'high' ? 'warn' : 'info'}>
-                <Highlight color={plan.outsideMetrics.interference === 'high' ? '#ff9f0a' : '#a855f7'}>
+                <Highlight
+                  color={
+                    plan.outsideMetrics.interference === 'high'
+                      ? 'var(--warning, #ffa502)'
+                      : 'var(--accent-purple, #a78bfa)'
+                  }
+                >
                   {plan.outsideMetrics.weeklyLoad} load
                 </Highlight>{' '}
                 → объём <Highlight>×{plan.outsideMetrics.volumeMultiplier}</Highlight> ·{' '}
@@ -5005,18 +5106,18 @@ export const CombatConstructor: React.FC = () => {
               style={{
                 background: 'rgba(239,68,68,0.08)',
                 border: '0.5px solid rgba(239,68,68,0.24)',
-                borderRadius: 14,
+                borderRadius: 'var(--ath-radius, 14px)',
                 padding: '12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                 ⛔ Сборка заблокирована ({plan.validation.errors.length}) — до врача/исправления
               </div>
               {plan.validation.errors.map((e, i) => (
-                <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                <div key={i} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   • {e}
                 </div>
               ))}
@@ -5095,7 +5196,13 @@ export const CombatConstructor: React.FC = () => {
           {plan.rationale?.length ? (
             <CbSec title="📄 Подробный отчёт (текст)" summary={`${plan.rationale.length} строк`}>
               <div
-                style={{ fontSize: 11, color: '#fff', whiteSpace: 'pre-wrap', lineHeight: 1.5, padding: '10px 12px' }}
+                style={{
+                  fontSize: 11,
+                  color: 'var(--text, #f8fafc)',
+                  whiteSpace: 'pre-wrap',
+                  lineHeight: 1.5,
+                  padding: '10px 12px',
+                }}
               >
                 {buildCombatReport(plan)}
               </div>
@@ -5151,10 +5258,10 @@ export const CombatConstructor: React.FC = () => {
                     alignItems: 'center',
                     flexWrap: 'wrap',
                     padding: '6px 0',
-                    borderBottom: '0.5px solid rgba(255,255,255,0.06)',
+                    borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
-                  <span style={{ fontSize: 12, color: '#fff', flex: 1, minWidth: 140 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)', flex: 1, minWidth: 140 }}>
                     {sp.discipline} · {sp.weeks} нед · {sp.patternId} · {sp.validation?.ok ? '✅' : '⚠'}
                   </span>
                   <button data-cb="plan-load" style={BTN} onClick={() => loadCombatPlanIntoEditor(sp as CombatPlan)}>
@@ -5241,10 +5348,10 @@ export const CombatConstructor: React.FC = () => {
                   className="cb-export-blocked"
                   style={{
                     fontSize: 11,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     background: 'rgba(239,68,68,0.08)',
                     padding: '8px 10px',
-                    borderRadius: 10,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     border: '0.5px solid rgba(239,68,68,0.24)',
                   }}
                 >
@@ -5381,10 +5488,10 @@ export const CombatConstructor: React.FC = () => {
                 style={{
                   fontSize: 11,
                   color: TEXT_3,
-                  background: 'rgba(255,255,255,0.03)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   padding: '8px 10px',
-                  borderRadius: 10,
-                  border: '0.5px solid rgba(255,255,255,0.06)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   display: 'flex',
                   gap: 6,
                   flexWrap: 'wrap',

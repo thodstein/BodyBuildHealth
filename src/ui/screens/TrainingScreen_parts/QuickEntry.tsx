@@ -23,7 +23,7 @@ import { MobilityCheckinInline } from '../SRCBBScreen_parts/MobilitySessionPanel
 import { WarmupCheckinInline } from '../SRCBBScreen_parts/WarmupSessionPanel';
 import { CooldownCheckinInline } from '../SRCBBScreen_parts/CooldownSessionPanel';
 
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--accent, #00e68a)';
 
 interface QuickEntryProps {
   diary: StrengthDiary;
@@ -136,16 +136,16 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
           alignItems: 'center',
           gap: 8,
           padding: '6px 0',
-          borderBottom: '1px solid rgba(255,255,255,0.03)',
+          borderBottom: '1px solid var(--surface-subtle, rgba(255,255,255,0.045))',
           fontSize: 11,
         }}
       >
         <span style={{ fontWeight: 700, color: ACCENT, minWidth: 20 }}>#{setNumber}</span>
-        <span style={{ color: '#fff', fontWeight: 600 }}>
+        <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 600 }}>
           {formatWeight(set.weight, units)} × {set.reps}
         </span>
-        <span style={{ color: '#fff' }}>RPE {set.rpe > 0 ? set.rpe : '—'}</span>
-        <span style={{ color: '#fff' }}>RIR {set.rir == null ? '—' : set.rir}</span>
+        <span style={{ color: 'var(--text, #f8fafc)' }}>RPE {set.rpe > 0 ? set.rpe : '—'}</span>
+        <span style={{ color: 'var(--text, #f8fafc)' }}>RIR {set.rir == null ? '—' : set.rir}</span>
         <span style={{ color: ACCENT, marginLeft: 'auto', fontSize: 10 }}>
           {formatWeight(epley1RM(set.weight, set.reps), units)} 1RM
         </span>
@@ -156,12 +156,12 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
   const inputStyle: React.CSSProperties = {
     padding: '8px 6px',
     borderRadius: 6,
-    background: isBodyweight ? 'rgba(255,255,255,0.03)' : '#18181b',
-    border: '1px solid rgba(255,255,255,0.08)',
-    color: '#fff',
+    background: isBodyweight ? 'var(--surface-subtle, rgba(255,255,255,0.045))' : 'var(--surface-2, #181d26)',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    color: 'var(--text, #f8fafc)',
     fontSize: 12,
     textAlign: 'center' as const,
-    minHeight: 36,
+    minHeight: 44,
     opacity: isBodyweight ? 0.6 : 1,
     boxSizing: 'border-box' as const,
   };
@@ -182,8 +182,8 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
       className="train-diarysetrow"
       style={{
         padding: '8px 0',
-        borderBottom: '1px solid rgba(255,255,255,0.03)',
-        background: isCurrent ? 'rgba(0,230,138,0.03)' : 'transparent',
+        borderBottom: '1px solid var(--surface-subtle, rgba(255,255,255,0.045))',
+        background: isCurrent ? 'var(--surface-subtle, rgba(255,255,255,0.045))' : 'transparent',
         borderRadius: isCurrent ? 8 : 0,
       }}
     >
@@ -194,7 +194,7 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
           title={
             prevSet ? 'Прошлый раз: ' + formatSetReps(prevSet.weight, prevSet.reps, units) : 'Прошлый раз: нет данных'
           }
-          style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}
+          style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}
         >
           прошлый: {prevSet ? formatSetReps(prevSet.weight, prevSet.reps, units) : '—'}
         </span>
@@ -213,7 +213,7 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
           value={reps}
           onChange={(e) => setReps(parseInt(e.target.value) || 0)}
           placeholder="повт"
-          style={{ ...inputStyle, color: '#fff' }}
+          style={{ ...inputStyle, color: 'var(--text, #f8fafc)' }}
         />
         <input
           type="number"
@@ -222,7 +222,7 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
           value={rpeText}
           onChange={(e) => setRpeText(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
           placeholder="RPE"
-          style={{ ...inputStyle, color: '#fff' }}
+          style={{ ...inputStyle, color: 'var(--text, #f8fafc)' }}
         />
         <input
           type="number"
@@ -237,7 +237,7 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
             if (raw !== '' && Number(raw) === 0) setRpeText('10');
           }}
           placeholder="—"
-          style={{ ...inputStyle, color: '#fff' }}
+          style={{ ...inputStyle, color: 'var(--text, #f8fafc)' }}
         />
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
@@ -251,10 +251,10 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 11,
-              minHeight: 40,
-              border: pause ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
-              background: pause ? 'rgba(0,230,138,0.12)' : 'transparent',
-              color: pause ? '#00e68a' : '#fff',
+              minHeight: 44,
+              border: pause ? '1px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: pause ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
+              color: pause ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
               fontWeight: 700,
             }}
           >
@@ -270,11 +270,13 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
             borderRadius: 8,
             border: 'none',
             cursor: 'pointer',
-            background: canComplete ? 'linear-gradient(135deg, #00e68a, #00c853)' : 'rgba(255,255,255,0.05)',
-            color: canComplete ? '#000' : '#fff',
+            background: canComplete
+              ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+              : 'var(--surface-2, #181d26)',
+            color: canComplete ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
             fontWeight: 700,
             fontSize: 12,
-            minHeight: 40,
+            minHeight: 44,
           }}
         >
           ✓ Записать
@@ -285,12 +287,12 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
             flex: 1,
             padding: '10px',
             borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.08)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             background: 'transparent',
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             cursor: 'pointer',
             fontSize: 11,
-            minHeight: 40,
+            minHeight: 44,
           }}
         >
           Пропустить
@@ -302,12 +304,14 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
               flex: 1,
               padding: '10px',
               borderRadius: 8,
-              border: mmcOpen ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.08)',
-              background: mmcOpen ? 'rgba(0,230,138,0.08)' : 'transparent',
-              color: mmcOpen ? ACCENT : '#fff',
+              border: mmcOpen
+                ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: mmcOpen ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
+              color: mmcOpen ? ACCENT : 'var(--text, #f8fafc)',
               cursor: 'pointer',
               fontSize: 11,
-              minHeight: 40,
+              minHeight: 44,
             }}
           >
             🧠 MMC
@@ -608,7 +612,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
 
   return (
     <div
-      className="train-quickentry"
+      className="train-quickentry ath-scope"
       style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: isMobile ? 8 : 12 }}
     >
       {/* PR celebration overlay */}
@@ -631,11 +635,13 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
           <div style={{ textAlign: 'center', padding: 32 }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>🏆</div>
             <div style={{ fontSize: 20, fontWeight: 800, color: ACCENT, marginBottom: 8 }}>НОВЫЙ ПМ!</div>
-            <div style={{ fontSize: 14, color: '#fff', marginBottom: 4 }}>{showPR.exercise}</div>
-            <div style={{ fontSize: 24, fontWeight: 700, color: '#fff' }}>
+            <div style={{ fontSize: 14, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>{showPR.exercise}</div>
+            <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
               {formatWeight(showPR.weight, units)} × {showPR.reps}
             </div>
-            <div style={{ fontSize: 12, color: '#fff', marginTop: 4 }}>e1RM: {formatWeight(showPR.e1rm, units)}</div>
+            <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
+              e1RM: {formatWeight(showPR.e1rm, units)}
+            </div>
           </div>
         </div>
       )}
@@ -643,33 +649,57 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
       {/* Rest timer */}
       {restTimer > 0 && (
         <div
-          className="qe-rest"
+          className="qe-rest ath-scope"
           style={{
-            padding: '12px 16px',
-            borderRadius: 12,
-            background: restTimer <= 10 ? 'rgba(239,68,68,0.15)' : 'rgba(0,230,138,0.08)',
-            border: `1px solid ${restTimer <= 10 ? 'rgba(239,68,68,0.3)' : 'rgba(0,230,138,0.2)'}`,
+            padding: '10px 12px',
+            borderRadius: 'var(--ath-radius, 14px)',
+            background: restTimer <= 10 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--surface-1, #12161d)',
+            border: `1px solid ${restTimer <= 10 ? 'var(--danger, #ff4757)' : 'var(--accent-line, rgba(0,230,138,0.45))'}`,
+            boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: 10,
           }}
         >
           <div>
-            <div style={{ fontSize: 10, color: '#fff' }}>Отдых</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: restTimer <= 10 ? '#ef4444' : ACCENT }}>
+            <div
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: 0.6,
+                textTransform: 'uppercase',
+                color: 'var(--text-muted, rgba(248,250,252,0.58))',
+              }}
+            >
+              Отдых
+            </div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 800,
+                lineHeight: 1.05,
+                letterSpacing: '-0.03em',
+                fontVariantNumeric: 'tabular-nums',
+                color: restTimer <= 10 ? 'var(--danger, #ff4757)' : ACCENT,
+              }}
+            >
               {Math.floor(restTimer / 60)}:{(restTimer % 60).toString().padStart(2, '0')}
             </div>
           </div>
           <button
+            type="button"
             onClick={() => setRestTimer(0)}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
-              border: '1px solid rgba(255,255,255,0.1)',
-              background: 'transparent',
-              color: '#fff',
+              padding: '0 14px',
+              minHeight: 44,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
               cursor: 'pointer',
               fontSize: 12,
+              fontWeight: 700,
             }}
           >
             Пропустить
@@ -679,7 +709,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
 
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>⚡ Быстрый ввод</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>⚡ Быстрый ввод</div>
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           {undoRef.current.length > 0 && (
             <button
@@ -687,9 +717,9 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
               style={{
                 padding: '3px 8px',
                 borderRadius: 5,
-                border: '1px solid rgba(255,255,255,0.1)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: 'transparent',
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 cursor: 'pointer',
                 fontSize: 10,
               }}
@@ -703,9 +733,9 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
               style={{
                 padding: '3px 8px',
                 borderRadius: 5,
-                border: '1px solid rgba(255,255,255,0.1)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: 'transparent',
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 cursor: 'pointer',
                 fontSize: 10,
               }}
@@ -713,7 +743,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
               ↷
             </button>
           )}
-          <div style={{ fontSize: 10, color: '#fff' }}>
+          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
             {ruCount(totalSets, RU_SETS)} · {formatTonnage(totalVolume, units)}
           </div>
         </div>
@@ -743,8 +773,8 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
             width: '100%',
             padding: '12px 14px',
             borderRadius: 12,
-            border: '1px dashed rgba(0,230,138,0.3)',
-            background: 'rgba(0,230,138,0.04)',
+            border: '1px dashed var(--accent-line, rgba(0,230,138,0.45))',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
             color: ACCENT,
             cursor: 'pointer',
             fontSize: 13,
@@ -767,9 +797,9 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
             width: '100%',
             padding: '12px 14px',
             borderRadius: 12,
-            background: '#18181b',
-            border: '1px solid rgba(255,255,255,0.08)',
-            color: '#fff',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: 'var(--text, #f8fafc)',
             fontSize: 14,
             boxSizing: 'border-box',
             minHeight: 44,
@@ -783,8 +813,8 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
               top: '100%',
               left: 0,
               right: 0,
-              background: '#18181b',
-              border: '1px solid rgba(255,255,255,0.1)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               borderRadius: 12,
               zIndex: 100,
               maxHeight: 250,
@@ -799,15 +829,15 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                 style={{
                   padding: '12px 14px',
                   cursor: 'pointer',
-                  borderBottom: '1px solid rgba(255,255,255,0.04)',
+                  borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   minHeight: 44,
                 }}
               >
-                <span style={{ fontSize: 13, color: '#fff' }}>{ex.name}</span>
-                <span style={{ fontSize: 10, color: '#fff' }}>{ex.group}</span>
+                <span style={{ fontSize: 13, color: 'var(--text, #f8fafc)' }}>{ex.name}</span>
+                <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{ex.group}</span>
               </div>
             ))}
           </div>
@@ -833,7 +863,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
           if (recent.length === 0) return null;
           return (
             <div className="qe-recent" style={{ marginTop: 8, marginBottom: 8 }}>
-              <div style={{ fontSize: 9, color: '#fff', marginBottom: 4 }}>Недавние:</div>
+              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>Недавние:</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                 {recent.map((r) => (
                   <button
@@ -845,9 +875,9 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                     style={{
                       padding: '4px 8px',
                       borderRadius: 6,
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      background: 'rgba(255,255,255,0.03)',
-                      color: '#fff',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                      color: 'var(--text, #f8fafc)',
                       cursor: 'pointer',
                       fontSize: 10,
                     }}
@@ -867,12 +897,12 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
             textAlign: 'center',
             padding: 32,
             borderRadius: 16,
-            background: 'rgba(255,255,255,0.02)',
-            border: '1px dashed rgba(255,255,255,0.08)',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px dashed var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           <div style={{ fontSize: 28, marginBottom: 8 }}>🏋️</div>
-          <div style={{ fontSize: 12, color: '#fff' }}>Начните с поиска упражнения выше</div>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>Начните с поиска упражнения выше</div>
         </div>
       )}
 
@@ -886,8 +916,10 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
             style={{
               borderRadius: 12,
               overflow: 'hidden',
-              background: isCurrentExercise ? 'rgba(0,230,138,0.04)' : 'rgba(255,255,255,0.02)',
-              border: `1px solid ${isCurrentExercise ? 'rgba(0,230,138,0.2)' : 'rgba(255,255,255,0.04)'}`,
+              background: isCurrentExercise
+                ? 'var(--surface-subtle, rgba(255,255,255,0.045))'
+                : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: `1px solid ${isCurrentExercise ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
             }}
           >
             {/* Exercise header */}
@@ -906,8 +938,8 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
               }}
             >
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{ex.exerciseName}</div>
-                <div style={{ fontSize: 10, color: '#fff' }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text, #f8fafc)' }}>{ex.exerciseName}</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                   {ex.sets.filter((s) => s.completed).length}/{ex.sets.length} подходов
                   {exPrev && (
                     <span style={{ marginLeft: 6, color: ACCENT }}>
@@ -926,7 +958,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                     width: 32,
                     height: 32,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'transparent',
                     color: ACCENT,
                     cursor: 'pointer',
@@ -944,9 +976,9 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                     width: 32,
                     height: 32,
                     borderRadius: 8,
-                    border: '1px solid rgba(239,68,68,0.2)',
-                    background: 'rgba(239,68,68,0.08)',
-                    color: '#ef4444',
+                    border: '1px solid var(--danger, #ff4757)',
+                    background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                    color: 'var(--danger, #ff4757)',
                     cursor: 'pointer',
                     fontSize: 12,
                   }}
@@ -1001,12 +1033,12 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                       flex: 1,
                       padding: '8px',
                       borderRadius: 8,
-                      border: '1px dashed rgba(0,230,138,0.3)',
+                      border: '1px dashed var(--accent-line, rgba(0,230,138,0.45))',
                       background: 'transparent',
                       color: ACCENT,
                       cursor: 'pointer',
                       fontSize: 11,
-                      minHeight: 36,
+                      minHeight: 44,
                     }}
                   >
                     + Добавить
@@ -1019,12 +1051,12 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                       style={{
                         padding: '8px 10px',
                         borderRadius: 8,
-                        border: '1px dashed rgba(0,230,138,0.2)',
+                        border: '1px dashed var(--accent-line, rgba(0,230,138,0.45))',
                         background: 'transparent',
-                        color: 'rgba(0,230,138,0.8)',
+                        color: 'var(--accent, #00e68a)',
                         cursor: 'pointer',
                         fontSize: 11,
-                        minHeight: 36,
+                        minHeight: 44,
                       }}
                     >
                       +{n}×
@@ -1047,12 +1079,12 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                       style={{
                         padding: '8px 10px',
                         borderRadius: 8,
-                        border: '1px dashed rgba(245,158,11,0.3)',
+                        border: '1px dashed var(--warning, #ffa502)',
                         background: 'transparent',
-                        color: '#f59e0b',
+                        color: 'var(--warning, #ffa502)',
                         cursor: 'pointer',
                         fontSize: 11,
-                        minHeight: 36,
+                        minHeight: 44,
                       }}
                     >
                       ⧉ Копировать
@@ -1067,7 +1099,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
 
       {/* Rest timer settings */}
       {exercises.length > 0 && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 10, color: '#fff' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 10, color: 'var(--text, #f8fafc)' }}>
           <span>Отдых:</span>
           {[60, 90, 120, 180].map((sec) => (
             <button
@@ -1076,9 +1108,9 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
               style={{
                 padding: '4px 10px',
                 borderRadius: 6,
-                border: `1px solid ${restTarget === sec ? ACCENT : 'rgba(255,255,255,0.1)'}`,
-                background: restTarget === sec ? 'rgba(0,230,138,0.1)' : 'transparent',
-                color: restTarget === sec ? ACCENT : '#fff',
+                border: `1px solid ${restTarget === sec ? ACCENT : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                background: restTarget === sec ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
+                color: restTarget === sec ? ACCENT : 'var(--text, #f8fafc)',
                 cursor: 'pointer',
                 fontSize: 10,
               }}
@@ -1095,23 +1127,25 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
           style={{
             padding: 12,
             borderRadius: 12,
-            background: 'rgba(0,230,138,0.06)',
-            border: '1px solid rgba(0,230,138,0.2)',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
           }}
         >
           <div style={{ fontSize: 13, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>✅ Тренировка сохранена!</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, fontSize: 11 }}>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#fff' }}>Упр.</div>
-              <div style={{ fontWeight: 700, color: '#fff' }}>{savedSummary.exercises}</div>
+              <div style={{ color: 'var(--text, #f8fafc)' }}>Упр.</div>
+              <div style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{savedSummary.exercises}</div>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#fff' }}>Сетов</div>
-              <div style={{ fontWeight: 700, color: '#fff' }}>{savedSummary.sets}</div>
+              <div style={{ color: 'var(--text, #f8fafc)' }}>Сетов</div>
+              <div style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{savedSummary.sets}</div>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#fff' }}>Тоннаж</div>
-              <div style={{ fontWeight: 700, color: '#fff' }}>{formatTonnage(savedSummary.volume, units)}</div>
+              <div style={{ color: 'var(--text, #f8fafc)' }}>Тоннаж</div>
+              <div style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
+                {formatTonnage(savedSummary.volume, units)}
+              </div>
             </div>
           </div>
         </div>
@@ -1143,14 +1177,14 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                   width: '100%',
                   padding: 10,
                   borderRadius: 10,
-                  border: '1px solid rgba(245,158,11,0.3)',
-                  background: 'rgba(245,158,11,0.08)',
-                  color: '#f59e0b',
+                  border: '1px solid var(--warning, #ffa502)',
+                  background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                  color: 'var(--warning, #ffa502)',
                   cursor: 'pointer',
                   fontWeight: 600,
                   fontSize: 12,
                   marginBottom: 6,
-                  minHeight: 40,
+                  minHeight: 44,
                 }}
               >
                 ⚡ Добросить всё (авто-заполнить остатки)
@@ -1166,8 +1200,11 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                 borderRadius: 12,
                 border: 'none',
                 cursor: 'pointer',
-                background: totalSets > 0 ? 'linear-gradient(135deg, #00e68a, #00c853)' : 'rgba(255,255,255,0.05)',
-                color: totalSets > 0 ? '#000' : '#fff',
+                background:
+                  totalSets > 0
+                    ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                    : 'var(--surface-2, #181d26)',
+                color: totalSets > 0 ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                 fontWeight: 700,
                 fontSize: 14,
                 minHeight: 48,
@@ -1176,7 +1213,9 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
               {saved ? '✅ Сохранено!' : `💾 Сохранить (${ruCount(totalSets, RU_APPROACHES)})`}
             </button>
             {saveError && (
-              <div style={{ fontSize: 11, color: '#ef4444', textAlign: 'center', marginTop: 4 }}>{saveError}</div>
+              <div style={{ fontSize: 11, color: 'var(--danger, #ff4757)', textAlign: 'center', marginTop: 4 }}>
+                {saveError}
+              </div>
             )}
             {/* Психо-чек-ин (опционально): уверенность/активация/фокус сессии */}
             <MindsetCheckinInline date={localIsoDate()} sessionId={savedWid || undefined} />

@@ -91,7 +91,7 @@ export function sumIngredientComponents(components: DiaryRecipeComponent[]): Ing
 }
 
 const fieldStyle: React.CSSProperties = {
-  width: '100%', padding: '10px 8px', borderRadius: 10, background: '#202023',
+  width: '100%', padding: '10px 8px', borderRadius: 10, background: 'var(--surface-2, #181d26)',
   border: '1px solid rgba(255,255,255,0.07)', color: '#fff', fontSize: 12,
   boxSizing: 'border-box', outline: 'none', minHeight: 44, textAlign: 'center',
 };

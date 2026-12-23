@@ -6,7 +6,6 @@ import type { WorkoutLog, StrengthLogEntry } from '../../../core/types';
 import { epley1RM } from '../../../engines/e1rm';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import { isBodyweightExercise as isBW } from '../../../engines/workout-logger.engine';
-import { ACCENT } from './diary-tokens';
 import { EditorPopupSelect } from './EditorPopup';
 import { MindsetCheckinInline } from '../SRCBBScreen_parts/MindsetSessionPanels';
 import { MobilityCheckinInline } from '../SRCBBScreen_parts/MobilitySessionPanel';
@@ -22,15 +21,39 @@ interface Props {
 
 const FELT_OPTIONS = ['Фулбоди', 'Верх/Низ', 'Жим/Тяга', 'PPL', 'Сплит', 'Ноги/Жим/Тяга', 'Свой'];
 
+const ACCENT = 'var(--accent, #00e68a)';
+const ACCENT_CONTRAST = 'var(--accent-contrast, #06281c)';
+const ACCENT_SOFT = 'var(--accent-soft, rgba(0, 230, 138, 0.14))';
+const ACCENT_LINE = 'var(--accent-line, rgba(0, 230, 138, 0.45))';
+const ACCENT_GRADIENT = 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))';
+const TEXT = 'var(--text, #f8fafc)';
+const TEXT_DIM = 'var(--text-dim, rgba(248, 250, 252, 0.68))';
+const TEXT_MUTED = 'var(--text-muted, rgba(248, 250, 252, 0.58))';
+const SURFACE_1 = 'var(--surface-1, #12161d)';
+const SURFACE_2 = 'var(--surface-2, #181d26)';
+const SURFACE_SUBTLE = 'var(--surface-subtle, rgba(255, 255, 255, 0.045))';
+const BORDER_SUBTLE = 'var(--border-subtle, rgba(255, 255, 255, 0.08))';
+const BORDER_STRONG = 'var(--border-strong, rgba(255, 255, 255, 0.16))';
+const RADIUS = 'var(--ath-radius, 14px)';
+const RADIUS_SM = 'var(--ath-radius-sm, 10px)';
+const SHADOW_CARD = 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))';
+const DANGER = 'var(--danger, #ff4757)';
+const DANGER_SOFT = 'var(--danger-soft, rgba(255, 71, 87, 0.14))';
+const SUCCESS = 'var(--success, #2ed573)';
+const OK_SOFT = 'var(--ok-soft, rgba(46, 213, 115, 0.14))';
+const INFO = 'var(--info, #1e90ff)';
+const INFO_SOFT = 'var(--info-soft, rgba(56, 189, 248, 0.14))';
+
 const IN: React.CSSProperties = {
   width: '100%',
-  padding: '6px 8px',
-  borderRadius: 6,
-  background: '#18181b',
-  border: '1px solid rgba(255,255,255,0.1)',
-  color: '#fff',
-  fontSize: 12,
-  boxSizing: 'border-box' as any,
+  minHeight: 48,
+  padding: '10px 12px',
+  borderRadius: RADIUS_SM,
+  background: SURFACE_2,
+  border: `1px solid ${BORDER_SUBTLE}`,
+  color: TEXT,
+  fontSize: 14,
+  boxSizing: 'border-box',
 };
 
 export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }) => {
@@ -123,7 +146,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
 
   return (
     <div
-      className="train-sessionmodal"
+      className="train-sessionmodal ath-scope"
       onClick={onClose}
       style={{
         position: 'fixed',
@@ -132,7 +155,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(0,0,0,0.8)',
+        background: 'rgba(6, 8, 12, 0.86)',
         padding: 16,
       }}
     >
@@ -144,10 +167,10 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
           maxWidth: 560,
           maxHeight: '86vh',
           overflowY: 'auto',
-          borderRadius: 16,
-          background: '#18181b',
-          border: '1px solid rgba(255,255,255,0.12)',
-          boxShadow: '0 12px 48px rgba(0,0,0,0.5)',
+          borderRadius: RADIUS,
+          background: SURFACE_1,
+          border: `1px solid ${BORDER_SUBTLE}`,
+          boxShadow: SHADOW_CARD,
           padding: '14px 16px',
         }}
       >
@@ -158,11 +181,16 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
             style={{
               background: 'none',
               border: 'none',
-              color: '#fff',
+              color: TEXT,
               fontSize: 18,
               cursor: 'pointer',
               padding: 0,
               lineHeight: 1,
+              minWidth: 44,
+              minHeight: 44,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             ✕
@@ -175,11 +203,11 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
           style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 6 }}
         >
           <div>
-            <label style={{ fontSize: 10, color: '#fff' }}>Дата</label>
+            <label style={{ fontSize: 10, color: TEXT_MUTED }}>Дата</label>
             <input type="date" value={log.date} onChange={(e) => patch({ date: e.target.value })} style={IN} />
           </div>
           <div>
-            <label style={{ fontSize: 10, color: '#fff' }}>Длительность (мин)</label>
+            <label style={{ fontSize: 10, color: TEXT_MUTED }}>Длительность (мин)</label>
             <input
               type="number"
               min={0}
@@ -189,7 +217,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
             />
           </div>
           <div>
-            <label style={{ fontSize: 10, color: '#fff' }}>Сплит</label>
+            <label style={{ fontSize: 10, color: TEXT_MUTED }}>Сплит</label>
             <EditorPopupSelect
               value={log.split || ''}
               options={FELT_OPTIONS.map((o) => ({ id: o, label: o }))}
@@ -201,7 +229,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
             />
           </div>
           <div>
-            <label style={{ fontSize: 10, color: '#fff' }}>RPE</label>
+            <label style={{ fontSize: 10, color: TEXT_MUTED }}>RPE</label>
             <input
               type="number"
               min={1}
@@ -212,7 +240,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
             />
           </div>
           <div>
-            <label style={{ fontSize: 10, color: '#fff' }}>Восстановление</label>
+            <label style={{ fontSize: 10, color: TEXT_MUTED }}>Восстановление</label>
             <input
               type="number"
               min={1}
@@ -223,7 +251,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
             />
           </div>
           <div>
-            <label style={{ fontSize: 10, color: '#fff' }}>Неделя</label>
+            <label style={{ fontSize: 10, color: TEXT_MUTED }}>Неделя</label>
             <input
               type="number"
               min={1}
@@ -234,7 +262,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
           </div>
         </div>
         <div style={{ marginBottom: 10 }}>
-          <label style={{ fontSize: 10, color: '#fff' }}>Заметки</label>
+          <label style={{ fontSize: 10, color: TEXT_MUTED }}>Заметки</label>
           <input
             type="text"
             value={log.notes || ''}
@@ -253,18 +281,18 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
               key={ex.id || ei}
               className="se-ex"
               style={{
-                borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.07)',
-                background: 'rgba(255,255,255,0.02)',
+                borderRadius: RADIUS_SM,
+                border: `1px solid ${BORDER_SUBTLE}`,
+                background: SURFACE_SUBTLE,
                 marginBottom: 8,
                 padding: 8,
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: TEXT }}>
                   {ex.exerciseName}
                   {ex.supersetGroup ? (
-                    <span style={{ marginLeft: 6, fontSize: 9, color: '#a855f7', fontWeight: 700 }}>
+                    <span style={{ marginLeft: 6, fontSize: 9, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>
                       🔗 суперсет {ex.supersetGroup}
                     </span>
                   ) : null}
@@ -272,27 +300,28 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                 <button
                   onClick={() => removeExercise(ei)}
                   style={{
-                    padding: '3px 8px',
-                    borderRadius: 5,
-                    fontSize: 10,
-                    background: 'rgba(239,68,68,0.1)',
-                    color: '#ef4444',
-                    border: '1px solid rgba(239,68,68,0.25)',
+                    minHeight: 44,
+                    padding: '6px 10px',
+                    borderRadius: RADIUS_SM,
+                    fontSize: 11,
+                    background: DANGER_SOFT,
+                    color: DANGER,
+                    border: `1px solid ${DANGER_SOFT}`,
                     cursor: 'pointer',
                   }}
                 >
                   Удалить
                 </button>
               </div>
-              {ex.note ? <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>📝 {ex.note}</div> : null}
+              {ex.note ? <div style={{ fontSize: 10, color: TEXT_DIM, marginBottom: 4 }}>📝 {ex.note}</div> : null}
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr 1fr 1fr 56px 40px 28px',
+                  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 56px 44px 44px',
                   gap: 4,
                   marginBottom: 4,
                   fontSize: 9,
-                  color: '#fff',
+                  color: TEXT_MUTED,
                   textTransform: 'uppercase',
                 }}
               >
@@ -309,7 +338,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                   key={si}
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: '1fr 1fr 1fr 1fr 56px 40px 28px',
+                    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 56px 44px 44px',
                     gap: 4,
                     marginBottom: 4,
                   }}
@@ -319,13 +348,13 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                     value={s.weight || 0}
                     disabled={isBWEx}
                     onChange={(e) => patchSet(ei, si, { weight: parseFloat(e.target.value) || 0 })}
-                    style={{ ...IN, textAlign: 'center', padding: '6px 2px', minHeight: 36 }}
+                    style={{ ...IN, textAlign: 'center', padding: '6px 2px', minHeight: 48 }}
                   />
                   <input
                     type="number"
                     value={s.reps || 0}
                     onChange={(e) => patchSet(ei, si, { reps: parseInt(e.target.value) || 0 })}
-                    style={{ ...IN, textAlign: 'center', padding: '6px 2px', minHeight: 36 }}
+                    style={{ ...IN, textAlign: 'center', padding: '6px 2px', minHeight: 48 }}
                   />
                   <input
                     type="number"
@@ -333,7 +362,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                     max={10}
                     value={s.rpe ?? 7}
                     onChange={(e) => patchSet(ei, si, { rpe: parseInt(e.target.value) || 7 })}
-                    style={{ ...IN, textAlign: 'center', padding: '6px 2px', minHeight: 36 }}
+                    style={{ ...IN, textAlign: 'center', padding: '6px 2px', minHeight: 48 }}
                   />
                   <input
                     type="number"
@@ -341,7 +370,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                     max={5}
                     value={s.rir ?? 2}
                     onChange={(e) => patchSet(ei, si, { rir: parseInt(e.target.value) || 2 })}
-                    style={{ ...IN, textAlign: 'center', padding: '6px 2px', minHeight: 36 }}
+                    style={{ ...IN, textAlign: 'center', padding: '6px 2px', minHeight: 48 }}
                   />
                   <button
                     onClick={() => {
@@ -356,25 +385,25 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                       patchSet(ei, si, { techniqueScore: next });
                     }}
                     style={{
-                      height: 36,
-                      borderRadius: 5,
+                      height: 44,
+                      borderRadius: RADIUS_SM,
                       border: 'none',
                       cursor: 'pointer',
                       fontSize: 11,
                       background: s.techniqueScore
                         ? s.techniqueScore === 5
-                          ? 'rgba(34,197,94,0.15)'
+                          ? OK_SOFT
                           : s.techniqueScore === 4
-                            ? 'rgba(96,165,250,0.15)'
-                            : 'rgba(239,68,68,0.15)'
-                        : 'rgba(255,255,255,0.05)',
+                            ? INFO_SOFT
+                            : DANGER_SOFT
+                        : SURFACE_2,
                       color: s.techniqueScore
                         ? s.techniqueScore === 5
-                          ? '#22c55e'
+                          ? SUCCESS
                           : s.techniqueScore === 4
-                            ? '#60a5fa'
-                            : '#ef4444'
-                        : '#fff',
+                            ? INFO
+                            : DANGER
+                        : TEXT,
                     }}
                     title={s.techniqueScore ? `Техника: ${s.techniqueScore}/5` : 'Оценить технику'}
                   >
@@ -385,13 +414,13 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                     title="Пауза: на груди (жим, IPF) / в яме (присед) / ниже колен (тяга)"
                     aria-pressed={!!s.pause}
                     style={{
-                      height: 36,
-                      borderRadius: 5,
+                      height: 44,
+                      borderRadius: RADIUS_SM,
                       border: 'none',
                       cursor: 'pointer',
                       fontSize: 11,
-                      background: s.pause ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.05)',
-                      color: s.pause ? '#00e68a' : '#fff',
+                      background: s.pause ? ACCENT_SOFT : SURFACE_2,
+                      color: s.pause ? ACCENT : TEXT,
                     }}
                   >
                     ⏸
@@ -399,12 +428,12 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                   <button
                     onClick={() => removeSet(ei, si)}
                     style={{
-                      width: 28,
-                      height: 36,
-                      borderRadius: 5,
+                      width: 44,
+                      height: 44,
+                      borderRadius: RADIUS_SM,
                       border: 'none',
-                      background: 'rgba(239,68,68,0.1)',
-                      color: '#ef4444',
+                      background: DANGER_SOFT,
+                      color: DANGER,
                       cursor: 'pointer',
                       fontSize: 11,
                     }}
@@ -417,10 +446,11 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
                 onClick={() => addSet(ei)}
                 style={{
                   width: '100%',
+                  minHeight: 44,
                   padding: '6px',
-                  borderRadius: 6,
-                  fontSize: 10,
-                  border: '1px dashed rgba(0,230,138,0.3)',
+                  borderRadius: RADIUS_SM,
+                  fontSize: 11,
+                  border: `1px dashed ${ACCENT_LINE}`,
                   background: 'transparent',
                   color: ACCENT,
                   cursor: 'pointer',
@@ -438,7 +468,7 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
             justifyContent: 'space-between',
             alignItems: 'center',
             fontSize: 10,
-            color: '#fff',
+            color: TEXT_DIM,
             marginBottom: 10,
           }}
         >
@@ -464,11 +494,12 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
             onClick={onClose}
             style={{
               flex: 1,
+              minHeight: 48,
               padding: 10,
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.15)',
-              background: 'rgba(255,255,255,0.04)',
-              color: '#fff',
+              borderRadius: RADIUS_SM,
+              border: `1px solid ${BORDER_STRONG}`,
+              background: SURFACE_2,
+              color: TEXT,
               cursor: 'pointer',
               fontWeight: 600,
               fontSize: 12,
@@ -481,12 +512,13 @@ export const SessionEditorModal: React.FC<Props> = ({ workout, onClose, onSave }
             disabled={log.exercises.length === 0}
             style={{
               flex: 1,
+              minHeight: 48,
               padding: 10,
-              borderRadius: 10,
+              borderRadius: RADIUS_SM,
               border: 'none',
               cursor: 'pointer',
-              background: 'linear-gradient(135deg,var(--accent),#00cc7a)',
-              color: '#000',
+              background: ACCENT_GRADIENT,
+              color: ACCENT_CONTRAST,
               fontWeight: 700,
               fontSize: 12,
               opacity: log.exercises.length === 0 ? 0.4 : 1,

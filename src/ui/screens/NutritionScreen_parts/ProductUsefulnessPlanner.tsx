@@ -156,15 +156,15 @@ const normalizeMealScore = (result: MealScore | MealScoreV2, timingNote?: string
 
 const PILL = (active: boolean, color = '#00e68a') => ({
   padding: '8px 12px', minHeight: 44, borderRadius: 999, cursor: 'pointer', fontSize: 11, fontWeight: active ? 700 : 500, whiteSpace:'nowrap' as const,
-  background: active ? `${color}18` : '#202023',
-  border: active ? `1px solid ${color}` : '1px solid rgba(255,255,255,0.07)',
+  background: active ? `${color}18` : 'var(--surface-2, #181d26)',
+  border: active ? `1px solid ${color}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   color: active ? color : 'rgba(255,255,255,0.8)', transition: 'all 0.15s', boxShadow: active ? `0 2px 8px ${color}20` : 'none',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
 } as React.CSSProperties);
 
 const INPUT = (w = '80px') => ({
-  padding: '8px 10px', minHeight: 44, borderRadius: 8, fontSize: 12, background: '#202023',
-  border: '1px solid rgba(255,255,255,0.08)', color: '#fff', outline: 'none', width: w, boxSizing: 'border-box' as const,
+  padding: '8px 10px', minHeight: 44, borderRadius: 8, fontSize: 12, background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: '#fff', outline: 'none', width: w, boxSizing: 'border-box' as const,
 });
 
 const ScoreBadge: React.FC<{ score: number; max: number; color: string; label: string }> = ({ score, max, color, label }) => (
@@ -756,8 +756,8 @@ export const ProductUsefulnessPlanner: React.FC = () => {
                   ].map(p => (
                     <button key={p.id} onClick={() => setV2Profile(prev => ({ ...prev, pharma: { ...prev.pharma, [p.id]: !prev.pharma[p.id as keyof typeof prev.pharma] } }))} style={{
                       padding:'8px 10px', minHeight: 44, borderRadius:8, fontSize:10, fontWeight:600, cursor:'pointer',
-                      background: v2Profile.pharma[p.id as keyof typeof v2Profile.pharma] ? `${p.color}18` : '#202023',
-                      border: v2Profile.pharma[p.id as keyof typeof v2Profile.pharma] ? `1px solid ${p.color}50` : '1px solid rgba(255,255,255,0.08)',
+                      background: v2Profile.pharma[p.id as keyof typeof v2Profile.pharma] ? `${p.color}18` : 'var(--surface-2, #181d26)',
+                      border: v2Profile.pharma[p.id as keyof typeof v2Profile.pharma] ? `1px solid ${p.color}50` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: v2Profile.pharma[p.id as keyof typeof v2Profile.pharma] ? p.color : 'rgba(255,255,255,0.8)',
                     }}>{p.label}</button>
                   ))}
@@ -819,8 +819,8 @@ export const ProductUsefulnessPlanner: React.FC = () => {
           <div style={{ display: 'flex', gap: 4, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
               <input value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Поиск продуктов..." style={{
-                width: '100%', padding: '10px 48px 10px 12px', minHeight: 44, borderRadius: 10, fontSize: 13, background: '#202023',
-                border: '1px solid rgba(255,255,255,0.08)', color: '#fff', outline: 'none', boxSizing: 'border-box',
+                width: '100%', padding: '10px 48px 10px 12px', minHeight: 44, borderRadius: 10, fontSize: 13, background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: '#fff', outline: 'none', boxSizing: 'border-box',
               }} />
               {search && (
                 <button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск" style={{
@@ -874,7 +874,7 @@ export const ProductUsefulnessPlanner: React.FC = () => {
               return (
                 <div key={food.id} style={{
                   borderRadius: 12, padding: 10, background: exp ? `${dsColor}08` : 'rgba(255,255,255,0.02)',
-                  border: exp ? `1px solid ${dsColor}30` : '1px solid rgba(255,255,255,0.06)',
+                  border: exp ? `1px solid ${dsColor}30` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   transition: 'all 0.15s',
                 }}>
                   <div onClick={() => setExpandedId(exp ? null : food.id)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: 'pointer', minHeight: 44 }}>
@@ -1040,7 +1040,7 @@ export const ProductUsefulnessPlanner: React.FC = () => {
               placeholder="🔍 Поиск продукта для сравнения..."
               style={{
                 width: '100%', minHeight: 44, padding: '10px 12px', borderRadius: 10, fontSize: 12,
-                background: '#202023', border: '1px solid rgba(139,92,246,0.25)', color: '#fff', outline: 'none', boxSizing: 'border-box',
+                background: 'var(--surface-2, #181d26)', border: '1px solid rgba(139,92,246,0.25)', color: '#fff', outline: 'none', boxSizing: 'border-box',
               }}
             />
             {comparePickerMatches.length > 0 && (
@@ -1284,7 +1284,7 @@ export const ProductUsefulnessPlanner: React.FC = () => {
                 ))}
               </div>
               {sourcePicker && (
-                <div style={{ marginBottom: 8, borderRadius: 10, padding: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ marginBottom: 8, borderRadius: 10, padding: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>{sourcePicker.title}</span>
                     <button type="button" onClick={() => setSourcePicker(null)} aria-label="Закрыть список" style={{ minWidth: 44, minHeight: 44, background: 'transparent', border: 'none', cursor: 'pointer', color: '#fff', fontSize: 14, fontWeight: 700 }}>✕</button>
@@ -1311,19 +1311,19 @@ export const ProductUsefulnessPlanner: React.FC = () => {
                   <button key={t.key} onClick={() => setMealTiming(t.key)} style={{
                     flex:1, minHeight: 44, padding:'8px 6px', borderRadius:10, cursor:'pointer', fontSize:10, fontWeight:600,
                     background: mealTiming===t.key?'rgba(249,115,22,0.14)':'rgba(255,255,255,0.03)',
-                    border: mealTiming===t.key?'1px solid rgba(249,115,22,0.35)':'1px solid rgba(255,255,255,0.06)',
+                    border: mealTiming===t.key?'1px solid rgba(249,115,22,0.35)':'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: mealTiming===t.key?'#f97316':'rgba(255,255,255,0.8)',
                   }}>{t.label}</button>
                 ))}
               </div>
               <div style={{ position: 'relative', marginBottom: 8 }}>
                 <input value={mealSearch} onChange={e => setMealSearch(e.target.value)} placeholder="🔍 Добавить продукт к приёму..." style={{
-                  width: '100%', minHeight: 44, padding: '10px 12px', borderRadius: 10, fontSize: 12, background: '#202023',
-                  border: '1px solid rgba(255,255,255,0.08)', color: '#fff', outline: 'none', boxSizing: 'border-box',
+                  width: '100%', minHeight: 44, padding: '10px 12px', borderRadius: 10, fontSize: 12, background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: '#fff', outline: 'none', boxSizing: 'border-box',
                 }} />
               </div>
               {mealSearch && (
-                <div style={{ maxHeight: 180, overflowY: 'auto', marginBottom: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ maxHeight: 180, overflowY: 'auto', marginBottom: 8, borderRadius: 8, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                   {getUsefulnessCatalogFoods().filter(f => (f.name || '').toLowerCase().includes(mealSearch.toLowerCase()) || (f.id || '').toLowerCase().includes(mealSearch.toLowerCase())).slice(0, 8).map(food => (
                     <button type="button" key={food.id} onClick={() => {
                       const existing = mealProducts.find(p => p.foodId === food.id);
@@ -1360,8 +1360,8 @@ export const ProductUsefulnessPlanner: React.FC = () => {
                           updated[idx] = { ...mp, weightGrams: w };
                           setMealProducts(updated);
                         }} style={{
-                          width: 60, minHeight: 44, padding: '6px 6px', borderRadius: 6, fontSize: 11, background: '#202023',
-                          border: '1px solid rgba(255,255,255,0.08)', color: '#fff', outline: 'none', textAlign: 'center',
+                          width: 60, minHeight: 44, padding: '6px 6px', borderRadius: 6, fontSize: 11, background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: '#fff', outline: 'none', textAlign: 'center',
                         }} />
                         <span style={{ color: 'rgba(255,255,255,0.8)' }}>г</span>
                         <span style={{ color: '#22c55e', minWidth: 34, textAlign: 'right', fontWeight: 700 }}>
@@ -1413,12 +1413,12 @@ export const ProductUsefulnessPlanner: React.FC = () => {
                     setMealResult(normalizeMealScore(result, timingNote));
                   }} style={{
                     padding: '10px 14px', minHeight: 44, borderRadius: 10, fontSize: 11, border: 'none',
-                    background: 'linear-gradient(135deg, #f97316, #ef4444)', color: '#fff', cursor: 'pointer', fontWeight: 700,
+                    background: 'var(--warning, #ffa502)', color: '#fff', cursor: 'pointer', fontWeight: 700,
                   }}>
                     🧮 Рассчитать полезность
                   </button>
                   <button onClick={() => { setMealProducts([]); setMealResult(null); }} style={{
-                    padding: '10px 14px', minHeight: 44, borderRadius: 10, fontSize: 11, border: '1px solid rgba(255,255,255,0.08)',
+                    padding: '10px 14px', minHeight: 44, borderRadius: 10, fontSize: 11, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'rgba(255,255,255,0.03)', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontWeight: 600,
                   }}>Очистить</button>
                   {mealResult && (
@@ -1627,7 +1627,7 @@ export const ProductUsefulnessPlanner: React.FC = () => {
                   {[...savedMeals].reverse().map(meal => (
                     <div key={meal.id} style={{
                       borderRadius: 12, padding: 10, background: 'rgba(255,255,255,0.02)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                         <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>{meal.name}</span>
@@ -1677,14 +1677,14 @@ export const ProductUsefulnessPlanner: React.FC = () => {
             </div>
             <div style={{ position:'relative', marginBottom:10 }}>
               <input value={swapFrom} onChange={e => setSwapFrom(e.target.value)} placeholder="🔍 Название продукта..." style={{
-                width:'100%', minHeight: 44, padding:'10px 46px 10px 12px', borderRadius:10, fontSize:12, background:'#202023',
+                width:'100%', minHeight: 44, padding:'10px 46px 10px 12px', borderRadius:10, fontSize:12, background:'var(--surface-2, #181d26)',
                 border:'1px solid rgba(236,72,153,0.25)', color:'#fff', outline:'none', boxSizing:'border-box',
               }} />
               {swapFrom && <button type="button" onClick={()=>{setSwapFrom('');setSwapResults([]);}} aria-label="Очистить" style={{position:'absolute',right:2,top:'50%',transform:'translateY(-50%)',minWidth:44,minHeight:44,background:'transparent',border:'none',color:'#fff',cursor:'pointer',fontSize:14}}>✕</button>}
             </div>
             <button onClick={() => runSwapForFood(swapFrom)} style={{
               width:'100%', minHeight: 44, padding:'10px', borderRadius:10, cursor:'pointer', fontSize:12, fontWeight:700,
-              background:'linear-gradient(135deg,#ec4899,#db2777)', border:'none', color:'#fff',
+              background:'var(--accent-pink, #f472b6)', border:'none', color:'#fff',
             }}>🔍 Найти замену</button>
           </div>
 

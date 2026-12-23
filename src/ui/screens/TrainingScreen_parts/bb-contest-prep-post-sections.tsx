@@ -103,7 +103,7 @@ const DecimalDeltaInput: React.FC<{
           setFocused(false);
         }
       }}
-      style={style}
+      style={{ minHeight: 48, ...style }}
     />
   );
 };
@@ -148,8 +148,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
           marginBottom: 10,
           padding: 10,
           borderRadius: 10,
-          background: 'rgba(168,85,247,0.05)',
-          border: '1px solid rgba(168,85,247,0.18)',
+          background: 'var(--surface-2, #181d26)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a855f7)', marginBottom: 6 }}>
@@ -187,8 +187,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                       fontSize: 10,
                       cursor: 'pointer',
                       color: 'var(--text, #fff)',
-                      border: '1px solid rgba(168,85,247,0.3)',
-                      background: (testRatings[key] ?? 3) === v ? 'rgba(168,85,247,0.5)' : 'rgba(255,255,255,0.03)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: (testRatings[key] ?? 3) === v ? 'var(--surface-2, #181d26)' : 'var(--surface-2, #181d26)',
                     }}
                   >
                     {v}
@@ -205,7 +205,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
             min={-10}
             max={10}
             onCommit={setTestWeightDelta}
-            style={{ width: 70, ...IN }}
+            style={{ ...IN, width: 70, minHeight: 48 }}
           />
           <button type="button"
             style={{
@@ -333,8 +333,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                 marginBottom: 10,
                 padding: 10,
                 borderRadius: 10,
-                background: 'rgba(239,68,68,0.05)',
-                border: '1px solid rgba(239,68,68,0.25)',
+                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
               }}
             >
               <div style={{ fontSize: 11, fontWeight: 800, color: cat2.color, marginBottom: 4 }}>
@@ -364,8 +364,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                 marginBottom: 10,
                 padding: 10,
                 borderRadius: 10,
-                background: 'rgba(251,191,36,0.06)',
-                border: '1px solid rgba(251,191,36,0.22)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
               }}
             >
               <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #fbbf24)', marginBottom: 6 }}>
@@ -400,7 +400,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                   </div>
                 );
               })}
-              <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(251,191,36,0.2)' }}>
+              <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--warn-soft, rgba(255,165,2,0.14))' }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--warning, #fbbf24)', marginBottom: 4 }}>
                   🎯 Live-adjust (утро D-3…D-1 реальной пик-недели)
                 </div>
@@ -427,8 +427,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                           fontSize: 10,
                           cursor: 'pointer',
                           color: 'var(--text, #fff)',
-                          border: '1px solid rgba(251,191,36,0.35)',
-                          background: liveFull === v ? 'rgba(251,191,36,0.45)' : 'rgba(255,255,255,0.03)',
+                          border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
+                          background: liveFull === v ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
                         }}
                       >
                         {v}
@@ -448,8 +448,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                           fontSize: 10,
                           cursor: 'pointer',
                           color: 'var(--text, #fff)',
-                          border: '1px solid rgba(251,191,36,0.35)',
-                          background: liveWater === v ? 'rgba(251,191,36,0.45)' : 'rgba(255,255,255,0.03)',
+                          border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
+                          background: liveWater === v ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
                         }}
                       >
                         {v}
@@ -467,7 +467,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                   {live.status === 'flat' ? '📉 ' : live.status === 'spill' ? '💧 ' : '✅ '}
                   {live.note}
                 </div>
-                <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid rgba(251,191,36,0.2)' }}>
+                <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--warn-soft, rgba(255,165,2,0.14))' }}>
                   <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--warning, #fbbf24)', marginBottom: 4 }}>
                     🔄 Пересчёт load-дней по визуалу (остаток пик-недели)
                   </div>
@@ -503,8 +503,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                           fontWeight: 700,
                           cursor: 'pointer',
                           color: liveVisual === v ? 'var(--warning, #fbbf24)' : 'var(--text, #fff)',
-                          border: '1px solid rgba(251,191,36,0.35)',
-                          background: liveVisual === v ? 'rgba(251,191,36,0.25)' : 'rgba(255,255,255,0.03)',
+                          border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
+                          background: liveVisual === v ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
                         }}
                       >
                         {label}
@@ -550,7 +550,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                         cursor: 'pointer',
                         color: 'var(--text, #fff)',
                         border: '1px solid var(--warning, #fbbf24)',
-                        background: 'rgba(251,191,36,0.2)',
+                        background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                       }}
                     >
                       🔄 Пересчитать load-дни
@@ -580,8 +580,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                           fontWeight: 700,
                           cursor: 'pointer',
                           color: 'var(--text, #fff)',
-                          border: '1px solid rgba(255,255,255,0.25)',
-                          background: 'rgba(255,255,255,0.04)',
+                          border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                          background: 'var(--surface-2, #181d26)',
                         }}
                       >
                         ↺ Сбросить пересчёт
@@ -666,8 +666,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                 fontWeight: 800,
                 cursor: 'pointer',
                 color: 'var(--text, #fff)',
-                border: '1px solid rgba(251,191,36,0.5)',
-                background: 'rgba(251,191,36,0.12)',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
               }}
             >
               🧠 Прайминг D-2/D-1 (3×3-5 @50-70%)
@@ -703,8 +703,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                   padding: '4px 6px',
                   marginBottom: 3,
                   borderRadius: 6,
-                  background: hot ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.03)',
-                  border: hot ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(255,255,255,0.06)',
+                  background: hot ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--surface-2, #181d26)',
+                  border: hot ? '1px solid var(--danger-soft, rgba(255,71,87,0.14))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 <b>{item.name}</b> <span style={{ color: 'var(--text, #fff)' }}>· {item.when}</span>
@@ -724,8 +724,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                 padding: '4px 6px',
                 marginBottom: 3,
                 borderRadius: 6,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <b>{p.name}</b>{' '}
@@ -734,7 +734,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                   fontSize: 10,
                   fontWeight: 800,
                   color: 'var(--warning, #fbbf24)',
-                  border: '1px solid rgba(251,191,36,0.4)',
+                  border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                   borderRadius: 999,
                   padding: '0 6px',
                 }}
@@ -775,10 +775,10 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
               style={{
                 fontSize: 11,
                 color: 'var(--text, #fff)',
-                background: 'rgba(34,197,94,0.06)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                 padding: 10,
                 borderRadius: 8,
-                border: '1px solid rgba(34,197,94,0.15)',
+                border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
               }}
             >
               <div>
@@ -855,8 +855,8 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
         {weightAdvice && (
           <div
             style={{
-              background: 'rgba(96,165,250,0.05)',
-              border: '1px solid rgba(96,165,250,0.15)',
+              background: 'var(--info-soft, rgba(56,189,248,0.14))',
+              border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
               borderRadius: 8,
               padding: 10,
               fontSize: 10,
@@ -902,14 +902,14 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                   fontWeight: 700,
                   background:
                     weightAdvice.status === 'on_track'
-                      ? 'rgba(34,197,94,0.15)'
+                      ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                       : weightAdvice.status === 'no_data'
-                        ? 'rgba(255,255,255,0.08)'
+                        ? 'var(--border-subtle, rgba(255,255,255,0.08))'
                         : weightAdvice.status === 'too_fast'
-                          ? 'rgba(239,68,68,0.15)'
+                          ? 'var(--danger-soft, rgba(255,71,87,0.14))'
                           : weightAdvice.status === 'taper'
-                            ? 'rgba(168,85,247,0.15)'
-                            : 'rgba(245,158,11,0.15)',
+                            ? 'var(--surface-2, #181d26)'
+                            : 'var(--warn-soft, rgba(255,165,2,0.14))',
                   color:
                     weightAdvice.status === 'on_track'
                       ? 'var(--success, #4ade80)'
@@ -950,13 +950,13 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                   <span>Прогресс к целевому весу</span>
                   <span>{Math.min(100, Math.max(0, weightAdvice.progressToTargetPct))}%</span>
                 </div>
-                <div style={{ height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                <div style={{ height: 5, borderRadius: 3, background: 'var(--surface-2, #181d26)', overflow: 'hidden' }}>
                   <div
                     style={{
                       width: `${Math.min(100, Math.max(0, weightAdvice.progressToTargetPct))}%`,
                       height: '100%',
                       borderRadius: 3,
-                      background: 'linear-gradient(90deg,var(--info, #60a5fa),var(--accent, #00e68a))',
+                      background: 'var(--accent, #00e68a)',
                     }}
                   />
                 </div>
@@ -1003,8 +1003,8 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
         </div>
         <div
           style={{
-            background: 'rgba(251,191,36,0.04)',
-            border: '1px solid rgba(251,191,36,0.12)',
+            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+            border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
             borderRadius: 8,
             padding: 8,
           }}
@@ -1019,7 +1019,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                 padding: '4px 0',
                 borderBottom:
                   i < buildShowTimeline(configFromPlan(prepPlan)).length - 1
-                    ? '1px solid rgba(255,255,255,0.04)'
+                    ? '1px solid var(--border-subtle, rgba(255,255,255,0.08))'
                     : 'none',
                 fontSize: 10,
               }}
@@ -1050,8 +1050,8 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                   borderRadius: 999,
                   fontSize: 10,
                   cursor: 'pointer',
-                  background: checked ? 'rgba(34,197,94,0.2)' : 'rgba(255,255,255,0.03)',
-                  border: checked ? '1px solid rgba(34,197,94,0.5)' : '1px solid rgba(255,255,255,0.1)',
+                  background: checked ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  border: checked ? '1px solid var(--accent-soft, rgba(0,230,138,0.14))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: checked ? 'var(--success, #4ade80)' : 'var(--text, #fff)',
                 }}
               >
@@ -1077,8 +1077,8 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
           return (
             <div
               style={{
-                background: 'rgba(34,197,94,0.04)',
-                border: '1px solid rgba(34,197,94,0.15)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                 borderRadius: 8,
                 padding: 10,
                 fontSize: 10,
@@ -1124,8 +1124,8 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                         fontSize: 10,
                         fontWeight: 800,
                         color: active ? 'var(--success, #4ade80)' : 'var(--text, #fff)',
-                        background: active ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.03)',
-                        border: active ? '1px solid var(--success, #22c55e)' : '1px solid rgba(255,255,255,0.1)',
+                        background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                        border: active ? '1px solid var(--success, #22c55e)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
                       {label}
@@ -1193,7 +1193,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                 </div>
               ))}
               <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #fff)' }}>🏋️ {post.training.join(' ')}</div>
-              <div style={{ marginTop: 4, color: 'rgba(96,165,250,0.75)' }}>⚖️ {post.weightCheck}</div>
+              <div style={{ marginTop: 4, color: 'var(--info, #38bdf8)' }}>⚖️ {post.weightCheck}</div>
             </div>
           );
         })()}
@@ -1216,8 +1216,8 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
           <div
             style={{
               marginTop: 10,
-              background: 'rgba(34,197,94,0.04)',
-              border: '1px solid rgba(34,197,94,0.15)',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
               borderRadius: 8,
               padding: 10,
             }}
@@ -1232,8 +1232,8 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                   style={{
                     fontSize: 10,
                     color: 'var(--text, #fff)',
-                    background: ok ? 'rgba(34,197,94,0.2)' : 'rgba(255,255,255,0.05)',
-                    border: ok ? '1px solid var(--success, #22c55e)' : '1px solid rgba(255,255,255,0.1)',
+                    background: ok ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                    border: ok ? '1px solid var(--success, #22c55e)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     borderRadius: 999,
                     padding: '3px 8px',
                   }}
@@ -1268,7 +1268,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                 placeholder="Вес кг"
                 value={postLogWeight}
                 onChange={(e) => setPostLogWeight(e.target.value)}
-                style={{ width: 74, ...IN }}
+                style={{ ...IN, width: 74, minHeight: 48 }}
               />
               <input
                 type="number"
@@ -1276,7 +1276,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                 placeholder="Сон ч"
                 value={postLogSleep}
                 onChange={(e) => setPostLogSleep(e.target.value)}
-                style={{ width: 64, ...IN }}
+                style={{ ...IN, width: 64, minHeight: 48 }}
               />
               <span>Голод:</span>
               <span style={{ display: 'flex', gap: 3 }}>
@@ -1291,8 +1291,8 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                       fontSize: 10,
                       cursor: 'pointer',
                       color: 'var(--text, #fff)',
-                      border: '1px solid rgba(34,197,94,0.35)',
-                      background: postLogHunger === v ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.03)',
+                      border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
+                      background: postLogHunger === v ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                     }}
                   >
                     {v}
@@ -1316,7 +1316,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                 placeholder="Сила %"
                 value={postLogStrength}
                 onChange={(e) => setPostLogStrength(e.target.value)}
-                style={{ width: 64, ...IN }}
+                style={{ ...IN, width: 64, minHeight: 48 }}
               />
               <button type="button"
                 style={{ ...BTN_GHOST, borderColor: 'var(--success, #22c55e)', color: 'var(--success, #4ade80)' }}
@@ -1370,7 +1370,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
               style={{
                 fontSize: 10,
                 color: 'var(--text, #fff)',
-                borderTop: '1px solid rgba(34,197,94,0.15)',
+                borderTop: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                 paddingTop: 6,
               }}
             >
@@ -1435,14 +1435,14 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                       const bg = !r.changed
                         ? 'transparent'
                         : r.cp === 'preparation'
-                          ? 'rgba(34,197,94,0.08)'
+                          ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                           : r.cp === 'final_preparation'
-                            ? 'rgba(139,92,246,0.08)'
+                            ? 'var(--surface-2, #181d26)'
                             : r.cp === 'taper'
-                              ? 'rgba(245,158,11,0.08)'
-                              : 'rgba(236,72,153,0.08)';
+                              ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                              : 'var(--accent-soft, rgba(0,230,138,0.14))';
                       return (
-                        <tr key={r.week} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', background: bg }}>
+                        <tr key={r.week} style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: bg }}>
                           <td style={{ padding: '4px 6px', fontWeight: 700 }}>{r.week}</td>
                           <td
                             style={{
@@ -1517,7 +1517,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
               </thead>
               <tbody>
                 {[...(prepPlan.adjustments ?? [])].reverse().map((a, i) => (
-                  <tr key={i} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                  <tr key={i} style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                     <td style={{ padding: '4px 6px' }}>{a.date}</td>
                     <td
                       style={{

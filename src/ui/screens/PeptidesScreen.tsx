@@ -53,7 +53,7 @@ export const PeptidesScreen: React.FC = () => {
   }, {} as Record<string, typeof peptides>);
 
   return (
-    <div className="screen peptides">
+    <div className="screen peptides ath-scope">
       <h2>Пептиды</h2>
 
       <div className="card" style={{ marginBottom: 12 }}>

@@ -25,7 +25,8 @@ export function FocusOverlay({ children }: { children: React.ReactNode }) {
         overflowX: 'hidden',
         WebkitOverflowScrolling: 'touch',
         overscrollBehavior: 'contain',
-        background: 'radial-gradient(circle at 50% 0%, rgba(0,230,138,0.12), transparent 46%), #050b16',
+        background:
+          'radial-gradient(circle at 50% 0%, var(--accent-soft, rgba(0,230,138,0.14)), transparent 46%), var(--surface-1, #12161d)',
         padding: 'max(8px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom))',
         boxSizing: 'border-box',
       }}

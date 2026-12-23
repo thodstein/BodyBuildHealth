@@ -512,17 +512,17 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
       icon="🏁"
       accent="#f59e0b"
       title="Соревнования сезона + тапер"
-      style={{ marginTop: 10, background: 'rgba(245,158,11,0.05)' }}
+      style={{ marginTop: 10, background: 'var(--warn-soft, rgba(255,165,2,0.14))' }}
       right={
         <>
           {builtSrc && (
-            <span style={{ fontSize: 10, color: '#fff' }}>
+            <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
               план: {builtSrc.weeks.length} нед · тапер:{' '}
               {taperNote ? (taperEmbedded ? 'встроен' : 'готов (не встроен)') : 'нет'}
             </span>
           )}
           {builtSrc && (
-            <span style={{ fontSize: 10, color: '#fff', marginLeft: 8 }}>
+            <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginLeft: 8 }}>
               {autoRegMode === 'auto' && (autoRegCfg ? '🤖 auto (применена)' : '🤖 auto (предпросмотр)')}
               {autoRegMode === 'diary' && '📓 diary'}
               {autoRegMode === 'off' && '⚠ off'}
@@ -536,9 +536,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         style={{
           marginBottom: 8,
           padding: 8,
-          borderRadius: 10,
-          background: 'rgba(255,255,255,0.02)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         <div
@@ -551,18 +551,18 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             gap: 6,
           }}
         >
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--warning, #ffa502)' }}>
             📋 Сезон ({meetList.length}) — тапер-план строится по ⭐ главному
           </div>
           <button type="button"
             onClick={addMeet}
             style={{
               ...BTN_GHOST,
-              minHeight: 30,
+              minHeight: 44,
               fontSize: 10,
-              border: '1px solid rgba(245,158,11,0.4)',
-              color: '#f59e0b',
-              background: 'rgba(245,158,11,0.08)',
+              border: '1px solid var(--warning, #ffa502)',
+              color: 'var(--warning, #ffa502)',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
               padding: '3px 10px',
             }}
           >
@@ -581,7 +581,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 : wl <= 4
                   ? { score: 85, label: '🎯 пик' }
                   : { score: 75, label: '✅ база' };
-          const rdColor = readiness.score >= 90 ? '#22c55e' : readiness.score >= 80 ? '#eab308' : '#93c5fd';
+          const rdColor = readiness.score >= 90 ? 'var(--accent, #00e68a)' : readiness.score >= 80 ? 'var(--warning, #ffa502)' : 'var(--info, #1e90ff)';
           return (
             <div
               key={m.id}
@@ -591,12 +591,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 alignItems: 'flex-end',
                 flexWrap: 'wrap',
                 padding: 8,
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 marginTop: 6,
                 background: isMain
-                  ? 'linear-gradient(135deg, rgba(245,158,11,0.12), rgba(245,158,11,0.03))'
-                  : 'rgba(255,255,255,0.03)',
-                border: `1px solid ${isMain ? 'rgba(245,158,11,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                  ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                  : 'var(--surface-2, #181d26)',
+                border: `1px solid ${isMain ? 'var(--warning, #ffa502)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
               }}
             >
               <button type="button"
@@ -606,15 +606,15 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 }}
                 title={isMain ? 'Главное соревнование — по нему строится тапер-план' : 'Сделать главным'}
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   minWidth: 38,
                   padding: '4px 8px',
                   borderRadius: 8,
                   fontSize: 13,
                   cursor: 'pointer',
-                  border: isMain ? '1px solid #eab308' : '1px solid rgba(255,255,255,0.12)',
-                  background: isMain ? 'rgba(234,179,8,0.2)' : 'transparent',
-                  color: isMain ? '#eab308' : '#fff',
+                  border: isMain ? '1px solid var(--warning, #ffa502)' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: isMain ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'transparent',
+                  color: isMain ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)',
                   alignSelf: 'flex-start',
                 }}
               >
@@ -624,7 +624,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 <div
                   style={{
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     marginBottom: 3,
                     fontWeight: 700,
                     letterSpacing: 0.3,
@@ -642,12 +642,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                     width: '100%',
                     padding: '6px 10px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.14)',
-                    color: '#fff',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                    color: 'var(--text, #f8fafc)',
                     fontSize: 12,
                     fontWeight: 700,
-                    minHeight: 34,
+                    minHeight: 44,
                     boxSizing: 'border-box',
                   }}
                   placeholder="Например, «Первенство области»"
@@ -704,15 +704,15 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 disabled={meetList.length <= 1}
                 title="Удалить соревнование"
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   minWidth: 34,
                   padding: '4px 8px',
                   borderRadius: 8,
                   fontSize: 12,
                   cursor: meetList.length <= 1 ? 'not-allowed' : 'pointer',
-                  border: '1px solid rgba(239,68,68,0.3)',
-                  background: 'rgba(239,68,68,0.08)',
-                  color: '#f87171',
+                  border: '1px solid var(--danger, #ff4757)',
+                  background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                  color: 'var(--danger, #ff4757)',
                   opacity: meetList.length <= 1 ? 0.4 : 1,
                   alignSelf: 'flex-start',
                 }}
@@ -722,7 +722,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             </div>
           );
         })}
-        <div style={{ fontSize: 9, color: '#fff', marginTop: 6, lineHeight: 1.4 }}>
+        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.4 }}>
           ⭐ Главное — полный тапер/пик-план (ниже). Остальные — контрольные старты: прикиды по их данным показываются в
           карточке «Тапер-план» → «Сезон». Стратегия, план ПМ и факт ПМ ниже относятся к ГЛАВНОМУ.
         </div>
@@ -758,7 +758,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
       </div>
       {/* P2-6: реальная дата старта (реверс календарной разметки) */}
       <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <label style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>📅 Дата старта:</label>
+        <label style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>📅 Дата старта:</label>
         <input
           type="date"
           value={meetRef ?? ''}
@@ -766,11 +766,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           style={{
             padding: '6px 10px',
             borderRadius: 8,
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.14)',
-            color: '#fff',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+            color: 'var(--text, #f8fafc)',
             fontSize: 12,
-            minHeight: 34,
+            minHeight: 44,
             boxSizing: 'border-box',
           }}
           title="Реальная дата соревнования — от неё строится календарная разметка недель пик-блока"
@@ -782,11 +782,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             title="Сбросить ручную дату — она снова будет считаться от окна «Недель до старта»"
             style={{
               padding: '6px 10px',
-              minHeight: 34,
+              minHeight: 44,
               borderRadius: 8,
-              border: '1px solid rgba(255,255,255,0.14)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               background: 'transparent',
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               fontSize: 11,
               fontWeight: 700,
               cursor: 'pointer',
@@ -795,7 +795,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             ↺ К окну
           </button>
         )}
-        <span style={{ fontSize: 9, color: '#fff' }}>
+        <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
           {meetDateInput
             ? `ручная дата · день соревнования ${meetDateInput} (неделя старта: ${isoAddDays(meetDateInput, -6) ?? meetDateInput}–${meetDateInput})`
             : 'производная от окна: через ' + weeksToMeet + ' нед от сегодня (день соревнования — конец этой недели)'}
@@ -807,26 +807,26 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           marginTop: 6,
           padding: '8px 10px',
           borderRadius: 8,
-          background: peakPreview.warnings.length ? 'rgba(239,68,68,0.06)' : 'rgba(52,211,153,0.06)',
-          border: `1px solid ${peakPreview.warnings.length ? 'rgba(239,68,68,0.3)' : 'rgba(52,211,153,0.25)'}`,
+          background: peakPreview.warnings.length ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))',
+          border: `1px solid ${peakPreview.warnings.length ? 'var(--danger, #ff4757)' : 'var(--accent-line, rgba(0,230,138,0.45))'}`,
         }}
       >
         <div
           style={{
             fontSize: 11,
             fontWeight: 800,
-            color: peakPreview.warnings.length ? '#f87171' : '#34d399',
+            color: peakPreview.warnings.length ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)',
             marginBottom: 2,
           }}
         >
           🗓 {peakPreview.summary}
         </div>
         {peakPreview.warnings.map((w, i) => (
-          <div key={i} style={{ fontSize: 10, color: '#fbbf24', lineHeight: 1.4 }}>
+          <div key={i} style={{ fontSize: 10, color: 'var(--warning, #ffa502)', lineHeight: 1.4 }}>
             ⚠ {w}
           </div>
         ))}
-        <div style={{ fontSize: 9, color: '#fff', marginTop: 3, lineHeight: 1.4 }}>
+        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 3, lineHeight: 1.4 }}>
           «Недель до старта» = окно пик-блока: вход в пик (объём плавно ↓) → mock meet → глубокий тапер → соревнования
           {postMeetOn ? ' → пост-старт' : ''}. Блок строится кнопкой «🗓 Пик-блок на окно» ниже.
         </div>
@@ -1003,9 +1003,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             alignSelf: 'flex-end',
             minHeight: 44,
             fontSize: 11,
-            border: builtSrc ? '1px solid rgba(245,158,11,0.4)' : '1px solid rgba(255,255,255,0.08)',
-            color: builtSrc ? '#f59e0b' : 'rgba(255,255,255,0.3)',
-            background: builtSrc ? 'rgba(245,158,11,0.1)' : 'transparent',
+            border: builtSrc ? '1px solid var(--warning, #ffa502)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: builtSrc ? 'var(--warning, #ffa502)' : 'var(--text-faint, rgba(248,250,252,0.48))',
+            background: builtSrc ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'transparent',
           }}
           title="Сгенерировать тапер-план в ОТДЕЛЬНУЮ карточку (не встраивая в weeks цикла) — под разницу ПМ: факт после цикла / план федерации"
         >
@@ -1019,9 +1019,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             alignSelf: 'flex-end',
             minHeight: 44,
             fontSize: 11,
-            border: taperPlan ? '1px solid rgba(52,211,153,0.4)' : '1px solid rgba(255,255,255,0.08)',
-            color: taperPlan ? '#34d399' : 'rgba(255,255,255,0.3)',
-            background: taperPlan ? 'rgba(52,211,153,0.1)' : 'transparent',
+            border: taperPlan ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: taperPlan ? 'var(--accent, #00e68a)' : 'var(--text-faint, rgba(248,250,252,0.48))',
+            background: taperPlan ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
           }}
           title="Печать тапер-плана (PDF) — таблицы недель блока с датами, объёмом, интенсивностью, RIR и прикидами"
         >
@@ -1035,9 +1035,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             alignSelf: 'flex-end',
             minHeight: 44,
             borderRadius: 8,
-            border: mockMeetOn ? '1px solid #a78bfa' : '1px solid rgba(255,255,255,0.08)',
-            background: mockMeetOn ? 'rgba(139,92,246,0.15)' : 'rgba(255,255,255,0.02)',
-            color: mockMeetOn ? '#a78bfa' : '#fff',
+            border: mockMeetOn ? '1px solid var(--accent-purple, #a78bfa)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: mockMeetOn ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            color: mockMeetOn ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)',
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
@@ -1053,9 +1053,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             alignSelf: 'flex-end',
             minHeight: 44,
             borderRadius: 8,
-            border: meetWeekOn ? '1px solid #eab308' : '1px solid rgba(255,255,255,0.08)',
-            background: meetWeekOn ? 'rgba(234,179,8,0.15)' : 'rgba(255,255,255,0.02)',
-            color: meetWeekOn ? '#eab308' : '#fff',
+            border: meetWeekOn ? '1px solid var(--warning, #ffa502)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: meetWeekOn ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            color: meetWeekOn ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)',
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
@@ -1071,9 +1071,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             alignSelf: 'flex-end',
             minHeight: 44,
             borderRadius: 8,
-            border: postMeetOn ? '1px solid #34d399' : '1px solid rgba(255,255,255,0.08)',
-            background: postMeetOn ? 'rgba(52,211,153,0.12)' : 'rgba(255,255,255,0.02)',
-            color: postMeetOn ? '#34d399' : '#fff',
+            border: postMeetOn ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: postMeetOn ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            color: postMeetOn ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
@@ -1097,9 +1097,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             alignSelf: 'flex-end',
             minHeight: 44,
             fontSize: 11,
-            border: builtSrc && taperNote ? '1px solid rgba(139,92,246,0.4)' : '1px solid rgba(255,255,255,0.08)',
-            color: builtSrc && taperNote ? '#a78bfa' : 'rgba(255,255,255,0.3)',
-            background: builtSrc && taperNote ? 'rgba(139,92,246,0.1)' : 'transparent',
+            border: builtSrc && taperNote ? '1px solid var(--accent-purple, #a78bfa)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: builtSrc && taperNote ? 'var(--accent-purple, #a78bfa)' : 'var(--text-faint, rgba(248,250,252,0.48))',
+            background: builtSrc && taperNote ? 'var(--surface-2, #181d26)' : 'transparent',
           }}
           title="Пересчитать прикиды на финальной тапер-неделе (и mock meet) под выбранную стратегию"
         >
@@ -1117,12 +1117,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
               disabled={!api.onApplyAutoReg}
               style={{
                 ...BTN_GHOST,
-                minHeight: 40,
+                minHeight: 44,
                 fontSize: 11,
                 fontWeight: 700,
-                border: '1px solid rgba(96,165,250,0.45)',
-                color: api.onApplyAutoReg ? '#60a5fa' : 'rgba(96,165,250,0.5)',
-                background: 'rgba(96,165,250,0.12)',
+                border: '1px solid var(--info, #1e90ff)',
+                color: api.onApplyAutoReg ? 'var(--info, #1e90ff)' : 'var(--info, #1e90ff)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
               }}
               title="Зафиксировать множители готовности/ACWR и применить к плану ОДИН раз"
             >
@@ -1135,17 +1135,17 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 disabled={!api.onResetAutoReg}
                 style={{
                   ...BTN_GHOST,
-                  minHeight: 40,
+                  minHeight: 44,
                   fontSize: 11,
-                  border: '1px solid rgba(255,255,255,0.18)',
-                  color: '#fff',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  color: 'var(--text, #f8fafc)',
                 }}
                 title="Снять авторегуляцию и пересобрать план"
               >
                 ↩ Снять
               </button>
             ) : null}
-            <span style={{ fontSize: 10, color: autoRegCfg ? '#60a5fa' : '#f59e0b' }}>
+            <span style={{ fontSize: 10, color: autoRegCfg ? 'var(--info, #1e90ff)' : 'var(--warning, #ffa502)' }}>
               {autoRegCfg
                 ? `применено к плану: вес ×${autoRegCfg.topSetPctMultiplier.toFixed(2)} · объём ×${autoRegCfg.volumeMultiplier.toFixed(2)} · RIR +${autoRegCfg.rirShift}`
                 : 'предпросмотр — к плану НЕ применено'}
@@ -1162,11 +1162,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
               marginTop: 8,
               padding: 8,
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.02)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--warning, #ffa502)', marginBottom: 4 }}>
               {rec.toCut > 0
                 ? `⚖️ Сброс: ${rec.toCut.toFixed(1)} кг · темп ${(rec.toCut / Math.max(1, weeksToMeet)).toFixed(2)} кг/нед · дефицит ≈${rec.dailyDeficitKcal} ккал/день`
                 : rec.toGain > 0
@@ -1185,12 +1185,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                   style={{
                     fontSize: 10,
                     color: r.startsWith('❌')
-                      ? '#f87171'
+                      ? 'var(--danger, #ff4757)'
                       : r.startsWith('⚠')
-                        ? '#fbbf24'
+                        ? 'var(--warning, #ffa502)'
                         : r.startsWith('✅')
-                          ? '#4ade80'
-                          : '#fff',
+                          ? 'var(--accent, #00e68a)'
+                          : 'var(--text, #f8fafc)',
                     lineHeight: 1.4,
                   }}
                 >
@@ -1208,11 +1208,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       padding: '3px 6px',
                       borderRadius: 6,
                       fontSize: 9,
-                      background: t.week === weeksToMeet ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${t.week === weeksToMeet ? 'rgba(245,158,11,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                      background: t.week === weeksToMeet ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
+                      border: `1px solid ${t.week === weeksToMeet ? 'var(--warning, #ffa502)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                     }}
                   >
-                    <b style={{ color: t.week === weeksToMeet ? '#f59e0b' : '#fff' }}>Н{t.week}</b>{' '}
+                    <b style={{ color: t.week === weeksToMeet ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)' }}>Н{t.week}</b>{' '}
                     {t.weight.toFixed(1)} кг
                   </div>
                 ))}
@@ -1239,7 +1239,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           }`}
           full={
             <div>
-              <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45, marginBottom: 6 }}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45, marginBottom: 6 }}>
                 Проектный тотал: <b>{normsSnap.total} кг</b> (вес категории {normsSnap.bodyWeight} кг)
                 {normsSnap.incomplete ? ` · ⚠ неполный: ${normsSnap.liftsFound} из 3 движений` : ''} · очки IPF GL:{' '}
                 <b>{normsSnap.glPoints}</b>
@@ -1249,7 +1249,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                   <div
                     style={{
                       height: 6,
-                      background: 'rgba(255,255,255,0.1)',
+                      background: 'var(--surface-3, #202733)',
                       borderRadius: 3,
                       marginBottom: 6,
                       overflow: 'hidden',
@@ -1259,7 +1259,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       style={{
                         width: `${Math.max(0, Math.min(100, normsSnap.progressPct))}%`,
                         height: '100%',
-                        background: '#00e68a',
+                        background: 'var(--accent, #00e68a)',
                       }}
                     />
                   </div>
@@ -1273,9 +1273,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                           borderRadius: 6,
                           fontSize: 9,
                           fontWeight: 700,
-                          background: rn.achieved ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.05)',
-                          border: `1px solid ${rn.achieved ? 'rgba(0,230,138,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                          color: rn.achieved ? '#4ade80' : '#fff',
+                          background: rn.achieved ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                          border: `1px solid ${rn.achieved ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                          color: rn.achieved ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                         }}
                       >
                         {rn.label} {rn.threshold}
@@ -1284,8 +1284,8 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                   </div>
                 </>
               )}
-              <div style={{ fontSize: 9, color: '#fff', opacity: 0.8, lineHeight: 1.45 }}>{normsSnap.note}</div>
-              <div style={{ fontSize: 9, color: '#fff', opacity: 0.6, lineHeight: 1.45, marginTop: 4 }}>
+              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.8, lineHeight: 1.45 }}>{normsSnap.note}</div>
+              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.6, lineHeight: 1.45, marginTop: 4 }}>
                 Тотал считается из целевых ПМ (поля «План ПМ в федерации»). Нормативы — из справочника приложения; перед
                 заявкой сверяйте с официальной таблицей сезона.
               </div>
@@ -1302,14 +1302,14 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           full={
             <div>
               {peakCut.warnings.map((w, i) => (
-                <div key={i} style={{ fontSize: 10, color: '#fbbf24', lineHeight: 1.4, marginBottom: 4 }}>
+                <div key={i} style={{ fontSize: 10, color: 'var(--warning, #ffa502)', lineHeight: 1.4, marginBottom: 4 }}>
                   ⚠ {w}
                 </div>
               ))}
-              <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.4, marginBottom: 6 }}>{peakCut.summary}</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.4, marginBottom: 6 }}>{peakCut.summary}</div>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
-                  <tr style={{ fontSize: 9, color: '#fff' }}>
+                  <tr style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                     <th style={{ textAlign: 'left', padding: '4px 6px' }}>День</th>
                     <th style={{ textAlign: 'left', padding: '4px 6px' }}>Вода</th>
                     <th style={{ textAlign: 'left', padding: '4px 6px' }}>Натрий</th>
@@ -1318,20 +1318,20 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 </thead>
                 <tbody>
                   {peakCut.days.map((d) => (
-                    <tr key={d.day} style={{ fontSize: 10, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                      <td style={{ padding: '4px 6px', fontWeight: 700, color: d.day === 7 ? '#f59e0b' : '#fff' }}>
+                    <tr key={d.day} style={{ fontSize: 10, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                      <td style={{ padding: '4px 6px', fontWeight: 700, color: d.day === 7 ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)' }}>
                         {d.label}
                       </td>
-                      <td style={{ padding: '4px 6px', color: '#fff' }}>{d.waterMl}</td>
-                      <td style={{ padding: '4px 6px', color: '#fff' }}>{d.sodiumMg}</td>
-                      <td style={{ padding: '4px 6px', color: '#fff' }}>{d.carbsG}</td>
+                      <td style={{ padding: '4px 6px', color: 'var(--text, #f8fafc)' }}>{d.waterMl}</td>
+                      <td style={{ padding: '4px 6px', color: 'var(--text, #f8fafc)' }}>{d.sodiumMg}</td>
+                      <td style={{ padding: '4px 6px', color: 'var(--text, #f8fafc)' }}>{d.carbsG}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {/* Фаза 6, п.5: план восстановления ПОСЛЕ взвешивания (без него сгонка бессмысленна) */}
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>Взвешивание:</span>
+                <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Взвешивание:</span>
                 {[
                   { h: 2, label: 'за 2 ч (IPF)' },
                   { h: 24, label: 'за 24 ч' },
@@ -1343,15 +1343,15 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                     aria-pressed={weighInHours === o.h}
                     onClick={() => setWeighInHours(o.h)}
                     style={{
-                      minHeight: 30,
+                      minHeight: 44,
                       padding: '4px 10px',
                       borderRadius: 8,
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
-                      border: `1px solid ${weighInHours === o.h ? '#38bdf8' : 'rgba(255,255,255,0.15)'}`,
-                      background: weighInHours === o.h ? '#38bdf8' : 'rgba(255,255,255,0.05)',
-                      color: weighInHours === o.h ? '#000' : '#fff',
+                      border: `1px solid ${weighInHours === o.h ? 'var(--accent-cyan, #38bdf8)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                      background: weighInHours === o.h ? 'var(--accent-cyan, #38bdf8)' : 'var(--surface-2, #181d26)',
+                      color: weighInHours === o.h ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                     }}
                   >
                     {o.label}
@@ -1360,20 +1360,20 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
               </div>
               {peakCut.recovery && (
                 <div data-pl="weighin-recovery" style={{ marginTop: 8 }}>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 4 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-cyan, #38bdf8)', marginBottom: 4 }}>
                     ♻️ Восстановление после взвешивания
                   </div>
-                  <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45, marginBottom: 6 }}>
+                  <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45, marginBottom: 6 }}>
                     {peakCut.recovery.summary}
                   </div>
                   {peakCut.recovery.warnings.map((w, i) => (
-                    <div key={i} style={{ fontSize: 10, color: '#fbbf24', lineHeight: 1.4, marginBottom: 4 }}>
+                    <div key={i} style={{ fontSize: 10, color: 'var(--warning, #ffa502)', lineHeight: 1.4, marginBottom: 4 }}>
                       ⚠ {w}
                     </div>
                   ))}
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
-                      <tr style={{ fontSize: 9, color: '#fff' }}>
+                      <tr style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                         <th style={{ textAlign: 'left', padding: '4px 6px' }}>Окно</th>
                         <th style={{ textAlign: 'left', padding: '4px 6px' }}>Жидкость</th>
                         <th style={{ textAlign: 'left', padding: '4px 6px' }}>Натрий</th>
@@ -1382,17 +1382,17 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                     </thead>
                     <tbody>
                       {peakCut.recovery.steps.map((s, i) => (
-                        <tr key={i} style={{ fontSize: 10, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                          <td style={{ padding: '4px 6px', fontWeight: 700, color: '#fff' }}>{s.window}</td>
-                          <td style={{ padding: '4px 6px', color: '#fff' }}>{s.fluids}</td>
-                          <td style={{ padding: '4px 6px', color: '#fff' }}>{s.sodium}</td>
-                          <td style={{ padding: '4px 6px', color: '#fff' }}>{s.carbs}</td>
+                        <tr key={i} style={{ fontSize: 10, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                          <td style={{ padding: '4px 6px', fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{s.window}</td>
+                          <td style={{ padding: '4px 6px', color: 'var(--text, #f8fafc)' }}>{s.fluids}</td>
+                          <td style={{ padding: '4px 6px', color: 'var(--text, #f8fafc)' }}>{s.sodium}</td>
+                          <td style={{ padding: '4px 6px', color: 'var(--text, #f8fafc)' }}>{s.carbs}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                   {peakCut.recovery.steps.map((s, i) => (
-                    <div key={i} style={{ fontSize: 9, color: '#fff', opacity: 0.75, marginTop: 2 }}>
+                    <div key={i} style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.75, marginTop: 2 }}>
                       · {s.window}: {s.note}
                     </div>
                   ))}
@@ -1444,11 +1444,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             ...BTN_GHOST,
             flex: 1,
             minHeight: 44,
-            border: builtSrc ? '1px solid rgba(245,158,11,0.4)' : '1px solid rgba(255,255,255,0.08)',
-            color: builtSrc ? '#f59e0b' : 'rgba(255,255,255,0.3)',
+            border: builtSrc ? '1px solid var(--warning, #ffa502)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: builtSrc ? 'var(--warning, #ffa502)' : 'var(--text-faint, rgba(248,250,252,0.48))',
             fontSize: 11,
             fontWeight: 700,
-            background: builtSrc ? 'rgba(245,158,11,0.1)' : 'transparent',
+            background: builtSrc ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'transparent',
           }}
           title={
             builtSrc
@@ -1465,11 +1465,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             ...BTN_GHOST,
             flex: 1,
             minHeight: 44,
-            border: builtSrc ? '1px solid rgba(52,211,153,0.4)' : '1px solid rgba(255,255,255,0.08)',
-            color: builtSrc ? '#34d399' : 'rgba(255,255,255,0.3)',
+            border: builtSrc ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: builtSrc ? 'var(--accent, #00e68a)' : 'var(--text-faint, rgba(248,250,252,0.48))',
             fontSize: 11,
             fontWeight: 700,
-            background: builtSrc ? 'rgba(52,211,153,0.08)' : 'transparent',
+            background: builtSrc ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
           }}
           title="Построить тапер по ВСЕМУ сезону: продлить план до дальнего старта, под каждое соревнование поставить пик-блок (вход в пик + mock + глубокий тапер + соревнования [+ пост])"
         >
@@ -1482,11 +1482,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             ...BTN_GHOST,
             flex: 1,
             minHeight: 44,
-            border: builtSrc ? '1px solid rgba(96,165,250,0.4)' : '1px solid rgba(255,255,255,0.08)',
-            color: builtSrc ? '#60a5fa' : 'rgba(255,255,255,0.3)',
+            border: builtSrc ? '1px solid var(--info, #1e90ff)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: builtSrc ? 'var(--info, #1e90ff)' : 'var(--text-faint, rgba(248,250,252,0.48))',
             fontSize: 11,
             fontWeight: 700,
-            background: builtSrc ? 'rgba(96,165,250,0.08)' : 'transparent',
+            background: builtSrc ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'transparent',
           }}
           title="Выгрузить сезон в календарь (.ics): соревнования из реестра стартов + недели пик-блоков с датами"
         >
@@ -1502,11 +1502,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             ...BTN_GHOST,
             flex: 1,
             minHeight: 44,
-            border: seasonIcsWithSessions ? '1px solid rgba(52,211,153,0.5)' : '1px solid rgba(255,255,255,0.08)',
-            color: seasonIcsWithSessions ? '#34d399' : 'rgba(255,255,255,0.3)',
+            border: seasonIcsWithSessions ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: seasonIcsWithSessions ? 'var(--accent, #00e68a)' : 'var(--text-faint, rgba(248,250,252,0.48))',
             fontSize: 11,
             fontWeight: 700,
-            background: seasonIcsWithSessions ? 'rgba(52,211,153,0.1)' : 'transparent',
+            background: seasonIcsWithSessions ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
           }}
           title="Добавить в календарь событие на каждую тренировочную сессию сезона (дни раскладываются позиционно от недели — СРЦ-цикл не хранит weekday)"
         >
@@ -1561,8 +1561,8 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             ...BTN_GHOST,
             minHeight: 44,
             fontSize: 11,
-            border: '1px solid rgba(255,255,255,0.08)',
-            color: '#fff',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: 'var(--text, #f8fafc)',
             display: taperNote ? 'inline-flex' : 'none',
           }}
           title={
@@ -1608,9 +1608,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             ...BTN_GHOST,
             minHeight: 44,
             fontSize: 11,
-            border: builtSrc && taperNote ? '1px solid rgba(234,179,8,0.45)' : '1px solid rgba(255,255,255,0.08)',
-            color: builtSrc && taperNote ? '#eab308' : 'rgba(255,255,255,0.3)',
-            background: builtSrc && taperNote ? 'rgba(234,179,8,0.1)' : 'transparent',
+            border: builtSrc && taperNote ? '1px solid var(--warning, #ffa502)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: builtSrc && taperNote ? 'var(--warning, #ffa502)' : 'var(--text-faint, rgba(248,250,252,0.48))',
+            background: builtSrc && taperNote ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'transparent',
           }}
           title="Сохранить цикл с тапером как соревновательный — появится в дневнике тренировок (подвкладка «🏁 Соревнования») с прикидами и составом мезоцикла"
         >
@@ -1623,7 +1623,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           className="ath-btn ath-btn--primary"
           data-pl="open-meet-day"
           onClick={() => setMeetDayOpen(true)}
-          style={{ width: '100%' }}
+          style={{  minHeight: 44,width: '100%' }}
         >
           <AthIcon name="award" size={16} />
           <span>Режим помоста (Live Meet-Day) — подходы и разминка</span>
@@ -1651,7 +1651,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         }
         full={
           !taperPlan ? (
-            <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.5 }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
               Сгенерируйте тапер-план кнопкой выше — он появится здесь отдельной карточкой, не изменяя weeks цикла
               (календарь не захламится). Тапер строится под разницу ПМ: тренировочные веса — от фактического ПМ после
               цикла, прикиды/попытки — от планируемого ПМ в федерации.
@@ -1688,9 +1688,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                           borderRadius: 8,
                           fontSize: 10,
                           fontWeight: 700,
-                          background: 'rgba(167,139,250,0.12)',
-                          color: '#a78bfa',
-                          border: '1px solid rgba(167,139,250,0.25)',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--accent-purple, #a78bfa)',
+                          border: '1px solid var(--accent-purple, #a78bfa)',
                         }}
                       >
                         🎯 Mock meet — нед {mockWk.week}
@@ -1700,16 +1700,16 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       const protoLabel = peakMode === 'pl' && w.taperNote ? w.taperNote.split(':')[0].trim() : '';
                       const isFinal = w === peakWk;
                       const bg = isFinal
-                        ? 'rgba(245,158,11,0.16)'
+                        ? 'var(--warning, #ffa502)'
                         : protoLabel
-                          ? 'rgba(96,165,250,0.12)'
-                          : 'rgba(245,158,11,0.1)';
-                      const color = isFinal ? '#fbbf24' : protoLabel ? '#93c5fd' : '#f59e0b';
+                          ? 'var(--info, #1e90ff)'
+                          : 'var(--warning, #ffa502)';
+                      const color = isFinal ? 'var(--warning, #ffa502)' : protoLabel ? 'var(--info, #1e90ff)' : 'var(--warning, #ffa502)';
                       const bd = isFinal
-                        ? 'rgba(245,158,11,0.4)'
+                        ? 'var(--warning, #ffa502)'
                         : protoLabel
-                          ? 'rgba(96,165,250,0.3)'
-                          : 'rgba(245,158,11,0.25)';
+                          ? 'var(--info, #1e90ff)'
+                          : 'var(--warning, #ffa502)';
                       return (
                         <span
                           key={w.week}
@@ -1735,9 +1735,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                           borderRadius: 8,
                           fontSize: 10,
                           fontWeight: 700,
-                          background: 'rgba(234,179,8,0.14)',
-                          color: '#eab308',
-                          border: '1px solid rgba(234,179,8,0.4)',
+                          background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                          color: 'var(--warning, #ffa502)',
+                          border: '1px solid var(--warning, #ffa502)',
                         }}
                       >
                         🏁 Соревнования — нед {meetWk.week}
@@ -1773,12 +1773,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                           marginTop: 8,
                           marginBottom: 8,
                           padding: 8,
-                          borderRadius: 10,
-                          background: 'rgba(255,255,255,0.02)',
-                          border: '1px solid rgba(255,255,255,0.08)',
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
-                        <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 6 }}>
+                        <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
                           🗺 Пик-блок ({tail.length} нед)
                         </div>
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -1803,7 +1803,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                 }}
                               >
                                 <div>{labelOf(w)}</div>
-                                <div style={{ fontSize: 9, fontWeight: 400, color: '#fff' }}>нед {w.week}</div>
+                                <div style={{ fontSize: 9, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>нед {w.week}</div>
                               </div>
                             );
                           })}
@@ -1815,7 +1815,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                             flexWrap: 'wrap',
                             marginTop: 6,
                             fontSize: 9,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                           }}
                         >
                           <span>📈 Вход в пик</span>
@@ -1833,12 +1833,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       style={{
                         marginBottom: 8,
                         padding: 8,
-                        borderRadius: 10,
-                        background: 'rgba(96,165,250,0.05)',
-                        border: '1px solid rgba(96,165,250,0.15)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                        border: '1px solid var(--info, #1e90ff)',
                       }}
                     >
-                      <div style={{ fontSize: 10, fontWeight: 800, color: '#93c5fd', marginBottom: 6 }}>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--info, #1e90ff)', marginBottom: 6 }}>
                         📋 Сезон соревнований — прикиды по каждому старту
                       </div>
                       {meetList.map((m) => {
@@ -1860,30 +1860,30 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                               marginTop: 4,
                               padding: 6,
                               borderRadius: 8,
-                              background: isMain ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.03)',
-                              border: `1px solid ${isMain ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.08)'}`,
+                              background: isMain ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
+                              border: `1px solid ${isMain ? 'var(--warning, #ffa502)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                             }}
                           >
                             <div
                               style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 10 }}
                             >
-                              <b style={{ color: isMain ? '#fbbf24' : '#93c5fd' }}>
+                              <b style={{ color: isMain ? 'var(--warning, #ffa502)' : 'var(--info, #1e90ff)' }}>
                                 {isMain ? '⭐' : '·'} {m.name}
                               </b>
-                              <span style={{ color: '#fff' }}>через {m.weeksToStart} нед</span>
-                              <span style={{ color: '#fff' }}>{fedRu[m.fed] || m.fed}</span>
-                              <span style={{ color: '#fff' }}>
+                              <span style={{ color: 'var(--text, #f8fafc)' }}>через {m.weeksToStart} нед</span>
+                              <span style={{ color: 'var(--text, #f8fafc)' }}>{fedRu[m.fed] || m.fed}</span>
+                              <span style={{ color: 'var(--text, #f8fafc)' }}>
                                 {MEET_STRATEGY_PCT_LABEL[m.strategy] ?? MEET_STRATEGY_PCT_LABEL.balanced}
                               </span>
                               {!isMain && (
                                 <span
                                   style={{
                                     fontSize: 9,
-                                    color: '#93c5fd',
+                                    color: 'var(--info, #1e90ff)',
                                     padding: '1px 6px',
                                     borderRadius: 5,
-                                    background: 'rgba(96,165,250,0.1)',
-                                    border: '1px solid rgba(96,165,250,0.25)',
+                                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                                    border: '1px solid var(--info, #1e90ff)',
                                   }}
                                 >
                                   контрольный: сокращённый пик 1-2 нед перед стартом
@@ -1893,14 +1893,14 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                             {attempts ? (
                               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                                 {attempts.lifts.map((l) => (
-                                  <span key={l.name} style={{ fontSize: 9, color: '#fff' }}>
+                                  <span key={l.name} style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                                     <b>{l.name}</b>: {Math.round(l.opener * 10) / 10} / {Math.round(l.second * 10) / 10}{' '}
                                     / {Math.round(l.third * 10) / 10}
                                   </span>
                                 ))}
                               </div>
                             ) : (
-                              <div style={{ fontSize: 9, color: '#fff', marginTop: 3 }}>
+                              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 3 }}>
                                 Задайте план ПМ (выше) — прикиды появятся автоматически.
                               </div>
                             )}
@@ -1932,30 +1932,30 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                           style={{
                             padding: 6,
                             borderRadius: 8,
-                            background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            background: 'var(--surface-2, #181d26)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             fontSize: 10,
                           }}
                         >
-                          <div style={{ fontWeight: 700, color: '#fff' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                             {name === 'Присед' ? 'Присед' : name === 'Жим лежа' ? 'Жим' : 'Тяга'}
                           </div>
                           <div style={{ marginTop: 2 }}>
-                            <span style={{ color: '#fff' }}>факт: </span>
-                            <b style={{ color: actual > 0 ? '#22c55e' : '#fff' }}>{actual > 0 ? actual : '—'}</b>
+                            <span style={{ color: 'var(--text, #f8fafc)' }}>факт: </span>
+                            <b style={{ color: actual > 0 ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)' }}>{actual > 0 ? actual : '—'}</b>
                           </div>
                           <div>
-                            <span style={{ color: '#fff' }}>план: </span>
-                            <b style={{ color: planned > 0 ? '#f59e0b' : '#fff' }}>{planned > 0 ? planned : '—'}</b>
+                            <span style={{ color: 'var(--text, #f8fafc)' }}>план: </span>
+                            <b style={{ color: planned > 0 ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)' }}>{planned > 0 ? planned : '—'}</b>
                           </div>
                           {diff !== 0 && (
-                            <div style={{ fontSize: 9, fontWeight: 800, color: diff > 0 ? '#fbbf24' : '#60a5fa' }}>
+                            <div style={{ fontSize: 9, fontWeight: 800, color: diff > 0 ? 'var(--warning, #ffa502)' : 'var(--info, #1e90ff)' }}>
                               {diff > 0 ? '▲ +' + diff : '▼ ' + diff} кг к старту
                             </div>
                           )}
                           {vsForecast !== 0 && (
                             <div
-                              style={{ fontSize: 9, fontWeight: 800, color: vsForecast > 0 ? '#22c55e' : '#f87171' }}
+                              style={{ fontSize: 9, fontWeight: 800, color: vsForecast > 0 ? 'var(--accent, #00e68a)' : 'var(--danger, #ff4757)' }}
                             >
                               vs прогноз цикла{' '}
                               {vsForecast > 0 ? '▲ +' + Math.round(vsForecast) : '▼ ' + Math.round(vsForecast)} кг
@@ -1968,12 +1968,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       style={{
                         padding: 6,
                         borderRadius: 8,
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         fontSize: 10,
                       }}
                     >
-                      <div style={{ fontWeight: 700, color: '#fff' }}>Федерация</div>
+                      <div style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>Федерация</div>
                       <div style={{ marginTop: 2 }}>
                         {fedRu[taperFed] || taperFed} · стратегия{' '}
                         {MEET_STRATEGY_PCT_LABEL[attemptStrategy] ?? MEET_STRATEGY_PCT_LABEL.balanced}
@@ -1982,7 +1982,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                   </div>
                   {/* Тапер/пик-кривая */}
                   <div style={{ marginBottom: 8 }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--warning, #ffa502)', marginBottom: 4 }}>
                       {peakMode === 'pl'
                         ? '🏁 ПЛ-пик-кривая (протокол Библиотеки): объём 85/75/60%, интенсивность 90/95/100% ПМ, RIR → 0'
                         : '📉 Тапер-кривая (Bosquet 2005): объём ↓, интенсивность сохранена, RIR ↑'}
@@ -2014,13 +2014,13 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                             style={{
                               padding: 5,
                               borderRadius: 7,
-                              background: isFinal ? 'rgba(245,158,11,0.1)' : 'rgba(245,158,11,0.05)',
-                              border: `1px solid ${isFinal ? 'rgba(245,158,11,0.3)' : 'rgba(245,158,11,0.14)'}`,
+                              background: isFinal ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))',
+                              border: `1px solid ${isFinal ? 'var(--warning, #ffa502)' : 'var(--warning, #ffa502)'}`,
                               fontSize: 9,
                               textAlign: 'center',
                             }}
                           >
-                            <div style={{ fontWeight: 800, color: isFinal ? '#fbbf24' : '#f59e0b' }}>
+                            <div style={{ fontWeight: 800, color: isFinal ? 'var(--warning, #ffa502)' : 'var(--warning, #ffa502)' }}>
                               {protoLabel ? protoLabel : `Нед ${w.week}`}
                             </div>
                             <div>объём ≈ {Math.round((vol / ref) * 100)}%</div>
@@ -2029,7 +2029,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                               RIR {rir != null ? rir : '?'}
                               {peakMode === 'pl' && rir != null && rir <= 0 ? ' · до отказа' : ''}
                             </div>
-                            {w.meetAttempts && <div style={{ color: '#fbbf24', fontWeight: 800 }}>🏁 прикиды</div>}
+                            {w.meetAttempts && <div style={{ color: 'var(--warning, #ffa502)', fontWeight: 800 }}>🏁 прикиды</div>}
                           </div>
                         );
                       })}
@@ -2049,20 +2049,20 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                             style={{
                               marginBottom: 8,
                               padding: 8,
-                              borderRadius: 10,
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
                               background: wk.meetWeek
-                                ? 'rgba(234,179,8,0.06)'
+                                ? 'var(--warn-soft, rgba(255,165,2,0.14))'
                                 : wk.mockMeet
-                                  ? 'rgba(167,139,250,0.06)'
-                                  : 'rgba(245,158,11,0.06)',
-                              border: `1px solid ${wk.meetWeek ? 'rgba(234,179,8,0.25)' : wk.mockMeet ? 'rgba(167,139,250,0.25)' : 'rgba(245,158,11,0.25)'}`,
+                                  ? 'var(--surface-2, #181d26)'
+                                  : 'var(--warning, #ffa502)',
+                              border: `1px solid ${wk.meetWeek ? 'var(--warning, #ffa502)' : wk.mockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)'}`,
                             }}
                           >
                             <div
                               style={{
                                 fontSize: 10,
                                 fontWeight: 800,
-                                color: wk.meetWeek ? '#eab308' : wk.mockMeet ? '#a78bfa' : '#fbbf24',
+                                color: wk.meetWeek ? 'var(--warning, #ffa502)' : wk.mockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)',
                                 marginBottom: 4,
                               }}
                             >
@@ -2077,7 +2077,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                               {arMult !== 1 ? ` · 🤖 авторегуляция ×${arMult.toFixed(2)}` : ''}
                             </div>
                             {wk.taperNote && (
-                              <div style={{ fontSize: 9, color: '#fbbf24', marginBottom: 4 }}>⚠ {wk.taperNote}</div>
+                              <div style={{ fontSize: 9, color: 'var(--warning, #ffa502)', marginBottom: 4 }}>⚠ {wk.taperNote}</div>
                             )}
                             {/* 📥 Фаза 6, п.4: импорт протокола — заполняет факты попыток из вставленного текста. */}
                             {(wk.meetWeek || wk.mockMeet) && (
@@ -2089,12 +2089,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                   onClick={() => setProtocolOpen((o) => !o)}
                                   style={{
                                     ...BTN_GHOST,
-                                    minHeight: 28,
+                                    minHeight: 44,
                                     fontSize: 9,
                                     padding: '3px 8px',
-                                    background: 'rgba(96,165,250,0.1)',
-                                    color: '#93c5fd',
-                                    border: '1px solid rgba(96,165,250,0.3)',
+                                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                                    color: 'var(--info, #1e90ff)',
+                                    border: '1px solid var(--info, #1e90ff)',
                                   }}
                                 >
                                   📥 {protocolOpen ? 'Скрыть импорт протокола' : 'Импорт протокола'}
@@ -2111,9 +2111,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                         minHeight: 68,
                                         padding: 6,
                                         borderRadius: 8,
-                                        background: 'rgba(0,0,0,0.3)',
-                                        border: '1px solid rgba(255,255,255,0.12)',
-                                        color: '#fff',
+                                        background: 'var(--surface-2, #181d26)',
+                                        border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                        color: 'var(--text, #f8fafc)',
                                         fontSize: 10,
                                         fontFamily: 'monospace',
                                         boxSizing: 'border-box',
@@ -2160,13 +2160,13 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                       }}
                                       style={{
                                         ...BTN_GHOST,
-                                        minHeight: 28,
+                                        minHeight: 44,
                                         fontSize: 9,
                                         padding: '3px 8px',
                                         marginTop: 4,
-                                        background: 'rgba(0,230,138,0.12)',
-                                        color: '#00e68a',
-                                        border: '1px solid rgba(0,230,138,0.35)',
+                                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                        color: 'var(--accent, #00e68a)',
+                                        border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                                       }}
                                     >
                                       Заполнить факты
@@ -2177,7 +2177,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                         style={{
                                           marginTop: 4,
                                           fontSize: 9,
-                                          color: '#fff',
+                                          color: 'var(--text, #f8fafc)',
                                           opacity: 0.85,
                                           lineHeight: 1.45,
                                         }}
@@ -2236,7 +2236,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                           3-я{' '}
                                           <b
                                             style={{
-                                              color: wk.meetWeek ? '#eab308' : wk.mockMeet ? '#a78bfa' : '#fbbf24',
+                                              color: wk.meetWeek ? 'var(--warning, #ffa502)' : wk.mockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)',
                                             }}
                                           >
                                             {third}
@@ -2252,12 +2252,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                           }
                                           style={{
                                             ...BTN_GHOST,
-                                            minHeight: 28,
+                                            minHeight: 44,
                                             fontSize: 9,
                                             padding: '3px 8px',
-                                            background: 'rgba(239,68,68,0.1)',
-                                            color: '#f87171',
-                                            border: '1px solid rgba(239,68,68,0.3)',
+                                            background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                                            color: 'var(--danger, #ff4757)',
+                                            border: '1px solid var(--danger, #ff4757)',
                                           }}
                                         >
                                           ↺ расчёт
@@ -2275,7 +2275,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                           3-я{' '}
                                           <b
                                             style={{
-                                              color: wk.meetWeek ? '#eab308' : wk.mockMeet ? '#a78bfa' : '#fbbf24',
+                                              color: wk.meetWeek ? 'var(--warning, #ffa502)' : wk.mockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)',
                                             }}
                                           >
                                             {third}
@@ -2290,12 +2290,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                           }
                                           style={{
                                             ...BTN_GHOST,
-                                            minHeight: 28,
+                                            minHeight: 44,
                                             fontSize: 9,
                                             padding: '3px 8px',
-                                            background: 'rgba(96,165,250,0.1)',
-                                            color: '#93c5fd',
-                                            border: '1px solid rgba(96,165,250,0.3)',
+                                            background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                                            color: 'var(--info, #1e90ff)',
+                                            border: '1px solid var(--info, #1e90ff)',
                                           }}
                                         >
                                           ✏️ свои
@@ -2333,12 +2333,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                               width: 60,
                                               padding: '3px 5px',
                                               borderRadius: 6,
-                                              background: 'rgba(255,255,255,0.05)',
-                                              border: '1px solid rgba(255,255,255,0.12)',
-                                              color: '#fff',
+                                              background: 'var(--surface-2, #181d26)',
+                                              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                              color: 'var(--text, #f8fafc)',
                                               fontSize: 10,
                                               fontWeight: 700,
-                                              minHeight: 26,
+                                              minHeight: 44,
                                               boxSizing: 'border-box',
                                             }}
                                           />
@@ -2347,7 +2347,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                     </div>
                                   )}
                                   {opener > 0 && (
-                                    <div style={{ marginTop: 4, fontSize: 9, color: '#fff' }}>
+                                    <div style={{ marginTop: 4, fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                                       🔥 Разминка:{' '}
                                       {steps.map((s) => `${Math.round(s.pct * 100)}%×${s.reps}`).join(' → ')} (
                                       {steps.map((s) => s.weight).join('/')} кг)
@@ -2358,15 +2358,15 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                       const results = meetResults(wk.week, l.name);
                                       const adv = adaptMeetAttempts({ opener, second, third, target: third }, results);
                                       const chipStyle = (active: boolean, tone: string) => ({
-                                        minHeight: 26,
+                                        minHeight: 44,
                                         minWidth: 30,
                                         padding: '2px 6px',
                                         borderRadius: 6,
                                         fontSize: 10,
                                         cursor: 'pointer',
-                                        border: `1px solid ${active ? tone : 'rgba(255,255,255,0.15)'}`,
-                                        background: active ? tone : 'rgba(255,255,255,0.05)',
-                                        color: active ? '#000' : '#fff',
+                                        border: `1px solid ${active ? tone : 'var(--text-faint, rgba(248,250,252,0.48))'}`,
+                                        background: active ? tone : 'var(--text-faint, rgba(248,250,252,0.48))',
+                                        color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                                       });
                                       const plannedWeight = (n: 1 | 2 | 3) =>
                                         n === 1 ? opener : n === 2 ? second : third;
@@ -2376,10 +2376,10 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                           style={{
                                             marginTop: 6,
                                             paddingTop: 5,
-                                            borderTop: '1px dashed rgba(255,255,255,0.12)',
+                                            borderTop: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
                                           }}
                                         >
-                                          <div style={{ fontSize: 9, color: '#fff', opacity: 0.75 }}>
+                                          <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.75 }}>
                                             🏁 Факт попыток → пересчёт 2-й/3-й (вес можно только поднимать или
                                             повторить)
                                           </div>
@@ -2397,7 +2397,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                                   fontSize: 9,
                                                 }}
                                               >
-                                                <span style={{ width: 26, color: '#fff' }}>{n}-я</span>
+                                                <span style={{ width: 26, color: 'var(--text, #f8fafc)' }}>{n}-я</span>
                                                 <input
                                                   type="number"
                                                   min={0}
@@ -2421,12 +2421,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                                     width: 60,
                                                     padding: '3px 5px',
                                                     borderRadius: 6,
-                                                    background: 'rgba(255,255,255,0.05)',
-                                                    border: '1px solid rgba(255,255,255,0.12)',
-                                                    color: '#fff',
+                                                    background: 'var(--surface-2, #181d26)',
+                                                    border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                                    color: 'var(--text, #f8fafc)',
                                                     fontSize: 10,
                                                     fontWeight: 700,
-                                                    minHeight: 26,
+                                                    minHeight: 44,
                                                     boxSizing: 'border-box',
                                                   }}
                                                 />
@@ -2443,7 +2443,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                                       active ? null : { weight: w, made: true, effort: 'normal' },
                                                     );
                                                   }}
-                                                  style={chipStyle(!!r && r.made && r.effort !== 'grind', '#4ade80')}
+                                                  style={{ ...(chipStyle(!!r && r.made && r.effort !== 'grind', 'var(--accent, #00e68a)')), minHeight: 44 }}
                                                 >
                                                   ✅
                                                 </button>
@@ -2460,7 +2460,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                                       active ? null : { weight: w, made: true, effort: 'grind' },
                                                     );
                                                   }}
-                                                  style={chipStyle(!!r && r.made && r.effort === 'grind', '#fbbf24')}
+                                                  style={{ ...(chipStyle(!!r && r.made && r.effort === 'grind', 'var(--warning, #ffa502)')), minHeight: 44 }}
                                                 >
                                                   😤
                                                 </button>
@@ -2477,7 +2477,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                                       active ? null : { weight: w, made: false },
                                                     );
                                                   }}
-                                                  style={chipStyle(!!r && !r.made, '#f87171')}
+                                                  style={{ ...(chipStyle(!!r && !r.made, 'var(--danger, #ff4757)')), minHeight: 44 }}
                                                 >
                                                   ✗
                                                 </button>
@@ -2490,14 +2490,14 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                               style={{
                                                 marginTop: 4,
                                                 fontSize: 9,
-                                                color: adv.bombed ? '#f87171' : '#fbbf24',
+                                                color: adv.bombed ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)',
                                               }}
                                             >
                                               {adv.notes.map((note, ni) => (
                                                 <div key={ni}>· {note}</div>
                                               ))}
                                               {(adv.second !== null || adv.third !== null) && (
-                                                <div style={{ color: '#fff' }}>
+                                                <div style={{ color: 'var(--text, #f8fafc)' }}>
                                                   → Рекомендация: {adv.second !== null ? `2-я ${adv.second} кг` : ''}
                                                   {adv.second !== null && adv.third !== null ? ' · ' : ''}
                                                   {adv.third !== null ? `3-я ${adv.third} кг` : ''}
@@ -2523,13 +2523,13 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                                     }}
                                                     style={{
                                                       ...BTN_GHOST,
-                                                      minHeight: 26,
+                                                      minHeight: 44,
                                                       fontSize: 9,
                                                       padding: '3px 8px',
                                                       marginTop: 3,
-                                                      background: 'rgba(251,191,36,0.12)',
-                                                      color: '#fbbf24',
-                                                      border: '1px solid rgba(251,191,36,0.35)',
+                                                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                                                      color: 'var(--warning, #ffa502)',
+                                                      border: '1px solid var(--warning, #ffa502)',
                                                     }}
                                                   >
                                                     📌 Принять в план
@@ -2578,11 +2578,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       }}
                       style={{
                         ...BTN_GHOST,
-                        minHeight: 38,
+                        minHeight: 44,
                         fontSize: 10,
-                        border: '1px solid rgba(245,158,11,0.4)',
-                        color: '#f59e0b',
-                        background: 'rgba(245,158,11,0.08)',
+                        border: '1px solid var(--warning, #ffa502)',
+                        color: 'var(--warning, #ffa502)',
+                        background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                       }}
                       title="Записать введённые веса попыток в недели плана (прикиды в таблице/печати/экспорте совпадут с показанными)"
                     >
@@ -2590,7 +2590,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                     </button>
                   )}
                   {/* Последние тяжёлые */}
-                  <div style={{ fontSize: 9, color: '#fff', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                     ⏱ Последние тяжёлые до старта: присед — {LAST_HEAVY_DAYS.squat} дн. · жим — {LAST_HEAVY_DAYS.bench}{' '}
                     дн. · тяга — {LAST_HEAVY_DAYS.deadlift} дн.
                   </div>
@@ -2599,12 +2599,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                     style={{
                       marginTop: 6,
                       padding: 8,
-                      borderRadius: 10,
-                      background: 'rgba(234,179,8,0.05)',
-                      border: '1px solid rgba(234,179,8,0.15)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                      border: '1px solid var(--warning, #ffa502)',
                     }}
                   >
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#eab308', marginBottom: 4 }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--warning, #ffa502)', marginBottom: 4 }}>
                       📅 День старта — таймлайн
                     </div>
                     {[
@@ -2624,8 +2624,8 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       ['Тяга', '3 попытки. Контрастный душ/крио-пакет при необходимости'],
                     ].map(([t, d], i) => (
                       <div key={i} style={{ display: 'flex', gap: 6, fontSize: 9, lineHeight: 1.4, marginTop: 3 }}>
-                        <b style={{ color: '#eab308', width: 80, flexShrink: 0 }}>{t}</b>
-                        <span style={{ color: '#fff' }}>{d}</span>
+                        <b style={{ color: 'var(--warning, #ffa502)', width: 80, flexShrink: 0 }}>{t}</b>
+                        <span style={{ color: 'var(--text, #f8fafc)' }}>{d}</span>
                       </div>
                     ))}
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
@@ -2644,9 +2644,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                             borderRadius: 7,
                             fontSize: 9,
                             fontWeight: 700,
-                            background: 'rgba(234,179,8,0.08)',
-                            color: '#fbbf24',
-                            border: '1px solid rgba(234,179,8,0.2)',
+                            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                            color: 'var(--warning, #ffa502)',
+                            border: '1px solid var(--warning, #ffa502)',
                             cursor: 'default',
                           }}
                         >
@@ -2660,10 +2660,10 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                         marginTop: 6,
                         padding: '6px 8px',
                         borderRadius: 8,
-                        background: 'rgba(245,158,11,0.06)',
-                        border: '1px solid rgba(245,158,11,0.2)',
+                        background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                        border: '1px solid var(--warning, #ffa502)',
                         fontSize: 9,
-                        color: '#fbbf24',
+                        color: 'var(--warning, #ffa502)',
                         lineHeight: 1.45,
                       }}
                     >
@@ -2703,11 +2703,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       }}
                       style={{
                         ...BTN_GHOST,
-                        minHeight: 38,
+                        minHeight: 44,
                         fontSize: 10,
-                        border: '1px solid rgba(245,158,11,0.4)',
-                        color: '#f59e0b',
-                        background: 'rgba(245,158,11,0.08)',
+                        border: '1px solid var(--warning, #ffa502)',
+                        color: 'var(--warning, #ffa502)',
+                        background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                       }}
                       title="Встроить тапер-недели в weeks активного плана (календарь покажет с тапером)"
                     >
@@ -2719,11 +2719,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       }}
                       style={{
                         ...BTN_GHOST,
-                        minHeight: 38,
+                        minHeight: 44,
                         fontSize: 10,
-                        border: '1px solid rgba(139,92,246,0.4)',
-                        color: '#a78bfa',
-                        background: 'rgba(139,92,246,0.08)',
+                        border: '1px solid var(--accent-purple, #a78bfa)',
+                        color: 'var(--accent-purple, #a78bfa)',
+                        background: 'var(--surface-2, #181d26)',
                       }}
                       title="Пересчитать прикиды под выбранную стратегию"
                     >
@@ -2760,11 +2760,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       }}
                       style={{
                         ...BTN_GHOST,
-                        minHeight: 38,
+                        minHeight: 44,
                         fontSize: 10,
-                        border: '1px solid rgba(234,179,8,0.45)',
-                        color: '#eab308',
-                        background: 'rgba(234,179,8,0.08)',
+                        border: '1px solid var(--warning, #ffa502)',
+                        color: 'var(--warning, #ffa502)',
+                        background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                       }}
                       title="Сохранить тапер-план как соревновательный — появится в дневнике (подвкладка «🏁 Соревнования») с прикидами"
                     >
@@ -2774,11 +2774,11 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                       onClick={handlePrintTaperPlan}
                       style={{
                         ...BTN_GHOST,
-                        minHeight: 38,
+                        minHeight: 44,
                         fontSize: 10,
-                        border: '1px solid rgba(96,165,250,0.4)',
-                        color: '#93c5fd',
-                        background: 'rgba(96,165,250,0.08)',
+                        border: '1px solid var(--info, #1e90ff)',
+                        color: 'var(--info, #1e90ff)',
+                        background: 'var(--info-soft, rgba(56,189,248,0.14))',
                       }}
                       title="Печать тапер-плана: прикиды по неделям, объём/интенсивность, даты и данные к соревнованиям"
                     >
@@ -2836,17 +2836,17 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
               }}
               style={{
                 ...BTN_GHOST,
-                minHeight: 34,
+                minHeight: 44,
                 fontSize: 10,
                 padding: '5px 10px',
-                background: 'rgba(0,230,138,0.1)',
-                color: '#00e68a',
-                border: '1px solid rgba(0,230,138,0.35)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
               }}
             >
               ⬇ Скачать бэкап
             </button>
-            <div style={{ fontSize: 9, color: '#fff', opacity: 0.75, margin: '8px 0 4px', lineHeight: 1.45 }}>
+            <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.75, margin: '8px 0 4px', lineHeight: 1.45 }}>
               Восстановление: вставьте JSON файла бэкапа ниже. Пишутся только ключи PL-сессии — чужие ключи
               игнорируются.
             </div>
@@ -2860,9 +2860,9 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 minHeight: 72,
                 padding: 6,
                 borderRadius: 8,
-                background: 'rgba(0,0,0,0.3)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                color: '#fff',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                color: 'var(--text, #f8fafc)',
                 fontSize: 10,
                 fontFamily: 'monospace',
                 boxSizing: 'border-box',
@@ -2891,13 +2891,13 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
               }}
               style={{
                 ...BTN_GHOST,
-                minHeight: 34,
+                minHeight: 44,
                 fontSize: 10,
                 padding: '5px 10px',
                 marginTop: 6,
-                background: 'rgba(251,191,36,0.1)',
-                color: '#fbbf24',
-                border: '1px solid rgba(251,191,36,0.3)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                color: 'var(--warning, #ffa502)',
+                border: '1px solid var(--warning, #ffa502)',
               }}
             >
               ♻️ Восстановить
@@ -2905,7 +2905,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             {backupLog.length > 0 && (
               <div
                 data-pl="pl-backup-log"
-                style={{ marginTop: 6, fontSize: 9, color: '#fff', opacity: 0.9, lineHeight: 1.45 }}
+                style={{ marginTop: 6, fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.9, lineHeight: 1.45 }}
               >
                 {backupLog.map((l, i) => (
                   <div key={i}>{l}</div>

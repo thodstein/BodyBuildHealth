@@ -130,8 +130,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           marginBottom: 8,
           padding: '6px 10px',
           borderRadius: 10,
-          background: 'rgba(0,230,138,0.08)',
-          border: '1px solid rgba(0,230,138,0.22)',
+          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+          border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
           fontSize: 12,
           color: 'var(--accent, #00e68a)',
           fontWeight: 800,
@@ -160,8 +160,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                   style={{
                     padding: '2px 7px',
                     borderRadius: 6,
-                    background: 'rgba(0,230,138,0.12)',
-                    border: '1px solid rgba(0,230,138,0.25)',
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                    border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                   }}
                 >
                   Д{idx + 1}: {TAG_LABELS_RU[d.sessionTag || ''] || d.sessionTag || d.character}
@@ -177,12 +177,12 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           marginBottom: 10,
           padding: '8px 10px',
           borderRadius: 10,
-          background: 'rgba(168,85,247,0.06)',
-          border: '1px solid rgba(168,85,247,0.2)',
+          background: 'var(--surface-2, #181d26)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--bb-tint-c084fc, #c084fc)' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
             🛠 Свой сплит ({savedCustom.length} сохр.)
           </span>
           <button
@@ -206,14 +206,15 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                       onSelectSplit(cp.id);
                     }}
                     style={{
-                      padding: '4px 10px',
-                      borderRadius: 8,
+                      padding: '6px 10px',
+                      minHeight: 44,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: 'pointer',
-                      background: active ? 'rgba(168,85,247,0.25)' : 'rgba(255,255,255,0.05)',
-                      border: active ? '1px solid var(--bb-tint-c084fc, #c084fc)' : '1px solid rgba(255,255,255,0.12)',
-                      color: 'var(--text, #fff)',
+                      background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                      border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                     }}
                   >
                     {active ? '✓ ' : ''}
@@ -231,13 +232,15 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                       }
                     }}
                     style={{
-                      padding: '4px 6px',
-                      borderRadius: 6,
-                      fontSize: 10,
+                      padding: '4px 8px',
+                      minHeight: 44,
+                      minWidth: 44,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      fontSize: 11,
                       cursor: 'pointer',
-                      background: 'transparent',
-                      border: '1px solid rgba(239,68,68,0.25)',
-                      color: 'var(--danger, #f87171)',
+                      background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--danger, #ff4757)',
                     }}
                   >
                     ✕
@@ -248,7 +251,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           </div>
         )}
         {customOpen && (
-          <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(168,85,247,0.18)' }}>
+          <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
               <input
                 type="text"
@@ -258,12 +261,13 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 style={{
                   flex: 1,
                   minWidth: 140,
-                  padding: '6px 8px',
-                  borderRadius: 8,
-                  background: 'rgba(0,0,0,0.25)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  color: 'var(--text, #fff)',
-                  fontSize: 12,
+                  minHeight: 48,
+                  padding: '8px 10px',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  color: 'var(--text, #f8fafc)',
+                  fontSize: 16,
                 }}
               />
               <button
@@ -303,10 +307,10 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                       width: '100%',
                       minHeight: 44,
                       padding: '5px 6px',
-                      borderRadius: 7,
-                      background: 'var(--input-bg, rgba(15,18,24,0.85))',
-                      border: '1px solid var(--border, rgba(255,255,255,0.14))',
-                      color: 'var(--text, #fff)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--text, #f8fafc)',
                       fontSize: 11,
                       textAlign: 'left',
                     }}
@@ -333,8 +337,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
             marginBottom: 8,
             padding: '6px 10px',
             borderRadius: 10,
-            background: 'rgba(245,158,11,0.10)',
-            border: '1px solid rgba(245,158,11,0.3)',
+            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+            border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
             fontSize: 11,
             color: 'var(--warning, #fbbf24)',
             lineHeight: 1.45,
@@ -365,8 +369,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
               marginBottom: 8,
               padding: '6px 10px',
               borderRadius: 10,
-              background: 'rgba(236,72,153,0.08)',
-              border: '1px solid rgba(236,72,153,0.25)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               fontSize: 11,
               color: 'var(--bb-tint-f9a8d4, #f9a8d4)',
               lineHeight: 1.45,
@@ -381,8 +385,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           marginBottom: 8,
           padding: '6px 10px',
           borderRadius: 10,
-          background: 'rgba(168,85,247,0.06)',
-          border: '1px solid rgba(168,85,247,0.12)',
+          background: 'var(--surface-2, #181d26)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           fontSize: 11,
           color: 'var(--text, #fff)',
         }}
@@ -402,8 +406,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           marginBottom: 10,
           padding: '6px 10px',
           borderRadius: 10,
-          background: 'rgba(0,230,138,0.04)',
-          border: '1px solid rgba(0,230,138,0.1)',
+          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+          border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
           fontSize: 11,
           color: 'var(--text, #fff)',
         }}
@@ -418,9 +422,9 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           style={{
             marginBottom: 10,
             padding: 12,
-            borderRadius: 12,
-            background: 'linear-gradient(135deg,rgba(250,204,21,0.08),rgba(250,204,21,0.02))',
-            border: '1px solid rgba(250,204,21,0.25)',
+            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            borderRadius: 'var(--ath-radius, 14px)',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -432,7 +436,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 fontSize: 12,
                 color: 'var(--bb-tint-facc15, #facc15)',
                 fontWeight: 700,
-                background: 'rgba(250,204,21,0.15)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                 padding: '2px 10px',
                 borderRadius: 8,
               }}
@@ -470,8 +474,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
-                background: 'rgba(250,204,21,0.15)',
-                border: '1px solid rgba(250,204,21,0.3)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                 color: 'var(--bb-tint-facc15, #facc15)',
               }}
             >
@@ -488,8 +492,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 fontWeight: 700,
                 cursor: isBuilding ? 'default' : 'pointer',
                 opacity: isBuilding ? 0.6 : 1,
-                background: 'rgba(0,230,138,0.15)',
-                border: '1px solid rgba(0,230,138,0.3)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                 color: 'var(--accent, #00e68a)',
               }}
             >
@@ -504,9 +508,10 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           style={{
             marginBottom: 10,
             padding: '10px 12px',
-            borderRadius: 12,
-            background: 'var(--card-bg, rgba(255,255,255,0.03))',
-            border: '1px solid var(--border, rgba(255,255,255,0.1))',
+            background: 'var(--surface-1, #12161d)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            borderRadius: 'var(--ath-radius, 14px)',
+            boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
           }}
         >
           <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>
@@ -579,17 +584,18 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
               key={r.pattern.id}
               style={{
                 padding: '10px 12px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius, 14px)',
                 border: sel
-                  ? '1px solid var(--accent, #00e68a)'
+                  ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
                   : isSugSplit
-                    ? '1px solid rgba(245,158,11,0.25)'
-                    : '1px solid rgba(255,255,255,0.06)',
+                    ? '1px solid var(--warning, #ffa502)'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: sel
-                  ? 'rgba(0,230,138,0.08)'
+                  ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                   : isSugSplit
-                    ? 'rgba(245,158,11,0.04)'
-                    : 'rgba(255,255,255,0.02)',
+                    ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                    : 'var(--surface-1, #12161d)',
+                boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -608,9 +614,9 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                     fontSize: 11,
                     color: ACCENT,
                     fontWeight: 700,
-                    background: 'rgba(0,230,138,0.12)',
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                     padding: '2px 8px',
-                    borderRadius: 8,
+                    borderRadius: 999,
                   }}
                 >
                   скор {r.score}
@@ -655,7 +661,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                       fontSize: 11,
                       padding: '1px 6px',
                       borderRadius: 4,
-                      background: f.freq >= 2 ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)',
+                      background: f.freq >= 2 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                       color: f.freq >= 2 ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
                     }}
                   >
@@ -667,14 +673,15 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 onClick={() => onSelectSplit(r.pattern.id)}
                 style={{
                   marginTop: 8,
-                  padding: '6px 12px',
-                  borderRadius: 8,
+                  padding: '8px 12px',
+                  minHeight: 44,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   fontSize: 11,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  background: sel ? 'var(--accent, #00e68a)' : 'rgba(255,255,255,0.06)',
-                  color: sel ? 'var(--bb-tint-000, #000)' : 'var(--text, #fff)',
-                  border: '1px solid ' + (sel ? 'var(--accent, #00e68a)' : 'rgba(255,255,255,0.1)'),
+                  background: sel ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  color: sel ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
+                  border: sel ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   width: '100%',
                 }}
               >

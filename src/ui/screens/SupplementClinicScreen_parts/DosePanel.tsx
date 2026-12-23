@@ -63,7 +63,7 @@ export const DosePanel: React.FC<{ stackIds: string[] }> = ({ stackIds }) => {
                 {scale != null && scale > 0 && (
                   <div style={{
                     position: 'relative', height: 10, borderRadius: 6, overflow: 'hidden',
-                    background: 'rgba(255,255,255,0.08)',
+                    background: 'var(--surface-3, #202733)',
                   }}>
                     <div style={{
                       position: 'absolute', left: 0, top: 0, bottom: 0,

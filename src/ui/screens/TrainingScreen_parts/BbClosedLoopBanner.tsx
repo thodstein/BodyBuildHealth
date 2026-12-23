@@ -100,15 +100,15 @@ export const BbClosedLoopBanner: React.FC<BbClosedLoopBannerProps> = ({
       style={{
         marginBottom: compact ? 8 : 12,
         padding: compact ? '10px 12px' : '12px 14px',
-        borderRadius: 12,
-        border: `1px solid ${isHigh ? 'rgba(245,158,11,0.45)' : 'rgba(16,185,129,0.38)'}`,
-        background: isHigh ? 'rgba(245,158,11,0.10)' : 'rgba(16,185,129,0.09)',
-        color: 'var(--text, #e2e8f0)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        border: `1px solid ${isHigh ? 'var(--warning, #ffa502)' : 'var(--accent-line, rgba(0,230,138,0.45))'}`,
+        background: isHigh ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))',
+        color: 'var(--text, #f8fafc)',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: isHigh ? '#f59e0b' : '#10b981', marginBottom: 3 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: isHigh ? 'var(--warning, #ffa502)' : 'var(--accent, #00e68a)', marginBottom: 3 }}>
             {appliedMsg ? '✅ План скорректирован' : `🔄 Адаптация по дневнику (${report.summary.sessionsAnalyzed} сесс.)`}
           </div>
           {appliedMsg ? (
@@ -131,10 +131,10 @@ export const BbClosedLoopBanner: React.FC<BbClosedLoopBannerProps> = ({
               style={{
                 minHeight: 44,
                 padding: '8px 12px',
-                borderRadius: 10,
-                border: '1px solid rgba(16,185,129,0.55)',
-                background: 'rgba(16,185,129,0.18)',
-                color: '#10b981',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -153,7 +153,7 @@ export const BbClosedLoopBanner: React.FC<BbClosedLoopBannerProps> = ({
               minWidth: 44,
               padding: '8px 10px',
               borderRadius: 10,
-              border: '1px solid var(--border, rgba(148,163,184,0.28))',
+              border: '1px solid var(--surface-subtle, rgba(255,255,255,0.045))',
               background: 'transparent',
               color: 'var(--text-secondary, #94a3b8)',
               fontSize: 12,

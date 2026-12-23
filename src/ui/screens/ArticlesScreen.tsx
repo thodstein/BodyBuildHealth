@@ -150,15 +150,6 @@ const ARTICLE_SECTIONS: { id: string; icon: NativeIconName; title: string; desc:
   { id: 'all', icon: 'bookOpen', title: 'Все статьи', desc: 'Полная библиотека', color: '#8b5cf6' },
 ];
 
-const CAT_GRADIENT: Record<string, string> = {
-  pharma: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)',
-  labs: 'linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%)',
-  training: 'linear-gradient(135deg, #00e68a 0%, #059669 100%)',
-  nutrition: 'linear-gradient(135deg, #eab308 0%, #f59e0b 100%)',
-  support: 'linear-gradient(135deg, #a855f7 0%, #d946ef 100%)',
-  other: 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)',
-};
-
 const CAT_ICON: Record<string, NativeIconName> = {
   pharma: 'pill',
   labs: 'flask',
@@ -259,7 +250,7 @@ export function highlightMatch(text: string, q: string): React.ReactNode {
   if (idx < 0) return text;
   return (<>
     {text.slice(0, idx)}
-    <mark style={{ background:artA(0.35), color:'#fff', borderRadius:4, padding:'0 2px' }}>{text.slice(idx, idx + query.length)}</mark>
+    <mark style={{ background:artA(0.35), color:'var(--text, #f8fafc)', borderRadius:4, padding:'0 2px' }}>{text.slice(idx, idx + query.length)}</mark>
     {text.slice(idx + query.length)}
   </>);
 }
@@ -274,21 +265,21 @@ export function renderMarkdown(md: string, bodyPx = 14): string {
   let h3Idx = 0;
   let html = md
     .replace(/^### (.+)$/gm, (_, h) =>
-      `<h4 style="font-size:${liPx}px;font-weight:800;color:#a78bfa;margin:22px 0 8px;letter-spacing:-0.01em;border-left:3px solid ${ART_ACC};padding-left:10px">${h}</h4>`)
+      `<h4 style="font-size:${liPx}px;font-weight:800;color:var(--accent-purple,#a78bfa);margin:22px 0 8px;letter-spacing:-0.01em;border-left:3px solid ${ART_ACC};padding-left:10px">${h}</h4>`)
     .replace(/^## (.+)$/gm, (_, h) => {
       const id = `art-sec-${h3Idx}-${slugifyHeading(h)}`;
       h3Idx += 1;
-      return `<h3 id="${id}" style="font-size:${h3Px}px;font-weight:800;color:#fff;margin:26px 0 4px;letter-spacing:-0.02em;display:flex;align-items:center;gap:8px"><span style="width:22px;height:22px;border-radius:7px;background:${artA(0.12)};border:1px solid ${artA(0.22)};display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:${ART_ACC};flex-shrink:0">§</span>${h}</h3>`;
+      return `<h3 id="${id}" style="font-size:${h3Px}px;font-weight:800;color:var(--text,#f8fafc);margin:26px 0 4px;letter-spacing:-0.02em;display:flex;align-items:center;gap:8px"><span style="width:22px;height:22px;border-radius:7px;background:${artA(0.12)};border:1px solid ${artA(0.22)};display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:${ART_ACC};flex-shrink:0">§</span>${h}</h3>`;
     })
     .replace(/^# (.+)$/gm, (_, h) => {
       h2Seen = false;
       void h2Seen;
-      return `<h2 style="font-size:22px;font-weight:900;color:#fff;margin:6px 0 12px;letter-spacing:-0.03em;line-height:1.15">${h}</h2>`;
+      return `<h2 style="font-size:22px;font-weight:900;color:var(--text,#f8fafc);margin:6px 0 12px;letter-spacing:-0.03em;line-height:1.15">${h}</h2>`;
     })
-    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#fff;font-weight:700">$1</strong>')
-    .replace(/`([^`]+?)`/g, '<code style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.86em;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.10);padding:1px 6px;border-radius:6px;color:#fff">$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--text,#f8fafc);font-weight:700">$1</strong>')
+    .replace(/`([^`]+?)`/g, '<code style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.86em;background:var(--surface-2, #181d26);border:1px solid var(--border-subtle, rgba(255,255,255,0.08));padding:1px 6px;border-radius:6px;color:var(--text,#f8fafc)">$1</code>')
     .replace(/\[([^\]]+?)\]\((https?:[^)]+?)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:' + ART_ACC + ';font-weight:700;text-decoration:underline;text-underline-offset:3px">$1</a>')
-    .replace(/(^|\s)\*(.+?)\*/g, '$1<em style="color:#fff;font-style:italic">$2</em>');
+    .replace(/(^|\s)\*(.+?)\*/g, '$1<em style="color:var(--text,#f8fafc);font-style:italic">$2</em>');
 
   const tables: string[] = [];
   let inTable = false;
@@ -302,10 +293,10 @@ export function renderMarkdown(md: string, bodyPx = 14): string {
         const headerRow = '<tr>' + headerCells.map(c =>
           `<th style="padding:9px 12px;text-align:left;font-size:${smPx}px;font-weight:800;color:${ART_ACC};text-transform:uppercase;letter-spacing:0.06em;background:${artA(0.09)};border-bottom:1px solid ${artA(0.16)};white-space:nowrap">${c.trim()}</th>`
         ).join('') + '</tr>';
-        return `<div style="overflow-x:auto;margin:14px -4px 0;padding:0 4px;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:480px;border-collapse:collapse;border-radius:12px;overflow:hidden;font-size:${smPx}px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06)"><thead>${headerRow}</thead><tbody>`;
+        return `<div style="overflow-x:auto;margin:14px -4px 0;padding:0 4px;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:480px;border-collapse:collapse;border-radius:12px;overflow:hidden;font-size:${smPx}px;background:var(--surface-1, #12161d);border:1px solid var(--border-subtle, rgba(255,255,255,0.08))"><thead>${headerRow}</thead><tbody>`;
       }
       return '<tr>' + cells.map((c, i) =>
-        `<td style="padding:8px 12px;border-bottom:1px solid rgba(255,255,255,0.04);font-size:${smPx}px;line-height:1.5;${i === 0 ? 'font-weight:700;color:#fff' : 'color:#fff'}">${c.trim()}</td>`
+        `<td style="padding:8px 12px;border-bottom:1px solid var(--border-subtle, rgba(255,255,255,0.08));font-size:${smPx}px;line-height:1.5;${i === 0 ? 'font-weight:700;color:var(--text,#f8fafc)' : 'color:var(--text,#f8fafc)'}">${c.trim()}</td>`
       ).join('') + '</tr>';
     } else {
       if (inTable) {
@@ -321,25 +312,25 @@ export function renderMarkdown(md: string, bodyPx = 14): string {
   // с тире-префиксом и чекбокс-паттерны (дефис) больше не матчатся.
   html = html
     .replace(/^- \[ \] (.+)$/gm, (_, t) =>
-      `<span style="display:inline-flex;align-items:center;gap:8px;margin:5px 0;font-size:${smPx}px;line-height:1.5;color:#fff"><span style="width:16px;height:16px;border-radius:5px;border:1.5px solid rgba(255,255,255,0.25);display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0"></span>${t}</span><br/>`)
+      `<span style="display:inline-flex;align-items:center;gap:8px;margin:5px 0;font-size:${smPx}px;line-height:1.5;color:var(--text,#f8fafc)"><span style="width:16px;height:16px;border-radius:5px;border:1.5px solid rgba(255,255,255,0.25);display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0"></span>${t}</span><br/>`)
     .replace(/^- \[x\] (.+)$/gm, (_, t) =>
-      `<span style="display:inline-flex;align-items:center;gap:8px;margin:5px 0;font-size:${smPx}px;line-height:1.5;color:${ART_ACC}"><span style="width:16px;height:16px;border-radius:5px;background:${ART_ACC};display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;color:#000;font-weight:900">✓</span>${t}</span><br/>`)
+      `<span style="display:inline-flex;align-items:center;gap:8px;margin:5px 0;font-size:${smPx}px;line-height:1.5;color:${ART_ACC}"><span style="width:16px;height:16px;border-radius:5px;background:${ART_ACC};display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;color:var(--accent-contrast,#06281c);font-weight:900">✓</span>${t}</span><br/>`)
     .replace(/^- (.+)$/gm, (_, item) =>
-      `<li style="margin:6px 0;font-size:${liPx}px;line-height:1.6;color:#fff;position:relative;padding-left:4px">— ${item}</li>`)
+      `<li style="margin:6px 0;font-size:${liPx}px;line-height:1.6;color:var(--text,#f8fafc);position:relative;padding-left:4px">— ${item}</li>`)
     .replace(/(<li.*<\/li>\n?)+/g, m => `<ul style="margin:12px 0;padding:0;list-style:none">${m}</ul>`)
-    .replace(/^---$/gm, `<hr style="border:none;height:1px;background:linear-gradient(90deg,transparent,${artA(0.22)},transparent);margin:22px 0"/>`);
+    .replace(/^---$/gm, `<hr style="border:none;height:1px;background:var(--border-strong, rgba(255,255,255,0.16));margin:22px 0"/>`);
   // NOTE: `\n\n` в спейсеры — ПОСЛЕ оборачивания абзацев в <p> (иначе строки
   // склеиваются в одну и лид-абзац не выделяется).
 
   html = html
     .replace(/^\d+\. (.+)$/gm, (_, item) =>
-      `<li data-num="1" style="margin:7px 0;font-size:${liPx + 0.5}px;line-height:1.65;color:#fff;padding-left:4px">◆ ${item}</li>`)
+      `<li data-num="1" style="margin:7px 0;font-size:${liPx + 0.5}px;line-height:1.65;color:var(--text,#f8fafc);padding-left:4px">◆ ${item}</li>`)
     .replace(/^> ⚠(.+)$/gm, (_, q) =>
-      `<blockquote style="margin:16px 0;padding:12px 14px;background:rgba(239,68,68,0.08);border-left:3px solid #f87171;border-radius:10px;font-size:${liPx}px;color:#fff;line-height:1.6">⚠${q}</blockquote>`)
+      `<blockquote style="margin:16px 0;padding:12px 14px;background:rgba(239,68,68,0.08);border-left:3px solid #f87171;border-radius:10px;font-size:${liPx}px;color:var(--text,#f8fafc);line-height:1.6">⚠${q}</blockquote>`)
     .replace(/^> 💡(.+)$/gm, (_, q) =>
-      `<blockquote style="margin:16px 0;padding:12px 14px;background:rgba(234,179,8,0.08);border-left:3px solid #eab308;border-radius:10px;font-size:${liPx}px;color:#fff;line-height:1.6">💡${q}</blockquote>`)
+      `<blockquote style="margin:16px 0;padding:12px 14px;background:rgba(234,179,8,0.08);border-left:3px solid #eab308;border-radius:10px;font-size:${liPx}px;color:var(--text,#f8fafc);line-height:1.6">💡${q}</blockquote>`)
     .replace(/^> (.+)$/gm, (_, q) =>
-      `<blockquote style="margin:16px 0;padding:12px 14px;background:${artA(0.07)};border-left:3px solid ${ART_ACC};border-radius:10px;font-size:${liPx}px;color:#fff;line-height:1.6;backdrop-filter:blur(8px)">${q}</blockquote>`);
+      `<blockquote style="margin:16px 0;padding:12px 14px;background:${artA(0.07)};border-left:3px solid ${ART_ACC};border-radius:10px;font-size:${liPx}px;color:var(--text,#f8fafc);line-height:1.6">${q}</blockquote>`);
 
   // Обычные текстовые строки → <p>; первый абзац после заголовка — лид (крупнее, акцентная полоса).
   let leadDone = false;
@@ -350,13 +341,13 @@ export function renderMarkdown(md: string, bodyPx = 14): string {
     if (t.length < 2) return line;
     if (!leadDone && t.length > 40) {
       leadDone = true;
-      return `<p style="font-size:${bodyPx + 2}px;line-height:1.7;color:#fff;font-weight:500;margin:10px 0 14px;padding-left:12px;border-left:3px solid ${ART_ACC}">${t}</p>`;
+      return `<p style="font-size:${bodyPx + 2}px;line-height:1.7;color:var(--text,#f8fafc);font-weight:500;margin:10px 0 14px;padding-left:12px;border-left:3px solid ${ART_ACC}">${t}</p>`;
     }
-    return `<p style="font-size:${bodyPx}px;line-height:1.8;color:#fff;margin:9px 0">${t}</p>`;
+    return `<p style="font-size:${bodyPx}px;line-height:1.8;color:var(--text,#f8fafc);margin:9px 0">${t}</p>`;
   }).join('\n');
   html = html.replace(/\n\n/g, '<div style="height:8px"></div>');
 
-  return `<div className="articles-md" style="line-height:1.8;font-size:${bodyPx}px;color:#fff">${html}</div>`;
+  return `<div className="articles-md" style="line-height:1.8;font-size:${bodyPx}px;color:var(--text,#f8fafc)">${html}</div>`;
 }
 
 /**
@@ -491,7 +482,7 @@ function ArticlesPdfReader({ url, title }: { url: string; title: string }) {
         wrap.appendChild(canvas);
         const badge = document.createElement('div');
         badge.textContent = `Стр. ${idx} / ${pdf.numPages}`;
-        badge.setAttribute('style', 'position:absolute;right:8px;bottom:8px;font-size:11px;font-weight:800;color:#fff;background:rgba(0,0,0,0.62);border-radius:999px;padding:3px 9px;');
+        badge.setAttribute('style', 'position:absolute;right:8px;bottom:8px;font-size:11px;font-weight:800;color:var(--text,#f8fafc);background:rgba(0,0,0,0.62);border-radius:999px;padding:3px 9px;');
         wrap.appendChild(badge);
         hostRef.current?.appendChild(wrap);
         if (idx < pdf.numPages) {
@@ -569,22 +560,22 @@ function ArticlesPdfReader({ url, title }: { url: string; title: string }) {
     return (
       <div className="articles-pdf-frame articles-pdf-native" data-status="error" title={title}
         style={{ flex: 1, overflow: 'auto', background: '#101014', padding: '24px 16px', textAlign: 'center' }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginBottom: 8 }}>Не удалось открыть PDF внутри приложения</div>
-        <div style={{ fontSize: 12, color: '#fff', opacity: 0.85 }}>{errText || 'Ошибка загрузки документа'}</div>
-        <div style={{ fontSize: 12, color: '#fff', opacity: 0.85, marginTop: 8 }}>Попробуйте ещё раз или воспользуйтесь кнопками ⤓ / «Открыть снаружи».</div>
-        <button onClick={() => { retryKeyRef.current += 1; setStatus('loading'); setErrText(''); if (hostRef.current) hostRef.current.innerHTML=''; /* рестарт — меняем url-кэш */ const u = url; (hostRef.current as any).__retry = u; setRenderedCount(0); setPages(0); /* хак: дергаем эффект через key */ window.setTimeout(()=> { try { const ev = new Event('resize'); window.dispatchEvent(ev);} catch{/*ignore*/}}, 0); }} style={{ marginTop: 14, minHeight: 44, padding: '10px 18px', borderRadius: 999, background: 'var(--article-accent, #00e68a)', color: '#000', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>⟳ Попробовать ещё раз</button>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 8 }}>Не удалось открыть PDF внутри приложения</div>
+        <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', opacity: 0.85 }}>{errText || 'Ошибка загрузки документа'}</div>
+        <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', opacity: 0.85, marginTop: 8 }}>Попробуйте ещё раз или воспользуйтесь кнопками ⤓ / «Открыть снаружи».</div>
+        <button onClick={() => { retryKeyRef.current += 1; setStatus('loading'); setErrText(''); if (hostRef.current) hostRef.current.innerHTML=''; /* рестарт — меняем url-кэш */ const u = url; (hostRef.current as any).__retry = u; setRenderedCount(0); setPages(0); /* хак: дергаем эффект через key */ window.setTimeout(()=> { try { const ev = new Event('resize'); window.dispatchEvent(ev);} catch{/*ignore*/}}, 0); }} style={{ marginTop: 14, minHeight: 44, padding: '10px 18px', borderRadius: 999, background: 'var(--article-accent, #00e68a)', color: 'var(--accent-contrast, #06281c)', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>⟳ Попробовать ещё раз</button>
       </div>
     );
   }
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: '#101014' }}>
       {(status === 'loading' || pages === 0) && (
-        <div style={{ padding: '10px 12px', fontSize: 12, fontWeight: 700, color: '#fff', background: 'rgba(10,10,15,0.92)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ padding: '10px 12px', fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', background: 'rgba(10,10,15,0.92)', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
           ⏳ Открываем PDF… {renderedCount > 0 ? `готово ${renderedCount}/${pages || '?'}` : 'рендерим первую страницу'}
         </div>
       )}
       {status === 'ready' && pages > 1 && renderedCount < pages && (
-        <div style={{ padding: '8px 12px', fontSize: 12, fontWeight: 700, color: '#fff', background: 'rgba(10,10,15,0.92)', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ padding: '8px 12px', fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', background: 'rgba(10,10,15,0.92)', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <span>Показано {renderedCount}/{pages} стр.</span>
           <span style={{ opacity: 0.7 }}>Догружаем…</span>
         </div>
@@ -822,29 +813,29 @@ export const ArticlesScreen: React.FC = () => {
 
   if (page === 'hero') {
     return (
-      <div className="articles-hero" style={{ position:'fixed', inset:0, width:'100%', height:'100dvh', minHeight:'100dvh', zIndex:100, display:'flex', flexDirection:'column', fontFamily: FONT, overflow:'hidden', background:'#07070a' }}>
-        <HeroImg webp="/articles-hero.webp?v=20250827h" src="/articles-hero.png?v=20250827h" alt="" onError={e=>{ (e.currentTarget as HTMLImageElement).style.display='none'; }} className="hero-fullscreen-img" style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'center center', background:'#07070a' }} />
+      <div className="articles-hero ath-scope" style={{ position:'fixed', inset:0, width:'100%', height:'100dvh', minHeight:'100dvh', zIndex:100, display:'flex', flexDirection:'column', fontFamily: FONT, overflow:'hidden', background:'var(--surface-canvas, #07070a)' }}>
+        <HeroImg webp="/articles-hero.webp?v=20250827h" src="/articles-hero.png?v=20250827h" alt="" onError={e=>{ (e.currentTarget as HTMLImageElement).style.display='none'; }} className="hero-fullscreen-img" style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'center center', background:'var(--surface-canvas, #07070a)' }} />
         <div style={{ position:'absolute', inset:0, background:'linear-gradient(transparent 62%, rgba(0,0,0,0.18) 76%, rgba(0,0,0,0.58) 88%, rgba(0,0,0,0.78) 100%)' }} />
         <div style={{ position:'relative', zIndex:2, flex:1, display:'flex', flexDirection:'column', justifyContent:'flex-end', padding:'12px 12px calc(var(--tabbar-clear, 140px) + 12px)', gap:10, overflowY:'auto' }}>
           <div>
             <div style={{ display:'inline-flex', alignItems:'center', gap:6, padding:'4px 8px', borderRadius:20, background:`${artA(0.14)}`, border:`1px solid ${artA(0.22)}`, color:ART_ACC, fontSize:9, fontWeight:800, letterSpacing:'0.4px' }}>
-              <span style={{ width:5, height:5, borderRadius:5, background:ART_ACC, boxShadow:`0 0 8px ${artA(0.6)}`, display:'inline-block' }} /> БАЗА ЗНАНИЙ
+              <span style={{ width:5, height:5, borderRadius:5, background:ART_ACC, boxShadow:'none', display:'inline-block' }} /> БАЗА ЗНАНИЙ
             </div>
-            <h1 className="articles-hero-title" style={{ fontSize:22, fontWeight:900, color:'#fff', margin:'8px 0 4px', textShadow:'0 2px 12px rgba(0,0,0,0.9)', letterSpacing:'-0.6px', lineHeight:1 }}>Статьи</h1>
-            <p className="articles-hero-sub" style={{ fontSize:11, color:'#fff', margin:0, lineHeight:1.4, textShadow:'0 1px 6px rgba(0,0,0,0.8)', maxWidth:480 }}>Фармакология · Анализы · Тренировки · Питание · Поддержка — концентрат практики и науки</p>
+            <h1 className="articles-hero-title" style={{ fontSize:22, fontWeight:900, color:'var(--text, #f8fafc)', margin:'8px 0 4px', textShadow:'0 2px 12px rgba(0,0,0,0.9)', letterSpacing:'-0.6px', lineHeight:1 }}>Статьи</h1>
+            <p className="articles-hero-sub" style={{ fontSize:11, color:'var(--text, #f8fafc)', margin:0, lineHeight:1.4, textShadow:'0 1px 6px rgba(0,0,0,0.8)', maxWidth:480 }}>Фармакология · Анализы · Тренировки · Питание · Поддержка — концентрат практики и науки</p>
             <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:8 }}>
-              <span style={{ fontSize:9, fontWeight:700, padding:'3px 7px', borderRadius:20, background:'rgba(18,18,20,0.55)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff' }}>{ARTICLES_MANIFEST.length} материалов</span>
-              <span style={{ fontSize:9, fontWeight:700, padding:'3px 7px', borderRadius:20, background:'rgba(18,18,20,0.55)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff' }}>{CATEGORIES.length - 1} категорий</span>
-              <span style={{ fontSize:9, fontWeight:700, padding:'3px 7px', borderRadius:20, background:'rgba(18,18,20,0.55)', border:`1px solid ${artA(0.16)}`, color:ART_ACC }}>Еженедельно</span>
+              <span style={{ fontSize:9, fontWeight:700, padding:'3px 7px', borderRadius:20, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)' }}>{ARTICLES_MANIFEST.length} материалов</span>
+              <span style={{ fontSize:9, fontWeight:700, padding:'3px 7px', borderRadius:20, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)' }}>{CATEGORIES.length - 1} категорий</span>
+              <span style={{ fontSize:9, fontWeight:700, padding:'3px 7px', borderRadius:20, background:'var(--surface-1, #12161d)', border:`1px solid ${artA(0.16)}`, color:ART_ACC }}>Еженедельно</span>
             </div>
           </div>
           <div className="articles-hero-cards" style={{ display:'flex', flexDirection:'column', gap:8 }}>
             {ARTICLE_SECTIONS.map(s => (
-              <div key={s.id} role="button" tabIndex={0} onClick={() => goToList(s.id)} className="articles-hero-card" data-id={s.id} onKeyDown={e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); goToList(s.id); }}} onMouseEnter={e=>{ (e.currentTarget as HTMLDivElement).style.transform='translateY(-1px)'; (e.currentTarget as HTMLDivElement).style.borderColor=`${s.color}40`; (e.currentTarget as HTMLDivElement).style.boxShadow=`0 6px 18px rgba(0,0,0,0.32), 0 0 0 1px ${s.color}18 inset`; }} onMouseLeave={e=>{ (e.currentTarget as HTMLDivElement).style.transform='translateY(0)'; (e.currentTarget as HTMLDivElement).style.borderColor='rgba(255,255,255,0.12)'; (e.currentTarget as HTMLDivElement).style.boxShadow='0 3px 12px rgba(0,0,0,0.30)'; }} style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:14, cursor:'pointer', textAlign:'left', width:'100%', border:'1px solid rgba(255,255,255,0.12)', boxShadow:'0 3px 12px rgba(0,0,0,0.30)', background:'rgba(18,18,20,0.62)', transition:'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease' }}>
-                <div style={{ width:38, height:38, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background:`linear-gradient(135deg, ${s.color}22, ${s.color}10)`, border:`1px solid ${s.color}28`, color:s.color, boxShadow:`0 3px 10px ${s.color}20`, position:'relative' }}><NativeIcon name={s.icon} size={19} /></div>
+              <div key={s.id} role="button" tabIndex={0} onClick={() => goToList(s.id)} className="articles-hero-card" data-id={s.id} onKeyDown={e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); goToList(s.id); }}} onMouseEnter={e=>{ (e.currentTarget as HTMLDivElement).style.transform='translateY(-1px)'; (e.currentTarget as HTMLDivElement).style.borderColor=`${s.color}40`; (e.currentTarget as HTMLDivElement).style.boxShadow='var(--ath-shadow-card, 0 6px 18px rgba(0,0,0,0.32))'; }} onMouseLeave={e=>{ (e.currentTarget as HTMLDivElement).style.transform='translateY(0)'; (e.currentTarget as HTMLDivElement).style.borderColor='var(--border-strong, rgba(255,255,255,0.16))'; (e.currentTarget as HTMLDivElement).style.boxShadow='var(--ath-shadow-card, 0 3px 12px rgba(0,0,0,0.30))'; }} style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:14, cursor:'pointer', textAlign:'left', width:'100%', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', boxShadow:'var(--ath-shadow-card, 0 3px 12px rgba(0,0,0,0.30))', background:'var(--surface-1, #12161d)', transition:'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease' }}>
+                <div style={{ width:38, height:38, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background:'var(--surface-2, #181d26)', border:`1px solid var(--border-subtle, rgba(255,255,255,0.08))`, color:s.color, position:'relative' }}><NativeIcon name={s.icon} size={19} /></div>
                 <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontSize:13, fontWeight:800, marginBottom:2, color:'#fff', letterSpacing:'-0.2px', lineHeight:1.2 }}>{s.title}</div>
-                  <div style={{ fontSize:10.5, color:'#fff', lineHeight:1.3 }}>{s.desc} · {s.id === 'new' ? Math.min(3, ARTICLES_MANIFEST.length) : ARTICLES_MANIFEST.length} ст.</div>
+                  <div style={{ fontSize:13, fontWeight:800, marginBottom:2, color:'var(--text, #f8fafc)', letterSpacing:'-0.2px', lineHeight:1.2 }}>{s.title}</div>
+                  <div style={{ fontSize:10.5, color:'var(--text, #f8fafc)', lineHeight:1.3 }}>{s.desc} · {s.id === 'new' ? Math.min(3, ARTICLES_MANIFEST.length) : ARTICLES_MANIFEST.length} ст.</div>
                 </div>
                 <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:`${s.color}12`, border:`1px solid ${s.color}18`, color:s.color, fontSize:13, flexShrink:0, fontWeight:700 }}>→</span>
               </div>
@@ -861,25 +852,25 @@ export const ArticlesScreen: React.FC = () => {
                 <div key="continue" role="button" tabIndex={0} onClick={() => resumeEntry(last)}
                   className="articles-hero-continue" data-id="continue"
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); resumeEntry(last); } }}
-                  style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:14, cursor:'pointer', textAlign:'left', width:'100%', border:`1px solid ${artA(0.30)}`, boxShadow:`0 3px 12px rgba(0,0,0,0.30), 0 0 16px ${artA(0.12)}`, background:'rgba(18,18,20,0.72)' }}>
-                  <div style={{ width:38, height:38, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background:`linear-gradient(135deg, ${artA(0.22)}, ${artA(0.08)})`, border:`1px solid ${artA(0.30)}`, color:ART_ACC, fontSize:16, fontWeight:900 }}>▶</div>
+                  style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:14, cursor:'pointer', textAlign:'left', width:'100%', border:`1px solid ${artA(0.30)}`, boxShadow:'var(--ath-shadow-card, 0 3px 12px rgba(0,0,0,0.30))', background:'var(--surface-1, #12161d)' }}>
+                  <div style={{ width:38, height:38, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid var(--accent-line, rgba(0,230,138,0.45))', color:ART_ACC, fontSize:16, fontWeight:900 }}>▶</div>
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ fontSize:10, fontWeight:800, color:ART_ACC, textTransform:'uppercase', letterSpacing:'0.08em' }}>Продолжить чтение</div>
-                    <div style={{ fontSize:13, fontWeight:800, color:'#fff', letterSpacing:'-0.2px', lineHeight:1.25, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{last.title}</div>
+                    <div style={{ fontSize:13, fontWeight:800, color:'var(--text, #f8fafc)', letterSpacing:'-0.2px', lineHeight:1.25, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{last.title}</div>
                   </div>
-                  <span style={{ minHeight:44, display:'inline-flex', alignItems:'center', padding:'10px 16px', borderRadius:999, background:ART_ACC, color:'#000', fontSize:12, fontWeight:800, flexShrink:0 }}>Читать</span>
+                  <span style={{ minHeight:44, display:'inline-flex', alignItems:'center', padding:'10px 16px', borderRadius:999, background:ART_ACC, color:'var(--accent-contrast, #06281c)', fontSize:12, fontWeight:800, flexShrink:0 }}>Читать</span>
                 </div>
                 {tail.length > 0 && (
                   <div className="articles-hero-recent" style={{ display:'flex', flexDirection:'column', gap:6 }}>
-                    <div style={{ fontSize:10, fontWeight:800, color:'#fff', opacity:0.6, textTransform:'uppercase', letterSpacing:'0.08em', paddingLeft:4 }}>Недавно</div>
+                    <div style={{ fontSize:10, fontWeight:800, color:'var(--text, #f8fafc)', opacity:0.6, textTransform:'uppercase', letterSpacing:'0.08em', paddingLeft:4 }}>Недавно</div>
                     {tail.map(a => (
                       <div key={`recent-${a.id}`} role="button" tabIndex={0} onClick={() => resumeEntry(a)}
                         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); resumeEntry(a); } }}
                         className="articles-hero-recent-item"
-                        style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 12px', borderRadius:12, cursor:'pointer', background:'rgba(18,18,20,0.55)', border:'1px solid rgba(255,255,255,0.09)' }}>
+                        style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 12px', borderRadius:12, cursor:'pointer', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                         <span style={{ color:ART_ACC, fontSize:12, fontWeight:800, flexShrink:0 }}>↺</span>
-                        <span style={{ flex:1, minWidth:0, fontSize:12, fontWeight:700, color:'#fff', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{a.title}</span>
-                        <span style={{ color:'#fff', opacity:0.6, fontSize:12, fontWeight:800, flexShrink:0 }}>→</span>
+                        <span style={{ flex:1, minWidth:0, fontSize:12, fontWeight:700, color:'var(--text, #f8fafc)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{a.title}</span>
+                        <span style={{ color:'var(--text, #f8fafc)', opacity:0.6, fontSize:12, fontWeight:800, flexShrink:0 }}>→</span>
                       </div>
                     ))}
                   </div>
@@ -894,47 +885,46 @@ export const ArticlesScreen: React.FC = () => {
   }
 
   return (
-    <div className="screen articles-list" style={{ fontFamily: FONT, paddingBottom: 'calc(20px + 72px + env(safe-area-inset-bottom,0px))', background:'transparent' }}>
+    <div className="screen articles-list ath-scope" style={{ fontFamily: FONT, paddingBottom: 'calc(20px + 72px + env(safe-area-inset-bottom,0px))', background:'transparent' }}>
       {/* premium toolbar — APK PRO: 56px, тач 44px */}
-      <div className="articles-toolbar" style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0 10px', flexShrink:0, minHeight:56, position: 'static', top:0, zIndex:20, backdropFilter:'blur(16px)', WebkitBackdropFilter:'blur(16px)', background:'rgba(10,10,15,0.86)', margin:'-6px -6px 0', paddingLeft:6, paddingRight:6, borderBottom:'1px solid rgba(255,255,255,0.07)' }}>
+      <div className="articles-toolbar" style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0 10px', flexShrink:0, minHeight:56, background:'var(--surface-1, #12161d)', margin:'-6px -6px 0', paddingLeft:6, paddingRight:6, borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
         <button onClick={() => setPage('hero')} aria-label="Назад к категориям" style={{
           minHeight:44, padding:'10px 16px', cursor:'pointer', fontSize:13, fontWeight:800,
-          color:'#fff', border:'1px solid rgba(255,255,255,0.12)', background:'rgba(255,255,255,0.07)',
+          color:'var(--text, #f8fafc)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)',
           borderRadius:999, display:'flex', alignItems:'center', gap:6,
-          backdropFilter:'blur(10px)', transition:'all 0.18s',
+          transition:'all 0.18s',
         }}
-        onMouseEnter={e=>{ e.currentTarget.style.background='rgba(255,255,255,0.08)'; e.currentTarget.style.borderColor='rgba(255,255,255,0.14)'; }}
-        onMouseLeave={e=>{ e.currentTarget.style.background='rgba(255,255,255,0.07)'; e.currentTarget.style.borderColor='rgba(255,255,255,0.12)'; }}
+        onMouseEnter={e=>{ e.currentTarget.style.background='var(--surface-3, #202733)'; e.currentTarget.style.borderColor='var(--border-strong, rgba(255,255,255,0.16))'; }}
+        onMouseLeave={e=>{ e.currentTarget.style.background='var(--surface-2, #181d26)'; e.currentTarget.style.borderColor='var(--border-strong, rgba(255,255,255,0.16))'; }}
         >← Категории</button>
         <div style={{ flex:1 }} />
         {isNativeApp() && offline && (
-          <span className="articles-offline" style={{ fontSize:12, fontWeight:800, color:'#fff', background:'rgba(251,191,36,0.12)', border:'1px solid rgba(251,191,36,0.26)', padding:'7px 12px', borderRadius:999 }}>Офлайн · читалка доступна</span>
+          <span className="articles-offline" style={{ fontSize:12, fontWeight:800, color:'var(--text, #f8fafc)', background:'rgba(251,191,36,0.12)', border:'1px solid rgba(251,191,36,0.26)', padding:'7px 12px', borderRadius:999 }}>Офлайн · читалка доступна</span>
         )}
-        <span style={{ fontSize:12, fontWeight:800, color:'#fff', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', padding:'7px 12px', borderRadius:999 }}>{articles.length} ст.</span>
+        <span style={{ fontSize:12, fontWeight:800, color:'var(--text, #f8fafc)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'7px 12px', borderRadius:999 }}>{articles.length} ст.</span>
       </div>
 
       {/* Фильтры — липкая панель: поиск + категории всегда под рукой */}
-      <div className="articles-filterbar" style={{ position: 'static', top:64, zIndex:15, margin:'0 -6px 12px', padding:'10px 6px 8px', background:'rgba(10,10,15,0.88)', backdropFilter:'blur(16px)', WebkitBackdropFilter:'blur(16px)', borderBottom:'1px solid rgba(255,255,255,0.06)' }}>
+      <div className="articles-filterbar" style={{ position: 'static', top: 0, zIndex: 15, margin:'0 -6px 12px', padding:'10px 6px 8px', background:'var(--surface-1, #12161d)', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
       {/* Search bar — glass */}
       <div style={{ position:'relative', marginBottom:8 }}>
-        <svg style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', width:15, height:15, color:'#fff', fill:'none', stroke:'currentColor', strokeWidth:2, strokeLinecap:'round' }} viewBox="0 0 24 24">
+        <svg style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', width:15, height:15, color:'var(--text, #f8fafc)', fill:'none', stroke:'currentColor', strokeWidth:2, strokeLinecap:'round' }} viewBox="0 0 24 24">
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
         <input type="text" value={search} onChange={e => setSearch(e.target.value)}
           placeholder="Поиск — заголовок, тег или слово из текста..." className="articles-search" style={{
-            width:'100%', minHeight:48, padding:'12px 44px 12px 38px', borderRadius:14,
-            background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.09)',
-            color:'#fff', fontSize:16, outline:'none', fontFamily: FONT,
-            backdropFilter:'blur(14px)', WebkitBackdropFilter:'blur(14px)',
-            boxShadow:'0 6px 22px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.06)',
-            transition:'border-color 0.2s, box-shadow 0.2s',
+            width:'100%', minHeight:48, padding:'12px 44px 12px 38px', borderRadius:'var(--ath-radius-sm, 10px)',
+            background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color:'var(--text, #f8fafc)', fontSize:16, outline:'none', fontFamily: FONT,
+            boxShadow:'none',
+            transition:'border-color 0.2s ease',
             boxSizing:'border-box',
           }}
-          onFocus={e => { e.currentTarget.style.borderColor = 'rgba(0,230,138,0.38)'; e.currentTarget.style.boxShadow = '0 6px 22px rgba(0,0,0,0.22), 0 0 0 3px rgba(0,230,138,0.12), inset 0 1px 0 rgba(255,255,255,0.06)'; }}
-          onBlur={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.09)'; e.currentTarget.style.boxShadow = '0 6px 22px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.06)'; }}
+          onFocus={e => { e.currentTarget.style.borderColor = 'var(--accent-line, rgba(0,230,138,0.45))'; e.currentTarget.style.boxShadow = '0 0 0 2px var(--accent-soft, rgba(0,230,138,0.14))'; }}
+          onBlur={e => { e.currentTarget.style.borderColor = 'var(--border-subtle, rgba(255,255,255,0.08))'; e.currentTarget.style.boxShadow = 'none'; }}
         />
         {search && (
-          <button onClick={()=>setSearch('')} aria-label="Очистить поиск" style={{ position:'absolute', right:6, top:'50%', transform:'translateY(-50%)', minWidth:36, height:36, borderRadius:999, background:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800 }}>✕</button>
+          <button onClick={()=>setSearch('')} aria-label="Очистить поиск" style={{ position:'absolute', right:6, top:'50%', transform:'translateY(-50%)', minWidth:36, height:36, borderRadius:999, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800 }}>✕</button>
         )}
       </div>
 
@@ -944,10 +934,10 @@ export const ArticlesScreen: React.FC = () => {
         {isNativeApp() && (
           <button key="saved" onClick={() => setCategory('saved')} className="article-chip" data-active={category === 'saved'} aria-label="Сохранённые статьи" style={{
             minHeight:44, padding:'10px 16px', borderRadius:999, fontSize:13, cursor:'pointer', fontFamily: FONT, flexShrink:0, whiteSpace:'nowrap',
-            background: category === 'saved' ? 'linear-gradient(135deg, rgba(var(--accent-rgb, 0,230,138),0.18), rgba(var(--accent-rgb, 0,230,138),0.08))' : 'rgba(255,255,255,0.06)',
-            color: '#fff',
-            border: `1px solid ${category === 'saved' ? 'rgba(var(--accent-rgb, 0,230,138),0.40)' : 'rgba(255,255,255,0.10)'}`,
-            boxShadow: category === 'saved' ? '0 0 14px rgba(0,230,138,0.25)' : 'none',
+            background: category === 'saved' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+            color: 'var(--text, #f8fafc)',
+            border: `1px solid ${category === 'saved' ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+            boxShadow: 'none',
             fontWeight: 800,
             transition:'all 0.18s', letterSpacing:'-0.01em',
             display:'flex', alignItems:'center', gap:6,
@@ -962,16 +952,15 @@ export const ArticlesScreen: React.FC = () => {
           return (
             <button key={c.value} onClick={() => setCategory(c.value)} className="article-chip" data-active={isActive} style={{
               minHeight:44, padding:'10px 16px', borderRadius:999, fontSize:13, cursor:'pointer', fontFamily: FONT, flexShrink:0, whiteSpace:'nowrap',
-              background: isActive ? `linear-gradient(135deg, ${c.color}26, ${c.color}12)` : 'rgba(255,255,255,0.06)',
-              color: '#fff',
-              border: `1px solid ${isActive ? c.color+'55' : 'rgba(255,255,255,0.10)'}`,
+              background: isActive ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
+              border: `1px solid ${isActive ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
               fontWeight: 800,
-              backdropFilter:'blur(10px)', WebkitBackdropFilter:'blur(10px)',
-              boxShadow: isActive ? `0 0 14px ${c.color}30, inset 0 1px 0 rgba(255,255,255,0.08)` : 'inset 0 1px 0 rgba(255,255,255,0.04)',
+              boxShadow: 'none',
               transition:'all 0.18s', letterSpacing:'-0.01em',
               display:'flex', alignItems:'center', gap:6,
             }}>
-              {CAT_ICON[c.value] && <span style={{ display:'inline-flex', color: isActive ? c.color : '#fff' }}><NativeIcon name={CAT_ICON[c.value]} size={13} /></span>}
+              {CAT_ICON[c.value] && <span style={{ display:'inline-flex', color: isActive ? c.color : 'var(--text, #f8fafc)' }}><NativeIcon name={CAT_ICON[c.value]} size={13} /></span>}
               {c.label} · {catCount}
             </button>
           );
@@ -981,9 +970,9 @@ export const ArticlesScreen: React.FC = () => {
 
       {/* PDF Viewer — INLINE внутри приложения (iframe + фолбэк наружу) */}
       {pdfViewer && (
-        <div className="articles-pdf" style={{ position:'fixed', inset:0, zIndex:300, background:'rgba(6,6,10,0.94)', display:'flex', flexDirection:'column', backdropFilter:'blur(20px)', WebkitBackdropFilter:'blur(20px)' }}>
-          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'10px 12px', borderBottom:'1px solid rgba(255,255,255,0.06)', background:'rgba(255,255,255,0.02)', flexShrink:0 }}>
-            <span style={{ fontWeight:800, fontSize:13, display:'flex', alignItems:'center', gap:7, letterSpacing:'-0.02em', color:'#fff', minWidth:0, flex:1, overflow:'hidden' }}>
+        <div className="articles-pdf" style={{ position:'fixed', inset:0, zIndex:300, background:'var(--surface-canvas, #090b0f)', display:'flex', flexDirection:'column', }}>
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'10px 12px', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-1, #12161d)', flexShrink:0 }}>
+            <span style={{ fontWeight:800, fontSize:13, display:'flex', alignItems:'center', gap:7, letterSpacing:'-0.02em', color:'var(--text, #f8fafc)', minWidth:0, flex:1, overflow:'hidden' }}>
               <span style={{ width:30, height:30, borderRadius:9, background:'rgba(239,68,68,0.14)', border:'1px solid rgba(239,68,68,0.22)', display:'flex', alignItems:'center', justifyContent:'center', color:'#f87171', flexShrink:0 }}><NativeIcon name="file" size={14} /></span>
               <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{pdfTitle}</span>
               <span style={{ fontSize:10, fontWeight:800, padding:'3px 8px', borderRadius:999, background:'rgba(239,68,68,0.14)', border:'1px solid rgba(239,68,68,0.24)', color:'#fca5a5', flexShrink:0 }}>PDF · внутри</span>
@@ -991,24 +980,24 @@ export const ArticlesScreen: React.FC = () => {
             <div style={{ display:'flex', gap:8, flexShrink:0 }}>
               {isNativeApp() ? (
                 <button onClick={() => downloadPDF(pdfViewer)} aria-label="Скачать PDF" className="articles-pdf-download"
-                  style={{ minHeight:44, padding:'10px 18px', borderRadius:999, background:'rgba(255,255,255,0.08)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontWeight:800, fontSize:13, cursor:'pointer', display:'inline-flex', alignItems:'center' }}>⤓</button>
+                  style={{ minHeight:44, padding:'10px 18px', borderRadius:999, background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', fontWeight:800, fontSize:13, cursor:'pointer', display:'inline-flex', alignItems:'center' }}>⤓</button>
               ) : (
                 <a href={pdfViewer} download aria-label="Скачать PDF" className="articles-pdf-download"
-                  style={{ minHeight:44, padding:'10px 18px', borderRadius:999, background:'rgba(255,255,255,0.08)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontWeight:800, fontSize:13, cursor:'pointer', textDecoration:'none', display:'inline-flex', alignItems:'center' }}>⤓</a>
+                  style={{ minHeight:44, padding:'10px 18px', borderRadius:999, background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', fontWeight:800, fontSize:13, cursor:'pointer', textDecoration:'none', display:'inline-flex', alignItems:'center' }}>⤓</a>
               )}
-              <button onClick={() => openPDFExternal(pdfViewer)} aria-label="Открыть PDF в браузере" style={{ minHeight:44, padding:'10px 18px', borderRadius:999, background:ART_ACC, color:'#000', border:'none', fontWeight:800, fontSize:13, cursor:'pointer', boxShadow:`0 4px 14px ${artA(0.28)}` }}>{isNativeApp() ? '↗ Читалка' : '↗ Браузер'}</button>
-              <button onClick={() => setPdfViewer(null)} aria-label="Закрыть PDF" style={{ minWidth:44, minHeight:44, padding:'10px 14px', borderRadius:999, background:'rgba(255,255,255,0.07)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontSize:14, fontWeight:800, cursor:'pointer' }}>✕</button>
+              <button onClick={() => openPDFExternal(pdfViewer)} aria-label="Открыть PDF в браузере" style={{ minHeight:44, padding:'10px 18px', borderRadius:999, background:ART_ACC, color:'var(--accent-contrast, #06281c)', border:'none', fontWeight:800, fontSize:13, cursor:'pointer', boxShadow:'none' }}>{isNativeApp() ? '↗ Читалка' : '↗ Браузер'}</button>
+              <button onClick={() => setPdfViewer(null)} aria-label="Закрыть PDF" style={{ minWidth:44, minHeight:44, padding:'10px 14px', borderRadius:999, background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', fontSize:14, fontWeight:800, cursor:'pointer' }}>✕</button>
             </div>
           </div>
-          <div style={{ flex:1, minHeight:0, display:'flex', flexDirection:'column', background:'#101014' }}>
+          <div style={{ flex:1, minHeight:0, display:'flex', flexDirection:'column', background:'var(--surface-canvas, #101014)' }}>
             {isNativeApp() ? (
               <ArticlesPdfReader url={pdfViewer} title={pdfTitle} />
             ) : (
               <iframe className="articles-pdf-frame" src={pdfViewer} title={pdfTitle} style={{ flex:1, width:'100%', minHeight:0, border:'none', background:'#fff' }} allowFullScreen />
             )}
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8, padding:'10px 12px calc(10px + env(safe-area-inset-bottom,0px))', background:'rgba(10,10,15,0.92)', borderTop:'1px solid rgba(255,255,255,0.06)', flexShrink:0 }}>
-              <span style={{ fontSize:11, color:'#fff', fontWeight:600 }}>Не видно документ?</span>
-              <button onClick={() => openPDFExternal(pdfViewer)} style={{ minHeight:44, padding:'10px 18px', borderRadius:999, background:'rgba(255,255,255,0.08)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontWeight:800, fontSize:12, cursor:'pointer' }}>Открыть снаружи →</button>
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8, padding:'10px 12px calc(10px + env(safe-area-inset-bottom,0px))', background:'var(--surface-1, #12161d)', borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', flexShrink:0 }}>
+              <span style={{ fontSize:11, color:'var(--text, #f8fafc)', fontWeight:600 }}>Не видно документ?</span>
+              <button onClick={() => openPDFExternal(pdfViewer)} style={{ minHeight:44, padding:'10px 18px', borderRadius:999, background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', fontWeight:800, fontSize:12, cursor:'pointer' }}>Открыть снаружи →</button>
             </div>
           </div>
         </div>
@@ -1016,17 +1005,17 @@ export const ArticlesScreen: React.FC = () => {
 
       {/* Full-screen article reader — APK PRO */}
       {readingArticle && (
-        <div className="articles-reader" style={{ position:'fixed', inset:0, zIndex:200, background:'#07070a', display:'flex', flexDirection:'column', fontFamily: FONT }}>
-          <div className="articles-reader-bar" style={{ display:'flex', alignItems:'center', gap:10, minHeight:56, padding:'8px 12px', borderBottom:'1px solid rgba(255,255,255,0.07)', flexShrink:0, background:'rgba(10,10,15,0.86)', backdropFilter:'blur(16px)', WebkitBackdropFilter:'blur(16px)' }}>
+        <div className="articles-reader" style={{ position:'fixed', inset:0, zIndex:200, background:'var(--surface-canvas, #07070a)', display:'flex', flexDirection:'column', fontFamily: FONT }}>
+          <div className="articles-reader-bar" style={{ display:'flex', alignItems:'center', gap:10, minHeight:56, padding:'8px 12px', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', flexShrink:0, background:'var(--surface-1, #12161d)', }}>
             <button onClick={() => setReadingArticle(null)} aria-label="Назад к списку статей" style={{
               minWidth:44, height:44, borderRadius:999, cursor:'pointer',
-              background:'rgba(255,255,255,0.07)', border:'1px solid rgba(255,255,255,0.12)',
-              color:'#fff', fontSize:16, fontWeight:800,
+              background:'var(--surface-2, #181d26)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              color:'var(--text, #f8fafc)', fontSize:16, fontWeight:800,
               display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
             }}>←</button>
             <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontSize:13, fontWeight:800, color:'#fff', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', letterSpacing:'-0.02em' }}>{readingArticle.title}</div>
-              <div style={{ fontSize:12, color:'#fff', display:'flex', alignItems:'center', flexWrap:'wrap', gap:6, marginTop:2, fontWeight:600 }}>
+              <div style={{ fontSize:13, fontWeight:800, color:'var(--text, #f8fafc)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', letterSpacing:'-0.02em' }}>{readingArticle.title}</div>
+              <div style={{ fontSize:12, color:'var(--text, #f8fafc)', display:'flex', alignItems:'center', flexWrap:'wrap', gap:6, marginTop:2, fontWeight:600 }}>
                 <span style={{ color: CATEGORIES.find(c => c.value === readingArticle.category)?.color || '#6b7280', display:'inline-flex', verticalAlign:'-2px' }}>
                   <NativeIcon name={CAT_ICON[readingArticle.category] || 'file'} size={11} />
                 </span>
@@ -1037,7 +1026,7 @@ export const ArticlesScreen: React.FC = () => {
                 <span>{readingArticle.date}</span>
               </div>
             </div>
-            <span style={{ padding:'5px 10px', borderRadius:999, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', fontSize:11, fontWeight:700, color:'#fff', flexShrink:0 }}>{estimateReadTime(readingArticle.content||'')}′</span>
+            <span style={{ padding:'5px 10px', borderRadius:999, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:11, fontWeight:700, color:'var(--text, #f8fafc)', flexShrink:0 }}>{estimateReadTime(readingArticle.content||'')}′</span>
             <span className="articles-progress-label" style={{ padding:'5px 10px', borderRadius:999, background:`${artA(0.10)}`, border:`1px solid ${artA(0.22)}`, fontSize:11, fontWeight:800, color:ART_ACC, flexShrink:0, fontVariantNumeric:'tabular-nums' }}>{Math.round(readProgress)}%</span>
             <button
               onClick={() => copyArticleLink(readingArticle)}
@@ -1046,8 +1035,8 @@ export const ArticlesScreen: React.FC = () => {
               style={{
                 minWidth:44, height:44, borderRadius:999, cursor:'pointer', flexShrink:0,
                 background: copied ? artA(0.18) : 'rgba(255,255,255,0.07)',
-                border: copied ? `1px solid ${artA(0.40)}` : '1px solid rgba(255,255,255,0.12)',
-                color: copied ? ART_ACC : '#fff',
+                border: copied ? `1px solid ${artA(0.40)}` : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                color: copied ? ART_ACC : 'var(--text, #f8fafc)',
                 fontSize:14, display:'flex', alignItems:'center', justifyContent:'center',
               }}
             >{copied ? '✓' : '⧉'}</button>
@@ -1061,17 +1050,17 @@ export const ArticlesScreen: React.FC = () => {
               style={{
                 minWidth:44, height:44, borderRadius:999, cursor:'pointer', flexShrink:0,
                 background: saved.includes(readingArticle.id) ? 'rgba(var(--accent-rgb, 0,230,138),0.18)' : 'rgba(255,255,255,0.07)',
-                border: saved.includes(readingArticle.id) ? '1px solid rgba(var(--accent-rgb, 0,230,138),0.40)' : '1px solid rgba(255,255,255,0.12)',
-                boxShadow: saved.includes(readingArticle.id) ? '0 0 14px rgba(0,230,138,0.30)' : 'none',
-                color: saved.includes(readingArticle.id) ? 'var(--accent, #00e68a)' : '#fff',
+                border: saved.includes(readingArticle.id) ? '1px solid rgba(var(--accent-rgb, 0,230,138),0.40)' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                boxShadow: 'none',
+                color: saved.includes(readingArticle.id) ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                 fontSize:14, display:'flex', alignItems:'center', justifyContent:'center',
               }}
             >{saved.includes(readingArticle.id) ? <NativeIcon name="bookmark" size={17} filled /> : <NativeIcon name="bookmark" size={17} />}</button>
             )}
           </div>
 
-          <div className="articles-progress" aria-hidden="true" style={{ height:3, background:'rgba(255,255,255,0.07)', flexShrink:0 }}>
-            <div style={{ width:`${readProgress}%`, height:'100%', background:ART_ACC, borderRadius:999, boxShadow:`0 0 8px ${artA(0.5)}`, transition:'width 0.12s linear' }} />
+          <div className="articles-progress" aria-hidden="true" style={{ height:3, background:'var(--surface-2, #181d26)', flexShrink:0 }}>
+            <div style={{ width:`${readProgress}%`, height:'100%', background:ART_ACC, borderRadius:999, boxShadow:'none', transition:'width 0.12s linear' }} />
           </div>
 
           <div ref={readerBodyRef} onScroll={onReaderScroll} className="articles-reader-body" style={{ flex:1, overflow:'auto', padding:'0 0 120px', maxWidth: 720, width:'100%', margin:'0 auto' }}>
@@ -1083,8 +1072,7 @@ export const ArticlesScreen: React.FC = () => {
               const initial = (readingArticle.authorName || 'H').trim().charAt(0).toUpperCase();
               return (<>
             {/* Обложка статьи — журнальная шапка */}
-            <div style={{ margin:'12px 12px 0', borderRadius:20, overflow:'hidden', border:'1px solid rgba(255,255,255,0.09)', background:`linear-gradient(135deg, ${catColor}2e 0%, rgba(16,16,22,0.9) 55%, rgba(10,10,15,0.95) 100%)`, boxShadow:'0 14px 40px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)', position:'relative' }}>
-              <div aria-hidden="true" style={{ position:'absolute', inset:0, background:`radial-gradient(420px 130px at 12% 0%, ${catColor}30, transparent 65%), radial-gradient(300px 120px at 95% 100%, ${catColor}18, transparent 60%)`, pointerEvents:'none' }} />
+            <div style={{ margin:'12px 12px 0', borderRadius:20, overflow:'hidden', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-1, #12161d)', boxShadow:'var(--ath-shadow-card, 0 14px 40px rgba(0,0,0,0.35))', position:'relative' }}>
               <div style={{ position:'relative', padding:'16px 16px 14px' }}>
                 <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10, flexWrap:'wrap' }}>
                   <button onClick={() => { setReadingArticle(null); setSearch(''); setCategory(readingArticle.category); }}
@@ -1093,30 +1081,30 @@ export const ArticlesScreen: React.FC = () => {
                     <NativeIcon name={CAT_ICON[readingArticle.category] || 'file'} size={12} /> {catLabel} →
                   </button>
                   <span style={{ padding:'5px 11px', borderRadius:999, background:artA(0.10), border:`1px solid ${artA(0.22)}`, color:ART_ACC, fontWeight:800, fontSize:11 }}>⏱ {mins} мин</span>
-                  <span style={{ padding:'5px 11px', borderRadius:999, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.09)', color:'#fff', fontWeight:700, fontSize:11 }}>📅 {readingArticle.date}</span>
+                  <span style={{ padding:'5px 11px', borderRadius:999, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)', fontWeight:700, fontSize:11 }}>📅 {readingArticle.date}</span>
                 </div>
-                <h1 style={{ fontSize:24, fontWeight:900, color:'#fff', margin:'0 0 8px', lineHeight:1.14, letterSpacing:'-0.03em' }}>
+                <h1 style={{ fontSize:24, fontWeight:900, color:'var(--text, #f8fafc)', margin:'0 0 8px', lineHeight:1.14, letterSpacing:'-0.03em' }}>
                   {readingArticle.title}
                 </h1>
-                <p style={{ fontSize:13, color:'#fff', margin:'0 0 12px', lineHeight:1.55, opacity:0.92 }}>{readingArticle.description}</p>
+                <p style={{ fontSize:13, color:'var(--text, #f8fafc)', margin:'0 0 12px', lineHeight:1.55, opacity:0.92 }}>{readingArticle.description}</p>
                 <div style={{ display:'flex', alignItems:'center', gap:9 }}>
-                  <span style={{ width:34, height:34, borderRadius:999, background:`linear-gradient(135deg, ${catColor}, ${catColor}88)`, display:'flex', alignItems:'center', justifyContent:'center', color:'#000', fontWeight:900, fontSize:15, flexShrink:0 }}>{initial}</span>
+                  <span style={{ width:34, height:34, borderRadius:999, background:catColor, display:'flex', alignItems:'center', justifyContent:'center', color:'var(--accent-contrast, #06281c)', fontWeight:900, fontSize:15, flexShrink:0 }}>{initial}</span>
                   <div style={{ minWidth:0 }}>
-                    <div style={{ fontSize:12, fontWeight:800, color:'#fff' }}>{readingArticle.authorName}</div>
-                    <div style={{ fontSize:11, color:'#fff', opacity:0.75 }}>Проверено редакцией · Health Engine</div>
+                    <div style={{ fontSize:12, fontWeight:800, color:'var(--text, #f8fafc)' }}>{readingArticle.authorName}</div>
+                    <div style={{ fontSize:11, color:'var(--text, #f8fafc)', opacity:0.75 }}>Проверено редакцией · Health Engine</div>
                   </div>
                 </div>
               </div>
-              <div style={{ height:3, background:`linear-gradient(90deg, ${catColor}, transparent)` }} />
+              <div style={{ height:3, background:catColor }} />
             </div>
             {/* Содержание — якоря по разделам */}
             {/* Содержание — от 2 разделов; одиночный § — шум, а не навигация */}
             {toc.length > 1 && (
-              <div className="articles-toc" style={{ margin:'12px 12px 0', padding:'12px', borderRadius:16, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.08)' }}>
-                <div style={{ fontSize:11, fontWeight:800, color:'#fff', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8, opacity:0.85 }}>§ Содержание</div>
+              <div className="articles-toc" style={{ margin:'12px 12px 0', padding:'12px', borderRadius:16, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                <div style={{ fontSize:11, fontWeight:800, color:'var(--text, #f8fafc)', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8, opacity:0.85 }}>§ Содержание</div>
                 <div style={{ display:'flex', gap:8, overflowX:'auto', paddingBottom:2, scrollbarWidth:'none' }}>
                   {toc.map(t => (
-                    <button key={t.id} onClick={() => scrollToToc(t.id)} style={{ flexShrink:0, minHeight:44, padding:'10px 14px', borderRadius:999, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer', whiteSpace:'nowrap' }}>{t.title}</button>
+                    <button key={t.id} onClick={() => scrollToToc(t.id)} style={{ flexShrink:0, minHeight:44, padding:'10px 14px', borderRadius:999, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)', fontSize:12, fontWeight:700, cursor:'pointer', whiteSpace:'nowrap' }}>{t.title}</button>
                   ))}
                 </div>
               </div>
@@ -1128,13 +1116,12 @@ export const ArticlesScreen: React.FC = () => {
             })()}
 
             {readingArticle.tags.length > 0 && (
-              <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:26, paddingTop:16, borderTop:'1px solid rgba(255,255,255,0.07)' }}>
+              <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:26, paddingTop:16, borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 {readingArticle.tags.map(t => (
                   <span key={t} style={{
                     padding:'7px 13px', borderRadius:999, fontSize:12, fontWeight:700,
-                    background:'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(255,255,255,0.08)',
-                    backdropFilter:'blur(8px)',
-                  }}>#{t}</span>
+                    background:'var(--surface-1, #12161d)', color:'var(--text, #f8fafc)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    }}>#{t}</span>
                 ))}
               </div>
             )}
@@ -1152,7 +1139,7 @@ export const ArticlesScreen: React.FC = () => {
                   className={`articles-nav-${dir}`}
                   style={{ flex:1, minHeight:48, padding:'12px 14px', borderRadius:14, cursor: a ? 'pointer' : 'default',
                     background: a ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)',
-                    border:'1px solid rgba(255,255,255,0.09)', color:'#fff', fontSize:12, fontWeight:800,
+                    border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)', fontSize:12, fontWeight:800,
                     opacity: a ? 1 : 0.35, textAlign: dir === 'prev' ? 'left' : 'right',
                     overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                   {dir === 'prev' ? `← ${a ? a.title.slice(0, 26) : 'Начало'}` : `${a ? a.title.slice(0, 26) : 'Конец'} →`}
@@ -1173,22 +1160,22 @@ export const ArticlesScreen: React.FC = () => {
               ).slice(0, 3);
               if (related.length === 0) return null;
               return (
-                <div className="articles-related" style={{ marginTop:16, padding:'14px', borderRadius:16, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.07)' }}>
-                  <div style={{ fontSize:11, fontWeight:800, color:'#fff', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:10, opacity:0.85 }}>Читайте также</div>
+                <div className="articles-related" style={{ marginTop:16, padding:'14px', borderRadius:16, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                  <div style={{ fontSize:11, fontWeight:800, color:'var(--text, #f8fafc)', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:10, opacity:0.85 }}>Читайте также</div>
                   <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
                     {related.map(r => (
                       <div key={r.id} role="button" tabIndex={0} aria-label={r.title}
                         onClick={() => activateArticle(r)}
                         onKeyDown={activateKeyDown(r)}
-                        style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:12, cursor:'pointer', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)' }}>
+                        style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:12, cursor:'pointer', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                         <span style={{ width:32, height:32, borderRadius:9, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background:`${CATEGORIES.find(c => c.value === r.category)?.color || '#6b7280'}1c`, border:`1px solid ${CATEGORIES.find(c => c.value === r.category)?.color || '#6b7280'}30`, color: CATEGORIES.find(c => c.value === r.category)?.color || '#6b7280' }}>
                           <NativeIcon name={CAT_ICON[r.category] || 'file'} size={14} />
                         </span>
                         <span style={{ flex:1, minWidth:0 }}>
-                          <span style={{ display:'block', fontSize:12, fontWeight:800, color:'#fff', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.title}</span>
-                          <span style={{ display:'block', fontSize:11, color:'#fff', opacity:0.7 }}>{r.content_type === 'pdf' ? 'PDF · внутри' : `${estimateReadTime(r.content || '')} мин`} · {r.date}</span>
+                          <span style={{ display:'block', fontSize:12, fontWeight:800, color:'var(--text, #f8fafc)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.title}</span>
+                          <span style={{ display:'block', fontSize:11, color:'var(--text, #f8fafc)', opacity:0.7 }}>{r.content_type === 'pdf' ? 'PDF · внутри' : `${estimateReadTime(r.content || '')} мин`} · {r.date}</span>
                         </span>
-                        <span style={{ color:'#fff', fontWeight:800, flexShrink:0 }}>→</span>
+                        <span style={{ color:'var(--text, #f8fafc)', fontWeight:800, flexShrink:0 }}>→</span>
                       </div>
                     ))}
                   </div>
@@ -1196,11 +1183,11 @@ export const ArticlesScreen: React.FC = () => {
               );
             })()}
 
-            <div style={{ marginTop:22, padding:'12px 14px', borderRadius:14, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.08)', display:'flex', alignItems:'center', gap:10 }}>
+            <div style={{ marginTop:22, padding:'12px 14px', borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', display:'flex', alignItems:'center', gap:10 }}>
               <span style={{ width:32, height:32, borderRadius:999, background:`${artA(0.14)}`, border:`1px solid ${artA(0.20)}`, display:'flex', alignItems:'center', justifyContent:'center', color:ART_ACC, flexShrink:0, fontWeight:800 }}>✓</span>
-              <span style={{ fontSize:12, color:'#fff', lineHeight:1.5 }}>Материал подготовлен командой Health Engine. Не является медицинской рекомендацией — проконсультируйтесь с врачом.</span>
+              <span style={{ fontSize:12, color:'var(--text, #f8fafc)', lineHeight:1.5 }}>Материал подготовлен командой Health Engine. Не является медицинской рекомендацией — проконсультируйтесь с врачом.</span>
             </div>
-            <div style={{ marginTop:18, textAlign:'center', fontSize:11, color:'#fff' }}>
+            <div style={{ marginTop:18, textAlign:'center', fontSize:11, color:'var(--text, #f8fafc)' }}>
               Health Engine · {readingArticle.date}
             </div>
           </div>
@@ -1208,25 +1195,25 @@ export const ArticlesScreen: React.FC = () => {
           {/* Кнопка «Наверх» — видна после прокрутки */}
           {showTop && (
             <button onClick={scrollReaderTop} aria-label="Наверх к началу статьи" className="articles-top"
-              style={{ position:'absolute', right:12, bottom:'calc(78px + env(safe-area-inset-bottom,0px))', zIndex:5, width:44, height:44, borderRadius:999, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(14,14,18,0.85)', backdropFilter:'blur(16px)', WebkitBackdropFilter:'blur(16px)', color:'#fff', fontSize:16, fontWeight:800, cursor:'pointer', boxShadow:'0 10px 30px rgba(0,0,0,0.45)' }}>↑</button>
+              style={{ position:'absolute', right:12, bottom:'calc(78px + env(safe-area-inset-bottom,0px))', zIndex:5, width:44, height:44, borderRadius:999, border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', fontSize:16, fontWeight:800, cursor:'pointer', boxShadow:'var(--ath-shadow-card, 0 10px 30px rgba(0,0,0,0.45))' }}>↑</button>
           )}
 
           {/* Плавающая панель размера шрифта — читабельность на телефоне */}
-          <div className="articles-fontbar" style={{ position:'absolute', left:'50%', transform:'translateX(-50%)', bottom:'calc(18px + env(safe-area-inset-bottom,0px))', zIndex:5, display:'flex', alignItems:'center', gap:4, padding:'5px', borderRadius:999, background:'rgba(14,14,18,0.82)', border:'1px solid rgba(255,255,255,0.10)', backdropFilter:'blur(16px)', WebkitBackdropFilter:'blur(16px)', boxShadow:'0 10px 30px rgba(0,0,0,0.45)' }}>
-            <button onClick={() => changeReaderFont(-1)} disabled={readerFont <= READER_FONT_STEPS[0]} aria-label="Уменьшить шрифт" style={{ minWidth:44, height:44, borderRadius:999, border:'none', cursor:'pointer', background: readerFont <= READER_FONT_STEPS[0] ? 'transparent' : 'rgba(255,255,255,0.07)', color:'#fff', fontSize:15, fontWeight:800, opacity: readerFont <= READER_FONT_STEPS[0] ? 0.35 : 1 }}>A−</button>
-            <span style={{ fontSize:12, fontWeight:800, color:'#fff', minWidth:44, textAlign:'center', fontVariantNumeric:'tabular-nums' }}>{readerFont}</span>
-            <button onClick={() => changeReaderFont(1)} disabled={readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1]} aria-label="Увеличить шрифт" style={{ minWidth:44, height:44, borderRadius:999, border:'none', cursor:'pointer', background: readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1] ? 'transparent' : 'rgba(255,255,255,0.07)', color:'#fff', fontSize:15, fontWeight:800, opacity: readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1] ? 0.35 : 1 }}>A+</button>
+          <div className="articles-fontbar" style={{ position:'absolute', left:'50%', transform:'translateX(-50%)', bottom:'calc(18px + env(safe-area-inset-bottom,0px))', zIndex:5, display:'flex', alignItems:'center', gap:4, padding:'5px', borderRadius:999, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 10px 30px rgba(0,0,0,0.45))' }}>
+            <button onClick={() => changeReaderFont(-1)} disabled={readerFont <= READER_FONT_STEPS[0]} aria-label="Уменьшить шрифт" style={{ minWidth:44, height:44, borderRadius:999, border:'none', cursor:'pointer', background: readerFont <= READER_FONT_STEPS[0] ? 'transparent' : 'rgba(255,255,255,0.07)', color:'var(--text, #f8fafc)', fontSize:15, fontWeight:800, opacity: readerFont <= READER_FONT_STEPS[0] ? 0.35 : 1 }}>A−</button>
+            <span style={{ fontSize:12, fontWeight:800, color:'var(--text, #f8fafc)', minWidth:44, textAlign:'center', fontVariantNumeric:'tabular-nums' }}>{readerFont}</span>
+            <button onClick={() => changeReaderFont(1)} disabled={readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1]} aria-label="Увеличить шрифт" style={{ minWidth:44, height:44, borderRadius:999, border:'none', cursor:'pointer', background: readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1] ? 'transparent' : 'rgba(255,255,255,0.07)', color:'var(--text, #f8fafc)', fontSize:15, fontWeight:800, opacity: readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1] ? 0.35 : 1 }}>A+</button>
           </div>
         </div>
       )}
 
       {/* Empty state — premium */}
       {articles.length === 0 && (
-        <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'44px 20px', gap:12, marginTop:10, borderRadius:18, background:'rgba(20,22,30,0.55)', border:'1px dashed rgba(255,255,255,0.12)' }}>
-          <div style={{ width:64, height:64, borderRadius:18, background:'radial-gradient(120% 120% at 30% 20%, rgba(139,92,246,0.18), transparent 65%)', border:'1px solid rgba(139,92,246,0.18)', display:'flex', alignItems:'center', justifyContent:'center', color:'#a78bfa', boxShadow:'0 10px 28px rgba(139,92,246,0.14)' }}><NativeIcon name="inbox" size={26} /></div>
-          <div style={{ fontSize:15, color:'#fff', fontWeight:800, letterSpacing:'-0.02em' }}>{category === 'saved' ? 'Пока пусто' : 'Статьи не найдены'}</div>
-          <div style={{ fontSize:13, color:'#fff', textAlign:'center', maxWidth:300, lineHeight:1.5 }}>{category === 'saved' ? 'Откройте любую статью и нажмите ★ — она сохранится для офлайн-чтения.' : 'Попробуйте изменить запрос или сбросить фильтры — покажем всё снова.'}</div>
-          <button onClick={() => { setSearch(''); setCategory('all'); }} style={{ marginTop:6, minHeight:44, padding:'10px 22px', borderRadius:999, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(255,255,255,0.07)', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer', backdropFilter:'blur(10px)' }}>Сбросить фильтры</button>
+        <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'44px 20px', gap:12, marginTop:10, borderRadius:18, background:'var(--surface-1, #12161d)', border:'1px dashed rgba(255,255,255,0.12)' }}>
+          <div style={{ width:64, height:64, borderRadius:18, background:'var(--info-soft, rgba(139,92,246,0.14))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', display:'flex', alignItems:'center', justifyContent:'center', color:'var(--accent-purple, #a78bfa)' }}><NativeIcon name="inbox" size={26} /></div>
+          <div style={{ fontSize:15, color:'var(--text, #f8fafc)', fontWeight:800, letterSpacing:'-0.02em' }}>{category === 'saved' ? 'Пока пусто' : 'Статьи не найдены'}</div>
+          <div style={{ fontSize:13, color:'var(--text, #f8fafc)', textAlign:'center', maxWidth:300, lineHeight:1.5 }}>{category === 'saved' ? 'Откройте любую статью и нажмите ★ — она сохранится для офлайн-чтения.' : 'Попробуйте изменить запрос или сбросить фильтры — покажем всё снова.'}</div>
+          <button onClick={() => { setSearch(''); setCategory('all'); }} style={{ marginTop:6, minHeight:44, padding:'10px 22px', borderRadius:999, border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', fontSize:13, fontWeight:800, cursor:'pointer', }}>Сбросить фильтры</button>
         </div>
       )}
 
@@ -1237,8 +1224,8 @@ export const ArticlesScreen: React.FC = () => {
         return (
           <div className="articles-list-title" style={{ margin:'2px 0 10px', display:'flex', alignItems:'center', gap:8 }}>
             <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontSize:17, fontWeight:900, color:'#fff', letterSpacing:'-0.02em', lineHeight:1.2 }}>{title}</div>
-            <div style={{ fontSize:12, color:'#fff', opacity:0.75, marginTop:2 }}>
+              <div style={{ fontSize:17, fontWeight:900, color:'var(--text, #f8fafc)', letterSpacing:'-0.02em', lineHeight:1.2 }}>{title}</div>
+            <div style={{ fontSize:12, color:'var(--text, #f8fafc)', opacity:0.75, marginTop:2 }}>
               {catLabel ? `${catLabel} · ` : ''}{articles.length} ст.{listSection === 'new' && category === 'all' ? ' · свежие сверху' : ''}{listSection === 'recommended' && recent.length > 0 ? ' · под ваши темы' : ''}
             </div>
             </div>
@@ -1246,8 +1233,8 @@ export const ArticlesScreen: React.FC = () => {
               <button onClick={() => setSortDir(d => (d === 'desc' ? 'asc' : 'desc'))}
                 aria-label="Порядок сортировки" className="articles-sort"
                 style={{ minHeight:44, padding:'10px 16px', borderRadius:999, cursor:'pointer', flexShrink:0,
-                  background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)',
-                  color:'#fff', fontSize:12, fontWeight:800, fontFamily:FONT }}>
+                  background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  color:'var(--text, #f8fafc)', fontSize:12, fontWeight:800, fontFamily:FONT }}>
                 {sortDir === 'desc' ? '⇅ Новые' : '⇅ Старые'}
               </button>
             )}
@@ -1263,23 +1250,22 @@ export const ArticlesScreen: React.FC = () => {
         return (
           <div key={`featured-${f.id}`} data-featured="true" role="button" tabIndex={0} aria-label={f.title}
             onClick={() => activateArticle(f)} onKeyDown={activateKeyDown(f)}
-            className="articles-featured" style={{ borderRadius:20, overflow:'hidden', marginBottom:10, cursor:'pointer', position:'relative',
-              background:`linear-gradient(135deg, ${catColor}30 0%, rgba(16,16,24,0.95) 55%, rgba(10,10,15,0.98) 100%)`,
-              border:'1px solid rgba(255,255,255,0.10)', boxShadow:'0 16px 44px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07)' }}>
-            <div aria-hidden="true" style={{ position:'absolute', inset:0, background:`radial-gradient(480px 150px at 10% 0%, ${catColor}38, transparent 65%)`, pointerEvents:'none' }} />
+            className="articles-featured" style={{ borderRadius:'var(--ath-radius, 14px)', overflow:'hidden', marginBottom:10, cursor:'pointer', position:'relative',
+              background:'var(--surface-1, #12161d)',
+              border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 16px 44px rgba(0,0,0,0.35))' }}>
             <div style={{ position:'relative', padding:'16px 16px 14px' }}>
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
-                <span style={{ fontSize:10, fontWeight:900, letterSpacing:'0.1em', color:'#000', background:catColor, padding:'4px 10px', borderRadius:999 }}>★ МАТЕРИАЛ НОМЕРА</span>
-                <span style={{ fontSize:11, fontWeight:800, color:'#fff', background:'rgba(255,255,255,0.07)', border:'1px solid rgba(255,255,255,0.10)', padding:'4px 10px', borderRadius:999 }}>{isPDF ? 'PDF · внутри' : `${estimateReadTime(f.content || '')}′ чтения`}</span>
+                <span style={{ fontSize:10, fontWeight:900, letterSpacing:'0.1em', color:'var(--accent-contrast, #06281c)', background:catColor, padding:'4px 10px', borderRadius:999 }}>★ МАТЕРИАЛ НОМЕРА</span>
+                <span style={{ fontSize:11, fontWeight:800, color:'var(--text, #f8fafc)', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'4px 10px', borderRadius:999 }}>{isPDF ? 'PDF · внутри' : `${estimateReadTime(f.content || '')}′ чтения`}</span>
               </div>
-              <div style={{ fontSize:17, fontWeight:900, color:'#fff', lineHeight:1.25, letterSpacing:'-0.02em', marginBottom:6 }}>{f.title}</div>
-              <div style={{ fontSize:13, color:'#fff', lineHeight:1.55, marginBottom:12, display:'-webkit-box', WebkitLineClamp:3, WebkitBoxOrient:'vertical', overflow:'hidden', opacity:0.92 }}>{f.description}</div>
+              <div style={{ fontSize:17, fontWeight:900, color:'var(--text, #f8fafc)', lineHeight:1.25, letterSpacing:'-0.02em', marginBottom:6 }}>{f.title}</div>
+              <div style={{ fontSize:13, color:'var(--text, #f8fafc)', lineHeight:1.55, marginBottom:12, display:'-webkit-box', WebkitLineClamp:3, WebkitBoxOrient:'vertical', overflow:'hidden', opacity:0.92 }}>{f.description}</div>
               <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8 }}>
-                <span style={{ fontSize:11, color:'#fff', fontWeight:700 }}>{f.authorName.replace('Health Engine Team', 'HE Team')} · {f.date}</span>
-                <span style={{ minHeight:44, display:'inline-flex', alignItems:'center', padding:'10px 18px', borderRadius:999, background:'#fff', color:'#000', fontSize:13, fontWeight:800 }}>{isPDF ? 'Открыть PDF внутри →' : 'Читать →'}</span>
+                <span style={{ fontSize:11, color:'var(--text, #f8fafc)', fontWeight:700 }}>{f.authorName.replace('Health Engine Team', 'HE Team')} · {f.date}</span>
+                <span style={{ minHeight:44, display:'inline-flex', alignItems:'center', padding:'10px 18px', borderRadius:999, background:'var(--accent, #00e68a)', color:'var(--accent-contrast, #06281c)', fontSize:13, fontWeight:800 }}>{isPDF ? 'Открыть PDF внутри →' : 'Читать →'}</span>
               </div>
             </div>
-            <div style={{ height:3, background:`linear-gradient(90deg, ${catColor}, transparent)` }} />
+            <div style={{ height:3, background:catColor }} />
           </div>
         );
       })()}
@@ -1296,17 +1282,16 @@ export const ArticlesScreen: React.FC = () => {
                 onClick={() => activateArticle(article)} onKeyDown={activateKeyDown(article)}
                 className="articles-card" style={{
               borderRadius:16, overflow:'hidden',
-              background:'rgba(255,255,255,0.04)',
-              border:'1px solid rgba(255,255,255,0.07)',
-              backdropFilter:'blur(14px)', WebkitBackdropFilter:'blur(14px)',
+              background:'var(--surface-1, #12161d)',
+              border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               boxShadow:'0 8px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.05)',
               transition:'all 0.22s cubic-bezier(0.2,0.9,0.4,1)',
               position:'relative', cursor:'pointer',
             }}
-            onMouseEnter={e=>{ e.currentTarget.style.transform='translateY(-2px)'; e.currentTarget.style.boxShadow='0 14px 36px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.06)'; e.currentTarget.style.borderColor = catColor+'2a'; }}
-            onMouseLeave={e=>{ e.currentTarget.style.transform='translateY(0)'; e.currentTarget.style.boxShadow='0 8px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.05)'; e.currentTarget.style.borderColor='rgba(255,255,255,0.07)'; }}
+            onMouseEnter={e=>{ e.currentTarget.style.borderColor = 'var(--border-strong, rgba(255,255,255,0.16))'; }}
+            onMouseLeave={e=>{ e.currentTarget.style.borderColor = 'var(--border-subtle, rgba(255,255,255,0.08))'; }}
             >
-              <div style={{ height:4, background: isPDF ? 'linear-gradient(90deg, #ef4444, #f97316)' : catColor, width:'100%', opacity:0.95 }} />
+              <div style={{ height:4, background: isPDF ? 'var(--danger, #ef4444)' : catColor, width:'100%', opacity:0.9 }} />
               {/* Быстрое ★ — только native (контракт волны D: сохранённые = офлайн-фича АПК) */}
               {isNativeApp() && (
                 <button
@@ -1317,33 +1302,31 @@ export const ArticlesScreen: React.FC = () => {
                   data-active={saved.includes(article.id)}
                   style={{
                     position:'absolute', top:10, right:10, zIndex:2, width:44, height:44, borderRadius:999, cursor:'pointer',
-                    background: saved.includes(article.id) ? 'rgba(var(--accent-rgb, 0,230,138),0.20)' : 'rgba(10,10,15,0.55)',
-                    border: saved.includes(article.id) ? '1px solid rgba(var(--accent-rgb, 0,230,138),0.45)' : '1px solid rgba(255,255,255,0.14)',
-                    backdropFilter:'blur(10px)', WebkitBackdropFilter:'blur(10px)',
-                    boxShadow: saved.includes(article.id) ? '0 0 14px rgba(0,230,138,0.30)' : '0 4px 14px rgba(0,0,0,0.35)',
-                    color: saved.includes(article.id) ? 'var(--accent, #00e68a)' : '#fff',
+                    background: saved.includes(article.id) ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                    border: saved.includes(article.id) ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    boxShadow: 'none',
+                    color: saved.includes(article.id) ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                     fontSize:15, fontWeight:800, display:'flex', alignItems:'center', justifyContent:'center',
                   }}
                 >{saved.includes(article.id) ? '★' : '☆'}</button>
               )}
               <div style={{ padding:'12px 12px 11px', position:'relative' }}>
-                <div aria-hidden="true" style={{ position:'absolute', inset:0, background:`radial-gradient(520px 100px at 14% 0%, ${catColor}10, transparent 62%)`, pointerEvents:'none' }} />
                 <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:6, marginBottom:8, position:'relative' }}>
-                  <span style={{ fontSize:11, color:'#fff', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.06em', display:'flex', alignItems:'center', gap:5, background:`${catColor}14`, border:`1px solid ${catColor}26`, padding:'4px 9px', borderRadius:999, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                  <span style={{ fontSize:11, color:'var(--text, #f8fafc)', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.06em', display:'flex', alignItems:'center', gap:5, background:`${catColor}14`, border:`1px solid ${catColor}26`, padding:'4px 9px', borderRadius:999, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                     <NativeIcon name={catIcon} size={12} /> {CATEGORIES.find(c => c.value === article.category)?.label || article.category}
                   </span>
                   {isPDF ? (
-                    <span style={{ fontSize:11, padding:'4px 9px', borderRadius:999, background:'rgba(239,68,68,0.14)', color:'#fff', fontWeight:800, border:'1px solid rgba(239,68,68,0.24)', flexShrink:0 }}>PDF</span>
+                    <span style={{ fontSize:11, padding:'4px 9px', borderRadius:999, background:'rgba(239,68,68,0.14)', color:'var(--text, #f8fafc)', fontWeight:800, border:'1px solid rgba(239,68,68,0.24)', flexShrink:0 }}>PDF</span>
                   ) : (
-                    <span style={{ fontSize:11, padding:'4px 9px', borderRadius:999, background:`${artA(0.12)}`, color:'#fff', fontWeight:800, border:`1px solid ${artA(0.20)}`, flexShrink:0 }}>{readTime}′</span>
+                    <span style={{ fontSize:11, padding:'4px 9px', borderRadius:999, background:`${artA(0.12)}`, color:'var(--text, #f8fafc)', fontWeight:800, border:`1px solid ${artA(0.20)}`, flexShrink:0 }}>{readTime}′</span>
                   )}
                 </div>
 
-                <div style={{ fontWeight:800, fontSize:13, color:'#fff', marginBottom:5, lineHeight:1.32, letterSpacing:'-0.015em', display:'-webkit-box', WebkitLineClamp:3, WebkitBoxOrient:'vertical', overflow:'hidden', minHeight: 41, position:'relative' }}>
+                <div style={{ fontWeight:800, fontSize:13, color:'var(--text, #f8fafc)', marginBottom:5, lineHeight:1.32, letterSpacing:'-0.015em', display:'-webkit-box', WebkitLineClamp:3, WebkitBoxOrient:'vertical', overflow:'hidden', minHeight: 41, position:'relative' }}>
                   {highlightMatch(article.title, search)}
                 </div>
 
-                <div style={{ fontSize:12, color:'#fff', lineHeight:1.45, marginBottom:9, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden', minHeight: 35, position:'relative' }}>
+                <div style={{ fontSize:12, color:'var(--text, #f8fafc)', lineHeight:1.45, marginBottom:9, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden', minHeight: 35, position:'relative' }}>
                   {highlightMatch(article.description, search)}
                 </div>
 
@@ -1351,19 +1334,19 @@ export const ArticlesScreen: React.FC = () => {
                   {readIds.includes(article.id) && (
                     <span style={{ fontSize:11, color:ART_ACC, fontWeight:800, flexShrink:0 }} aria-label="Прочитано">✓</span>
                   )}
-                  <span style={{ fontSize:11, color:'#fff', fontWeight:700, flexShrink:0, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.07)', padding:'4px 9px', borderRadius:999 }}>{article.date}</span>
-                  <span style={{ fontSize:11, color:'#fff', fontWeight:700, flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textAlign:'right' }}>{article.authorName.replace('Health Engine Team', 'HE Team')}</span>
+                  <span style={{ fontSize:11, color:'var(--text, #f8fafc)', fontWeight:700, flexShrink:0, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'4px 9px', borderRadius:999 }}>{article.date}</span>
+                  <span style={{ fontSize:11, color:'var(--text, #f8fafc)', fontWeight:700, flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textAlign:'right' }}>{article.authorName.replace('Health Engine Team', 'HE Team')}</span>
                 </div>
               </div>
 
               {isPDF ? (
                 <div style={{ padding:'0 12px 11px', display:'flex', alignItems:'center', gap:6, position:'relative' }}>
-                  <span style={{ fontSize:11, color:'#fff', fontWeight:800, display:'flex', alignItems:'center', gap:5 }}><NativeIcon name="file" size={12} /> Читать внутри <span>→</span></span>
+                  <span style={{ fontSize:11, color:'var(--text, #f8fafc)', fontWeight:800, display:'flex', alignItems:'center', gap:5 }}><NativeIcon name="file" size={12} /> Читать внутри <span>→</span></span>
                   {saved.includes(article.id) && <span aria-label="Сохранена" style={{ marginLeft:'auto', color:ART_ACC, fontSize:12 }}>★</span>}
                 </div>
               ) : (
                 <div style={{ padding:'0 12px 11px', display:'flex', alignItems:'center', gap:6, position:'relative' }}>
-                  <span style={{ fontSize:11, color:'#fff', fontWeight:800, opacity:0.85 }}>Читать →</span>
+                  <span style={{ fontSize:11, color:'var(--text, #f8fafc)', fontWeight:800, opacity:0.85 }}>Читать →</span>
                   {saved.includes(article.id) && <span aria-label="Сохранена" style={{ marginLeft:'auto', color:ART_ACC, fontSize:12 }}>★</span>}
                 </div>
               )}
@@ -1374,12 +1357,12 @@ export const ArticlesScreen: React.FC = () => {
 
       {/* Footer stats — pill */}
       <div style={{ marginTop:8, marginBottom:14, display:'flex', justifyContent:'center' }}>
-        <div style={{ display:'inline-flex', alignItems:'center', flexWrap:'wrap', justifyContent:'center', gap:10, padding:'9px 16px', borderRadius:999, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)', backdropFilter:'blur(10px)', fontSize:12, color:'#fff', fontWeight:800 }}>
+        <div style={{ display:'inline-flex', alignItems:'center', flexWrap:'wrap', justifyContent:'center', gap:10, padding:'9px 16px', borderRadius:999, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:12, color:'var(--text, #f8fafc)', fontWeight:800 }}>
           <span style={{ display:'inline-flex', alignItems:'center', gap:5 }}><NativeIcon name="bookOpen" size={13} /> {ARTICLES_MANIFEST.length}</span>
           <span style={{ width:3, height:3, borderRadius:'50%', background:'rgba(255,255,255,0.22)' }} />
-          <span style={{ color:'#fff', display:'inline-flex', alignItems:'center', gap:5 }}><NativeIcon name="file" size={13} /> {ARTICLES_MANIFEST.filter(a => a.content_type === 'pdf').length} PDF</span>
+          <span style={{ color:'var(--text, #f8fafc)', display:'inline-flex', alignItems:'center', gap:5 }}><NativeIcon name="file" size={13} /> {ARTICLES_MANIFEST.filter(a => a.content_type === 'pdf').length} PDF</span>
           <span style={{ width:3, height:3, borderRadius:'50%', background:'rgba(255,255,255,0.22)' }} />
-          <span style={{ color:'#fff', display:'inline-flex', alignItems:'center', gap:5 }}><NativeIcon name="notebook" size={13} /> {ARTICLES_MANIFEST.filter(a => a.content_type === 'markdown').length}</span>
+          <span style={{ color:'var(--text, #f8fafc)', display:'inline-flex', alignItems:'center', gap:5 }}><NativeIcon name="notebook" size={13} /> {ARTICLES_MANIFEST.filter(a => a.content_type === 'markdown').length}</span>
         </div>
       </div>
     </div>

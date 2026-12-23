@@ -23,7 +23,7 @@ import { requestCardioTemplateBuild } from '../../../engines/lms/cardio-cycle-br
 import { applyToPlanner } from './planner-bridge';
 import { ManualHeader, SectionCard, Badge, InfoBanner, BTN, BTN_GHOST, CARD } from './ManualUI';
 import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
-import { ACCENT, DIM } from './training-ui';
+import { ACCENT, DIM } from './ManualUI';
 import { EditorPopupSelect } from './EditorPopup';
 import { loadTrainingProfile } from './training-profile';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
@@ -409,10 +409,10 @@ export const ManualLibraryGallery: React.FC<Props> = ({
           className="lib-bridge-msg"
           style={{
             fontSize: 12,
-            color: '#fff',
-            background: 'rgba(0,230,138,0.10)',
-            border: '1px solid rgba(0,230,138,0.30)',
-            borderRadius: 10,
+            color: 'var(--text, #f8fafc)',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: '8px 10px',
           }}
         >
@@ -466,7 +466,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
             }}
             style={{
               padding: '8px 6px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               fontSize: 11,
               lineHeight: 1.15,
               fontWeight: tab === t.id ? 800 : 600,
@@ -497,20 +497,20 @@ export const ManualLibraryGallery: React.FC<Props> = ({
           gap: 8,
           width: '100%',
           padding: '10px 12px',
-          borderRadius: 10,
+          borderRadius: 'var(--ath-radius-sm, 10px)',
           fontSize: 12,
           fontWeight: 800,
           cursor: 'pointer',
           minHeight: 44,
-          border: '1px solid rgba(255,255,255,0.10)',
-          background: 'rgba(255,255,255,0.04)',
-          color: '#fff',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+          color: 'var(--text, #f8fafc)',
         }}
       >
         <span>
           {showFilters ? '▾' : '▸'} 🎛 Фильтры{activeFilterCount > 0 ? ` · ${activeFilterCount} акт.` : ''}
         </span>
-        <span style={{ fontSize: 11, fontWeight: 600, color: '#00e68a' }}>
+        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent, #00e68a)' }}>
           {filteredBB.length +
             filteredPL.length +
             filteredArm.length +
@@ -532,11 +532,11 @@ export const ManualLibraryGallery: React.FC<Props> = ({
             placeholder="🔍 Поиск по названию/автору..."
             style={{
               flex: '1 1 160px',
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 10,
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               padding: '8px 10px',
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               fontSize: 12,
               minHeight: 38,
             }}
@@ -548,9 +548,9 @@ export const ManualLibraryGallery: React.FC<Props> = ({
             ariaLabel="Уровень программы"
             title="Уровень программы"
             buttonStyle={{
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 10,
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               padding: '8px 10px',
               fontSize: 12,
             }}
@@ -563,9 +563,9 @@ export const ManualLibraryGallery: React.FC<Props> = ({
               ariaLabel="Цель программы"
               title="Цель программы"
               buttonStyle={{
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 10,
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 padding: '8px 10px',
                 fontSize: 12,
               }}
@@ -578,9 +578,9 @@ export const ManualLibraryGallery: React.FC<Props> = ({
             ariaLabel="Дней в неделю"
             title="Дней в неделю"
             buttonStyle={{
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 10,
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               padding: '8px 10px',
               fontSize: 12,
             }}
@@ -589,7 +589,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
             onClick={() => setFavOnly((v) => !v)}
             style={{
               padding: '8px 12px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',
@@ -617,8 +617,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
               borderRadius: 8,
               fontSize: 11,
               cursor: 'pointer',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               color: DIM,
             }}
           >
@@ -636,9 +636,9 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 borderRadius: 6,
                 fontSize: 10,
                 cursor: 'pointer',
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.10)',
-                color: '#fff',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                color: 'var(--text, #f8fafc)',
               }}
             >
               Очистить
@@ -667,27 +667,27 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                     key={p.id}
                     style={{
                       padding: 8,
-                      borderRadius: 10,
-                      background: 'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(96,165,250,0.06))',
-                      border: '1px solid rgba(0,230,138,0.25)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                      border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 4,
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{p.name}</div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{p.name}</div>
                     <div style={{ fontSize: 10, color: DIM }}>
                       {p.level} · {p.daysPerWeek}д/нед · {p.durationWeeks} нед · {p.goal}
                     </div>
-                    <div style={{ fontSize: 10, color: '#00e68a', fontWeight: 700 }}>★ Подходит вашему профилю</div>
+                    <div style={{ fontSize: 10, color: 'var(--accent, #00e68a)', fontWeight: 700 }}>★ Подходит вашему профилю</div>
                     <button
                       onClick={() => onSelectBB(p)}
                       style={{
                         ...BTN,
                         minHeight: 36,
                         fontSize: 11,
-                        background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                        color: '#06281c',
+                        background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                        color: 'var(--accent-contrast, #06281c)',
                         fontWeight: 800,
                         marginTop: 4,
                       }}
@@ -715,15 +715,15 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                     key={c.meta.id}
                     style={{
                       padding: 8,
-                      borderRadius: 10,
-                      background: 'linear-gradient(135deg, rgba(167,139,250,0.10), rgba(59,130,246,0.06))',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'rgba(167,139,250,0.14)',
                       border: '1px solid rgba(167,139,250,0.25)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 4,
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{c.meta.title}</div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{c.meta.title}</div>
                     <div style={{ fontSize: 10, color: DIM }}>
                       {c.meta.level} · {c.meta.sessionsPerWeek}д/нед · {c.meta.weeks} нед ·{' '}
                       {periodLabelRu(c.meta.period)}
@@ -734,8 +734,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                         ...BTN,
                         minHeight: 36,
                         fontSize: 11,
-                        background: 'linear-gradient(135deg,#a78bfa,#7c3aed)',
-                        color: '#fff',
+                        background: 'var(--accent-purple, #a78bfa)',
+                        color: 'var(--text, #f8fafc)',
                         fontWeight: 800,
                         marginTop: 4,
                       }}
@@ -759,19 +759,19 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                   key={p.id}
                   style={{
                     padding: 8,
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{p.name}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{p.name}</div>
                   <div style={{ fontSize: 10, color: DIM }}>
                     {p.level} · {p.daysPerWeek}д/нед × {p.durationWeeks} нед
                   </div>
                   <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
                     {p.weeks[0]?.days.map((d) => d.name).join(' · ')}
                   </div>
-                  <div style={{ fontSize: 10, color: '#00e68a', marginTop: 4 }}>
+                  <div style={{ fontSize: 10, color: 'var(--accent, #00e68a)', marginTop: 4 }}>
                     {p.weeks[0]?.days.reduce((s, d) => s + d.exercises.length, 0)} упр. в нед-1
                   </div>
                 </div>
@@ -795,16 +795,16 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                   key={c.meta.id}
                   style={{
                     padding: 8,
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{c.meta.title}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{c.meta.title}</div>
                   <div style={{ fontSize: 10, color: DIM }}>
                     {c.meta.level} · {c.meta.sessionsPerWeek}д/нед × {c.meta.weeks} нед
                   </div>
-                  <div style={{ fontSize: 10, color: '#a78bfa', marginTop: 4 }}>{periodLabelRu(c.meta.period)}</div>
+                  <div style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', marginTop: 4 }}>{periodLabelRu(c.meta.period)}</div>
                 </div>
               ))}
             </div>
@@ -835,7 +835,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 className="lib-card"
                 style={{
                   padding: 10,
-                  borderRadius: 12,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: isCompared ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.04)',
                   border: isCompared
                     ? '2px solid #00e68a'
@@ -848,7 +848,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', flex: 1, lineHeight: 1.2 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', flex: 1, lineHeight: 1.2 }}>
                     {p.name}
                   </span>
                   <button
@@ -861,7 +861,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       fontSize: 12,
                       cursor: 'pointer',
                       background: isFav ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: isFav ? '#f59e0b' : '#fff',
                     }}
                   >
@@ -877,7 +877,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       fontSize: 10,
                       cursor: 'pointer',
                       background: isCompared ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: isCompared ? '#00e68a' : '#fff',
                     }}
                   >
@@ -915,7 +915,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                   {p.description}
                 </div>
                 {p.weeks[0] && (
-                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                     Нед-1: {p.weeks[0].days.map((d) => d.name).join(' · ')} ·{' '}
                     {p.weeks[0].days.reduce((s, d) => s + d.exercises.length, 0)} упр.
                   </div>
@@ -934,8 +934,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flex: 1,
                       minHeight: 36,
                       fontSize: 11,
-                      background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                      color: '#06281c',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                      color: 'var(--accent-contrast, #06281c)',
                       fontWeight: 800,
                     }}
                   >
@@ -949,16 +949,16 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       marginTop: 6,
                       padding: 8,
                       borderRadius: 8,
-                      background: 'rgba(0,230,138,0.06)',
-                      border: '1px solid rgba(0,230,138,0.15)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                      border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 6,
                     }}
                   >
                     {p.weeks[0].days.map((d, di) => (
-                      <div key={di} style={{ fontSize: 10, color: '#fff' }}>
-                        <b style={{ color: '#00e68a' }}>{d.name}</b> · {d.focus} —{' '}
+                      <div key={di} style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
+                        <b style={{ color: 'var(--accent, #00e68a)' }}>{d.name}</b> · {d.focus} —{' '}
                         {d.exercises
                           .slice(0, 3)
                           .map((e) => e.name)
@@ -1003,7 +1003,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 className="lib-card"
                 style={{
                   padding: 10,
-                  borderRadius: 12,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: isCompared ? 'rgba(167,139,250,0.08)' : 'rgba(255,255,255,0.04)',
                   border: isCompared
                     ? '2px solid #a78bfa'
@@ -1016,7 +1016,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', flex: 1 }}>{c.meta.title}</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', flex: 1 }}>{c.meta.title}</span>
                   <button
                     className="lib-icon"
                     onClick={() => togglePlFav(c.meta.id)}
@@ -1026,7 +1026,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       fontSize: 12,
                       cursor: 'pointer',
                       background: isFav ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: isFav ? '#f59e0b' : '#fff',
                     }}
                   >
@@ -1042,7 +1042,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       fontSize: 10,
                       cursor: 'pointer',
                       background: isCompared ? 'rgba(167,139,250,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: isCompared ? '#a78bfa' : '#fff',
                     }}
                   >
@@ -1072,7 +1072,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       minHeight: 36,
                       fontSize: 11,
                       borderColor: 'rgba(167,139,250,0.25)',
-                      color: '#a78bfa',
+                      color: 'var(--accent-purple, #a78bfa)',
                     }}
                   >
                     {isExpanded ? 'Свернуть' : 'Превью'}
@@ -1084,8 +1084,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flex: 1,
                       minHeight: 36,
                       fontSize: 11,
-                      background: 'linear-gradient(135deg,#a78bfa,#7c3aed)',
-                      color: '#fff',
+                      background: 'var(--accent-purple, #a78bfa)',
+                      color: 'var(--text, #f8fafc)',
                       fontWeight: 800,
                     }}
                   >
@@ -1102,7 +1102,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       background: 'rgba(167,139,250,0.06)',
                       border: '1px solid rgba(167,139,250,0.15)',
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.4,
                     }}
                   >
@@ -1152,8 +1152,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 data-fav={isFav ? 'true' : 'false'}
                 style={{
                   padding: 10,
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.04)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   border: isExpanded ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.06)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -1161,7 +1161,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', flex: 1, lineHeight: 1.2 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', flex: 1, lineHeight: 1.2 }}>
                     {c.name}
                   </span>
                   <button
@@ -1176,7 +1176,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       fontSize: 12,
                       cursor: 'pointer',
                       background: isFav ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: isFav ? '#f59e0b' : '#fff',
                       minWidth: 44,
                       minHeight: 44,
@@ -1208,8 +1208,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flex: 1,
                       minHeight: 44,
                       fontSize: 11,
-                      background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                      color: '#06281c',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                      color: 'var(--accent-contrast, #06281c)',
                       fontWeight: 800,
                     }}
                   >
@@ -1223,13 +1223,13 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       marginTop: 6,
                       padding: 8,
                       borderRadius: 8,
-                      background: 'rgba(0,230,138,0.06)',
-                      border: '1px solid rgba(0,230,138,0.15)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                      border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 4,
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.4,
                     }}
                   >
@@ -1277,8 +1277,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 data-fav={isFav ? 'true' : 'false'}
                 style={{
                   padding: 10,
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.04)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   border: isExpanded ? '1px solid rgba(56,189,248,0.35)' : '1px solid rgba(255,255,255,0.06)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -1286,7 +1286,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', flex: 1, lineHeight: 1.2 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', flex: 1, lineHeight: 1.2 }}>
                     {m.title}
                   </span>
                   <button
@@ -1301,7 +1301,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       fontSize: 12,
                       cursor: 'pointer',
                       background: isFav ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: isFav ? '#f59e0b' : '#fff',
                       minWidth: 44,
                       minHeight: 44,
@@ -1340,8 +1340,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flex: 1,
                       minHeight: 44,
                       fontSize: 11,
-                      background: 'linear-gradient(135deg,#38bdf8,#2563eb)',
-                      color: '#fff',
+                      background: 'var(--info, #38bdf8)',
+                      color: 'var(--text, #f8fafc)',
                       fontWeight: 800,
                     }}
                   >
@@ -1361,7 +1361,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flexDirection: 'column',
                       gap: 4,
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.4,
                     }}
                   >
@@ -1412,8 +1412,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 data-fav={isFav ? 'true' : 'false'}
                 style={{
                   padding: 10,
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.04)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   border: isExpanded ? '1px solid rgba(6,182,214,0.35)' : '1px solid rgba(255,255,255,0.06)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -1421,7 +1421,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', flex: 1, lineHeight: 1.2 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', flex: 1, lineHeight: 1.2 }}>
                     {m.title}
                   </span>
                   <button
@@ -1436,7 +1436,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       fontSize: 12,
                       cursor: 'pointer',
                       background: isFav ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: isFav ? '#f59e0b' : '#fff',
                       minWidth: 44,
                       minHeight: 44,
@@ -1474,8 +1474,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flex: 1,
                       minHeight: 44,
                       fontSize: 11,
-                      background: 'linear-gradient(135deg,#06b6d4,#2563eb)',
-                      color: '#fff',
+                      background: 'var(--info, #38bdf8)',
+                      color: 'var(--text, #f8fafc)',
                       fontWeight: 800,
                     }}
                   >
@@ -1495,7 +1495,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flexDirection: 'column',
                       gap: 4,
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.4,
                     }}
                   >
@@ -1540,8 +1540,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 data-fav={isFav ? 'true' : 'false'}
                 style={{
                   padding: 10,
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.04)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   border: isExpanded ? '1px solid rgba(168,85,247,0.35)' : '1px solid rgba(255,255,255,0.06)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -1549,7 +1549,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', flex: 1, lineHeight: 1.2 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', flex: 1, lineHeight: 1.2 }}>
                     {c.name}
                   </span>
                   <button
@@ -1564,7 +1564,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       fontSize: 12,
                       cursor: 'pointer',
                       background: isFav ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: isFav ? '#f59e0b' : '#fff',
                       minWidth: 44,
                       minHeight: 44,
@@ -1602,8 +1602,8 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flex: 1,
                       minHeight: 44,
                       fontSize: 11,
-                      background: 'linear-gradient(135deg,#a855f7,#7c3aed)',
-                      color: '#fff',
+                      background: 'var(--accent-purple, #a78bfa)',
+                      color: 'var(--text, #f8fafc)',
                       fontWeight: 800,
                     }}
                   >
@@ -1623,7 +1623,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                       flexDirection: 'column',
                       gap: 4,
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.4,
                     }}
                   >

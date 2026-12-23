@@ -29,7 +29,7 @@ const CARD: React.CSSProperties = {
   background: 'var(--card-bg, rgba(24,24,27,0.5))',
   borderRadius: 12,
   padding: 12,
-  border: '1px solid var(--border, rgba(255,255,255,0.08))',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 };
 const BTN: React.CSSProperties = {
   padding: '10px 14px',
@@ -46,7 +46,7 @@ const BTN_GHOST: React.CSSProperties = {
   ...BTN,
   background: 'transparent',
   color: ACCENT,
-  border: '1px solid rgba(0,230,138,0.2)',
+  border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
 };
 
 interface ProfileSummary {
@@ -450,7 +450,7 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
       {/* Quality score gauge */}
       <div
         style={{
-          background: 'rgba(255,255,255,0.03)',
+          background: 'var(--surface-2, #181d26)',
           borderRadius: 10,
           padding: 12,
           marginBottom: 10,
@@ -476,13 +476,13 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
           </div>
         )}
         {/* Progress bar */}
-        <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+        <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-2, #181d26)', overflow: 'hidden' }}>
           <div
             style={{
               height: '100%',
               width: `${qualityResult.score}%`,
               borderRadius: 3,
-              background: `linear-gradient(90deg, ${scoreColor}, ${scoreColor}99)`,
+              background: scoreColor,
               transition: 'width 0.5s ease',
             }}
           />
@@ -496,7 +496,7 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
               color: DIM,
               padding: '2px 6px',
               borderRadius: 4,
-              background: 'rgba(255,255,255,0.04)',
+              background: 'var(--surface-2, #181d26)',
             }}
           >
             {ruCount(qualityResult.metadata.totalSets, RU_SETS)}/нед
@@ -507,7 +507,7 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
               color: DIM,
               padding: '2px 6px',
               borderRadius: 4,
-              background: 'rgba(255,255,255,0.04)',
+              background: 'var(--surface-2, #181d26)',
             }}
           >
             Т/Т: {qualityResult.metadata.pushPullRatio}
@@ -517,7 +517,7 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
               fontSize: 10,
               padding: '2px 6px',
               borderRadius: 4,
-              background: qualityResult.metadata.hasDeload ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+              background: qualityResult.metadata.hasDeload ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))',
               color: qualityResult.metadata.hasDeload ? 'var(--success, #22c55e)' : 'var(--danger, #ef4444)',
             }}
           >
@@ -529,7 +529,7 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
               padding: '2px 6px',
               borderRadius: 4,
               background:
-                qualityResult.metadata.weakPointCoverage >= 80 ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+                qualityResult.metadata.weakPointCoverage >= 80 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))',
               color:
                 qualityResult.metadata.weakPointCoverage >= 80 ? 'var(--success, #22c55e)' : 'var(--danger, #ef4444)',
             }}
@@ -546,8 +546,8 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
             marginBottom: 10,
             padding: 8,
             borderRadius: 8,
-            background: 'rgba(239,68,68,0.05)',
-            border: '1px solid rgba(239,68,68,0.15)',
+            background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+            border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
           }}
         >
           {criticals.length > 0 && (
@@ -589,7 +589,7 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
                   {GROUP_RU[m.muscle] || m.muscle}
                   {m.weakPoint ? ' ★' : ''}
                 </span>
-                <div style={{ flex: 1, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.06)' }}>
+                <div style={{ flex: 1, height: 4, borderRadius: 2, background: 'var(--surface-2, #181d26)' }}>
                   <div
                     style={{
                       height: '100%',

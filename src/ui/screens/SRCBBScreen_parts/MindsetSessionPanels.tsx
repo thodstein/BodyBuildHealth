@@ -20,9 +20,9 @@ import {
 } from '../../../engines/mindset-protocol.engine';
 import { localIsoDate } from '../../../core/local-date';
 
-const CARD: React.CSSProperties = { background: 'var(--glass-bg)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 'var(--radius-sm)', padding: 12, margin: '6px 0' };
-const ACCENT = '#00e68a';
-const DIM = '#fff';
+const CARD: React.CSSProperties = { background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', padding: 12, margin: '6px 0', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
+const ACCENT = 'var(--accent, #00e68a)';
+const DIM = 'var(--text, #f8fafc)';
 const KIND_ICON: Record<string, string> = { pre: '🌅', approach: '🎯', post: '🌙' };
 
 function runtimeTrack(): string | undefined {
@@ -49,8 +49,8 @@ export const MindsetPreSessionCard: React.FC<{ focus: string; dayLabel: string }
   if (!protocol || items.length === 0) {
     // Подсказка вместо пустоты: протокол не собран или для этого типа дня шагов нет.
     return (
-      <div style={{ ...CARD, border: '1px dashed rgba(167,139,250,0.35)', background: 'rgba(167,139,250,0.04)' }}>
-        <div style={{ fontSize: 10, fontWeight: 600, color: '#a78bfa' }}>
+      <div style={{ ...CARD, border: '1px dashed var(--accent-purple, #a78bfa)', background: 'var(--surface-2, #181d26)' }}>
+        <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--accent-purple, #a78bfa)' }}>
           🧠 Психо-протокол {protocol ? 'не покрывает этот тип дня' : 'ещё не собран'}
         </div>
         <div style={{ fontSize: 9, color: DIM, marginTop: 2 }}>
@@ -74,16 +74,16 @@ export const MindsetPreSessionCard: React.FC<{ focus: string; dayLabel: string }
   const pct = items.length > 0 ? Math.round(doneCount / items.length * 100) : 0;
 
   return (
-    <div className="pl-mindset" style={{ ...CARD, border: '1px solid rgba(167,139,250,0.35)', background: 'rgba(167,139,250,0.06)' }}>
+    <div className="pl-mindset" style={{ ...CARD, border: '1px solid var(--accent-purple, #a78bfa)', background: 'var(--surface-2, #181d26)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#a78bfa' }}>🧠 Психология: {protocol.name}</div>
-        <span style={{ fontSize: 9, color: pct === 100 ? '#22c55e' : DIM }}>{doneCount}/{items.length} шагов · {pct}%</span>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>🧠 Психология: {protocol.name}</div>
+        <span style={{ fontSize: 9, color: pct === 100 ? 'var(--accent, #00e68a)' : DIM }}>{doneCount}/{items.length} шагов · {pct}%</span>
       </div>
       <div style={{ fontSize: 9, color: DIM, margin: '4px 0 8px' }}>
         {dayLabel} · тип дня: {DAYTYPE_LABELS[dayType]}
       </div>
-      <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginBottom: 8 }}>
-        <div style={{ height: '100%', width: `${pct}%`, borderRadius: 2, background: pct === 100 ? '#22c55e' : '#a78bfa', transition: 'width 0.3s ease' }} />
+      <div style={{ height: 4, borderRadius: 2, background: 'var(--surface-3, #202733)', overflow: 'hidden', marginBottom: 8 }}>
+        <div style={{ height: '100%', width: `${pct}%`, borderRadius: 2, background: pct === 100 ? 'var(--accent, #00e68a)' : 'var(--accent-purple, #a78bfa)', transition: 'width 0.3s ease' }} />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
         {items.map(it => {
@@ -92,27 +92,28 @@ export const MindsetPreSessionCard: React.FC<{ focus: string; dayLabel: string }
             <button key={it.id} type="button" role="checkbox" aria-checked={done} aria-label={`Шаг: ${it.title}`}
               onClick={() => toggle(it.id)}
               style={{
-                display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', textAlign: 'left', padding: '9px 10px', borderRadius: 12, cursor: 'pointer',
-                background: done ? 'linear-gradient(135deg, rgba(167,139,250,0.14), rgba(139,92,246,0.08))' : 'rgba(255,255,255,0.03)',
-                border: `1px solid ${done ? 'rgba(167,139,250,0.28)' : 'rgba(255,255,255,0.07)'}`,
-                borderLeft: `3px solid ${done ? '#a78bfa' : 'rgba(167,139,250,0.45)'}`,
+
+                minHeight: 44,                display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', textAlign: 'left', padding: '9px 10px', borderRadius: 'var(--ath-radius, 14px)', cursor: 'pointer',
+                background: done ? 'var(--surface-2, #181d26)' : 'var(--surface-2, #181d26)',
+                border: `1px solid ${done ? 'var(--accent-purple, #a78bfa)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                borderLeft: `3px solid ${done ? 'var(--accent-purple, #a78bfa)' : 'var(--accent-purple, #a78bfa)'}`,
                 opacity: done ? 0.90 : 1, transition: 'all 0.2s',
               }}>
               <span style={{
                 width: 26, height: 26, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1,
-                background: done ? 'linear-gradient(135deg,#a78bfa,#8b5cf6)' : 'rgba(255,255,255,0.07)',
-                color: done ? '#fff' : 'rgba(255,255,255,0.5)', fontSize: 12, fontWeight: 800,
+                background: done ? 'var(--accent-purple, #a78bfa)' : 'var(--surface-2, #181d26)',
+                color: done ? 'var(--text, #f8fafc)' : 'var(--text-muted, rgba(248,250,252,0.58))', fontSize: 12, fontWeight: 800,
               }}>{done ? '✓' : KIND_ICON[it.kind]}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ fontSize: 10.5, fontWeight: done ? 600 : 700, color: done ? 'rgba(255,255,255,0.78)' : '#fff', textDecoration: done ? 'line-through' : 'none', lineHeight: 1.3, display: 'block' }}>
-                  {it.title} <span style={{ fontSize: 9, color: done ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.60)', fontWeight: 400 }}>({KIND_LABELS[it.kind]} · {it.durationMin} мин)</span>
+                <span style={{ fontSize: 10.5, fontWeight: done ? 600 : 700, color: done ? 'var(--text-secondary, rgba(248,250,252,0.82))' : 'var(--text, #f8fafc)', textDecoration: done ? 'line-through' : 'none', lineHeight: 1.3, display: 'block' }}>
+                  {it.title} <span style={{ fontSize: 9, color: done ? 'var(--text-muted, rgba(248,250,252,0.58))' : 'var(--text-dim, rgba(248,250,252,0.68))', fontWeight: 400 }}>({KIND_LABELS[it.kind]} · {it.durationMin} мин)</span>
                 </span>
-                <span style={{ fontSize: 9, color: done ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.72)', lineHeight: 1.45, marginTop: 2, display: done ? 'none' : 'block' }}>{it.script}</span>
+                <span style={{ fontSize: 9, color: done ? 'var(--text-muted, rgba(248,250,252,0.58))' : 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.45, marginTop: 2, display: done ? 'none' : 'block' }}>{it.script}</span>
               </span>
               <span style={{
                 width: 26, height: 26, borderRadius: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1,
-                background: done ? '#a78bfa' : 'rgba(255,255,255,0.06)', color: done ? '#fff' : 'rgba(255,255,255,0.38)',
-                border: `1px solid ${done ? '#a78bfa' : 'rgba(255,255,255,0.08)'}`, fontSize: 10, fontWeight: 800,
+                background: done ? 'var(--accent-purple, #a78bfa)' : 'var(--surface-2, #181d26)', color: done ? 'var(--text, #f8fafc)' : 'var(--text-faint, rgba(248,250,252,0.48))',
+                border: `1px solid ${done ? 'var(--accent-purple, #a78bfa)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`, fontSize: 10, fontWeight: 800,
               }}>{done ? '✓' : '○'}</span>
             </button>
           );
@@ -132,9 +133,9 @@ export const MindsetApproachHint: React.FC<{ focus: string; exerciseStarted: boo
   if (exerciseStarted || items.length === 0) return null;
   const hint = items[0];
   return (
-    <div style={{ margin: '6px 0', padding: '6px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.25)' }}>
-      <span style={{ fontSize: 9, fontWeight: 700, color: '#f59e0b' }}>🎯 Перед первым подходом: {hint.title} (~{hint.durationMin} мин)</span>
-      <span style={{ fontSize: 9, color: '#fff', marginLeft: 6 }}>{hint.script.length > 140 ? hint.script.slice(0, 140) + '…' : hint.script}</span>
+    <div style={{ margin: '6px 0', padding: '6px 10px', borderRadius: 8, background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--warning, #ffa502)' }}>
+      <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--warning, #ffa502)' }}>🎯 Перед первым подходом: {hint.title} (~{hint.durationMin} мин)</span>
+      <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginLeft: 6 }}>{hint.script.length > 140 ? hint.script.slice(0, 140) + '…' : hint.script}</span>
     </div>
   );
 };
@@ -163,17 +164,17 @@ export const MindsetCheckinCard: React.FC<{ sessionId?: string }> = ({ sessionId
   const Scale = ({ label, hint, value, onChange }: { label: string; hint: string; value: number; onChange: (v: number) => void }) => (
     <div style={{ marginBottom: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>{label}</span>
+        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{label}</span>
         <span style={{ fontSize: 8, color: DIM }}>{hint}</span>
       </div>
       <div style={{ display: 'flex', gap: 4, marginTop: 3 }} role="radiogroup" aria-label={label}>
         {[1, 2, 3, 4, 5].map(v => (
           <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={`${label} ${v}`} onClick={() => onChange(v)}
             style={{
-              flex: 1, minHeight: 32, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-              border: value === v ? '1px solid rgba(0,230,138,0.5)' : '1px solid rgba(255,255,255,0.08)',
-              background: value === v ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.04)',
-              color: value === v ? ACCENT : '#fff',
+              flex: 1, minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
+              border: value === v ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: value === v ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+              color: value === v ? ACCENT : 'var(--text, #f8fafc)',
             }}>
             {v}
           </button>
@@ -183,9 +184,9 @@ export const MindsetCheckinCard: React.FC<{ sessionId?: string }> = ({ sessionId
   );
 
   return (
-    <div style={{ ...CARD, border: '1px solid rgba(167,139,250,0.3)', background: 'rgba(167,139,250,0.05)' }}>
+    <div style={{ ...CARD, border: '1px solid var(--accent-purple, #a78bfa)', background: 'var(--surface-2, #181d26)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>🧠 Психо-чек-ин сессии</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>🧠 Психо-чек-ин сессии</div>
         {saved && <span style={{ fontSize: 9, color: ACCENT }}>✓ сохранено</span>}
       </div>
       <div style={{ fontSize: 9, color: DIM, margin: '4px 0 8px' }}>Три шкалы после сессии — тренды и связь с e1RM появятся во вкладке «Психология» дневника.</div>
@@ -196,10 +197,10 @@ export const MindsetCheckinCard: React.FC<{ sessionId?: string }> = ({ sessionId
         {([true, false, null] as const).map(v => (
           <button key={String(v)} type="button" onClick={() => setFollowed(v)}
             style={{
-              padding: '3px 10px', borderRadius: 20, cursor: 'pointer', fontSize: 9, fontWeight: 600, minHeight: 28,
-              border: followed === v ? (v === false ? '1px solid #ef4444' : '1px solid #a78bfa') : '1px solid rgba(255,255,255,0.08)',
-              background: followed === v ? (v === false ? 'rgba(239,68,68,0.12)' : 'rgba(167,139,250,0.15)') : 'rgba(255,255,255,0.04)',
-              color: followed === v ? (v === false ? '#ef4444' : '#a78bfa') : '#fff',
+              padding: '3px 10px', borderRadius: 999, cursor: 'pointer', fontSize: 9, fontWeight: 600, minHeight: 44,
+              border: followed === v ? (v === false ? '1px solid var(--danger, #ff4757)' : '1px solid var(--accent-purple, #a78bfa)') : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: followed === v ? (v === false ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--surface-2, #181d26)') : 'var(--surface-2, #181d26)',
+              color: followed === v ? (v === false ? 'var(--danger, #ff4757)' : 'var(--accent-purple, #a78bfa)') : 'var(--text, #f8fafc)',
             }}>
             {v === true ? '✓ Протокол выполнен' : v === false ? '✕ Не выполнен' : '— Не отмечать'}
           </button>
@@ -207,10 +208,10 @@ export const MindsetCheckinCard: React.FC<{ sessionId?: string }> = ({ sessionId
       </div>
       <input type="text" aria-label="Заметка чек-ина" placeholder="заметка: что сработало…" value={note}
         onChange={e => setNote(e.target.value)}
-        style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', background: 'var(--input-bg)', color: '#fff', fontSize: 11 }} />
+        style={{  minHeight: 48,width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 11 }} />
       <button type="button" onClick={save} disabled={saved}
-        style={{ width: '100%', marginTop: 8, padding: '9px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', minHeight: 40,
-          background: saved ? 'rgba(255,255,255,0.08)' : 'linear-gradient(135deg,#a78bfa,#8b5cf6)', color: saved ? DIM : '#000', fontWeight: 700, fontSize: 11 }}>
+        style={{ width: '100%', marginTop: 8, padding: '9px 12px', borderRadius: 'var(--ath-radius-sm, 10px)', border: 'none', cursor: 'pointer', minHeight: 44,
+          background: saved ? 'var(--surface-3, #202733)' : 'var(--accent-purple, #a78bfa)', color: saved ? DIM : 'var(--accent-contrast, #06281c)', fontWeight: 700, fontSize: 11 }}>
         {saved ? '✓ Чек-ин сохранён' : '💾 Сохранить чек-ин'}
       </button>
     </div>
@@ -244,15 +245,15 @@ export const MindsetCheckinInline: React.FC<{ date: string; sessionId?: string; 
   };
 
   const selectStyle: React.CSSProperties = {
-    width: '100%', padding: '5px 6px', borderRadius: 6, background: 'var(--input-bg)',
-    border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: 11, minHeight: 32, boxSizing: 'border-box',
+    width: '100%', padding: '5px 6px', borderRadius: 6, background: 'var(--surface-2, #181d26)',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', fontSize: 11, minHeight: 44, boxSizing: 'border-box',
   };
-  const labelStyle: React.CSSProperties = { fontSize: 9, color: '#fff', marginBottom: 3 };
+  const labelStyle: React.CSSProperties = { fontSize: 9, color: 'var(--text, #f8fafc)', marginBottom: 3 };
 
   return (
-    <div style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 10, background: 'rgba(167,139,250,0.05)', border: '1px solid rgba(167,139,250,0.2)' }}>
+    <div style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--accent-purple, #a78bfa)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
-        <span style={{ fontSize: 10, fontWeight: 700, color: '#a78bfa' }}>🧠 Психо-чек-ин</span>
+        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>🧠 Психо-чек-ин</span>
         {saved && <span style={{ fontSize: 9, color: ACCENT }}>✓ сохранено</span>}
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -280,10 +281,10 @@ export const MindsetCheckinInline: React.FC<{ date: string; sessionId?: string; 
             {([true, false, null] as const).map(v => (
               <button key={String(v)} type="button" onClick={() => { setFollowed(v); setSaved(false); }}
                 style={{
-                  flex: 1, padding: '5px 6px', borderRadius: 6, cursor: 'pointer', fontSize: 9, fontWeight: 600, minHeight: 32,
-                  border: followed === v ? (v === false ? '1px solid #ef4444' : '1px solid #a78bfa') : '1px solid rgba(255,255,255,0.08)',
-                  background: followed === v ? (v === false ? 'rgba(239,68,68,0.12)' : 'rgba(167,139,250,0.15)') : 'rgba(255,255,255,0.04)',
-                  color: followed === v ? (v === false ? '#ef4444' : '#a78bfa') : '#fff',
+                  flex: 1, padding: '5px 6px', borderRadius: 6, cursor: 'pointer', fontSize: 9, fontWeight: 600, minHeight: 44,
+                  border: followed === v ? (v === false ? '1px solid var(--danger, #ff4757)' : '1px solid var(--accent-purple, #a78bfa)') : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: followed === v ? (v === false ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--surface-2, #181d26)') : 'var(--surface-2, #181d26)',
+                  color: followed === v ? (v === false ? 'var(--danger, #ff4757)' : 'var(--accent-purple, #a78bfa)') : 'var(--text, #f8fafc)',
                 }}>
                 {v === true ? '✓ да' : v === false ? '✕ нет' : '—'}
               </button>
@@ -291,8 +292,8 @@ export const MindsetCheckinInline: React.FC<{ date: string; sessionId?: string; 
           </div>
         </div>
         <button type="button" onClick={save} disabled={saved} aria-label="Сохранить психо-чек-ин"
-          style={{ padding: '6px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', minHeight: 32, fontSize: 10, fontWeight: 700,
-            background: saved ? 'rgba(255,255,255,0.08)' : 'linear-gradient(135deg,#a78bfa,#8b5cf6)', color: saved ? DIM : '#000' }}>
+          style={{ padding: '6px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', minHeight: 44, fontSize: 10, fontWeight: 700,
+            background: saved ? 'var(--surface-3, #202733)' : 'var(--accent-purple, #a78bfa)', color: saved ? DIM : 'var(--accent-contrast, #06281c)' }}>
           {saved ? '✓' : '💾'}
         </button>
       </div>

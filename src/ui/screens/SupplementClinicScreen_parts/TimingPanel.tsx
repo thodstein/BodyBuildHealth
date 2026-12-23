@@ -42,7 +42,7 @@ export const TimingPanel: React.FC<{ stackIds: string[] }> = ({ stackIds }) => {
               {slots[key].map((x) => (
                 <div key={x.id} style={{
                   padding: '7px 10px', borderRadius: 10, fontSize: 13,
-                  background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text)',
+                  background: 'var(--surface-2, #181d26)', border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text)',
                 }} title={x.reason}>
                   {entryName(x.id)}
                 </div>

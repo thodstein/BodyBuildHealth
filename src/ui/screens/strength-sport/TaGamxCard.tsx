@@ -292,13 +292,13 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
               style={{
                 marginTop: 10,
                 paddingTop: 8,
-                borderTop: '0.5px solid rgba(84,84,88,0.30)',
+                borderTop: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 6,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                 {L('Обратный расчёт тотала под целевую оценку', 'Reverse calculation of total for a target score')}
               </div>
               <div
@@ -336,9 +336,9 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
                     minHeight: 44,
                     width: 120,
                     borderRadius: 10,
-                    border: '0.5px solid rgba(84,84,88,0.40)',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                    background: 'var(--surface-2, #181d26)',
+                    color: 'var(--text, #f8fafc)',
                     padding: '8px 10px',
                     fontSize: 14,
                   }}

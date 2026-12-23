@@ -43,7 +43,7 @@ export interface AnnualCardProps {
 }
 
 const PHASE_COLOR = (p: string) =>
-  p === 'accumulation' ? '#60a5fa' : p === 'transmutation' ? '#a855f7' : p === 'realization' ? '#ff3b30' : '#f59e0b';
+  p === 'accumulation' ? '#38bdf8' : p === 'transmutation' ? '#a78bfa' : p === 'realization' ? '#ff4757' : '#ffa502';
 
 /** Дней до ближайшего боя (ISO YYYY-MM-DD). null — боёв нет/дата не разобрана. */
 export function daysToFirstFight(annual: any, todayIso?: string): number | null {
@@ -86,7 +86,7 @@ export const AnnualCard: React.FC<AnnualCardProps> = (p) => {
           const phaseNow = annualCBPhaseForWeek(annual, ref);
           if (!phaseNow) return null;
           return (
-            <div data-cb="annual-phase" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11, color: '#fff' }}>
+            <div data-cb="annual-phase" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11, color: 'var(--text, #f8fafc)' }}>
               <span>
                 Ориентир недели {ref} (конец 1-го цикла из {cycles}): <Highlight color={PHASE_COLOR(phaseNow)}>{ruLabel(PHASE_RU, phaseNow)}</Highlight>
               </span>
@@ -97,12 +97,12 @@ export const AnnualCard: React.FC<AnnualCardProps> = (p) => {
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           {p.onBuildATR && (
-            <button onClick={p.onBuildATR} style={{ ...BTN_SMALL, background: 'rgba(168,85,247,0.14)', color: '#d8b4fe', border: '0.5px solid rgba(168,85,247,0.24)' }}>
+            <button onClick={p.onBuildATR} style={{ ...BTN_SMALL, background: 'rgba(167,139,250,0.14)', color: 'var(--accent-purple, #a78bfa)', border: '0.5px solid rgba(167,139,250,0.24)' }}>
               ↻ Построить {p.annualWeeks} нед ×{p.annualCycles ?? 1} ц
             </button>
           )}
           {p.onBuildPlans && (
-            <button data-cb="annual-build-plans" onClick={p.onBuildPlans} style={{ ...BTN_SMALL, background: 'rgba(16,185,129,0.14)', color: '#6ee7b7', border: '0.5px solid rgba(16,185,129,0.24)' }}>
+            <button data-cb="annual-build-plans" onClick={p.onBuildPlans} style={{ ...BTN_SMALL, background: 'rgba(16,185,129,0.14)', color: 'var(--success, #2ed573)', border: '0.5px solid rgba(16,185,129,0.24)' }}>
               📦 Собрать планы блоков
             </button>
           )}
@@ -120,11 +120,11 @@ export const AnnualCard: React.FC<AnnualCardProps> = (p) => {
               ]} />
             </div>
           )}
-          <Badge color="#a855f7" bg="rgba(168,85,247,0.10)" border="rgba(168,85,247,0.18)">
+          <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.10)" border="rgba(167,139,250,0.18)">
             {annual.totalWeeks} нед{p.annualCycles && p.annualCycles > 1 ? ` · ${p.annualCycles}ц` : ''}
           </Badge>
           {maxBlockWeeks >= 8 && (
-            <Badge color="#f59e0b" bg="rgba(245,158,11,0.10)" border="rgba(245,158,11,0.18)">
+            <Badge color="var(--warning, #ffa502)" bg="rgba(245,158,11,0.10)" border="rgba(245,158,11,0.18)">
               Блок {maxBlockWeeks}н (Issurin 8-13н)
             </Badge>
           )}
@@ -134,19 +134,19 @@ export const AnnualCard: React.FC<AnnualCardProps> = (p) => {
           {blocks.map((b: any) => {
             const col = PHASE_COLOR(b.phase);
             return (
-              <span key={b.id} style={{ padding: '5px 8px', borderRadius: 10, fontSize: 10.5, fontWeight: 700, background: `${col}12`, border: `0.5px solid ${col}22`, color: col, fontVariantNumeric: 'tabular-nums' }}>
+              <span key={b.id} style={{ padding: '5px 8px', borderRadius: 'var(--ath-radius-sm, 10px)', fontSize: 10.5, fontWeight: 700, background: `${col}12`, border: `0.5px solid ${col}22`, color: col, fontVariantNumeric: 'tabular-nums' }}>
                 <Highlight color={col}>Нед {b.startWeek}-{b.startWeek + b.weeks - 1}</Highlight> · {ruLabel(PHASE_RU, b.phase)} · <Highlight color={col}>{b.weeks}нед</Highlight>{b.fightDate ? ' 🏁' : ''}{b.plan ? ' ✅' : b.status === 'error' ? ' ❌' : ''}
               </span>
             );
           })}
         </div>
 
-        <div style={{ display: 'flex', height: 16, borderRadius: 10, overflow: 'hidden', border: '0.5px solid rgba(255,255,255,0.08)', background: 'rgba(0,0,0,0.18)' }}>
+        <div style={{ display: 'flex', height: 16, borderRadius: 'var(--ath-radius-sm, 10px)', overflow: 'hidden', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-subtle, rgba(255,255,255,0.045))' }}>
           {blocks.map((b: any) => {
             const w = ((b.weeks || 0) / Math.max(1, annual.totalWeeks) * 100).toFixed(2);
             const col = PHASE_COLOR(b.phase);
             return (
-              <div key={b.id} title={`${b.phase} ${b.weeks}нед`} style={{ width: `${w}%`, background: col, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: '#fff', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+              <div key={b.id} title={`${b.phase} ${b.weeks}нед`} style={{ width: `${w}%`, background: col, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: 'var(--text, #f8fafc)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                 {b.weeks}
               </div>
             );
@@ -159,22 +159,22 @@ export const AnnualCard: React.FC<AnnualCardProps> = (p) => {
 
         {/* Э5.2: собранные планы блоков — печать и загрузка в конструктор */}
         {blocks.some((b: any) => b.plan) && (
-          <div data-cb="annual-block-plans" style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'rgba(16,185,129,0.05)', border: '0.5px solid rgba(16,185,129,0.16)', borderRadius: 12, padding: 10 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7' }}>
+          <div data-cb="annual-block-plans" style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'rgba(16,185,129,0.05)', border: '0.5px solid rgba(16,185,129,0.16)', borderRadius: 'var(--ath-radius-sm, 10px)', padding: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--success, #2ed573)' }}>
               📦 Планы блоков · {blocks.filter((b: any) => b.plan).length}/{blocks.length}
             </div>
             {blocks.filter((b: any) => b.plan).map((b: any) => {
               const setsWeek = (b.plan.weeksData || []).reduce((a: number, w: any) => a + (w.totalSets || 0), 0);
               return (
-                <div key={b.id} data-cb="annual-block-plan" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', background: 'rgba(255,255,255,0.03)', padding: '7px 9px', borderRadius: 10, border: '0.5px solid rgba(255,255,255,0.06)' }}>
-                  <span style={{ fontSize: 11, color: '#fff', flex: 1, minWidth: 140, fontVariantNumeric: 'tabular-nums' }}>
-                    Нед {b.startWeek}-{b.startWeek + b.weeks - 1} · {ruLabel(PHASE_RU, b.phase)} · план: <Highlight color="#6ee7b7">{b.plan.weeks} нед</Highlight> · {ruCount(Math.round(setsWeek / Math.max(1, b.plan.weeks)), RU_SETS)}/нед
+                <div key={b.id} data-cb="annual-block-plan" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', background: 'var(--surface-subtle, rgba(255,255,255,0.045))', padding: '7px 9px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                  <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', flex: 1, minWidth: 140, fontVariantNumeric: 'tabular-nums' }}>
+                    Нед {b.startWeek}-{b.startWeek + b.weeks - 1} · {ruLabel(PHASE_RU, b.phase)} · план: <Highlight color="var(--success, #2ed573)">{b.plan.weeks} нед</Highlight> · {ruCount(Math.round(setsWeek / Math.max(1, b.plan.weeks)), RU_SETS)}/нед
                   </span>
                   {p.onPrintBlock && (
-                    <button data-cb="annual-block-print" aria-label={`Печать блока ${b.startWeek}-${b.startWeek + b.weeks - 1}`} onClick={() => p.onPrintBlock!(b)} style={{ ...BTN_SMALL, minHeight: 40, padding: '6px 10px', background: 'rgba(255,255,255,0.06)', color: '#fff', border: '0.5px solid rgba(255,255,255,0.1)' }}>🖨</button>
+                    <button data-cb="annual-block-print" aria-label={`Печать блока ${b.startWeek}-${b.startWeek + b.weeks - 1}`} onClick={() => p.onPrintBlock!(b)} style={{ ...BTN_SMALL, minHeight: 44, padding: '6px 10px', background: 'var(--surface-3, #202733)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>🖨</button>
                   )}
                   {p.onLoadBlock && (
-                    <button data-cb="annual-block-load" aria-label={`Открыть блок ${b.startWeek}-${b.startWeek + b.weeks - 1} в конструкторе`} onClick={() => p.onLoadBlock!(b)} style={{ ...BTN_SMALL, minHeight: 40, padding: '6px 10px', background: 'rgba(168,85,247,0.14)', color: '#d8b4fe', border: '0.5px solid rgba(168,85,247,0.24)' }}>📂</button>
+                    <button data-cb="annual-block-load" aria-label={`Открыть блок ${b.startWeek}-${b.startWeek + b.weeks - 1} в конструкторе`} onClick={() => p.onLoadBlock!(b)} style={{ ...BTN_SMALL, minHeight: 44, padding: '6px 10px', background: 'rgba(167,139,250,0.14)', color: 'var(--accent-purple, #a78bfa)', border: '0.5px solid rgba(167,139,250,0.24)' }}>📂</button>
                   )}
                 </div>
               );
@@ -183,16 +183,16 @@ export const AnnualCard: React.FC<AnnualCardProps> = (p) => {
         )}
 
         {comps.length > 0 && (
-          <div style={{ background: 'rgba(239,68,68,0.06)', border: '0.5px solid rgba(239,68,68,0.14)', borderRadius: 12, padding: 10 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#f87171', display: 'flex', alignItems: 'center', gap: 6 }}>
-              🏁 Бои <Highlight color="#ff3b30">{comps.length}</Highlight>
+          <div style={{ background: 'rgba(239,68,68,0.06)', border: '0.5px solid rgba(239,68,68,0.14)', borderRadius: 'var(--ath-radius-sm, 10px)', padding: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--danger, #ff4757)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              🏁 Бои <Highlight color="var(--danger, #ff4757)">{comps.length}</Highlight>
             </div>
             {comps.map((c: any) => (
-              <div key={c.id} style={{ fontSize: 11, color: '#fff', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <Highlight color="#ff3b30">🏁 {c.name}</Highlight> — {c.date} {c.weightClass ? <Highlight>{c.weightClass}</Highlight> : ''}{' '}
-                {c.priority === 'secondary' ? <Highlight color="#f59e0b">мини</Highlight> : <Highlight color="#ef4444">main</Highlight>}
+              <div key={c.id} style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Highlight color="var(--danger, #ff4757)">🏁 {c.name}</Highlight> — {c.date} {c.weightClass ? <Highlight>{c.weightClass}</Highlight> : ''}{' '}
+                {c.priority === 'secondary' ? <Highlight color="var(--warning, #ffa502)">мини</Highlight> : <Highlight color="var(--danger, #ff4757)">main</Highlight>}
                 {p.onRemoveCompetition && (
-                  <button onClick={() => p.onRemoveCompetition!(c.id)} aria-label={`Удалить бой ${c.name}`} style={{ ...BTN_SMALL, minHeight: 32, padding: '4px 8px', fontSize: 10, background: 'rgba(255,255,255,0.06)', color: '#fff', border: '0.5px solid rgba(255,255,255,0.1)' }}>
+                  <button onClick={() => p.onRemoveCompetition!(c.id)} aria-label={`Удалить бой ${c.name}`} style={{ ...BTN_SMALL, minHeight: 44, padding: '4px 8px', fontSize: 10, background: 'var(--surface-3, #202733)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                     ✕
                   </button>
                 )}
@@ -212,18 +212,18 @@ export const AnnualCard: React.FC<AnnualCardProps> = (p) => {
                 { id: 'secondary', label: 'secondary · мини 1нед', desc: 'второстепенный' },
               ]} />
             )}
-            <button onClick={p.onAddCompetition} style={{ ...BTN_SMALL, minHeight: 44, background: '#ef4444', color: '#fff', border: 'none' }}>+ Бой</button>
+            <button onClick={p.onAddCompetition} style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--danger, #ff4757)', color: 'rgba(6,8,12,0.92)', border: 'none' }}>+ Бой</button>
           </div>
         )}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {p.onPrintAnnual && (
-            <button onClick={p.onPrintAnnual} style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff', border: '0.5px solid rgba(255,255,255,0.08)' }}>🖨 Печать года</button>
+            <button onClick={p.onPrintAnnual} style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-3, #202733)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>🖨 Печать года</button>
           )}
           {p.onDownloadIcs && (
-            <button onClick={p.onDownloadIcs} style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff', border: '0.5px solid rgba(255,255,255,0.08)' }}>📅 .ics</button>
+            <button onClick={p.onDownloadIcs} style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-3, #202733)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>📅 .ics</button>
           )}
           {p.onRemoveAnnual && (
-            <button onClick={p.onRemoveAnnual} aria-label="Удалить годовой ATR" style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(239,68,68,0.12)', color: '#fca5a5', border: '0.5px solid rgba(239,68,68,0.24)' }}>
+            <button onClick={p.onRemoveAnnual} aria-label="Удалить годовой ATR" style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(239,68,68,0.12)', color: 'var(--danger, #ff4757)', border: '0.5px solid rgba(239,68,68,0.24)' }}>
               🗑 Удалить год
             </button>
           )}
@@ -234,11 +234,11 @@ export const AnnualCard: React.FC<AnnualCardProps> = (p) => {
 };
 
 const InfoDays: React.FC<{ dday: number; firstFight: string }> = ({ dday, firstFight }) => {
-  const tone = dday < 0 ? '#94a3b8' : dday <= 7 ? '#ef4444' : dday <= 28 ? '#f59e0b' : '#60a5fa';
+  const tone = dday < 0 ? '#94a3b8' : dday <= 7 ? '#ff4757' : dday <= 28 ? '#ffa502' : '#38bdf8';
   const txt = dday < 0 ? `Бой прошёл ${Math.abs(dday)} дн. назад` : dday === 0 ? 'БОЙ СЕГОДНЯ' : `${dday} дн. до боя`;
   return (
-    <div data-cb="annual-dday" style={{ display: 'flex', alignItems: 'center', gap: 8, background: `${tone}12`, border: `0.5px solid ${tone}28`, borderRadius: 12, padding: '9px 11px', flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 11, color: '#fff' }}>🏁 {firstFight}</span>
+    <div data-cb="annual-dday" style={{ display: 'flex', alignItems: 'center', gap: 8, background: `${tone}12`, border: `0.5px solid ${tone}28`, borderRadius: 'var(--ath-radius-sm, 10px)', padding: '9px 11px', flexWrap: 'wrap' }}>
+      <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>🏁 {firstFight}</span>
       <span style={{ fontSize: 15, fontWeight: 800, color: tone, fontVariantNumeric: 'tabular-nums' }}>{txt}</span>
     </div>
   );

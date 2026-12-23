@@ -114,7 +114,7 @@ export const SupportResearch: React.FC<{ s: Record<string, any> }> = ({ s }) => 
                       else if(researchSource==='scholar'&&pubMedQuery.trim())window.open(`https://scholar.google.com/scholar?q=${encodeURIComponent(pubMedQuery.trim())}`,'_blank','noopener');
                     }}
                       disabled={(researchSource==='pubmed'&&pubMedLoading)||(researchSource==='pubchem'&&pubchemLoading)||(researchSource==='fda'&&fdaLoading)}
-                      style={{padding:'8px 14px',borderRadius:12,border:'none',cursor:'pointer',minHeight:48,minWidth:52,background:`linear-gradient(135deg,${researchSource==='pubmed'?'#3b82f6,#2563eb':researchSource==='pubchem'?'#8b5cf6,#7c3aed':researchSource==='fda'?'#ef4444,#dc2626':'#f59e0b,#d97706'})`,color:'#fff',fontWeight:700,fontSize:13,opacity:(researchSource==='pubmed'&&pubMedLoading)||(researchSource==='pubchem'&&pubchemLoading)||(researchSource==='fda'&&fdaLoading)?0.6:1}}>
+                      style={{padding:'8px 14px',borderRadius:12,border:'none',cursor:'pointer',minHeight:48,minWidth:52,background:researchSource==='pubmed'?'var(--info, #3b82f6)':researchSource==='pubchem'?'var(--accent-purple, #a78bfa)':researchSource==='fda'?'var(--danger, #ef4444)':'var(--warning, #f59e0b)',color:'#fff',fontWeight:700,fontSize:13,opacity:(researchSource==='pubmed'&&pubMedLoading)||(researchSource==='pubchem'&&pubchemLoading)||(researchSource==='fda'&&fdaLoading)?0.6:1}}>
                       {((researchSource==='pubmed'&&pubMedLoading)||(researchSource==='pubchem'&&pubchemLoading)||(researchSource==='fda'&&fdaLoading))?'⏳':researchSource==='scholar'?'🔗':'🔍'}
                     </button>
                   </div>
@@ -189,7 +189,7 @@ export const SupportResearch: React.FC<{ s: Record<string, any> }> = ({ s }) => 
                       </div>
                       <div style={{fontSize:10,color:'var(--text-dim)',marginBottom:8}}>Поиск откроется в новой вкладке Google Scholar</div>
                       <a href={`https://scholar.google.com/scholar?q=${encodeURIComponent(pubMedQuery)}`} target="_blank" rel="noopener noreferrer"
-                        style={{display:'inline-block',padding:'10px 20px',borderRadius:10,border:'none',cursor:'pointer',background:'linear-gradient(135deg,#f59e0b,#d97706)',color:'#000',fontWeight:700,fontSize:12,textDecoration:'none',textAlign:'center'}}>
+                        style={{display:'inline-block',padding:'10px 20px',borderRadius:10,border:'none',cursor:'pointer',background:'var(--warning, #f59e0b)',color:'var(--accent-contrast, #06281c)',fontWeight:700,fontSize:12,textDecoration:'none',textAlign:'center'}}>
                         🎓 Искать в Google Scholar: {pubMedQuery || '(введите запрос)'}
                       </a>
                     </div>

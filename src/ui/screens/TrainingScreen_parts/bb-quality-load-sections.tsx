@@ -186,7 +186,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
         title="📋 Общая информация о плане"
         defaultOpen={true}
         headerStyle={{
-          background: 'linear-gradient(135deg, rgba(168,85,247,0.12), rgba(168,85,247,0.04))',
+          background: 'var(--surface-2, #181d26)',
           color: 'var(--accent-purple, #a855f7)',
         }}
         badge={`${builtPlan.pattern?.name || '—'} · ${W.length} нед · ${builtPlan.weeks[0]?.sessions.length || bbDays}×/нед`}
@@ -197,8 +197,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               style={{
                 padding: '3px 7px',
                 borderRadius: 20,
-                background: 'rgba(168,85,247,0.08)',
-                border: '1px solid rgba(168,85,247,0.14)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: 'var(--accent-purple, #a855f7)',
               }}
             >
@@ -208,8 +208,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               style={{
                 padding: '3px 7px',
                 borderRadius: 20,
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: 'var(--text, #fff)',
               }}
             >
@@ -219,8 +219,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               style={{
                 padding: '3px 7px',
                 borderRadius: 20,
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: 'var(--text, #fff)',
               }}
             >
@@ -231,8 +231,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               style={{
                 padding: '3px 7px',
                 borderRadius: 20,
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: 'var(--text, #fff)',
               }}
             >
@@ -245,8 +245,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 style={{
                   padding: '3px 7px',
                   borderRadius: 20,
-                  background: 'rgba(245,158,11,0.08)',
-                  border: '1px solid rgba(245,158,11,0.14)',
+                  background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                  border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                   color: 'var(--warning, #f59e0b)',
                 }}
               >
@@ -259,8 +259,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               style={{
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <b>Слабые:</b> {weakPoints.map(qlMuscle).join(', ') || '— баланс'}
@@ -269,8 +269,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               style={{
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <b>Травмы:</b>{' '}
@@ -281,8 +281,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               style={{
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <b>Оборудование:</b> {bbEquipment.slice(0, 3).map((eq) => QL_EQUIP_RU[eq] || eq).join(', ') || 'всё'} · <b>Специализация:</b>{' '}
@@ -292,8 +292,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               style={{
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <b>Сплит:</b> {builtPlan.pattern?.name || '—'} · скор{' '}
@@ -315,7 +315,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
         title="⭐ Качество плана — объём и PRO (понедельно)"
         defaultOpen={true}
         headerStyle={{
-          background: 'linear-gradient(135deg, rgba(168,85,247,0.12), rgba(168,85,247,0.04))',
+          background: 'var(--surface-2, #181d26)',
           color: 'var(--accent-purple, #a855f7)',
         }}
         badge={`Объём ${quality.viewVolume}/100 · PRO ${quality.viewPro}/100 · ${quality.viewTag}`}
@@ -336,8 +336,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 borderRadius: 8,
                 fontSize: 11,
                 cursor: 'pointer',
-                border: quality.mode === 'avg' ? '1px solid var(--accent-purple, #a855f7)' : '1px solid rgba(255,255,255,0.08)',
-                background: quality.mode === 'avg' ? 'rgba(168,85,247,0.15)' : 'transparent',
+                border: quality.mode === 'avg' ? '1px solid var(--accent-purple, #a855f7)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: quality.mode === 'avg' ? 'var(--surface-2, #181d26)' : 'transparent',
                 color: quality.mode === 'avg' ? 'var(--accent-purple, #a855f7)' : 'var(--text, #fff)',
                 fontWeight: quality.mode === 'avg' ? 800 : 400,
               }}
@@ -361,8 +361,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     borderRadius: 8,
                     fontSize: 11,
                     cursor: 'pointer',
-                    border: active ? '1px solid var(--accent-purple, #a855f7)' : '1px solid rgba(255,255,255,0.08)',
-                    background: active ? 'rgba(168,85,247,0.15)' : 'transparent',
+                    border: active ? '1px solid var(--accent-purple, #a855f7)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: active ? 'var(--surface-2, #181d26)' : 'transparent',
                     color: active ? 'var(--accent-purple, #a855f7)' : 'var(--text, #fff)',
                     fontWeight: active ? 800 : 400,
                     display: 'inline-flex',
@@ -459,8 +459,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     alignItems: 'center',
                     padding: '5px 8px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.05)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     fontSize: 10,
                   }}
                 >
@@ -515,7 +515,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
         title="📊 Общие сведения о нагрузке"
         defaultOpen={true}
         headerStyle={{
-          background: 'linear-gradient(135deg, rgba(0,230,138,0.12), rgba(0,230,138,0.04))',
+          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
           color: 'var(--accent, #00e68a)',
         }}
         badge={`${ruCount(metrics.totalSets, RU_SETS)} · тяж ${(metrics.тяжPct * 100).toFixed(0)}% · памп ${(metrics.пампPct * 100).toFixed(0)}%`}
@@ -523,7 +523,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
         <div style={{ display: 'grid', gap: 8, fontSize: 11 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 6 }}>
             <div
-              style={{ padding: '6px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}
+              style={{ padding: '6px 8px', borderRadius: 8, background: 'var(--surface-2, #181d26)', textAlign: 'center' }}
             >
               <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.6 }}>Сетов пик</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>{metrics.totalSets}</div>
@@ -539,7 +539,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               </div>
             </div>
             <div
-              style={{ padding: '6px 8px', borderRadius: 8, background: 'rgba(239,68,68,0.06)', textAlign: 'center' }}
+              style={{ padding: '6px 8px', borderRadius: 8, background: 'var(--danger-soft, rgba(255,71,87,0.14))', textAlign: 'center' }}
             >
               <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.6 }}>Тяж</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--danger, #ef4444)' }}>
@@ -548,7 +548,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.5 }}>RIR {metrics.avgRir.toFixed(1)}</div>
             </div>
             <div
-              style={{ padding: '6px 8px', borderRadius: 8, background: 'rgba(96,165,250,0.06)', textAlign: 'center' }}
+              style={{ padding: '6px 8px', borderRadius: 8, background: 'var(--info-soft, rgba(56,189,248,0.14))', textAlign: 'center' }}
             >
               <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.6 }}>Памп</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--info, #60a5fa)' }}>
@@ -569,8 +569,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     style={{
                       padding: '6px 8px',
                       borderRadius: 8,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     <b>Паттерны:</b> {proQ.patterns.filter((p: any) => p.ok).length}/{proQ.patterns.length} в норме{' '}
@@ -584,8 +584,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     style={{
                       padding: '6px 8px',
                       borderRadius: 8,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     <b>Углы:</b> {proQ.angles.filter((a: any) => a.ok).length}/{proQ.angles.length} в норме{' '}
@@ -599,8 +599,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     style={{
                       padding: '6px 8px',
                       borderRadius: 8,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     <b>Растяжка:</b> {proQ.stretches.filter((s: any) => s.ok).length}/{proQ.stretches.length} в норме
@@ -609,8 +609,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     style={{
                       padding: '6px 8px',
                       borderRadius: 8,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     <b>Техники:</b> {proQ.technique.pct}%{' '}
@@ -685,7 +685,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
             title={`📌 Фаза (факт) — ${PHASE_LABELS[curPh] || curPh}`}
             defaultOpen={true}
             headerStyle={{
-              background: `linear-gradient(135deg, ${PHASE_COLORS[curPh]}18, ${PHASE_COLORS[curPh]}08)`,
+              background: 'var(--surface-2, #181d26)',
               color: PHASE_COLORS[curPh],
             }}
           >
@@ -727,7 +727,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                   style={{
                     fontSize: 11,
                     color: 'var(--text, #fff)',
-                    background: 'rgba(255,255,255,0.06)',
+                    background: 'var(--surface-2, #181d26)',
                     padding: '2px 8px',
                     borderRadius: 20,
                   }}
@@ -743,8 +743,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                   height: 8,
                   borderRadius: 6,
                   overflow: 'hidden',
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 {builtPlan.weeks.map((w) => {
@@ -771,7 +771,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     padding: '8px 9px',
                     borderRadius: 8,
                     background: 'rgba(0,0,0,0.18)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <div style={{ fontSize: 10, fontWeight: 800, color: PHASE_COLORS[curPh], marginBottom: 4 }}>
@@ -811,8 +811,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                   style={{
                     padding: '8px 9px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 4 }}>
@@ -921,8 +921,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                   marginBottom: 6,
                   padding: 8,
                   borderRadius: 10,
-                  background: 'rgba(239,68,68,0.08)',
-                  border: '1px solid rgba(239,68,68,0.25)',
+                  background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                  border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
                   color: 'var(--danger, #ef4444)',
                   fontSize: 11,
                   fontWeight: 600,
@@ -941,8 +941,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                       marginBottom: 8,
                       padding: 10,
                       borderRadius: 12,
-                      background: 'rgba(34,197,94,0.06)',
-                      border: '1px solid rgba(34,197,94,0.2)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                      border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                     }}
                   >
                     <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--success, #22c55e)', marginBottom: 6 }}>
@@ -950,7 +950,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6, fontSize: 11 }}>
                       <div
-                        style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'rgba(34,197,94,0.06)' }}
+                        style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'var(--accent-soft, rgba(0,230,138,0.14))' }}
                       >
                         <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Объём</div>
                         <div style={{ fontWeight: 700, color: 'var(--success, #22c55e)' }}>
@@ -958,7 +958,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                         </div>
                       </div>
                       <div
-                        style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'rgba(34,197,94,0.06)' }}
+                        style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'var(--accent-soft, rgba(0,230,138,0.14))' }}
                       >
                         <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Интенсивность</div>
                         <div style={{ fontWeight: 700, color: 'var(--success, #22c55e)' }}>
@@ -966,13 +966,13 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                         </div>
                       </div>
                       <div
-                        style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'rgba(34,197,94,0.06)' }}
+                        style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'var(--accent-soft, rgba(0,230,138,0.14))' }}
                       >
                         <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>RIR</div>
                         <div style={{ fontWeight: 700, color: 'var(--success, #22c55e)' }}>→{dp.rirTarget}</div>
                       </div>
                       <div
-                        style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'rgba(34,197,94,0.06)' }}
+                        style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'var(--accent-soft, rgba(0,230,138,0.14))' }}
                       >
                         <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Повторения</div>
                         <div style={{ fontWeight: 700, color: 'var(--success, #22c55e)' }}>
@@ -1092,8 +1092,8 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                 ...CARD,
                 padding: 0,
                 overflow: 'hidden',
-                border: '1px solid rgba(0,230,138,0.22)',
-                background: 'rgba(6,22,18,0.42)',
+                border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
+                background: 'var(--surface-2, #181d26)',
                 marginBottom: 8,
               }}
             >
@@ -1109,9 +1109,9 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                   flexWrap: 'wrap',
                   padding: '10px 12px',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.06))',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                   border: 'none',
-                  borderBottom: qualityVolumeOpen ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                  borderBottom: qualityVolumeOpen ? '1px solid var(--border-subtle, rgba(255,255,255,0.08))' : 'none',
                   textAlign: 'left',
                 }}
               >
@@ -1122,10 +1122,10 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                     fontSize: 10,
                     fontWeight: 700,
                     color: 'var(--text, #fff)',
-                    background: 'rgba(255,255,255,0.06)',
+                    background: 'var(--surface-2, #181d26)',
                     padding: '3px 8px',
                     borderRadius: 20,
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   пик {peakWeekDirect} прям · {peakWeekEffective} эфф · среднее {avgWeeklyDirect}/нед · мезоцикл{' '}
@@ -1139,8 +1139,8 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: 'var(--text, #fff)',
                     fontSize: 11,
                     transform: qualityVolumeOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
@@ -1155,8 +1155,8 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                 <div
                   style={{
                     padding: '10px 12px',
-                    background: 'rgba(255,255,255,0.02)',
-                    borderBottom: '1px solid rgba(255,255,255,0.04)',
+                    background: 'var(--surface-2, #181d26)',
+                    borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.72, lineHeight: 1.35 }}>
@@ -1167,10 +1167,10 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                         style={{
                           marginLeft: 6,
                           color: 'var(--warning, #f59e0b)',
-                          background: 'rgba(245,158,11,0.10)',
+                          background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                           padding: '2px 6px',
                           borderRadius: 6,
-                          border: '1px solid rgba(245,158,11,0.18)',
+                          border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                         }}
                       >
                         MRV ×{pedAdapt.combinedMrvMultiplier.toFixed(2)}
@@ -1207,7 +1207,7 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                         defaultOpen={true}
                         badge={`${ruCount(sorted.length, RU_MUSCLES)}`}
                         headerStyle={{
-                          background: 'linear-gradient(135deg, rgba(0,230,138,0.09), rgba(0,230,138,0.03))',
+                          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                           color: 'var(--accent, #00e68a)',
                         }}
                       >
@@ -1228,7 +1228,7 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                                 defaultOpen={false}
                                 badge={`${Math.round(m.effectiveSets)} эфф`}
                                 headerStyle={{
-                                  background: 'linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))',
+                                  background: 'var(--surface-2, #181d26)',
                                   color: 'var(--text, #fff)',
                                 }}
                               >
@@ -1270,10 +1270,10 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                                   >
                                     <span
                                       style={{
-                                        background: 'rgba(255,255,255,0.04)',
+                                        background: 'var(--surface-2, #181d26)',
                                         padding: '2px 6px',
                                         borderRadius: 6,
-                                        border: '1px solid rgba(255,255,255,0.05)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       }}
                                       title="Прямая / косвенная = эффективная"
                                     >
@@ -1284,11 +1284,11 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                                           style={{
                                             fontSize: 10,
                                             color: 'var(--info, #60a5fa)',
-                                            background: 'rgba(96,165,250,0.12)',
+                                            background: 'var(--info-soft, rgba(56,189,248,0.14))',
                                             padding: '1px 4px',
                                             borderRadius: 4,
                                             marginLeft: 4,
-                                            border: '1px solid rgba(96,165,250,0.18)',
+                                            border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
                                           }}
                                         >
                                           косвенная
@@ -1297,10 +1297,10 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                                     </span>
                                     <span
                                       style={{
-                                        background: 'rgba(255,255,255,0.04)',
+                                        background: 'var(--surface-2, #181d26)',
                                         padding: '2px 6px',
                                         borderRadius: 6,
-                                        border: '1px solid rgba(255,255,255,0.05)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       }}
                                       title="Прямая / косвенная = эффективная"
                                     >
@@ -1315,7 +1315,7 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                                       position: 'relative',
                                       height: 10,
                                       borderRadius: 5,
-                                      background: 'rgba(255,255,255,0.06)',
+                                      background: 'var(--surface-2, #181d26)',
                                       overflow: 'hidden',
                                       marginTop: 6,
                                     }}
@@ -1428,8 +1428,8 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                                           marginTop: 6,
                                           padding: '6px 8px',
                                           borderRadius: 8,
-                                          background: 'rgba(255,255,255,0.03)',
-                                          border: '1px solid rgba(255,255,255,0.05)',
+                                          background: 'var(--surface-2, #181d26)',
+                                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                           fontSize: 10,
                                           color: 'var(--text, #fff)',
                                           lineHeight: 1.35,
@@ -1491,8 +1491,8 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                                                 gap: 3,
                                                 padding: '5px 6px',
                                                 borderRadius: 6,
-                                                background: 'rgba(255,255,255,0.03)',
-                                                border: '1px solid rgba(255,255,255,0.05)',
+                                                background: 'var(--surface-2, #181d26)',
+                                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                               }}
                                             >
                                               <div
@@ -1562,9 +1562,9 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                       opacity: 0.5,
                       lineHeight: 1.35,
                       padding: '6px 8px',
-                      background: 'rgba(255,255,255,0.02)',
+                      background: 'var(--surface-2, #181d26)',
                       borderRadius: 8,
-                      border: '1px solid rgba(255,255,255,0.04)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     Прямой — сеты упражнений целевыми на мышцу · косвенный — от базы (жимы → трицепс/плечи, тяги →
@@ -1602,7 +1602,7 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
             title="📈 Прогрессия весов (кг) — факт плана"
             defaultOpen={true}
             headerStyle={{
-              background: 'linear-gradient(135deg, rgba(245,158,11,0.12), rgba(245,158,11,0.04))',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
               color: 'var(--warning, #f59e0b)',
             }}
             badge={`нед ${selW}/${totalW}`}
@@ -1648,8 +1648,8 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                       alignItems: 'center',
                       padding: '7px 9px',
                       borderRadius: 10,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     <span
@@ -1677,7 +1677,7 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                       ) : null}
                     </span>
                     <span
-                      style={{ height: 6, borderRadius: 6, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}
+                      style={{ height: 6, borderRadius: 6, background: 'var(--surface-2, #181d26)', overflow: 'hidden' }}
                     >
                       <span
                         style={{
@@ -1738,7 +1738,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
         title="🗑 Мусорный объём"
         defaultOpen={false}
         headerStyle={{
-          background: 'linear-gradient(135deg, rgba(239,68,68,0.08), rgba(239,68,68,0.03))',
+          background: 'var(--danger-soft, rgba(255,71,87,0.14))',
           color: 'var(--danger, #ef4444)',
         }}
       >
@@ -1779,8 +1779,8 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
               <div
                 style={{
                   ...CARD,
-                  background: 'linear-gradient(135deg, rgba(34,197,94,0.08), rgba(16,185,129,0.04))',
-                  border: '1px solid rgba(34,197,94,0.18)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                   position: 'relative',
                   overflow: 'hidden',
                 }}
@@ -1793,7 +1793,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                     width: 80,
                     height: 80,
                     borderRadius: 80,
-                    background: 'radial-gradient(circle, rgba(34,197,94,0.12), transparent 70%)',
+                    background: 'transparent',
                   }}
                 />
                 <div
@@ -1812,10 +1812,10 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                       fontSize: 10,
                       fontWeight: 600,
                       color: 'var(--success, #22c55e)',
-                      background: 'rgba(34,197,94,0.12)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                       padding: '2px 7px',
                       borderRadius: 20,
-                      border: '1px solid rgba(34,197,94,0.22)',
+                      border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                     }}
                   >
                     соответствует параметрам
@@ -1826,7 +1826,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                   <span
                     style={{
                       fontFamily: 'ui-monospace, monospace',
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
                       padding: '1px 4px',
                       borderRadius: 4,
                     }}
@@ -1843,8 +1843,8 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                       style={{
                         fontSize: 10,
                         color: 'var(--text, #fff)',
-                        background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         padding: '2px 7px',
                         borderRadius: 20,
                       }}
@@ -1860,8 +1860,8 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
             <div
               style={{
                 ...CARD,
-                background: 'linear-gradient(135deg, rgba(239,68,68,0.08), rgba(245,158,11,0.04))',
-                border: '1px solid rgba(239,68,68,0.18)',
+                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
                 position: 'relative',
                 overflow: 'hidden',
               }}
@@ -1874,7 +1874,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                   width: 90,
                   height: 90,
                   borderRadius: 90,
-                  background: 'radial-gradient(circle, rgba(239,68,68,0.12), transparent 70%)',
+                  background: 'transparent',
                 }}
               />
               <div
@@ -1893,10 +1893,10 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                     fontSize: 10,
                     fontWeight: 600,
                     color: 'var(--danger, #ef4444)',
-                    background: 'rgba(239,68,68,0.12)',
+                    background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                     padding: '2px 7px',
                     borderRadius: 20,
-                    border: '1px solid rgba(239,68,68,0.22)',
+                    border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
                   }}
                 >
                   несоответствие параметрам
@@ -1918,8 +1918,8 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                       alignItems: 'flex-start',
                       padding: '7px 9px',
                       borderRadius: 8,
-                      background: 'rgba(239,68,68,0.06)',
-                      border: '1px solid rgba(239,68,68,0.12)',
+                      background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                      border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
                     }}
                   >
                     <span
@@ -1931,7 +1931,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        background: 'rgba(239,68,68,0.14)',
+                        background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                         color: 'var(--danger, #ef4444)',
                         fontWeight: 800,
                         fontSize: 11,
@@ -1967,8 +1967,8 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                     style={{
                       fontSize: 10,
                       color: 'var(--text, #fff)',
-                      background: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       padding: '2px 7px',
                       borderRadius: 20,
                     }}
@@ -1987,11 +1987,11 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
           title="💡 Рекомендации по качеству плана"
           defaultOpen={false}
           headerStyle={{
-            background: 'linear-gradient(135deg, rgba(245,158,11,0.08), rgba(245,158,11,0.03))',
+            background: 'var(--warn-soft, rgba(255,165,2,0.14))',
             color: 'var(--warning, #f59e0b)',
           }}
         >
-          <div style={{ ...CARD, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)' }}>
+          <div style={{ ...CARD, background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))' }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #f59e0b)', marginBottom: 6, display: 'none' }}>
               💡 Рекомендации по качеству плана
             </div>
@@ -2030,7 +2030,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
             title="📊 Объём по неделям (сетов)"
             defaultOpen={false}
             headerStyle={{
-              background: 'linear-gradient(135deg, rgba(96,165,250,0.08), rgba(96,165,250,0.03))',
+              background: 'var(--info-soft, rgba(56,189,248,0.14))',
               color: 'var(--info, #60a5fa)',
             }}
           >
@@ -2059,7 +2059,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
             title="📉 Динамика RIR по неделям"
             defaultOpen={false}
             headerStyle={{
-              background: 'linear-gradient(135deg, rgba(168,85,247,0.08), rgba(168,85,247,0.03))',
+              background: 'var(--surface-2, #181d26)',
               color: 'var(--accent-purple, #a855f7)',
             }}
           >
@@ -2076,11 +2076,11 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
         title="📈 Оценка тренировочной нагрузки"
         defaultOpen={false}
         headerStyle={{
-          background: 'linear-gradient(135deg, rgba(96,165,250,0.08), rgba(96,165,250,0.03))',
+          background: 'var(--info-soft, rgba(56,189,248,0.14))',
           color: 'var(--info, #60a5fa)',
         }}
       >
-        <div style={{ ...CARD, background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.15)' }}>
+        <div style={{ ...CARD, background: 'var(--info-soft, rgba(56,189,248,0.14))', border: '1px solid var(--info-soft, rgba(56,189,248,0.14))' }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--info, #60a5fa)', marginBottom: 6, display: 'none' }}>
             📈 Оценка тренировочной нагрузки
           </div>
@@ -2108,10 +2108,10 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                     fontWeight: 700,
                     background:
                       ratio.zone === 'dangerous'
-                        ? 'rgba(239,68,68,0.15)'
+                        ? 'var(--danger-soft, rgba(255,71,87,0.14))'
                         : ratio.zone === 'caution'
                           ? 'rgba(234,179,8,0.15)'
-                          : 'rgba(34,197,94,0.15)',
+                          : 'var(--accent-soft, rgba(0,230,138,0.14))',
                     color: ratio.zone === 'dangerous' ? 'var(--danger, #ef4444)' : ratio.zone === 'caution' ? 'var(--bb-tint-eab308, #eab308)' : 'var(--success, #22c55e)',
                   }}
                 >
@@ -2136,7 +2136,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
         title="🔧 Дополнительно: прогноз прогрессии"
         defaultOpen={false}
         headerStyle={{
-          background: 'linear-gradient(135deg, rgba(59,130,246,0.10), rgba(59,130,246,0.03))',
+          background: 'var(--info-soft, rgba(56,189,248,0.14))',
           color: 'var(--info, #60a5fa)',
         }}
         badge={`${W.length} нед`}

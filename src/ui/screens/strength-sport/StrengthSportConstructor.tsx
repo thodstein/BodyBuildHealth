@@ -3127,13 +3127,25 @@ export const StrengthSportConstructor: React.FC = () => {
     const i = stepList.indexOf(s);
     return i > 0 ? stepList[i - 1] : null;
   };
-  const modeColor = mode === 'weightlifting' ? ACCENT : mode === 'strongman' ? ACCENT_STRONG : ACCENT_HYBRID;
-  const modeGrad =
+  const modeColor =
     mode === 'weightlifting'
-      ? ACCENT_GRAD
+      ? 'var(--ss-wl, var(--accent, #00e68a))'
       : mode === 'strongman'
-        ? STRONG_GRAD
-        : `linear-gradient(135deg, ${ACCENT_HYBRID}, #6366f1)`;
+        ? ACCENT_STRONG
+        : ACCENT_HYBRID;
+  const modeSoft =
+    mode === 'weightlifting'
+      ? 'var(--ss-wl-soft, rgba(0,230,138,0.12))'
+      : mode === 'strongman'
+        ? 'var(--ss-strong-soft, rgba(245,158,11,0.12))'
+        : 'var(--ss-hybrid-soft, rgba(59,130,246,0.12))';
+  const modeBorder =
+    mode === 'weightlifting'
+      ? 'var(--ss-wl-border, rgba(0,230,138,0.35))'
+      : mode === 'strongman'
+        ? 'var(--ss-strong-border, rgba(245,158,11,0.35))'
+        : 'var(--ss-hybrid-border, rgba(59,130,246,0.35))';
+  const modeGrad = mode === 'weightlifting' ? ACCENT_GRAD : mode === 'strongman' ? STRONG_GRAD : ACCENT_GRAD;
   // План без плана показывает CTA-пустышку со сборкой — лочим только качество.
   const needsPlan = (s: Step) => s === 'quality' && !plan;
   const exportLocked = !plan && !annual;
@@ -3561,9 +3573,9 @@ export const StrengthSportConstructor: React.FC = () => {
         data-ss="weight-cut-protocol"
         style={{
           fontSize: 12,
-          color: '#fff',
-          background: 'rgba(255,255,255,0.04)',
-          border: '0.5px solid rgba(255,255,255,0.08)',
+          color: 'var(--text, #f8fafc)',
+          background: 'var(--surface-2, #181d26)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           borderRadius: 12,
           padding: '10px 12px',
           lineHeight: 1.5,
@@ -3600,7 +3612,7 @@ export const StrengthSportConstructor: React.FC = () => {
   if (entryPath === 'catalog') {
     return (
       <div
-        className={isNativeApp() ? 'train-strong ss-apk' : 'train-strong'}
+        className={isNativeApp() ? 'train-strong ss-apk ath-scope' : 'train-strong ath-scope'}
         data-ss="root"
         data-entry-path="catalog"
         style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
@@ -3627,7 +3639,7 @@ export const StrengthSportConstructor: React.FC = () => {
   if (entryPath === 'saved') {
     return (
       <div
-        className={isNativeApp() ? 'train-strong ss-apk' : 'train-strong'}
+        className={isNativeApp() ? 'train-strong ss-apk ath-scope' : 'train-strong ath-scope'}
         data-ss="root"
         data-entry-path="saved"
         style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
@@ -3656,13 +3668,13 @@ export const StrengthSportConstructor: React.FC = () => {
     /* Корень — 1-в-1 с ББ-авто: без своих отступов и maxWidth, их даёт
        хост окна конструктора (.tp-cbody). Иначе лента на телефоне уже ББ. */
     <div
-      className={isNativeApp() ? 'train-strong ss-apk' : 'train-strong'}
+      className={isNativeApp() ? 'train-strong ss-apk ath-scope' : 'train-strong ath-scope'}
       data-ss="root"
       style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
     >
-      <style>{`input[type="range"]{ -webkit-appearance:none; appearance:none; height:8px; border-radius:999px; background:rgba(255,255,255,0.10); border:0.5px solid rgba(255,255,255,0.06); }
-        input[type="range"]::-webkit-slider-thumb{ -webkit-appearance:none; width:26px; height:26px; border-radius:50%; background:${modeColor}; border:3px solid #fff; box-shadow:0 2px 12px rgba(0,0,0,0.30), 0 0 0 5px ${mode === 'strongman' ? 'rgba(245,158,11,0.15)' : mode === 'hybrid' ? 'rgba(59,130,246,0.15)' : 'rgba(0,230,138,0.15)'}; cursor:pointer; }
-        input[type="range"]::-moz-range-thumb{ width:22px; height:22px; border-radius:50%; background:${modeColor}; border:3px solid #fff; box-shadow:0 2px 12px rgba(0,0,0,0.30); cursor:pointer; }
+      <style>{`input[type="range"]{ -webkit-appearance:none; appearance:none; height:8px; border-radius:999px; background:var(--surface-2, #181d26); border:1px solid var(--border-subtle, rgba(255,255,255,0.08)); }
+        input[type="range"]::-webkit-slider-thumb{ -webkit-appearance:none; width:26px; height:26px; border-radius:50%; background:${modeColor}; border:3px solid var(--text, #f8fafc); box-shadow:0 1px 3px rgba(0,0,0,0.3); cursor:pointer; }
+        input[type="range"]::-moz-range-thumb{ width:22px; height:22px; border-radius:50%; background:${modeColor}; border:3px solid var(--text, #f8fafc); cursor:pointer; }
         input[type="date"]{ color-scheme: dark; }`}</style>
 
       {/* Шапка и лента шагов — те же токены, что в ББ-авто. */}
@@ -3675,7 +3687,7 @@ export const StrengthSportConstructor: React.FC = () => {
               : L('🔀 Гибрид — PRO', '🔀 Hybrid — PRO')}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <Badge color={modeColor} bg={`${modeColor}14`} border={`${modeColor}30`}>
+          <Badge color={modeColor} bg={modeSoft} border={modeBorder}>
             {stepIndex}/{stepList.length} · {stepLabel(step)}
           </Badge>
           <StrengthSportLocaleToggle />
@@ -3696,8 +3708,8 @@ export const StrengthSportConstructor: React.FC = () => {
                   minHeight: 44,
                   padding: '8px 10px',
                   fontSize: 12,
-                  background: 'rgba(255,255,255,0.06)',
-                  color: '#fff',
+                  background: 'var(--surface-2, #181d26)',
+                  color: 'var(--text, #f8fafc)',
                 }}
               >
                 ⚡ {p.label}
@@ -3713,8 +3725,8 @@ export const StrengthSportConstructor: React.FC = () => {
               minHeight: 44,
               padding: '8px 12px',
               fontSize: 12,
-              background: 'rgba(255,255,255,0.06)',
-              color: '#fff',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
             }}
           >
             {L('📋 Мои планы', '📋 My plans')}
@@ -3732,8 +3744,8 @@ export const StrengthSportConstructor: React.FC = () => {
               minHeight: 44,
               padding: '8px 12px',
               fontSize: 12,
-              background: 'rgba(255,255,255,0.06)',
-              color: '#fff',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
             }}
           >
             {L('🔄 Начать заново', '🔄 Start over')}
@@ -3770,11 +3782,15 @@ export const StrengthSportConstructor: React.FC = () => {
                 minWidth: 0,
                 ...(active
                   ? {
-                      background: 'rgba(0,230,138,0.16)',
-                      border: '1.5px solid rgba(0,230,138,0.6)',
-                      color: '#fff',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                      border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                      color: 'var(--text, #f8fafc)',
                     }
-                  : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.92)' }),
+                  : {
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--text-secondary, rgba(248,250,252,0.82))',
+                    }),
               }}
             >
               {L(SS_WORK_MODE_LABELS_RU[id], id === 'quick' ? 'Quick' : id === 'normal' ? 'Normal' : 'Pro')}
@@ -3808,11 +3824,11 @@ export const StrengthSportConstructor: React.FC = () => {
             gap: 8,
             padding: '10px 12px',
             borderRadius: 12,
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.10)',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
-          <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
             {L(
               'Сбросить текущий план, год и сезон? Параметры мастера сохранятся.',
               'Reset the current plan, year and season? Wizard parameters will be kept.',
@@ -3856,11 +3872,11 @@ export const StrengthSportConstructor: React.FC = () => {
                 gap: 8,
                 padding: '10px 12px',
                 borderRadius: 12,
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.10)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
-              <div style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.5 }}>
+              <div style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                 {L(`Применить заготовку «${preset.label}»?`, `Apply the “${preset.label}” template?`)}{' '}
                 {L('Перезапишет выбранные недели/дни/цикл', 'It will overwrite the selected weeks/days/cycle')}
                 {cycleId ? L(' (текущий цикл будет снят)', ' (the current cycle will be removed)') : ''}.
@@ -3899,7 +3915,7 @@ export const StrengthSportConstructor: React.FC = () => {
       {hiddenNotice && workMode !== 'pro' && (
         <div data-ss="hidden-settings-notice" role="status" aria-live="polite">
           <InfoBanner tone="info" live={false}>
-            <div style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.5 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
               {L('Скрыто, но продолжает действовать:', 'Hidden, but still active:')}{' '}
               {hiddenNotice.fields.length
                 ? hiddenNotice.fields.join(' · ')
@@ -3962,7 +3978,7 @@ export const StrengthSportConstructor: React.FC = () => {
         <div style={{ ...ROW, justifyContent: 'space-between', gap: 8 }}>
           <div style={{ ...ROW, gap: 6 }}>
             {plan && (
-              <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`} icon="📋">
+              <Badge color={modeColor} bg={modeSoft} border={modeBorder} icon="📋">
                 {L(`План ${plan.weeks}нед`, `Plan ${plan.weeks}wks`)} · {plan.patternId}
               </Badge>
             )}
@@ -4042,9 +4058,9 @@ export const StrengthSportConstructor: React.FC = () => {
                   minHeight: 44,
                   padding: '10px 14px',
                   borderRadius: 999,
-                  border: '1px solid rgba(255,255,255,0.14)',
-                  background: 'rgba(255,255,255,0.04)',
-                  color: '#fff',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: 'var(--surface-2, #181d26)',
+                  color: 'var(--text, #f8fafc)',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -4084,9 +4100,9 @@ export const StrengthSportConstructor: React.FC = () => {
                   minHeight: 44,
                   padding: '10px 14px',
                   borderRadius: 999,
-                  border: '1px solid rgba(255,255,255,0.14)',
-                  background: 'rgba(255,255,255,0.04)',
-                  color: '#fff',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: 'var(--surface-2, #181d26)',
+                  color: 'var(--text, #f8fafc)',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -4161,8 +4177,8 @@ export const StrengthSportConstructor: React.FC = () => {
                 marginBottom: 0,
                 fontSize: 11,
                 color: modeColor,
-                background: `${modeColor}14`,
-                border: `1px solid ${modeColor}3a`,
+                background: modeSoft,
+                border: `1px solid ${modeBorder}`,
               }}
             >
               {msg}
@@ -4185,11 +4201,11 @@ export const StrengthSportConstructor: React.FC = () => {
                 gap: 8,
                 padding: '12px',
                 borderRadius: 14,
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.12)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
-              <div style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                 {L('Выберите режим работы', 'Choose the work mode')}
               </div>
               <div style={{ fontSize: 12.5, color: TEXT_2, opacity: 0.9, lineHeight: 1.45 }}>
@@ -4229,8 +4245,8 @@ export const StrengthSportConstructor: React.FC = () => {
                         gap: 2,
                         padding: '10px 12px',
                         textAlign: 'left',
-                        background: 'rgba(255,255,255,0.05)',
-                        color: '#fff',
+                        background: 'var(--surface-2, #181d26)',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
                       <span style={{ fontSize: 13, fontWeight: 800 }}>{cardTitle}</span>
@@ -4413,7 +4429,7 @@ export const StrengthSportConstructor: React.FC = () => {
               />
             </Field>
             <div data-ss="start-date-fact" style={{ fontSize: 11, color: TEXT_2, lineHeight: 1.5 }}>
-              {L('Старт:', 'Start:')} <b style={{ color: '#fff' }}>{startDateLabel(startDate)}</b>{' '}
+              {L('Старт:', 'Start:')} <b style={{ color: 'var(--text, #f8fafc)' }}>{startDateLabel(startDate)}</b>{' '}
               {L('· дни сессий считаются от этого понедельника', '· session days are counted from this Monday')}
             </div>
             <StrengthPopupSelect
@@ -4463,11 +4479,14 @@ export const StrengthSportConstructor: React.FC = () => {
                     textAlign: 'left',
                     padding: '10px 12px',
                     ...(quickAcks.equip
-                      ? { background: 'rgba(0,230,138,0.16)', border: '1.5px solid rgba(0,230,138,0.55)' }
+                      ? {
+                          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                          border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                        }
                       : {}),
                   }}
                 >
-                  <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                     {quickAcks.equip ? '✓' : '○'}{' '}
                     {L('Оборудование: что реально доступно', 'Equipment: what is actually available')}
                   </span>
@@ -4500,11 +4519,14 @@ export const StrengthSportConstructor: React.FC = () => {
                     textAlign: 'left',
                     padding: '10px 12px',
                     ...(quickAcks.injuries
-                      ? { background: 'rgba(0,230,138,0.16)', border: '1.5px solid rgba(0,230,138,0.55)' }
+                      ? {
+                          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                          border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                        }
                       : {}),
                   }}
                 >
-                  <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                     {quickAcks.injuries ? '✓' : '○'}{' '}
                     {L(
                       'Травмы и ограничения: что исключить/заменить',
@@ -4545,11 +4567,14 @@ export const StrengthSportConstructor: React.FC = () => {
                     textAlign: 'left',
                     padding: '10px 12px',
                     ...(quickAcks.dates
-                      ? { background: 'rgba(0,230,138,0.16)', border: '1.5px solid rgba(0,230,138,0.55)' }
+                      ? {
+                          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                          border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                        }
                       : {}),
                   }}
                 >
-                  <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                     {quickAcks.dates ? '✓' : '○'} {L('Даты: старт и пик', 'Dates: start and peak')}
                   </span>
                   <span style={{ fontSize: 12, color: TEXT_2, fontWeight: 500, lineHeight: 1.45 }}>
@@ -4563,7 +4588,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   data-ss="quick-ack-hint"
                   role="status"
                   aria-live="polite"
-                  style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45 }}
+                  style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
                 >
                   {quickAcksAll
                     ? L('Мини-скрин пройден — можно собирать.', 'Mini-screen passed — ready to build.')
@@ -4669,7 +4694,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         data-ss-hint="1"
                         style={{
                           fontSize: 10.5,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           opacity: 0.72,
                           lineHeight: 1.45,
                           overflowWrap: 'anywhere',
@@ -4763,7 +4788,9 @@ export const StrengthSportConstructor: React.FC = () => {
                 )}
               </div>
               {!(cycleId && cycleMode !== 'adapt') ? (
-                <div style={{ fontSize: 10.5, color: '#fff', opacity: 0.7, lineHeight: 1.4, marginTop: 8 }}>
+                <div
+                  style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', opacity: 0.7, lineHeight: 1.4, marginTop: 8 }}
+                >
                   {L(
                     'волна: высокая / базовая / низкая неделя (+A / 0 / −A) · амплитуда — ваш параметр, не норма из литературы',
                     'wave: high / base / low week (+A / 0 / −A) · the amplitude is your setting, not a literature norm',
@@ -4773,8 +4800,8 @@ export const StrengthSportConstructor: React.FC = () => {
                 <div
                   style={{
                     fontSize: 11,
-                    color: '#fff',
-                    background: 'rgba(255,255,255,0.04)',
+                    color: 'var(--text, #f8fafc)',
+                    background: 'var(--surface-2, #181d26)',
                     padding: '7px 10px',
                     borderRadius: 9,
                   }}
@@ -4794,7 +4821,7 @@ export const StrengthSportConstructor: React.FC = () => {
               return (
                 <div data-ss="params-validation" role="alert" aria-live="assertive">
                   <InfoBanner tone="warn" live={false}>
-                    <div style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                       {L(
                         'Параметры не прошли проверку схемы — сборка не запущена:',
                         'Parameters failed schema validation — build not started:',
@@ -4887,7 +4914,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     data-ss-hint="1"
                     style={{
                       fontSize: 10.5,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       opacity: 0.72,
                       lineHeight: 1.45,
                       overflowWrap: 'anywhere',
@@ -4899,7 +4926,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     )}
                   </div>
                 </Field>
-                <div style={{ fontSize: 11, color: '#fff', opacity: 0.85, lineHeight: 1.5 }}>
+                <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.85, lineHeight: 1.5 }}>
                   {weightCutWeighInType === 'same_day_2h'
                     ? L('Взвешивание за 2 ч до старта (IWF TCRR 2025)', 'Weigh-in 2 h before the start (IWF TCRR 2025)')
                     : L('Взвешивание накануне', 'Weigh-in the day before')}
@@ -5028,7 +5055,9 @@ export const StrengthSportConstructor: React.FC = () => {
                   title={L('Присед над головой (рекомендательно)', 'Overhead squat (recommended)')}
                 />
                 {plan?.readiness?.note && (
-                  <div style={{ fontSize: 11, color: '#fff', opacity: 0.85 }}>{plan.readiness.note}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.85 }}>
+                    {plan.readiness.note}
+                  </div>
                 )}
               </SectionCard>
             )}
@@ -5164,7 +5193,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     </div>
                   )}
                   {(plan?.female?.prompts || []).slice(0, 3).map((pr, i) => (
-                    <div key={i} style={{ fontSize: 11, color: '#fff', opacity: 0.85 }}>
+                    <div key={i} style={{ fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.85 }}>
                       ♀ {pr}
                     </div>
                   ))}
@@ -5312,8 +5341,8 @@ export const StrengthSportConstructor: React.FC = () => {
                 <div
                   style={{
                     fontSize: 11,
-                    color: '#fff',
-                    background: 'rgba(255,255,255,0.04)',
+                    color: 'var(--text, #f8fafc)',
+                    background: 'var(--surface-2, #181d26)',
                     padding: '7px 10px',
                     borderRadius: 9,
                   }}
@@ -5372,14 +5401,14 @@ export const StrengthSportConstructor: React.FC = () => {
                   title={L('Отдельный cond_day', 'Dedicated cond_day')}
                   desc={L('стронг GPP', 'strongman GPP')}
                 />
-                <div style={{ fontSize: 10, color: '#fff', opacity: 0.85 }}>{DELOAD_VS_TAPER_NOTE}</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.85 }}>{DELOAD_VS_TAPER_NOTE}</div>
               </>
             ) : (
               <div
                 style={{
                   fontSize: 11,
-                  color: '#fff',
-                  background: 'rgba(255,255,255,0.04)',
+                  color: 'var(--text, #f8fafc)',
+                  background: 'var(--surface-2, #181d26)',
                   padding: '7px 10px',
                   borderRadius: 9,
                 }}
@@ -5537,7 +5566,13 @@ export const StrengthSportConstructor: React.FC = () => {
               {(excludedExercises.length > 0 || favoriteExercises.length > 0) && (
                 <div
                   data-ss="exercise-preferences-parsed"
-                  style={{ fontSize: 12, color: '#fff', opacity: 0.86, lineHeight: 1.45, overflowWrap: 'anywhere' }}
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--text, #f8fafc)',
+                    opacity: 0.86,
+                    lineHeight: 1.45,
+                    overflowWrap: 'anywhere',
+                  }}
                 >
                   {L('Распознано: исключено', 'Parsed: excluded')}{' '}
                   {excludedExercises.length ? excludedExercises.join(', ') : '—'} · {L('предпочтительно', 'preferred')}{' '}
@@ -5678,13 +5713,13 @@ export const StrengthSportConstructor: React.FC = () => {
                 <div
                   key={idx}
                   style={{
-                    background: 'rgba(0,0,0,0.16)',
+                    background: 'var(--surface-2, #181d26)',
                     padding: '10px',
                     borderRadius: 12,
-                    border: '0.5px solid rgba(255,255,255,0.07)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                  <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                     {L(`${Math.round(pt.pct * 100)}% → м/с`, `${Math.round(pt.pct * 100)}% → m/s`)}
                   </div>
                   <input
@@ -5716,7 +5751,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   background: lvpResult.valid ? 'rgba(34,197,94,0.08)' : 'rgba(245,158,11,0.08)',
                   padding: '6px 8px',
                   borderRadius: 8,
-                  border: `0.5px solid ${lvpResult.valid ? 'rgba(34,197,94,0.18)' : 'rgba(245,158,11,0.18)'}`,
+                  border: `1px solid ${lvpResult.valid ? 'rgba(34,197,94,0.18)' : 'rgba(245,158,11,0.18)'}`,
                 }}
               >
                 r² {lvpResult.r2} slope {lvpResult.slope} intercept {lvpResult.intercept}{' '}
@@ -5829,15 +5864,15 @@ export const StrengthSportConstructor: React.FC = () => {
             status="ok"
           >
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12, color: '#fff' }}>{L('Рекомендуем:', 'Recommended:')}</span>
+              <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>{L('Рекомендуем:', 'Recommended:')}</span>
               <Highlight color={modeColor}>
                 {recommendStrengthSportPattern(mode, days, level, goal, equipment).name}
               </Highlight>
-              <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`}>
+              <Badge color={modeColor} bg={modeSoft} border={modeBorder}>
                 {patternFrequencyLabel(recommendStrengthSportPattern(mode, days, level, goal, equipment))}
               </Badge>
             </div>
-            <div style={{ fontSize: 11, color: '#fff' }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
               {L('Дней', 'Days')} {days}× · {L('Режим', 'Mode')}{' '}
               {mode === 'weightlifting'
                 ? L('ТА', 'WL')
@@ -5864,9 +5899,9 @@ export const StrengthSportConstructor: React.FC = () => {
                       fontSize: 10,
                       padding: '3px 7px',
                       borderRadius: 8,
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '0.5px solid rgba(255,255,255,0.08)',
-                      color: '#fff',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--text, #f8fafc)',
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
@@ -5889,7 +5924,7 @@ export const StrengthSportConstructor: React.FC = () => {
             accent={!!cycleId}
           >
             {!cycleId && rankedCycles.filter((r) => !r.blocked).length > 0 && (
-              <div style={{ fontSize: 11, color: '#fff' }}>
+              <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                 💡 {L('Рекомендуем цикл:', 'Recommended cycle:')}{' '}
                 <Highlight color={modeColor}>{rankedCycles.filter((r) => !r.blocked)[0].cycle.meta.title}</Highlight>
               </div>
@@ -5938,7 +5973,13 @@ export const StrengthSportConstructor: React.FC = () => {
               <div
                 data-ss="cycle-current"
                 data-cycle-id={cycleTpl.meta.id}
-                style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.45, overflowWrap: 'anywhere' }}
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: 'var(--text, #f8fafc)',
+                  lineHeight: 1.45,
+                  overflowWrap: 'anywhere',
+                }}
               >
                 {L('Выбранный цикл:', 'Selected cycle:')} {cycleTpl.meta.title} ({cycleTpl.meta.id})
               </div>
@@ -5965,7 +6006,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   data-ss-hint="1"
                   style={{
                     fontSize: 10.5,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     opacity: 0.72,
                     lineHeight: 1.45,
                     overflowWrap: 'anywhere',
@@ -5979,11 +6020,11 @@ export const StrengthSportConstructor: React.FC = () => {
                 <div
                   style={{
                     fontSize: 10,
-                    color: '#fff',
-                    background: 'rgba(255,255,255,0.03)',
+                    color: 'var(--text, #f8fafc)',
+                    background: 'var(--surface-2, #181d26)',
                     padding: '6px 8px',
                     borderRadius: 8,
-                    border: '0.5px solid rgba(255,255,255,0.06)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   {cycleMode === 'faithful'
@@ -6032,9 +6073,9 @@ export const StrengthSportConstructor: React.FC = () => {
                                 fontSize: 10,
                                 padding: '3px 7px',
                                 borderRadius: 8,
-                                background: 'rgba(255,255,255,0.05)',
-                                border: '0.5px solid rgba(255,255,255,0.08)',
-                                color: '#fff',
+                                background: 'var(--surface-2, #181d26)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                color: 'var(--text, #f8fafc)',
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
@@ -6045,8 +6086,10 @@ export const StrengthSportConstructor: React.FC = () => {
                           );
                         })}
                       </div>
-                      <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>{tpl.meta.description}</div>
-                      <div style={{ fontSize: 10, color: '#fff' }}>{tpl.meta.howItWorks}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
+                        {tpl.meta.description}
+                      </div>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{tpl.meta.howItWorks}</div>
                       {tpl.meta.needsSpecialty && !hasSpecialtyEquipment(equipment) && (
                         <InfoBanner tone="warn">
                           {L(
@@ -6116,12 +6159,15 @@ export const StrengthSportConstructor: React.FC = () => {
                       style={{
                         padding: '10px 14px',
                         borderRadius: 12,
-                        border: contest?.name === pc.name ? '1.5px solid #f59e0b' : '1px solid rgba(255,255,255,0.10)',
+                        border:
+                          contest?.name === pc.name
+                            ? '1.5px solid #f59e0b'
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         background:
                           contest?.name === pc.name
-                            ? 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(239,68,68,0.12))'
-                            : 'rgba(255,255,255,0.04)',
-                        color: '#fff',
+                            ? 'var(--ss-strong-soft, rgba(245,158,11,0.12))'
+                            : 'var(--surface-2, #181d26)',
+                        color: 'var(--text, #f8fafc)',
                         fontSize: 12,
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -6137,9 +6183,9 @@ export const StrengthSportConstructor: React.FC = () => {
                     style={{
                       padding: '10px 14px',
                       borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.10)',
-                      background: 'rgba(255,255,255,0.04)',
-                      color: '#fff',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
                       fontSize: 12,
                       fontWeight: 600,
                       minHeight: 44,
@@ -6186,13 +6232,13 @@ export const StrengthSportConstructor: React.FC = () => {
                         gap: 6,
                         alignItems: 'center',
                         flexWrap: 'wrap',
-                        background: 'rgba(0,0,0,0.22)',
+                        background: 'var(--surface-2, #181d26)',
                         padding: '8px 10px',
                         borderRadius: 12,
-                        border: '0.5px solid rgba(255,255,255,0.08)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                     >
-                      <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', flex: '1 1 100px' }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', flex: '1 1 100px' }}>
                         {(EVENT_META as any)[ev.id]?.label || ev.id}
                       </span>
                       <span
@@ -6203,7 +6249,7 @@ export const StrengthSportConstructor: React.FC = () => {
                           background: 'rgba(245,158,11,0.12)',
                           padding: '3px 8px',
                           borderRadius: 22,
-                          border: '0.5px solid rgba(245,158,11,0.22)',
+                          border: '1px solid rgba(245,158,11,0.22)',
                           whiteSpace: 'nowrap',
                         }}
                       >
@@ -6235,10 +6281,10 @@ export const StrengthSportConstructor: React.FC = () => {
                           padding: '8px 6px',
                           fontSize: 14,
                           fontWeight: 700,
-                          background: 'rgba(255,255,255,0.06)',
-                          border: '0.5px solid rgba(255,255,255,0.12)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           borderRadius: 10,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           textAlign: 'center',
                           fontVariantNumeric: 'tabular-nums',
                         }}
@@ -6277,9 +6323,9 @@ export const StrengthSportConstructor: React.FC = () => {
                             fontSize: 14,
                             fontWeight: 700,
                             background: 'rgba(255,159,10,0.08)',
-                            border: '0.5px solid rgba(255,159,10,0.20)',
+                            border: '1px solid rgba(255,159,10,0.20)',
                             borderRadius: 10,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             textAlign: 'center',
                             fontVariantNumeric: 'tabular-nums',
                           }}
@@ -6312,9 +6358,9 @@ export const StrengthSportConstructor: React.FC = () => {
                           fontSize: 14,
                           fontWeight: 700,
                           background: 'rgba(59,130,246,0.08)',
-                          border: '0.5px solid rgba(59,130,246,0.20)',
+                          border: '1px solid rgba(59,130,246,0.20)',
                           borderRadius: 10,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           textAlign: 'center',
                           fontVariantNumeric: 'tabular-nums',
                         }}
@@ -6355,10 +6401,10 @@ export const StrengthSportConstructor: React.FC = () => {
                           minHeight: 44,
                           padding: '8px 6px',
                           fontSize: 12,
-                          background: 'rgba(255,255,255,0.06)',
-                          border: '0.5px solid rgba(255,255,255,0.12)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           borderRadius: 10,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                         }}
                       />
                       {(ev.format === 'ladder' || ev.id.includes('stone') || ev.id.includes('sandbag')) && (
@@ -6396,10 +6442,10 @@ export const StrengthSportConstructor: React.FC = () => {
                             minHeight: 44,
                             padding: '8px',
                             fontSize: 12,
-                            background: 'rgba(255,255,255,0.06)',
-                            border: '0.5px solid rgba(255,255,255,0.12)',
+                            background: 'var(--surface-2, #181d26)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             borderRadius: 10,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                           }}
                         />
                       )}
@@ -6413,7 +6459,7 @@ export const StrengthSportConstructor: React.FC = () => {
                           height: 44,
                           borderRadius: 12,
                           background: 'rgba(239,68,68,0.14)',
-                          border: '0.5px solid rgba(239,68,68,0.24)',
+                          border: '1px solid rgba(239,68,68,0.24)',
                           color: '#fecaca',
                           cursor: 'pointer',
                           fontSize: 15,
@@ -6530,7 +6576,7 @@ export const StrengthSportConstructor: React.FC = () => {
             data-ss="split-list"
             style={{ display: 'flex', flexDirection: 'column', gap: 8, opacity: cycleId ? 0.45 : 1 }}
           >
-            <div style={{ fontSize: 10, color: '#fff' }}>
+            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
               {cycleId
                 ? L(
                     'Сплит перекрыт интернет-циклом (дни/недели из шаблона)',
@@ -6560,26 +6606,24 @@ export const StrengthSportConstructor: React.FC = () => {
                     cursor: 'pointer',
                     transition: 'all 0.18s ease',
                     minHeight: 72,
-                    background: active
-                      ? `linear-gradient(180deg, ${modeColor}18, rgba(20,22,28,0.55))`
-                      : 'rgba(20,22,28,0.55)',
-                    border: `1px solid ${active ? `${modeColor}55` : 'rgba(255,255,255,0.08)'}`,
-                    borderLeft: `4px solid ${active ? modeColor : 'rgba(255,255,255,0.14)'}`,
-                    color: '#fff',
+                    background: 'var(--surface-2, #181d26)',
+                    border: `1px solid ${active ? modeBorder : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                    borderLeft: `4px solid ${active ? modeColor : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                    color: 'var(--text, #f8fafc)',
                     fontSize: 12,
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <b style={{ fontSize: 15, color: '#fff' }}>{p.name}</b>
+                    <b style={{ fontSize: 15, color: 'var(--text, #f8fafc)' }}>{p.name}</b>
                     <span
                       style={{
                         fontSize: 12,
                         fontWeight: 800,
-                        color: active ? modeColor : '#fff',
-                        background: active ? `${modeColor}1F` : 'rgba(255,255,255,0.06)',
+                        color: active ? modeColor : 'var(--text-secondary, rgba(248,250,252,0.82))',
+                        background: active ? modeSoft : 'var(--surface-3, #202733)',
                         padding: '5px 12px',
                         borderRadius: 22,
-                        border: `1px solid ${active ? `${modeColor}33` : 'rgba(255,255,255,0.07)'}`,
+                        border: `1px solid ${active ? modeBorder : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                       }}
                     >
                       {patternFrequencyLabel(p)}
@@ -6587,17 +6631,19 @@ export const StrengthSportConstructor: React.FC = () => {
                   </div>
                   {active && (
                     <>
-                      <div style={{ fontSize: 12, color: '#fff', marginTop: 6, lineHeight: 1.45 }}>{p.description}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.45 }}>
+                        {p.description}
+                      </div>
                       <div
                         style={{
                           fontSize: 12,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           marginTop: 6,
                           fontFamily: 'ui-monospace, monospace',
-                          background: 'rgba(0,0,0,0.18)',
+                          background: 'var(--surface-2, #181d26)',
                           padding: '6px 8px',
                           borderRadius: 10,
-                          border: '1px solid rgba(255,255,255,0.05)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         {preview}
@@ -6621,7 +6667,7 @@ export const StrengthSportConstructor: React.FC = () => {
                               `Rolling 3/1: ${p.sessionsPerRotation} sessions → ${p.rotationDays - p.sessionsPerRotation} rest, ${p.rotationDays}-day cycle. The week does not align: ≈${weeklySessionEquivalent(p)} sessions/wk, some weeks have 6 sessions — this is not a slider error.`,
                             )}
                           </div>
-                          <div style={{ color: '#fff', marginTop: 4 }}>
+                          <div style={{ color: 'var(--text, #f8fafc)', marginTop: 4 }}>
                             {L(
                               'Даты сессий сдвигаются через неделю; восстановление — 1 отдых после 3 тяжёлых.',
                               'Session dates shift week to week; recovery — 1 rest after 3 heavy sessions.',
@@ -6646,7 +6692,6 @@ export const StrengthSportConstructor: React.FC = () => {
                             height: 8,
                             borderRadius: '50%',
                             background: modeColor,
-                            boxShadow: `0 0 10px ${modeColor}`,
                           }}
                         />{' '}
                         {L('Выбран —', 'Selected —')}{' '}
@@ -6707,7 +6752,12 @@ export const StrengthSportConstructor: React.FC = () => {
                         key={sg.key}
                         data-ss="pm-hint-item"
                         data-lift={sg.key}
-                        style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45, overflowWrap: 'anywhere' }}
+                        style={{
+                          fontSize: 12.5,
+                          color: 'var(--text, #f8fafc)',
+                          lineHeight: 1.45,
+                          overflowWrap: 'anywhere',
+                        }}
                       >
                         <b>{L(WM_LABEL_RU[sg.key] || sg.key, SS_WM_LABEL_EN[sg.key] || sg.key)}</b>
                         {L(': из журнала ', ': from the log ')}
@@ -6765,7 +6815,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   data-status={c.status}
                   style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
                 >
-                  <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                     <span aria-hidden>{c.status === 'ok' ? '🟢' : c.status === 'info' ? 'ℹ️' : '🟠'}</span> {c.text}
                   </div>
                   {(c.action || c.fix) && (
@@ -6792,7 +6842,7 @@ export const StrengthSportConstructor: React.FC = () => {
                             ...BTN_SMALL,
                             minHeight: 44,
                             alignSelf: 'flex-start',
-                            background: 'rgba(255,255,255,0.06)',
+                            background: 'var(--surface-2, #181d26)',
                           }}
                         >
                           {c.fix.label}
@@ -6810,7 +6860,7 @@ export const StrengthSportConstructor: React.FC = () => {
               return (
                 <div data-ss="params-validation" role="alert" aria-live="assertive">
                   <InfoBanner tone="warn" live={false}>
-                    <div style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                       {L(
                         'Параметры не прошли проверку схемы — сборка не запущена:',
                         'Parameters failed schema validation — build not started:',
@@ -6865,15 +6915,24 @@ export const StrengthSportConstructor: React.FC = () => {
                 >
                   {compact ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <div data-ss="summary-accounted" style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45 }}>
+                      <div
+                        data-ss="summary-accounted"
+                        style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
+                      >
                         {L('Что учтено:', 'Accounted for:')} {summ.accounted.length} —{' '}
                         {summ.accounted.slice(0, 3).join(' · ')}
                       </div>
-                      <div data-ss="summary-missing" style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45 }}>
+                      <div
+                        data-ss="summary-missing"
+                        style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
+                      >
                         <b>{L('Чего не хватает:', 'Missing:')}</b>{' '}
                         {summ.missing.length ? summ.missing.join(' · ') : '—'}
                       </div>
-                      <div data-ss="summary-warnings" style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45 }}>
+                      <div
+                        data-ss="summary-warnings"
+                        style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
+                      >
                         <b>{L('Что будет с предупреждением:', 'What happens to the warning:')}</b>{' '}
                         {summ.warningNotes.join(' ')}
                       </div>
@@ -6889,7 +6948,7 @@ export const StrengthSportConstructor: React.FC = () => {
                       >
                         <div
                           data-ss="summary-accounted"
-                          style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45, minWidth: 0 }}
+                          style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45, minWidth: 0 }}
                         >
                           <div style={{ fontWeight: 800, marginBottom: 4 }}>{L('Что учтено', 'Accounted for')}</div>
                           <ul style={{ margin: 0, paddingLeft: 16 }}>
@@ -6900,7 +6959,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         </div>
                         <div
                           data-ss="summary-missing"
-                          style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45, minWidth: 0 }}
+                          style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45, minWidth: 0 }}
                         >
                           <div style={{ fontWeight: 800, marginBottom: 4 }}>{L('Чего не хватает', 'Missing')}</div>
                           {summ.missing.length ? (
@@ -6920,10 +6979,10 @@ export const StrengthSportConstructor: React.FC = () => {
                         aria-live="polite"
                         style={{
                           fontSize: 12.5,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                           lineHeight: 1.45,
                           background: 'rgba(255,159,10,0.08)',
-                          border: '0.5px solid rgba(255,159,10,0.22)',
+                          border: '1px solid rgba(255,159,10,0.22)',
                           borderRadius: 10,
                           padding: '8px 10px',
                           overflowWrap: 'anywhere',
@@ -6964,7 +7023,7 @@ export const StrengthSportConstructor: React.FC = () => {
                 data-ss="quick-ack-hint"
                 role="status"
                 aria-live="polite"
-                style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45 }}
+                style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
               >
                 {L('Мини-скрин пройден — можно собирать.', 'Mini-screen passed — ready to build.')}
               </div>
@@ -6974,7 +7033,7 @@ export const StrengthSportConstructor: React.FC = () => {
                 data-ss="quick-safety-missing"
                 role="status"
                 aria-live="polite"
-                style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45 }}
+                style={{ fontSize: 12.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
               >
                 <span data-ss="quick-ack-hint">
                   {L(
@@ -7026,8 +7085,8 @@ export const StrengthSportConstructor: React.FC = () => {
                 fontWeight: 700,
                 color: TEXT_2,
                 textAlign: 'center',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.07)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 padding: '10px 12px',
                 borderRadius: 12,
               }}
@@ -7395,8 +7454,8 @@ export const StrengthSportConstructor: React.FC = () => {
                 fontWeight: 700,
                 color: TEXT_2,
                 textAlign: 'center',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.07)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 padding: '10px 12px',
                 borderRadius: 12,
               }}

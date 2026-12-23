@@ -1,0 +1,203 @@
+/* ==========================================================================
+   Combat — Athletic Precision overrides (scoped to combat .ath-scope roots).
+   Neutralizes legacy glass/glow/gradient APK rules from styles-native.css
+   (which use !important) with higher-specificity flat token surfaces.
+   Only APK (html.app-native); web styling lives in inline token styles.
+   ========================================================================== */
+
+html.app-native .combat-constructor.ath-scope,
+html.app-native .combat-planview.ath-scope {
+  color: var(--text, #f8fafc);
+}
+
+/* Steps / tabs */
+html.app-native .combat-constructor.ath-scope .cb-steps .kit-sectionnav,
+html.app-native .combat-constructor.ath-scope .cb-steps {
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-steps .kit-sectionnav-opt {
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  color: var(--text-dim, rgba(248, 250, 252, 0.68)) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-steps .kit-sectionnav-opt[data-active='true'],
+html.app-native .combat-constructor.ath-scope [data-cb='step'][data-active='true'] {
+  background: var(--accent-soft, rgba(0, 230, 138, 0.14)) !important;
+  border: 1px solid var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  color: var(--accent, #00e68a) !important;
+  box-shadow: none !important;
+}
+
+/* Cards & section shells */
+html.app-native .combat-constructor.ath-scope .kit-section,
+html.app-native .combat-planview.ath-scope .kit-section {
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-top: 2px solid var(--accent-purple, #a78bfa) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-advanced-card,
+html.app-native .combat-constructor.ath-scope .cb-ped-context,
+html.app-native .combat-constructor.ath-scope .cb-ped-picker,
+html.app-native .combat-planview.ath-scope .cb-why-panel,
+html.app-native .combat-planview.ath-scope .cb-why-gap {
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-ped-context,
+html.app-native .combat-constructor.ath-scope .cb-ped-picker {
+  border-left: 4px solid var(--accent-purple, #a78bfa) !important;
+}
+html.app-native .combat-constructor.ath-scope .kit-section--nested {
+  background: var(--surface-subtle, rgba(255, 255, 255, 0.045)) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  box-shadow: none !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-split-card,
+html.app-native .combat-constructor.ath-scope .cb-cycle-card,
+html.app-native .combat-constructor.ath-scope .cb-pro-details,
+html.app-native .combat-constructor.ath-scope .cb-ready-compare-wrap,
+html.app-native .combat-planview.ath-scope .cb-plan-sess,
+html.app-native .combat-planview.ath-scope .cb-plan-export {
+  border-radius: var(--ath-radius, 14px) !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-split-card[data-active='true'] {
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+  border-color: var(--accent-purple, #a78bfa) !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-cycle-card {
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+}
+
+/* Buttons, chips, inputs */
+html.app-native .combat-constructor.ath-scope .cb-build {
+  background: var(--accent, #00e68a) !important;
+  color: var(--accent-contrast, #06281c) !important;
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  box-shadow: none !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-next,
+html.app-native .combat-constructor.ath-scope .cb-profile,
+html.app-native .combat-constructor.ath-scope .cb-path-btn,
+html.app-native .combat-constructor.ath-scope .cb-cycle-apply,
+html.app-native .combat-constructor.ath-scope .cb-plan-sesshead-btn,
+html.app-native .combat-constructor.ath-scope .cb-plan-export button,
+html.app-native .combat-constructor.ath-scope .cb-plan-copyweek,
+html.app-native .combat-constructor.ath-scope .cb-plan-move,
+html.app-native .combat-constructor.ath-scope .cb-ready-search,
+html.app-native .combat-constructor.ath-scope .cb-ready-build,
+html.app-native .combat-constructor.ath-scope .cb-ready-actions button,
+html.app-native .combat-constructor.ath-scope .cb-preset-btn,
+html.app-native .combat-constructor.ath-scope .cb-advanced-btn,
+html.app-native .combat-constructor.ath-scope .cb-pop-done,
+html.app-native .combat-constructor.ath-scope .cb-pop-ok,
+html.app-native .combat-planview.ath-scope .cb-plan-copyweek,
+html.app-native .combat-planview.ath-scope .cb-plan-move,
+html.app-native .combat-planview.ath-scope .cb-plan-export button {
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  box-shadow: none !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-next {
+  box-shadow: none !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-chip {
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  box-shadow: none !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-chip[data-active='true'] {
+  background: var(--accent-soft, rgba(0, 230, 138, 0.14)) !important;
+  border-color: var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  color: var(--accent, #00e68a) !important;
+  box-shadow: none !important;
+}
+html.app-native .combat-constructor.ath-scope input:not([type='range']):not([type='checkbox']),
+html.app-native .combat-constructor.ath-scope select {
+  border-radius: var(--ath-radius-sm, 10px) !important;
+  background: var(--surface-2, #181d26) !important;
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text, #f8fafc) !important;
+}
+
+/* Popups & sheets */
+html.app-native .combat-constructor.ath-scope .cb-pop-backdrop {
+  background: rgba(6, 8, 12, 0.82) !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-pop-sheet {
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16)) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-pop-opt {
+  border-radius: var(--ath-radius-sm, 10px) !important;
+}
+html.app-native .combat-constructor.ath-scope .cb-pop-opt[data-active='true'] {
+  background: rgba(167, 139, 250, 0.14) !important;
+  border-color: var(--accent-purple, #a78bfa) !important;
+  box-shadow: none !important;
+}
+
+/* Plan view */
+html.app-native .combat-planview.ath-scope .cb-plan-actions {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  background: var(--surface-1, #12161d) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.app-native .combat-planview.ath-scope .cb-plan-week {
+  border-radius: var(--ath-radius, 14px) !important;
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
+}
+html.app-native .combat-planview.ath-scope .cb-plan-week[data-open='true'] {
+  border-top: 2px solid var(--accent-purple, #a78bfa) !important;
+  box-shadow: none !important;
+}
+html.app-native .combat-planview.ath-scope .cb-plan-weekhead {
+  border-radius: var(--ath-radius, 14px) var(--ath-radius, 14px) 0 0 !important;
+}
+html.app-native .combat-planview.ath-scope .cb-plan-weeknum,
+html.app-native .combat-planview.ath-scope .cb-plan-weekchev,
+html.app-native .combat-planview.ath-scope .cb-plan-ex,
+html.app-native .combat-planview.ath-scope .cb-plan-exgrid input,
+html.app-native .combat-planview.ath-scope .cb-plan-exgrid select,
+html.app-native .combat-planview.ath-scope .cb-why-item,
+html.app-native .combat-planview.ath-scope .cb-ex-why-body {
+  border-radius: var(--ath-radius-sm, 10px) !important;
+}
+html.app-native .combat-planview.ath-scope .cb-plan-weeknum {
+  box-shadow: none !important;
+}
+
+/* Remaining small cards inside constructor */
+html.app-native .combat-constructor.ath-scope .cb-ped-warning,
+html.app-native .combat-constructor.ath-scope .cb-travel-weeks,
+html.app-native .combat-constructor.ath-scope .cb-ready-notes,
+html.app-native .combat-constructor.ath-scope .cb-ready-weeks-preview {
+  border-radius: var(--ath-radius-sm, 10px) !important;
+}
+
+/* Focus rings: unified Athletic Precision accent */
+html.app-native .combat-constructor.ath-scope button:focus-visible,
+html.app-native .combat-constructor.ath-scope input:focus-visible,
+html.app-native .combat-constructor.ath-scope select:focus-visible,
+html.app-native .combat-planview.ath-scope button:focus-visible,
+html.app-native .combat-planview.ath-scope input:focus-visible,
+html.app-native .combat-planview.ath-scope select:focus-visible {
+  outline: 2px solid var(--accent, #00e68a) !important;
+  outline-offset: 2px !important;
+}

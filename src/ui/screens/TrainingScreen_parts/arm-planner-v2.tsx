@@ -1446,7 +1446,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
 
   return (
     <ArmErrorBoundary>
-      <div className="arm-v2 train-arm" data-arm="v2-app">
+      <div className="arm-v2 train-arm ath-scope" data-arm="v2-app">
         {screen === 'home' ? renderHome() : null}
         {screen === 'library' && flags.armReadyPrograms ? (
           <ArmProgramLibraryV2

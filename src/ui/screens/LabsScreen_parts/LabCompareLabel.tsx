@@ -18,7 +18,7 @@ export interface LabCompareValue {
 
 export function LabCompareLabel({ existing, next }: { existing: LabCompareValue; next: LabCompareValue }) {
   const { arrow, pct } = labDelta(existing, next);
-  const color = arrow === '↑' ? '#ef4444' : arrow === '↓' ? '#22c55e' : '#fff';
+  const color = arrow === '↑' ? '#ef4444' : arrow === '↓' ? '#22c55e' : 'var(--text, #f8fafc)';
   return (
     <span
       data-lab-compare={arrow || 'unknown'}

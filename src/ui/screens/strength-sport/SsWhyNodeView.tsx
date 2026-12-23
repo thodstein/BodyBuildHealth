@@ -101,7 +101,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
             minWidth: 0,
             fontSize: 14,
             fontWeight: 800,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             lineHeight: 1.3,
             overflowWrap: 'anywhere',
             wordBreak: 'break-word',
@@ -134,7 +134,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
       </div>
       <div
         data-ss="why-node-summary"
-        style={{ fontSize: 13.5, color: '#fff', lineHeight: 1.5, overflowWrap: 'anywhere' }}
+        style={{ fontSize: 13.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5, overflowWrap: 'anywhere' }}
       >
         {L(node.summary)}
       </div>

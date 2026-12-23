@@ -67,73 +67,76 @@ export function getLabsSystem(code: string): string {
 }
 
 // ── Карточки ──
-// TOP APK: стекло navy + blur20 + тень, радиусы 18-20 (TG и APK едино)
+// Athletic Precision: плоские поверхности на токенах, без стекла и blur.
+const ATH_CARD_SHADOW = 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))';
+
 export const LABS_CARD: React.CSSProperties = {
-  background: 'linear-gradient(180deg, rgba(21,38,66,0.72), rgba(12,23,40,0.72))',
-  border: '1px solid rgba(140,190,255,0.14)',
-  borderRadius: 18,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
   padding: 14,
-  backdropFilter: 'blur(20px)',
-  WebkitBackdropFilter: 'blur(20px)',
-  boxShadow: '0 10px 28px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05)',
+  boxShadow: ATH_CARD_SHADOW,
 };
 
 export const LABS_CARD_FLAT: React.CSSProperties = {
-  background: 'linear-gradient(180deg, rgba(21,38,66,0.60), rgba(12,23,40,0.60))',
-  border: '1px solid rgba(140,190,255,0.12)',
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
   padding: 12,
-  backdropFilter: 'blur(16px)',
-  WebkitBackdropFilter: 'blur(16px)',
-  boxShadow: '0 8px 22px rgba(0,0,0,0.40)',
+  boxShadow: ATH_CARD_SHADOW,
 };
 
 export const LABS_GLASS_HERO: React.CSSProperties = {
-  background: 'linear-gradient(135deg, rgba(var(--labs-accent-rgb, 0,230,138),0.14) 0%, rgba(59,130,246,0.10) 50%, rgba(168,85,247,0.08) 100%)',
-  border: '1px solid rgba(255,255,255,0.07)',
-  borderRadius: 20,
-  backdropFilter: 'blur(12px)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
 };
 
 // ── Пилюли / табы ──
-// TOP APK: 44px тач, актив — градиент + glow, неактив — белый текст (серого нет)
+// Athletic Precision: 48px тач, актив — accent-soft + accent-line, без градиентов и glow.
 export const pillStyle = (active: boolean, color = LABS_ACCENT): React.CSSProperties => ({
   padding: '10px 16px',
-  borderRadius: 999,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   fontSize: 12,
   fontWeight: 800,
   whiteSpace: 'nowrap',
   cursor: 'pointer',
-  transition: 'all 0.2s',
+  transition: 'background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease',
   flexShrink: 0,
-  minHeight: 44,
+  minHeight: 48,
   display: 'inline-flex',
   alignItems: 'center',
   gap: 6,
-  background: active ? `linear-gradient(135deg, ${color}, var(--accent-2, ${color}))` : 'rgba(21,38,66,0.60)',
-  color: active ? '#0a1a08' : '#fff',
-  border: active ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
+  background: active
+    ? color === LABS_ACCENT
+      ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+      : labsWithAlpha(color, '22')
+    : 'var(--surface-2, #181d26)',
+  color: active ? (color === LABS_ACCENT ? 'var(--accent, #00e68a)' : color) : 'var(--text-dim, rgba(248,250,252,0.68))',
+  border: active
+    ? `1px solid ${color === LABS_ACCENT ? 'var(--accent-line, rgba(0,230,138,0.45))' : labsWithAlpha(color, '45')}`
+    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   letterSpacing: active ? 0.2 : 0,
-  boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+  boxShadow: 'none',
 });
 
 export const sysPillStyle = (active: boolean, color: string): React.CSSProperties => ({
   padding: '10px 14px',
-  borderRadius: 999,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   fontSize: 11,
   fontWeight: 800,
   whiteSpace: 'nowrap',
   cursor: 'pointer',
   flexShrink: 0,
-  minHeight: 44,
+  minHeight: 48,
   display: 'inline-flex',
   alignItems: 'center',
   gap: 6,
-  background: active ? labsWithAlpha(color, '22') : 'rgba(21,38,66,0.60)',
-  color: '#fff',
-  border: `1px solid ${active ? labsWithAlpha(color, '45') : 'rgba(140,190,255,0.14)'}`,
-  transition: 'all 0.15s',
-  boxShadow: active ? `0 6px 18px ${labsWithAlpha(color, '30')}` : 'none',
+  background: active ? labsWithAlpha(color, '22') : 'var(--surface-2, #181d26)',
+  color: active ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+  border: `1px solid ${active ? labsWithAlpha(color, '45') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+  transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
+  boxShadow: 'none',
 });
 
 // ── Мини-компоненты ──
@@ -141,13 +144,12 @@ export const sysPillStyle = (active: boolean, color: string): React.CSSPropertie
 export const LabsSectionHeader: React.FC<{ icon: React.ReactNode; title: string; subtitle?: string; right?: React.ReactNode; accent?: string }> = ({ icon, title, subtitle, right, accent = LABS_ACCENT }) => (
   <div className="labs-sec-head" style={{ display:'flex', alignItems:'center', gap:12, marginBottom:14, borderLeft:`3px solid ${accent}`, paddingLeft:12 }}>
     <div style={{
-      width:42, height:42, borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center',
-      background: `linear-gradient(135deg, ${labsWithAlpha(accent, '18')} 0%, ${labsWithAlpha(accent, '08')} 100%)`, border:`1px solid ${labsWithAlpha(accent, '30')}`, color: accent, flexShrink:0,
-      boxShadow:`0 8px 22px ${labsWithAlpha(accent, '20')}`,
+      width:42, height:42, borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', justifyContent:'center',
+      background: labsWithAlpha(accent, '18'), border:`1px solid ${labsWithAlpha(accent, '30')}`, color: accent, flexShrink:0,
     }}>{icon}</div>
     <div style={{ flex:1, minWidth:0 }}>
-      <div style={{ fontSize:16, fontWeight:800, color:'#fff', lineHeight:1.1, letterSpacing:-0.2 }}>{title}</div>
-      {subtitle && <div style={{ fontSize:12, color:'#fff', marginTop:3, lineHeight:1.5 }}>{subtitle}</div>}
+      <div style={{ fontSize:16, fontWeight:800, color:'var(--text, #f8fafc)', lineHeight:1.1, letterSpacing:-0.2 }}>{title}</div>
+      {subtitle && <div style={{ fontSize:12, color:'var(--text-dim, rgba(248,250,252,0.68))', marginTop:3, lineHeight:1.5 }}>{subtitle}</div>}
     </div>
     {right}
   </div>
@@ -155,15 +157,15 @@ export const LabsSectionHeader: React.FC<{ icon: React.ReactNode; title: string;
 
 export const LabsKpiCard: React.FC<{ icon: React.ReactNode; label: string; value: string | number; sub?: string; color: string; accent?: string }> = ({ icon, label, value, sub, color }) => (
   <div className="labs-kpi" style={{
-    background: `linear-gradient(180deg, ${labsWithAlpha(color, '14')} 0%, ${labsWithAlpha(color, '06')} 100%)`,
-    border: `1px solid ${labsWithAlpha(color, '22')}`,
-    borderTop: `2px solid ${labsWithAlpha(color, '60')}`,
-    borderRadius: 18,
+    background: 'var(--surface-1, #12161d)',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    borderTop: `2px solid ${color}`,
+    borderRadius: 'var(--ath-radius, 14px)',
     padding: '14px 8px 12px',
     textAlign: 'center',
     position: 'relative',
     overflow: 'hidden',
-    boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
+    boxShadow: ATH_CARD_SHADOW,
     minHeight: 104,
     display: 'flex',
     flexDirection: 'column',
@@ -171,23 +173,23 @@ export const LabsKpiCard: React.FC<{ icon: React.ReactNode; label: string; value
     justifyContent: 'center',
   }}>
     <div style={{ position:'absolute', top:-12, right:-12, width:52, height:52, borderRadius:'50%', background: labsWithAlpha(color, '10') }} />
-    <div style={{ marginBottom:6, color, display:'flex', justifyContent:'center', filter:'drop-shadow(0 2px 8px rgba(0,0,0,0.4))' }}>{icon}</div>
+    <div style={{ marginBottom:6, color, display:'flex', justifyContent:'center' }}>{icon}</div>
     <div style={{ fontSize:26, fontWeight:900, color, lineHeight:1, fontVariantNumeric:'tabular-nums', letterSpacing:-0.5 }}>{value}</div>
-    <div style={{ fontSize:9, fontWeight:800, color:'#fff', marginTop:4, letterSpacing:0.6, textTransform:'uppercase', opacity:0.95 }}>{label}</div>
-    {sub && <div style={{ fontSize:11, color:'#fff', marginTop:2, fontWeight:600 }}>{sub}</div>}
+    <div style={{ fontSize:9, fontWeight:800, color:'var(--text-dim, rgba(248,250,252,0.68))', marginTop:4, letterSpacing:0.6, textTransform:'uppercase', opacity:0.95 }}>{label}</div>
+    {sub && <div style={{ fontSize:11, color:'var(--text-muted, rgba(248,250,252,0.58))', marginTop:2, fontWeight:600 }}>{sub}</div>}
   </div>
 );
 
 export const LabsProgressBar: React.FC<{ value: number; color?: string; height?: number; showPct?: boolean }> = ({ value, color = LABS_ACCENT, height = 6, showPct }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
-    <div style={{ flex: 1, height, background: 'rgba(255,255,255,0.06)', borderRadius: 999, overflow: 'hidden' }}>
+    <div style={{ flex: 1, height, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', borderRadius: 999, overflow: 'hidden' }}>
       <div style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', background: color, borderRadius: 999, transition: 'width 0.5s ease' }} />
     </div>
     {showPct && <span style={{ fontSize: 10, fontWeight: 800, color, minWidth: 28, textAlign: 'right' }}>{Math.round(value)}%</span>}
   </div>
 );
 
-export const LabsRing: React.FC<{ value: number; size?: number; stroke?: number; color?: string; bg?: string; children?: React.ReactNode }> = ({ value, size = 52, stroke = 5, color = LABS_ACCENT, bg = 'rgba(255,255,255,0.07)', children }) => {
+export const LabsRing: React.FC<{ value: number; size?: number; stroke?: number; color?: string; bg?: string; children?: React.ReactNode }> = ({ value, size = 52, stroke = 5, color = LABS_ACCENT, bg = 'var(--surface-subtle, rgba(255,255,255,0.045))', children }) => {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const off = c * (1 - Math.max(0, Math.min(100, value)) / 100);
@@ -213,9 +215,9 @@ export const LabsBadge: React.FC<{ color: string; bg?: string; children: React.R
 
 export const LabsEmpty: React.FC<{ icon: React.ReactNode; title: string; desc: string; action?: React.ReactNode }> = ({ icon, title, desc, action }) => (
   <div className="labs-empty" style={{ ...LABS_CARD_FLAT, textAlign: 'center', padding: 24, borderStyle: 'dashed' }}>
-    <div style={{ marginBottom: 10, color: '#fff', display: 'flex', justifyContent: 'center', opacity: 0.9 }}>{icon}</div>
-    <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginBottom: 6 }}>{title}</div>
-    <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: action ? 12 : 0 }}>{desc}</div>
+    <div style={{ marginBottom: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', display: 'flex', justifyContent: 'center', opacity: 0.9 }}>{icon}</div>
+    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>{title}</div>
+    <div style={{ fontSize: 12, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.5, marginBottom: action ? 12 : 0 }}>{desc}</div>
     {action}
   </div>
 );

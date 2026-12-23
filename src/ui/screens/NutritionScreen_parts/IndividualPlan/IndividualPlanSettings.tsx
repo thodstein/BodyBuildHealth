@@ -536,7 +536,7 @@ export const IndividualPlanSettings: React.FC = () => {
             maxWidth: 380,
             padding: 16,
             borderRadius: 16,
-            background: '#18181b',
+            background: 'var(--surface-1, #12161d)',
             border: '1px solid rgba(255,255,255,0.15)',
           }}
         >
@@ -576,7 +576,7 @@ export const IndividualPlanSettings: React.FC = () => {
               padding: '8px',
               borderRadius: 8,
               border: '1px solid rgba(255,255,255,0.15)',
-              background: '#202023',
+              background: 'var(--surface-2, #181d26)',
               color: '#fff',
               cursor: 'pointer',
               fontSize: 10,
@@ -961,7 +961,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 padding: '6px 8px',
                 marginBottom: 7,
                 background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.07)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 borderRadius: 8,
                 lineHeight: 1.6,
               }}
@@ -1238,7 +1238,7 @@ export const IndividualPlanSettings: React.FC = () => {
               padding: 9,
               borderRadius: 8,
               cursor: 'pointer',
-              background: '#202023',
+              background: 'var(--surface-2, #181d26)',
               border: '1px solid rgba(96,165,250,0.3)',
               color: '#60a5fa',
               fontSize: 10,
@@ -1423,7 +1423,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 flex: 1,
                 padding: '6px 8px',
                 borderRadius: 7,
-                border: '1px solid rgba(255,255,255,0.08)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: 'rgba(255,255,255,0.03)',
                 color: 'rgba(255,255,255,0.6)',
                 fontSize: 9,
@@ -1492,8 +1492,8 @@ export const IndividualPlanSettings: React.FC = () => {
                   cursor: 'pointer',
                   fontSize: 9,
                   fontWeight: 700,
-                  background: plannerMode === mode.id ? `${mode.color}22` : '#202023',
-                  border: plannerMode === mode.id ? `1px solid ${mode.color}` : '1px solid rgba(255,255,255,0.06)',
+                  background: plannerMode === mode.id ? `${mode.color}22` : 'var(--surface-2, #181d26)',
+                  border: plannerMode === mode.id ? `1px solid ${mode.color}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: plannerMode === mode.id ? mode.color : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -1535,9 +1535,9 @@ export const IndividualPlanSettings: React.FC = () => {
                 cursor: 'pointer',
                 background:
                   generationMode === 'products'
-                    ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(0,200,160,0.10))'
-                    : '#202023',
-                border: generationMode === 'products' ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
+                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                    : 'var(--surface-2, #181d26)',
+                border: generationMode === 'products' ? '2px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 boxShadow: generationMode === 'products' ? '0 4px 16px rgba(0,230,138,0.15)' : 'none',
                 minHeight: 64,
               }}
@@ -1573,9 +1573,9 @@ export const IndividualPlanSettings: React.FC = () => {
                 cursor: 'pointer',
                 background:
                   generationMode === 'recipes'
-                    ? 'linear-gradient(135deg, rgba(249,115,22,0.16), rgba(245,158,11,0.10))'
-                    : '#202023',
-                border: generationMode === 'recipes' ? '2px solid #f97316' : '1px solid rgba(255,255,255,0.08)',
+                    ? 'rgba(245,158,11,0.14)'
+                    : 'var(--surface-2, #181d26)',
+                border: generationMode === 'recipes' ? '2px solid #f97316' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 boxShadow: generationMode === 'recipes' ? '0 4px 16px rgba(249,115,22,0.18)' : 'none',
                 minHeight: 64,
               }}
@@ -1632,8 +1632,8 @@ export const IndividualPlanSettings: React.FC = () => {
                   cursor: 'pointer',
                   fontSize: 9,
                   fontWeight: 700,
-                  background: weightMode === m.id ? 'rgba(96,165,250,0.14)' : '#202023',
-                  border: weightMode === m.id ? '1px solid #60a5fa' : '1px solid rgba(255,255,255,0.06)',
+                  background: weightMode === m.id ? 'rgba(96,165,250,0.14)' : 'var(--surface-2, #181d26)',
+                  border: weightMode === m.id ? '1px solid #60a5fa' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: weightMode === m.id ? '#60a5fa' : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -1667,8 +1667,8 @@ export const IndividualPlanSettings: React.FC = () => {
               fontWeight: 700,
               background:
                 generationMode === 'recipes'
-                  ? 'linear-gradient(135deg,#f97316,#ea580c)'
-                  : 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                  ? 'var(--warning, #ffa502)'
+                  : 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               border: 'none',
               color: '#fff',
               boxShadow:
@@ -1749,7 +1749,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontSize: 9,
                 fontWeight: 600,
                 background: (labs || []).length > 0 ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)',
-                border: (labs || []).length > 0 ? '1px solid rgba(0,230,138,0.2)' : '1px solid rgba(255,255,255,0.06)',
+                border: (labs || []).length > 0 ? '1px solid rgba(0,230,138,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: (labs || []).length > 0 ? '#00e68a' : 'rgba(255,255,255,0.5)',
                 opacity: (labs || []).length > 0 ? 1 : 0.5,
               }}
@@ -1808,7 +1808,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontSize: 9,
                 fontWeight: 600,
                 textAlign: 'left',
-                background: batchCooking ? 'rgba(34,197,94,0.08)' : '#202023',
+                background: batchCooking ? 'rgba(34,197,94,0.08)' : 'var(--surface-2, #181d26)',
                 border: `1px solid ${batchCooking ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.1)'}`,
                 color: batchCooking ? '#22c55e' : 'rgba(255,255,255,0.5)',
               }}
@@ -1852,7 +1852,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontSize: 9,
                 fontWeight: 600,
                 textAlign: 'left',
-                background: intraWorkoutEnabled ? 'rgba(34,197,94,0.08)' : '#202023',
+                background: intraWorkoutEnabled ? 'rgba(34,197,94,0.08)' : 'var(--surface-2, #181d26)',
                 border: `1px solid ${intraWorkoutEnabled ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.1)'}`,
                 color: intraWorkoutEnabled ? '#22c55e' : 'rgba(255,255,255,0.5)',
               }}
@@ -1995,7 +1995,7 @@ export const IndividualPlanSettings: React.FC = () => {
                             fontSize: 9,
                             fontWeight: 600,
                             background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             color: 'rgba(255,255,255,0.6)',
                           }}
                         >
@@ -2214,7 +2214,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 9,
                     fontWeight: 600,
                     textAlign: 'left',
-                    background: twoADay ? 'rgba(56,189,248,0.12)' : '#202023',
+                    background: twoADay ? 'rgba(56,189,248,0.12)' : 'var(--surface-2, #181d26)',
                     border: `1px solid ${twoADay ? 'rgba(56,189,248,0.4)' : 'rgba(255,255,255,0.1)'}`,
                     color: twoADay ? '#38bdf8' : 'rgba(255,255,255,0.65)',
                   }}
@@ -2237,7 +2237,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontSize: 9,
                 fontWeight: 600,
                 textAlign: 'left',
-                background: glp1Mode ? 'rgba(34,197,94,0.12)' : '#202023',
+                background: glp1Mode ? 'rgba(34,197,94,0.12)' : 'var(--surface-2, #181d26)',
                 border: `1px solid ${glp1Mode ? 'rgba(34,197,94,0.38)' : 'rgba(255,255,255,0.1)'}`,
                 color: glp1Mode ? '#4ade80' : 'rgba(255,255,255,0.65)',
               }}
@@ -2258,7 +2258,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontSize: 9,
                 fontWeight: 600,
                 textAlign: 'left',
-                background: contestPrepPeakOverride ? 'rgba(245,158,11,0.12)' : '#202023',
+                background: contestPrepPeakOverride ? 'rgba(245,158,11,0.12)' : 'var(--surface-2, #181d26)',
                 border: `1px solid ${contestPrepPeakOverride ? 'rgba(245,158,11,0.38)' : 'rgba(255,255,255,0.1)'}`,
                 color: contestPrepPeakOverride ? '#fbbf24' : 'rgba(255,255,255,0.65)',
               }}
@@ -2280,7 +2280,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontSize: 9,
                   fontWeight: 600,
                   textAlign: 'left',
-                  background: irregularCycleOrOcp ? 'rgba(244,114,182,0.12)' : '#202023',
+                  background: irregularCycleOrOcp ? 'rgba(244,114,182,0.12)' : 'var(--surface-2, #181d26)',
                   border: `1px solid ${irregularCycleOrOcp ? 'rgba(244,114,182,0.38)' : 'rgba(255,255,255,0.1)'}`,
                   color: irregularCycleOrOcp ? '#f472b6' : 'rgba(255,255,255,0.65)',
                 }}
@@ -2355,8 +2355,8 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 9,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    background: v2Phase === ph ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-                    border: v2Phase === ph ? 'none' : '1px solid rgba(255,255,255,0.06)',
+                    background: v2Phase === ph ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                    border: v2Phase === ph ? 'none' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: v2Phase === ph ? '#000' : 'rgba(255,255,255,0.7)',
                   }}
                 >
@@ -2400,7 +2400,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontSize: 9,
                 fontWeight: 600,
                 background: (labs || []).length > 0 ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)',
-                border: (labs || []).length > 0 ? '1px solid rgba(0,230,138,0.2)' : '1px solid rgba(255,255,255,0.06)',
+                border: (labs || []).length > 0 ? '1px solid rgba(0,230,138,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: (labs || []).length > 0 ? '#00e68a' : 'rgba(255,255,255,0.5)',
                 marginBottom: 6,
               }}
@@ -2681,7 +2681,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           background: inj.trainLinked ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.05)',
                           border: inj.trainLinked
                             ? '1px solid rgba(0,230,138,0.3)'
-                            : '1px solid rgba(255,255,255,0.06)',
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: inj.trainLinked ? '#00e68a' : '#fff',
                         }}
                       >
@@ -2707,7 +2707,7 @@ export const IndividualPlanSettings: React.FC = () => {
                             border:
                               inj.trainTiming === t
                                 ? '1px solid rgba(59,130,246,0.3)'
-                                : '1px solid rgba(255,255,255,0.06)',
+                                : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             color: inj.trainTiming === t ? '#60a5fa' : '#fff',
                           }}
                         >
@@ -2769,7 +2769,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   width: 340,
                   padding: 20,
                   borderRadius: 16,
-                  background: '#18181b',
+                  background: 'var(--surface-1, #12161d)',
                   border: '1px solid rgba(255,255,255,0.15)',
                   boxShadow: '0 8px 40px rgba(0,0,0,0.4)',
                 }}
@@ -2809,7 +2809,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           cursor: 'pointer',
                           textAlign: 'center',
                           background: injType === dt.id ? 'rgba(6,182,212,0.15)' : 'rgba(255,255,255,0.03)',
-                          border: injType === dt.id ? '1px solid #06b6d4' : '1px solid rgba(255,255,255,0.06)',
+                          border: injType === dt.id ? '1px solid #06b6d4' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: injType === dt.id ? '#06b6d4' : 'rgba(255,255,255,0.7)',
                           fontWeight: injType === dt.id ? 700 : 400,
                           fontSize: 10,
@@ -2891,7 +2891,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           fontWeight: 700,
                           background: injUnit === u ? 'rgba(139,92,246,0.14)' : 'rgba(255,255,255,0.03)',
                           border:
-                            injUnit === u ? '1px solid rgba(139,92,246,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                            injUnit === u ? '1px solid rgba(139,92,246,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: injUnit === u ? '#a78bfa' : '#fff',
                         }}
                       >
@@ -2920,7 +2920,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           fontSize: 9,
                           fontWeight: 600,
                           background: injEster === e.id ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.03)',
-                          border: injEster === e.id ? '1px solid #06b6d4' : '1px solid rgba(255,255,255,0.06)',
+                          border: injEster === e.id ? '1px solid #06b6d4' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: injEster === e.id ? '#06b6d4' : 'rgba(255,255,255,0.7)',
                         }}
                       >
@@ -2938,7 +2938,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       borderRadius: 10,
                       cursor: 'pointer',
                       border: '1px solid rgba(255,255,255,0.15)',
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       color: '#fff',
                       fontSize: 10,
                       fontWeight: 600,
@@ -2989,7 +2989,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       borderRadius: 10,
                       cursor: 'pointer',
                       border: 'none',
-                      background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                       color: '#000',
                       fontSize: 10,
                       fontWeight: 700,
@@ -3022,7 +3022,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   maxHeight: '80vh',
                   padding: 16,
                   borderRadius: 16,
-                  background: '#18181b',
+                  background: 'var(--surface-1, #12161d)',
                   border: '1px solid rgba(255,255,255,0.15)',
                   overflowY: 'auto',
                 }}
@@ -3070,7 +3070,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           cursor: 'pointer',
                           textAlign: 'center',
                           background: injType === d ? 'rgba(6,182,212,0.15)' : 'rgba(255,255,255,0.03)',
-                          border: injType === d ? '2px solid #06b6d4' : '1px solid rgba(255,255,255,0.06)',
+                          border: injType === d ? '2px solid #06b6d4' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: injType === d ? '#06b6d4' : 'rgba(255,255,255,0.8)',
                           fontWeight: injType === d ? 700 : 400,
                           fontSize: 9,
@@ -3091,7 +3091,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     padding: '8px',
                     borderRadius: 8,
                     border: '1px solid rgba(255,255,255,0.15)',
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     color: '#fff',
                     cursor: 'pointer',
                     fontSize: 10,
@@ -3135,7 +3135,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 9,
                     fontWeight: 600,
                     cursor: 'pointer',
-                    background: v2Pharma[p.id] ? p.color + '20' : '#202023',
+                    background: v2Pharma[p.id] ? p.color + '20' : 'var(--surface-2, #181d26)',
                     border: v2Pharma[p.id] ? `1px solid ${p.color}40` : '1px solid rgba(255,255,255,0.04)',
                     color: v2Pharma[p.id] ? p.color : 'rgba(255,255,255,0.5)',
                   }}
@@ -3245,7 +3245,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   maxHeight: '85vh',
                   padding: 16,
                   borderRadius: 16,
-                  background: '#18181b',
+                  background: 'var(--surface-1, #12161d)',
                   border: '1px solid rgba(255,255,255,0.15)',
                   overflowY: 'auto',
                 }}
@@ -3344,7 +3344,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     padding: '8px',
                     borderRadius: 8,
                     border: '1px solid rgba(255,255,255,0.15)',
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     color: '#fff',
                     cursor: 'pointer',
                     fontSize: 10,
@@ -3430,8 +3430,8 @@ export const IndividualPlanSettings: React.FC = () => {
                       cursor: 'pointer',
                       fontSize: 9,
                       fontWeight: 600,
-                      background: trainScheduleType === opt.id ? 'rgba(34,197,94,0.2)' : '#202023',
-                      border: trainScheduleType === opt.id ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.06)',
+                      background: trainScheduleType === opt.id ? 'rgba(34,197,94,0.2)' : 'var(--surface-2, #181d26)',
+                      border: trainScheduleType === opt.id ? '1px solid #22c55e' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: trainScheduleType === opt.id ? '#22c55e' : 'rgba(255,255,255,0.7)',
                     }}
                   >
@@ -3498,7 +3498,7 @@ export const IndividualPlanSettings: React.FC = () => {
                             borderRadius: '50%',
                             cursor: 'pointer',
                             border: isTrain ? '2px solid #22c55e' : '2px solid #3f3f46',
-                            background: isTrain ? 'rgba(34,197,94,0.2)' : '#202023',
+                            background: isTrain ? 'rgba(34,197,94,0.2)' : 'var(--surface-2, #181d26)',
                             color: isTrain ? '#22c55e' : 'rgba(255,255,255,0.85)',
                             fontSize: 9,
                             fontWeight: isTrain ? 800 : 500,
@@ -3557,7 +3557,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           fontSize: 9,
                           fontWeight: 700,
                           background: heavyTrainDay === label ? 'rgba(249,115,22,0.2)' : 'rgba(255,255,255,0.03)',
-                          border: heavyTrainDay === label ? '1px solid #f97316' : '1px solid rgba(255,255,255,0.06)',
+                          border: heavyTrainDay === label ? '1px solid #f97316' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           color: heavyTrainDay === label ? '#fb923c' : 'rgba(255,255,255,0.7)',
                         }}
                       >
@@ -3583,7 +3583,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     cursor: 'pointer',
                     fontSize: 9,
                     fontWeight: 600,
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     border: '1px solid rgba(96,165,250,0.3)',
                     color: '#60a5fa',
                   }}
@@ -3724,7 +3724,7 @@ export const IndividualPlanSettings: React.FC = () => {
             cursor: 'pointer',
             fontSize: 9,
             fontWeight: 700,
-            background: '#202023',
+            background: 'var(--surface-2, #181d26)',
             border: '1px solid rgba(255,255,255,0.1)',
             color: 'rgba(255,255,255,0.8)',
             marginBottom: 8,
@@ -3763,7 +3763,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 cursor: 'pointer',
                 fontSize: 9,
                 fontWeight: 600,
-                background: '#202023',
+                background: 'var(--surface-2, #181d26)',
                 border: '1px solid rgba(255,255,255,0.1)',
                 color: 'rgba(255,255,255,0.7)',
               }}
@@ -3830,8 +3830,8 @@ export const IndividualPlanSettings: React.FC = () => {
                     cursor: 'pointer',
                     fontSize: 9,
                     fontWeight: 600,
-                    background: kbjuMode === mode ? `${colors[mode]}20` : '#202023',
-                    border: kbjuMode === mode ? `1px solid ${colors[mode]}` : '1px solid rgba(255,255,255,0.06)',
+                    background: kbjuMode === mode ? `${colors[mode]}20` : 'var(--surface-2, #181d26)',
+                    border: kbjuMode === mode ? `1px solid ${colors[mode]}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: kbjuMode === mode ? '#000' : 'rgba(255,255,255,0.7)',
                   }}
                 >
@@ -3911,7 +3911,7 @@ export const IndividualPlanSettings: React.FC = () => {
                             textAlign: 'center',
                             borderRadius: 10,
                             padding: '8px 4px',
-                            background: `linear-gradient(135deg, ${m.c}12, transparent)`,
+                            background: `${m.c}12`,
                             border: `1px solid ${m.c}25`,
                             position: 'relative',
                             overflow: 'hidden',
@@ -3978,7 +3978,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       Распределение макронутриентов
                     </div>
                     <div
-                      style={{ height: 8, borderRadius: 4, background: '#202023', overflow: 'hidden', display: 'flex' }}
+                      style={{ height: 8, borderRadius: 4, background: 'var(--surface-2, #181d26)', overflow: 'hidden', display: 'flex' }}
                     >
                       <div
                         style={{
@@ -4119,7 +4119,7 @@ export const IndividualPlanSettings: React.FC = () => {
                               textAlign: 'center',
                               borderRadius: 10,
                               padding: '8px 4px',
-                              background: `linear-gradient(135deg, ${m.c}12, transparent)`,
+                              background: `${m.c}12`,
                               border: `1px solid ${m.c}25`,
                               position: 'relative',
                               overflow: 'hidden',
@@ -4211,7 +4211,7 @@ export const IndividualPlanSettings: React.FC = () => {
                         style={{
                           height: 8,
                           borderRadius: 4,
-                          background: '#202023',
+                          background: 'var(--surface-2, #181d26)',
                           overflow: 'hidden',
                           display: 'flex',
                         }}
@@ -4294,7 +4294,7 @@ export const IndividualPlanSettings: React.FC = () => {
                             textAlign: 'center',
                             borderRadius: 10,
                             padding: '8px 4px',
-                            background: `linear-gradient(135deg, ${m.c}12, transparent)`,
+                            background: `${m.c}12`,
                             border: `1px solid ${m.c}25`,
                             position: 'relative',
                             overflow: 'hidden',
@@ -4532,8 +4532,8 @@ export const IndividualPlanSettings: React.FC = () => {
                     borderRadius: 12,
                     cursor: 'pointer',
                     textAlign: 'left',
-                    background: isActive ? `${b.color}18` : '#202023',
-                    border: isActive ? `2px solid ${b.color}` : '1px solid rgba(255,255,255,0.06)',
+                    background: isActive ? `${b.color}18` : 'var(--surface-2, #181d26)',
+                    border: isActive ? `2px solid ${b.color}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: isActive ? b.color : 'rgba(255,255,255,0.85)',
                     fontWeight: isActive ? 700 : 500,
                     transition: 'all 0.2s',
@@ -4583,8 +4583,8 @@ export const IndividualPlanSettings: React.FC = () => {
                   borderRadius: 12,
                   cursor: 'pointer',
                   textAlign: 'center',
-                  background: varietyLevel === v.id ? `${v.color}18` : '#202023',
-                  border: varietyLevel === v.id ? `2px solid ${v.color}` : '1px solid rgba(255,255,255,0.06)',
+                  background: varietyLevel === v.id ? `${v.color}18` : 'var(--surface-2, #181d26)',
+                  border: varietyLevel === v.id ? `2px solid ${v.color}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: varietyLevel === v.id ? '#fff' : 'rgba(255,255,255,0.7)',
                   fontWeight: varietyLevel === v.id ? 700 : 500,
                   fontSize: 10,
@@ -4621,8 +4621,8 @@ export const IndividualPlanSettings: React.FC = () => {
                   borderRadius: 10,
                   cursor: 'pointer',
                   textAlign: 'left',
-                  background: varietyStrictness === id ? 'rgba(139,92,246,0.14)' : '#202023',
-                  border: varietyStrictness === id ? '1px solid #8b5cf6' : '1px solid rgba(255,255,255,0.06)',
+                  background: varietyStrictness === id ? 'rgba(139,92,246,0.14)' : 'var(--surface-2, #181d26)',
+                  border: varietyStrictness === id ? '1px solid #8b5cf6' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: varietyStrictness === id ? '#c4b5fd' : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -4653,8 +4653,8 @@ export const IndividualPlanSettings: React.FC = () => {
                   borderRadius: 10,
                   cursor: 'pointer',
                   textAlign: 'left',
-                  background: hvStyle === id ? 'rgba(34,197,94,0.14)' : '#202023',
-                  border: hvStyle === id ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.06)',
+                  background: hvStyle === id ? 'rgba(34,197,94,0.14)' : 'var(--surface-2, #181d26)',
+                  border: hvStyle === id ? '1px solid #22c55e' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: hvStyle === id ? '#86efac' : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -4708,7 +4708,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 gap: 5,
                 marginBottom: 10,
                 paddingBottom: 10,
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
+                borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               {PROTEIN_PRESETS.map((p) => {
@@ -4734,8 +4734,8 @@ export const IndividualPlanSettings: React.FC = () => {
                         borderRadius: 12,
                         cursor: presetDisabled ? 'not-allowed' : 'pointer',
                         textAlign: 'center',
-                        background: proteinPreset === p.id ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-                        border: proteinPreset === p.id ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
+                        background: proteinPreset === p.id ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                        border: proteinPreset === p.id ? '2px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         color: proteinPreset === p.id ? '#000' : 'rgba(255,255,255,0.7)',
                         fontWeight: proteinPreset === p.id ? 800 : 500,
                         fontSize: 10,
@@ -4789,8 +4789,8 @@ export const IndividualPlanSettings: React.FC = () => {
                     cursor: disabled ? 'not-allowed' : 'pointer',
                     textAlign: 'center',
                     opacity: disabled ? 0.45 : 1,
-                    background: active ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-                    border: active ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
+                    background: active ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                    border: active ? '2px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: active ? '#000' : 'rgba(255,255,255,0.7)',
                     fontWeight: active ? 800 : 500,
                     fontSize: 10,
@@ -4838,8 +4838,8 @@ export const IndividualPlanSettings: React.FC = () => {
                   textAlign: 'left',
                   fontSize: 9,
                   fontWeight: 700,
-                  background: strictFlesh ? 'rgba(0,230,138,0.12)' : '#202023',
-                  border: strictFlesh ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.06)',
+                  background: strictFlesh ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
+                  border: strictFlesh ? '1px solid rgba(0,230,138,0.4)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: strictFlesh ? '#00e68a' : 'rgba(255,255,255,0.75)',
                   marginBottom: 4,
                 }}
@@ -4921,8 +4921,8 @@ export const IndividualPlanSettings: React.FC = () => {
                         cursor: 'pointer',
                         fontSize: 9,
                         fontWeight: on ? 800 : 600,
-                        background: on ? 'rgba(0,230,138,0.14)' : '#202023',
-                        border: on ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
+                        background: on ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
+                        border: on ? '1px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         color: on ? '#00e68a' : 'rgba(255,255,255,0.7)',
                       }}
                     >
@@ -4969,7 +4969,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontSize: 9,
                   fontWeight: 600,
                   textAlign: 'left',
-                  background: morningTrainLoad ? 'rgba(59,130,246,0.12)' : '#202023',
+                  background: morningTrainLoad ? 'rgba(59,130,246,0.12)' : 'var(--surface-2, #181d26)',
                   border: `1px solid ${morningTrainLoad ? 'rgba(59,130,246,0.4)' : 'rgba(255,255,255,0.1)'}`,
                   color: morningTrainLoad ? '#60a5fa' : 'rgba(255,255,255,0.5)',
                 }}
@@ -5081,7 +5081,7 @@ export const IndividualPlanSettings: React.FC = () => {
                 fontWeight: 600,
                 cursor: 'pointer',
                 background: workScheduleEnabled ? 'rgba(96,165,250,0.1)' : 'rgba(255,255,255,0.04)',
-                border: workScheduleEnabled ? '1px solid rgba(96,165,250,0.2)' : '1px solid rgba(255,255,255,0.06)',
+                border: workScheduleEnabled ? '1px solid rgba(96,165,250,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: workScheduleEnabled ? '#60a5fa' : 'rgba(255,255,255,0.5)',
               }}
             >
@@ -5115,7 +5115,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       border:
                         workScheduleType === t.id
                           ? '1px solid rgba(96,165,250,0.3)'
-                          : '1px solid rgba(255,255,255,0.06)',
+                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: workScheduleType === t.id ? '#60a5fa' : 'rgba(255,255,255,0.6)',
                     }}
                   >
@@ -5180,7 +5180,7 @@ export const IndividualPlanSettings: React.FC = () => {
                             fontSize: 9,
                             fontWeight: sel ? 800 : 500,
                             background: sel ? 'rgba(96,165,250,0.2)' : 'rgba(255,255,255,0.03)',
-                            border: sel ? '2px solid #60a5fa' : '1px solid rgba(255,255,255,0.08)',
+                            border: sel ? '2px solid #60a5fa' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             color: sel ? '#60a5fa' : 'rgba(255,255,255,0.7)',
                             transition: 'all 0.15s',
                           }}
@@ -5469,7 +5469,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     cursor: 'pointer',
                     fontSize: 10,
                     background: sel ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.03)',
-                    border: sel ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                    border: sel ? '1px solid rgba(34,197,94,0.3)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: sel ? '#22c55e' : 'rgba(255,255,255,0.5)',
                   }}
                 >
@@ -5508,7 +5508,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   background: (intolerances as any)[key] ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.03)',
                   border: (intolerances as any)[key]
                     ? '1px solid rgba(239,68,68,0.25)'
-                    : '1px solid rgba(255,255,255,0.06)',
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: (intolerances as any)[key] ? '#ef4444' : 'rgba(255,255,255,0.7)',
                 }}
               >
@@ -5547,7 +5547,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 10,
                     fontWeight: 600,
                     background: sel ? 'rgba(167,139,250,0.15)' : 'rgba(255,255,255,0.03)',
-                    border: sel ? '1px solid rgba(167,139,250,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                    border: sel ? '1px solid rgba(167,139,250,0.3)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: sel ? '#a78bfa' : 'rgba(255,255,255,0.7)',
                   }}
                 >
@@ -5582,9 +5582,9 @@ export const IndividualPlanSettings: React.FC = () => {
                     cursor: 'pointer',
                     textAlign: 'left',
                     width: '100%',
-                    background: active ? 'rgba(6,182,212,0.25)' : '#202023',
+                    background: active ? 'rgba(6,182,212,0.25)' : 'var(--surface-2, #181d26)',
                     boxShadow: active ? '0 2px 12px rgba(6,182,212,0.3)' : 'none',
-                    border: active ? '1.5px solid #06b6d4' : '1px solid rgba(255,255,255,0.06)',
+                    border: active ? '1.5px solid #06b6d4' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     transition: 'all 0.2s',
                   }}
                 >
@@ -5659,7 +5659,7 @@ export const IndividualPlanSettings: React.FC = () => {
               justifyContent: 'space-between',
               padding: '8px 10px',
               borderRadius: 10,
-              background: eveningLowCarb ? 'rgba(99,102,241,0.12)' : '#202023',
+              background: eveningLowCarb ? 'rgba(99,102,241,0.12)' : 'var(--surface-2, #181d26)',
               border: `1px solid ${eveningLowCarb ? '#6366f1' : 'rgba(255,255,255,0.06)'}`,
             }}
           >
@@ -5720,8 +5720,8 @@ export const IndividualPlanSettings: React.FC = () => {
               marginTop: 6,
               padding: '8px 10px',
               borderRadius: 10,
-              background: '#202023',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div>
@@ -6173,8 +6173,8 @@ export const IndividualPlanSettings: React.FC = () => {
                       borderRadius: 10,
                       cursor: 'pointer',
                       textAlign: 'center',
-                      background: recentPreset === p.id ? group.color : '#202023',
-                      border: recentPreset === p.id ? '2px solid ' + group.color : '1px solid rgba(255,255,255,0.06)',
+                      background: recentPreset === p.id ? group.color : 'var(--surface-2, #181d26)',
+                      border: recentPreset === p.id ? '2px solid ' + group.color : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: recentPreset === p.id ? '#000' : 'rgba(255,255,255,0.85)',
                       fontSize: 9,
                       fontWeight: recentPreset === p.id ? 800 : 600,
@@ -6185,7 +6185,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       (e.currentTarget as HTMLElement).style.borderColor = group.color;
                     }}
                     onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = '#202023';
+                      (e.currentTarget as HTMLElement).style.background = 'var(--surface-2, #181d26)';
                       (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.15)';
                     }}
                   >
@@ -6305,8 +6305,8 @@ export const IndividualPlanSettings: React.FC = () => {
               gap: 8,
               padding: '6px 8px',
               borderRadius: 8,
-              background: favoritesOnly ? 'rgba(0,230,138,0.1)' : '#202023',
-              border: favoritesOnly ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.06)',
+              background: favoritesOnly ? 'rgba(0,230,138,0.1)' : 'var(--surface-2, #181d26)',
+              border: favoritesOnly ? '1px solid rgba(0,230,138,0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               marginBottom: 6,
             }}
           >
@@ -6372,7 +6372,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     background: breakfastPresetActive(o.id) ? 'rgba(167,139,250,0.15)' : 'rgba(255,255,255,0.03)',
                     border: breakfastPresetActive(o.id)
                       ? '1px solid rgba(167,139,250,0.4)'
-                      : '1px solid rgba(255,255,255,0.06)',
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: breakfastPresetActive(o.id) ? '#c4b5fd' : 'rgba(255,255,255,0.6)',
                     fontWeight: breakfastPresetActive(o.id) ? 700 : 400,
                   }}
@@ -6466,7 +6466,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     maxHeight: '85vh',
                     padding: 16,
                     borderRadius: 16,
-                    background: '#18181b',
+                    background: 'var(--surface-1, #12161d)',
                     border: '1px solid rgba(0,230,138,0.12)',
                     overflowY: 'auto',
                   }}
@@ -6646,7 +6646,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     maxHeight: '85vh',
                     padding: 16,
                     borderRadius: 16,
-                    background: '#18181b',
+                    background: 'var(--surface-1, #12161d)',
                     border: '1px solid rgba(239,68,68,0.12)',
                     overflowY: 'auto',
                   }}
@@ -7050,7 +7050,7 @@ export const IndividualPlanSettings: React.FC = () => {
                         background: metabolicAdaptEnabled ? 'rgba(245,158,11,0.1)' : 'rgba(255,255,255,0.04)',
                         border: metabolicAdaptEnabled
                           ? '1px solid rgba(245,158,11,0.2)'
-                          : '1px solid rgba(255,255,255,0.06)',
+                          : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         color: metabolicAdaptEnabled ? '#f59e0b' : 'rgba(255,255,255,0.5)',
                       }}
                     >
@@ -7094,13 +7094,13 @@ export const IndividualPlanSettings: React.FC = () => {
                         width: '92%',
                         maxWidth: 380,
                         borderRadius: 20,
-                        background: '#18181b',
+                        background: 'var(--surface-1, #12161d)',
                         border: '1px solid rgba(245,158,11,0.12)',
                         overflow: 'hidden',
                         boxShadow: '0 16px 60px rgba(0,0,0,0.5)',
                       }}
                     >
-                      <div style={{ height: 3, background: 'linear-gradient(90deg,#f59e0b,#f97316)' }} />
+                      <div style={{ height: 3, background: 'var(--warning, #ffa502)' }} />
                       <div style={{ padding: '16px 20px 20px' }}>
                         <div
                           style={{
@@ -7192,7 +7192,7 @@ export const IndividualPlanSettings: React.FC = () => {
                               fontSize: 10,
                               fontWeight: 600,
                               border: '1px solid rgba(255,255,255,0.1)',
-                              background: '#202023',
+                              background: 'var(--surface-2, #181d26)',
                               color: 'rgba(255,255,255,0.85)',
                             }}
                           >
@@ -7211,7 +7211,7 @@ export const IndividualPlanSettings: React.FC = () => {
                               fontSize: 10,
                               fontWeight: 700,
                               border: 'none',
-                              background: 'linear-gradient(135deg,#f59e0b,#f97316)',
+                              background: 'var(--warning, #ffa502)',
                               color: '#fff',
                               boxShadow: '0 4px 12px rgba(245,158,11,0.2)',
                             }}
@@ -7260,7 +7260,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontWeight: 600,
                   cursor: 'pointer',
                   background: cravingMode ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.04)',
-                  border: cravingMode ? '1px solid rgba(239,68,68,0.2)' : '1px solid rgba(255,255,255,0.06)',
+                  border: cravingMode ? '1px solid rgba(239,68,68,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: cravingMode ? '#ef4444' : 'rgba(255,255,255,0.5)',
                 }}
               >
@@ -7292,7 +7292,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       borderRadius: '50%',
                       cursor: 'pointer',
                       border: '2px solid #3f3f46',
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       color: '#ef4444',
                       fontSize: 14,
                       fontWeight: 800,
@@ -7311,7 +7311,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       borderRadius: '50%',
                       cursor: 'pointer',
                       border: '2px solid #3f3f46',
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       color: '#ef4444',
                       fontSize: 14,
                       fontWeight: 800,
@@ -7360,7 +7360,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   fontWeight: 600,
                   cursor: 'pointer',
                   background: lazyDayMode ? 'rgba(245,158,11,0.1)' : 'rgba(255,255,255,0.04)',
-                  border: lazyDayMode ? '1px solid rgba(245,158,11,0.2)' : '1px solid rgba(255,255,255,0.06)',
+                  border: lazyDayMode ? '1px solid rgba(245,158,11,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   color: lazyDayMode ? '#f59e0b' : 'rgba(255,255,255,0.5)',
                 }}
               >
@@ -7391,7 +7391,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       borderRadius: '50%',
                       cursor: 'pointer',
                       border: '2px solid #3f3f46',
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       color: '#f59e0b',
                       fontSize: 14,
                       fontWeight: 800,
@@ -7410,7 +7410,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       borderRadius: '50%',
                       cursor: 'pointer',
                       border: '2px solid #3f3f46',
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       color: '#f59e0b',
                       fontSize: 14,
                       fontWeight: 800,
@@ -7504,7 +7504,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontWeight: 600,
                     cursor: 'pointer',
                     background: specialMealMode ? 'rgba(249,115,22,0.1)' : 'rgba(255,255,255,0.04)',
-                    border: specialMealMode ? '1px solid rgba(249,115,22,0.2)' : '1px solid rgba(255,255,255,0.06)',
+                    border: specialMealMode ? '1px solid rgba(249,115,22,0.2)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: specialMealMode ? '#f97316' : 'rgba(255,255,255,0.5)',
                   }}
                 >
@@ -7535,13 +7535,13 @@ export const IndividualPlanSettings: React.FC = () => {
                   maxWidth: 380,
                   maxHeight: '85vh',
                   borderRadius: 16,
-                  background: '#18181b',
+                  background: 'var(--surface-1, #12161d)',
                   border: '1px solid rgba(249,115,22,0.12)',
                   overflow: 'hidden',
                   boxShadow: '0 16px 60px rgba(0,0,0,0.5)',
                 }}
               >
-                <div style={{ height: 3, background: 'linear-gradient(90deg,#f97316,#fb923c)' }} />
+                <div style={{ height: 3, background: 'var(--warning, #ffa502)' }} />
                 <div style={{ padding: '16px 20px 20px', overflowY: 'auto', maxHeight: 'calc(85vh - 23px)' }}>
                   <div
                     style={{ fontSize: 17, fontWeight: 700, color: '#f97316', marginBottom: 14, letterSpacing: -0.3 }}
@@ -7654,7 +7654,7 @@ export const IndividualPlanSettings: React.FC = () => {
                               fontSize: 11,
                               fontWeight: 700,
                               textAlign: 'center',
-                              background: '#202023',
+                              background: 'var(--surface-2, #181d26)',
                               border: `1px solid ${m.color}30`,
                               color: m.color,
                               outline: 'none',
@@ -7729,7 +7729,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       borderRadius: 10,
                       cursor: 'pointer',
                       border: 'none',
-                      background: 'linear-gradient(135deg,#f97316,#fb923c)',
+                      background: 'var(--warning, #ffa502)',
                       color: '#fff',
                       fontSize: 11,
                       fontWeight: 700,
@@ -7758,7 +7758,7 @@ export const IndividualPlanSettings: React.FC = () => {
                           maxWidth: 380,
                           padding: 16,
                           borderRadius: 16,
-                          background: '#18181b',
+                          background: 'var(--surface-1, #12161d)',
                           border: '1px solid rgba(0,230,138,0.12)',
                           boxShadow: '0 8px 40px rgba(0,0,0,0.4)',
                         }}
@@ -7844,7 +7844,7 @@ export const IndividualPlanSettings: React.FC = () => {
                               borderRadius: 10,
                               cursor: 'pointer',
                               border: '1px solid rgba(255,255,255,0.1)',
-                              background: '#202023',
+                              background: 'var(--surface-2, #181d26)',
                               color: 'rgba(255,255,255,0.85)',
                               fontSize: 10,
                               fontWeight: 600,
@@ -7866,7 +7866,7 @@ export const IndividualPlanSettings: React.FC = () => {
                               borderRadius: 10,
                               cursor: 'pointer',
                               border: 'none',
-                              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                               color: '#000',
                               fontSize: 10,
                               fontWeight: 700,
@@ -7906,14 +7906,14 @@ export const IndividualPlanSettings: React.FC = () => {
               maxWidth: 380,
               maxHeight: '80vh',
               borderRadius: 20,
-              background: '#18181b',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(167,139,250,0.12)',
               overflow: 'hidden',
               boxShadow: '0 16px 60px rgba(0,0,0,0.5)',
             }}
           >
             {/* Header accent */}
-            <div style={{ height: 3, background: 'linear-gradient(90deg,#a78bfa,#7c3aed)' }} />
+            <div style={{ height: 3, background: 'var(--accent-purple, #a78bfa)' }} />
             <div style={{ padding: '16px 20px 20px', overflowY: 'auto', maxHeight: 'calc(80vh - 23px)' }}>
               <div style={{ fontSize: 17, fontWeight: 700, color: '#a78bfa', marginBottom: 2, letterSpacing: -0.3 }}>
                 ⚖️ Адаптация веса
@@ -8257,7 +8257,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 10,
                     fontWeight: 600,
                     border: '1px solid rgba(255,255,255,0.1)',
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     color: 'rgba(255,255,255,0.85)',
                   }}
                 >
@@ -8276,7 +8276,7 @@ export const IndividualPlanSettings: React.FC = () => {
                     fontSize: 10,
                     fontWeight: 700,
                     border: 'none',
-                    background: 'linear-gradient(135deg,#a78bfa,#7c3aed)',
+                    background: 'var(--accent-purple, #a78bfa)',
                     color: '#fff',
                     boxShadow: '0 4px 12px rgba(167,139,250,0.2)',
                   }}
@@ -8399,7 +8399,7 @@ export const IndividualPlanSettings: React.FC = () => {
               maxWidth: 380,
               padding: 16,
               borderRadius: 16,
-              background: '#18181b',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(249,115,22,0.12)',
               boxShadow: '0 8px 40px rgba(0,0,0,0.4)',
             }}
@@ -8426,7 +8426,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       fontSize: 9,
                       fontWeight: 600,
                       background: specialMealType === t.id ? 'rgba(249,115,22,0.15)' : 'rgba(255,255,255,0.03)',
-                      border: specialMealType === t.id ? '1px solid #f97316' : '1px solid rgba(255,255,255,0.06)',
+                      border: specialMealType === t.id ? '1px solid #f97316' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: specialMealType === t.id ? '#f97316' : 'rgba(255,255,255,0.7)',
                     }}
                   >
@@ -8458,7 +8458,7 @@ export const IndividualPlanSettings: React.FC = () => {
                         fontSize: 9,
                         fontWeight: sel ? 800 : 500,
                         background: sel ? 'rgba(249,115,22,0.2)' : 'rgba(255,255,255,0.03)',
-                        border: sel ? '2px solid #f97316' : '1px solid rgba(255,255,255,0.08)',
+                        border: sel ? '2px solid #f97316' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         color: sel ? '#f97316' : 'rgba(255,255,255,0.7)',
                         transition: 'all 0.15s',
                       }}
@@ -8510,7 +8510,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   borderRadius: 10,
                   cursor: 'pointer',
                   border: '1px solid rgba(255,255,255,0.15)',
-                  background: '#202023',
+                  background: 'var(--surface-2, #181d26)',
                   color: '#fff',
                   fontSize: 10,
                   fontWeight: 600,
@@ -8548,7 +8548,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   borderRadius: 10,
                   cursor: 'pointer',
                   border: 'none',
-                  background: 'linear-gradient(135deg,#f97316,#fb923c)',
+                  background: 'var(--warning, #ffa502)',
                   color: '#fff',
                   fontSize: 10,
                   fontWeight: 700,
@@ -8588,7 +8588,7 @@ export const IndividualPlanSettings: React.FC = () => {
           cursor: 'pointer',
           fontSize: 13,
           fontWeight: 700,
-          background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+          background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
           border: 'none',
           color: '#000',
           boxShadow: '0 4px 20px rgba(0,230,138,0.25)',

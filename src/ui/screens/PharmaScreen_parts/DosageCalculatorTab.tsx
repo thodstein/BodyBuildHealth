@@ -77,7 +77,7 @@ const AndrogenicIndexCalculator: React.FC = () => {
   };
 
   return (
-    <div style={{ background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)', borderRadius:14, padding:'14px', boxShadow:'0 6px 18px rgba(0,0,0,0.18)' }}>
+    <div style={{ background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:14, padding:'14px', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
       <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
         <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,230,138,0.12)', border:'1px solid rgba(0,230,138,0.18)', fontSize:12 }}>📊</span>
         <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>Андрогенный индекс стека</span>
@@ -91,7 +91,7 @@ const AndrogenicIndexCalculator: React.FC = () => {
         {aiGrouped.map(g => (
           <div key={g.cls} onClick={() => setAiEsterPopup({ baseClass: g.cls, label: g.label, entryIdx: entries.length - 1 })} style={{
             padding:'10px 9px', borderRadius:12, cursor:'pointer', textAlign:'center',
-            background:'linear-gradient(135deg, rgba(0,230,138,0.12), rgba(0,230,138,0.04))', border:'1px solid rgba(0,230,138,0.22)',
+            background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid rgba(0,230,138,0.22)',
           }}>
             <div style={{ fontSize:11, fontWeight:800, color:'#00e68a', marginBottom:2 }}>{g.label}</div>
             <div style={{ fontSize:10, color:'#fff', fontWeight:600 }}>👆 Выбрать эфир</div>
@@ -103,7 +103,7 @@ const AndrogenicIndexCalculator: React.FC = () => {
           return (
             <div key={id} onClick={() => setDrugFor(0, id)} style={{
               padding:'9px 10px', borderRadius:12, cursor:'pointer',
-              background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)',
+              background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.07)',
             }}>
               <div style={{ fontSize:11, fontWeight:700, color:'#fff', marginBottom:2 }}>{s.name}</div>
               <div style={{ fontSize:10, color:'#fff' }}>AR {DRUG_THRESHOLDS[id]?.androgenicity}%</div>
@@ -132,11 +132,11 @@ const AndrogenicIndexCalculator: React.FC = () => {
           </div>
           <div style={{ display:'flex', gap:8, alignItems:'center' }}>
             <input type="number" value={entry.doseMgWeek} onChange={e => setDoseFor(i, parseFloat(e.target.value) || 0)}
-              style={{ flex:1, padding:'12px 12px', borderRadius:12, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:13, fontWeight:700, boxSizing:'border-box', outline:'none', minHeight:44 }} />
+              style={{ flex:1, padding:'12px 12px', borderRadius:12, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontSize:13, fontWeight:700, boxSizing:'border-box', outline:'none', minHeight:44 }} />
             <span style={{ fontSize:11, color:'#fff', fontWeight:700, whiteSpace:'nowrap' }}>мг/нед</span>
           </div>
           <div style={{ fontSize:10, color:'#fff', marginTop:6, display:'flex', gap:6, alignItems:'center' }}>
-            <span style={{ background:'rgba(255,255,255,0.06)', padding:'2px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>AR {DRUG_THRESHOLDS[entry.drug]?.androgenicity}</span>
+            <span style={{ background:'var(--surface-2, #181d26)', padding:'2px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>AR {DRUG_THRESHOLDS[entry.drug]?.androgenicity}</span>
             <span>· Вклад <b style={{ color:'#fff' }}>{(() => { const dt=DRUG_THRESHOLDS[entry.drug]; const th=dt?.dosePerWeek??300; const df=th>0?entry.doseMgWeek/th:1; return (df*(dt?.androgenicity??0)).toFixed(2); })()}</b></span>
           </div>
         </div>
@@ -149,14 +149,14 @@ const AndrogenicIndexCalculator: React.FC = () => {
         }}>+ Добавить препарат</button>
         <button onClick={calcAI} style={{
           flex:1, minHeight:44, padding:'12px 0', borderRadius:12, border:'1px solid rgba(0,230,138,0.22)',
-          background:'linear-gradient(135deg, #00e68a, #00b368)', color:'#000', fontWeight:800, cursor:'pointer', fontSize:12, boxShadow:'0 4px 12px rgba(0,230,138,0.20)',
+          background:'var(--accent, #00e68a)', color:'#000', fontWeight:800, cursor:'pointer', fontSize:12, boxShadow:'0 4px 12px rgba(0,230,138,0.20)',
         }}>Рассчитать</button>
       </div>
 
       {aiResult !== null && (() => {
         const lite = stackBurdenLite(entries);
         return (
-          <div style={{ marginTop:12, background:'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(0,230,138,0.04))', border:'1px solid rgba(0,230,138,0.16)', borderRadius:14, padding:14, textAlign:'center' }}>
+          <div style={{ marginTop:12, background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid rgba(0,230,138,0.16)', borderRadius:14, padding:14, textAlign:'center' }}>
             <div style={{ fontSize:10, color:'#fff', marginBottom:4, fontWeight:700, letterSpacing:0.4, textTransform:'uppercase' as const }}>Андрогенный индекс стека (сырой Σ)</div>
             <div style={{ fontSize:30, fontWeight:900, color: aiResult > 2 ? '#f87171' : aiResult > 1 ? '#fbbf24' : '#00e68a', letterSpacing:-0.8 }}>{aiResult.toFixed(2)}</div>
             <div style={{ fontSize:11, color:'#fff', marginTop:4, fontWeight:600 }}>
@@ -172,16 +172,16 @@ const AndrogenicIndexCalculator: React.FC = () => {
       })()}
 
       {aiEsterPopup && (
-        <div style={{ position:'fixed', inset:0, zIndex:1000, background:'rgba(0,0,0,0.64)', backdropFilter:'blur(8px)', WebkitBackdropFilter:'blur(8px)', display:'flex', alignItems:'center', justifyContent:'center', padding:12 }} onClick={() => setAiEsterPopup(null)}>
-          <div style={{ background:'linear-gradient(180deg, #1a1a1f, #111113)', borderRadius:16, padding:14, maxWidth:340, width:'100%', maxHeight:'72vh', overflowY:'auto', border:'1px solid rgba(255,255,255,0.08)' }} onClick={e => e.stopPropagation()}>
+        <div style={{ position:'fixed', inset:0, zIndex:1000, background:'rgba(6,8,12,0.82)', display:'flex', alignItems:'center', justifyContent:'center', padding:12 }} onClick={() => setAiEsterPopup(null)}>
+          <div style={{ background:'var(--surface-1, #12161d)', borderRadius:16, padding:14, maxWidth:340, width:'100%', maxHeight:'72vh', overflowY:'auto', border:'1px solid rgba(255,255,255,0.08)' }} onClick={e => e.stopPropagation()}>
             <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
               <h3 style={{ margin:0, fontSize:13, fontWeight:800, color:'#fff', flex:1 }}>{aiEsterPopup.label} — выбери эфир</h3>
-              <button onClick={()=>setAiEsterPopup(null)} style={{ width:28, height:28, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', cursor:'pointer' }}>✕</button>
+              <button onClick={()=>setAiEsterPopup(null)} style={{ width:28, height:28, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', cursor:'pointer' }}>✕</button>
             </div>
             {aiFiltered.filter(s => s.class === aiEsterPopup.baseClass).map(s => (
               <div key={s.id} onClick={() => { setDrugFor(aiEsterPopup.entryIdx, s.id); setAiEsterPopup(null); }} style={{
                 padding:'10px 12px', borderRadius:11, cursor:'pointer', marginBottom:6,
-                background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)',
+                background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.07)',
               }}>
                 <div style={{ fontSize:12, fontWeight:700, color:'#fff' }}>{s.name}</div>
                 <div style={{ fontSize:10, color:'#fff', marginTop:2 }}>
@@ -274,16 +274,16 @@ export const DosageCalculatorTab: React.FC = () => {
   return (
     <div className="pharma-dose" style={{ display:'flex', flexDirection:'column', gap:10 }}>
       {esterPopup && (
-        <div style={{ position:'fixed', inset:0, zIndex:1000, background:'rgba(0,0,0,0.64)', backdropFilter:'blur(8px)', WebkitBackdropFilter:'blur(8px)', display:'flex', alignItems:'center', justifyContent:'center', padding:12 }} onClick={() => setEsterPopup(null)}>
-          <div style={{ background:'linear-gradient(180deg, #1a1a1f, #111113)', borderRadius:16, padding:14, maxWidth:340, width:'100%', maxHeight:'72vh', overflowY:'auto', border:'1px solid rgba(255,255,255,0.08)' }} onClick={e => e.stopPropagation()}>
+        <div style={{ position:'fixed', inset:0, zIndex:1000, background:'rgba(6,8,12,0.82)', display:'flex', alignItems:'center', justifyContent:'center', padding:12 }} onClick={() => setEsterPopup(null)}>
+          <div style={{ background:'var(--surface-1, #12161d)', borderRadius:16, padding:14, maxWidth:340, width:'100%', maxHeight:'72vh', overflowY:'auto', border:'1px solid rgba(255,255,255,0.08)' }} onClick={e => e.stopPropagation()}>
             <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
               <h3 style={{ margin:0, fontSize:13, fontWeight:800, color:'#fff', flex:1 }}>{esterPopup.label} — эфир</h3>
-              <button onClick={()=>setEsterPopup(null)} style={{ width:28, height:28, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', cursor:'pointer' }}>✕</button>
+              <button onClick={()=>setEsterPopup(null)} style={{ width:28, height:28, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', cursor:'pointer' }}>✕</button>
             </div>
             {pharmaFiltered.filter(p => p.class === esterPopup.baseClass).map(p => (
               <div key={p.id} onClick={() => handleDrugChange(p.id)} style={{
                 padding:'10px 12px', borderRadius:11, cursor:'pointer', marginBottom:6,
-                background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)',
+                background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.07)',
               }}>
                 <div style={{ fontSize:12, fontWeight:700, color:'#fff' }}>{p.name}</div>
                 <div style={{ fontSize:10, color:'#fff', marginTop:2 }}>
@@ -300,7 +300,7 @@ export const DosageCalculatorTab: React.FC = () => {
           <button key={t} onClick={() => setDosageSub(t)} style={{
             padding:'7px 13px', borderRadius:20, fontSize:11, fontWeight:800, whiteSpace:'nowrap',
             cursor:'pointer', flexShrink:0, transition:'all 0.18s ease',
-            background: dosageSub === t ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'rgba(255,255,255,0.06)',
+            background: dosageSub === t ? 'var(--accent-purple-solid, #7c3aed)' : 'var(--surface-2, #181d26)',
             color: dosageSub === t ? '#fff' : '#fff',
             border:`1px solid ${dosageSub === t ? 'rgba(139,92,246,0.35)' : 'rgba(255,255,255,0.07)'}`,
             boxShadow: dosageSub===t ? '0 4px 14px rgba(139,92,246,0.22)' : 'none',
@@ -310,8 +310,8 @@ export const DosageCalculatorTab: React.FC = () => {
 
       {dosageSub === 'dosage' && <>
         <div style={{
-          background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)',
-          borderRadius:14, padding:'14px', boxShadow:'0 6px 18px rgba(0,0,0,0.18)',
+          background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          borderRadius:14, padding:'14px', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
         }}>
           <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
             <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.14)', border:'1px solid rgba(139,92,246,0.18)', fontSize:12 }}>💉</span>
@@ -323,7 +323,7 @@ export const DosageCalculatorTab: React.FC = () => {
             {grouped.map(g => (
               <div key={g.cls} onClick={() => setEsterPopup({ baseClass: g.cls, label: g.label })} style={{
                 padding:'10px 10px', borderRadius:12, cursor:'pointer', textAlign:'center',
-                background:'linear-gradient(135deg, rgba(139,92,246,0.12), rgba(139,92,246,0.04))', border:'1px solid rgba(139,92,246,0.22)',
+                background:'var(--surface-1, #12161d)', border:'1px solid rgba(139,92,246,0.22)',
               }}>
                 <div style={{ fontSize:11, fontWeight:800, color:'#a78bfa', marginBottom:2 }}>{g.label}</div>
                 <div style={{ fontSize:10, color:'#fff', fontWeight:600 }}>👆 Выбрать эфир</div>
@@ -334,7 +334,7 @@ export const DosageCalculatorTab: React.FC = () => {
               return (
                 <div key={p.id} onClick={() => handleDrugChange(p.id)} style={{
                   padding:'9px 10px', borderRadius:12, cursor:'pointer',
-                  background: isSelected ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(0,230,138,0.06))' : 'rgba(255,255,255,0.04)',
+                  background: isSelected ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                   border: isSelected ? '1px solid rgba(0,230,138,0.28)' : '1px solid rgba(255,255,255,0.07)',
                 }}>
                   <div style={{ fontSize:11, fontWeight:800, color: isSelected ? '#00e68a' : '#fff', marginBottom:2 }}>{p.name}</div>
@@ -345,24 +345,24 @@ export const DosageCalculatorTab: React.FC = () => {
           </div>
 
           {drug && subDetail && (
-            <div style={{ marginBottom:12, padding:'9px 11px', background:'linear-gradient(135deg, rgba(0,230,138,0.07), rgba(0,230,138,0.03))', borderRadius:11, border:'1px solid rgba(0,230,138,0.14)', display:'flex', gap:12, flexWrap:'wrap' }}>
+            <div style={{ marginBottom:12, padding:'9px 11px', background:'var(--accent-soft, rgba(0,230,138,0.14))', borderRadius:11, border:'1px solid rgba(0,230,138,0.14)', display:'flex', gap:12, flexWrap:'wrap' }}>
               <div style={{ fontSize:11, color:'#fff' }}><b style={{ color:'#00e68a' }}>Конц.:</b> {(subDetail as any).concentration || '—'} мг/мл</div>
               <div style={{ fontSize:11, color:'#fff' }}><b style={{ color:'#00e68a' }}>T½:</b> {subDetail.pk?.halfLifeHours ? formatHalfLife(subDetail.pk.halfLifeHours) : '—'}</div>
               <div style={{ fontSize:11, color:'#fff' }}><b style={{ color:'#00e68a' }}>Эфир:</b> {(subDetail as any).esters?.[0] || '—'}</div>
             </div>
           )}
 
-          <div style={{ display:'flex', gap:6, marginBottom:12, padding:3, background:'rgba(0,0,0,0.18)', borderRadius:12, border:'1px solid rgba(255,255,255,0.05)' }}>
+          <div style={{ display:'flex', gap:6, marginBottom:12, padding:3, background:'var(--surface-2, #181d26)', borderRadius:12, border:'1px solid rgba(255,255,255,0.05)' }}>
             <button onClick={() => setDoseMode('per_kg')} style={{
               flex:1, padding:'8px 0', borderRadius:10, fontSize:11, fontWeight:800, cursor:'pointer',
-              background: doseMode === 'per_kg' ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'transparent',
+              background: doseMode === 'per_kg' ? 'var(--accent-purple-solid, #7c3aed)' : 'transparent',
               border:'none',
               color: doseMode === 'per_kg' ? '#fff' : '#fff',
               boxShadow: doseMode==='per_kg' ? '0 4px 12px rgba(139,92,246,0.22)' : 'none',
             }}>мг/кг/нед</button>
             <button onClick={() => setDoseMode('weekly')} style={{
               flex:1, padding:'8px 0', borderRadius:10, fontSize:11, fontWeight:800, cursor:'pointer',
-              background: doseMode === 'weekly' ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'transparent',
+              background: doseMode === 'weekly' ? 'var(--accent-purple-solid, #7c3aed)' : 'transparent',
               border:'none',
               color: doseMode === 'weekly' ? '#fff' : '#fff',
               boxShadow: doseMode==='weekly' ? '0 4px 12px rgba(139,92,246,0.22)' : 'none',
@@ -418,7 +418,7 @@ export const DosageCalculatorTab: React.FC = () => {
         </div>
 
         {doseResult ? (
-          <div style={{ background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)', borderRadius:14, padding:'14px', boxShadow:'0 6px 18px rgba(0,0,0,0.18)' }}>
+          <div style={{ background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:14, padding:'14px', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
             <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
               <span style={{ width:24, height:24, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,230,138,0.12)', border:'1px solid rgba(0,230,138,0.18)', fontSize:11 }}>📋</span>
               <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>Результат</span>
@@ -426,18 +426,18 @@ export const DosageCalculatorTab: React.FC = () => {
             </div>
               <div style={{ display:'grid', gap:9 }}>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:8 }}>
-                <div style={{ background:'linear-gradient(135deg, rgba(139,92,246,0.10), rgba(139,92,246,0.04))', border:'1px solid rgba(139,92,246,0.14)', borderRadius:12, padding:'12px 8px', textAlign:'center' }}>
+                <div style={{ background:'var(--surface-1, #12161d)', border:'1px solid rgba(139,92,246,0.14)', borderRadius:12, padding:'12px 8px', textAlign:'center' }}>
                   <div style={{ fontSize:11, color:'#fff', marginBottom:4, fontWeight:700, letterSpacing:0.3, textTransform:'uppercase' as const }}>Недельная доза</div>
                   <div style={{ fontSize:22, fontWeight:900, color:'#a78bfa' }}>{weeklyTotal.toFixed(0)}</div>
                   <div style={{ fontSize:10, color:'#fff' }}>{doseUnitLabel}</div>
                 </div>
-                <div style={{ background:'linear-gradient(135deg, rgba(59,130,246,0.10), rgba(59,130,246,0.04))', border:'1px solid rgba(59,130,246,0.14)', borderRadius:12, padding:'12px 8px', textAlign:'center' }}>
+                <div style={{ background:'var(--surface-1, #12161d)', border:'1px solid rgba(59,130,246,0.14)', borderRadius:12, padding:'12px 8px', textAlign:'center' }}>
                   <div style={{ fontSize:11, color:'#fff', marginBottom:4, fontWeight:700, letterSpacing:0.3, textTransform:'uppercase' as const }}>На инъекцию</div>
                   <div style={{ fontSize:22, fontWeight:900, color:'#60a5fa' }}>{perInjectionMg.toFixed(1)}</div>
                   <div style={{ fontSize:10, color:'#fff' }}>{doseShort} × {injectionsPerWeek}/нед</div>
                 </div>
               </div>
-              <div style={{ background:'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(0,230,138,0.04))', border:'1px solid rgba(0,230,138,0.14)', borderRadius:14, padding:'14px 10px', textAlign:'center' }}>
+              <div style={{ background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid rgba(0,230,138,0.14)', borderRadius:14, padding:'14px 10px', textAlign:'center' }}>
                 <div style={{ fontSize:10, color:'#fff', marginBottom:4, fontWeight:700, letterSpacing:0.3, textTransform:'uppercase' as const }}>Объём инъекции</div>
                 <div style={{ fontSize:34, fontWeight:900, color:'#00e68a', letterSpacing:-0.8 }}>{doseResult.volumeMl}</div>
                 <div style={{ fontSize:11, color:'#fff' }}>мл</div>
@@ -483,7 +483,7 @@ export const DosageCalculatorTab: React.FC = () => {
           </div>
         ) : (
           <div style={{
-            background:'rgba(22,22,26,0.42)', border:'1px dashed rgba(255,255,255,0.08)', backdropFilter:'blur(8px)',
+            background:'var(--surface-2, #181d26)', border:'1px dashed var(--border-subtle, rgba(255,255,255,0.08))',
             borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center',
             minHeight:160, color:'#fff', fontSize:12, flexDirection:'column', gap:6,
           }}>

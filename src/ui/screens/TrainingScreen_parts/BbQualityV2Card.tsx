@@ -32,7 +32,7 @@ const MUSCLE_RU: Record<string, string> = {
 export const BbQualityV2Card: React.FC<{ v2: QualityScoreV2 | null; todayBadge?: string | null; context?: BbQualityV2Context }> = ({ v2, todayBadge, context }) => {
   const only = useMemo(() => v2OnlyIssues(v2), [v2]);
   if (!v2) return null;
-  const color = v2.score >= 85 ? '#00e68a' : v2.score >= 65 ? '#fbbf24' : v2.score >= 45 ? '#fb923c' : '#f87171';
+  const color = v2.score >= 85 ? 'var(--accent, #00e68a)' : v2.score >= 65 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
   const bars: Array<[string, number, number]> = [
     ['Объём', v2.breakdown.volume, 40],
     ['Частота', v2.breakdown.frequency, 15],
@@ -44,54 +44,54 @@ export const BbQualityV2Card: React.FC<{ v2: QualityScoreV2 | null; todayBadge?:
   ];
   const accentText = (context?.accent || []).map(m => MUSCLE_RU[m] || m).join(', ');
   return (
-    <div data-bb="quality-v2" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.02)', border: `1px solid ${color}30` }}>
+    <div data-bb="quality-v2" style={{ marginTop: 8, padding: '10px 12px', borderRadius: 'var(--ath-radius, 14px)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderLeft: `3px solid ${color}` }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 11, fontWeight: 800, color }}>⭐ V2-качество {v2.grade}</span>
-        <span style={{ fontSize: 18, fontWeight: 900, color, ...NUM }}>{v2.score}<span style={{ fontSize: 10, opacity: 0.6 }}>/100</span></span>
+        <span style={{ fontSize: 11, fontWeight: 800, color, textTransform: 'uppercase', letterSpacing: '0.06em' }}>⭐ V2-качество {v2.grade}</span>
+        <span style={{ fontSize: 18, fontWeight: 900, color, ...NUM }}>{v2.score}<span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>/100</span></span>
       </div>
       {/* Контекст пользователя: оценка читается «под него», а не абстрактно. */}
       {context && (context.level || context.goal || context.focus || accentText || context.peds?.length) && (
-        <div style={{ fontSize: 10, color: '#fff', opacity: 0.85, marginBottom: 6, lineHeight: 1.45 }}>
+        <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom: 6, lineHeight: 1.45 }}>
           Учтено: уровень {LEVEL_RU[context.level || ''] || context.level} · цель {GOAL_RU[context.goal || ''] || context.goal} · фокус {FOCUS_RU[context.focus || ''] || context.focus}
           {context.peds && context.peds.length > 0 ? ` · PED: ${context.peds.join(', ')}` : ''}
           {accentText ? ` · акцент: ${accentText} (не-целевые на поддержании — их «недогруз» не штрафуется)` : ''}
         </div>
       )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 6 }}>
         {bars.map(([label, got, max]) => {
           const pct = Math.round((got / max) * 100);
           return (
-            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: '#fff' }}>
+            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--text-secondary, rgba(248,250,252,0.82))' }}>
               <span style={{ minWidth: 56, fontWeight: 700 }}>{label}</span>
-              <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${pct}%`, background: pct >= 80 ? '#00e68a' : pct >= 50 ? '#fbbf24' : '#f87171', borderRadius: 3 }} />
+              <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'var(--surface-3, #202733)', overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${pct}%`, background: pct >= 80 ? 'var(--accent, #00e68a)' : pct >= 50 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)', borderRadius: 3 }} />
               </div>
-              <span style={{ ...NUM, minWidth: 40, textAlign: 'right' }}>{got}/{max}</span>
+              <span style={{ ...NUM, minWidth: 40, textAlign: 'right', color: 'var(--text, #f8fafc)' }}>{got}/{max}</span>
             </div>
           );
         })}
       </div>
       {!v2.meta.hasDiary && (
-        <div style={{ fontSize: 10, color: '#fff', opacity: 0.75, marginBottom: 4 }}>
+        <div style={{ fontSize: 10.5, color: 'var(--text-muted, rgba(248,250,252,0.58))', marginBottom: 4 }}>
           Нагрузка: нет дневника sRPE — слой ACWR не штрафует (запишите тренировки для точности).
         </div>
       )}
       {v2.meta.hasDiary && todayBadge && (
-        <div data-bb="quality-v2-today" style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+        <div data-bb="quality-v2-today" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
           {todayBadge}
         </div>
       )}
       {only.length > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           {only.slice(0, 6).map(i => (
-            <div key={i.id} style={{ fontSize: 10, padding: '4px 6px', borderRadius: 6, background: i.severity === 'critical' ? 'rgba(248,113,113,0.10)' : 'rgba(251,191,36,0.08)', color: i.severity === 'critical' ? '#fca5a5' : '#fcd34d', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div key={i.id} style={{ fontSize: 10.5, padding: '5px 8px', borderRadius: 'var(--ath-radius-sm, 10px)', background: i.severity === 'critical' ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))', color: i.severity === 'critical' ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
               • {localizeV2Issue(i.message)}
             </div>
           ))}
-          {only.length > 6 && <div style={{ fontSize: 10, color: '#fff', opacity: 0.7 }}>…и ещё {only.length - 6} (полный список — в хабе «Качество»)</div>}
+          {only.length > 6 && <div style={{ fontSize: 10.5, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>…и ещё {only.length - 6} (полный список — в хабе «Качество»)</div>}
         </div>
       ) : (
-        <div style={{ fontSize: 10, color: '#6ee7b7' }}>✓ Новых V2-замечаний нет — частота/RIR/делод/плечо/длина в норме для ваших настроек.</div>
+        <div style={{ fontSize: 10.5, color: 'var(--accent, #00e68a)' }}>✓ Новых V2-замечаний нет — частота/RIR/делод/плечо/длина в норме для ваших настроек.</div>
       )}
     </div>
   );

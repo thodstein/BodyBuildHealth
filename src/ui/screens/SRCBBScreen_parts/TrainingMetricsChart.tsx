@@ -6,11 +6,11 @@
  */
 import React, { useEffect, useRef } from 'react';
 
-const CARD: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(24,24,27,0.95), rgba(14,14,16,0.9))', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14, padding: 12, margin: '8px 0', boxShadow: '0 4px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04)' };
-const H: React.CSSProperties = { color: '#fff', fontSize: 12, fontWeight: 800, margin: '0 0 2px', letterSpacing: '-0.2px' };
-const SUB: React.CSSProperties = { color: '#fff', fontSize: 9, lineHeight: 1.3, opacity: 1 };
-const SMALL: React.CSSProperties = { color: '#fff', fontSize: 10, lineHeight: 1.4 };
-const ACCENT = '#00e68a';
+const CARD: React.CSSProperties = { background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', padding: 12, margin: '8px 0', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
+const H: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 12, fontWeight: 800, margin: '0 0 2px', letterSpacing: '-0.2px' };
+const SUB: React.CSSProperties = { color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 11, lineHeight: 1.3, opacity: 1 };
+const SMALL: React.CSSProperties = { color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 11, lineHeight: 1.4 };
+const ACCENT = 'var(--accent, #00e68a)';
 
 export interface LMSWeekMetric { week: number; tonnage: number; kpsh: number; relInt: number; uoi: number; intFB: number }
 export interface BBMuscleMetric { muscle: string; sets: number; тяж: number; памп: number; mrv: number }
@@ -239,9 +239,9 @@ export const TrainingMetricsChart: React.FC<{ lms?: LMSWeekMetric[]; bb?: BBMusc
       </>
     )}
     {bb && bb.length > 0 && (
-      <div style={CARD}><div style={H}>📈 ББ: объём на мышцу</div><div style={SUB}>тяж (насыщенный) + памп (светлый) vs MRV (красный пунктир)</div><BBChart data={bb} /><div style={{ ...SMALL, marginTop: 8, color: '#fff' }}>Стек <span style={{ color: ACCENT }}>тяж</span> + <span style={{ color: '#60a5fa' }}>памп</span>; красный — превышение MRV. Пик подсвечен свечением.</div></div>
+      <div style={CARD}><div style={H}>📈 ББ: объём на мышцу</div><div style={SUB}>тяж (насыщенный) + памп (светлый) vs MRV (красный пунктир)</div><BBChart data={bb} /><div style={{ ...SMALL, marginTop: 8, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>Стек <span style={{ color: ACCENT }}>тяж</span> + <span style={{ color: 'var(--info, #1e90ff)' }}>памп</span>; красный — превышение MRV. Пик подсвечен.</div></div>
     )}
-    {(!lms || lms.length === 0) && (!bb || bb.length === 0) && <div style={{ ...SMALL, color: '#fff', padding: 12, textAlign: 'center', background: 'rgba(255,255,255,0.03)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)' }}>Сгенерируйте план — появятся наглядные графики с градиентами и подсветкой пика.</div>}
+    {(!lms || lms.length === 0) && (!bb || bb.length === 0) && <div style={{ ...SMALL, color: 'var(--text-dim, rgba(248,250,252,0.68))', padding: 12, textAlign: 'center', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>Сгенерируйте план — появятся наглядные графики по неделям.</div>}
   </div>
 );
 export default TrainingMetricsChart;

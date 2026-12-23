@@ -88,7 +88,7 @@ export const ArmProgramLibraryScreen: React.FC<{
   };
 
   return ReactDOM.createPortal(
-    <div className="train-arm" data-arm="program-library-screen-portal">
+    <div className="train-arm ath-scope" data-arm="program-library-screen-portal">
       <div
         ref={dialogRef}
         role="dialog"
@@ -102,8 +102,8 @@ export const ArmProgramLibraryScreen: React.FC<{
           zIndex: 6000,
           display: 'flex',
           flexDirection: 'column',
-          background: 'var(--ad-bg)',
-          color: 'var(--ad-text, var(--text))',
+          background: 'var(--surface-canvas)',
+          color: 'var(--text)',
           paddingTop: 'max(0px, env(safe-area-inset-top))',
           paddingBottom: 'max(0px, env(safe-area-inset-bottom))',
           boxSizing: 'border-box',
@@ -117,7 +117,7 @@ export const ArmProgramLibraryScreen: React.FC<{
             justifyContent: 'space-between',
             gap: 10,
             padding: '10px 12px',
-            borderBottom: '1px solid rgba(255,255,255,0.08)',
+            borderBottom: '1px solid var(--border-subtle)',
           }}
         >
           <h2
@@ -126,7 +126,7 @@ export const ArmProgramLibraryScreen: React.FC<{
               margin: 0,
               fontSize: 15,
               fontWeight: 800,
-              color: 'var(--ad-text, var(--text, white))',
+              color: 'var(--text)',
             }}
           >
             📚 Библиотека программ ARM

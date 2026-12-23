@@ -224,7 +224,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       const bx = x1Css * scale;
       const midY = cv.height / 2;
       ctx.save();
-      ctx.strokeStyle = '#fbbf24';
+      ctx.strokeStyle = getComputedStyle(cv).getPropertyValue('--ad-amber').trim() || 'rgb(245, 158, 11)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(ax, midY);
@@ -351,7 +351,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       hook="video-track"
     >
       <div className="ad-row" style={{ flexWrap: 'wrap', gap: 6 }}>
-        <label style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '8px 12px', borderRadius: 10, border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(56,189,248,0.14)', color: '#38bdf8', fontSize: 13, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer' }}>
+        <label style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '8px 12px', borderRadius: 10, border: '1px solid var(--accent-line)', background: 'var(--accent-soft)', color: 'var(--accent)', fontSize: 13, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer' }}>
           📷 Снять видео
           <input
             type="file"

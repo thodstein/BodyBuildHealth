@@ -10,16 +10,16 @@ import { getProfile, updateSection } from '../../../core/profile-manager';
 import { localIsoDate } from '../../../core/local-date';
 import { useEditorToast } from '../TrainingScreen_parts/EditorToast';
 
-const CARD: React.CSSProperties = { background: 'var(--glass-bg)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 'var(--radius-sm)', padding: 12, margin: '6px 0' };
-const ACCENT = '#00e68a';
-const IN: React.CSSProperties = { background: '#18181b', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '8px', minHeight: 38, width: '100%', boxSizing: 'border-box' as const };
-const SEL: React.CSSProperties = { ...IN, minHeight: 40 };
-const LABEL: React.CSSProperties = { color: '#fff', fontSize: 11, margin: '4px 0 2px' };
-const H: React.CSSProperties = { color: '#fff', fontSize: 14, fontWeight: 600, margin: '4px 0 6px' };
-const SMALL: React.CSSProperties = { color: '#fff', fontSize: 12, lineHeight: 1.4 };
-const ROW: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', fontSize: 12, color: '#fff' };
+const CARD: React.CSSProperties = { background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', padding: 12, margin: '6px 0', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
+const ACCENT = 'var(--accent, #00e68a)';
+const IN: React.CSSProperties = { background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '8px', minHeight: 48, width: '100%', boxSizing: 'border-box' as const };
+const SEL: React.CSSProperties = { ...IN, minHeight: 44 };
+const LABEL: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 11, margin: '4px 0 2px' };
+const H: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 14, fontWeight: 600, margin: '4px 0 6px' };
+const SMALL: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 12, lineHeight: 1.4 };
+const ROW: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize: 12, color: 'var(--text, #f8fafc)' };
 
-const labelColor = (l: string) => l === 'Отлично' ? ACCENT : l === 'Хорошо' ? '#84cc16' : l === 'Средне' ? '#f59e0b' : l === 'Низко' ? '#f97316' : '#ef4444';
+const labelColor = (l: string) => l === 'Отлично' ? ACCENT : l === 'Хорошо' ? 'var(--accent, #00e68a)' : l === 'Средне' ? 'var(--warning, #ffa502)' : l === 'Низко' ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
 
 export const RecoveryPanel: React.FC = () => {
   // Тосты — канонический хук TrainingScreen_parts (alert() заменён, см. §4 плана).
@@ -109,18 +109,18 @@ export const RecoveryPanel: React.FC = () => {
     <div className="pl-recovery">
       {ToastNode}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-        <div><div style={LABEL}>Сон, часы</div><input style={IN} type="number" min={0} max={12} step={0.5} value={sleepHours} onChange={e => setSleepHours(+e.target.value)} /></div>
-        <div><div style={LABEL}>Качество сна 1-5</div><input style={IN} type="number" min={1} max={5} value={sleepQuality} onChange={e => setSleepQuality(+e.target.value)} /></div>
-        <div><div style={LABEL}>HRV (rmssd), мс</div><input style={IN} type="number" value={rmssd} onChange={e => setRmssd(+e.target.value)} /></div>
-        <div><div style={LABEL}>Пульс покоя</div><input style={IN} type="number" value={restingHR} onChange={e => setRestingHR(+e.target.value)} /></div>
-        <div><div style={LABEL}>Readiness 0-100</div><input style={IN} type="number" min={0} max={100} value={readiness} onChange={e => setReadiness(+e.target.value)} /></div>
-        <div><div style={LABEL}>Усталость 0-100</div><input style={IN} type="number" min={0} max={100} value={fatigue} onChange={e => setFatigue(+e.target.value)} /></div>
-        <div><div style={LABEL}>Тренировок на неделе</div><input style={IN} type="number" min={0} max={7} value={trainDays} onChange={e => setTrainDays(+e.target.value)} /></div>
+        <div><div style={LABEL}>Сон, часы</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={0} max={12} step={0.5} value={sleepHours} onChange={e => setSleepHours(+e.target.value)} /></div>
+        <div><div style={LABEL}>Качество сна 1-5</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={1} max={5} value={sleepQuality} onChange={e => setSleepQuality(+e.target.value)} /></div>
+        <div><div style={LABEL}>HRV (rmssd), мс</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={rmssd} onChange={e => setRmssd(+e.target.value)} /></div>
+        <div><div style={LABEL}>Пульс покоя</div><input style={{ ...(IN), minHeight: 48 }} type="number" value={restingHR} onChange={e => setRestingHR(+e.target.value)} /></div>
+        <div><div style={LABEL}>Readiness 0-100</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={0} max={100} value={readiness} onChange={e => setReadiness(+e.target.value)} /></div>
+        <div><div style={LABEL}>Усталость 0-100</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={0} max={100} value={fatigue} onChange={e => setFatigue(+e.target.value)} /></div>
+        <div><div style={LABEL}>Тренировок на неделе</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={0} max={7} value={trainDays} onChange={e => setTrainDays(+e.target.value)} /></div>
         <div><div style={LABEL}>Фаза</div><select style={SEL} value={phase} onChange={e => setPhase(e.target.value as any)}>
           {['accumulation','intensification','peaking','deload'].map(p => <option key={p} value={p}>{p}</option>)}
         </select></div>
         <div><div style={LABEL}>Недавний PR</div><select style={SEL} value={recentPR ? '1' : '0'} onChange={e => setRecentPR(e.target.value === '1')}><option value="0">Нет</option><option value="1">Да</option></select></div>
-        <div style={{ gridColumn: 'span 3' }}><div style={LABEL}>Травмы (через запятую: knee, spine, shoulder…)</div><input style={IN} value={injuries} onChange={e => setInjuries(e.target.value)} placeholder="например: knee, lower_back" /></div>
+        <div style={{ gridColumn: 'span 3' }}><div style={LABEL}>Травмы (через запятую: knee, spine, shoulder…)</div><input style={{ ...(IN), minHeight: 48 }} value={injuries} onChange={e => setInjuries(e.target.value)} placeholder="например: knee, lower_back" /></div>
       </div>
 
       <div style={{ display: 'flex', gap: 8, margin: '10px 0', flexWrap: 'wrap' }}>
@@ -128,23 +128,23 @@ export const RecoveryPanel: React.FC = () => {
           onClick={autofillFromProfile}
           aria-label="Загрузить из Профиля"
           style={{
-            flex: 1, minHeight: 40, padding: '10px 14px', borderRadius: 8, cursor: 'pointer',
-            background: 'rgba(99,102,241,0.15)', color: '#818cf8', fontWeight: 700, fontSize: 12,
-            border: '1px solid rgba(99,102,241,0.3)',
+            flex: 1, minHeight: 44, padding: '10px 14px', borderRadius: 8, cursor: 'pointer',
+            background: 'var(--surface-2, #181d26)', color: 'var(--accent-purple, #a78bfa)', fontWeight: 700, fontSize: 12,
+            border: '1px solid var(--accent-purple, #a78bfa)',
           }}
         >📋 Из профиля</button>
         <button
           onClick={saveToProfile}
           aria-label="Сохранить в Профиль"
           style={{
-            flex: 1, minHeight: 40, padding: '10px 14px', borderRadius: 8, cursor: 'pointer',
-            background: 'rgba(0,230,138,0.15)', color: '#00e68a', fontWeight: 700, fontSize: 12,
-            border: '1px solid rgba(0,230,138,0.3)',
+            flex: 1, minHeight: 44, padding: '10px 14px', borderRadius: 8, cursor: 'pointer',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontWeight: 700, fontSize: 12,
+            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
           }}
         >💾 Сохранить в профиль</button>
       </div>
       {lastSavedAt && (
-        <div style={{ fontSize: 10, color: '#fff', marginBottom: 6, textAlign: 'center' }}>
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 6, textAlign: 'center' }}>
           ✓ Сохранено: {new Date(lastSavedAt).toLocaleTimeString('ru')}
         </div>
       )}
@@ -159,9 +159,9 @@ export const RecoveryPanel: React.FC = () => {
             <div style={ROW}><span>Сон</span><span style={{ color: ACCENT }}>{out.sleepScore}</span></div>
             <div style={ROW}><span>HRV</span><span style={{ color: ACCENT }}>{out.hrvScore}</span></div>
             <div style={ROW}><span>Readiness</span><span style={{ color: ACCENT }}>{out.readinessScore}</span></div>
-            <div style={ROW}><span>Риск перетрена</span><span style={{ color: out.overtrainingRisk > 60 ? '#ef4444' : ACCENT }}>{out.overtrainingRisk}/100</span></div>
+            <div style={ROW}><span>Риск перетрена</span><span style={{ color: out.overtrainingRisk > 60 ? 'var(--danger, #ff4757)' : ACCENT }}>{out.overtrainingRisk}/100</span></div>
             <div style={ROW}><span>Суперкомпенсация</span><span>~{out.supercompensationHours}ч</span></div>
-            {out.deloadRecommended && <div style={{ ...SMALL, color: '#f59e0b', marginTop: 6 }}>⚠ Разгрузка рекомендована: {out.deloadReason}</div>}
+            {out.deloadRecommended && <div style={{ ...SMALL, color: 'var(--warning, #ffa502)', marginTop: 6 }}>⚠ Разгрузка рекомендована: {out.deloadReason}</div>}
             {out.deloadRecommended && (
               <div style={{ marginTop: 8 }}>
                 <DeloadProtocolCard ctx={{
@@ -173,7 +173,7 @@ export const RecoveryPanel: React.FC = () => {
             )}
           </div>
 
-          <div style={{ ...CARD, borderColor: verdict.train ? ACCENT : '#ef4444' }}>
+          <div style={{ ...CARD, borderColor: verdict.train ? ACCENT : 'var(--danger, #ff4757)' }}>
             <div style={H}>{verdict.train ? '✅ Тренироваться' : '🛑 Отдых'}</div>
             <div style={SMALL}>{verdict.message}</div>
             {verdict.train && <div style={SMALL}>Модификатор интенсивности: {verdict.intensityMod > 0 ? '+' : ''}{Math.round(verdict.intensityMod * 100)}%</div>}
@@ -184,9 +184,9 @@ export const RecoveryPanel: React.FC = () => {
           <div style={CARD}>
             <div style={H}>🤸 Мобилити-флоу (разминка/преабил)</div>
             {flows.slice(0, 4).map(f => (
-              <div key={f.name} style={{ padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                <div style={{ color: '#fff', fontSize: 12, fontWeight: 600 }}>{f.name} <span style={{ color: '#fff' }}>· {f.durationMin}мин · {f.targetAreas.join(', ')}</span></div>
-                <div style={{ ...SMALL, color: '#fff' }}>{f.exercises.slice(0, 4).map(e => e.name).join(' · ')}</div>
+              <div key={f.name} style={{ padding: '6px 0', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                <div style={{ color: 'var(--text, #f8fafc)', fontSize: 12, fontWeight: 600 }}>{f.name} <span style={{ color: 'var(--text, #f8fafc)' }}>· {f.durationMin}мин · {f.targetAreas.join(', ')}</span></div>
+                <div style={{ ...SMALL, color: 'var(--text, #f8fafc)' }}>{f.exercises.slice(0, 4).map(e => e.name).join(' · ')}</div>
               </div>
             ))}
           </div>
@@ -194,7 +194,7 @@ export const RecoveryPanel: React.FC = () => {
           <div style={CARD}>
             <div style={H}>🩹 Корректирующие упражнения</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {correctives.map((c, i) => <span key={i} style={{ fontSize: 10, padding: '3px 6px', borderRadius: 6, background: 'rgba(0,230,138,0.08)', color: ACCENT }}>{c}</span>)}
+              {correctives.map((c, i) => <span key={i} style={{ fontSize: 10, padding: '3px 6px', borderRadius: 6, background: 'var(--accent-soft, rgba(0,230,138,0.14))', color: ACCENT }}>{c}</span>)}
             </div>
           </div>
         </div>

@@ -14,14 +14,14 @@ import ReactDOM from 'react-dom';
 import { mhAlpha } from './metabolic-palette';
 
 export const MH_GLASS: React.CSSProperties = {
-  background: 'rgba(var(--mh-card-rgb), 0.42)',
-  border: '1px solid rgba(var(--mh-text-rgb), 0.07)',
-  backdropFilter: 'blur(12px)',
-  transition: 'all 0.18s ease',
+  background: 'var(--surface-1, var(--mh-popup, #12161d))',
+  border: '1px solid var(--border-subtle, rgba(var(--mh-text-rgb, 255, 255, 255), 0.08))',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(var(--mh-black-rgb, 0, 0, 0), 0.28))',
+  transition: 'border-color 0.18s ease, background-color 0.18s ease',
 };
 export const MH_CARD: React.CSSProperties = {
   ...MH_GLASS,
-  borderRadius: 14,
+  borderRadius: 'var(--ath-radius, 14px)',
   padding: 12,
   marginBottom: 10,
 };
@@ -447,7 +447,7 @@ export const MhNum: React.FC<{
                   borderRadius: 8,
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,var(--mh-info, #60a5fa),var(--mh-info-strong, #3b82f6))',
+                  background: 'var(--mh-info, #60a5fa)',
                   color: 'var(--mh-on-accent, #000)',
                   fontWeight: 800,
                   fontSize: 12,
@@ -550,7 +550,7 @@ export const MhRename: React.FC<{
               borderRadius: 8,
               border: 'none',
               cursor: 'pointer',
-              background: 'linear-gradient(135deg,var(--mh-violet, #a78bfa),var(--mh-violet-strong, #8b5cf6))',
+              background: 'var(--mh-violet, #a78bfa)',
               color: 'var(--mh-on-accent, #000)',
               fontWeight: 800,
               fontSize: 12,
@@ -694,7 +694,6 @@ export const MhTile: React.FC<{
         : {})}
       style={{
         background: active ? `${mhAlpha(accent, '14')}` : MH_GLASS.background,
-        backdropFilter: MH_GLASS.backdropFilter,
         transition: MH_GLASS.transition,
         borderRadius: 14,
         padding: 10,

@@ -84,7 +84,7 @@ export const SafetyProtocolWarnings: React.FC<{ rec: SupportRecommendation }> = 
     <div style={{ marginBottom: 6 }}>
       <div style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', marginBottom: 3 }}>⚠️ Фармакологические ограничения</div>
       {warnings.map((warning, i) => (
-        <div key={i} style={{ padding: '6px 8px', borderRadius: 6, marginBottom: 3, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.24)', color: '#fff', fontSize: 9, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+        <div key={i} style={{ padding: '6px 8px', borderRadius: 6, marginBottom: 3, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.24)', color: 'var(--text, #f8fafc)', fontSize: 9, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
           {warning}
         </div>
       ))}
@@ -106,7 +106,7 @@ export const SafetyConflicts: React.FC<{ rec: SupportRecommendation; planResult?
     <div className="calc-safetyconf" style={{ marginBottom: 6 }}>
       <div style={{ fontSize: 9, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>⚠️ Взаимодействия текущего плана</div>
       {rows.slice(0, 12).map((c: any, i: number) => (
-        <div key={`${c.a}-${c.b}-${i}`} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: c.severity === 'HIGH' ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.08)', border: `1px solid ${c.severity === 'HIGH' ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.24)'}`, color: '#fff', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+        <div key={`${c.a}-${c.b}-${i}`} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: c.severity === 'HIGH' ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.08)', border: `1px solid ${c.severity === 'HIGH' ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.24)'}`, color: 'var(--text, #f8fafc)', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
           <b>{c.aName || c.a} + {c.bName || c.b}</b>: {c.effect || c.mechanism || 'требует проверки'}
           {c.separationAdvice && <div style={{ color: '#fbbf24', marginTop: 2 }}>{c.separationAdvice}</div>}
         </div>
@@ -123,7 +123,7 @@ export const SafetyProcedures: React.FC<{ rec: SupportRecommendation }> = ({ rec
     <div className="calc-safetyproc" style={{ marginTop: 8 }}>
       <div style={{ fontSize: 9, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>🩸 Медицинская эскалация · только врач</div>
       {procedures.map((p, i) => (
-        <div key={`${p.id}-${i}`} style={{ padding: '6px 8px', borderRadius: 7, marginBottom: 3, background: 'rgba(239,68,68,0.09)', border: '1px solid rgba(239,68,68,0.26)', color: '#fff', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+        <div key={`${p.id}-${i}`} style={{ padding: '6px 8px', borderRadius: 7, marginBottom: 3, background: 'rgba(239,68,68,0.09)', border: '1px solid rgba(239,68,68,0.26)', color: 'var(--text, #f8fafc)', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
           <div style={{ fontSize: 9, fontWeight: 800, color: '#fca5a5' }}>🩺 {p.label}</div>
           <div>{p.reason}</div>
           <div style={{ color: '#fbbf24', marginTop: 2 }}>Триггер: {p.trigger}</div>
@@ -142,7 +142,7 @@ export const SafetyAssayWarnings: React.FC<{ rec: SupportRecommendation }> = ({ 
     <div className="calc-safetyassay" style={{ marginBottom: 6 }}>
       <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 3 }}>🧪 Интерпретация анализов</div>
       {warnings.map((warning, i) => (
-        <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.22)', color: '#fff', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+        <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.22)', color: 'var(--text, #f8fafc)', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
           {warning}
         </div>
       ))}
@@ -199,7 +199,7 @@ export const SafetyLabFindings: React.FC<{ planResult?: PlanResult }> = ({ planR
             <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: `${labSevColor(f.severity)}0c`, border: `1px solid ${labSevColor(f.severity)}40` }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 1 }}>
                 <span style={{ fontSize: 9, fontWeight: 800, color: labSevColor(f.severity), padding: '1px 5px', borderRadius: 4, background: `${labSevColor(f.severity)}1f` }}>{labSevLabel(f.severity)}</span>
-                <span style={{ fontSize: 9, fontWeight: 700, color: '#fff' }}>{f.title}</span>
+                <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{f.title}</span>
               </div>
               {f.substances && f.substances.length > 0 && (
                 <div style={{ marginLeft: 2, marginTop: 1 }}>

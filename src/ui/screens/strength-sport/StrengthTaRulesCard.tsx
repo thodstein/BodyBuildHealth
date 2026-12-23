@@ -22,13 +22,13 @@ const DISCLAIMER =
   'Образовательный справочник, не официальный документ федерации; регламент конкретных соревнований — у организаторов.';
 
 const entryStyle: React.CSSProperties = {
-  border: '0.5px solid rgba(84,84,88,0.34)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   borderRadius: 12,
   padding: '8px 10px',
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
-  background: 'rgba(58,58,60,0.30)',
+  background: 'var(--surface-2, #181d26)',
 };
 
 const cardStyle: React.CSSProperties = {
@@ -36,15 +36,15 @@ const cardStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   fontSize: 12,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.45,
 };
 
 const copyBtnStyle: React.CSSProperties = {
   ...BTN_SMALL,
   minHeight: 44,
-  background: 'rgba(255,255,255,0.06)',
-  color: '#fff',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
 };
 
 export interface StrengthTaRulesCardProps {
@@ -178,18 +178,20 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
                 {rows.map((row) => (
                   <div key={row.id} data-ta-rule-id={row.id} data-ta-rule-evidence={row.evidence} style={entryStyle}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{row.title}</span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>
+                        {row.title}
+                      </span>
                       <span
                         data-ta-rule-evidence-label
                         style={{
                           fontSize: 10,
                           fontWeight: 700,
                           color: row.evidence === 'no_data' ? TEXT_3 : ACCENT,
-                          background: row.evidence === 'no_data' ? 'rgba(255,255,255,0.08)' : 'rgba(0,230,138,0.12)',
+                          background: row.evidence === 'no_data' ? 'var(--surface-2, #181d26)' : 'rgba(0,230,138,0.12)',
                           border:
                             row.evidence === 'no_data'
-                              ? '0.5px solid rgba(255,255,255,0.14)'
-                              : '0.5px solid rgba(0,230,138,0.24)',
+                              ? '1px solid var(--border-strong, rgba(255,255,255,0.16))'
+                              : '1px solid rgba(0,230,138,0.24)',
                           borderRadius: 6,
                           padding: '1px 6px',
                         }}
@@ -197,7 +199,7 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
                         {taRuleEvidenceLabel(row.evidence)}
                       </span>
                     </div>
-                    <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>{row.body}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{row.body}</div>
                     {row.detail && (
                       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{row.detail}</div>
                     )}

@@ -89,17 +89,17 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div
             style={{
-              background: 'rgba(255,255,255,0.035)',
+              background: 'var(--surface-2, #181d26)',
               padding: '14px 16px',
               borderRadius: 16,
-              border: '0.5px solid rgba(255,255,255,0.07)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div
               style={{
                 fontSize: 13,
                 fontWeight: 700,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 marginBottom: 6,
                 display: 'flex',
                 alignItems: 'center',
@@ -141,17 +141,17 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
           </div>
           <div
             style={{
-              background: 'rgba(255,255,255,0.035)',
+              background: 'var(--surface-2, #181d26)',
               padding: '14px 16px',
               borderRadius: 16,
-              border: '0.5px solid rgba(255,255,255,0.07)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div
               style={{
                 fontSize: 13,
                 fontWeight: 700,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 marginBottom: 6,
                 display: 'flex',
                 alignItems: 'center',
@@ -200,7 +200,7 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
               background: 'rgba(255,159,10,0.08)',
               padding: '8px 10px',
               borderRadius: 10,
-              border: '0.5px solid rgba(255,159,10,0.22)',
+              border: '1px solid rgba(255,159,10,0.22)',
               marginBottom: 8,
             }}
           >
@@ -210,11 +210,11 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
         <div
           style={{
             fontSize: 13,
-            color: '#fff',
-            background: 'rgba(0,0,0,0.16)',
+            color: 'var(--text, #f8fafc)',
+            background: 'var(--surface-2, #181d26)',
             padding: '12px 14px',
             borderRadius: 14,
-            border: '0.5px solid rgba(255,255,255,0.07)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             lineHeight: 1.5,
           }}
         >

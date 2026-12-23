@@ -107,7 +107,7 @@ export const CalcCalendarCard: React.FC<CalcCalendarCardProps> = ({ state, cours
       style={{
         marginBottom: 10,
         borderRadius: 14,
-        background: 'linear-gradient(135deg, rgba(245,158,11,0.06), rgba(96,165,250,0.04))',
+        background: 'rgba(245,158,11,0.06)',
         border: '1.5px solid rgba(245,158,11,0.18)',
         padding: '10px 12px',
       }}
@@ -137,9 +137,9 @@ export const CalcCalendarCard: React.FC<CalcCalendarCardProps> = ({ state, cours
               minHeight: 44,
               padding: '6px 8px',
               borderRadius: 8,
-              border: '1px solid rgba(255,255,255,0.18)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               background: 'rgba(0,0,0,0.3)',
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               fontSize: 11,
             }}
           />

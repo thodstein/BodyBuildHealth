@@ -149,7 +149,7 @@ export const RecipePickerPanel: React.FC<RecipePickerPanelProps> = ({ open, onCl
     const favorite = isFavorite(recipe.name);
     return (
       <div key={`${custom ? 'my' : 'db'}-${recipeKey(recipe.name)}-${index}`} className="nd-recipe-card"
-        style={{ padding: 12, borderRadius: 14, background: custom ? 'rgba(139,92,246,0.05)' : '#202023',
+        style={{ padding: 12, borderRadius: 14, background: custom ? 'rgba(139,92,246,0.05)' : 'var(--surface-2, #181d26)',
           border: `1px solid ${custom ? 'rgba(139,92,246,0.18)' : 'rgba(255,255,255,0.06)'}`, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
           <span style={{ width: 30, height: 30, borderRadius: 9, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14,
@@ -198,7 +198,7 @@ export const RecipePickerPanel: React.FC<RecipePickerPanelProps> = ({ open, onCl
               aria-label={`Порция ${v}`} aria-pressed={portion === v}
               style={{ minWidth: 44, minHeight: 44, padding: '6px 8px', borderRadius: 9, cursor: 'pointer', fontSize: 11, fontWeight: 700,
                 border: portion === v ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
-                background: portion === v ? 'rgba(0,230,138,0.14)' : '#18181b',
+                background: portion === v ? 'rgba(0,230,138,0.14)' : 'var(--surface-1, #12161d)',
                 color: portion === v ? '#00e68a' : 'rgba(255,255,255,0.6)' }}>×{v}</button>
           ))}
           {/* FIX button-audit: кнопка «В дневник» только ставила рецепт в
@@ -206,7 +206,7 @@ export const RecipePickerPanel: React.FC<RecipePickerPanelProps> = ({ open, onCl
           <button type="button" onClick={() => onAdd(recipe, portion, custom)}
             aria-label={`Добавить рецепт ${recipe.name} в очередь`}
             style={{ marginLeft: 'auto', padding: '10px 14px', borderRadius: 11, border: 'none', cursor: 'pointer', minHeight: 44,
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)', color: '#000', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: '#000', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>
             ➕ В очередь
           </button>
         </div>
@@ -223,10 +223,10 @@ export const RecipePickerPanel: React.FC<RecipePickerPanelProps> = ({ open, onCl
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Добавить рецепт в дневник" className="nd-recipe-picker"
-      style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'linear-gradient(180deg,#0b0b0d 0%, #141417 100%)', display: 'flex', flexDirection: 'column' }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--surface-canvas, #090b0f)', display: 'flex', flexDirection: 'column' }}>
       <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: '#141417' }}>
         <button type="button" onClick={onClose} aria-label="Закрыть выбор рецепта"
-          style={{ width: 44, height: 44, borderRadius: 12, border: '1px solid rgba(255,255,255,0.10)', background: '#202023', color: '#fff', cursor: 'pointer', fontSize: 17, flexShrink: 0 }}>✕</button>
+          style={{ width: 44, height: 44, borderRadius: 12, border: '1px solid rgba(255,255,255,0.10)', background: 'var(--surface-2, #181d26)', color: '#fff', cursor: 'pointer', fontSize: 17, flexShrink: 0 }}>✕</button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>🍲 Добавить рецепт</div>
           <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', overflowWrap: 'anywhere' }}>
@@ -245,7 +245,7 @@ export const RecipePickerPanel: React.FC<RecipePickerPanelProps> = ({ open, onCl
         <input type="text" value={search} onChange={e => setSearch(e.target.value)}
           aria-label="Поиск рецепта" placeholder="🔍 Рецепт или продукт: борщ, курица, овсянка…"
           autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
-          style={{ width: '100%', padding: '12px 14px', borderRadius: 12, background: '#202023', border: '1px solid rgba(255,255,255,0.07)', color: '#fff', fontSize: 16, boxSizing: 'border-box', outline: 'none', minHeight: 48 }} />
+          style={{ width: '100%', padding: '12px 14px', borderRadius: 12, background: 'var(--surface-2, #181d26)', border: '1px solid rgba(255,255,255,0.07)', color: '#fff', fontSize: 16, boxSizing: 'border-box', outline: 'none', minHeight: 48 }} />
 
         {favoriteEntries.length === 0 && favorites.length === 0 && !query && (
           <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.42)', lineHeight: 1.4 }}>

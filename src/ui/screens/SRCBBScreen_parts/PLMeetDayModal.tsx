@@ -84,9 +84,7 @@ export const PLMeetDayModal: React.FC<{
         position: 'fixed',
         inset: 0,
         zIndex: 25000,
-        background: 'rgba(6, 8, 12, 0.88)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
+        background: 'rgba(6, 8, 12, 0.82)',
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',
@@ -161,14 +159,14 @@ export const PLMeetDayModal: React.FC<{
                 justifyContent: 'space-between',
                 gap: 8,
                 padding: '10px 12px',
-                borderRadius: 12,
-                background: 'var(--surface-2, rgba(255,255,255,0.04))',
+                borderRadius: 'var(--ath-radius, 14px)',
+                background: 'var(--surface-2, #181d26)',
                 border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <div>
                 <div className="ath-micro-label">{label}</div>
-                <div className="ath-num" style={{ fontSize: 19, fontWeight: 800, color: num === 3 ? 'var(--accent, #00e68a)' : 'var(--text)' }}>
+                <div className="ath-num" style={{ fontSize: 19, fontWeight: 800, color: num === 3 ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)' }}>
                   {kg} кг
                 </div>
               </div>
@@ -192,19 +190,19 @@ export const PLMeetDayModal: React.FC<{
                 key={w.pct}
                 style={{
                   padding: '8px',
-                  borderRadius: 10,
-                  background: 'var(--surface-2, rgba(255,255,255,0.04))',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-2, #181d26)',
                   border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   textAlign: 'center',
                 }}
               >
-                <div className="ath-num" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                <div className="ath-num" style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                   {Math.round(w.pct * 100)}%
                 </div>
-                <div className="ath-num" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
+                <div className="ath-num" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                   {w.weight} кг
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>×{w.reps}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>×{w.reps}</div>
               </div>
             ))}
           </div>

@@ -145,7 +145,7 @@ export const BbQuickModePanel: React.FC<QuickProps> = ({
       style={{
         padding: 14,
         borderRadius: 14,
-        border: '1px solid var(--border, rgba(255,255,255,0.12))',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         background: 'var(--surface-subtle, rgba(255,255,255,0.03))',
         color: 'var(--text, #fff)',
       }}
@@ -237,7 +237,7 @@ export const BbQuickModePanel: React.FC<QuickProps> = ({
           padding: '9px 11px',
           borderRadius: 10,
           background: 'var(--surface, rgba(0,0,0,0.2))',
-          border: '1px solid var(--border, rgba(255,255,255,0.1))',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           fontSize: 11,
           lineHeight: 1.5,
           marginBottom: 10,
@@ -293,7 +293,7 @@ export const BbQuickModePanel: React.FC<QuickProps> = ({
           style={{
             marginTop: 14,
             paddingTop: 12,
-            borderTop: '1px solid var(--border, rgba(255,255,255,0.12))',
+            borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 4 }}>⚡ Разовая тренировка</div>

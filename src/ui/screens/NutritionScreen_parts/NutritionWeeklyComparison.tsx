@@ -8,7 +8,7 @@ interface Props {
   targets?: { kcal: number; protein: number; fats: number; carbs: number };
 }
 
-const cardStyle: React.CSSProperties = { padding: 10, borderRadius: 14, background: '#18181b', border: '1px solid rgba(255,255,255,0.06)' };
+const cardStyle: React.CSSProperties = { padding: 10, borderRadius: 14, background: 'var(--surface-1, #12161d)', border: '1px solid rgba(255,255,255,0.06)' };
 
 function readWaterByDate(): Map<string, number> {
   const map = new Map<string, number>();

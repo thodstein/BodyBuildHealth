@@ -8,7 +8,7 @@ import type { TrainingProfile } from './training-profile';
 import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
 import { dispatchTrainingOpenTab } from './training-open-tab';
 
-const CARD: React.CSSProperties = { background: 'rgba(24,24,27,0.42)', border: '1px solid rgba(255,255,255,0.07)', backdropFilter: 'blur(12px)', borderRadius:14, padding:12, marginBottom:10 } as any;
+const CARD: React.CSSProperties = { background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', borderRadius: 'var(--ath-radius, 14px)', padding: 12, marginBottom: 10, boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))' };
 
 export interface DiagnosticsHubProps {
   sessions: WorkoutLog[];
@@ -70,23 +70,22 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({
   }, [template]);
 
   return (
-    <div className="hub-diag" style={{ padding: '10px 8px 18px', color: '#fff', maxWidth: 760, margin: '0 auto' }}>
-      <div style={{ ...CARD, padding:'14px 14px 12px', background:'linear-gradient(135deg,rgba(96,165,250,0.10),rgba(0,230,138,0.07))', border:'1px solid rgba(96,165,250,0.18)', position:'relative', overflow:'hidden' }}>
-        <div style={{ position:'absolute', top:-18, right:-18, width:110, height:110, borderRadius:110, background:'radial-gradient(circle,rgba(96,165,250,0.14),transparent 70%)', pointerEvents:'none' }} />
+    <div className="hub-diag ath-scope" style={{ padding: '10px 8px 18px', color: 'var(--text, #f8fafc)', maxWidth: 760, margin: '0 auto' }}>
+      <div style={{ ...CARD, padding: '14px 14px 12px', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', position: 'relative', overflow: 'hidden' }}>
         <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
-          <div style={{ width:34, height:34, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#60a5fa,#a78bfa)', color:'#fff', fontWeight:900, fontSize:16 }}>🔬</div>
+          <div style={{ width: 34, height: 34, borderRadius: 'var(--ath-radius-sm, 10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--info-soft, rgba(56, 189, 248, 0.14))', border: '1px solid var(--info, #1e90ff)', color: 'var(--info, #1e90ff)', fontWeight: 900, fontSize: 16 }}>🔬</div>
           <div style={{ flex:1 }}>
-            <div style={{ fontSize:15, fontWeight:900, color:'#fff', lineHeight:1 }}>Диагностика движения</div>
-            <div style={{ fontSize:10, color:'#fff', lineHeight:1.3, opacity:0.9 }}>Выбери движение — получи углы, траекторию, скорость и точечные коррекции. Видео — по желанию.</div>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.1 }}>Диагностика движения</div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}>Выбери движение — получи углы, траекторию, скорость и точечные коррекции. Видео — по желанию.</div>
           </div>
-          <span style={{ fontSize:10, padding:'4px 8px', borderRadius:20, background:'rgba(96,165,250,0.12)', border:'1px solid rgba(96,165,250,0.22)', color:'#60a5fa', fontWeight:800, whiteSpace:'nowrap' }}>12 движений</span>
+          <span style={{ fontSize: 10, padding: '4px 10px', borderRadius: 999, background: 'var(--info-soft, rgba(56, 189, 248, 0.14))', border: '1px solid var(--info, #1e90ff)', color: 'var(--info, #1e90ff)', fontWeight: 800, whiteSpace: 'nowrap' }}>12 движений</span>
         </div>
-        <div style={{ fontSize:10, color:'#fff', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', borderRadius:10, padding:'8px 10px', lineHeight:1.45 }}>
+        <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '8px 10px', lineHeight: 1.45 }}>
           Нажми на заголовок карточки — скрыть/раскрыть блок. Протокол берётся из цикла, видео считает скорость автоматически.
           <button
             type="button"
             onClick={() => dispatchTrainingOpenTab('calc_vbt')}
-            style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 6, padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(59,130,246,0.25)', background: 'rgba(59,130,246,0.08)', color: '#60a5fa', fontWeight: 700, fontSize: 11, cursor: 'pointer' }}
+            style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 6, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--info, #1e90ff)', background: 'var(--info-soft, rgba(56, 189, 248, 0.14))', color: 'var(--info, #1e90ff)', fontWeight: 700, fontSize: 11, cursor: 'pointer' }}
           >
             ⚡ Скорость — полный разбор: Анализ силы → VBT (LVP один, без дубля)
           </button>

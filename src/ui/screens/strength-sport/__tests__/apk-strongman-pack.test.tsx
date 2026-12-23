@@ -6,7 +6,7 @@
  *    (TG Mini App и web не затрагиваются вообще);
  *  - hex-литералов нет (только var()/rgb — акцент и темы подхватываются);
  *  - hero не прячется;
- *  - в TG/web рендер Байт-в-байт прежний (корень train-strong без ss-apk,
+ *  - в TG/web рендер прежний (корень train-strong + ath-scope без ss-apk,
  *    загрузчик CSS — no-op), в native — класс ss-apk + загрузка стилей.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -63,7 +63,9 @@ function selectorProblems(css: string): string[] {
     if (!sel) continue;
     if (sel.startsWith('@')) continue;
     if (sel.startsWith('from') || sel.startsWith('to')) continue;
-    for (const p of splitTopLevel(sel).map((s) => s.trim()).filter(Boolean)) {
+    for (const p of splitTopLevel(sel)
+      .map((s) => s.trim())
+      .filter(Boolean)) {
       if (p.startsWith('html.app-native')) continue;
       if (p.startsWith('@')) continue;
       bad.push(p);
@@ -139,13 +141,14 @@ describe('APK strongman pack', () => {
     expect(heroHides).toEqual([]);
   });
 
-  it('TG/web 1-в-1: корень без ss-apk, загрузчик — no-op', () => {
+  it('TG/web 1-в-1: корень без ss-apk (ath-scope — Athletic Precision), загрузчик — no-op', () => {
     expect(ensureStrongmanApkStyles()).toBe(false);
     const { container } = render(<StrengthSportConstructor />);
     const root = container.querySelector('.train-strong');
     expect(root, 'root').not.toBeNull();
     expect(root?.classList.contains('ss-apk'), 'no apk class in TG').toBe(false);
-    expect(root?.getAttribute('class')).toBe('train-strong');
+    expect(root?.classList.contains('ath-scope'), 'ath-scope in TG').toBe(true);
+    expect(root?.getAttribute('class')).toBe('train-strong ath-scope');
     expect(container.querySelector("[data-ss='hero']"), 'hero hook').not.toBeNull();
     expect(container.querySelector("[data-ss='steps']"), 'steps hook').not.toBeNull();
     expect(container.querySelector("[data-ss='split-list']")).toBeNull();

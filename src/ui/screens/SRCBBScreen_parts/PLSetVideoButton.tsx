@@ -111,21 +111,21 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
             data-pl="set-video-play"
             onClick={onPlay}
             title={ref.source === 'gallery' ? 'Видео из галереи' : 'Записанное в приложении'}
-            style={{ minHeight: 32, padding: '4px 8px', borderRadius: 8, border: '1px solid rgba(96,165,250,0.35)', background: 'rgba(96,165,250,0.10)', color: '#60a5fa', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+            style={{ minHeight: 44, padding: '4px 8px', borderRadius: 8, border: '1px solid var(--info, #1e90ff)', background: 'var(--info-soft, rgba(56,189,248,0.14))', color: 'var(--info, #1e90ff)', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
           >🎥 видео</button>
           <button
             type="button"
             data-pl="set-video-analyze"
             onClick={() => setAnalyzeOpen(true)}
             title="Разобрать технику и скорость"
-            style={{ minHeight: 32, padding: '4px 7px', borderRadius: 8, border: '1px solid rgba(34,197,94,0.35)', background: 'rgba(34,197,94,0.10)', color: '#4ade80', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+            style={{ minHeight: 44, padding: '4px 7px', borderRadius: 8, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', background: 'var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
           >📐</button>
           <button
             type="button"
             data-pl="set-video-remove"
             onClick={onRemove}
             aria-label="Убрать видео подхода"
-            style={{ minHeight: 32, width: 32, borderRadius: 8, border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: '#fff', fontSize: 11, cursor: 'pointer' }}
+            style={{ minHeight: 44, minWidth: 44, width: 44, borderRadius: 8, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background: 'transparent', color: 'var(--text, #f8fafc)', fontSize: 11, cursor: 'pointer' }}
           >✕</button>
         </>
       ) : (
@@ -135,7 +135,7 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
           onClick={onRecord}
           disabled={busy}
           aria-label="Записать видео подхода"
-          style={{ minHeight: 32, padding: '4px 8px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}
+          style={{ minHeight: 44, padding: '4px 8px', borderRadius: 8, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 11, fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}
         >{busy ? '…' : '🎥'}</button>
       )}
       {analyzeOpen && (

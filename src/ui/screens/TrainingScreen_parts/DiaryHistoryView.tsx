@@ -14,12 +14,43 @@ import { loadStretchLog } from '../../../engines/stretch-session.engine';
 import { Sparkline } from './Sparkline';
 import { MiniBarChart } from './DiaryChart';
 import { WorkoutWeekCard, DiaryEmptyState, DiarySkeletonCard } from './diary-cards';
-import { diaryStyles as style, GRP_RU, GROUP_COLORS, ACCENT } from './diary-tokens';
+import { GRP_RU, GROUP_COLORS } from './diary-tokens';
 import { useDiaryHub, type DiaryHubCtx } from './diary-hub-context';
 import { mrvBaseForLevel, bestE1rmSeriesForWeek } from './diary-shared';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 import { ExerciseHistorySheet } from './ExerciseHistorySheet';
 import { formatTonnage, formatWeight, getProfileUnits, kgToLb, weightUnitLabel } from '../../../core/profile-units';
+
+const ACCENT = 'var(--accent, #00e68a)';
+const CARD: React.CSSProperties = {
+  padding: 12,
+  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(, )',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
+  marginBottom: 8,
+};
+const LABEL: React.CSSProperties = {
+  fontSize: 10,
+  color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
+  fontWeight: 700,
+  letterSpacing: '0.3px',
+  textTransform: 'uppercase',
+  marginBottom: 8,
+};
+const INPUT: React.CSSProperties = {
+  width: '100%',
+  minHeight: 48,
+  padding: '10px 12px',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(, )',
+  color: 'var(--text, #f8fafc)',
+  fontSize: 14,
+  boxSizing: 'border-box',
+  outline: 'none',
+  transition: 'border-color .15s, box-shadow .15s',
+};
 
 export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
   const units = getProfileUnits();
@@ -115,20 +146,20 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
     }
   }, [historyWorkouts.length]);
   return (
-    <div className="train-diaryhistory">
+    <div className="train-diaryhistory ath-scope">
       {/* Кнопка возврата к записи (История — подвкладка дневника) */}
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
         <button
           onClick={() => setMode('record')}
           style={{
-            padding: '8px 14px',
+            minHeight: 44, padding: '8px 14px',
             borderRadius: 8,
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
-            border: '1px solid rgba(255,255,255,0.1)',
-            background: 'rgba(255,255,255,0.03)',
-            color: '#fff',
+            border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+            background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+            color: 'var(--text, #f8fafc)',
           }}
         >
           ← В запись
@@ -136,25 +167,25 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
         <button
           onClick={() => setMode('summary')}
           style={{
-            padding: '8px 14px',
+            minHeight: 44, padding: '8px 14px',
             borderRadius: 8,
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
-            border: '1px solid rgba(34,211,238,0.35)',
-            background: 'rgba(34,211,238,0.10)',
-            color: '#22d3ee',
+            border: '1px solid var(--info, #1e90ff)',
+            background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
+            color: 'var(--info, #1e90ff)',
           }}
         >
           📊 Сводный отчёт
         </button>
-        <span style={{ fontSize: 10, color: '#fff' }}>История тренировок и сводка недели</span>
+        <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>История тренировок и сводка недели</span>
       </div>
       {/* Предупреждение о срезе истории из-за переполнения хранилища */}
       {trimWarning && (
-        <div style={{ ...style.card, border: '1px solid rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.06)' }}>
+        <div style={{ ...CARD, border: '1px solid var(--warning, #ffa502)', background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #ffa502)' }}>
               ⚠️ История частично обрезана из-за переполнения хранилища
             </div>
             <button
@@ -162,12 +193,12 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 clearStorageTrimWarning();
                 setTrimWarning(null);
               }}
-              style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 12 }}
+              style={{ minHeight: 44, minWidth: 44, background: 'none', border: 'none', color: 'var(--text, #f8fafc)', cursor: 'pointer', fontSize: 12 }}
             >
               ✕
             </button>
           </div>
-          <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
             Осталось {trimWarning.kept} последних сессий ({new Date(trimWarning.at).toLocaleString('ru-RU')}). Сделайте
             экспорт CSV/JSON в «Инструментах» и удалите старые записи.
           </div>
@@ -181,9 +212,9 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             <div
               key={i}
               style={{
-                ...style.card,
-                border: `1px solid ${a.type === 'plateau' ? 'rgba(245,158,11,0.4)' : a.type === 'volume_peak' ? 'rgba(239,68,68,0.4)' : 'rgba(96,165,250,0.4)'}`,
-                background: `${a.type === 'plateau' ? 'rgba(245,158,11,0.06)' : a.type === 'volume_peak' ? 'rgba(239,68,68,0.06)' : 'rgba(96,165,250,0.06)'}`,
+                ...CARD,
+                border: `1px solid ${a.type === 'plateau' ? 'var(--warning, #ffa502)' : a.type === 'volume_peak' ? 'var(--danger, #ff4757)' : 'var(--info, #1e90ff)'}`,
+                background: `${a.type === 'plateau' ? 'var(--warn-soft, rgba(255, 165, 2, 0.14))' : a.type === 'volume_peak' ? 'var(--danger-soft, rgba(255, 71, 87, 0.14))' : 'var(--info-soft, rgba(56, 189, 248, 0.14))'}`,
                 padding: 10,
                 marginBottom: 0,
               }}
@@ -192,13 +223,13 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  color: a.type === 'plateau' ? '#f59e0b' : a.type === 'volume_peak' ? '#ef4444' : '#60a5fa',
+                  color: a.type === 'plateau' ? 'var(--warning, #ffa502)' : a.type === 'volume_peak' ? 'var(--danger, #ff4757)' : 'var(--info, #1e90ff)',
                 }}
               >
                 {a.type === 'plateau' ? '⏸' : a.type === 'volume_peak' ? '📈' : '📉'} {a.message}
               </div>
               {a.type === 'volume_peak' && (
-                <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>
                   Рекомендуется разгрузочная неделя или снижение объёма.
                 </div>
               )}
@@ -213,14 +244,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           <button
             onClick={() => setMesoFilter('all')}
             style={{
-              padding: '5px 10px',
-              borderRadius: 14,
+              minHeight: 44, padding: '5px 10px',
+              borderRadius: 'var(--ath-radius, 14px)',
               fontSize: 10,
               fontWeight: 600,
               cursor: 'pointer',
-              border: mesoFilter === 'all' ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)',
-              background: mesoFilter === 'all' ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-              color: mesoFilter === 'all' ? 'var(--accent)' : '#fff',
+              border: mesoFilter === 'all' ? '1px solid var(--accent)' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+              background: mesoFilter === 'all' ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+              color: mesoFilter === 'all' ? 'var(--accent)' : 'var(--text, #f8fafc)',
             }}
           >
             Все мезоциклы
@@ -230,14 +261,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               key={id}
               onClick={() => setMesoFilter(mesoFilter === id ? 'all' : id)}
               style={{
-                padding: '5px 10px',
-                borderRadius: 14,
+                minHeight: 44, padding: '5px 10px',
+                borderRadius: 'var(--ath-radius, 14px)',
                 fontSize: 10,
                 fontWeight: 600,
                 cursor: 'pointer',
-                border: mesoFilter === id ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)',
-                background: mesoFilter === id ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                color: mesoFilter === id ? 'var(--accent)' : '#fff',
+                border: mesoFilter === id ? '1px solid var(--accent)' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                background: mesoFilter === id ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                color: mesoFilter === id ? 'var(--accent)' : 'var(--text, #f8fafc)',
               }}
             >
               📈 {id}
@@ -252,24 +283,24 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="🔍 Поиск по неделе..."
-          style={{ ...style.input, flex: 2, opacity: isPending ? 0.85 : 1, transition: 'opacity 0.15s' }}
+          style={{ minHeight: 48, ...INPUT, flex: 2, opacity: isPending ? 0.85 : 1, transition: 'opacity 0.15s' }}
         />
         <button
           onClick={() => setGroupPickerOpen(true)}
           style={{
-            flex: 1,
+            minHeight: 44, flex: 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 6,
             padding: '10px 12px',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             cursor: 'pointer',
             minWidth: 0,
-            background: filterGroup !== 'all' ? `${GROUP_COLORS[filterGroup]}1a` : 'rgba(255,255,255,0.06)',
+            background: filterGroup !== 'all' ? 'var(--surface-2, #181d26)' : 'var(, )',
             border:
-              filterGroup !== 'all' ? `1px solid ${GROUP_COLORS[filterGroup]}66` : '1px solid rgba(255,255,255,0.12)',
-            color: '#fff',
+              filterGroup !== 'all' ? '1px solid var(, )' : '1px solid var(, )',
+            color: 'var(--text, #f8fafc)',
             fontSize: 12,
             fontWeight: 600,
           }}
@@ -291,7 +322,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'rgba(0,0,0,0.8)',
+            background: 'rgba(6, 8, 12, 0.86)',
             padding: 16,
           }}
         >
@@ -303,10 +334,10 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               maxWidth: 420,
               maxHeight: '80vh',
               overflowY: 'auto',
-              borderRadius: 16,
-              background: '#18181b',
-              border: '1px solid rgba(255,255,255,0.12)',
-              boxShadow: '0 12px 48px rgba(0,0,0,0.5)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+              boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
               padding: '14px 16px',
             }}
           >
@@ -315,9 +346,9 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               <button
                 onClick={() => setGroupPickerOpen(false)}
                 style={{
-                  background: 'none',
+                  minHeight: 44, minWidth: 44, background: 'none',
                   border: 'none',
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   fontSize: 18,
                   cursor: 'pointer',
                   padding: 0,
@@ -334,14 +365,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   setGroupPickerOpen(false);
                 }}
                 style={{
-                  padding: '10px 14px',
-                  borderRadius: 12,
+                  minHeight: 44, padding: '10px 14px',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  border: filterGroup === 'all' ? '2px solid var(--accent)' : '1px solid rgba(255,255,255,0.12)',
-                  background: filterGroup === 'all' ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.04)',
-                  color: '#fff',
+                  border: filterGroup === 'all' ? '2px solid var(--accent)' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                  background: filterGroup === 'all' ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                  color: 'var(--text, #f8fafc)',
                 }}
               >
                 Все группы
@@ -354,14 +385,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     setGroupPickerOpen(false);
                   }}
                   style={{
-                    padding: '10px 14px',
-                    borderRadius: 12,
+                    minHeight: 44, padding: '10px 14px',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    border: filterGroup === k ? `2px solid ${GROUP_COLORS[k]}` : '1px solid rgba(255,255,255,0.12)',
-                    background: filterGroup === k ? `${GROUP_COLORS[k]}1f` : 'rgba(255,255,255,0.04)',
-                    color: '#fff',
+                    border: filterGroup === k ? `2px solid ${GROUP_COLORS[k]}` : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                    background: filterGroup === k ? 'var(--surface-2, #181d26)' : 'var(, )',
+                    color: 'var(--text, #f8fafc)',
                   }}
                 >
                   {v}
@@ -388,14 +419,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 justifyContent: 'space-between',
                 gap: 6,
                 padding: '10px 12px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
-                background: historyExerciseFilter ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.06)',
-                border: historyExerciseFilter ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.12)',
-                color: '#fff',
+                background: historyExerciseFilter ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                border: historyExerciseFilter ? '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                color: 'var(--text, #f8fafc)',
                 fontSize: 12,
                 fontWeight: 600,
-                minHeight: 40,
+                minHeight: 44,
               }}
             >
               <span
@@ -429,7 +460,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(0,0,0,0.8)',
+                background: 'rgba(6, 8, 12, 0.86)',
                 padding: 16,
               }}
             >
@@ -441,10 +472,10 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   maxWidth: 420,
                   maxHeight: '80vh',
                   overflowY: 'auto',
-                  borderRadius: 16,
-                  background: '#18181b',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  boxShadow: '0 12px 48px rgba(0,0,0,0.5)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-1, #12161d)',
+                  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
                   padding: '14px 16px',
                 }}
               >
@@ -455,9 +486,9 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   <button
                     onClick={() => setExPickerOpen(false)}
                     style={{
-                      background: 'none',
+                      minHeight: 44, minWidth: 44, background: 'none',
                       border: 'none',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       fontSize: 18,
                       cursor: 'pointer',
                       padding: 0,
@@ -473,7 +504,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   onChange={(e) => setExSearch(e.target.value)}
                   placeholder="🔍 Найти упражнение..."
                   autoFocus
-                  style={{ ...style.input, width: '100%', marginBottom: 10, opacity: isPending ? 0.85 : 1 }}
+                  style={{ minHeight: 48, ...INPUT, width: '100%', marginBottom: 10, opacity: isPending ? 0.85 : 1 }}
                 />
                 <div style={{ maxHeight: '50vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {allExerciseNames
@@ -486,17 +517,17 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                           setExPickerOpen(false);
                         }}
                         style={{
-                          width: '100%',
+                          minHeight: 44, width: '100%',
                           padding: '9px 12px',
-                          borderRadius: 10,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           cursor: 'pointer',
                           textAlign: 'left',
                           border:
                             historyExerciseFilter === n
                               ? '1px solid var(--accent)'
-                              : '1px solid rgba(255,255,255,0.08)',
-                          background: historyExerciseFilter === n ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                          color: '#fff',
+                              : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                          background: historyExerciseFilter === n ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                          color: 'var(--text, #f8fafc)',
                           fontSize: 12,
                         }}
                       >
@@ -510,14 +541,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       setExPickerOpen(false);
                     }}
                     style={{
-                      width: '100%',
+                      minHeight: 44, width: '100%',
                       padding: '9px 12px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       textAlign: 'left',
-                      border: !historyExerciseFilter ? '2px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
-                      background: !historyExerciseFilter ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                      color: '#fff',
+                      border: !historyExerciseFilter ? '2px solid var(--accent)' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                      background: !historyExerciseFilter ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                      color: 'var(--text, #f8fafc)',
                       fontSize: 12,
                       fontWeight: 700,
                     }}
@@ -543,14 +574,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 justifyContent: 'space-between',
                 gap: 6,
                 padding: '10px 12px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
-                background: notesFilter ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.06)',
-                border: notesFilter ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.12)',
-                color: '#fff',
+                background: notesFilter ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                border: notesFilter ? '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                color: 'var(--text, #f8fafc)',
                 fontSize: 12,
                 fontWeight: 600,
-                minHeight: 40,
+                minHeight: 44,
               }}
             >
               <span
@@ -584,7 +615,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(0,0,0,0.8)',
+                background: 'rgba(6, 8, 12, 0.86)',
                 padding: 16,
               }}
             >
@@ -594,10 +625,10 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 style={{
                   width: '90%',
                   maxWidth: 420,
-                  borderRadius: 16,
-                  background: '#18181b',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  boxShadow: '0 12px 48px rgba(0,0,0,0.5)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-1, #12161d)',
+                  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
                   padding: '14px 16px',
                 }}
               >
@@ -608,9 +639,9 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   <button
                     onClick={() => setNotesPickerOpen(false)}
                     style={{
-                      background: 'none',
+                      minHeight: 44, minWidth: 44, background: 'none',
                       border: 'none',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       fontSize: 18,
                       cursor: 'pointer',
                       padding: 0,
@@ -626,7 +657,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   onChange={(e) => setNotesFilter(e.target.value)}
                   placeholder="Текст заметки / сплита..."
                   autoFocus
-                  style={{ ...style.input, width: '100%', marginBottom: 12 }}
+                  style={{ minHeight: 48, ...INPUT, width: '100%', marginBottom: 12 }}
                 />
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
@@ -635,13 +666,13 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       setNotesPickerOpen(false);
                     }}
                     style={{
-                      flex: 1,
+                      minHeight: 44, flex: 1,
                       padding: '10px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      background: 'rgba(255,255,255,0.04)',
-                      color: '#fff',
+                      border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.16))',
+                      background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                      color: 'var(--text, #f8fafc)',
                       fontWeight: 600,
                       fontSize: 12,
                     }}
@@ -651,13 +682,13 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   <button
                     onClick={() => setNotesPickerOpen(false)}
                     style={{
-                      flex: 1,
+                      minHeight: 44, flex: 1,
                       padding: '10px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       cursor: 'pointer',
                       border: 'none',
-                      background: 'linear-gradient(135deg,var(--accent),#00cc7a)',
-                      color: '#000',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                      color: 'var(--accent-contrast, #06281c)',
                       fontWeight: 700,
                       fontSize: 12,
                     }}
@@ -675,8 +706,8 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           <button
             onClick={() => setHistoryExpanded('__all__')}
             style={{
-              fontSize: 10,
-              color: '#fff',
+              minHeight: 44, fontSize: 10,
+              color: 'var(--text, #f8fafc)',
               background: 'none',
               border: 'none',
               cursor: 'pointer',
@@ -688,8 +719,8 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           <button
             onClick={() => setHistoryExpanded(null)}
             style={{
-              fontSize: 10,
-              color: '#fff',
+              minHeight: 44, fontSize: 10,
+              color: 'var(--text, #f8fafc)',
               background: 'none',
               border: 'none',
               cursor: 'pointer',
@@ -715,33 +746,33 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           const prevE1RM = exSessions.length >= 2 ? exSessions[exSessions.length - 2]?.estimated1RM || 0 : latestE1RM;
           const delta = prevE1RM > 0 ? Math.round(((latestE1RM - prevE1RM) / prevE1RM) * 100) : 0;
           return (
-            <div style={style.card}>
+            <div style={CARD}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <div style={style.label}>🏋️ {historyExerciseFilter}</div>
+                <div style={LABEL}>🏋️ {historyExerciseFilter}</div>
                 <button
                   onClick={() => setHistoryExerciseFilter('')}
-                  style={{ fontSize: 10, color: '#fff', background: 'none', border: 'none', cursor: 'pointer' }}
+                  style={{ minHeight: 44, fontSize: 10, color: 'var(--text, #f8fafc)', background: 'none', border: 'none', cursor: 'pointer' }}
                 >
                   ✕ сброс
                 </button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, fontSize: 10 }}>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ color: '#fff' }}>Объём</div>
+                  <div style={{ color: 'var(--text, #f8fafc)' }}>Объём</div>
                   <div style={{ fontWeight: 700, color: ACCENT }}>{formatTonnage(totalVol, units)}</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ color: '#fff' }}>Лучший e1RM</div>
-                  <div style={{ fontWeight: 700, color: '#f59e0b' }}>{formatWeight(bestE1RM, units)}</div>
+                  <div style={{ color: 'var(--text, #f8fafc)' }}>Лучший e1RM</div>
+                  <div style={{ fontWeight: 700, color: 'var(--warning, #ffa502)' }}>{formatWeight(bestE1RM, units)}</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ color: '#fff' }}>Сетов</div>
-                  <div style={{ fontWeight: 700, color: '#60a5fa' }}>{totalSets}</div>
+                  <div style={{ color: 'var(--text, #f8fafc)' }}>Сетов</div>
+                  <div style={{ fontWeight: 700, color: 'var(--info, #1e90ff)' }}>{totalSets}</div>
                 </div>
               </div>
               {delta !== 0 && (
                 <div
-                  style={{ fontSize: 10, textAlign: 'center', marginTop: 4, color: delta > 0 ? '#22c55e' : '#ef4444' }}
+                  style={{ fontSize: 10, textAlign: 'center', marginTop: 4, color: delta > 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}
                 >
                   {delta > 0 ? '↑' : '↓'} {Math.abs(delta)}% к предыдущему e1RM
                 </div>
@@ -756,40 +787,40 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           const avg = (v: number) => (v > 0 ? v.toFixed(1) : '—');
           return (
             <div
-              style={{ ...style.card, border: '1px solid rgba(167,139,250,0.2)', background: 'rgba(167,139,250,0.04)' }}
+              style={{ ...CARD, border: '1px solid var(--accent-purple, #a78bfa)', background: 'var(--surface-2, #181d26)' }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div style={style.label}>🧠 Психо-чек-ины</div>
-                <span style={{ fontSize: 9, color: 'rgba(167,139,250,0.8)' }}>
+                <div style={LABEL}>🧠 Психо-чек-ины</div>
+                <span style={{ fontSize: 9, color: 'var(--accent-purple, #a78bfa)' }}>
                   последний: {last.date.slice(5).replace('-', '.')} · уверенность {last.confidence}/5
                 </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6 }}>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Чек-инов · 14д</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#a78bfa' }}>{trends.count}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Чек-инов · 14д</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>{trends.count}</div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Приверженность</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Приверженность</div>
                   <div
                     style={{
                       fontSize: 14,
                       fontWeight: 800,
-                      color: adh.pct >= 80 ? '#22c55e' : adh.pct >= 40 ? '#f59e0b' : '#ef4444',
+                      color: adh.pct >= 80 ? 'var(--success, #2ed573)' : adh.pct >= 40 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)',
                     }}
                   >
                     {adh.total > 0 ? `${adh.pct}%` : '—'}
@@ -797,25 +828,25 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Фокус · 14д</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#60a5fa' }}>{avg(trends.averages.focus)}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Фокус · 14д</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--info, #1e90ff)' }}>{avg(trends.averages.focus)}</div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Уверенность · 14д</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Уверенность · 14д</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                     {avg(trends.averages.confidence)}
                   </div>
                 </div>
@@ -829,11 +860,11 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           const { adh: madh, trends: mtr, last: mlast } = mobilitySummary;
           return (
             <div
-              style={{ ...style.card, border: '1px solid rgba(96,165,250,0.2)', background: 'rgba(96,165,250,0.04)' }}
+              style={{ ...CARD, border: '1px solid var(--info-soft, rgba(56, 189, 248, 0.14))', background: 'var(--info-soft, rgba(56, 189, 248, 0.14))' }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div style={style.label}>🧘 Мобильность</div>
-                <span style={{ fontSize: 9, color: 'rgba(96,165,250,0.8)' }}>
+                <div style={LABEL}>🧘 Мобильность</div>
+                <span style={{ fontSize: 9, color: 'var(--info, #1e90ff)' }}>
                   последний: {mlast.date.slice(5).replace('-', '.')} · ROM{' '}
                   {mlast.romScore === null ? '—' : `${mlast.romScore}/5`}
                 </span>
@@ -841,29 +872,29 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6 }}>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Чек-инов · 30д</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#60a5fa' }}>{mtr.count}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Чек-инов · 30д</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--info, #1e90ff)' }}>{mtr.count}</div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Приверженность</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Приверженность</div>
                   <div
                     style={{
                       fontSize: 14,
                       fontWeight: 800,
-                      color: madh.pct >= 70 ? '#22c55e' : madh.pct >= 40 ? '#f59e0b' : '#ef4444',
+                      color: madh.pct >= 70 ? 'var(--success, #2ed573)' : madh.pct >= 40 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)',
                     }}
                   >
                     {madh.total > 0 ? `${madh.pct}%` : '—'}
@@ -871,27 +902,27 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Средний ROM</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#a78bfa' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Средний ROM</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
                     {mtr.avgRom > 0 ? mtr.avgRom.toFixed(1) : '—'}
                   </div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Выполнено дней</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>{madh.done}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Выполнено дней</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>{madh.done}</div>
                 </div>
               </div>
             </div>
@@ -903,11 +934,11 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           const { adh: wadh, q: wq, last: wlast } = warmupSummary;
           return (
             <div
-              style={{ ...style.card, border: '1px solid rgba(249,115,22,0.2)', background: 'rgba(249,115,22,0.04)' }}
+              style={{ ...CARD, border: '1px solid var(--warn-soft, rgba(255, 165, 2, 0.14))', background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))' }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div style={style.label}>🔥 Разминка</div>
-                <span style={{ fontSize: 9, color: 'rgba(249,115,22,0.8)' }}>
+                <div style={LABEL}>🔥 Разминка</div>
+                <span style={{ fontSize: 9, color: 'var(--warning, #ffa502)' }}>
                   последний: {wlast.date.slice(5).replace('-', '.')} ·{' '}
                   {wlast.done
                     ? `выполнена${wlast.quality !== null ? `, качество ${wlast.quality}/5` : ''}`
@@ -917,29 +948,29 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6 }}>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Записей · 30д</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#f97316' }}>{wadh.total}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Записей · 30д</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--warning, #ffa502)' }}>{wadh.total}</div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Приверженность</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Приверженность</div>
                   <div
                     style={{
                       fontSize: 14,
                       fontWeight: 800,
-                      color: wadh.pct >= 80 ? '#22c55e' : wadh.pct >= 50 ? '#f59e0b' : '#ef4444',
+                      color: wadh.pct >= 80 ? 'var(--success, #2ed573)' : wadh.pct >= 50 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)',
                     }}
                   >
                     {wadh.total > 0 ? `${wadh.pct}%` : '—'}
@@ -947,27 +978,27 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Ср. качество</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#a78bfa' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Ср. качество</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
                     {wq.count > 0 ? wq.avg.toFixed(1) : '—'}
                   </div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Выполнено дней</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>{wadh.done}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Выполнено дней</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>{wadh.done}</div>
                 </div>
               </div>
             </div>
@@ -979,11 +1010,11 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           const { adh: cadh, q: cq, last: clast } = cooldownSummary;
           return (
             <div
-              style={{ ...style.card, border: '1px solid rgba(56,189,248,0.2)', background: 'rgba(56,189,248,0.04)' }}
+              style={{ ...CARD, border: '1px solid var(--info-soft, rgba(56, 189, 248, 0.14))', background: 'var(--info-soft, rgba(56, 189, 248, 0.14))' }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div style={style.label}>❄️ Заминка</div>
-                <span style={{ fontSize: 9, color: 'rgba(56,189,248,0.8)' }}>
+                <div style={LABEL}>❄️ Заминка</div>
+                <span style={{ fontSize: 9, color: 'var(--info, #1e90ff)' }}>
                   последний: {clast.date.slice(5).replace('-', '.')} ·{' '}
                   {clast.done
                     ? `выполнена${clast.quality !== null ? `, качество ${clast.quality}/5` : ''}`
@@ -993,29 +1024,29 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6 }}>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Записей · 30д</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#38bdf8' }}>{cadh.total}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Записей · 30д</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--info, #1e90ff)' }}>{cadh.total}</div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Приверженность</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Приверженность</div>
                   <div
                     style={{
                       fontSize: 14,
                       fontWeight: 800,
-                      color: cadh.pct >= 80 ? '#22c55e' : cadh.pct >= 50 ? '#f59e0b' : '#ef4444',
+                      color: cadh.pct >= 80 ? 'var(--success, #2ed573)' : cadh.pct >= 50 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)',
                     }}
                   >
                     {cadh.total > 0 ? `${cadh.pct}%` : '—'}
@@ -1023,27 +1054,27 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Ср. качество</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#a78bfa' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Ср. качество</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
                     {cq.count > 0 ? cq.avg.toFixed(1) : '—'}
                   </div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Выполнено дней</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>{cadh.done}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Выполнено дней</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>{cadh.done}</div>
                 </div>
               </div>
             </div>
@@ -1078,12 +1109,12 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           className="th-more"
           onClick={() => setHistoryVisibleCount(historyVisibleCount + 10)}
           style={{
-            width: '100%',
+            minHeight: 44, width: '100%',
             padding: '10px',
-            borderRadius: 10,
-            border: '1px solid rgba(168,85,247,0.22)',
-            background: 'rgba(168,85,247,0.08)',
-            color: '#a78bfa',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: '1px solid var(--accent-purple, #a78bfa)',
+            background: 'var(--surface-2, #181d26)',
+            color: 'var(--accent-purple, #a78bfa)',
             fontWeight: 700,
             fontSize: 11,
             cursor: 'pointer',
@@ -1117,7 +1148,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
         <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.4, color: ACCENT, textTransform: 'uppercase' }}>
           📊 Аналитика и сводки
         </span>
-        <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+        <span style={{ flex: 1, height: 1, background: 'var(--surface-2, #181d26)' }} />
       </div>
       {/* План vs факт: синхронизация с планом недели */}
       {trainingOutput?.plan &&
@@ -1154,11 +1185,11 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             [...factNames.keys()].some((f) => f.includes(n) || n.includes(f)),
           ).length;
           const matchPct = plannedNames.size > 0 ? Math.round((matched / plannedNames.size) * 100) : 0;
-          const color = adherence >= 80 ? '#22c55e' : adherence >= 50 ? '#f59e0b' : '#ef4444';
+          const color = adherence >= 80 ? 'var(--success, #2ed573)' : adherence >= 50 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
           return (
-            <div className="th-planfact" style={style.card}>
+            <div className="th-planfact" style={CARD}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div style={style.label}>📋 План vs факт</div>
+                <div style={LABEL}>📋 План vs факт</div>
                 <span
                   style={{
                     display: 'flex',
@@ -1166,10 +1197,10 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     gap: 4,
                     fontSize: 9,
                     padding: '2px 8px',
-                    borderRadius: 10,
-                    background: 'rgba(96,165,250,0.12)',
-                    color: '#60a5fa',
-                    border: '1px solid rgba(96,165,250,0.3)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
+                    color: 'var(--info, #1e90ff)',
+                    border: '1px solid var(--info, #1e90ff)',
                   }}
                 >
                   🔄 Синхронизировано с планом
@@ -1178,45 +1209,45 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 6 }}>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Сессий (план/факт)</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Сессий (план/факт)</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                     {plannedDays.length}
-                    <span style={{ fontSize: 10, color: '#fff' }}> / {factWeek.length}</span>
+                    <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}> / {factWeek.length}</span>
                   </div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Подходов (план/факт)</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Подходов (план/факт)</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                     {plannedSets}
-                    <span style={{ fontSize: 10, color: '#fff' }}> / {factSets}</span>
+                    <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}> / {factSets}</span>
                   </div>
                 </div>
                 <div
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                     borderRadius: 8,
                     padding: '6px 8px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 9, color: '#fff' }}>Выполнение</div>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Выполнение</div>
                   <div style={{ fontSize: 14, fontWeight: 800, color }}>{adherence}%</div>
                 </div>
               </div>
-              <div style={{ height: 6, background: 'rgba(255,255,255,0.05)', borderRadius: 3, overflow: 'hidden' }}>
+              <div style={{ height: 6, background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', borderRadius: 3, overflow: 'hidden' }}>
                 <div
                   style={{
                     height: '100%',
@@ -1227,7 +1258,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   }}
                 />
               </div>
-              <div style={{ fontSize: 9, color: '#fff', marginTop: 4 }}>
+              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
                 Упражнений плана выполнено: {matched} из {plannedNames.size} ({matchPct}%)
               </div>
               {(() => {
@@ -1245,9 +1276,9 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       padding: '6px 10px',
                       borderRadius: 8,
                       fontSize: 10,
-                      background: 'rgba(245,158,11,0.07)',
-                      border: '1px solid rgba(245,158,11,0.25)',
-                      color: '#f59e0b',
+                      background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))',
+                      border: '1px solid var(--warn-soft, rgba(255, 165, 2, 0.14))',
+                      color: 'var(--warning, #ffa502)',
                     }}
                   >
                     ⏭ Пропущено: {missed.join(', ')}
@@ -1307,18 +1338,18 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             .filter(Boolean)
             .join('\n');
           return (
-            <div className="th-weeksum" style={style.card}>
+            <div className="th-weeksum" style={CARD}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ ...style.label, marginBottom: 0 }}>📄 Сводка недели</div>
+                <div style={{ ...LABEL, marginBottom: 0 }}>📄 Сводка недели</div>
                 <button
                   onClick={() => navigator.clipboard?.writeText(summary)}
                   style={{
-                    padding: '4px 10px',
+                    minHeight: 44, padding: '4px 10px',
                     borderRadius: 6,
                     fontSize: 10,
-                    background: 'rgba(0,230,138,0.12)',
-                    color: '#00e68a',
-                    border: '1px solid rgba(0,230,138,0.3)',
+                    background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+                    color: 'var(--accent, #00e68a)',
+                    border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
                     cursor: 'pointer',
                   }}
                 >
@@ -1329,7 +1360,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 style={{
                   margin: '6px 0 0',
                   fontSize: 10,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   lineHeight: 1.5,
                   whiteSpace: 'pre-wrap',
                   fontFamily: 'inherit',
@@ -1340,19 +1371,19 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             </div>
           );
         })()}
-      <div className="th-main" style={style.card}>
-        <div style={style.label}>📜 История тренировок</div>
+      <div className="th-main" style={CARD}>
+        <div style={LABEL}>📜 История тренировок</div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
           {[
-            { label: 'Недель', value: diaryProgress.length, color: '#34d399' },
-            { label: 'Тренировок', value: diaryProgress.reduce((s, w) => s + w.workoutCount, 0), color: '#60a5fa' },
+            { label: 'Недель', value: diaryProgress.length, color: 'var(--success, #2ed573)' },
+            { label: 'Тренировок', value: diaryProgress.reduce((s, w) => s + w.workoutCount, 0), color: 'var(--info, #1e90ff)' },
             {
               label: 'Объём',
               value:
                 diaryProgress.length > 0
                   ? formatTonnage(diaryProgress[diaryProgress.length - 1]?.totalVolume || 0, units)
                   : '—',
-              color: '#f59e0b',
+              color: 'var(--warning, #ffa502)',
             },
             {
               label: 'ACWR',
@@ -1365,20 +1396,20 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                   return '—';
                 }
               })(),
-              color: '#22c55e',
+              color: 'var(--success, #2ed573)',
             },
           ].map((s, i) => (
             <div
               key={i}
               style={{
                 flex: 1,
-                background: 'rgba(255,255,255,0.03)',
+                background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                 borderRadius: 8,
                 padding: '6px 4px',
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: 10, color: '#fff' }}>{s.label}</div>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{s.label}</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: s.color }}>{s.value}</div>
             </div>
           ))}
@@ -1417,12 +1448,12 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             const heatColor = (c: { vol: number; pad: boolean }) => {
               if (c.pad) return 'transparent';
               const v = c.vol;
-              if (v === 0) return 'rgba(255,255,255,0.04)';
+              if (v === 0) return 'var(--surface-subtle, rgba(255, 255, 255, 0.045))';
               const t = v / maxVol;
-              if (t < 0.25) return 'rgba(0,230,138,0.2)';
-              if (t < 0.5) return 'rgba(0,230,138,0.4)';
-              if (t < 0.75) return 'rgba(0,230,138,0.65)';
-              return 'rgba(0,230,138,0.9)';
+              if (t < 0.25) return 'var(--accent-soft, rgba(0, 230, 138, 0.14))';
+              if (t < 0.5) return 'var(--accent-line, rgba(0, 230, 138, 0.45))';
+              if (t < 0.75) return 'var(--accent-line, rgba(0, 230, 138, 0.45))';
+              return 'var(--accent, #00e68a)';
             };
             // Month labels: find first day of each week column
             const monthNames = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
@@ -1444,12 +1475,12 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 style={{
                   marginBottom: 8,
                   padding: 10,
-                  borderRadius: 10,
-                  background: 'rgba(255,255,255,0.02)',
-                  border: '1px solid rgba(255,255,255,0.05)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                 }}
               >
-                <div style={{ fontSize: 10, color: '#fff', fontWeight: 700, marginBottom: 6 }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', fontWeight: 700, marginBottom: 6 }}>
                   🔥 Тепловая карта (12 нед)
                 </div>
                 {/* Month labels row */}
@@ -1462,7 +1493,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         style={{
                           flex: 1,
                           fontSize: 9,
-                          color: ml ? '#fff' : 'transparent',
+                          color: ml ? 'var(--text, #f8fafc)' : 'transparent',
                           fontWeight: ml ? 600 : 400,
                           textAlign: 'center',
                         }}
@@ -1478,7 +1509,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     {['Пн', '', 'Ср', '', 'Пт', '', 'Вс'].map((d, i) => (
                       <div
                         key={i}
-                        style={{ fontSize: 9, color: '#fff', height: 12, display: 'flex', alignItems: 'center' }}
+                        style={{ fontSize: 9, color: 'var(--text, #f8fafc)', height: 12, display: 'flex', alignItems: 'center' }}
                       >
                         {d}
                       </div>
@@ -1510,7 +1541,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     justifyContent: 'flex-end',
                     marginTop: 6,
                     fontSize: 8,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                   }}
                 >
                   <span>меньше</span>
@@ -1568,22 +1599,22 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             );
             if (over2.length === 0 && over1.length === 0) return null;
             const ru = (g: string) => GRP_RU[g] || g;
-            const color = over2.length > 0 ? '#ef4444' : '#f59e0b';
+            const color = over2.length > 0 ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)';
             return (
               <div
                 className="th-mrv"
                 style={{
                   marginBottom: 8,
                   padding: 10,
-                  borderRadius: 10,
-                  background: color + '12',
-                  border: '1px solid ' + color + '40',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: over2.length > 0 ? 'var(--danger-soft, rgba(255, 71, 87, 0.14))' : 'var(--warn-soft, rgba(255, 165, 2, 0.14))',
+                  border: '1px solid var(, )',
                 }}
               >
                 <div style={{ fontSize: 11, fontWeight: 800, color, marginBottom: 4 }}>
                   {over2.length > 0 ? '🔴 Риск перетренированности' : '🟡 Превышение объёма'}
                 </div>
-                <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                   {over2.length > 0
                     ? `Группы выше MRV (${ruCount(Math.round(mrvBase), RU_SETS)}) 2 недели подряд: ${over2.map(ru).join(', ')}. Снизьте объём на 10–15% в следующем микроцикле.`
                     : `Группы выше MRV на прошлой/текущей неделе: ${over1.map(ru).join(', ')}. Следите за восстановлением.`}
@@ -1593,15 +1624,15 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           })()}
         {/* Volume chart */}
         <div style={{ marginTop: 8 }}>
-          <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>📈 Тоннаж по неделям</div>
+          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>📈 Тоннаж по неделям</div>
           <MiniBarChart
             data={diaryProgress.slice(-12).map((w) => ({
               value: units === 'imperial' ? kgToLb(w.totalVolume) : w.totalVolume,
               label: `${w.year % 100}.${String(w.week).padStart(2, '0')}`,
               color:
                 w.totalVolume === Math.max(...diaryProgress.map((w2) => w2.totalVolume), 1)
-                  ? '#00e68a'
-                  : 'rgba(0,230,138,0.35)',
+                  ? 'var(--accent, #00e68a)'
+                  : 'var(--accent-line, rgba(0, 230, 138, 0.45))',
             }))}
             width={300}
             height={55}
@@ -1630,7 +1661,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             if (topEx.length === 0) return null;
             return (
               <div style={{ marginTop: 8 }}>
-                <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>📈 Прогресс e1RM по упражнениям</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>📈 Прогресс e1RM по упражнениям</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                   {topEx.map(([name, arr]) => {
                     const sorted = arr.sort((a, b) => a.date.localeCompare(b.date));
@@ -1640,12 +1671,12 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     return (
                       <div
                         key={name}
-                        style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 6, padding: '4px 6px' }}
+                        style={{ background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))', borderRadius: 6, padding: '4px 6px' }}
                       >
                         <div
                           style={{
                             fontSize: 9,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -1658,10 +1689,10 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             data={sorted.map((p) => (units === 'imperial' ? kgToLb(p.e1rm) : p.e1rm))}
                             width={40}
                             height={14}
-                            color={delta >= 0 ? '#22c55e' : '#ef4444'}
+                            color={delta >= 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)'}
                             showDots={false}
                           />
-                          <span style={{ fontSize: 10, fontWeight: 700, color: delta >= 0 ? '#22c55e' : '#ef4444' }}>
+                          <span style={{ fontSize: 10, fontWeight: 700, color: delta >= 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}>
                             {formatWeight(latest, units)}{' '}
                             {delta !== 0 && (
                               <span style={{ fontSize: 8 }}>
@@ -1701,11 +1732,11 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             if (groups.length === 0) return null;
             return (
               <div style={{ marginTop: 8 }}>
-                <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>💚 Восстановление мышц</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>💚 Восстановление мышц</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
                   {groups.map(({ group, days }) => {
                     const ready = days >= 4;
-                    const color = days >= 7 ? '#22c55e' : days >= 4 ? '#f59e0b' : '#ef4444';
+                    const color = days >= 7 ? 'var(--success, #2ed573)' : days >= 4 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
                     return (
                       <div
                         key={group}
@@ -1715,10 +1746,10 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                           alignItems: 'center',
                           padding: '3px 6px',
                           borderRadius: 4,
-                          background: 'rgba(255,255,255,0.02)',
+                          background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                         }}
                       >
-                        <span style={{ fontSize: 10, color: '#fff' }}>{GRP_RU[group] || group}</span>
+                        <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{GRP_RU[group] || group}</span>
                         <span style={{ fontSize: 10, fontWeight: 600, color }}>
                           {days}д {ready ? '✓' : '⏳'}
                         </span>
@@ -1735,14 +1766,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             const weeks = 8;
             const today = new Date();
             const GROUP_COLORS: Record<string, string> = {
-              chest: '#ef4444',
-              back: '#3b82f6',
-              shoulders: '#f59e0b',
-              quads: '#22c55e',
-              hamstrings: '#10b981',
-              biceps: '#a855f7',
-              triceps: '#60a5fa',
-              core: '#f97316',
+              chest: 'var(--danger, #ff4757)',
+              back: 'var(--info, #1e90ff)',
+              shoulders: 'var(--warning, #ffa502)',
+              quads: 'var(--success, #2ed573)',
+              hamstrings: 'var(--success, #2ed573)',
+              biceps: 'var(--accent-purple, #a78bfa)',
+              triceps: 'var(--info, #1e90ff)',
+              core: 'var(--warning, #ffa502)',
             };
             const weekGroupVol: { week: string; groups: Record<string, number> }[] = [];
             for (let w = weeks - 1; w >= 0; w--) {
@@ -1785,7 +1816,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             );
             return (
               <div style={{ marginTop: 8 }}>
-                <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>📊 Объём по группам (нед)</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>📊 Объём по группам (нед)</div>
                 <div style={{ display: 'flex', gap: 3, alignItems: 'flex-end', height: 50 }}>
                   {weekGroupVol.map((wg, wi) => {
                     const total = topGroups.reduce((s, g) => s + (wg.groups[g] || 0), 0);
@@ -1819,19 +1850,19 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                             return (
                               <div
                                 key={g}
-                                style={{ height: segH, background: GROUP_COLORS[g] || '#888', opacity: 0.8 }}
+                                style={{ height: segH, background: GROUP_COLORS[g] || 'var(--text-muted, rgba(248, 250, 252, 0.58))', opacity: 0.8 }}
                               />
                             );
                           })}
                         </div>
-                        <span style={{ fontSize: 7, color: '#fff' }}>{wg.week}</span>
+                        <span style={{ fontSize: 7, color: 'var(--text, #f8fafc)' }}>{wg.week}</span>
                       </div>
                     );
                   })}
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
                   {topGroups.map((g) => (
-                    <span key={g} style={{ fontSize: 8, color: GROUP_COLORS[g] || '#888' }}>
+                    <span key={g} style={{ fontSize: 8, color: GROUP_COLORS[g] || 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>
                       ● {GRP_RU[g] || g}
                     </span>
                   ))}
@@ -1856,16 +1887,16 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 <div
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}
                 >
-                  <span style={{ fontSize: 10, color: '#fff' }}>⏱ Длительность сессий</span>
-                  <span style={{ fontSize: 10, color: '#fff' }}>avg {avgDuration} мин</span>
+                  <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>⏱ Длительность сессий</span>
+                  <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>avg {avgDuration} мин</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Sparkline data={durations} width={80} height={18} color="#60a5fa" />
+                  <Sparkline data={durations} width={80} height={18} color="var(--info, #1e90ff)" />
                   <span
                     style={{
                       fontSize: 10,
                       fontWeight: 600,
-                      color: durDelta > 10 ? '#f59e0b' : durDelta < -10 ? '#22c55e' : '#fff',
+                      color: durDelta > 10 ? 'var(--warning, #ffa502)' : durDelta < -10 ? 'var(--success, #2ed573)' : 'var(--text, #f8fafc)',
                     }}
                   >
                     {durDelta > 0 ? '+' : ''}
@@ -1900,18 +1931,18 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 <div
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}
                 >
-                  <span style={{ fontSize: 10, color: '#fff' }}>⭐ Качество сессий</span>
-                  <span style={{ fontSize: 10, color: avg >= 70 ? '#22c55e' : avg >= 50 ? '#f59e0b' : '#ef4444' }}>
+                  <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>⭐ Качество сессий</span>
+                  <span style={{ fontSize: 10, color: avg >= 70 ? 'var(--success, #2ed573)' : avg >= 50 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)' }}>
                     {Math.round(avg)}%
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Sparkline data={scores} width={80} height={18} color={avg >= 70 ? '#22c55e' : '#f59e0b'} />
-                  <span style={{ fontSize: 10, color: trend ? '#22c55e' : '#ef4444', fontWeight: 600 }}>
+                  <Sparkline data={scores} width={80} height={18} color={avg >= 70 ? 'var(--success, #2ed573)' : 'var(--warning, #ffa502)'} />
+                  <span style={{ fontSize: 10, color: trend ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)', fontWeight: 600 }}>
                     {trend ? '↑ растёт' : '↓ падает'}
                   </span>
                 </div>
-                <div style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>выполнение + RPE + объём</div>
+                <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 2 }}>выполнение + RPE + объём</div>
               </div>
             );
           })()}
@@ -1939,34 +1970,34 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           prevWorkouts.forEach((w) => w.exercises.forEach((e: any) => prevExNames.add(e.exerciseName || e.exerciseId)));
           const newExercises = [...exNames].filter((n) => !prevExNames.has(n));
           return (
-            <div className="th-compare" style={{ ...style.card, marginBottom: 6 }}>
-              <div style={style.label}>
+            <div className="th-compare" style={{ ...CARD, marginBottom: 6 }}>
+              <div style={LABEL}>
                 📊 {curWeek} vs {prevWeek}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 10 }}>
                 <div>
-                  <div style={{ color: '#fff' }}>Объём</div>
-                  <div style={{ fontWeight: 700, color: volPct >= 0 ? '#22c55e' : '#ef4444' }}>
+                  <div style={{ color: 'var(--text, #f8fafc)' }}>Объём</div>
+                  <div style={{ fontWeight: 700, color: volPct >= 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}>
                     {volPct >= 0 ? '+' : ''}
                     {volPct}%{' '}
-                    <span style={{ fontSize: 9, color: '#fff' }}>
+                    <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                       ({formatTonnage(curVol, units)} vs {formatTonnage(prevVol, units)})
                     </span>
                   </div>
                 </div>
                 <div>
-                  <div style={{ color: '#fff' }}>Сеты</div>
-                  <div style={{ fontWeight: 700, color: setsPct >= 0 ? '#22c55e' : '#ef4444' }}>
+                  <div style={{ color: 'var(--text, #f8fafc)' }}>Сеты</div>
+                  <div style={{ fontWeight: 700, color: setsPct >= 0 ? 'var(--success, #2ed573)' : 'var(--danger, #ff4757)' }}>
                     {setsPct >= 0 ? '+' : ''}
                     {setsPct}%{' '}
-                    <span style={{ fontSize: 9, color: '#fff' }}>
+                    <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                       ({curSets} vs {prevSets})
                     </span>
                   </div>
                 </div>
               </div>
               {newExercises.length > 0 && (
-                <div style={{ marginTop: 4, fontSize: 10, color: '#f59e0b' }}>
+                <div style={{ marginTop: 4, fontSize: 10, color: 'var(--warning, #ffa502)' }}>
                   🆕 Новые: {newExercises.slice(0, 3).join(', ')}
                   {newExercises.length > 3 ? ` +${newExercises.length - 3}` : ''}
                 </div>

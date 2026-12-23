@@ -13,8 +13,8 @@ export function ArmPlannerEntry(props: { onExit?: () => void }) {
   if (legacy) {
     return (
       <div data-arm="legacy-constructor">
-        <div className="av2-row" style={{ marginBottom: 8 }}>
-          <button type="button" className="av2-btn" onClick={() => setLegacy(false)}>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+          <button type="button" className="ath-btn ath-btn--ghost" onClick={() => setLegacy(false)}>
             ← Новый ARM-планировщик
           </button>
         </div>

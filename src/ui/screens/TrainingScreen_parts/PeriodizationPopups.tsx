@@ -12,7 +12,7 @@ export const PhOverlay: React.FC<{ onClose: () => void; accent: string; title: s
     return () => { window.clearTimeout(t); window.removeEventListener('keydown', onKey); };
   }, [onClose]);
   return (
-    <div onClick={onClose} role="presentation" style={{ position:'fixed', inset:0, zIndex:200, background:'rgba(0,0,0,0.66)', backdropFilter:'blur(6px)', display:'flex', alignItems:'flex-end', justifyContent:'center', padding:12, opacity: mounted ? 1 : 0, transition:'opacity 0.18s ease' }}>
+    <div onClick={onClose} role="presentation" style={{ position:'fixed', inset:0, zIndex:200, background:'rgba(6,8,12,0.86)', display:'flex', alignItems:'flex-end', justifyContent:'center', padding:12, opacity: mounted ? 1 : 0, transition:'opacity 0.18s ease' }}>
       <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title} style={{ width:'100%', maxWidth:440, maxHeight:'82vh', borderRadius:'18px 18px 14px 14px', background:'rgba(20,21,26,0.97)', border:'1px solid rgba(255,255,255,0.10)', overflow:'hidden', boxShadow:'0 24px 70px rgba(0,0,0,0.6)', transform: mounted ? 'translateY(0)' : 'translateY(24px)', transition:'transform 0.2s ease' }}>
         <div style={{ height:4, background:`linear-gradient(90deg,${accent},${accent}88)` }} />
         <div style={{ padding:'12px 14px 14px', maxHeight:'calc(82vh - 4px)', overflowY:'auto' }}>

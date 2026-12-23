@@ -465,7 +465,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
   return (
 
-    <div className="screen plan">
+    <div className="screen plan ath-scope">
 
       <div className="tab-bar">
 
@@ -633,7 +633,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                 {deloadRec.shouldDeload && (
 
-                  <div style={{ background: 'rgba(239,68,68,0.12)', padding: '6px 10px', borderRadius: 6, marginTop: 8, fontSize: 12, color: '#ef4444' }}>
+                  <div style={{ background: 'var(--danger-soft, rgba(239,68,68,0.14))', padding: '6px 10px', borderRadius: 6, marginTop: 8, fontSize: 12, color: 'var(--danger, #ef4444)' }}>
 
                     ⚠️ {deloadRec.reason}
 
@@ -663,7 +663,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                   {splitOptions.slice(0, 4).map((opt, i) => (
 
-                    <div key={opt.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 8px', borderRadius: 6, marginBottom: 4, background: i === 0 ? 'rgba(0,230,138,0.08)' : 'var(--bg-secondary)' }}>
+                    <div key={opt.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 8px', borderRadius: 6, marginBottom: 4, background: i === 0 ? 'rgba(0,230,138,0.08)' : 'var(--surface-2, #181d26)' }}>
 
                       <div>
 
@@ -675,7 +675,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                       <div style={{ textAlign: 'right' }}>
 
-                        <div style={{ fontWeight: 700, fontSize: 14, color: opt.score >= 60 ? 'var(--accent)' : opt.score >= 30 ? '#eab308' : '#ef4444' }}>{opt.score}</div>
+                        <div style={{ fontWeight: 700, fontSize: 14, color: opt.score >= 60 ? 'var(--accent)' : opt.score >= 30 ? 'var(--warning, #eab308)' : 'var(--danger, #ef4444)' }}>{opt.score}</div>
 
                         <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>баллов</div>
 
@@ -701,7 +701,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
 
-                  <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px' }}>
+                  <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px' }}>
 
                     <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Прирост веса/нед</div>
 
@@ -709,7 +709,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                   </div>
 
-                  <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px' }}>
+                  <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px' }}>
 
                     <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Делоад через</div>
 
@@ -717,7 +717,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                   </div>
 
-                  <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px' }}>
+                  <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px' }}>
 
                     <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Объём делоада</div>
 
@@ -725,7 +725,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                   </div>
 
-                  <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px' }}>
+                  <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px' }}>
 
                     <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>RIR+ делоада</div>
 
@@ -811,9 +811,9 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                                   {ex.targetMuscle && <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 1 }}>{ex.targetMuscle}</div>}
 
-                                  {ex.dropSet && <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(249,115,22,0.15)', color: '#f97316', marginLeft: 4 }}>Дроп</span>}
+                                  {ex.dropSet && <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'var(--warn-soft, rgba(245,158,11,0.14))', color: 'var(--warning, #f97316)', marginLeft: 4 }}>Дроп</span>}
 
-                                  {ex.backoffSet && <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(34,197,94,0.12)', color: '#22c55e', marginLeft: 4 }}>Бэк</span>}
+                                  {ex.backoffSet && <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'var(--ok-soft, rgba(34,197,94,0.14))', color: 'var(--ok, #22c55e)', marginLeft: 4 }}>Бэк</span>}
 
                                 </td>
 
@@ -827,7 +827,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                                 <td style={{ fontSize: 12 }}>
 
-                                  <div style={{ fontWeight: 700, color: suggestion.isDeload ? '#ef4444' : 'var(--accent)' }}>
+                                  <div style={{ fontWeight: 700, color: suggestion.isDeload ? 'var(--danger, #ef4444)' : 'var(--accent)' }}>
 
                                     {suggestion.suggestedWeight > 0 ? `${suggestion.suggestedWeight} кг` : '—'}
 
@@ -879,7 +879,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                   setSelectedWeek(1);
 
-                }} style={{ background: 'var(--accent)', color: '#000', border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 14, cursor: 'pointer', width: '100%', fontWeight: 700 }}>
+                }} style={{ background: 'var(--accent, #00e68a)', color: '#000', border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 14, cursor: 'pointer', width: '100%', fontWeight: 700 }}>
 
                   Сгенерировать макроцикл
 
@@ -897,7 +897,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                     setMacrocycle(null);
 
-                  }} style={{ background: 'var(--danger)', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 13, cursor: 'pointer', marginBottom: 12, fontWeight: 600 }}>
+                  }} style={{ background: 'var(--danger, #ef4444)', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 13, cursor: 'pointer', marginBottom: 12, fontWeight: 600 }}>
 
                     ⬅️ Скрыть макроцикл
 
@@ -929,7 +929,7 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                               <div key={wk.weekNumber} onClick={() => setSelectedWeek(wk.weekNumber)}
 
-                                style={{ padding: '4px 6px', margin: '1px 0', borderRadius: 4, fontSize: 10, cursor: 'pointer', background: selectedWeek === wk.weekNumber ? 'var(--accent-blue)' : 'var(--bg-secondary)', color: selectedWeek === wk.weekNumber ? '#fff' : 'var(--text-primary)', borderLeft: `3px solid ${mesoColor[meso.type] || '#888'}` }}>
+                                style={{ padding: '4px 6px', margin: '1px 0', borderRadius: 4, fontSize: 10, cursor: 'pointer', background: selectedWeek === wk.weekNumber ? 'var(--accent-cyan, #38bdf8)' : 'var(--surface-2, #181d26)', color: selectedWeek === wk.weekNumber ? '#fff' : 'var(--text-primary)', borderLeft: `3px solid ${mesoColor[meso.type] || '#888'}` }}>
 
                                 <div style={{ fontWeight: 600 }}>Н{wk.weekNumber}</div>
 
@@ -975,19 +975,19 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                         <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
 
-                          <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '4px 10px', fontSize: 11 }}>Объём: ×{adapted.volumeMultiplier.toFixed(2)}</div>
+                          <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '4px 10px', fontSize: 11 }}>Объём: ×{adapted.volumeMultiplier.toFixed(2)}</div>
 
-                          <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '4px 10px', fontSize: 11 }}>RIR: {adapted.rirRange.join('-')}</div>
+                          <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '4px 10px', fontSize: 11 }}>RIR: {adapted.rirRange.join('-')}</div>
 
-                          <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '4px 10px', fontSize: 11 }}>RPE: {adapted.rpeTarget}</div>
+                          <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '4px 10px', fontSize: 11 }}>RPE: {adapted.rpeTarget}</div>
 
-                          {recovery < 40 && <div style={{ background: 'rgba(239,68,68,0.15)', borderRadius: 6, padding: '4px 10px', fontSize: 11, color: '#ef4444' }}>⚠️ Автоделоды</div>}
+                          {recovery < 40 && <div style={{ background: 'var(--danger-soft, rgba(239,68,68,0.14))', borderRadius: 6, padding: '4px 10px', fontSize: 11, color: 'var(--danger, #ef4444)' }}>⚠️ Автоделоды</div>}
 
                         </div>
 
                         {adapted.days.map(day => (
 
-                          <div key={day.day} style={{ background: 'var(--bg-secondary)', borderRadius: 8, padding: 10, marginBottom: 6 }}>
+                          <div key={day.day} style={{ background: 'var(--surface-2, #181d26)', borderRadius: 8, padding: 10, marginBottom: 6 }}>
 
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
 
@@ -995,9 +995,9 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                               <div style={{ display: 'flex', gap: 6 }}>
 
-                                <span style={{ fontSize: 11, color: day.isTraining ? 'var(--accent-blue)' : 'var(--text-dim)' }}>{day.isTraining ? day.split : ''}</span>
+                                <span style={{ fontSize: 11, color: day.isTraining ? 'var(--accent-cyan, #38bdf8)' : 'var(--text-dim)' }}>{day.isTraining ? day.split : ''}</span>
 
-                                {day.isTraining && <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 4, background: day.intensity === 'very_high' ? 'rgba(239,68,68,0.2)' : day.intensity === 'high' ? 'rgba(249,115,22,0.2)' : day.intensity === 'medium' ? 'rgba(234,179,8,0.2)' : 'rgba(34,197,94,0.2)', color: day.intensity === 'very_high' ? '#ef4444' : day.intensity === 'high' ? '#f97316' : day.intensity === 'medium' ? '#eab308' : '#22c55e' }}>{day.intensity === 'very_high' ? 'очень высокая' : day.intensity === 'high' ? 'высокая' : day.intensity === 'medium' ? 'средняя' : 'лёгкая'}</span>}
+                                {day.isTraining && <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 4, background: day.intensity === 'very_high' ? 'rgba(239,68,68,0.2)' : day.intensity === 'high' ? 'rgba(249,115,22,0.2)' : day.intensity === 'medium' ? 'rgba(234,179,8,0.2)' : 'rgba(34,197,94,0.2)', color: day.intensity === 'very_high' ? 'var(--danger, #ef4444)' : day.intensity === 'high' ? 'var(--warning, #f97316)' : day.intensity === 'medium' ? 'var(--warning, #eab308)' : 'var(--ok, #22c55e)' }}>{day.intensity === 'very_high' ? 'очень высокая' : day.intensity === 'high' ? 'высокая' : day.intensity === 'medium' ? 'средняя' : 'лёгкая'}</span>}
 
                               </div>
 
@@ -1019,9 +1019,9 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                                         <span style={{ color: 'var(--text-dim)' }}>{ex.sets}×{ex.reps} RIR {ex.rir}</span>
 
-                                        {ex.dropSet && <span style={{ fontSize: 9, padding: '0 3px', borderRadius: 3, background: 'rgba(249,115,22,0.15)', color: '#f97316' }}>Дроп</span>}
+                                        {ex.dropSet && <span style={{ fontSize: 9, padding: '0 3px', borderRadius: 3, background: 'var(--warn-soft, rgba(245,158,11,0.14))', color: 'var(--warning, #f97316)' }}>Дроп</span>}
 
-                                        {ex.backoffSet && <span style={{ fontSize: 9, padding: '0 3px', borderRadius: 3, background: 'rgba(34,197,94,0.12)', color: '#22c55e' }}>Бэк</span>}
+                                        {ex.backoffSet && <span style={{ fontSize: 9, padding: '0 3px', borderRadius: 3, background: 'var(--ok-soft, rgba(34,197,94,0.14))', color: 'var(--ok, #22c55e)' }}>Бэк</span>}
 
                                       </div>
 
@@ -1155,13 +1155,13 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                 return (
 
-                  <div key={ex.id} style={{ padding: '8px 10px', marginBottom: 4, background: 'var(--bg-secondary)', borderRadius: 6 }}>
+                  <div key={ex.id} style={{ padding: '8px 10px', marginBottom: 4, background: 'var(--surface-2, #181d26)', borderRadius: 6 }}>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
 
                       <div><span style={{ fontWeight: 600, fontSize: 13 }}>{ex.name}</span>
 
-                        <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 5px', borderRadius: 3, background: ex.type === 'compound' ? 'rgba(0,230,138,0.12)' : 'rgba(100,150,255,0.12)', color: ex.type === 'compound' ? '#00e68a' : '#6496ff' }}>{ex.type === 'compound' ? 'Базовое' : 'Изолирующее'}</span>
+                        <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 5px', borderRadius: 3, background: ex.type === 'compound' ? 'rgba(0,230,138,0.12)' : 'rgba(100,150,255,0.12)', color: ex.type === 'compound' ? 'var(--accent, #00e68a)' : 'var(--info, #6496ff)' }}>{ex.type === 'compound' ? 'Базовое' : 'Изолирующее'}</span>
 
                       </div>
 
@@ -1177,11 +1177,11 @@ export const PlanScreen: React.FC<{ goal: string }> = ({ goal }) => {
 
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
 
-                      {ex.pauseSeconds ? <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'rgba(234,179,8,0.12)', color: '#eab308' }}>Пауза {ex.pauseSeconds}с</span> : null}
+                      {ex.pauseSeconds ? <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'var(--warn-soft, rgba(234,179,8,0.14))', color: 'var(--warning, #eab308)' }}>Пауза {ex.pauseSeconds}с</span> : null}
 
-                      {ex.peakContraction && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'rgba(249,115,22,0.12)', color: '#f97316' }}>Пиковое сокращение</span>}
+                      {ex.peakContraction && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'var(--warn-soft, rgba(245,158,11,0.14))', color: 'var(--warning, #f97316)' }}>Пиковое сокращение</span>}
 
-                      {ex.stretchPhase && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'rgba(34,197,94,0.12)', color: '#22c55e' }}>Растяжение</span>}
+                      {ex.stretchPhase && <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'var(--ok-soft, rgba(34,197,94,0.14))', color: 'var(--ok, #22c55e)' }}>Растяжение</span>}
 
                     </div>
 

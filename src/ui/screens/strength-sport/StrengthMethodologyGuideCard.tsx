@@ -35,7 +35,7 @@ const cardStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   fontSize: 12,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.45,
 };
 
@@ -56,20 +56,20 @@ const headingStyle: React.CSSProperties = {
 };
 
 const entryStyle: React.CSSProperties = {
-  border: '0.5px solid rgba(84,84,88,0.34)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   borderRadius: 12,
   padding: '8px 10px',
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
-  background: 'rgba(58,58,60,0.30)',
+  background: 'var(--surface-2, #181d26)',
 };
 
 const copyBtnStyle: React.CSSProperties = {
   ...BTN_SMALL,
   minHeight: 44,
-  background: 'rgba(255,255,255,0.06)',
-  color: '#fff',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
 };
 
 const levelChipStyle: React.CSSProperties = {
@@ -77,7 +77,7 @@ const levelChipStyle: React.CSSProperties = {
   fontWeight: 700,
   color: ACCENT,
   background: 'rgba(0,230,138,0.12)',
-  border: '0.5px solid rgba(0,230,138,0.24)',
+  border: '1px solid rgba(0,230,138,0.24)',
   borderRadius: 6,
   padding: '1px 6px',
   whiteSpace: 'nowrap',
@@ -221,12 +221,12 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
                     style={entryStyle}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>
                         {item.title}
                       </span>
                       {lvl && <span style={levelChipStyle}>{lvl}</span>}
                     </div>
-                    <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>{item.body}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{item.body}</div>
                     <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
                       {L('Источник:', 'Source:')} {item.source}
                     </div>
@@ -262,10 +262,10 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
               {filteredEvidence.map((row) => (
                 <div key={row.id} data-mg-evidence={row.id} data-mg-level={row.level} style={entryStyle}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{row.label}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>{row.label}</span>
                     <span style={levelChipStyle}>{evidenceLevelLabel(row)}</span>
                   </div>
-                  <div style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.5 }}>{row.text}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{row.text}</div>
                   <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
                     {row.pmids.map((p) => `PMID ${p}`).join(' · ')}
                   </div>

@@ -615,7 +615,7 @@ export const ProfileReportsTab: React.FC<{
           scrollbarWidth: 'none',
           padding: 4,
           margin: -4,
-          borderRadius: 16,
+          borderRadius: 'var(--ath-radius, 14px)',
         }}
         role="tablist"
         aria-label={L('Разделы отчётов')}
@@ -629,27 +629,20 @@ export const ProfileReportsTab: React.FC<{
             className="profile-reports-tab pf-rep-tab"
             data-active={view === t.id}
             style={{
-              padding: '9px 16px',
-              borderRadius: 999,
+              padding: '9px 14px',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
               fontSize: 12.5,
-              fontWeight: 800,
+              fontWeight: view === t.id ? 800 : 700,
               minHeight: 44,
               flexShrink: 0,
               whiteSpace: 'nowrap',
-              border: `1px solid ${view === t.id ? colors.primary : 'rgba(255,255,255,0.10)'}`,
-              background:
-                view === t.id
-                  ? `linear-gradient(135deg, ${withAlpha(colors.primary, '47')}, ${withAlpha(colors.primary, '1a')})`
-                  : 'rgba(255,255,255,0.04)',
-              color: view === t.id ? '#fff' : 'rgba(255,255,255,0.65)',
+              border: `1px solid ${view === t.id ? 'var(--accent-line, rgba(0, 230, 138, 0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+              background: view === t.id ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'transparent',
+              color: view === t.id ? 'var(--accent, rgb(0, 230, 138))' : colors.textMuted,
               display: 'inline-flex',
               alignItems: 'center',
               gap: 7,
-              boxShadow:
-                view === t.id
-                  ? `0 4px 16px ${withAlpha(colors.primary, '40')}, inset 0 1px 0 rgba(255,255,255,0.12)`
-                  : 'none',
             }}
           >
             <span
@@ -713,24 +706,14 @@ export const ProfileReportsTab: React.FC<{
                       width: '100%',
                       boxSizing: 'border-box',
                       padding: '13px 14px',
-                      borderRadius: 18,
+                      borderRadius: 'var(--ath-radius, 14px)',
                       cursor: 'pointer',
                       textAlign: 'left',
                       minHeight: 68,
-                      background: `linear-gradient(135deg, ${src.color}1f, ${src.color}08)`,
-                      border: `1px solid ${src.color}40`,
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
+                      background: 'var(--surface-1, #12161d)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      boxShadow: 'var(--ath-shadow-card)',
                       color: colors.text,
-                      transition: 'transform 0.15s, box-shadow 0.15s',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = 'translateY(-1px)';
-                      e.currentTarget.style.boxShadow = '0 12px 28px rgba(0,0,0,0.4)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = 'translateY(0)';
-                      e.currentTarget.style.boxShadow =
-                        '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)';
                     }}
                   >
                     <div
@@ -1150,11 +1133,11 @@ export const ProfileReportsTab: React.FC<{
                             flex: 1,
                             minWidth: 0,
                             padding: '12px 14px',
-                            borderRadius: 15,
+                            borderRadius: 'var(--ath-radius, 14px)',
                             textAlign: 'left',
                             cursor: 'pointer',
-                            background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid rgba(255,255,255,0.09)',
+                            background: 'var(--surface-1, #12161d)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             color: colors.text,
                             minHeight: 56,
                           }}

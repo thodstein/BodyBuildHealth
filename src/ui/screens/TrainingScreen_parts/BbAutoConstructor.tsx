@@ -672,8 +672,8 @@ export const BbAutoConstructor: React.FC = () => {
           fontWeight: 700,
           cursor: 'pointer',
           minHeight: 44,
-          background: 'rgba(34,211,238,0.12)',
-          border: '1px solid rgba(34,211,238,0.35)',
+          background: 'var(--info-soft, rgba(56,189,248,0.14))',
+          border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
           color: 'var(--bb-tint-22d3ee, #22d3ee)',
         }}
       >
@@ -6777,7 +6777,7 @@ export const BbAutoConstructor: React.FC = () => {
               padding: '8px 10px',
               borderRadius: 10,
               background: 'rgba(0,0,0,0.18)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -6801,8 +6801,8 @@ export const BbAutoConstructor: React.FC = () => {
                   fontSize: 10,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  border: '1px solid rgba(239,68,68,0.35)',
-                  background: 'rgba(239,68,68,0.08)',
+                  border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
+                  background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                   color: 'var(--danger, #f87171)',
                 }}
               >
@@ -6831,9 +6831,9 @@ export const BbAutoConstructor: React.FC = () => {
                       fontSize: 10,
                       fontWeight: 700,
                       minHeight: 44,
-                      background: on ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: on ? '1px solid rgba(245,158,11,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                      color: on ? 'var(--warning, #fbbf24)' : disabled ? 'rgba(255,255,255,0.25)' : 'var(--text, #fff)',
+                      background: on ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
+                      border: on ? '1px solid var(--warn-soft, rgba(255,165,2,0.14))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: on ? 'var(--warning, #fbbf24)' : disabled ? 'var(--border-strong, rgba(255,255,255,0.16))' : 'var(--text, #fff)',
                       opacity: disabled ? 0.5 : 1,
                     }}
                   >
@@ -6863,8 +6863,8 @@ export const BbAutoConstructor: React.FC = () => {
                         fontWeight: 700,
                         cursor: 'pointer',
                         minHeight: 44,
-                        border: b.tradeoffMode === mode ? '1px solid var(--accent-pink, #ec4899)' : '1px solid rgba(255,255,255,0.08)',
-                        background: b.tradeoffMode === mode ? 'rgba(236,72,153,0.15)' : 'rgba(255,255,255,0.03)',
+                        border: b.tradeoffMode === mode ? '1px solid var(--accent-pink, #ec4899)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background: b.tradeoffMode === mode ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                         color: b.tradeoffMode === mode ? 'var(--accent-pink, #ec4899)' : 'var(--text, #fff)',
                       }}
                     >
@@ -6905,9 +6905,9 @@ export const BbAutoConstructor: React.FC = () => {
                               fontSize: 10,
                               fontWeight: 700,
                               minHeight: 44,
-                              background: on ? 'rgba(236,72,153,0.15)' : 'rgba(255,255,255,0.03)',
-                              border: on ? '1px solid rgba(236,72,153,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                              color: on ? 'var(--accent-pink, #ec4899)' : disabled ? 'rgba(255,255,255,0.25)' : 'var(--text, #fff)',
+                              background: on ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                              border: on ? '1px solid var(--accent-soft, rgba(0,230,138,0.14))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                              color: on ? 'var(--accent-pink, #ec4899)' : disabled ? 'var(--border-strong, rgba(255,255,255,0.16))' : 'var(--text, #fff)',
                               opacity: disabled ? 0.5 : 1,
                             }}
                           >
@@ -6936,8 +6936,8 @@ export const BbAutoConstructor: React.FC = () => {
             fontSize: 10,
             fontWeight: 700,
             cursor: 'pointer',
-            border: '1px dashed rgba(236,72,153,0.4)',
-            background: 'rgba(236,72,153,0.04)',
+            border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
+            background: 'var(--surface-2, #181d26)',
             color: 'var(--accent-pink, #ec4899)',
           }}
         >
@@ -6952,8 +6952,8 @@ export const BbAutoConstructor: React.FC = () => {
               marginTop: 6,
               padding: '6px 8px',
               borderRadius: 8,
-              background: 'rgba(245,158,11,0.12)',
-              border: '1px solid rgba(245,158,11,0.35)',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+              border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
               fontSize: 10,
               color: 'var(--warning, #fbbf24)',
               lineHeight: 1.4,
@@ -7361,8 +7361,8 @@ export const BbAutoConstructor: React.FC = () => {
                 marginTop: 10,
                 padding: '10px 12px',
                 borderRadius: 12,
-                background: 'rgba(16,185,129,0.06)',
-                border: '1px solid rgba(16,185,129,0.2)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--success, #34d399)', marginBottom: 6 }}>
@@ -7378,8 +7378,8 @@ export const BbAutoConstructor: React.FC = () => {
                 style={{
                   padding: '7px 12px',
                   borderRadius: 10,
-                  border: '1px solid rgba(16,185,129,0.45)',
-                  background: 'rgba(16,185,129,0.16)',
+                  border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                   color: 'var(--text, #fff)',
                   fontSize: 12,
                   fontWeight: 700,
@@ -7399,8 +7399,8 @@ export const BbAutoConstructor: React.FC = () => {
             marginTop: 10,
             padding: '10px 12px',
             borderRadius: 12,
-            background: 'rgba(96,165,250,0.06)',
-            border: '1px solid rgba(96,165,250,0.2)',
+            background: 'var(--info-soft, rgba(56,189,248,0.14))',
+            border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
           }}
         >
           <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--info, #60a5fa)', marginBottom: 6 }}>
@@ -7560,8 +7560,8 @@ export const BbAutoConstructor: React.FC = () => {
             padding: 0,
             overflow: 'hidden',
             marginBottom: 8,
-            border: '1px solid rgba(0,230,138,0.22)',
-            background: 'rgba(6,22,18,0.32)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: 'var(--surface-1, #12161d)',
           }}
         >
           <button
@@ -7575,9 +7575,9 @@ export const BbAutoConstructor: React.FC = () => {
               alignItems: 'center',
               padding: '12px 14px',
               cursor: 'pointer',
-              background: 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.06))',
+              background: 'var(--surface-2, #181d26)',
               border: 'none',
-              borderBottom: qualityOpen ? '1px solid rgba(255,255,255,0.06)' : 'none',
+              borderBottom: qualityOpen ? '1px solid var(--border-subtle, rgba(255,255,255,0.08))' : 'none',
               textAlign: 'left',
             }}
           >
@@ -7590,9 +7590,9 @@ export const BbAutoConstructor: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(255,255,255,0.07)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: 'var(--text, #fff)',
+                background: 'var(--surface-3, #202733)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                color: 'var(--text-muted, rgba(248,250,252,0.58))',
                 fontSize: 13,
                 transform: qualityOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
                 transition: 'transform 0.2s',
@@ -7637,10 +7637,7 @@ export const BbAutoConstructor: React.FC = () => {
         <CollapsibleCard
           title="📤 Экспорт плана"
           defaultOpen={false}
-          headerStyle={{
-            background: 'linear-gradient(135deg, rgba(96,165,250,0.12), rgba(96,165,250,0.04))',
-            color: 'var(--info, #60a5fa)',
-          }}
+          headerStyle={{ color: 'var(--info, #60a5fa)' }}
           badge="PDF · CSV · тренеру"
         >
           {quality && (
@@ -7906,8 +7903,8 @@ export const BbAutoConstructor: React.FC = () => {
               marginTop: 10,
               padding: 12,
               borderRadius: 12,
-              background: 'rgba(236,72,153,0.05)',
-              border: '1px solid rgba(236,72,153,0.2)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div style={{ display: contestWizard === 5 ? 'block' : 'none' }}>
@@ -8426,8 +8423,8 @@ export const BbAutoConstructor: React.FC = () => {
                       borderRadius: 10,
                       fontSize: 11,
                       lineHeight: 1.5,
-                      background: 'rgba(96,165,250,0.07)',
-                      border: '1px solid rgba(96,165,250,0.25)',
+                      background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                      border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
                       color: 'var(--text, #fff)',
                     }}
                   >
@@ -8565,7 +8562,7 @@ export const BbAutoConstructor: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'rgba(0,0,0,0.85)',
+            background: 'rgba(6,8,12,0.82)',
             padding: 16,
           }}
           onClick={() => setNamePrompt(null)}
@@ -8580,12 +8577,12 @@ export const BbAutoConstructor: React.FC = () => {
             style={{
               width: '100%',
               maxWidth: 400,
-              borderRadius: 16,
-              background: 'var(--surface, #18181b)',
-              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               padding: 16,
               boxSizing: 'border-box',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+              boxShadow: 'var(--ath-shadow-elevated, 0 14px 36px rgba(0,0,0,0.42))',
               outline: 'none',
             }}
           >
@@ -8599,11 +8596,12 @@ export const BbAutoConstructor: React.FC = () => {
               }}
               style={{
                 width: '100%',
+                minHeight: 48,
                 padding: '10px 12px',
-                borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.12)',
-                background: 'rgba(0,0,0,0.3)',
-                color: 'var(--text, #fff)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
                 fontSize: 16,
                 boxSizing: 'border-box',
                 marginBottom: 12,
@@ -8615,10 +8613,10 @@ export const BbAutoConstructor: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: '10px',
-                  borderRadius: 10,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'transparent',
-                  color: 'var(--text, #fff)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: 'var(--surface-2, #181d26)',
+                  color: 'var(--text, #f8fafc)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -8632,11 +8630,11 @@ export const BbAutoConstructor: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: '10px',
-                  borderRadius: 10,
-                  border: 'none',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid transparent',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,var(--accent, #00e68a),var(--bb-tint-00c853, #00c853))',
-                  color: 'var(--bb-tint-000, #000)',
+                  background: 'var(--accent-gradient, linear-gradient(135deg, var(--accent, #00e68a), var(--bb-tint-00c853, #00c853)))',
+                  color: 'var(--accent-contrast, #06281c)',
                   fontWeight: 800,
                   fontSize: 12,
                   minHeight: 44,
@@ -8658,7 +8656,7 @@ export const BbAutoConstructor: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'rgba(0,0,0,0.85)',
+            background: 'rgba(6,8,12,0.82)',
             padding: 16,
           }}
           onClick={() => setResetAsk(false)}
@@ -8673,16 +8671,16 @@ export const BbAutoConstructor: React.FC = () => {
             style={{
               width: '100%',
               maxWidth: 400,
-              borderRadius: 16,
-              background: 'var(--surface, #18181b)',
-              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               padding: 16,
               boxSizing: 'border-box',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+              boxShadow: 'var(--ath-shadow-elevated, 0 14px 36px rgba(0,0,0,0.42))',
               outline: 'none',
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--bb-tint-fb7185, #fb7185)', marginBottom: 8 }}>🔄 Начать заново?</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--danger, #ff4757)', marginBottom: 8 }}>🔄 Начать заново?</div>
             <div style={{ fontSize: 12, color: 'var(--text, #fff)', lineHeight: 1.5, marginBottom: 12 }}>
               Собранный план, все правки и contest prep будут сброшены. Параметры останутся на месте — можно собрать
               план заново с шага 1.
@@ -8693,10 +8691,10 @@ export const BbAutoConstructor: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: '10px',
-                  borderRadius: 10,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'transparent',
-                  color: 'var(--text, #fff)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: 'var(--surface-2, #181d26)',
+                  color: 'var(--text, #f8fafc)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -8710,11 +8708,11 @@ export const BbAutoConstructor: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: '10px',
-                  borderRadius: 10,
-                  border: 'none',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--danger, #ff4757)',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,var(--bb-tint-f43f5e, #f43f5e),var(--danger-strong, #e11d48))',
-                  color: 'var(--text, #fff)',
+                  background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                  color: 'var(--danger, #ff4757)',
                   fontWeight: 800,
                   fontSize: 12,
                   minHeight: 44,

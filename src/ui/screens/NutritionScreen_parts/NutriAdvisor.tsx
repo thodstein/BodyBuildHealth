@@ -347,7 +347,7 @@ export const NutriAdvisor: React.FC = () => {
           <div style={{ fontSize: 12, fontWeight: 700, color: '#06b6d4', marginBottom: 6 }}>🔬 Главные пробелы сегодня</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {insights.topGaps.map((g) => (
-              <div key={g.nutrient} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', borderRadius: 10, background: '#202023', fontSize: 11 }}>
+              <div key={g.nutrient} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', fontSize: 11 }}>
                 <span style={{ color: '#fff', fontWeight: 600 }}>{g.label}</span>
                 <span style={{ color: '#f59e0b', fontWeight: 700 }}>{g.current}/{g.target} {g.unit} ({g.percentCovered}%)</span>
               </div>
@@ -386,14 +386,14 @@ export const NutriAdvisor: React.FC = () => {
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         <button type="button" key="all" onClick={() => setFilterTag(null)} style={{
           padding: '8px 12px', minHeight: 44, borderRadius: 10, fontSize: 11, fontWeight: 600, cursor: 'pointer',
-          background: !filterTag ? 'rgba(139,92,246,0.16)' : '#202023',
+          background: !filterTag ? 'rgba(139,92,246,0.16)' : 'var(--surface-2, #181d26)',
           border: !filterTag ? '1px solid rgba(139,92,246,0.4)' : '1px solid rgba(255,255,255,0.06)',
           color: !filterTag ? '#c4b5fd' : 'rgba(255,255,255,0.75)',
         }}>🏠 Все</button>
         {tags.map(t => (
           <button type="button" key={t} onClick={() => setFilterTag(t)} style={{
             padding: '8px 12px', minHeight: 44, borderRadius: 10, fontSize: 11, fontWeight: 600, cursor: 'pointer',
-            background: filterTag === t ? 'rgba(139,92,246,0.16)' : '#202023',
+            background: filterTag === t ? 'rgba(139,92,246,0.16)' : 'var(--surface-2, #181d26)',
             border: filterTag === t ? '1px solid rgba(139,92,246,0.4)' : '1px solid rgba(255,255,255,0.06)',
             color: filterTag === t ? '#c4b5fd' : 'rgba(255,255,255,0.75)',
           }}>{t}</button>

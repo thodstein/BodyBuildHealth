@@ -167,7 +167,7 @@ export const PlanTraining: React.FC<{
           <h3>Варианты сплита</h3>
           <div style={{ display: 'grid', gap: 8 }}>
             {splitOptions.map((split: SplitCandidate, idx: number) => (
-              <div key={idx} style={{ padding: '8px 10px', background: 'var(--bg-secondary)', borderRadius: 6, border: bestSplit && split.id === bestSplit.id ? '1px solid var(--accent)' : 'none' }}>
+              <div key={idx} style={{ padding: '8px 10px', background: 'var(--surface-2, #181d26)', borderRadius: 6, border: bestSplit && split.id === bestSplit.id ? '1px solid var(--accent)' : 'none' }}>
                 <div style={{ fontWeight: 600 }}>{split.name}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>{formatSplitGroups(split.groupsPerDay)}</div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 4, fontSize: 11 }}>
@@ -184,19 +184,19 @@ export const PlanTraining: React.FC<{
         <h3>Прогрессия: {progressionRule.name}</h3>
         <div>{progressionRule.description}</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-          <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px' }}>
+          <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px' }}>
             <div>Вес/неделю</div>
             <div>{progressionRule.weeklyWeightIncrement} кг</div>
           </div>
-          <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px' }}>
+          <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px' }}>
             <div>Делог</div>
             <div>{progressionRule.deloadTrigger.plateauWeeks} нед</div>
           </div>
-          <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px' }}>
+          <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px' }}>
             <div>Объем</div>
             <div>{Math.round(progressionRule.deloadProtocol.volumeMultiplier * 100)}%</div>
           </div>
-          <div style={{ background: 'var(--bg-secondary)', borderRadius: 6, padding: '6px 10px' }}>
+          <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 6, padding: '6px 10px' }}>
             <div>RIR+</div>
             <div>+{progressionRule.deloadProtocol.rirAdd}</div>
           </div>
@@ -298,7 +298,7 @@ export const PlanTraining: React.FC<{
                             const isCompound = ['chest','back','quads','hamstrings','shoulders','legs'].includes(ex.group?.toLowerCase() || ex.targetMuscle?.toLowerCase() || '');
                             const tKey = recommendTempo(goalState, isCompound ? 'compound' : 'isolation');
                             const preset = TEMPO_PRESETS[tKey];
-                            return <span style={{ fontSize:9, color:'rgba(255,255,255,0.5)' }} title={preset?.nameRu}>{formatTempo(preset?.tempo)}</span>;
+                            return <span style={{ fontSize:9, color:'var(--text-muted, rgba(248,250,252,0.58))' }} title={preset?.nameRu}>{formatTempo(preset?.tempo)}</span>;
                           })()}</td>
                         <td>
                           <input type="number" value={ex.weight || 0} onChange={(e) => updateExercise(dayIndex, i, 'weight', parseFloat(e.target.value))} style={{width: 40}} />
@@ -337,7 +337,7 @@ export const PlanTraining: React.FC<{
 
       {macrocycle && (
         <>
-          <button onClick={() => setMacrocycle(null)} style={{ background: 'var(--danger)', color: '#fff', marginBottom: 12 }}>Отмена макроцикла</button>
+          <button onClick={() => setMacrocycle(null)} style={{ background: 'var(--danger)', color: 'var(--accent-contrast, #06281c)', marginBottom: 12 }}>Отмена макроцикла</button>
           <div className="card">
             <h4>Макроцикл ({macrocycle.totalWeeks} нед.)</h4>
             <div style={{ display: 'flex', gap: 4, overflowX: 'auto' }}>

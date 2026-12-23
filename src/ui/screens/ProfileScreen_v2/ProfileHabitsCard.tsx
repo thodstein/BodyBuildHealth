@@ -163,16 +163,17 @@ export const ProfileHabitsCard: React.FC = () => {
       data-habits="card"
       aria-label={L('Привычки дня')}
       style={{
-        borderRadius: 16,
+        borderRadius: 'var(--ath-radius, 14px)',
         padding: 14,
-        background: `linear-gradient(135deg, ${withAlpha(colors.primary, '0d')}, rgba(96,165,250,0.05))`,
-        border: `1px solid ${withAlpha(colors.primary, '2e')}`,
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        boxShadow: 'var(--ath-shadow-card)',
         marginBottom: 10,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 900, color: '#fff' }}>{L('🔥 Привычки дня')}</div>
+          <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>{L('🔥 Привычки дня')}</div>
           <div data-habits="summary" style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 2 }}>
             {pick(
               locale,
@@ -193,10 +194,10 @@ export const ProfileHabitsCard: React.FC = () => {
           aria-label={L(adding ? 'Скрыть форму новой привычки' : 'Добавить свою привычку')}
           style={hit({
             padding: '8px 12px',
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             border: `1px solid ${withAlpha(colors.primary, '55')}`,
-            background: adding ? withAlpha(colors.primary, '24') : 'rgba(255,255,255,0.04)',
-            color: '#fff',
+            background: adding ? withAlpha(colors.primary, '24') : 'var(--surface-2, #181d26)',
+            color: 'var(--text, #f8fafc)',
             fontSize: 12,
             fontWeight: 800,
           })}
@@ -211,9 +212,9 @@ export const ProfileHabitsCard: React.FC = () => {
           style={{
             marginTop: 10,
             padding: 10,
-            borderRadius: 12,
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
@@ -228,13 +229,13 @@ export const ProfileHabitsCard: React.FC = () => {
             aria-label={L('Название новой привычки')}
             maxLength={HABIT_NAME_MAX}
             style={{
-              minHeight: 44,
+              minHeight: 48,
               fontSize: 16,
               padding: '10px 12px',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.14)',
-              background: 'rgba(255,255,255,0.05)',
-              color: '#fff',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
               width: '100%',
               boxSizing: 'border-box',
             }}
@@ -248,13 +249,13 @@ export const ProfileHabitsCard: React.FC = () => {
             aria-label={L('Цель новой привычки')}
             maxLength={HABIT_TARGET_MAX}
             style={{
-              minHeight: 44,
+              minHeight: 48,
               fontSize: 16,
               padding: '10px 12px',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.14)',
-              background: 'rgba(255,255,255,0.05)',
-              color: '#fff',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
               width: '100%',
               boxSizing: 'border-box',
             }}
@@ -273,10 +274,10 @@ export const ProfileHabitsCard: React.FC = () => {
                   onClick={() => setCategory(cat)}
                   style={hit({
                     padding: '6px 10px',
-                    borderRadius: 999,
-                    border: `1px solid ${active ? withAlpha(colors.primary, '99') : 'rgba(255,255,255,0.14)'}`,
-                    background: active ? withAlpha(colors.primary, '26') : 'rgba(255,255,255,0.03)',
-                    color: active ? '#fff' : colors.textMuted,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: `1px solid ${active ? withAlpha(colors.primary, '99') : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                    background: active ? withAlpha(colors.primary, '26') : 'var(--surface-2, #181d26)',
+                    color: active ? 'var(--text, #f8fafc)' : colors.textMuted,
                     fontSize: 11.5,
                     fontWeight: 800,
                   })}
@@ -292,9 +293,9 @@ export const ProfileHabitsCard: React.FC = () => {
             onClick={addHabit}
             style={hit({
               padding: '10px 14px',
-              borderRadius: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               border: 'none',
-              background: colors.primary,
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               color: 'var(--accent-contrast, #04120c)',
               fontSize: 12.5,
               fontWeight: 900,
@@ -341,9 +342,9 @@ export const ProfileHabitsCard: React.FC = () => {
                   alignItems: 'center',
                   gap: 10,
                   padding: '8px 10px',
-                  borderRadius: 12,
-                  background: doneToday ? withAlpha(colors.primary, '12') : 'rgba(255,255,255,0.03)',
-                  border: `1px solid ${doneToday ? withAlpha(colors.primary, '3d') : 'rgba(255,255,255,0.07)'}`,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: doneToday ? withAlpha(colors.primary, '12') : 'var(--surface-2, #181d26)',
+                  border: `1px solid ${doneToday ? withAlpha(colors.primary, '3d') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                   flexWrap: 'wrap',
                 }}
               >
@@ -358,9 +359,9 @@ export const ProfileHabitsCard: React.FC = () => {
                     `${doneToday ? 'Uncheck' : 'Check'} habit «${h.name}» for today`,
                   )}
                   style={hit({
-                    borderRadius: 12,
-                    border: `1px solid ${doneToday ? colors.primary : 'rgba(255,255,255,0.22)'}`,
-                    background: doneToday ? withAlpha(colors.primary, '2e') : 'rgba(255,255,255,0.04)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: `1px solid ${doneToday ? colors.primary : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
+                    background: doneToday ? withAlpha(colors.primary, '2e') : 'var(--surface-2, #181d26)',
                     color: doneToday ? colors.primary : colors.textMuted,
                     fontSize: 18,
                     fontWeight: 900,
@@ -370,7 +371,7 @@ export const ProfileHabitsCard: React.FC = () => {
                   {doneToday ? '✓' : '○'}
                 </button>
                 <div style={{ flex: '1 1 140px', minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', overflowWrap: 'anywhere' }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text, #f8fafc)', overflowWrap: 'anywhere' }}>
                     {h.name}
                   </div>
                   <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 1 }}>
@@ -393,7 +394,7 @@ export const ProfileHabitsCard: React.FC = () => {
                           width: 7,
                           height: 7,
                           borderRadius: '50%',
-                          background: isDoneOn(h, iso) ? colors.primary : 'rgba(255,255,255,0.14)',
+                          background: isDoneOn(h, iso) ? colors.primary : 'var(--border-strong, rgba(255,255,255,0.16))',
                         }}
                       />
                     ))}
@@ -412,7 +413,7 @@ export const ProfileHabitsCard: React.FC = () => {
                       )}
                       style={hit({
                         padding: '6px 10px',
-                        borderRadius: 10,
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
                         border: '1px solid rgba(239,68,68,0.55)',
                         background: 'rgba(239,68,68,0.16)',
                         color: '#fecaca',
@@ -433,9 +434,9 @@ export const ProfileHabitsCard: React.FC = () => {
                       )}
                       style={hit({
                         padding: '6px 10px',
-                        borderRadius: 10,
-                        border: '1px solid rgba(255,255,255,0.16)',
-                        background: 'rgba(255,255,255,0.04)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                        background: 'var(--surface-2, #181d26)',
                         color: colors.textMuted,
                         fontSize: 11.5,
                         fontWeight: 800,
@@ -452,9 +453,9 @@ export const ProfileHabitsCard: React.FC = () => {
                     aria-label={pick(locale, `Удалить привычку «${h.name}»`, `Delete habit «${h.name}»`)}
                     style={hit({
                       padding: '6px 10px',
-                      borderRadius: 10,
-                      border: '1px solid rgba(255,255,255,0.12)',
-                      background: 'rgba(255,255,255,0.03)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: 'var(--surface-2, #181d26)',
                       color: colors.textSubtle,
                       fontSize: 12,
                       fontWeight: 800,

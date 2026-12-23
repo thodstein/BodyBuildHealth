@@ -5,7 +5,14 @@ import { loadReportPhotosWithMigration, saveReportPhotos } from '../../engines/r
 import { ReportSparkline } from '../../ui/components/ReportSparkline';
 import { MetricCard } from '../../ui/components/MetricCard';
 import type { ComprehensiveReport, ProgressPhoto, ReportMetric } from '../../engines/comprehensive-report.engine';
-import { colors, glassCard, inputStyle } from '../screens/ProfileScreen_v2/ui';
+import { colors, inputStyle } from '../screens/ProfileScreen_v2/ui';
+
+const ATH_CARD: React.CSSProperties = {
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
+};
 import { isIsoDate, localIsoDate, localIsoDateOffset } from '../../core/local-date';
 import { getLocale } from '../../data/interactions-labels';
 import { formatProfileDate, localeTag, pick, useLocale, type Locale } from './ProfileScreen_v2/profile-i18n';
@@ -1233,7 +1240,7 @@ export const ReportsScreen: React.FC = () => {
       : pick(locale, '📋 Рекомендации для врача', '📋 Recommendations for the doctor');
 
   return (
-    <div className="rep-screen" style={{ padding: '0 0 80px', maxWidth: 900, margin: '0 auto' }}>
+    <div className="rep-screen ath-scope" style={{ padding: '0 0 80px', maxWidth: 900, margin: '0 auto' }}>
       <div
         style={{
           display: 'flex',
@@ -1246,11 +1253,11 @@ export const ReportsScreen: React.FC = () => {
           position: 'static',
           top: 0,
           zIndex: 20,
-          background: '#18181b',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
+          background: 'var(--surface-1, #12161d)',
+          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
-        <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
           {pick(locale, '📊 Комплексный отчёт', '📊 Comprehensive report')}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1387,7 +1394,7 @@ export const ReportsScreen: React.FC = () => {
               fontSize: 11,
               fontWeight: 600,
               background: colors.blue,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               border: 'none',
               cursor: 'pointer',
             }}
@@ -1402,7 +1409,7 @@ export const ReportsScreen: React.FC = () => {
           role="group"
           aria-label={pick(locale, 'Произвольный период', 'Custom period')}
           style={{
-            ...glassCard,
+            ...ATH_CARD,
             marginTop: 12,
             marginBottom: 0,
             padding: 12,
@@ -1502,7 +1509,7 @@ export const ReportsScreen: React.FC = () => {
       </div>
 
       <div style={{ padding: '12px 0' }}>
-        <div style={{ ...glassCard, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
+        <div style={{ ...ATH_CARD, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
           <b style={{ color: colors.text }}>{report.meta.userName}</b> | {report.meta.age || '—'}{' '}
           {pick(locale, 'лет', 'years')} | {report.meta.sex === 'male' ? '♂' : report.meta.sex === 'female' ? '♀' : '—'}{' '}
           |<b> {periodLabel}</b>
@@ -1531,7 +1538,7 @@ export const ReportsScreen: React.FC = () => {
         </div>
 
         {template !== 'doctor' ? (
-          <div style={{ ...glassCard, marginBottom: 12 }}>
+          <div style={{ ...ATH_CARD, marginBottom: 12 }}>
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: colors.text }}>
               {pick(locale, '📸 Фото прогресса', '📸 Progress photos')}
             </div>
@@ -1556,7 +1563,7 @@ export const ReportsScreen: React.FC = () => {
                       height: 44,
                       borderRadius: '50%',
                       background: 'rgba(239,68,68,0.8)',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       border: 'none',
                       fontSize: 18,
                       cursor: 'pointer',
@@ -1617,7 +1624,7 @@ export const ReportsScreen: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div style={{ ...glassCard, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
+          <div style={{ ...ATH_CARD, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
             {pick(
               locale,
               '📸 Фото прогресса не включаются в шаблон «Для врача».',
@@ -1627,7 +1634,7 @@ export const ReportsScreen: React.FC = () => {
         )}
 
         {activeReport.sections.map((section) => (
-          <div key={section.id} style={{ ...glassCard, marginBottom: 12 }}>
+          <div key={section.id} style={{ ...ATH_CARD, marginBottom: 12 }}>
             <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
               {section.icon} {section.title}
             </div>
@@ -1639,7 +1646,7 @@ export const ReportsScreen: React.FC = () => {
           </div>
         ))}
 
-        <div style={{ ...glassCard, marginBottom: 12 }}>
+        <div style={{ ...ATH_CARD, marginBottom: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
             {pick(locale, '💉 Курс ААС + Поддержка', '💉 AAS cycle + Support')}
           </div>
@@ -1843,7 +1850,7 @@ export const ReportsScreen: React.FC = () => {
         </div>
 
         {activeReport.recommendations.length > 0 && (
-          <div style={{ ...glassCard, marginBottom: 12 }}>
+          <div style={{ ...ATH_CARD, marginBottom: 12 }}>
             <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
               {recommendationsHeading} ({activeReport.recommendations.length})
             </div>
@@ -1866,7 +1873,7 @@ export const ReportsScreen: React.FC = () => {
           </div>
         )}
 
-        <div style={{ ...glassCard, marginBottom: 12 }}>
+        <div style={{ ...ATH_CARD, marginBottom: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8, color: colors.text }}>
             {pick(locale, '📝 Дополнительные сведения', '📝 Additional information')}
           </div>

@@ -174,7 +174,7 @@ export const NutritionOverview: React.FC<{
               { l: 'Жиры', v: Math.round(todayFat || 0), t: effectiveTargets?.fats ?? 0, c: '#f97316' },
               { l: 'Угл.', v: Math.round(todayCarbs || 0), t: effectiveTargets?.carbs ?? 0, c: '#a855f7' },
             ].map((it) => (
-              <div key={it.l} style={{ background: '#18181b', borderRadius: 10, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div key={it.l} style={{ background: 'var(--surface-1, #12161d)', borderRadius: 10, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.06)' }}>
                 <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>{it.l}</div>
                 <div style={{ fontSize: 14, fontWeight: 800, color: it.c }}>{it.v}</div>
                 {it.t > 0 && <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>/ {Math.round(it.t)}</div>}
@@ -331,7 +331,7 @@ export const NutritionOverview: React.FC<{
             const pct = m.target > 0 ? Math.min(200, Math.round((m.val / m.target) * 100)) : 0;
             const status = pct < 80 ? '⬇️' : pct > 110 ? '⬆️' : '✅';
             return (
-              <div key={m.label} style={{ background: '#18181b', padding: 12, borderRadius: 12, border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div key={m.label} style={{ background: 'var(--surface-1, #12161d)', padding: 12, borderRadius: 12, border: '1px solid rgba(255,255,255,0.06)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                   <span style={{ fontSize: 12, fontWeight: 600 }}>{m.label}</span>
                   <span style={{ fontSize: 11 }}>{status}</span>

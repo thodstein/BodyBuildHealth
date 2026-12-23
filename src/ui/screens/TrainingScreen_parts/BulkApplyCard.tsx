@@ -8,7 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { newId, type UserProgram, type UserWeek } from '../../../engines/user-program/user-program.types';
 import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../../../engines/bb/bb-autocoach.engine';
 import { tempoFor } from '../../../engines/bb/bb-tempo-rest';
-import { ACCENT, CARD, DIM, BTN_GHOST } from './training-ui';
+import { ACCENT, CARD, DIM, BTN_GHOST } from './ManualUI';
 import { EditorPopupSelect } from './EditorPopup';
 import { NumericDraftInput } from './NumericDraftInput';
 import { bulkProgressWeeks } from '../../../engines/manual-constructor/manual-progression.engine';
@@ -372,10 +372,10 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
                 padding: '3px 4px',
                 fontSize: 10,
                 textAlign: 'center',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 minHeight: 30,
               }}
             />
@@ -395,10 +395,10 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
                 padding: '3px 4px',
                 fontSize: 10,
                 textAlign: 'center',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 minHeight: 30,
               }}
             />
@@ -427,7 +427,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
                 cursor: 'pointer',
                 background: 'rgba(167,139,250,0.10)',
                 border: '1px solid rgba(167,139,250,0.25)',
-                color: '#a78bfa',
+                color: 'var(--accent-purple, #a78bfa)',
                 fontWeight: 700,
                 minHeight: 44,
               }}
@@ -539,7 +539,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               cursor: 'pointer',
               background: 'rgba(245,158,11,0.12)',
               border: '1px solid rgba(245,158,11,0.25)',
-              color: '#f59e0b',
+              color: 'var(--warning, #f59e0b)',
               fontWeight: 700,
               minHeight: 44,
             }}
@@ -643,9 +643,9 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               fontSize: 11,
               padding: '6px 8px',
               borderRadius: 6,
-              background: 'rgba(255,255,255,0.04)',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              color: 'var(--text, #f8fafc)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               textAlign: 'center',
             }}
           />
@@ -662,7 +662,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               cursor: 'pointer',
               background: 'rgba(139,92,246,0.12)',
               border: '1px solid rgba(139,92,246,0.25)',
-              color: '#a78bfa',
+              color: 'var(--accent-purple, #a78bfa)',
               fontWeight: 700,
               minHeight: 44,
             }}

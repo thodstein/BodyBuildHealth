@@ -55,7 +55,7 @@ export const BbStimulusTab: React.FC<BbStimulusTabProps> = ({ report, planAudit,
           const badShort = bm.totalSets >= 6 && bm.shortened === 0;
           const col = badLen || badAngle || badStrict || badShort ? 'var(--warning, #f59e0b)' : 'var(--success, #22c55e)';
           return (
-            <div key={m} style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: `1px solid ${col}33`, fontSize: 10, lineHeight: 1.5 }}>
+            <div key={m} style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: `1px solid ${col}33`, fontSize: 10, lineHeight: 1.5 }}>
               <b style={{ color: 'var(--text, #fff)', fontSize: 11 }}>{MUSCLE_LABEL_RU[m] || m}</b>
               <span style={{ color: col, marginLeft: 6 }}>{bm.totalSets} сет · SFR {bm.avgSfr ?? '—'} · раст. {lenPct}% · углы {bm.angleCoverage.covered}/{bm.angleCoverage.total} · строгие {bm.strictCoverage.covered}/{bm.strictCoverage.total}</span>
               {(badLen || badAngle || badStrict || badShort) && (
@@ -70,7 +70,7 @@ export const BbStimulusTab: React.FC<BbStimulusTabProps> = ({ report, planAudit,
     ) : (
       <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bb-tint-0a1629, #0a1629)', border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)', fontSize: 10, color: 'var(--text, #fff)' }}>Нет плана ББ — собери в ББ-авто, карта построится по упражнениям.</div>
     )}
-    <div style={{ fontSize: 10, color: 'var(--text, #fff)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '8px 10px', marginTop: 8 }}>
+    <div style={{ fontSize: 10, color: 'var(--text, #fff)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 8, padding: '8px 10px', marginTop: 8 }}>
       План-баланс: {balance ? balance.issues.slice(0, 2).join(' · ') : '— нет плана (собери в ББ-авто)'} · Объёмы MEV/MRV — <b>📐 Объём-хаб</b> · Качество плана — <b>→ Качество</b>
     </div>
   </div>

@@ -231,18 +231,18 @@ const FOCUS_BTN: React.CSSProperties = {
 
 const CARD: React.CSSProperties = {
   padding: 14,
-  borderRadius: 18,
-  background: 'var(--card-bg, rgba(16, 31, 54, 0.72))',
-  border: '1px solid var(--border, rgba(120, 180, 255, 0.12))',
-  color: 'var(--text, white)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+  color: 'var(--text, #f8fafc)',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
   boxSizing: 'border-box',
   maxWidth: '100%',
   minWidth: 0,
 };
 
 const MUTED: React.CSSProperties = {
-  color: 'var(--text-dim, white)',
-  opacity: 0.85,
+  color: 'var(--text-dim, rgba(248, 250, 252, 0.68))',
 };
 
 const NAV_BTN: React.CSSProperties = {
@@ -251,9 +251,9 @@ const NAV_BTN: React.CSSProperties = {
   width: 44,
   height: 44,
   padding: 0,
-  border: '1px solid var(--border, rgba(120, 180, 255, 0.12))',
-  background: 'var(--bg-tertiary, rgba(255, 255, 255, 0.04))',
-  color: 'var(--text, white)',
+  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 20,
   lineHeight: 1,
 };
@@ -266,12 +266,12 @@ const SHEET: React.CSSProperties = {
   overflowX: 'hidden',
   boxSizing: 'border-box',
   padding: '16px 16px calc(20px + env(safe-area-inset-bottom, 0px))',
-  borderRadius: '22px 22px 0 0',
-  background: 'var(--card-bg, rgba(12, 18, 28, 0.98))',
-  border: '1px solid var(--border, rgba(120, 180, 255, 0.12))',
+  borderRadius: 'var(--ath-radius, 14px) var(--ath-radius, 14px) 0 0',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
   borderBottom: 'none',
-  color: 'var(--text, white)',
-  boxShadow: '0 -18px 50px rgba(0, 0, 0, 0.45)',
+  color: 'var(--text, #f8fafc)',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
 };
 
 const PRIMARY_BTN: React.CSSProperties = {
@@ -279,8 +279,8 @@ const PRIMARY_BTN: React.CSSProperties = {
   width: '100%',
   padding: '10px 16px',
   border: 'none',
-  background: 'var(--accent, currentColor)',
-  color: 'var(--accent-contrast, black)',
+  background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+  color: 'var(--accent-contrast, #06281c)',
   fontSize: 13,
   fontWeight: 800,
 };
@@ -289,9 +289,9 @@ const SECONDARY_BTN: React.CSSProperties = {
   ...FOCUS_BTN,
   width: '100%',
   padding: '10px 16px',
-  border: '1px solid var(--border, rgba(120, 180, 255, 0.18))',
-  background: 'var(--bg-tertiary, rgba(255, 255, 255, 0.04))',
-  color: 'var(--text, white)',
+  border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.16))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 13,
   fontWeight: 800,
 };
@@ -313,7 +313,7 @@ function FactRow({ label, value }: { label: string; value: string }) {
         justifyContent: 'space-between',
         gap: 12,
         padding: '7px 0',
-        borderTop: '1px solid var(--border, rgba(120, 180, 255, 0.1))',
+        borderTop: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
         minWidth: 0,
       }}
     >
@@ -484,6 +484,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
   return (
     <div
       data-recap-backdrop="1"
+      className="ath-scope"
       onClick={onClose}
       style={{
         position: 'fixed',
@@ -492,7 +493,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',
-        background: 'rgba(0, 0, 0, 0.62)',
+        background: 'rgba(6, 8, 12, 0.86)',
         boxSizing: 'border-box',
         overflow: 'hidden',
       }}
@@ -514,8 +515,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
                 fontWeight: 700,
                 letterSpacing: 0.4,
                 textTransform: 'uppercase',
-                color: 'var(--accent, currentColor)',
-                opacity: 0.9,
+                color: 'var(--accent, #00e68a)',
               }}
             >
               Итоги тренировок
@@ -717,7 +717,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
                         height: 8,
                         borderRadius: 999,
                         display: 'block',
-                        background: active ? 'var(--accent, currentColor)' : 'var(--border, rgba(255, 255, 255, 0.32))',
+                        background: active ? 'var(--accent, #00e68a)' : 'var(--border-strong, rgba(255, 255, 255, 0.16))',
                       }}
                     />
                   </button>
@@ -743,7 +743,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
                   fontWeight: 800,
                   letterSpacing: 0.6,
                   lineHeight: 1.3,
-                  color: 'var(--accent, currentColor)',
+                  color: 'var(--accent, #00e68a)',
                   overflowWrap: 'anywhere',
                 }}
               >
@@ -767,7 +767,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
                     fontWeight: 800,
                     lineHeight: 1.15,
                     fontVariantNumeric: 'tabular-nums',
-                    color: currentSlide.accent ? 'var(--accent, currentColor)' : 'var(--text, white)',
+                    color: currentSlide.accent ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                     overflowWrap: 'anywhere',
                   }}
                 >
@@ -823,7 +823,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
                     fontSize: 11,
                     lineHeight: 1.35,
                     textAlign: 'center',
-                    color: saveStatus.tone === 'err' ? 'var(--danger, #ff4757)' : 'var(--text-dim, white)',
+                    color: saveStatus.tone === 'err' ? 'var(--danger, #ff4757)' : 'var(--text-dim, rgba(248, 250, 252, 0.68))',
                     opacity: 0.9,
                     overflowWrap: 'anywhere',
                   }}
@@ -853,7 +853,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
                     fontSize: 11,
                     lineHeight: 1.35,
                     textAlign: 'center',
-                    color: shareOutcome === 'failed' ? 'var(--danger, #ff4757)' : 'var(--text-dim, white)',
+                    color: shareOutcome === 'failed' ? 'var(--danger, #ff4757)' : 'var(--text-dim, rgba(248, 250, 252, 0.68))',
                     opacity: 0.9,
                     overflowWrap: 'anywhere',
                   }}

@@ -48,7 +48,7 @@ const PILL_BTN: React.CSSProperties = {
   cursor: 'pointer',
   fontSize: 10,
   fontWeight: 800,
-  border: '1px solid var(--border, rgba(255,255,255,0.14))',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   background: 'var(--surface-subtle, rgba(255,255,255,0.05))',
   color: 'var(--text, #fff)',
 };
@@ -197,7 +197,7 @@ export const BbExecutionProBar: React.FC<BbExecutionProBarProps> = ({
         padding: 10,
         borderRadius: 12,
         background: 'var(--card-bg, rgba(24,24,27,0.55))',
-        border: '1px solid var(--border, rgba(255,255,255,0.1))',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
@@ -420,7 +420,7 @@ export const BbExecutionProBar: React.FC<BbExecutionProBarProps> = ({
             padding: '6px 8px',
             borderRadius: 8,
             background: 'var(--surface-subtle, rgba(255,255,255,0.05))',
-            border: '1px solid var(--border, rgba(255,255,255,0.1))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           {msg}

@@ -65,7 +65,7 @@ const KbjuProgressBars: React.FC<{
       target: targetC,
       pct: pct(t.c, targetC),
       icon: '🍚',
-      grad: 'linear-gradient(90deg,#f97316,#fb923c)',
+      grad: 'var(--warning, #ffa502)',
     },
   ];
 
@@ -558,7 +558,7 @@ export const MealComposer: React.FC = () => {
                 cursor: 'pointer',
                 fontSize: 10,
                 fontWeight: 700,
-                background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                 border: 'none',
                 color: '#000',
               }}
@@ -573,7 +573,7 @@ export const MealComposer: React.FC = () => {
                 cursor: 'pointer',
                 fontSize: 10,
                 fontWeight: 600,
-                background: '#202023',
+                background: 'var(--surface-2, #181d26)',
                 border: '1px solid rgba(255,255,255,0.15)',
                 color: '#fff',
               }}
@@ -806,7 +806,7 @@ export const MealComposer: React.FC = () => {
                     cursor: 'pointer',
                     fontSize: 10,
                     border: planDays === 1 && selectedDayIndex === idx ? '2px solid #00e68a' : '1px solid #3f3f46',
-                    background: planDays === 1 && selectedDayIndex === idx ? 'rgba(0,230,138,0.15)' : '#202023',
+                    background: planDays === 1 && selectedDayIndex === idx ? 'rgba(0,230,138,0.15)' : 'var(--surface-2, #181d26)',
                     color: planDays === 1 && selectedDayIndex === idx ? '#00e68a' : 'rgba(255,255,255,0.7)',
                     fontWeight: planDays === 1 && selectedDayIndex === idx ? 700 : 500,
                   }}
@@ -891,7 +891,7 @@ export const MealComposer: React.FC = () => {
                   maxWidth: 400,
                   padding: '14px 20px 28px',
                   borderRadius: '20px',
-                  background: '#18181b',
+                  background: 'var(--surface-1, #12161d)',
                   boxShadow: '0 18px 54px rgba(0,0,0,0.5)',
                   border: '1px solid rgba(255,255,255,0.08)',
                 }}
@@ -956,7 +956,7 @@ export const MealComposer: React.FC = () => {
                                   width: 30,
                                   borderRadius: 12,
                                   cursor: 'pointer',
-                                  background: '#202023',
+                                  background: 'var(--surface-2, #181d26)',
                                   border: '1px solid rgba(255,255,255,0.06)',
                                   color: isFavoriteRecipe(r.name) ? '#f59e0b' : 'rgba(255,255,255,0.3)',
                                   fontSize: 13,
@@ -982,7 +982,7 @@ export const MealComposer: React.FC = () => {
                                   borderRadius: 12,
                                   cursor: 'pointer',
                                   textAlign: 'left',
-                                  background: '#202023',
+                                  background: 'var(--surface-2, #181d26)',
                                   border: `1px solid ${isFavoriteRecipe(r.name) ? 'rgba(245,158,11,0.35)' : 'rgba(255,255,255,0.06)'}`,
                                   color: '#fff',
                                   fontSize: 9,
@@ -1034,7 +1034,7 @@ export const MealComposer: React.FC = () => {
                           borderRadius: 8,
                           cursor: 'pointer',
                           border: '1px solid rgba(255,255,255,0.06)',
-                          background: '#202023',
+                          background: 'var(--surface-2, #181d26)',
                           color: 'rgba(255,255,255,0.85)',
                           fontSize: 8,
                           fontWeight: 600,

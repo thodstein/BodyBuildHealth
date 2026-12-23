@@ -92,14 +92,15 @@ const DecimalWeightInput: React.FC<{
       }}
       style={{
         width: 84,
+        minHeight: 48,
         textAlign: 'center',
         flexShrink: 0,
-        background: hasVal ? 'rgba(0,230,138,0.12)' : 'var(--input-bg, #18181b)',
-        color: 'var(--text, #fff)',
-        border: hasVal ? '1px solid rgba(0,230,138,0.4)' : '1px solid var(--border, rgba(255,255,255,0.08))',
-        borderRadius: 8,
+        background: hasVal ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+        color: 'var(--text, #f8fafc)',
+        border: hasVal ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        borderRadius: 'var(--ath-radius-sm, 10px)',
         padding: '6px 8px',
-        fontSize: 12,
+        fontSize: 13,
       }}
     />
   );
@@ -214,7 +215,7 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
         <button style={BTN_GHOST} onClick={() => { const anyCollapsed = groups.some(g => !!weightsCollapsed[g.muscle]); const next: Record<string, boolean> = {}; for (const g of groups) next[g.muscle] = !anyCollapsed; setWeightsCollapsed(next); }}>{groups.some(g => !!weightsCollapsed[g.muscle]) ? 'Развернуть все' : 'Свернуть все'}</button>
       </div>
       {filled === 0 && <div style={{ fontSize: 11, color: 'var(--warning, #fbbf24)', marginBottom: 8 }}>Введите хотя бы один фактический вес, чтобы пересчитать нагрузку.</div>}
-      {applyMsg && <div style={{ fontSize: 11, color: 'var(--warning, #fbbf24)', marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)' }}>⚠ {applyMsg}</div>}
+      {applyMsg && <div style={{ fontSize: 11, color: 'var(--warning, #fbbf24)', marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))' }}>⚠ {applyMsg}</div>}
       {entries.length === 0
         ? <div style={{ fontSize: 12, color: 'var(--text, #fff)', opacity: 0.7, padding: 20, textAlign: 'center' }}>План пуст — сначала соберите план.</div>
         : (
@@ -223,26 +224,26 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
               const collapsed = !!weightsCollapsed[g.muscle];
               const gFilled = g.items.filter(e => e.actualWeight != null && e.actualWeight > 0).length;
               return (
-                <div key={g.muscle} style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(0,230,138,0.18)', background: 'rgba(0,230,138,0.03)' }}>
+                <div key={g.muscle} style={{ borderRadius: 'var(--ath-radius, 14px)', overflow: 'hidden', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-1, #12161d)', boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))' }}>
                   <button
                     type="button"
                     aria-expanded={!collapsed}
                     onClick={() => setWeightsCollapsed(p => ({ ...p, [g.muscle]: !collapsed }))}
-                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 12px', cursor: 'pointer', border: 'none', background: 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(0,230,138,0.05))', color: 'var(--text, #fff)', fontWeight: 800, fontSize: 13, minHeight: 46 }}
+                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 12px', cursor: 'pointer', border: 'none', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontWeight: 800, fontSize: 12, minHeight: 44 }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ width: 28, height: 28, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,230,138,0.18)', color: 'var(--accent, #00e68a)', fontSize: 14 }}>💪</span>
+                      <span style={{ width: 28, height: 28, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 14 }}>💪</span>
                       {muscleLabel(g.muscle)}
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600 }}>
-                      <span style={{ padding: '2px 8px', borderRadius: 12, background: gFilled === g.items.length ? 'rgba(34,197,94,0.2)' : gFilled > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.08)', color: gFilled === g.items.length ? 'var(--success, #4ade80)' : gFilled > 0 ? 'var(--warning, #fbbf24)' : 'var(--text-dim, rgba(255,255,255,0.6))' }}>{gFilled}/{g.items.length}</span>
+                      <span style={{ padding: '2px 8px', borderRadius: 12, background: gFilled === g.items.length ? 'var(--accent-soft, rgba(0,230,138,0.14))' : gFilled > 0 ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--border-subtle, rgba(255,255,255,0.08))', color: gFilled === g.items.length ? 'var(--success, #4ade80)' : gFilled > 0 ? 'var(--warning, #fbbf24)' : 'var(--text-dim, rgba(255,255,255,0.6))' }}>{gFilled}/{g.items.length}</span>
                       <span style={{ color: 'var(--text-dim, rgba(255,255,255,0.6))' }}>{collapsed ? '▸ показать' : '▾ скрыть'}</span>
                     </span>
                   </button>
                   {!collapsed && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8 }}>
                       {g.items.map((e) => (
-                        <div key={e.id || e.name} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 8, boxSizing: 'border-box' }}>
+                        <div key={e.id || e.name} style={{ background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 8, boxSizing: 'border-box' }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #fff)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                             <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.55 }}>
@@ -257,7 +258,7 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
                               value={e.actualWeight ?? ''}
                               placeholder={String(e.referenceWeight)}
                               onChange={ev => setEntry(e, ev.target.value === '' ? null : Number(ev.target.value))}
-                              style={{ width: 84, textAlign: 'center', flexShrink: 0, background: e.actualWeight != null && e.actualWeight > 0 ? 'rgba(0,230,138,0.12)' : 'var(--input-bg, #18181b)', color: 'var(--text, #fff)', border: e.actualWeight != null && e.actualWeight > 0 ? '1px solid rgba(0,230,138,0.4)' : '1px solid var(--border, rgba(255,255,255,0.08))', borderRadius: 8, padding: '6px 8px', fontSize: 12 }}
+                              style={{ width: 84, minHeight: 48, textAlign: 'center', flexShrink: 0, background: e.actualWeight != null && e.actualWeight > 0 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: e.actualWeight != null && e.actualWeight > 0 ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '6px 8px', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}
                             />
                           </label>
                         </div>

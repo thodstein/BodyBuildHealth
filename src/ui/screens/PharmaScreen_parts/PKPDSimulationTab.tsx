@@ -227,11 +227,11 @@ export const PKPDSimulationTab: React.FC = () => {
 
   return (
     <div className="pharma-pkpd" style={{ display:'flex', flexDirection:'column', gap:10 }}>
-      <div style={{ padding:'12px 14px', borderRadius:14, background:'linear-gradient(135deg, rgba(139,92,246,0.10), rgba(59,130,246,0.06))', border:'1px solid rgba(139,92,246,0.16)' }}>
+      <div style={{ padding:'12px 14px', borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid rgba(139,92,246,0.16)' }}>
         <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
           <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.14)', border:'1px solid rgba(139,92,246,0.18)', fontSize:12 }}>⚗️</span>
           <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>PK/PD симуляция</span>
-          <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'rgba(255,255,255,0.06)', padding:'2px 7px', borderRadius:20 }}>{drugDoses.length} преп.</span>
+          <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'var(--surface-2, #181d26)', padding:'2px 7px', borderRadius:20 }}>{drugDoses.length} преп.</span>
         </div>
         <div style={{ fontSize:11, color:'#fff', lineHeight:1.45 }}>
           Мульти-вещество: суперпозиция концентраций + эффект + толерантность. Задай дозу и дни — получи Cmax/Cmin и стационар.
@@ -243,12 +243,12 @@ export const PKPDSimulationTab: React.FC = () => {
           const sub = PHARMA_DB[dd.substanceId];
           return (
             <div key={idx} style={{
-              background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)',
-              borderRadius:14, padding:'11px 12px', boxShadow:'0 6px 18px rgba(0,0,0,0.22)',
+              background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius:14, padding:'11px 12px', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
             }}>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:9 }}>
                 <div style={{ flex:1, display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-                  <div style={{ width:28, height:28, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg, #8b5cf6, #7c3aed)', color:'#fff', fontSize:11, fontWeight:800, flexShrink:0 }}>{idx+1}</div>
+                  <div style={{ width:28, height:28, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--accent-purple-solid, #7c3aed)', color:'#fff', fontSize:11, fontWeight:800, flexShrink:0 }}>{idx+1}</div>
                   <span style={{ fontWeight:800, fontSize:13, color:'#fff', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
                     {sub?.name || dd.substanceId}
                   </span>
@@ -300,7 +300,7 @@ export const PKPDSimulationTab: React.FC = () => {
                         updateDrug(idx, 'frequencyDays', next);
                       }} style={{
                         flex:1, minWidth:36, height:30, borderRadius:9, fontSize:10, fontWeight:800, cursor:'pointer',
-                        background: active ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'rgba(255,255,255,0.04)', color: active ? '#fff' : '#fff',
+                        background: active ? 'var(--accent-purple-solid, #7c3aed)' : 'var(--surface-2, #181d26)', color: active ? '#fff' : '#fff',
                         border:`1px solid ${active ? 'rgba(139,92,246,0.35)' : 'rgba(255,255,255,0.07)'}`,
                         boxShadow: active ? '0 4px 12px rgba(139,92,246,0.22)' : 'none',
                       }}>{['','Пн','Вт','Ср','Чт','Пт','Сб','Вс'][d]}</button>
@@ -314,8 +314,8 @@ export const PKPDSimulationTab: React.FC = () => {
       </div>
 
       <div style={{
-        background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)',
-        borderRadius:14, padding:'12px', boxShadow:'0 6px 18px rgba(0,0,0,0.18)',
+        background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        borderRadius:14, padding:'12px', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
       }}>
         <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
           <div style={{ flex:1, position:'relative' }}>
@@ -324,7 +324,7 @@ export const PKPDSimulationTab: React.FC = () => {
               placeholder={drugDoses.length === 0 ? 'Начни вводить название...' : 'Поиск препарата...'}
               style={{ width:'100%', padding:'8px 10px 8px 30px', borderRadius:10, background:'rgba(0,0,0,0.28)', border:'1px solid rgba(255,255,255,0.07)', color:'#fff', fontSize:12, boxSizing:'border-box', outline:'none' }} />
           </div>
-          {pkSearch && <button onClick={()=>setPkSearch('')} style={{ width:30, height:30, borderRadius:9, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', cursor:'pointer' }}>✕</button>}
+          {pkSearch && <button onClick={()=>setPkSearch('')} style={{ width:30, height:30, borderRadius:9, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', cursor:'pointer' }}>✕</button>}
         </div>
 
         {(() => {
@@ -342,7 +342,7 @@ export const PKPDSimulationTab: React.FC = () => {
                 {pkGrouped.map(g => (
                   <div key={g.cls} onClick={() => setPkEsterPopup({ baseClass: g.cls, label: g.label })} style={{
                     padding:'10px 10px', borderRadius:12, cursor:'pointer',
-                    background:'linear-gradient(135deg, rgba(139,92,246,0.12), rgba(139,92,246,0.04))', border:'1px solid rgba(139,92,246,0.22)', textAlign:'center',
+                    background:'var(--surface-1, #12161d)', border:'1px solid rgba(139,92,246,0.22)', textAlign:'center',
                   }}>
                     <div style={{ fontSize:12, fontWeight:800, color:'#a78bfa', marginBottom:2 }}>{g.label}</div>
                     <div style={{ fontSize:10, color:'#fff', fontWeight:600 }}>👆 Эфиры</div>
@@ -351,7 +351,7 @@ export const PKPDSimulationTab: React.FC = () => {
                 {pkSingles.map(s => (
                   <div key={s.id} onClick={() => addDrug(s.id)} style={{
                     padding:'9px 10px', borderRadius:12, cursor:'pointer',
-                    background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', transition:'all 0.15s',
+                    background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.07)', transition:'all 0.15s',
                   }}>
                     <div style={{ fontSize:11, fontWeight:800, color:'#fff' }}>{s.name}</div>
                     <div style={{ display:'flex', justifyContent:'space-between', fontSize:10, color:'#fff', marginTop:3 }}>
@@ -363,7 +363,7 @@ export const PKPDSimulationTab: React.FC = () => {
               </div>
             )}
             {!showAllDrugs && !pkClass && !pkSearch && drugDoses.length > 0 && (
-              <div style={{ fontSize:11, color:'#fff', textAlign:'center', padding:10, background:'rgba(255,255,255,0.02)', borderRadius:10, border:'1px dashed rgba(255,255,255,0.07)' }}>
+              <div style={{ fontSize:11, color:'#fff', textAlign:'center', padding:10, background:'var(--surface-1, #12161d)', borderRadius:10, border:'1px dashed rgba(255,255,255,0.07)' }}>
                 Введи название или выбери эфир выше
               </div>
             )}
@@ -376,17 +376,17 @@ export const PKPDSimulationTab: React.FC = () => {
         })()}
 
         {pkEsterPopup && (
-          <div style={{ position:'fixed', inset:0, zIndex:1000, background:'rgba(0,0,0,0.64)', backdropFilter:'blur(8px)', WebkitBackdropFilter:'blur(8px)', display:'flex', alignItems:'center', justifyContent:'center', padding:12 }} onClick={() => setPkEsterPopup(null)}>
-            <div style={{ background:'linear-gradient(180deg, #1a1a1f, #111113)', borderRadius:16, padding:16, maxWidth:360, width:'100%', maxHeight:'72vh', overflowY:'auto', border:'1px solid rgba(255,255,255,0.08)', boxShadow:'0 20px 60px rgba(0,0,0,0.5)' }} onClick={e => e.stopPropagation()}>
+          <div style={{ position:'fixed', inset:0, zIndex:1000, background:'rgba(6,8,12,0.82)', display:'flex', alignItems:'center', justifyContent:'center', padding:12 }} onClick={() => setPkEsterPopup(null)}>
+            <div style={{ background:'var(--surface-1, #12161d)', borderRadius:16, padding:16, maxWidth:360, width:'100%', maxHeight:'72vh', overflowY:'auto', border:'1px solid rgba(255,255,255,0.08)', boxShadow:'0 20px 60px rgba(0,0,0,0.5)' }} onClick={e => e.stopPropagation()}>
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
                 <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.14)', fontSize:12 }}>🧬</span>
                 <h3 style={{ margin:0, fontSize:14, fontWeight:800, color:'#fff' }}>{pkEsterPopup.label} — эфир</h3>
-                <button onClick={()=>setPkEsterPopup(null)} style={{ marginLeft:'auto', width:28, height:28, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', cursor:'pointer' }}>✕</button>
+                <button onClick={()=>setPkEsterPopup(null)} style={{ marginLeft:'auto', width:28, height:28, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', cursor:'pointer' }}>✕</button>
               </div>
               {allSubstances.filter(p => p.class === pkEsterPopup.baseClass).map(p => (
                 <div key={p.id} onClick={() => { addDrug(p.id); setPkEsterPopup(null); }} style={{
                   padding:'11px 12px', borderRadius:12, cursor:'pointer', marginBottom:6,
-                  background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)',
+                  background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.07)',
                 }}>
                   <div style={{ fontSize:12, fontWeight:800, color:'#fff' }}>{p.name}</div>
                   <div style={{ fontSize:11, color:'#fff', marginTop:2 }}>
@@ -401,15 +401,15 @@ export const PKPDSimulationTab: React.FC = () => {
 
       <button onClick={runSimulation} style={{
         width:'100%', padding:'13px 0', borderRadius:14, border:'1px solid rgba(139,92,246,0.35)',
-        background:'linear-gradient(135deg, #8b5cf6, #7c3aed)', color:'#fff', fontWeight:800, fontSize:14,
+        background:'var(--accent-purple-solid, #7c3aed)', color:'#fff', fontWeight:800, fontSize:14,
         cursor:'pointer', boxShadow:'0 8px 20px rgba(139,92,246,0.28)', letterSpacing:0.2,
       }}>▶ Запустить симуляцию</button>
 
       {simResult && (
         <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
           <div style={{
-            background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)',
-            borderRadius:14, padding:'12px', boxShadow:'0 6px 18px rgba(0,0,0,0.18)',
+            background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            borderRadius:14, padding:'12px', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
           }}>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8, marginBottom:8 }}>
               {[
@@ -437,8 +437,8 @@ export const PKPDSimulationTab: React.FC = () => {
           </div>
 
           <div style={{
-            background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)',
-            borderRadius:14, padding:10, boxShadow:'0 6px 18px rgba(0,0,0,0.18)',
+            background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            borderRadius:14, padding:10, boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
           }}>
             {chart}
             <div style={{ display:'flex', flexWrap:'wrap', justifyContent:'center', gap:10, marginTop:8, fontSize:11, color:'#fff' }}>
@@ -449,10 +449,10 @@ export const PKPDSimulationTab: React.FC = () => {
               <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><span style={{ width:14, height:3, borderRadius:2, background:'#00e68a', display:'inline-block' }} /> Эффект</span>
               {showBateman && <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><span style={{ width:14, height:3, borderRadius:2, background:'#f472b6', display:'inline-block' }} /> Bateman (форма, нормировано)</span>}
             </div>
-            <button onClick={() => setShowBateman((v) => !v)} aria-pressed={showBateman} style={{ marginTop:8, width:'100%', minHeight:44, borderRadius:10, fontSize:12, fontWeight:800, cursor:'pointer', background: showBateman ? 'linear-gradient(135deg, #ec4899, #8b5cf6)' : 'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(236,72,153,0.22)' }}>
+            <button onClick={() => setShowBateman((v) => !v)} aria-pressed={showBateman} style={{ marginTop:8, width:'100%', minHeight:44, borderRadius:10, fontSize:12, fontWeight:800, cursor:'pointer', background: showBateman ? 'var(--accent-purple-solid, #7c3aed)' : 'var(--surface-2, #181d26)', color:'#fff', border:'1px solid rgba(236,72,153,0.22)' }}>
               {showBateman ? 'Скрыть Bateman-оверлей' : 'Показать Bateman-оверлей (форма первого препарата)'}
             </button>
-            <button onClick={() => setLogScale((v) => !v)} aria-pressed={logScale} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, fontSize:12, fontWeight:800, cursor:'pointer', background: logScale ? 'linear-gradient(135deg, #3b82f6, #2563eb)' : 'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(59,130,246,0.22)' }}>
+            <button onClick={() => setLogScale((v) => !v)} aria-pressed={logScale} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, fontSize:12, fontWeight:800, cursor:'pointer', background: logScale ? 'var(--info-solid, #2563eb)' : 'var(--surface-2, #181d26)', color:'#fff', border:'1px solid rgba(59,130,246,0.22)' }}>
               {logScale ? 'Шкала: логарифмическая (washout виден)' : 'Шкала: линейная → логарифмическая'}
             </button>
             {(() => {
@@ -468,17 +468,17 @@ export const PKPDSimulationTab: React.FC = () => {
                 <div style={{ marginTop:8, padding:'10px 11px', borderRadius:12, background:'rgba(59,130,246,0.06)', border:'1px solid rgba(59,130,246,0.14)' }}>
                   <div style={{ fontSize:11, fontWeight:800, color:'#fff', marginBottom:6 }}>Честный PK · Bateman-канон</div>
                   <div style={{ display:'flex', flexWrap:'wrap', gap:6, fontSize:11, color:'#fff' }}>
-                    <span style={{ background:'rgba(0,0,0,0.18)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>t½ {canon.tHalfDays} дн · {canon.source}{canon.estimated ? ' (оценка)' : ''}</span>
+                    <span style={{ background:'var(--surface-2, #181d26)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>t½ {canon.tHalfDays} дн · {canon.source}{canon.estimated ? ' (оценка)' : ''}</span>
                     <span style={{ background: v.ok ? 'rgba(0,230,138,0.10)' : 'rgba(245,158,11,0.10)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)', color: v.ok ? '#00e68a' : '#fbbf24', fontWeight:800 }}>peak:trough {Number.isFinite(ratio) ? ratio.toFixed(2) : '—'} · {v.label}</span>
-                    <span style={{ background:'rgba(0,0,0,0.18)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>Для ≤1.5 коли каждые ~{iv} дн</span>
-                    <span style={{ background:'rgba(0,0,0,0.18)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>Стационар ~{timeToSteadyDays(canon.tHalfDays)} дн · вымывание ~{timeToClearDays(canon.tHalfDays)} дн</span>
-                    <span style={{ background:'rgba(0,0,0,0.18)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>Bateman-пик: день {batPeakDay} · {batPeak.toFixed(1)} отн. ед (первый препарат)</span>
+                    <span style={{ background:'var(--surface-2, #181d26)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>Для ≤1.5 коли каждые ~{iv} дн</span>
+                    <span style={{ background:'var(--surface-2, #181d26)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>Стационар ~{timeToSteadyDays(canon.tHalfDays)} дн · вымывание ~{timeToClearDays(canon.tHalfDays)} дн</span>
+                    <span style={{ background:'var(--surface-2, #181d26)', padding:'4px 8px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>Bateman-пик: день {batPeakDay} · {batPeak.toFixed(1)} отн. ед (первый препарат)</span>
                   </div>
                   <div style={{ fontSize:10, color:'#fff', marginTop:6, lineHeight:1.4 }}>{PK_DISCLAIMER} Cmax/Cmin шапки — 1-компартмент оценка, график — суперпозиция.</div>
                   <div style={{ display:'flex', gap:6, marginTop:8 }}>
                     <button onClick={() => saveCalcSnapshot('pkpd', `Cmax ${simResult.peak.toFixed(1)} Cmin ${simResult.trough.toFixed(1)} ratio ${Number.isFinite(ratio) ? ratio.toFixed(2) : '—'}`)} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(59,130,246,0.22)', background:'rgba(59,130,246,0.10)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>💾 В историю</button>
-                    <button onClick={() => printHtml(buildCalcHtml('PK/PD сводка', [['Cmax', simResult.peak.toFixed(1)], ['Cmin', simResult.trough.toFixed(1)], ['Стационар, дн', String(simResult.ssDays)], ['t½ канон', `${canon.tHalfDays} дн (${canon.source})`]]))} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>🖨 Печать</button>
-                    <button onClick={() => { const blob = new Blob([buildCalcCsv([['Cmax', 'Cmin', 'steadyDays'], [simResult.peak.toFixed(1), simResult.trough.toFixed(1), simResult.ssDays]])], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pkpd.csv'; a.click(); }} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 CSV</button>
+                    <button onClick={() => printHtml(buildCalcHtml('PK/PD сводка', [['Cmax', simResult.peak.toFixed(1)], ['Cmin', simResult.trough.toFixed(1)], ['Стационар, дн', String(simResult.ssDays)], ['t½ канон', `${canon.tHalfDays} дн (${canon.source})`]]))} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>🖨 Печать</button>
+                    <button onClick={() => { const blob = new Blob([buildCalcCsv([['Cmax', 'Cmin', 'steadyDays'], [simResult.peak.toFixed(1), simResult.trough.toFixed(1), simResult.ssDays]])], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pkpd.csv'; a.click(); }} style={{ flex:1, minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 CSV</button>
                   </div>
                   <div style={{ marginTop:8, padding:'9px 10px', borderRadius:10, background:'rgba(0,0,0,0.16)', border:'1px solid rgba(255,255,255,0.05)' }}>
                     <div style={{ fontSize:11, fontWeight:800, color:'#fff', marginBottom:4, display:'flex', alignItems:'center', gap:8 }}>🕘 История расчётов (все калькуляторы)
@@ -488,17 +488,17 @@ export const PKPDSimulationTab: React.FC = () => {
                     {loadCalcHistory().length > 0 && (
                       <div style={{ display:'flex', gap:4, flexWrap:'wrap', margin:'6px 0' }}>
                         {['all', 'pkpd', 'dosage', 'peptides', 'mapper', 'diagnostics'].map((f) => (
-                          <button key={f} onClick={() => setHistFilter(f)} style={{ minHeight:44, padding:'5px 10px', borderRadius:20, fontSize:10, fontWeight:800, cursor:'pointer', background: histFilter === f ? 'linear-gradient(135deg, #3b82f6, #2563eb)' : 'rgba(255,255,255,0.04)', color:'#fff', border:'1px solid rgba(255,255,255,0.07)' }}>{f === 'all' ? 'Все' : f}</button>
+                          <button key={f} onClick={() => setHistFilter(f)} style={{ minHeight:44, padding:'5px 10px', borderRadius:20, fontSize:10, fontWeight:800, cursor:'pointer', background: histFilter === f ? 'var(--info-solid, #2563eb)' : 'var(--surface-2, #181d26)', color:'#fff', border:'1px solid rgba(255,255,255,0.07)' }}>{f === 'all' ? 'Все' : f}</button>
                         ))}
                       </div>
                     )}
                     {loadCalcHistory().filter((h) => histFilter === 'all' || h.tab === histFilter).slice(0, 5).map((h) => (
                       <div key={h.id} style={{ fontSize:10, color:'#fff', padding:'3px 0', borderBottom:'1px solid rgba(255,255,255,0.04)', display:'flex', alignItems:'center', gap:6 }}>
                         <span style={{ flex:1 }}>{h.tab} · {h.summary}</span>
-                        <button onClick={() => { removeCalcSnapshot(h.id); setHistTick((t) => t + 1); }} aria-label="Удалить запись" style={{ width:32, height:32, minWidth:32, minHeight:32, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', cursor:'pointer' }}>✕</button>
+                        <button onClick={() => { removeCalcSnapshot(h.id); setHistTick((t) => t + 1); }} aria-label="Удалить запись" style={{ width:32, height:32, minWidth:32, minHeight:32, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', cursor:'pointer' }}>✕</button>
                       </div>
                     ))}
-                    {loadCalcHistory().length > 0 && <button onClick={() => downloadCsv('pharma-history.csv', [['Таб', 'Дата', 'Сводка'], ...loadCalcHistory().map((h) => [h.tab, h.at, h.summary] as (string | number)[])])} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:9, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', fontWeight:800, fontSize:11, cursor:'pointer' }}>📥 Вся история CSV</button>}
+                    {loadCalcHistory().length > 0 && <button onClick={() => downloadCsv('pharma-history.csv', [['Таб', 'Дата', 'Сводка'], ...loadCalcHistory().map((h) => [h.tab, h.at, h.summary] as (string | number)[])])} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:9, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', fontWeight:800, fontSize:11, cursor:'pointer' }}>📥 Вся история CSV</button>}
                   </div>
                 </div>
               );

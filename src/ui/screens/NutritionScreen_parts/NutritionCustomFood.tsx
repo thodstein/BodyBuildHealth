@@ -594,7 +594,7 @@ export const NutritionCustomFood: React.FC = () => {
                           padding: '8px 12px',
                           borderRadius: 10,
                           border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.1)',
-                          background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                          background: active ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                           color: active ? '#00e68a' : 'rgba(255,255,255,0.8)',
                           fontSize: 12,
                           fontWeight: active ? 700 : 500,

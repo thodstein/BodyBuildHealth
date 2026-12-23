@@ -84,7 +84,7 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
     ...btnStyle,
     background: 'rgba(48,209,88,0.12)',
     color: '#30d158',
-    border: '0.5px solid rgba(48,209,88,0.20)',
+    border: '1px solid rgba(48,209,88,0.20)',
   };
   const printStyle: React.CSSProperties = {
     ...btnStyle,
@@ -191,7 +191,7 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
         </span>
       ) : null}
       {!setMsg && localMsg ? (
-        <div role="status" aria-live="polite" style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.4 }}>
+        <div role="status" aria-live="polite" style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
           {localMsg}
         </div>
       ) : null}
@@ -201,7 +201,7 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
           style={{
             fontSize: 12,
             fontWeight: 700,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             background: 'rgba(245,158,11,0.10)',
             border: '1px solid rgba(245,158,11,0.24)',
             borderRadius: 10,

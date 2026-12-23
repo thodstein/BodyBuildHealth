@@ -531,7 +531,7 @@ export const SupportCatalogTab: React.FC<{ s: Record<string, any> }> = ({ s }) =
               <div style={{ position:'fixed', inset:0, zIndex:250, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.85)' }}
                 onClick={() => setShowOrganPopup(false)}>
                 <div onClick={e => e.stopPropagation()} style={{ width:'85%', maxWidth:320, borderRadius:16, background:'#18181b', border:'1px solid rgba(255,255,255,0.1)', overflow:'hidden' }}>
-                  <div style={{ height:3, background:'linear-gradient(90deg,#00e68a,#00c853)' }} />
+                  <div style={{ height:3, background:'var(--accent, #00e68a)' }} />
                   <div style={{ padding:'14px 16px' }}>
                     <div style={{ fontSize:14, fontWeight:700, color:'#00e68a', marginBottom:10 }}>🧬 Системы организма (ТЗ)</div>
                     <button onClick={() => { setCatalogOrgans([]); setShowOrganPopup(false); }}
@@ -559,7 +559,7 @@ export const SupportCatalogTab: React.FC<{ s: Record<string, any> }> = ({ s }) =
                     })}
                     <button onClick={() => setShowOrganPopup(false)}
                       style={{ width:'100%', marginTop:6, padding:'10px', borderRadius:8, border:'none',
-                        background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:700, fontSize:12, cursor:'pointer' }}>
+                        background:'var(--accent, #00e68a)', color:'var(--accent-contrast, #06281c)', fontWeight:700, fontSize:12, cursor:'pointer' }}>
                       OK
                     </button>
                   </div>

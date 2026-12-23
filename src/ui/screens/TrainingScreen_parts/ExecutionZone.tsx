@@ -91,7 +91,6 @@ import { ExecDayPlan } from './exec-hub/ExecDayPlan';
 import { ExecSessionBlocks } from './exec-hub/ExecSessionBlocks';
 import { ExecMonthHeat, ExecWeekHeat } from './exec-hub/ExecHeatCards';
 import { ExecWarmupBody } from './exec-hub/ExecWarmupBody';
-import { EXEC_MUTED, EXEC_TEXT } from './exec-hub/exec-styles';
 
 /** День микроцикла (plan-форма) → PlayerDay для проф-плеера SessionPlayer.
  *  Один источник логирования: тёплый код ExecutionZone больше не ведёт свой
@@ -173,7 +172,12 @@ const planHeader: React.CSSProperties = {
   userSelect: 'none',
 };
 
-const planHeaderText: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: EXEC_TEXT, lineHeight: 1.35 };
+const planHeaderText: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  color: 'var(--text, #f8fafc)',
+  lineHeight: 1.35,
+};
 
 const playerHeader: React.CSSProperties = {
   display: 'flex',
@@ -1115,17 +1119,17 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                   borderRadius: 12,
                   cursor: 'pointer',
                   textAlign: 'left',
-                  background: 'rgba(34,197,94,0.12)',
-                  border: '1px solid rgba(34,197,94,0.3)',
-                  color: EXEC_TEXT,
+                  background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+                  border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
+                  color: 'var(--text, #f8fafc)',
                   fontSize: 11,
                   fontWeight: 800,
                 }}
               >
-                <span style={{ color: '#22c55e' }}>●</span>
+                <span style={{ color: 'var(--accent, #00e68a)' }}>●</span>
                 {/* Цифры не дублируем: они уже в блоке «Сейчас» выше. */}
                 <span style={{ flex: 1, minWidth: 0 }}>Идёт тренировка</span>
-                <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>Вернуться →</span>
+                <span style={{ color: 'var(--accent, #00e68a)', whiteSpace: 'nowrap' }}>Вернуться →</span>
               </button>
             ) : null}
             <ExecScaleSwitch value={scale} onChange={changeScale} />
@@ -1140,9 +1144,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                   flexWrap: 'wrap',
                   padding: '8px 10px',
                   borderRadius: 12,
-                  background: 'rgba(168,85,247,0.10)',
-                  border: '0.5px solid rgba(168,85,247,0.28)',
-                  color: EXEC_TEXT,
+                  background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                  color: 'var(--text, #f8fafc)',
                 }}
               >
                 <span style={{ flex: '1 1 180px', fontSize: 11, fontWeight: 700, lineHeight: 1.35 }}>
@@ -1162,8 +1166,8 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                     cursor: 'pointer',
                     fontSize: 12,
                     fontWeight: 800,
-                    background: 'linear-gradient(135deg, var(--accent), var(--accent-2, #00c853))',
-                    color: 'var(--accent-contrast, #000)',
+                    background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                    color: 'var(--accent-contrast, #06281c)',
                   }}
                 >
                   ← В план
@@ -1180,9 +1184,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                     cursor: 'pointer',
                     fontSize: 11,
                     fontWeight: 700,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.10)',
-                    color: EXEC_TEXT,
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.16))',
+                    color: 'var(--text, #f8fafc)',
                   }}
                 >
                   Скрыть
@@ -1232,42 +1236,43 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                   {plRuntime?.track === 'bb' && (
                     <BbExecutionProBar runtime={plRuntime} dayIndex={planDay} onRuntimeUpdated={loadDiaryStats} />
                   )}
-                  {plRuntime?.track === 'pl' && (() => {
-                    const savedPl = (() => {
-                      try {
-                        return JSON.parse(localStorage.getItem('he_pl_session') || '{}');
-                      } catch {
-                        return {};
-                      }
-                    })();
-                    const sq = Number(savedPl?.pmSquat) || 140;
-                    const bn = Number(savedPl?.pmBench) || 100;
-                    const dl = Number(savedPl?.pmDead) || 160;
-                    const dayFirst = plRuntime.days[planDay]?.exercises?.[0];
-                    const topSet = dayFirst?.targetSets?.[0];
-                    const nameLow = (dayFirst?.name || '').toLowerCase();
-                    const lift: 'squat' | 'bench' | 'deadlift' = /жим/.test(nameLow)
-                      ? 'bench'
-                      : /станов|тяга/.test(nameLow)
-                        ? 'deadlift'
-                        : 'squat';
-                    const planned1RM = lift === 'bench' ? bn : lift === 'deadlift' ? dl : sq;
-                    const label = lift === 'bench' ? 'Жим лёжа' : lift === 'deadlift' ? 'Становая' : 'Присед';
-                    return (
-                      <PlExecutionProBar
-                        snapshot={{
-                          lift,
-                          label,
-                          planned1RM,
-                          todayWeight: topSet?.weight,
-                          todayReps: topSet?.reps,
-                          plannedRir: topSet?.rir,
-                          pct: planned1RM > 0 && topSet?.weight ? topSet.weight / planned1RM : 0.8,
-                        }}
-                        onOpenMeetDay={() => setMeetDayOpen(true)}
-                      />
-                    );
-                  })()}
+                  {plRuntime?.track === 'pl' &&
+                    (() => {
+                      const savedPl = (() => {
+                        try {
+                          return JSON.parse(localStorage.getItem('he_pl_session') || '{}');
+                        } catch {
+                          return {};
+                        }
+                      })();
+                      const sq = Number(savedPl?.pmSquat) || 140;
+                      const bn = Number(savedPl?.pmBench) || 100;
+                      const dl = Number(savedPl?.pmDead) || 160;
+                      const dayFirst = plRuntime.days[planDay]?.exercises?.[0];
+                      const topSet = dayFirst?.targetSets?.[0];
+                      const nameLow = (dayFirst?.name || '').toLowerCase();
+                      const lift: 'squat' | 'bench' | 'deadlift' = /жим/.test(nameLow)
+                        ? 'bench'
+                        : /станов|тяга/.test(nameLow)
+                          ? 'deadlift'
+                          : 'squat';
+                      const planned1RM = lift === 'bench' ? bn : lift === 'deadlift' ? dl : sq;
+                      const label = lift === 'bench' ? 'Жим лёжа' : lift === 'deadlift' ? 'Становая' : 'Присед';
+                      return (
+                        <PlExecutionProBar
+                          snapshot={{
+                            lift,
+                            label,
+                            planned1RM,
+                            todayWeight: topSet?.weight,
+                            todayReps: topSet?.reps,
+                            plannedRir: topSet?.rir,
+                            pct: planned1RM > 0 && topSet?.weight ? topSet.weight / planned1RM : 0.8,
+                          }}
+                          onOpenMeetDay={() => setMeetDayOpen(true)}
+                        />
+                      );
+                    })()}
                   {!plRunOpen && (
                     <div className="card" style={cardBase}>
                       <button
@@ -1288,9 +1293,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                           minHeight: 60,
                           borderRadius: 13,
                           border: 'none',
-                          background: 'linear-gradient(135deg, var(--accent), var(--accent-2, #00c853))',
-                          color: 'var(--accent-contrast, #000)',
-                          boxShadow: '0 6px 20px rgba(0,230,138,0.24)',
+                          background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                          color: 'var(--accent-contrast, #06281c)',
+                          boxShadow: 'none',
                           fontWeight: 800,
                         }}
                       >
@@ -1299,7 +1304,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                             width: 32,
                             height: 32,
                             borderRadius: 10,
-                            background: 'rgba(0,0,0,0.14)',
+                            background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -1334,25 +1339,27 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                               marginTop: 8,
                               padding: '8px 10px',
                               borderRadius: 10,
-                              background: 'rgba(255,255,255,0.03)',
-                              border: '1px solid rgba(255,255,255,0.07)',
+                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                               display: 'flex',
                               flexDirection: 'column',
                               gap: 4,
                               fontSize: 10,
-                              color: EXEC_TEXT,
+                              color: 'var(--text, #f8fafc)',
                               lineHeight: 1.4,
                             }}
                           >
                             {warmup && (
                               <div data-pl="exec-warmup">
-                                <span style={{ color: '#fb923c', fontWeight: 800 }}>🔥 Разминка:</span>{' '}
+                                <span style={{ color: 'var(--warning, #ffa502)', fontWeight: 800 }}>🔥 Разминка:</span>{' '}
                                 {warmup.slice(0, 240)}
                               </div>
                             )}
                             {fightSim && (
                               <div data-pl="exec-fightsim">
-                                <span style={{ color: '#f87171', fontWeight: 800 }}>🥊 Формат боя недели:</span>{' '}
+                                <span style={{ color: 'var(--danger, #ff4757)', fontWeight: 800 }}>
+                                  🥊 Формат боя недели:
+                                </span>{' '}
                                 {fightSim}
                               </div>
                             )}
@@ -1375,9 +1382,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                             minWidth: 44,
                             minHeight: 44,
                             borderRadius: 10,
-                            border: '1px solid rgba(255,255,255,0.1)',
-                            background: 'rgba(255,255,255,0.04)',
-                            color: EXEC_TEXT,
+                            border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                            background: 'var(--surface-2, #181d26)',
+                            color: 'var(--text, #f8fafc)',
                             cursor: 'pointer',
                             fontSize: 11,
                           }}
@@ -1402,8 +1409,8 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                     style={{
                       display: plRunOpen ? 'block' : 'none',
                       padding: '10px 12px',
-                      border: '1px solid rgba(var(--train-accent-rgb, 0,230,138),0.22)',
-                      background: 'rgba(var(--train-accent-rgb, 0,230,138),0.05)',
+                      border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                      background: 'var(--surface-1, #12161d)',
                     }}
                   >
                     {plRunOpen && (
@@ -1413,7 +1420,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                             style={{
                               margin: 0,
                               fontSize: 13,
-                              color: 'var(--accent)',
+                              color: 'var(--accent, #00e68a)',
                               display: 'flex',
                               alignItems: 'center',
                               gap: 6,
@@ -1422,7 +1429,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                             <NativeIcon name="play" size={12} /> Проведение тренировки ·{' '}
                             {plRuntime?.track === 'bb' ? 'ББ' : 'ПЛ'} · {plRuntime?.focus}
                           </h3>
-                          <p style={{ fontSize: 10, color: EXEC_TEXT, margin: '2px 0 0' }}>
+                          <p style={{ fontSize: 10, color: 'var(--text, #f8fafc)', margin: '2px 0 0' }}>
                             Неделя {plRuntime?.week} · {ruCount(planDays.length, RU_TRAININGS)} · выполнение пишется в
                             дневник
                           </p>
@@ -1434,9 +1441,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                             padding: '8px 12px',
                             minHeight: 44,
                             borderRadius: 10,
-                            border: '1px solid rgba(255,255,255,0.12)',
-                            background: 'rgba(255,255,255,0.05)',
-                            color: EXEC_TEXT,
+                            border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.16))',
+                            background: 'var(--surface-2, #181d26)',
+                            color: 'var(--text, #f8fafc)',
                             cursor: 'pointer',
                             fontSize: 11,
                             display: 'inline-flex',
@@ -1474,7 +1481,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                     style={{ ...cardBase, display: runtimeStarted ? 'none' : 'block' }}
                   >
                     <h3 style={{ margin: '0 0 8px', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ display: 'inline-flex', color: 'var(--accent)' }}>
+                      <span style={{ display: 'inline-flex', color: 'var(--accent, #00e68a)' }}>
                         <NativeIcon name="play" size={13} />
                       </span>{' '}
                       Выберите день и начинайте
@@ -1491,17 +1498,17 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                             style={{
                               fontSize: 10,
                               fontWeight: 800,
-                              color: 'var(--accent)',
+                              color: 'var(--accent, #00e68a)',
                               padding: '2px 7px',
                               borderRadius: 20,
-                              background: 'rgba(var(--train-accent-rgb, 0,230,138),0.10)',
-                              border: '1px solid rgba(var(--train-accent-rgb, 0,230,138),0.20)',
+                              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+                              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
                             }}
                           >
                             Неделя {selectedWeek}
                             {currentMicrocycle.mesocycleType ? ` · ${currentMicrocycle.mesocycleType}` : ''}
                           </span>
-                          <span style={{ fontSize: 10, color: EXEC_MUTED }}>
+                          <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>
                             {ruCount(trainingDaysList.length, RU_TRAININGS)} · {ruCount(microDayTotals.sets, RU_SETS)} ·{' '}
                             {/* Вес неизвестен — «0 кг» читалось как «пустая тренировка». */}
                             {microDaySummary.volume === null
@@ -1539,14 +1546,14 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                               textAlign: 'center',
                               background:
                                 !restToday && safeRuntimeDay === todayIdx
-                                  ? 'rgba(var(--train-accent-rgb, 0,230,138),0.16)'
-                                  : 'rgba(255,255,255,0.04)',
+                                  ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))'
+                                  : 'var(--surface-2, #181d26)',
                               color: restToday
-                                ? EXEC_MUTED
+                                ? 'var(--text-muted, rgba(248, 250, 252, 0.58))'
                                 : !restToday && safeRuntimeDay === todayIdx
-                                  ? 'var(--accent)'
-                                  : EXEC_TEXT,
-                              border: '1px solid rgba(255,255,255,0.08)',
+                                  ? 'var(--accent, #00e68a)'
+                                  : 'var(--text, #f8fafc)',
+                              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                               fontSize: 10,
                               fontWeight: 800,
                             }}
@@ -1572,9 +1579,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                             borderRadius: 14,
                             border: 'none',
                             cursor: 'pointer',
-                            background: 'linear-gradient(135deg, var(--accent), var(--accent-2, #00c853))',
-                            color: 'var(--accent-contrast, #000)',
-                            boxShadow: '0 6px 20px rgba(0,230,138,0.26)',
+                            background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                            color: 'var(--accent-contrast, #06281c)',
+                            boxShadow: 'none',
                             fontWeight: 800,
                           }}
                         >
@@ -1583,7 +1590,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                               width: 34,
                               height: 34,
                               borderRadius: 10,
-                              background: 'rgba(0,0,0,0.14)',
+                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -1607,9 +1614,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                           <div
                             style={{
                               marginBottom: 8,
-                              background: 'rgba(255,255,255,0.02)',
+                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                               borderRadius: 8,
-                              border: '1px solid rgba(255,255,255,0.06)',
+                              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                             }}
                           >
                             <div
@@ -1635,7 +1642,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                               aria-label="Детали плана дня"
                             >
                               <span style={planHeaderText}>📋 План дня — {microSummaryText}</span>
-                              <span style={{ fontSize: 10, color: EXEC_TEXT }}>{dayDetailsOpen ? '▲' : '▼'}</span>
+                              <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
+                                {dayDetailsOpen ? '▲' : '▼'}
+                              </span>
                             </div>
                             {dayDetailsOpen && <ExecDayPlan rows={microDayRows} progressRev={factRev} />}
                           </div>
@@ -1647,8 +1656,8 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                               margin: '8px 0',
                               borderRadius: 14,
                               overflow: 'hidden',
-                              background: 'linear-gradient(135deg, rgba(249,115,22,0.09), rgba(167,139,250,0.06))',
-                              border: '1px solid rgba(249,115,22,0.18)',
+                              background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))',
+                              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                             }}
                           >
                             <div
@@ -1683,21 +1692,28 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    background: 'linear-gradient(135deg,#f97316,#ea580c)',
-                                    color: EXEC_TEXT,
+                                    background: 'var(--warning, #ffa502)',
+                                    color: 'var(--accent-contrast, #06281c)',
                                     flexShrink: 0,
                                   }}
                                 >
                                   <NativeIcon name="zap" size={14} />
                                 </span>
                                 <div style={{ minWidth: 0 }}>
-                                  <div style={{ fontSize: 11, fontWeight: 800, color: EXEC_TEXT, lineHeight: 1 }}>
+                                  <div
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: 800,
+                                      color: 'var(--text, #f8fafc)',
+                                      lineHeight: 1,
+                                    }}
+                                  >
                                     Разминка дня · персональная
                                   </div>
                                   <div
                                     style={{
                                       fontSize: 10,
-                                      color: EXEC_MUTED,
+                                      color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
                                       lineHeight: 1.2,
                                       whiteSpace: 'nowrap',
                                       overflow: 'hidden',
@@ -1721,14 +1737,18 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                     fontWeight: 700,
                                     padding: '3px 7px',
                                     borderRadius: 20,
-                                    background: warmupPct === 100 ? '#22c55e' : 'rgba(255,255,255,0.07)',
-                                    color: warmupPct === 100 ? '#000' : EXEC_TEXT,
-                                    border: '1px solid rgba(255,255,255,0.08)',
+                                    background:
+                                      warmupPct === 100
+                                        ? 'var(--accent, #00e68a)'
+                                        : 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                                    color:
+                                      warmupPct === 100 ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
+                                    border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                                   }}
                                 >
                                   {warmupEntry ? `${warmupDoneCount}/${warmupTotal} · ${warmupPct}%` : 'открыть'}
                                 </span>
-                                <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                                <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))' }}>
                                   {warmupOpen ? '▲' : '▼'}
                                 </span>
                               </div>
@@ -1767,10 +1787,10 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                   minHeight: 44,
                                   padding: 10,
                                   borderRadius: 8,
-                                  border: '1px solid rgba(255,255,255,0.08)',
+                                  border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                                   cursor: 'pointer',
-                                  background: 'rgba(59,130,246,0.1)',
-                                  color: '#60a5fa',
+                                  background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+                                  color: 'var(--accent, #00e68a)',
                                   fontWeight: 600,
                                   fontSize: 12,
                                   marginTop: 8,
@@ -1792,8 +1812,8 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                               marginTop: 10,
                               padding: 10,
                               borderRadius: 10,
-                              background: 'rgba(255,255,255,0.03)',
-                              border: '1px solid rgba(255,255,255,0.07)',
+                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                              border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                             }}
                           >
                             <button
@@ -1811,7 +1831,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                 background: 'transparent',
                                 border: 'none',
                                 padding: 0,
-                                color: EXEC_TEXT,
+                                color: 'var(--text, #f8fafc)',
                                 fontSize: 11,
                                 fontWeight: 700,
                                 cursor: 'pointer',
@@ -1850,16 +1870,28 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                         style={{
                                           padding: 8,
                                           borderRadius: 8,
-                                          background: 'rgba(255,255,255,0.03)',
-                                          border: '1px solid rgba(255,255,255,0.06)',
+                                          background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                                          border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                                         }}
                                       >
                                         <div
-                                          style={{ fontSize: 10, fontWeight: 600, color: EXEC_TEXT, marginBottom: 4 }}
+                                          style={{
+                                            fontSize: 10,
+                                            fontWeight: 600,
+                                            color: 'var(--text, #f8fafc)',
+                                            marginBottom: 4,
+                                          }}
                                         >
                                           {exercise.name || exercise.id}
                                         </div>
-                                        <div style={{ fontSize: 10, color: EXEC_MUTED }}>Нет данных</div>
+                                        <div
+                                          style={{
+                                            fontSize: 10,
+                                            color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
+                                          }}
+                                        >
+                                          Нет данных
+                                        </div>
                                       </div>
                                     );
                                   }
@@ -1869,17 +1901,30 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                       style={{
                                         padding: 8,
                                         borderRadius: 8,
-                                        background: 'rgba(var(--train-accent-rgb,0,230,138),0.05)',
-                                        border: '1px solid rgba(var(--train-accent-rgb,0,230,138),0.14)',
+                                        background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                                        border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                                       }}
                                     >
-                                      <div style={{ fontSize: 10, fontWeight: 600, color: EXEC_TEXT, marginBottom: 3 }}>
+                                      <div
+                                        style={{
+                                          fontSize: 10,
+                                          fontWeight: 600,
+                                          color: 'var(--text, #f8fafc)',
+                                          marginBottom: 3,
+                                        }}
+                                      >
                                         {exercise.name || exercise.id}
                                       </div>
-                                      <div style={{ fontSize: 10, color: EXEC_TEXT }}>
+                                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                                         1RM {fromJournal.bestE1RM} кг · {fromJournal.lastDate}
                                       </div>
-                                      <div style={{ fontSize: 10, color: EXEC_MUTED, marginTop: 2 }}>
+                                      <div
+                                        style={{
+                                          fontSize: 10,
+                                          color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
+                                          marginTop: 2,
+                                        }}
+                                      >
                                         {ruCount(fromJournal.sessions, RU_SESSIONS)} ·{' '}
                                         {fromJournal.volume.toLocaleString()} кг
                                       </div>
@@ -1888,18 +1933,29 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                 }
                                 const trendIcon = cached.trend === 'up' ? '↑' : cached.trend === 'down' ? '↓' : '→';
                                 const trendColor =
-                                  cached.trend === 'up' ? '#22c55e' : cached.trend === 'down' ? '#ef4444' : EXEC_TEXT;
+                                  cached.trend === 'up'
+                                    ? 'var(--success, #2ed573)'
+                                    : cached.trend === 'down'
+                                      ? 'var(--danger, #ff4757)'
+                                      : 'var(--text, #f8fafc)';
                                 return (
                                   <div
                                     key={index}
                                     style={{
                                       padding: 8,
                                       borderRadius: 8,
-                                      background: 'rgba(var(--train-accent-rgb, 0,230,138),0.04)',
-                                      border: '1px solid rgba(var(--train-accent-rgb, 0,230,138),0.12)',
+                                      background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
+                                      border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                                     }}
                                   >
-                                    <div style={{ fontSize: 10, fontWeight: 600, color: EXEC_TEXT, marginBottom: 3 }}>
+                                    <div
+                                      style={{
+                                        fontSize: 10,
+                                        fontWeight: 600,
+                                        color: 'var(--text, #f8fafc)',
+                                        marginBottom: 3,
+                                      }}
+                                    >
                                       {cached.exerciseName}
                                     </div>
                                     <div
@@ -1907,7 +1963,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                         display: 'flex',
                                         justifyContent: 'space-between',
                                         fontSize: 10,
-                                        color: EXEC_TEXT,
+                                        color: 'var(--text, #f8fafc)',
                                       }}
                                     >
                                       <span>1RM {cached.bestE1RM}кг</span>
@@ -1921,7 +1977,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                         display: 'flex',
                                         justifyContent: 'space-between',
                                         fontSize: 10,
-                                        color: EXEC_TEXT,
+                                        color: 'var(--text, #f8fafc)',
                                         marginTop: 2,
                                       }}
                                     >
@@ -1931,7 +1987,13 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                         {cached.weightDelta}кг
                                       </span>
                                     </div>
-                                    <div style={{ fontSize: 10, color: EXEC_MUTED, marginTop: 2 }}>
+                                    <div
+                                      style={{
+                                        fontSize: 10,
+                                        color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
+                                        marginTop: 2,
+                                      }}
+                                    >
                                       {ruCount(cached.sessions, RU_SESSIONS)} · {cached.lastDate}
                                     </div>
                                   </div>
@@ -1942,7 +2004,13 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                         )}
                       </>
                     ) : (
-                      <div style={{ textAlign: 'center', color: EXEC_MUTED, fontSize: 11 }}>
+                      <div
+                        style={{
+                          textAlign: 'center',
+                          color: 'var(--text-muted, rgba(248, 250, 252, 0.58))',
+                          fontSize: 11,
+                        }}
+                      >
                         Сначала сгенерируйте план во вкладке 📋 План
                       </div>
                     )}
@@ -1956,8 +2024,8 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                     style={{
                       padding: '10px 12px',
                       display: runtimeStarted ? 'block' : 'none',
-                      border: '1px solid rgba(var(--train-accent-rgb, 0,230,138),0.22)',
-                      background: 'rgba(var(--train-accent-rgb, 0,230,138),0.05)',
+                      border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                      background: 'var(--surface-1, #12161d)',
                     }}
                   >
                     <div style={playerHeader}>
@@ -1966,7 +2034,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                           style={{
                             margin: 0,
                             fontSize: 13,
-                            color: 'var(--accent)',
+                            color: 'var(--accent, #00e68a)',
                             display: 'flex',
                             alignItems: 'center',
                             gap: 6,
@@ -1974,7 +2042,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                         >
                           <NativeIcon name="play" size={12} /> Проведение тренировки
                         </h3>
-                        <p style={{ fontSize: 10, color: EXEC_TEXT, margin: '2px 0 0' }}>
+                        <p style={{ fontSize: 10, color: 'var(--text, #f8fafc)', margin: '2px 0 0' }}>
                           {microDay?.day || `День ${safeRuntimeDay + 1}`} · неделя {selectedWeek}
                           {microDayExercises.length ? ` · ${microDayExercises.length} упр.` : ''}
                         </p>
@@ -1989,9 +2057,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                           padding: '8px 12px',
                           minHeight: 44,
                           borderRadius: 10,
-                          border: '1px solid rgba(255,255,255,0.12)',
-                          background: 'rgba(255,255,255,0.05)',
-                          color: EXEC_TEXT,
+                          border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.16))',
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
                           cursor: 'pointer',
                           fontSize: 11,
                           display: 'inline-flex',
@@ -2025,29 +2093,32 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
       )}
       {tab === 'timers' && (
         <InfoErrorBoundary label="Таймеры">
-          <TimersTab initialSettings={timerInitialSettings} />
+          <div className="ath-scope">
+            <TimersTab initialSettings={timerInitialSettings} />
+          </div>
         </InfoErrorBoundary>
       )}
-      {meetDayOpen && (() => {
-        const savedPl = (() => {
-          try {
-            return JSON.parse(localStorage.getItem('he_pl_session') || '{}');
-          } catch {
-            return {};
-          }
-        })();
-        return (
-          <PLMeetDayModal
-            open={meetDayOpen}
-            onClose={() => setMeetDayOpen(false)}
-            pmSquat={Number(savedPl?.pmSquat) || 140}
-            pmBench={Number(savedPl?.pmBench) || 100}
-            pmDead={Number(savedPl?.pmDead) || 160}
-            bodyWeight={Number(savedPl?.plBw) || 80}
-            initialStrategy={savedPl?.plAttemptStrategy || 'balanced'}
-          />
-        );
-      })()}
+      {meetDayOpen &&
+        (() => {
+          const savedPl = (() => {
+            try {
+              return JSON.parse(localStorage.getItem('he_pl_session') || '{}');
+            } catch {
+              return {};
+            }
+          })();
+          return (
+            <PLMeetDayModal
+              open={meetDayOpen}
+              onClose={() => setMeetDayOpen(false)}
+              pmSquat={Number(savedPl?.pmSquat) || 140}
+              pmBench={Number(savedPl?.pmBench) || 100}
+              pmDead={Number(savedPl?.pmDead) || 160}
+              bodyWeight={Number(savedPl?.plBw) || 80}
+              initialStrategy={savedPl?.plAttemptStrategy || 'balanced'}
+            />
+          );
+        })()}
     </>
   );
 };

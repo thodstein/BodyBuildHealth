@@ -84,7 +84,6 @@ export const MacroSummary: React.FC<MacroSummaryProps> = ({ dayTotals, targets, 
                 gap: 4,
                 minHeight: 56,
                 boxShadow: isOver ? '0 4px 12px rgba(239,68,68,0.15)' : '0 2px 8px rgba(0,0,0,0.15)',
-                backdropFilter: 'blur(6px)',
                 transition: 'transform 0.15s, box-shadow 0.15s',
               }}
             >

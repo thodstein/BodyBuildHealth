@@ -112,11 +112,11 @@ export const LabsCatalog: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) => {
     <div className="labs-catalog">
       <div className="card">
         <h3>📖 Каталог анализов</h3>
-        <p style={{ fontSize: 12, color: '#fff', marginBottom: 12 }}>
+        <p style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginBottom: 12 }}>
           Справочник лабораторных маркеров с референсными значениями и описаниями. Всего: {catalogEntries.length} маркеров.
         </p>
         {sex === 'female' && (
-          <div data-female-labs-legend style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', fontSize:11, color:'#fff', lineHeight:1.45 }}>
+          <div data-female-labs-legend style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.45 }}>
             {FEMALE_LABS_NOTE}
           </div>
         )}
@@ -127,14 +127,14 @@ export const LabsCatalog: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) => {
           placeholder=""
           value={search}
           onChange={e => setSearch(e.target.value)}
-          style={{ width:'100%', padding:'12px 12px', background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)', borderRadius:12, color:'#fff', marginBottom:8, fontSize:14, minHeight:48, boxSizing:'border-box' }}
+          style={{ width:'100%', padding:'12px 12px', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12, color: 'var(--text, #f8fafc)', marginBottom:8, fontSize:14, minHeight:48, boxSizing:'border-box' }}
         />
 
         {/* System filter */}
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 12 }}>
           <button
             onClick={() => setFilterSystem('all')}
-            style={{ padding:'10px 14px', borderRadius:999, border: filterSystem === 'all' ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)', background: filterSystem === 'all' ? 'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))' : 'rgba(21,38,66,0.60)', color: filterSystem === 'all' ? '#0a1a08' : '#fff', fontSize:12, fontWeight:800, cursor:'pointer', minHeight:44 }}
+            style={{ padding:'10px 14px', borderRadius:999, border: filterSystem === 'all' ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: filterSystem === 'all' ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)', color: filterSystem === 'all' ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))', fontSize:12, fontWeight:800, cursor:'pointer', minHeight:48 }}
           >
             Все ({catalogEntries.length})
           </button>
@@ -144,7 +144,7 @@ export const LabsCatalog: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) => {
               <button
                 key={sys}
                 onClick={() => setFilterSystem(sys)}
-                style={{ padding:'10px 14px', borderRadius:999, border: filterSystem === sys ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)', background: filterSystem === sys ? 'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))' : 'rgba(21,38,66,0.60)', color: filterSystem === sys ? '#0a1a08' : '#fff', fontSize:12, fontWeight:800, cursor:'pointer', minHeight:44 }}
+                style={{ padding:'10px 14px', borderRadius:999, border: filterSystem === sys ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: filterSystem === sys ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)', color: filterSystem === sys ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))', fontSize:12, fontWeight:800, cursor:'pointer', minHeight:48 }}
               >
                 {sys} ({count})
               </button>
@@ -155,11 +155,11 @@ export const LabsCatalog: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) => {
         {/* Entries */}
         <div style={{ display: 'grid', gap: 6 }}>
           {filtered.map(entry => (
-            <div key={entry.code} style={{ background:'linear-gradient(180deg, rgba(21,38,66,0.60), rgba(12,23,40,0.60))', padding:'14px 12px', borderRadius:16, border:'1px solid rgba(140,190,255,0.12)', borderLeft:'3px solid var(--labs-accent, #00e68a)' }}>
+            <div key={entry.code} style={{ background:'var(--surface-1, #12161d)', padding:'14px 12px', borderRadius: 'var(--ath-radius, 14px)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderLeft:'3px solid var(--labs-accent, #00e68a)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <span style={{ fontWeight: 700, fontSize: 13 }}>{entry.name}</span>
-                  <span style={{ fontSize: 11, color: '#fff', marginLeft: 6 }}>({entry.code})</span>
+                  <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginLeft: 6 }}>({entry.code})</span>
                 </div>
                 <div style={{ fontSize: 11, background: 'rgba(var(--labs-accent-rgb, 0,230,138),0.1)', padding: '2px 8px', borderRadius: 4 }}>
                   {entry.min}–{entry.max} {entry.unit}{entry.female ? ' ♀' : ''}
@@ -167,14 +167,14 @@ export const LabsCatalog: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) => {
               </div>
               <div style={{ fontSize: 10, color: 'var(--accent)', marginTop: 2 }}>{entry.system}</div>
               {entry.description && (
-                <div style={{ fontSize: 11, color: '#fff', marginTop: 4 }}>{entry.description}</div>
+                <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 4 }}>{entry.description}</div>
               )}
             </div>
           ))}
         </div>
 
         {filtered.length === 0 && (
-          <div style={{ textAlign: 'center', padding: 20, color: '#fff' }}>
+          <div style={{ textAlign: 'center', padding: 20, color: 'var(--text, #f8fafc)' }}>
             Ничего не найдено по запросу «{search}»
           </div>
         )}

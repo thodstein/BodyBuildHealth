@@ -41,7 +41,7 @@ const popupOverlay: React.CSSProperties = {
 const popupSheet: React.CSSProperties = {
   width: '100%', maxWidth: 400,
   padding: '14px 20px 28px', borderRadius: '20px',
-  background: '#18181b', boxShadow: '0 18px 54px rgba(0,0,0,0.5)',
+  background: 'var(--surface-1, #12161d)', boxShadow: '0 18px 54px rgba(0,0,0,0.5)',
   border: '1px solid rgba(255,255,255,0.08)',
   maxHeight: '75vh', overflowY: 'auto', boxSizing: 'border-box',
 };
@@ -59,7 +59,7 @@ const chipActive: React.CSSProperties = {
 
 const chipInactive: React.CSSProperties = {
   padding: '6px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 9, fontWeight: 500,
-  background: '#202023', border: '1px solid rgba(255,255,255,0.06)',
+  background: 'var(--surface-2, #181d26)', border: '1px solid rgba(255,255,255,0.06)',
   color: 'rgba(255,255,255,0.7)', transition: 'all 0.15s',
 };
 
@@ -373,11 +373,11 @@ export const MealComposerMode: React.FC<Props> = ({
             <div style={{ display: 'flex', gap: 6 }}>
               <button onClick={() => { onAdvancedFilterChange({}); setShowAdvSettings(false); }} style={{
                 flex: 1, padding: '8px', borderRadius: 10, cursor: 'pointer', fontSize: 10, fontWeight: 600,
-                background: '#202023', border: '1px solid rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.6)',
+                background: 'var(--surface-2, #181d26)', border: '1px solid rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.6)',
               }}>Сбросить всё</button>
               <button onClick={() => setShowAdvSettings(false)} style={{
                 flex: 1, padding: '8px', borderRadius: 10, cursor: 'pointer', fontSize: 10, fontWeight: 700,
-                background: 'linear-gradient(135deg,#00e68a,#00c8a0)', border: 'none', color: '#000',
+                background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', border: 'none', color: '#000',
               }}>✓ Применить</button>
             </div>
           </div>

@@ -62,10 +62,10 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
 
   const { acwr, monotony, sessionsCount } = data;
   const zoneColors: Record<ACWRZone, string> = {
-    undertrained: '#3b82f6',
-    optimal: '#22c55e',
-    caution: '#f59e0b',
-    dangerous: '#ef4444',
+    undertrained: 'var(--info, #1e90ff)',
+    optimal: 'var(--success, #22c55e)',
+    caution: 'var(--warning, #ffa502)',
+    dangerous: 'var(--danger, #ff4757)',
   };
   const zoneLabels: Record<ACWRZone, string> = {
     undertrained: 'недотрен',
@@ -93,7 +93,7 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
     recs.push(`⚠ Strain ${Math.round(monotony.strain)} > 1000 — высокая нагрузка. Снизьте объём или добавьте отдых.`);
 
   return (
-    <div className="train-loadguard" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + zoneColor }}>
+    <div className="train-loadguard ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + zoneColor }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🛡 Охрана нагрузки</span>
         <span style={{ fontSize: 14, fontWeight: 800, color: zoneColor }}>
@@ -111,7 +111,8 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
               flex: 1,
               height: 8,
               borderRadius: 4,
-              background: 'linear-gradient(90deg, #3b82f6 0-40%, #22c55e 40-65%, #f59e0b 65-75%, #ef4444 75-100%)',
+              background:
+                'linear-gradient(90deg, var(--info, #1e90ff) 0-40%, var(--success, #22c55e) 40-65%, var(--warning, #ffa502) 65-75%, var(--danger, #ff4757) 75-100%)',
               overflow: 'hidden',
               position: 'relative',
             }}
@@ -123,9 +124,8 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
                 top: -2,
                 width: 3,
                 height: 12,
-                background: '#fff',
+                background: 'var(--text, #f8fafc)',
                 borderRadius: 2,
-                boxShadow: '0 0 4px rgba(0,0,0,0.5)',
               }}
             />
           </div>
@@ -139,15 +139,15 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
       {/* Монотонность + strain */}
       {monotony && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
-          <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6 }}>
+          <div style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)' }}>
             <div style={{ fontSize: 10, color: DIM }}>Монотонность</div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: monotony.monotony > 2 ? '#f59e0b' : '#22c55e' }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: monotony.monotony > 2 ? 'var(--warning, #ffa502)' : 'var(--success, #22c55e)' }}>
               {monotony.monotony.toFixed(2)}
             </div>
           </div>
-          <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6 }}>
+          <div style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)' }}>
             <div style={{ fontSize: 10, color: DIM }}>Strain</div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: monotony.strain > 1000 ? '#ef4444' : '#22c55e' }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: monotony.strain > 1000 ? 'var(--danger, #ff4757)' : 'var(--success, #22c55e)' }}>
               {Math.round(monotony.strain)}
             </div>
           </div>
@@ -155,7 +155,7 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
       )}
 
       {/* Рекомендации */}
-      <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
         {recs.map((r, i) => (
           <div key={i} style={{ marginBottom: 2 }}>
             {r}
@@ -199,7 +199,7 @@ export const RealMRVPanel: React.FC<GuardPanelProps> = ({ program, labMrvMult = 
     }
   }
 
-  const multColor = data.mult < 1 ? '#ef4444' : data.mult > 1 ? '#22c55e' : '#f59e0b';
+  const multColor = data.mult < 1 ? 'var(--danger, #ff4757)' : data.mult > 1 ? 'var(--success, #22c55e)' : 'var(--warning, #ffa502)';
   const sourceLabel =
     data.acwrMult !== 1 && data.labMult !== 1
       ? `ACWR ×${data.acwrMult.toFixed(2)} + лаб ×${data.labMult.toFixed(2)}`
@@ -212,7 +212,7 @@ export const RealMRVPanel: React.FC<GuardPanelProps> = ({ program, labMrvMult = 
     data.mult < 1 ? `снижение (${sourceLabel})` : data.mult > 1 ? `повышение (${sourceLabel})` : sourceLabel;
 
   return (
-    <div className="train-realmrv" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + multColor }}>
+    <div className="train-realmrv ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + multColor }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>📊 Реальный MRV (из истории)</span>
         <span style={{ fontSize: 11, fontWeight: 700, color: multColor }}>{multLabel}</span>
@@ -230,7 +230,7 @@ export const RealMRVPanel: React.FC<GuardPanelProps> = ({ program, labMrvMult = 
           const s = staticMRV[m];
           const r = realMRV[m];
           const delta = r - s;
-          const deltaColor = delta < 0 ? '#ef4444' : delta > 0 ? '#22c55e' : DIM;
+          const deltaColor = delta < 0 ? 'var(--danger, #ff4757)' : delta > 0 ? 'var(--success, #22c55e)' : DIM;
           return (
             <div
               key={m}
@@ -240,12 +240,12 @@ export const RealMRVPanel: React.FC<GuardPanelProps> = ({ program, labMrvMult = 
                 gap: 6,
                 padding: '4px 6px',
                 borderRadius: 6,
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
               }}
             >
               <span style={{ fontSize: 11, color: DIM_STRONG, flex: '0 0 80px' }}>{GROUP_RU[m] ?? m}</span>
               <span style={{ fontSize: 11, color: DIM, minWidth: 50, textAlign: 'center' }}>стат: {s}</span>
-              <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>→</span>
+              <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>→</span>
               <span style={{ fontSize: 11, color: multColor, fontWeight: 700, minWidth: 50, textAlign: 'center' }}>
                 реал: {r}
               </span>
@@ -274,7 +274,7 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
   const bias = stats.bias;
   // bias = plannedRIR - actualRIR; bias > 0 → работает легче плана (actualRIR < planned)
   // bias < 0 → работает тяжелее плана (actualRIR > planned)
-  const biasColor = Math.abs(bias) < 0.5 ? '#22c55e' : Math.abs(bias) < 1.5 ? '#f59e0b' : '#ef4444';
+  const biasColor = Math.abs(bias) < 0.5 ? 'var(--success, #22c55e)' : Math.abs(bias) < 1.5 ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)';
   const biasLabel =
     bias > 0.5
       ? `работаете легче плана на ${bias.toFixed(1)} RIR`
@@ -315,7 +315,7 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
   };
 
   return (
-    <div className="train-rircalib" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + biasColor }}>
+    <div className="train-rircalib ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + biasColor }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🎯 Калибровка RIR</span>
         <span style={{ fontSize: 11, fontWeight: 700, color: biasColor }}>{biasLabel}</span>
@@ -334,7 +334,7 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
               height: 8,
               borderRadius: 4,
               background:
-                'linear-gradient(90deg, #ef4444 0-30%, #f59e0b 30-45%, #22c55e 45-55%, #f59e0b 55-70%, #ef4444 70-100%)',
+                'linear-gradient(90deg, var(--danger, #ff4757) 0-30%, var(--warning, #ffa502) 30-45%, var(--success, #22c55e) 45-55%, var(--warning, #ffa502) 55-70%, var(--danger, #ff4757) 70-100%)',
               overflow: 'hidden',
               position: 'relative',
             }}
@@ -346,9 +346,8 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
                 top: -2,
                 width: 3,
                 height: 12,
-                background: '#fff',
+                background: 'var(--text, #f8fafc)',
                 borderRadius: 2,
-                boxShadow: '0 0 4px rgba(0,0,0,0.5)',
               }}
             />
           </div>
@@ -360,7 +359,7 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
         </div>
       </div>
 
-      <div style={{ fontSize: 11, color: '#fff', marginBottom: 6, lineHeight: 1.4 }}>📋 {correction}</div>
+      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginBottom: 6, lineHeight: 1.4 }}>📋 {correction}</div>
 
       {Math.abs(bias) >= 0.5 && dir === 'bb' && onChange && showToast && (
         <button
@@ -369,14 +368,14 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
           style={{
             marginTop: 4,
             padding: '8px 14px',
-            borderRadius: 8,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             fontSize: 11,
             cursor: 'pointer',
-            background: biasColor + '15',
-            border: '1px solid ' + biasColor + '40',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid ' + biasColor,
             color: biasColor,
             fontWeight: 700,
-            minHeight: 38,
+            minHeight: 44,
             width: '100%',
           }}
         >
@@ -464,10 +463,10 @@ export const TonnageEstimatePanel: React.FC<GuardPanelProps> = ({ program, dir }
   const intensityLabel =
     data.uoi >= 85 ? 'тяжёлая' : data.uoi >= 75 ? 'умеренная' : data.uoi >= 65 ? 'лёгкая' : 'разгрузка';
   const intensityColor =
-    data.uoi >= 85 ? '#ef4444' : data.uoi >= 75 ? '#f59e0b' : data.uoi >= 65 ? '#22c55e' : '#3b82f6';
+    data.uoi >= 85 ? 'var(--danger, #ff4757)' : data.uoi >= 75 ? 'var(--warning, #ffa502)' : data.uoi >= 65 ? 'var(--success, #22c55e)' : 'var(--info, #1e90ff)';
 
   return (
-    <div className="train-tonnage" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + intensityColor }}>
+    <div className="train-tonnage ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + intensityColor }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>📊 Тоннаж недели {data.weekNum} (пик)</span>
         <span style={{ fontSize: 11, fontWeight: 700, color: intensityColor }}>
@@ -478,21 +477,21 @@ export const TonnageEstimatePanel: React.FC<GuardPanelProps> = ({ program, dir }
       <div
         style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 6, marginBottom: 8 }}
       >
-        <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6, textAlign: 'center' }}>
+        <div style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', textAlign: 'center' }}>
           <div style={{ fontSize: 10, color: DIM }}>Тоннаж</div>
           <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>
             {(data.totalTonnage / 1000).toFixed(1)}k кг
           </div>
         </div>
-        <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6, textAlign: 'center' }}>
+        <div style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', textAlign: 'center' }}>
           <div style={{ fontSize: 10, color: DIM }}>КПШ</div>
           <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>{data.totalReps}</div>
         </div>
-        <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6, textAlign: 'center' }}>
+        <div style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', textAlign: 'center' }}>
           <div style={{ fontSize: 10, color: DIM }}>Сетов</div>
           <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>{data.totalSets}</div>
         </div>
-        <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6, textAlign: 'center' }}>
+        <div style={{ padding: '4px 6px', background: 'var(--surface-2, #181d26)', borderRadius: 'var(--ath-radius-sm, 10px)', textAlign: 'center' }}>
           <div style={{ fontSize: 10, color: DIM }}>УОИ</div>
           <div style={{ fontSize: 14, fontWeight: 800, color: intensityColor }}>{data.uoi}%</div>
         </div>
@@ -557,7 +556,7 @@ export const StickingPointPanel: React.FC<GuardPanelProps> = ({ program, dir, on
   if (detectedLifts.length === 0) return null;
 
   return (
-    <div className="train-stickingpanel" style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+    <div className="train-stickingpanel ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid var(--warning, #ffa502)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🎯 Срывы и слабые точки</span>
         <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>{detectedLifts.length} ПЛ-движений в плане</span>
@@ -575,11 +574,11 @@ export const StickingPointPanel: React.FC<GuardPanelProps> = ({ program, dir, on
               marginBottom: 8,
               padding: 8,
               borderRadius: 8,
-              background: 'rgba(245,158,11,0.06)',
-              border: '1px solid rgba(245,158,11,0.15)',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #ffa502)', marginBottom: 4 }}>
               {exerciseName} ({lift})
             </div>
             <div style={{ fontSize: 10, color: DIM, marginBottom: 4 }}>Фазы срыва: {phases.join(' · ')}</div>
@@ -625,14 +624,14 @@ export const StickingPointPanel: React.FC<GuardPanelProps> = ({ program, dir, on
                         className="guard-add-ex"
                         style={{
                           padding: '4px 8px',
-                          borderRadius: 6,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           fontSize: 10,
                           cursor: 'pointer',
-                          background: 'rgba(245,158,11,0.10)',
-                          border: '1px solid rgba(245,158,11,0.25)',
-                          color: '#f59e0b',
+                          background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          color: 'var(--warning, #ffa502)',
                           fontWeight: 700,
-                          minHeight: 32,
+                          minHeight: 44,
                         }}
                       >
                         + {a.name || a.exercise || a}
@@ -702,7 +701,7 @@ export const PlateAutoPanel: React.FC<GuardPanelProps> = ({ program, dir }) => {
   if (rows.length === 0) return null;
 
   return (
-    <div className="train-plateauto" style={{ ...CARD, padding: 10, borderLeft: '3px solid #06b6d4' }}>
+    <div className="train-plateauto ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid var(--accent-cyan, #38bdf8)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🏋️ Блины для недели 1</span>
         <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>гриф {BAR_KG}кг · веса из workMax×%</span>
@@ -717,8 +716,8 @@ export const PlateAutoPanel: React.FC<GuardPanelProps> = ({ program, dir }) => {
             style={{
               padding: 6,
               borderRadius: 6,
-              background: 'rgba(255,255,255,0.02)',
-              border: '1px solid rgba(255,255,255,0.04)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
@@ -734,9 +733,9 @@ export const PlateAutoPanel: React.FC<GuardPanelProps> = ({ program, dir }) => {
                       padding: '2px 6px',
                       borderRadius: 4,
                       fontSize: 10,
-                      background: 'rgba(6,182,212,0.10)',
-                      border: '1px solid rgba(6,182,212,0.25)',
-                      color: '#06b6d4',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--accent-cyan, #38bdf8)',
                       fontWeight: 600,
                     }}
                   >
@@ -777,11 +776,11 @@ export const WhatIfGuardPanel: React.FC<GuardPanelProps> = () => {
     });
   }, [baseRisk, baseReadiness, deltaSleep, deltaCal]);
 
-  const riskColor = result.riskDelta > 5 ? '#ef4444' : result.riskDelta < -5 ? '#22c55e' : '#f59e0b';
-  const readColor = result.readinessDelta > 5 ? '#22c55e' : result.readinessDelta < -5 ? '#ef4444' : '#f59e0b';
+  const riskColor = result.riskDelta > 5 ? 'var(--danger, #ff4757)' : result.riskDelta < -5 ? 'var(--success, #22c55e)' : 'var(--warning, #ffa502)';
+  const readColor = result.readinessDelta > 5 ? 'var(--success, #22c55e)' : result.readinessDelta < -5 ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)';
 
   return (
-    <div className="train-whatifguard" style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}>
+    <div className="train-whatifguard ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid var(--accent-purple, #a78bfa)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🔮 What-if прогноз</span>
         <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>
@@ -805,7 +804,7 @@ export const WhatIfGuardPanel: React.FC<GuardPanelProps> = () => {
             step={1}
             value={deltaSleep}
             onChange={(e) => setDeltaSleep(parseInt(e.target.value))}
-            style={{ width: '100%', accentColor: '#a78bfa' }}
+            style={{ width: '100%', accentColor: 'var(--accent-purple, #a78bfa)' }}
           />
         </div>
         <div>
@@ -820,7 +819,7 @@ export const WhatIfGuardPanel: React.FC<GuardPanelProps> = () => {
             step={100}
             value={deltaCal}
             onChange={(e) => setDeltaCal(parseInt(e.target.value))}
-            style={{ width: '100%', accentColor: '#a78bfa' }}
+            style={{ width: '100%', accentColor: 'var(--accent-purple, #a78bfa)' }}
           />
         </div>
       </div>
@@ -829,9 +828,9 @@ export const WhatIfGuardPanel: React.FC<GuardPanelProps> = () => {
         <div
           style={{
             padding: '6px 8px',
-            background: riskColor + '10',
-            borderRadius: 6,
-            border: '1px solid ' + riskColor + '30',
+            background: 'var(--surface-2, #181d26)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           <div style={{ fontSize: 10, color: DIM }}>Δ риск</div>
@@ -843,9 +842,9 @@ export const WhatIfGuardPanel: React.FC<GuardPanelProps> = () => {
         <div
           style={{
             padding: '6px 8px',
-            background: readColor + '10',
-            borderRadius: 6,
-            border: '1px solid ' + readColor + '30',
+            background: 'var(--surface-2, #181d26)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           <div style={{ fontSize: 10, color: DIM }}>Δ готовность</div>
@@ -856,12 +855,12 @@ export const WhatIfGuardPanel: React.FC<GuardPanelProps> = () => {
         </div>
       </div>
       {deltaSleep < -2 && (
-        <div style={{ fontSize: 10, color: '#ef4444', marginTop: 6 }}>
+        <div style={{ fontSize: 10, color: 'var(--danger, #ff4757)', marginTop: 6 }}>
           ⚠ Дефицит сна {deltaSleep}ч → готовность {result.readinessDelta < 0 ? '↓' : '↑'}. Рассмотрите снижение объёма.
         </div>
       )}
       {deltaCal < -300 && (
-        <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>
+        <div style={{ fontSize: 10, color: 'var(--warning, #ffa502)', marginTop: 4 }}>
           🔶 Дефицит {deltaCal} ккал → восстановление хуже. RIR +1, объём ×0.9.
         </div>
       )}
@@ -891,10 +890,10 @@ export const ReadinessForecastPanel: React.FC<GuardPanelProps> = () => {
     return [x, y] as const;
   });
   const pathD = points.map((p, i) => (i === 0 ? `M${p[0]},${p[1]}` : `L${p[0]},${p[1]}`)).join(' ');
-  const stroke = forecast.values[0] < 50 ? '#ef4444' : forecast.values[0] < 65 ? '#f59e0b' : '#22c55e';
+  const stroke = forecast.values[0] < 50 ? 'var(--danger, #ff4757)' : forecast.values[0] < 65 ? 'var(--warning, #ffa502)' : 'var(--success, #22c55e)';
 
   return (
-    <div className="train-readinesspanel" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + stroke }}>
+    <div className="train-readinesspanel ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + stroke }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>📈 Прогноз готовности</span>
         <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>Хольт-линейный, 5 дней</span>
@@ -905,17 +904,17 @@ export const ReadinessForecastPanel: React.FC<GuardPanelProps> = () => {
           x2={chartW - 4}
           y1={chartH - 6 - ((40 - minVal) / range) * (chartH - 12)}
           y2={chartH - 6 - ((40 - minVal) / range) * (chartH - 12)}
-          stroke="rgba(239,68,68,0.2)"
+          stroke="var(--border-subtle, rgba(255,255,255,0.08))"
           strokeDasharray="2 2"
         />
         <path d={pathD} fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         {points.map(([x, y], i) => (
           <circle key={i} cx={x} cy={y} r={2.5} fill={stroke} />
         ))}
-        <text x={4} y={10} fontSize="8" fill="#fff">
+        <text x={4} y={10} fontSize="8" fill="var(--text, #f8fafc)">
           день+1
         </text>
-        <text x={chartW - 30} y={10} fontSize="8" fill="#fff">
+        <text x={chartW - 30} y={10} fontSize="8" fill="var(--text, #f8fafc)">
           день+5
         </text>
       </svg>
@@ -927,19 +926,24 @@ export const ReadinessForecastPanel: React.FC<GuardPanelProps> = () => {
               flex: 1,
               textAlign: 'center',
               padding: '3px 4px',
-              background: (v < 50 ? '#ef4444' : v < 65 ? '#f59e0b' : '#22c55e') + '10',
+              background:
+                v < 50
+                  ? 'var(--danger-soft, rgba(255,71,87,0.14))'
+                  : v < 65
+                    ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                    : 'var(--accent-soft, rgba(0,230,138,0.14))',
               borderRadius: 4,
             }}
           >
             <div style={{ fontSize: 9, color: DIM }}>+{i + 1}д</div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: v < 50 ? '#ef4444' : v < 65 ? '#f59e0b' : '#22c55e' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: v < 50 ? 'var(--danger, #ff4757)' : v < 65 ? 'var(--warning, #ffa502)' : 'var(--success, #22c55e)' }}>
               {Math.round(v)}
             </div>
           </div>
         ))}
       </div>
       {forecast.warnings.length > 0 && (
-        <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 6, lineHeight: 1.4 }}>
+        <div style={{ fontSize: 10, color: 'var(--warning, #ffa502)', marginTop: 6, lineHeight: 1.4 }}>
           {forecast.warnings.map((w, i) => (
             <div key={i}>{w}</div>
           ))}
@@ -1011,10 +1015,10 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
     recs.push(`📋 Рекомендация: объём ×${mult.toFixed(2)}${rirDelta > 0 ? `, RIR +${rirDelta}` : ''}`);
   }
 
-  const color = mult < 0.9 ? '#ef4444' : mult < 1 ? '#f59e0b' : '#22c55e';
+  const color = mult < 0.9 ? 'var(--danger, #ff4757)' : mult < 1 ? 'var(--warning, #ffa502)' : 'var(--success, #22c55e)';
 
   return (
-    <div className="train-checkinguard" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + color }}>
+    <div className="train-checkinguard ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + color }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>📋 Чек-ин коррекция</span>
         <span style={{ fontSize: 11, fontWeight: 700, color }}>×{mult.toFixed(2)}</span>
@@ -1025,7 +1029,7 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
       >
         {checkin.sleepHours != null && (
           <div
-            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+            style={{ padding: '3px 5px', background: 'var(--surface-2, #181d26)', borderRadius: 6, textAlign: 'center' }}
           >
             <div style={{ fontSize: 9, color: DIM }}>Сон</div>
             <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.sleepHours}ч</div>
@@ -1033,7 +1037,7 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
         )}
         {checkin.subjectiveSoreness != null && (
           <div
-            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+            style={{ padding: '3px 5px', background: 'var(--surface-2, #181d26)', borderRadius: 6, textAlign: 'center' }}
           >
             <div style={{ fontSize: 9, color: DIM }}>DOMS</div>
             <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveSoreness}/5</div>
@@ -1041,7 +1045,7 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
         )}
         {checkin.subjectiveStress != null && (
           <div
-            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+            style={{ padding: '3px 5px', background: 'var(--surface-2, #181d26)', borderRadius: 6, textAlign: 'center' }}
           >
             <div style={{ fontSize: 9, color: DIM }}>Стресс</div>
             <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveStress}/5</div>
@@ -1049,7 +1053,7 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
         )}
         {checkin.subjectiveEnergy != null && (
           <div
-            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+            style={{ padding: '3px 5px', background: 'var(--surface-2, #181d26)', borderRadius: 6, textAlign: 'center' }}
           >
             <div style={{ fontSize: 9, color: DIM }}>Энергия</div>
             <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveEnergy}/5</div>
@@ -1057,14 +1061,14 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
         )}
         {checkin.hrvMs != null && (
           <div
-            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+            style={{ padding: '3px 5px', background: 'var(--surface-2, #181d26)', borderRadius: 6, textAlign: 'center' }}
           >
             <div style={{ fontSize: 9, color: DIM }}>HRV</div>
             <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.hrvMs}мс</div>
           </div>
         )}
       </div>
-      <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
         {recs.map((r, i) => (
           <div key={i} style={{ marginBottom: 2 }}>
             {r}
@@ -1102,7 +1106,7 @@ export const BiomechanicsPanel: React.FC<GuardPanelProps> = ({ program, dir }) =
   if (detectedLifts.length === 0) return null;
 
   return (
-    <div className="train-biomech" style={{ ...CARD, padding: 10, borderLeft: '3px solid #06b6d4' }}>
+    <div className="train-biomech ath-scope" style={{ ...CARD, padding: 10, borderLeft: '3px solid var(--accent-cyan, #38bdf8)' }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>
         🦴 Биомеханика — диагностика движения ({detectedLifts.join(', ')})
       </div>

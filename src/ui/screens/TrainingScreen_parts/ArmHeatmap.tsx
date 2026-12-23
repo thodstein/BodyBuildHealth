@@ -162,7 +162,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
   };
 
   return (
-    <div className="train-armheatmap">
+    <div className="train-armheatmap ath-scope">
       <AdCard>
         <div className="ad-sec-t">🔥 Тепловая карта — арм</div>
         <div className="ad-muted">

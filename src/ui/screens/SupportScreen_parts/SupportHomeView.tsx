@@ -21,13 +21,13 @@ export const SupportHomeView: React.FC<{ s: Record<string, any> }> = ({ s }) => 
   // Hero остаётся на главной, но контент больше не перекрывается нижним дашбордом:
   // внутренняя нижняя панель убрана — запас только под глобальный таб (68px + safe-area).
   const CARD_BASE: React.CSSProperties = {
-    display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, cursor: 'pointer', textAlign: 'left', width: '100%',
-    border: '1px solid rgba(255,255,255,0.12)',
-    boxShadow: '0 3px 12px rgba(0,0,0,0.30)',
+    display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 'var(--ath-radius, 14px)', cursor: 'pointer', textAlign: 'left', width: '100%',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
     transition: 'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease',
   };
   const cardGlow = (accent: string): React.CSSProperties => ({
-    background: `rgba(18,18,20,0.62)`,
+    background: 'var(--surface-1, #12161d)',
   });
 
   const renderCard = (key: string, onClick: () => void, icon: NativeIconName, bg: string, title: string, titleColor: string, desc: string, accent: string) => (
@@ -39,13 +39,13 @@ export const SupportHomeView: React.FC<{ s: Record<string, any> }> = ({ s }) => 
       data-key={key}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-1px)'; (e.currentTarget as HTMLDivElement).style.borderColor = `${accent}40`; (e.currentTarget as HTMLDivElement).style.boxShadow = `0 6px 18px rgba(0,0,0,0.32), 0 0 0 1px ${accent}18 inset`; }}
-      onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.transform = 'translateY(0)'; (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(255,255,255,0.08)'; (e.currentTarget as HTMLDivElement).style.boxShadow = '0 3px 12px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.05)'; }}
+      onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.transform = 'translateY(0)'; (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--border-subtle, rgba(255,255,255,0.08))'; (e.currentTarget as HTMLDivElement).style.boxShadow = 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))'; }}
       style={{ ...CARD_BASE, ...cardGlow(accent) }}
     >
       <div style={{ width: 38, height: 38, borderRadius: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: bg, color: accent, border: `1px solid ${accent}18` }}><NativeIcon name={icon} size={19} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2, color: titleColor, letterSpacing: '-0.2px', lineHeight: 1.2 }}>{title}</div>
-        <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.3 }}>{desc}</div>
+        <div style={{ fontSize: 10.5, color: 'var(--text-secondary, rgba(248,250,252,0.82))', lineHeight: 1.3 }}>{desc}</div>
       </div>
       <span style={{ width: 26, height: 26, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${accent}12`, border: `1px solid ${accent}18`, color: accent, fontSize: 13, flexShrink: 0, fontWeight: 700 }}>→</span>
     </div>

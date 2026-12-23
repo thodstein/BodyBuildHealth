@@ -521,8 +521,6 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
         // Выше дока (100), CoachCornerButton (1180) и FAB (1200).
         zIndex: 2400,
         background: 'rgba(0,0,0,0.72)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

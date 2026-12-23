@@ -111,12 +111,13 @@ export const PLToolsCard: React.FC<{
             onChange={(e) => setOplName(e.target.value)}
             placeholder="Имя атлета"
             style={{
-              flex: 1,
+
+              minHeight: 48,              flex: 1,
               minWidth: 120,
-              background: 'rgba(0,0,0,0.3)',
-              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               padding: '4px 8px',
               fontSize: 10,
             }}
@@ -138,19 +139,20 @@ export const PLToolsCard: React.FC<{
               }
             }}
             style={{
-              padding: '4px 10px',
+
+              minHeight: 44,              padding: '4px 10px',
               borderRadius: 6,
               fontSize: 10,
               fontWeight: 700,
-              background: '#a78bfa',
-              color: '#000',
+              background: 'var(--accent-purple, #a78bfa)',
+              color: 'var(--accent-contrast, #06281c)',
               border: 'none',
               cursor: 'pointer',
             }}
           >
             Найти
           </button>
-          {oplRes && <span style={{ fontSize: 10, color: '#fff' }}>{oplRes}</span>}
+          {oplRes && <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{oplRes}</span>}
         </div>
         {oplMeets.length > 0 &&
           (() => {
@@ -166,7 +168,7 @@ export const PLToolsCard: React.FC<{
             const best = oplMeets.reduce((a, b) => (b.dots > a.dots ? b : a), oplMeets[0]);
             return (
               <div data-pl="opl-history" style={{ marginTop: 6 }}>
-                <div style={{ fontSize: 10, color: '#fff', marginBottom: 2 }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 2 }}>
                   📈 История DOTS ({hist.length} стартов{oplName ? ` · ${oplName}` : ''}): лучший{' '}
                   {Math.round(best.dots)} · {best.date}
                 </div>
@@ -181,14 +183,14 @@ export const PLToolsCard: React.FC<{
                   <polyline
                     points={hist.map((p, i) => `${px(i)},${py(p.dots)}`).join(' ')}
                     fill="none"
-                    stroke="#a78bfa"
+                    stroke="var(--accent-purple, #a78bfa)"
                     strokeWidth={1.6}
                   />
                   {hist.map((p, i) => (
-                    <circle key={i} cx={px(i)} cy={py(p.dots)} r={2.4} fill="#a78bfa" />
+                    <circle key={i} cx={px(i)} cy={py(p.dots)} r={2.4} fill="var(--accent-purple, #a78bfa)" />
                   ))}
                 </svg>
-                <div style={{ fontSize: 9, color: '#fff' }}>
+                <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                   {hist.length >= 2 ? `${hist[0].date} → ${hist[hist.length - 1].date}` : hist[0].date} · источник
                   OpenPowerlifting, хранение — localStorage браузера
                 </div>
@@ -205,12 +207,13 @@ export const PLToolsCard: React.FC<{
           <button type="button"
             onClick={() => onApplyFrequency?.(freqs)}
             style={{
-              padding: '4px 8px',
+
+              minHeight: 44,              padding: '4px 8px',
               borderRadius: 6,
               fontSize: 10,
               fontWeight: 700,
-              background: '#60a5fa',
-              color: '#000',
+              background: 'var(--info, #1e90ff)',
+              color: 'var(--accent-contrast, #06281c)',
               border: 'none',
               cursor: 'pointer',
             }}
@@ -220,7 +223,7 @@ export const PLToolsCard: React.FC<{
         }
       >
         {freqs.length === 0 && (
-          <div style={{ fontSize: 10, color: '#fff' }}>
+          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
             Объёмы берутся из собранного плана — постройте план, чтобы увидеть частоту.
           </div>
         )}
@@ -228,13 +231,13 @@ export const PLToolsCard: React.FC<{
           {freqs.map((f) => (
             <div
               key={f.muscle}
-              style={{ padding: 6, background: 'rgba(255,255,255,0.03)', borderRadius: 6, fontSize: 10 }}
+              style={{ padding: 6, background: 'var(--surface-2, #181d26)', borderRadius: 6, fontSize: 10 }}
             >
-              <b style={{ color: f.status === 'over' ? '#ef4444' : f.status === 'high' ? '#f59e0b' : '#22c55e' }}>
+              <b style={{ color: f.status === 'over' ? 'var(--danger, #ff4757)' : f.status === 'high' ? 'var(--warning, #ffa502)' : 'var(--accent, #00e68a)' }}>
                 {GRP_RU[f.muscle] ?? f.muscle} {f.totalSets}п/нед → {f.frequency}×
               </b>
-              <div style={{ color: '#fff' }}>{f.perSession.join(' / ')} сеты</div>
-              <div style={{ color: '#fff' }}>{f.note}</div>
+              <div style={{ color: 'var(--text, #f8fafc)' }}>{f.perSession.join(' / ')} сеты</div>
+              <div style={{ color: 'var(--text, #f8fafc)' }}>{f.note}</div>
             </div>
           ))}
         </div>
@@ -246,13 +249,14 @@ export const PLToolsCard: React.FC<{
               key={l}
               onClick={() => setLift(l)}
               style={{
-                padding: '4px 8px',
+
+                minHeight: 44,                padding: '4px 8px',
                 borderRadius: 6,
                 fontSize: 10,
                 fontWeight: 700,
-                border: l === lift ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.1)',
-                background: l === lift ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.03)',
-                color: '#fff',
+                border: l === lift ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: l === lift ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
               }}
             >
               {LIFT_RU[l]}
@@ -274,7 +278,7 @@ export const PLToolsCard: React.FC<{
               </div>
             </>
           ) : (
-            <div style={{ color: '#fbbf24' }}>
+            <div style={{ color: 'var(--warning, #ffa502)' }}>
               Нет 1ПМ по «{LIFT_RU[lift]}» — прикиды не рассчитаны. Внесите ПМ или запишите подходы в дневник.
             </div>
           )}
@@ -285,38 +289,40 @@ export const PLToolsCard: React.FC<{
         accent={light === 'red' ? '#ef4444' : light === 'yellow' ? '#f59e0b' : '#22c55e'}
         title={`Traffic Light: ${light.toUpperCase()} (HRV ${hrvRatio?.toFixed(2) ?? '—'}, ACWR ${acwr?.toFixed(2) ?? '—'}, RPEΔ ${rpeDelta ?? 0})`}
       >
-        <div style={{ fontSize: 9, color: '#fff' }}>Green=как план, Yellow=осторожно (-10% объём), Red=делод</div>
+        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>Green=как план, Yellow=осторожно (-10% объём), Red=делод</div>
       </BbCard>
       <BbFoldCard icon="⚡" accent="#a78bfa" title="VBT Daily Readiness (60% присед)" defaultOpen>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 10, color: '#fff' }}>Ожидаемо м/с</span>
+          <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Ожидаемо м/с</span>
           <input
             type="number"
             step={0.05}
             value={vExp}
             onChange={(e) => setVExp(Number(e.target.value))}
             style={{
-              width: 70,
-              background: 'rgba(0,0,0,0.3)',
-              border: '1px solid rgba(255,255,255,0.12)',
+
+              minHeight: 48,              width: 70,
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               padding: '4px 6px',
               fontSize: 10,
             }}
           />
-          <span style={{ fontSize: 10, color: '#fff' }}>Факт</span>
+          <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>Факт</span>
           <input
             type="number"
             step={0.05}
             value={vAct}
             onChange={(e) => setVAct(Number(e.target.value))}
             style={{
-              width: 70,
-              background: 'rgba(0,0,0,0.3)',
-              border: '1px solid rgba(255,255,255,0.12)',
+
+              minHeight: 48,              width: 70,
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               padding: '4px 6px',
               fontSize: 10,
             }}
@@ -327,10 +333,10 @@ export const PLToolsCard: React.FC<{
               fontWeight: 700,
               color:
                 readiness.action === 'deload'
-                  ? '#ef4444'
+                  ? 'var(--danger, #ff4757)'
                   : readiness.action === 'reduce-volume-20'
-                    ? '#f59e0b'
-                    : '#22c55e',
+                    ? 'var(--warning, #ffa502)'
+                    : 'var(--accent, #00e68a)',
             }}
           >
             {readiness.dropPct}% →{' '}
@@ -341,14 +347,14 @@ export const PLToolsCard: React.FC<{
                 : 'делод'}
           </span>
         </div>
-        <div style={{ fontSize: 9, color: '#fff', marginTop: 4 }}>
+        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
           MVT squat {mvtForLift('squat').toFixed(2)} м/с, bench {mvtForLift('bench').toFixed(2)} м/с | 60% squat
           ожидаемо {velocityForPct('squat', 0.6).toFixed(2)} м/с
         </div>
         <div
           style={{
             fontSize: 9,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             marginTop: 6,
             display: 'flex',
             gap: 4,
@@ -363,11 +369,12 @@ export const PLToolsCard: React.FC<{
             value={lvp60}
             onChange={(e) => setLvp60(Number(e.target.value))}
             style={{
-              width: 60,
-              background: 'rgba(0,0,0,0.3)',
-              border: '1px solid rgba(255,255,255,0.12)',
+
+              minHeight: 48,              width: 60,
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               padding: '2px 4px',
               fontSize: 9,
             }}
@@ -379,11 +386,12 @@ export const PLToolsCard: React.FC<{
             value={lvp70}
             onChange={(e) => setLvp70(Number(e.target.value))}
             style={{
-              width: 60,
-              background: 'rgba(0,0,0,0.3)',
-              border: '1px solid rgba(255,255,255,0.12)',
+
+              minHeight: 48,              width: 60,
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               padding: '2px 4px',
               fontSize: 9,
             }}
@@ -395,16 +403,17 @@ export const PLToolsCard: React.FC<{
             value={lvp80}
             onChange={(e) => setLvp80(Number(e.target.value))}
             style={{
-              width: 60,
-              background: 'rgba(0,0,0,0.3)',
-              border: '1px solid rgba(255,255,255,0.12)',
+
+              minHeight: 48,              width: 60,
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               padding: '2px 4px',
               fontSize: 9,
             }}
           />
-          <span style={{ color: lvpCal ? '#22c55e' : '#ef4444' }}>
+          <span style={{ color: lvpCal ? 'var(--accent, #00e68a)' : 'var(--danger, #ff4757)' }}>
             {lvpCal ? `R² ${lvpCal.r2.toFixed(2)} slope ${lvpCal.slope.toFixed(2)}` : 'нужно 3 точки'}
           </span>
           <button type="button"
@@ -428,11 +437,12 @@ export const PLToolsCard: React.FC<{
               setLvpSaveMsg(`✓ сохранено (squat, R² ${profile.r2.toFixed(2)})`);
             }}
             style={{
-              padding: '2px 6px',
+
+              minHeight: 44,              padding: '2px 6px',
               borderRadius: 6,
               fontSize: 9,
-              background: '#a78bfa',
-              color: '#000',
+              background: 'var(--accent-purple, #a78bfa)',
+              color: 'var(--accent-contrast, #06281c)',
               border: 'none',
               cursor: 'pointer',
             }}
@@ -440,21 +450,22 @@ export const PLToolsCard: React.FC<{
             Сохранить LVP
           </button>
           {lvpSaveMsg && (
-            <span style={{ color: lvpSaveMsg.startsWith('✓') ? '#22c55e' : '#f59e0b' }}>{lvpSaveMsg}</span>
+            <span style={{ color: lvpSaveMsg.startsWith('✓') ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)' }}>{lvpSaveMsg}</span>
           )}
         </div>
-        <div style={{ fontSize: 9, color: '#fff', marginTop: 4, display: 'flex', gap: 4, alignItems: 'center' }}>
+        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 4, display: 'flex', gap: 4, alignItems: 'center' }}>
           <span>Соревн. макс</span>
           <input
             type="number"
             value={compMax}
             onChange={(e) => setCompMax(Number(e.target.value))}
             style={{
-              width: 70,
-              background: 'rgba(0,0,0,0.3)',
-              border: '1px solid rgba(255,255,255,0.12)',
+
+              minHeight: 48,              width: 70,
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               padding: '2px 4px',
               fontSize: 9,
             }}
@@ -477,19 +488,19 @@ export const PLToolsCard: React.FC<{
           const dots = total > 0 ? dotsScore(total, bwForDots, sexForDots) : 0;
           return (
             <BbCard icon="📈" accent="#f59e0b" title="Ориентиры Sheiko и DOTS (справочно)">
-              <div style={{ fontSize: 10, color: '#fff' }}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                 Средняя интенсивность: <b>{avg}%</b>{' '}
                 <span style={{ opacity: 0.8 }}>(ориентир Sheiko 75% ±2% — не норматив для любого цикла)</span> | Тоннаж
                 гейт:{' '}
                 {danger ? (
-                  <span style={{ color: '#ef4444' }}>{danger}× danger</span>
+                  <span style={{ color: 'var(--danger, #ff4757)' }}>{danger}× danger</span>
                 ) : warn ? (
-                  <span style={{ color: '#f59e0b' }}>{warn}× warn</span>
+                  <span style={{ color: 'var(--warning, #ffa502)' }}>{warn}× warn</span>
                 ) : (
-                  <span style={{ color: '#22c55e' }}>ок</span>
+                  <span style={{ color: 'var(--accent, #00e68a)' }}>ок</span>
                 )}
               </div>
-              <div data-pl="dots-line" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
+              <div data-pl="dots-line" style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
                 Тотал e1RM {total}кг → DOTS <b>{dots}</b> ({bwForDots}кг {sexForDots}
                 {!bodyWeight || bodyWeight <= 0 ? ' — профиль не заполнен' : ''}) — очки относительной силы (разряд
                 смотрите по таблицам федерации в «Соревнованиях»)
@@ -498,7 +509,7 @@ export const PLToolsCard: React.FC<{
                 .filter((g) => g.flag !== 'ok')
                 .slice(0, 3)
                 .map((g) => (
-                  <div key={g.week} style={{ fontSize: 9, color: g.flag === 'danger' ? '#ef4444' : '#f59e0b' }}>
+                  <div key={g.week} style={{ fontSize: 9, color: g.flag === 'danger' ? 'var(--danger, #ff4757)' : 'var(--warning, #ffa502)' }}>
                     Нед {g.week}: {g.changePct}% {g.note}
                   </div>
                 ))}

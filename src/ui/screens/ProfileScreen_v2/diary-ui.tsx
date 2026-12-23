@@ -88,40 +88,36 @@ export const DIARY_META: Record<
 
 export const cardStyles = {
   base: {
-    borderRadius: 18,
+    borderRadius: 'var(--ath-radius, 14px)',
     padding: '15px 14px',
     display: 'flex',
     flexDirection: 'column',
     gap: 9,
     cursor: 'pointer',
     minHeight: 124,
-    backdropFilter: 'blur(14px)',
-    WebkitBackdropFilter: 'blur(14px)',
-    transition: 'transform 0.18s cubic-bezier(0.32,0.72,0.28,1), box-shadow 0.18s, background 0.18s',
+    transition: 'border-color 0.14s ease, background-color 0.14s ease',
     position: 'relative',
     overflow: 'hidden',
   } as React.CSSProperties,
   stale: (color: string) =>
     ({
-      background: `linear-gradient(135deg, ${withAlpha(color, '16')}, ${withAlpha(color, '05')} 55%, rgba(255,255,255,0.02))`,
+      background: withAlpha(color, '14'),
       border: `1px solid ${withAlpha(color, '55')}`,
       borderLeft: `3px solid ${color}`,
-      boxShadow: `0 8px 24px ${withAlpha(color, '20')}, 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)`,
+      boxShadow: 'var(--ath-shadow-card)',
     }) as React.CSSProperties,
   normal: (color: string) =>
     ({
-      background: 'linear-gradient(180deg, rgba(30,30,36,0.9), rgba(18,18,22,0.9))',
+      background: 'var(--surface-1, #12161d)',
       border: `1px solid ${withAlpha(color, '38')}`,
       borderLeft: `3px solid ${color}`,
-      boxShadow: `0 8px 24px rgba(0,0,0,0.35), 0 0 0 1px ${withAlpha(color, '08')}, inset 0 1px 0 rgba(255,255,255,0.06)`,
+      boxShadow: 'var(--ath-shadow-card)',
     }) as React.CSSProperties,
   hover: {
-    transform: 'translateY(-2px)',
-    boxShadow: '0 6px 18px rgba(0,0,0,0.4)',
+    borderColor: 'var(--border-strong, rgba(255,255,255,0.16))',
   } as React.CSSProperties,
   leave: {
-    transform: 'translateY(0)',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+    boxShadow: 'var(--ath-shadow-card)',
   } as React.CSSProperties,
 };
 
@@ -258,16 +254,16 @@ export const fieldLabel = {
 
 export const fieldInput = {
   width: '100%',
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.13)',
-  borderRadius: 14,
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   padding: '12px 14px',
-  color: '#fff',
+  color: colors.text,
   fontSize: 16,
   outline: 'none',
   boxSizing: 'border-box',
   minHeight: 48,
-  transition: 'border-color 0.18s, box-shadow 0.18s, background 0.18s',
+  transition: 'border-color 0.15s, box-shadow 0.15s',
 } as React.CSSProperties;
 
 /* ── SectionCard ────────────────────────────────────────────────────────── */
@@ -286,10 +282,11 @@ export const SectionCard: React.FC<SectionCardProps> = ({ icon, title, color, ba
   <div
     className="diary-section"
     style={{
-      borderRadius: 20,
-      background: `linear-gradient(180deg, ${withAlpha(color, '13')}, rgba(255,255,255,0.02) 45%, rgba(255,255,255,0.025))`,
-      border: `1px solid ${withAlpha(color, '30')}`,
-      boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.25)`,
+      borderRadius: 'var(--ath-radius, 14px)',
+      background: 'var(--surface-1, #12161d)',
+      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+      borderLeft: `3px solid ${color}`,
+      boxShadow: 'var(--ath-shadow-card)',
       padding: 17,
       marginBottom: 13,
       position: 'relative',
@@ -304,7 +301,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({ icon, title, color, ba
           margin: 0,
           fontSize: 14,
           fontWeight: 800,
-          color: '#fff',
+          color: 'var(--text, #f8fafc)',
           textTransform: 'uppercase',
           letterSpacing: 0.6,
         }}
@@ -328,7 +325,16 @@ export const SectionCard: React.FC<SectionCardProps> = ({ icon, title, color, ba
       )}
     </div>
     {hint && (
-      <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', marginBottom: 11, lineHeight: 1.5 }}>{hint}</div>
+      <div
+        style={{
+          fontSize: 11.5,
+          color: 'var(--text-secondary, rgba(248,250,252,0.82))',
+          marginBottom: 11,
+          lineHeight: 1.5,
+        }}
+      >
+        {hint}
+      </div>
     )}
     {children}
   </div>
@@ -451,23 +457,25 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
           </span>
         </div>
         <div style={{ textAlign: 'center', gap: 4 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{title}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>{title}</div>
           {count === 0 ? (
             <>
-              <div style={{ fontSize: 12, color: '#ffffff' }}>{L('Ещё нет записей', 'No entries yet')}</div>
+              <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>
+                {L('Ещё нет записей', 'No entries yet')}
+              </div>
               {unit && (
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', marginTop: 4 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginTop: 4 }}>
                   {L('Единицы:', 'Units:')} {unit}
                 </div>
               )}
-              <div style={{ fontSize: 11, color: '#ffffff', marginTop: 8 }}>
+              <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 8 }}>
                 {L('Нажмите «+ Добавить» для первой записи', 'Tap “+ Add” to log your first entry')}
               </div>
             </>
           ) : (
             <>
-              <div style={{ fontSize: 12, color: '#ffffff' }}>{countLabel}</div>
-              <div style={{ fontSize: 11, color: '#ffffff', marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)' }}>{countLabel}</div>
+              <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
                 {L('Последняя:', 'Last:')} {lastLabel}
               </div>
             </>
@@ -508,9 +516,9 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             borderRadius: 10,
             fontSize: 13,
             fontWeight: 600,
-            background: 'rgba(255,255,255,0.04)',
-            color: '#ffffff',
-            border: `1px solid rgba(255,255,255,0.16)`,
+            background: 'var(--surface-2, #181d26)',
+            color: 'var(--text, #f8fafc)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             cursor: 'pointer',
             transition: 'all 0.15s',
           }}
@@ -530,11 +538,9 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
         borderLeftColor: stale ? staleColor : meta.color,
         borderColor: stale ? withAlpha(staleColor, '77') : withAlpha(meta.color, '44'),
         background: stale
-          ? `linear-gradient(135deg, ${withAlpha(staleColor, '14')}, transparent)`
-          : 'rgba(28,28,32,0.85)',
-        boxShadow: stale
-          ? `0 4px 14px ${withAlpha(staleColor, '22')}, 0 2px 8px rgba(0,0,0,0.3)`
-          : '0 4px 14px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.25)',
+          ? `linear-gradient(135deg, ${withAlpha(staleColor, '14')}, ${withAlpha(staleColor, '14')})`
+          : 'var(--surface-1, #12161d)',
+        boxShadow: 'var(--ath-shadow-card)',
         padding: 0,
         gap: 0,
         cursor: 'default',
@@ -569,7 +575,13 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, flexWrap: 'wrap' }}>
               <span
-                style={{ fontSize: 15, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}
+                style={{
+                  fontSize: 15,
+                  fontWeight: 800,
+                  color: 'var(--text, #f8fafc)',
+                  whiteSpace: 'nowrap',
+                  letterSpacing: '-0.2px',
+                }}
               >
                 {title}
               </span>
@@ -599,7 +611,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             <div
               style={{
                 fontSize: 12,
-                color: 'rgba(255,255,255,0.65)',
+                color: 'var(--text-dim, rgba(248,250,252,0.68))',
                 marginTop: 3,
                 fontVariantNumeric: 'tabular-nums',
               }}
@@ -631,7 +643,16 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
         <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 5, alignItems: 'center' }}>
           <span style={{ ...statusChip(meta.color, true), flexShrink: 0 }}>{count > 0 ? '✓' : '+'}</span>
           {extra && (
-            <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', flex: 1, lineHeight: 1.45 }}>{extra}</span>
+            <span
+              style={{
+                fontSize: 11.5,
+                color: 'var(--text-secondary, rgba(248,250,252,0.82))',
+                flex: 1,
+                lineHeight: 1.45,
+              }}
+            >
+              {extra}
+            </span>
           )}
         </div>
 
@@ -642,7 +663,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
                 fontSize: 10,
                 fontWeight: 800,
                 letterSpacing: '0.7px',
-                color: 'rgba(255,255,255,0.45)',
+                color: 'var(--text-muted, rgba(248,250,252,0.58))',
                 marginBottom: 6,
               }}
             >
@@ -660,9 +681,9 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
                       fontWeight: 600,
                       padding: '4px 9px',
                       borderRadius: 999,
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '1px solid rgba(255,255,255,0.09)',
-                      color: 'rgba(255,255,255,0.8)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      color: 'var(--text-secondary, rgba(248,250,252,0.82))',
                       whiteSpace: 'nowrap',
                       fontVariantNumeric: 'tabular-nums',
                     }}
@@ -685,13 +706,12 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             flex: 1,
             minHeight: 44,
             padding: '9px 10px',
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             fontSize: 12.5,
             fontWeight: 800,
-            background: `linear-gradient(135deg, ${withAlpha(meta.color, '30')}, ${withAlpha(meta.color, '12')})`,
-            color: '#fff',
+            background: withAlpha(meta.color, '24'),
+            color: 'var(--text, #f8fafc)',
             border: `1px solid ${withAlpha(meta.color, '55')}`,
-            boxShadow: `0 4px 14px ${withAlpha(meta.color, '22')}, inset 0 1px 0 rgba(255,255,255,0.1)`,
             cursor: 'pointer',
           }}
         >
@@ -706,12 +726,12 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             flex: 1,
             minHeight: 44,
             padding: '9px 10px',
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             fontSize: 12.5,
             fontWeight: 700,
-            background: 'rgba(255,255,255,0.05)',
-            color: '#ffffff',
-            border: `1px solid rgba(255,255,255,0.13)`,
+            background: 'var(--surface-2, #181d26)',
+            color: 'var(--text, #f8fafc)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             cursor: 'pointer',
           }}
         >

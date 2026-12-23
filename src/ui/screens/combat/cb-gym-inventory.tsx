@@ -35,7 +35,7 @@ const SAFE_BTN: React.CSSProperties = {
   minHeight: 44,
   padding: '10px 16px',
   fontSize: 14,
-  borderRadius: 10,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
 };
 
 /** «20» / «20,5» → число; пусто/мусор → undefined (не 0). */

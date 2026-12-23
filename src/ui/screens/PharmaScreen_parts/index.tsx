@@ -85,7 +85,7 @@ export const PharmaScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubT
     const courseLen = linked.course?.length ?? 0;
     const risk = linked.risk?.overallNet;
     return (
-      <div className="pharma-hero" style={{ position:'fixed', inset:0, zIndex:5, display:'flex', flexDirection:'column', overflow:'hidden', background:'#050508' }}>
+      <div className="pharma-hero ath-scope" style={{ position:'fixed', inset:0, zIndex:5, display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--surface-canvas, #090b0f)' }}>
         <HeroImg webp="/pharma-hero.webp" src="/pharma-hero.png" alt="" style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'center top', opacity:1 }} />
         <div style={{ position:'absolute', inset:0, background:'linear-gradient(180deg, transparent 0%, transparent 62%, rgba(0,0,0,0.10) 88%, rgba(0,0,0,0.18) 100%)' }} />
 
@@ -123,13 +123,12 @@ export const PharmaScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubT
                 animationDelay: `${ci * 55}ms`,
                 display:'flex', alignItems:'center', gap:12, padding:'11px 12px', borderRadius:14,
                 cursor:'pointer', textAlign:'left', width:'100%',
-                background:'rgba(18,18,20,0.62)', border:'1px solid rgba(255,255,255,0.12)',
-                backdropFilter:'none', WebkitBackdropFilter:'none',
-                boxShadow:'0 3px 12px rgba(0,0,0,0.30)',
+                background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
                 transition:'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease',
               }}
               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.transform='translateY(-1px)'; (e.currentTarget as HTMLButtonElement).style.borderColor=`${c.color}40`; (e.currentTarget as HTMLButtonElement).style.boxShadow=`0 6px 18px rgba(0,0,0,0.32), 0 0 0 1px ${c.color}18 inset`; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform='translateY(0)'; (e.currentTarget as HTMLButtonElement).style.borderColor='rgba(255,255,255,0.12)'; (e.currentTarget as HTMLButtonElement).style.boxShadow='0 3px 12px rgba(0,0,0,0.30)'; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform='translateY(0)'; (e.currentTarget as HTMLButtonElement).style.borderColor='var(--border-subtle, rgba(255,255,255,0.08))'; (e.currentTarget as HTMLButtonElement).style.boxShadow='var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))'; }}
               >
                 <div style={{ width:40, height:40, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center',
                   flexShrink:0, background:`${c.color}18`, border:`1px solid ${c.color}22`, color: c.color }}><NativeIcon name={c.icon} size={19} /></div>
@@ -153,45 +152,45 @@ export const PharmaScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubT
   const pageIcon: Record<PharmaPage, NativeIconName> = { main:'pill', course:'syringe', calculators:'cpu', info:'bookOpen', reports:'chart' };
 
   return (
-    <div className="screen pharma pharma-inner" style={{ padding:'0 12px 0', display:'flex', flexDirection:'column', flex:1, minHeight:0, overflowY:'auto', overflowX:'hidden', WebkitOverflowScrolling:'touch' as any }}>
+    <div className="screen pharma pharma-inner ath-scope" style={{ padding:'0 12px 0', display:'flex', flexDirection:'column', flex:1, minHeight:0, overflowY:'auto', overflowX:'hidden', WebkitOverflowScrolling:'touch' as any }}>
       {/* topbar — 56px, sticky, safe-area, стекло */}
-      <div className="pharma-head" style={{ display:'flex', alignItems:'center', gap:10, flexShrink:0, minHeight:56, padding:'10px 12px', margin:'0 -12px 0', background:'linear-gradient(180deg, rgba(9,18,34,0.92), rgba(9,18,34,0.78))', backdropFilter:'blur(20px)', WebkitBackdropFilter:'blur(20px)', borderBottom:'1px solid rgba(140,190,255,0.12)', position: 'static', top:0, zIndex:20 }}>
+      <div className="pharma-head" style={{ display:'flex', alignItems:'center', gap:10, flexShrink:0, minHeight:56, padding:'10px 12px', margin:'0 -12px 0', background:'var(--surface-1, #12161d)', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', position: 'relative', top:'auto', zIndex:1 }}>
         <button onClick={() => setPage('main')} aria-label="Назад" style={{
           display:'inline-flex', alignItems:'center', justifyContent:'center', gap:6, minWidth:44, minHeight:44, padding:'0 14px', borderRadius:14, fontSize:13, cursor:'pointer', fontWeight:800,
-          background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff', flexShrink:0,
+          background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)', flexShrink:0,
         }}>← Назад</button>
         <div style={{ flex:1, display:'flex', alignItems:'center', gap:10, minWidth:0 }}>
-          <span style={{ width:36, height:36, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg, rgba(139,92,246,0.18), rgba(124,58,237,0.14))', border:'1px solid rgba(139,92,246,0.22)', color:'#c4b5fd', flexShrink:0 }}><NativeIcon name={pageIcon[page]} size={16} /></span>
+          <span style={{ width:36, height:36, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid var(--accent-line, rgba(0,230,138,0.45))', color:'var(--accent, #00e68a)', flexShrink:0 }}><NativeIcon name={pageIcon[page]} size={16} /></span>
           <div style={{ minWidth:0, flex:1 }}>
-            <div style={{ fontSize:14, fontWeight:900, color:'#fff', lineHeight:1, letterSpacing:-0.2 }}>{pageTitle[page]}</div>
-            <div style={{ fontSize:11, color:'#fff', lineHeight:1.2, marginTop:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
+            <div style={{ fontSize:14, fontWeight:900, color:'var(--text, #f8fafc)', lineHeight:1, letterSpacing:-0.2 }}>{pageTitle[page]}</div>
+            <div style={{ fontSize:11, color:'var(--text-secondary, rgba(248,250,252,0.82))', lineHeight:1.2, marginTop:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
               {page==='course' ? `${linked.course.length} преп. • ${Math.max(1, linked.course.reduce((m,c)=>Math.max(m,(c.endWeek||12)-(c.startWeek||0)),4))} нед` : page==='calculators' ? 'PK/PD · Дозировки · Пептиды · Маппер · Диагностика' : page==='info' ? `${pharmaSubstances.length} веществ • каталог` : page==='reports' ? 'Состав · валидация · взаимодействия · риск' : ''}
             </div>
           </div>
         </div>
         {(page==='course' || page==='reports' || page==='info') && (
           <div style={{ display:'flex', alignItems:'center', gap:8, flexShrink:0 }}>
-            <span style={{ fontSize:11, color:'#fff', display: 'inline-flex', alignItems: 'center', gap: 5, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', padding:'5px 9px', borderRadius:20, fontWeight:700 }}><NativeIcon name="syringe" size={12} /> {linked.course.length}</span>
-            <span style={{ fontSize:12, fontWeight:900, color: (linked.risk?.overallNet ?? 0) >=60 ? '#ef4444' : (linked.risk?.overallNet ?? 0) >=30 ? '#f59e0b' : '#00e68a', background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.06)', padding:'5px 9px', borderRadius:20, minWidth:36, textAlign:'center' }}>{linked.risk ? `${Math.round(linked.risk.overallNet)}%` : '—'}</span>
+            <span style={{ fontSize:11, color:'#fff', display: 'inline-flex', alignItems: 'center', gap: 5, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'5px 9px', borderRadius:20, fontWeight:700 }}><NativeIcon name="syringe" size={12} /> {linked.course.length}</span>
+            <span style={{ fontSize:12, fontWeight:900, color: (linked.risk?.overallNet ?? 0) >=60 ? '#ef4444' : (linked.risk?.overallNet ?? 0) >=30 ? '#f59e0b' : '#00e68a', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'5px 9px', borderRadius:20, minWidth:36, textAlign:'center' }}>{linked.risk ? `${Math.round(linked.risk.overallNet)}%` : '—'}</span>
           </div>
         )}
       </div>
 
       {page === 'info' && (
         <div className="pharma-info-summary" style={{ marginBottom:10, padding:'14px', borderRadius:18,
-          background:'linear-gradient(180deg, rgba(21,38,66,0.78), rgba(12,23,40,0.78))', border:'1px solid rgba(140,190,255,0.14)', flexShrink:0,
-          backdropFilter:'blur(20px)', WebkitBackdropFilter:'blur(20px)', boxShadow:'0 10px 28px rgba(0,0,0,0.38)',
+          background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', flexShrink:0,
+          boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
         }}>
-          <div style={{ fontSize:12, fontWeight:900, color:'#fff', marginBottom:10, display:'flex', alignItems:'center', gap:8 }}><span style={{ width:28, height:28, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.14)', border:'1px solid rgba(139,92,246,0.18)', color:'#a78bfa' }}><NativeIcon name="chart" size={14} /></span> Сводка расчётов <span style={{ marginLeft:'auto', fontSize:11, color:'#fff', fontWeight:800, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.06)', padding:'3px 8px', borderRadius:20 }}>{pharmaSubstances.length} веществ</span></div>
+          <div style={{ fontSize:12, fontWeight:900, color:'#fff', marginBottom:10, display:'flex', alignItems:'center', gap:8 }}><span style={{ width:28, height:28, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid var(--accent-line, rgba(0,230,138,0.45))', color:'var(--accent, #00e68a)' }}><NativeIcon name="chart" size={14} /></span> Сводка расчётов <span style={{ marginLeft:'auto', fontSize:11, color:'#fff', fontWeight:800, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding:'3px 8px', borderRadius:20 }}>{pharmaSubstances.length} веществ</span></div>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:8 }}>
             <div style={{ padding:'12px 10px', borderRadius:14, textAlign:'center',
-              background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.06)',
+              background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}>
               <div style={{ fontSize:11, color:'#fff', letterSpacing:0.4, fontWeight:800, textTransform:'uppercase' as const }}>Препаратов в курсе</div>
               <div style={{ fontSize:22, fontWeight:900, color:'#fff', marginTop:4 }}>{linked.course.length}</div>
             </div>
             <div style={{ padding:'12px 10px', borderRadius:14, textAlign:'center',
-              background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.06)',
+              background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}>
               <div style={{ fontSize:11, color:'#fff', letterSpacing:0.4, fontWeight:800, textTransform:'uppercase' as const }}>Общий риск</div>
               <div style={{ fontSize:22, fontWeight:900, color: (linked.risk?.overallNet ?? 0) >= 60 ? '#ef4444' : (linked.risk?.overallNet ?? 0) >= 30 ? '#f59e0b' : '#00e68a', marginTop:4 }}>
@@ -200,7 +199,7 @@ export const PharmaScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubT
             </div>
           </div>
           {Object.keys(linked.activeDrugs).length > 0 && (
-            <div style={{ marginTop:10, fontSize:11, color:'#fff', lineHeight:1.5, background:'rgba(0,0,0,0.18)', padding:'8px 10px', borderRadius:10, border:'1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ marginTop:10, fontSize:11, color:'var(--text-secondary, rgba(248,250,252,0.82))', lineHeight:1.5, background:'var(--surface-2, #181d26)', padding:'8px 10px', borderRadius:'var(--ath-radius-sm, 10px)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
               <span style={{ color:'#fff', fontWeight:800 }}>Активные:</span> {Object.keys(linked.activeDrugs).map(d => PHARMA_DB[d]?.name || d).join(' • ')}
             </div>
           )}
@@ -216,37 +215,37 @@ export const PharmaScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubT
       )}
 
       {/* subtabs — липкие пилюли 44px, скролл-лента, glow активной */}
-      <div className="pharma-subtabs" style={{ display:'flex', gap:8, overflowX:'auto', overflowY:'hidden', scrollbarWidth:'none', WebkitOverflowScrolling:'touch' as any, flexWrap:'nowrap', flexShrink:0, padding:'10px 12px 10px', margin:'0 -12px 8px', background:'linear-gradient(180deg, rgba(5,11,22,0.92), rgba(5,11,22,0.75))', backdropFilter:'blur(16px)', WebkitBackdropFilter:'blur(16px)', borderBottom:'1px solid rgba(255,255,255,0.04)', position: 'static', top:56, zIndex:15, scrollSnapType:'x proximity' as any }}>
+      <div className="pharma-subtabs" style={{ display:'flex', gap:8, overflowX:'auto', overflowY:'hidden', scrollbarWidth:'none', WebkitOverflowScrolling:'touch' as any, flexWrap:'nowrap', flexShrink:0, padding:'10px 12px 10px', margin:'0 -12px 8px', background:'var(--surface-canvas, #090b0f)', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', position: 'relative', top:'auto', zIndex:1, scrollSnapType:'x proximity' as any }}>
       {page === 'course' && (
         <span style={{
           display:'inline-flex', alignItems:'center', gap:7, padding:'9px 14px', fontSize:12, fontWeight:900, whiteSpace:'nowrap', flexShrink:0,
-          color:'#fff', background:'linear-gradient(135deg, #8b5cf6, #7c3aed)', border:'1px solid rgba(139,92,246,0.35)', borderRadius:999, boxShadow:'0 6px 18px rgba(139,92,246,0.28)', minHeight:44, scrollSnapAlign:'start' as any,
+          color:'var(--accent, #00e68a)', background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid var(--accent-line, rgba(0,230,138,0.45))', borderRadius:999, boxShadow:'none', minHeight:44, scrollSnapAlign:'start' as any,
         }}><span style={{ display:'inline-flex' }}><NativeIcon name="syringe" size={12} /></span>Курс <span style={{ background:'rgba(255,255,255,0.16)', padding:'2px 7px', borderRadius:20, fontSize:11 }}>{linked.course.length}</span></span>
       )}
       {page === 'reports' && (
         <span style={{
           display:'inline-flex', alignItems:'center', gap:7, padding:'9px 14px', fontSize:12, fontWeight:900, whiteSpace:'nowrap', flexShrink:0,
-          color:'#fff', background:'linear-gradient(135deg, #f59e0b, #e07b00)', border:'1px solid rgba(245,158,11,0.35)', borderRadius:999, boxShadow:'0 6px 18px rgba(245,158,11,0.22)', minHeight:44, scrollSnapAlign:'start' as any,
+          color:'var(--accent, #00e68a)', background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid var(--accent-line, rgba(0,230,138,0.45))', borderRadius:999, boxShadow:'none', minHeight:44, scrollSnapAlign:'start' as any,
         }}><span style={{ display:'inline-flex' }}><NativeIcon name="chart" size={12} /></span>Фарма-отчёт</span>
       )}
       {page === 'calculators' && (['pkpd','dosage','peptides','mapper','diagnostics'] as const).map(t => (
         <button key={t} onClick={() => setSubTab(t)} style={{
           padding:'9px 14px', fontSize:12, fontWeight:800, whiteSpace:'nowrap', minHeight:44,
           cursor:'pointer', flexShrink:0, transition:'all 0.18s ease', borderRadius:999, scrollSnapAlign:'start' as any,
-          background: subTab===t ? 'linear-gradient(135deg, #3b82f6, #2563eb)' : 'rgba(255,255,255,0.06)',
-          color: '#fff',
-          border:`1px solid ${subTab===t ? 'rgba(59,130,246,0.35)' : 'rgba(255,255,255,0.07)'}`,
-          boxShadow: subTab===t ? '0 6px 18px rgba(59,130,246,0.22)' : 'none',
+          background: subTab===t ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
+          color: subTab===t ? 'var(--accent-contrast, #06281c)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
+          border:`1px solid ${subTab===t ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+          boxShadow: 'none',
         }}>{t === 'pkpd' ? 'PK/PD' : t === 'dosage' ? 'Дозировки' : t === 'peptides' ? 'Пептиды' : t === 'mapper' ? 'Маппер' : 'Диагностика'}</button>
       ))}
       {page === 'info' && (['catalog','interactions'] as const).map(t => (
         <button key={t} onClick={() => setSubTab(t)} style={{
           padding:'9px 14px', fontSize:12, fontWeight:800, whiteSpace:'nowrap', minHeight:44,
           cursor:'pointer', flexShrink:0, transition:'all 0.18s ease', borderRadius:999, scrollSnapAlign:'start' as any,
-          background: subTab===t ? 'linear-gradient(135deg, #22c55e, #16a34a)' : 'rgba(255,255,255,0.06)',
-          color: '#fff',
-          border:`1px solid ${subTab===t ? 'rgba(34,197,94,0.35)' : 'rgba(255,255,255,0.07)'}`,
-          boxShadow: subTab===t ? '0 6px 18px rgba(34,197,94,0.18)' : 'none',
+          background: subTab===t ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
+          color: subTab===t ? 'var(--accent-contrast, #06281c)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
+          border:`1px solid ${subTab===t ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+          boxShadow: 'none',
         }}>{t === 'catalog' ? 'Каталог' : 'Взаимодействия'}</button>
       ))}
       </div>

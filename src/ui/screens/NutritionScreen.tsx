@@ -264,34 +264,34 @@ const TAB_LABELS: Record<string, string> = {
 const EXTRA_SECTION_TABS: ActiveTab[] = ['overview', 'progress', 'nutria', 'visualize', 'achievements', 'quests'];
 
 const cardBg = {
-  background: '#18181b',
-  borderRadius: 18,
-  border: '1px solid rgba(255,255,255,0.06)',
-  boxShadow: '0 2px 16px rgba(0,0,0,0.2)',
+  background: 'var(--surface-1, #12161d)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
 };
 const pillActive = {
-  background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
-  color: '#000',
+  background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+  color: 'var(--accent-contrast, #06281c)',
   fontWeight: 700 as const,
   border: 'none',
-  boxShadow: '0 2px 12px rgba(0,230,138,0.25)',
+  boxShadow: 'none',
 };
-const pillInactive = { background: '#202023', color: '#fff', border: '1px solid rgba(255,255,255,0.06)' };
+const pillInactive = { background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' };
 const inputStyle: React.CSSProperties = {
   width: '100%',
   padding: '10px 14px',
-  borderRadius: 12,
-  background: '#202023',
-  border: '1px solid rgba(255,255,255,0.06)',
-  color: '#fff',
-  fontSize: 13,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  color: 'var(--text, #f8fafc)',
+  fontSize: 16,
   boxSizing: 'border-box',
   outline: 'none',
 };
 const labelSec: React.CSSProperties = {
   fontSize: 14,
   fontWeight: 600,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   marginBottom: 10,
   letterSpacing: -0.3,
 };
@@ -730,7 +730,7 @@ const CartTab: React.FC = () => {
               padding: '12px 16px',
               borderRadius: 12,
               border: '1px solid rgba(0,230,138,0.25)',
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               color: '#000',
               fontWeight: 700,
               fontSize: 12,
@@ -754,8 +754,8 @@ const CartTab: React.FC = () => {
                 flex: 1,
                 padding: '10px 12px',
                 borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.07)',
-                background: '#202023',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-2, #181d26)',
                 color: '#fff',
                 outline: 'none',
                 fontSize: 12,
@@ -772,7 +772,7 @@ const CartTab: React.FC = () => {
                 minHeight: 44,
                 borderRadius: 10,
                 border: 'none',
-                background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                 color: '#000',
                 fontWeight: 700,
                 fontSize: 12,
@@ -790,8 +790,8 @@ const CartTab: React.FC = () => {
                 minWidth: 44,
                 minHeight: 44,
                 borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.07)',
-                background: '#202023',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-2, #181d26)',
                 color: 'rgba(255,255,255,0.7)',
                 cursor: 'pointer',
                 fontSize: 12,
@@ -853,8 +853,8 @@ const CartTab: React.FC = () => {
                     gap: 6,
                     padding: '4px 6px 4px 12px',
                     borderRadius: 999,
-                    background: isActive ? 'rgba(0,230,138,0.10)' : '#202023',
-                    border: isActive ? '1px solid rgba(0,230,138,0.22)' : '1px solid rgba(255,255,255,0.06)',
+                    background: isActive ? 'rgba(0,230,138,0.10)' : 'var(--surface-2, #181d26)',
+                    border: isActive ? '1px solid rgba(0,230,138,0.22)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     cursor: 'pointer',
                     minHeight: 44,
                   }}
@@ -966,8 +966,8 @@ const CartTab: React.FC = () => {
                 boxSizing: 'border-box',
                 padding: '10px 12px',
                 borderRadius: 10,
-                background: '#202023',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: '#fff',
                 fontSize: 13,
                 fontWeight: 600,
@@ -1014,7 +1014,7 @@ const CartTab: React.FC = () => {
                 marginTop: 8,
                 padding: '6px 10px',
                 borderRadius: 10,
-                background: '#202023',
+                background: 'var(--surface-2, #181d26)',
                 fontSize: 10,
                 color: 'rgba(255,255,255,0.75)',
               }}
@@ -1167,8 +1167,8 @@ const CartTab: React.FC = () => {
                 marginTop: 10,
                 padding: '10px 12px',
                 borderRadius: 10,
-                background: '#202023',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: '#fff',
                 outline: 'none',
                 fontSize: 11,
@@ -1191,7 +1191,7 @@ const CartTab: React.FC = () => {
                     minHeight: 44,
                     borderRadius: 999,
                     border: hideChecked ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.12)',
-                    background: hideChecked ? 'rgba(0,230,138,0.14)' : '#202023',
+                    background: hideChecked ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                     color: hideChecked ? '#00e68a' : 'rgba(255,255,255,0.85)',
                     fontSize: 11,
                     fontWeight: 600,
@@ -1227,8 +1227,8 @@ const CartTab: React.FC = () => {
                           gap: 8,
                           padding: '8px 10px',
                           borderRadius: 12,
-                          background: '#202023',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         <div style={{ minWidth: 0, flex: 1 }}>
@@ -1300,7 +1300,7 @@ const CartTab: React.FC = () => {
                   minHeight: 44,
                   borderRadius: 10,
                   border: '1px solid rgba(255,255,255,0.12)',
-                  background: '#202023',
+                  background: 'var(--surface-2, #181d26)',
                   color: '#fff',
                   fontSize: 11,
                   fontWeight: 600,
@@ -1321,7 +1321,7 @@ const CartTab: React.FC = () => {
                       gap: 8,
                       marginBottom: 8,
                       paddingBottom: 8,
-                      borderBottom: '1px solid rgba(255,255,255,0.06)',
+                      borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     <span style={{ fontSize: 11, fontWeight: 700, color: '#f97316' }}>
@@ -1351,7 +1351,7 @@ const CartTab: React.FC = () => {
                           borderRadius: 14,
                           background: item.checked
                             ? 'rgba(0,230,138,0.04)'
-                            : 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
+                            : 'var(--surface-2, #181d26)',
                           border: item.checked
                             ? '1px solid rgba(0,230,138,0.18)'
                             : '1px solid rgba(255,255,255,0.05)',
@@ -1406,7 +1406,7 @@ const CartTab: React.FC = () => {
                                   width: 44,
                                   height: 44,
                                   borderRadius: 10,
-                                  border: '1px solid rgba(255,255,255,0.07)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   background: 'rgba(255,255,255,0.04)',
                                   color: '#fff',
                                   cursor: 'pointer',
@@ -1437,7 +1437,7 @@ const CartTab: React.FC = () => {
                                   width: 44,
                                   height: 44,
                                   borderRadius: 10,
-                                  border: '1px solid rgba(255,255,255,0.07)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   background: 'rgba(255,255,255,0.04)',
                                   color: '#fff',
                                   cursor: 'pointer',
@@ -1483,7 +1483,7 @@ const CartTab: React.FC = () => {
                               display: 'flex',
                               alignItems: 'center',
                               gap: 6,
-                              background: '#18181b',
+                              background: 'var(--surface-1, #12161d)',
                               borderRadius: 10,
                               padding: '6px 8px',
                               border: '1px solid rgba(255,255,255,0.04)',
@@ -1517,7 +1517,7 @@ const CartTab: React.FC = () => {
                               flex: 1,
                               padding: '8px 10px',
                               borderRadius: 10,
-                              background: '#18181b',
+                              background: 'var(--surface-1, #12161d)',
                               border: '1px solid rgba(255,255,255,0.04)',
                               color: 'rgba(255,255,255,0.75)',
                               outline: 'none',
@@ -1970,8 +1970,8 @@ const CatalogTab: React.FC = () => {
                     minHeight: 44,
                     padding: '6px 10px',
                     borderRadius: 10,
-                    border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
-                    background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                    border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: active ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                     color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
                     fontSize: 11,
                     fontWeight: active ? 700 : 500,
@@ -2132,10 +2132,10 @@ const CatalogTab: React.FC = () => {
                   <div
                     key={String(p.id || p.name)}
                     style={{
-                      background: '#202023',
+                      background: 'var(--surface-2, #181d26)',
                       borderRadius: 12,
                       padding: 10,
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{p.name}</div>
@@ -2171,8 +2171,8 @@ const CatalogTab: React.FC = () => {
               style={{
                 padding: 12,
                 borderRadius: 16,
-                background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
-                border: isExpanded ? '1px solid rgba(0,230,138,0.14)' : '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-2, #181d26)',
+                border: isExpanded ? '1px solid rgba(0,230,138,0.14)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 boxShadow: '0 4px 16px rgba(0,0,0,0.16)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -2188,7 +2188,7 @@ const CatalogTab: React.FC = () => {
                         height: 26,
                         borderRadius: 8,
                         background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -2273,7 +2273,7 @@ const CatalogTab: React.FC = () => {
                     width: 44,
                     height: 44,
                     borderRadius: 12,
-                    border: '1px solid rgba(255,255,255,0.07)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: isExpanded ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.04)',
                     color: isExpanded ? '#00e68a' : 'rgba(255,255,255,0.65)',
                     cursor: 'pointer',
@@ -2463,7 +2463,7 @@ const CatalogTab: React.FC = () => {
                       style={{
                         padding: 10,
                         borderRadius: 12,
-                        background: '#18181b',
+                        background: 'var(--surface-1, #12161d)',
                         border: '1px solid rgba(255,255,255,0.04)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -2630,8 +2630,8 @@ const CatalogTab: React.FC = () => {
                   style={{
                     padding: 12,
                     borderRadius: 16,
-                    background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
-                    border: isExpanded ? '1px solid rgba(59,130,246,0.18)' : '1px solid rgba(255,255,255,0.06)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: isExpanded ? '1px solid rgba(59,130,246,0.18)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.16)',
                     display: 'flex',
                     flexDirection: 'column',
@@ -2827,7 +2827,7 @@ const CatalogTab: React.FC = () => {
                   style={{
                     padding: 12,
                     borderRadius: 16,
-                    background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
+                    background: 'var(--surface-2, #181d26)',
                     border: '1px solid rgba(0,230,138,0.10)',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.16)',
                     display: 'flex',
@@ -3224,8 +3224,8 @@ const RestaurantTab: React.FC = () => {
             zIndex: 999,
             padding: '10px 24px',
             borderRadius: 14,
-            background: '#202023',
-            border: rtToast.kind === 'error' ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.06)',
+            background: 'var(--surface-2, #181d26)',
+            border: rtToast.kind === 'error' ? '1px solid rgba(239,68,68,0.4)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
             color: rtToast.kind === 'error' ? '#ef4444' : '#fff',
             fontSize: 11,
@@ -3310,7 +3310,7 @@ const RestaurantTab: React.FC = () => {
               <div
                 key={i}
                 style={{
-                  background: '#202023',
+                  background: 'var(--surface-2, #181d26)',
                   borderRadius: 12,
                   padding: '8px',
                   textAlign: 'center',
@@ -3418,8 +3418,8 @@ const RestaurantTab: React.FC = () => {
                   minHeight: 44,
                   padding: '6px 10px',
                   borderRadius: 10,
-                  border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
-                  background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                  border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: active ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                   color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
                   fontSize: 11,
                   fontWeight: active ? 700 : 500,
@@ -3470,8 +3470,8 @@ const RestaurantTab: React.FC = () => {
               minHeight: 44,
               padding: '6px 12px',
               borderRadius: 10,
-              border: highProteinOnly ? '1px solid rgba(59,130,246,0.45)' : '1px solid rgba(255,255,255,0.08)',
-              background: highProteinOnly ? 'rgba(59,130,246,0.16)' : '#202023',
+              border: highProteinOnly ? '1px solid rgba(59,130,246,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: highProteinOnly ? 'rgba(59,130,246,0.16)' : 'var(--surface-2, #181d26)',
               color: highProteinOnly ? '#93c5fd' : 'rgba(255,255,255,0.78)',
               fontSize: 11,
               fontWeight: 700,
@@ -3488,8 +3488,8 @@ const RestaurantTab: React.FC = () => {
               minHeight: 44,
               padding: '6px 12px',
               borderRadius: 10,
-              border: under500Only ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
-              background: under500Only ? 'rgba(0,230,138,0.14)' : '#202023',
+              border: under500Only ? '1px solid rgba(0,230,138,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: under500Only ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
               color: under500Only ? '#00e68a' : 'rgba(255,255,255,0.78)',
               fontSize: 11,
               fontWeight: 700,
@@ -3506,8 +3506,8 @@ const RestaurantTab: React.FC = () => {
               minHeight: 44,
               padding: '6px 12px',
               borderRadius: 10,
-              border: cuttingOnly ? '1px solid rgba(96,165,250,0.55)' : '1px solid rgba(255,255,255,0.08)',
-              background: cuttingOnly ? 'rgba(96,165,250,0.16)' : '#202023',
+              border: cuttingOnly ? '1px solid rgba(96,165,250,0.55)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: cuttingOnly ? 'rgba(96,165,250,0.16)' : 'var(--surface-2, #181d26)',
               color: cuttingOnly ? '#93c5fd' : 'rgba(255,255,255,0.78)',
               fontSize: 11,
               fontWeight: 700,
@@ -3538,8 +3538,8 @@ const RestaurantTab: React.FC = () => {
                   minHeight: 44,
                   padding: '6px 10px',
                   borderRadius: 10,
-                  border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
-                  background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                  border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: active ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                   color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
                   fontSize: 11,
                   fontWeight: active ? 700 : 500,
@@ -3562,7 +3562,7 @@ const RestaurantTab: React.FC = () => {
               borderRadius: 999,
               background: 'rgba(255,255,255,0.06)',
               color: 'rgba(255,255,255,0.65)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             {filtered.length} блюд
@@ -3594,9 +3594,9 @@ const RestaurantTab: React.FC = () => {
                     padding: 12,
                     borderRadius: 16,
                     background: isSelected
-                      ? 'linear-gradient(135deg, rgba(0,230,138,0.08), rgba(0,200,160,0.03))'
-                      : 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
-                    border: isSelected ? '1px solid rgba(0,230,138,0.14)' : '1px solid rgba(255,255,255,0.06)',
+                      ? 'rgba(0,230,138,0.08)'
+                      : 'var(--surface-2, #181d26)',
+                    border: isSelected ? '1px solid rgba(0,230,138,0.14)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.16)',
                     display: 'flex',
                     flexDirection: 'column',
@@ -3610,7 +3610,7 @@ const RestaurantTab: React.FC = () => {
                         height: 28,
                         borderRadius: 8,
                         background: isSelected ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -3643,8 +3643,8 @@ const RestaurantTab: React.FC = () => {
                             padding: '8px',
                             borderRadius: 10,
                             border:
-                              (portions[food.id] || 0) === p ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
-                            background: (portions[food.id] || 0) === p ? 'rgba(0,230,138,0.14)' : '#18181b',
+                              (portions[food.id] || 0) === p ? '1px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            background: (portions[food.id] || 0) === p ? 'rgba(0,230,138,0.14)' : 'var(--surface-1, #12161d)',
                             color: (portions[food.id] || 0) === p ? '#00e68a' : 'rgba(255,255,255,0.6)',
                             cursor: 'pointer',
                             fontSize: 12,
@@ -3691,7 +3691,7 @@ const RestaurantTab: React.FC = () => {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 4 }}>
                     <div
                       style={{
-                        background: isSelected ? 'rgba(0,230,138,0.08)' : '#18181b',
+                        background: isSelected ? 'rgba(0,230,138,0.08)' : 'var(--surface-1, #12161d)',
                         borderRadius: 10,
                         padding: '6px 2px',
                         textAlign: 'center',
@@ -4128,8 +4128,8 @@ const ReportsTab: React.FC<{
         fontSize: 11,
         cursor: 'pointer',
         minHeight: 44,
-        border: isActive ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
-        background: isActive ? 'linear-gradient(135deg,rgba(0,230,138,0.2),rgba(0,200,160,0.12))' : '#202023',
+        border: isActive ? '1px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        background: isActive ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
         color: isActive ? '#00e68a' : 'rgba(255,255,255,0.85)',
         fontWeight: isActive ? 700 : 500,
       }}
@@ -4289,7 +4289,7 @@ const ReportsTab: React.FC<{
               width: 44,
               height: 44,
               borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.08)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               background: 'rgba(255,255,255,0.04)',
               color: 'rgba(255,255,255,0.7)',
               cursor: 'pointer',
@@ -4312,7 +4312,7 @@ const ReportsTab: React.FC<{
               width: 44,
               height: 44,
               borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.08)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               background: 'rgba(255,255,255,0.04)',
               color: 'rgba(255,255,255,0.7)',
               cursor: 'pointer',
@@ -4366,7 +4366,7 @@ const ReportsTab: React.FC<{
                   borderRadius: 12,
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                  background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                   color: '#000',
                   fontWeight: 700,
                   fontSize: 12,
@@ -4445,7 +4445,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* KBJU % */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>📊 Выполнение КБЖУ</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 4 }}>
                   {[
@@ -4456,7 +4456,7 @@ const ReportsTab: React.FC<{
                   ].map((s) => (
                     <div
                       key={s.l}
-                      style={{ background: '#18181b', borderRadius: 6, padding: '4px', textAlign: 'center' }}
+                      style={{ background: 'var(--surface-1, #12161d)', borderRadius: 6, padding: '4px', textAlign: 'center' }}
                     >
                       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>{s.l}</div>
                       <div
@@ -4474,7 +4474,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Weight dynamics */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>⚖️ Динамика веса</div>
                 <div style={{ display: 'flex', gap: 6, marginBottom: 4 }}>
                   <div style={{ flex: 1, background: 'rgba(59,130,246,0.08)', borderRadius: 6, padding: '4px 6px' }}>
@@ -4529,7 +4529,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Micros */}
-              <div style={{ padding: '8px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 4 }}>🧬 Микронутриенты</div>
                 {fullReport.microDeficiencies.length > 0 && (
                   <div style={{ fontSize: 10, color: '#f59e0b', marginBottom: 4 }}>
@@ -4569,7 +4569,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Quality */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
                   ⭐ Качество продуктов
                 </div>
@@ -4596,7 +4596,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Water Balance */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>💧 Водный баланс</div>
                 <div style={{ display: 'flex', gap: 4, marginBottom: 2 }}>
                   <div
@@ -4669,7 +4669,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Sodium/Potassium */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>🧂 Натрий/Калий</div>
                 <div style={{ display: 'flex', gap: 4, marginBottom: 2 }}>
                   <div
@@ -4738,7 +4738,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Protein Timing */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>⏱ Тайминг белка</div>
                 <div style={{ display: 'flex', gap: 4, marginBottom: 2 }}>
                   <div
@@ -4798,7 +4798,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Glycemic Load */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
                   🍚 Гликемическая нагрузка
                 </div>
@@ -4870,7 +4870,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Fat Quality */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>🥑 Качество жиров</div>
                 <div style={{ display: 'flex', gap: 4, marginBottom: 2 }}>
                   <div
@@ -4943,7 +4943,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Meal Timing */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>🕐 Режим питания</div>
                 <div style={{ display: 'flex', gap: 4, marginBottom: 2, flexWrap: 'wrap' }}>
                   <div
@@ -5033,7 +5033,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Fiber */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>🥬 Клетчатка</div>
                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                   <div
@@ -5102,7 +5102,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Ca/Mg */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>🦴 Кальций/Магний</div>
                 <div style={{ display: 'flex', gap: 4, marginBottom: 2 }}>
                   <div
@@ -5166,7 +5166,7 @@ const ReportsTab: React.FC<{
 
               {/* PRAL */}
               {fullReport.pral && (
-                <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+                <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                     <span style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>🍋 Кислотная нагрузка (PRAL)</span>
                     <span
@@ -5192,7 +5192,7 @@ const ReportsTab: React.FC<{
               )}
 
               {/* Plan decisions */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
                   📋 Параметры составления рациона
                 </div>
@@ -5216,7 +5216,7 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Risks */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>⚠ Анализ рисков</div>
                 {fullReport.riskAnalysis.map((r, i) => (
                   <div
@@ -5459,8 +5459,8 @@ const ReportsTab: React.FC<{
                     height: 200,
                     padding: 10,
                     borderRadius: 10,
-                    background: '#18181b',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'var(--surface-1, #12161d)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     color: '#fff',
                     fontSize: 11,
                     fontFamily: 'monospace',
@@ -5490,7 +5490,7 @@ const ReportsTab: React.FC<{
                   style={{
                     padding: '10px 12px',
                     borderRadius: 12,
-                    background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
+                    background: 'var(--surface-2, #181d26)',
                     border: '1px solid rgba(255,255,255,0.04)',
                     cursor: 'pointer',
                   }}
@@ -5549,7 +5549,7 @@ const ReportsTab: React.FC<{
                       style={{
                         padding: '6px 10px',
                         borderRadius: 10,
-                        background: '#202023',
+                        background: 'var(--surface-2, #181d26)',
                         fontSize: 9,
                         color: 'rgba(255,255,255,0.85)',
                         display: 'flex',
@@ -5608,7 +5608,7 @@ const ReportsTab: React.FC<{
                     cursor: 'pointer',
                     minHeight: 44,
                     border: '1px solid rgba(255,255,255,0.1)',
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     color: '#e4e4e7',
                   }}
                 >
@@ -5696,7 +5696,7 @@ const ReportsTab: React.FC<{
                       textAlign: 'center',
                       padding: '6px 2px',
                       borderRadius: 8,
-                      background: hasData ? 'rgba(0,230,138,0.12)' : '#202023',
+                      background: hasData ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
                       fontSize: 9,
                       color: hasData ? '#00e68a' : 'rgba(255,255,255,0.8)',
                     }}
@@ -5749,7 +5749,7 @@ const ReportsTab: React.FC<{
                   { l: 'Дней', v: periodGoal.daysWithRecords, c: '#a78bfa' },
                 ]
             ).map((s: any, i: number) => (
-              <div key={i} style={{ background: '#202023', borderRadius: 8, padding: '5px', textAlign: 'center' }}>
+              <div key={i} style={{ background: 'var(--surface-2, #181d26)', borderRadius: 8, padding: '5px', textAlign: 'center' }}>
                 <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>{s.l}</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: s.c }}>{s.v}</div>
                 {typeof s.g === 'number' && (
@@ -5766,7 +5766,7 @@ const ReportsTab: React.FC<{
           {reportMode !== 'day' && (
             <>
               {/* Среднее в день против дневной цели — основная метрика периода */}
-              <div style={{ background: '#202023', borderRadius: 10, padding: '10px 12px', marginBottom: 8 }}>
+              <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 10, padding: '10px 12px', marginBottom: 8 }}>
                 <div
                   style={{
                     display: 'flex',
@@ -5789,7 +5789,7 @@ const ReportsTab: React.FC<{
                       height: '100%',
                       width: `${Math.min(100, periodGoal.pctOfDaily.kcal)}%`,
                       borderRadius: 999,
-                      background: 'linear-gradient(90deg,#00e68a,#00c8a0)',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                       transition: 'width 0.4s',
                     }}
                   />
@@ -5853,7 +5853,7 @@ const ReportsTab: React.FC<{
                   style={{
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: '#202023',
+                    background: 'var(--surface-2, #181d26)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -5887,7 +5887,7 @@ const ReportsTab: React.FC<{
                     display: 'flex',
                     justifyContent: 'space-between',
                     padding: '3px 0',
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
+                    borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     fontSize: 9,
                     color: '#fff',
                   }}
@@ -6023,7 +6023,7 @@ const InfoTab: React.FC = () => {
   ];
   const calcInputSt: React.CSSProperties = {
     width: '100%', minHeight: 44, padding: '8px 10px', borderRadius: 10, fontSize: 12,
-    background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', boxSizing: 'border-box',
+    background: 'var(--surface-1, #12161d)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', boxSizing: 'border-box',
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -6063,21 +6063,21 @@ const InfoTab: React.FC = () => {
             {(['male', 'female'] as const).map(sx => (
               <button type="button" key={sx} onClick={() => setCSex(sx)} style={{
                 padding: '6px 10px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-                background: cSex === sx ? 'rgba(0,230,138,0.18)' : '#202023',
-                border: cSex === sx ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
+                background: cSex === sx ? 'rgba(0,230,138,0.18)' : 'var(--surface-2, #181d26)',
+                border: cSex === sx ? '1px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: cSex === sx ? '#00e68a' : '#fff',
               }}>{sx === 'male' ? '♂ М' : '♀ Ж'}</button>
             ))}
             {[1.35, 1.55, 1.75].map(m => (
               <button type="button" key={m} onClick={() => setCPal(m)} style={{
                 padding: '6px 10px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-                background: cPal === m ? 'rgba(96,165,250,0.18)' : '#202023',
-                border: cPal === m ? '1px solid #60a5fa' : '1px solid rgba(255,255,255,0.08)',
+                background: cPal === m ? 'rgba(96,165,250,0.18)' : 'var(--surface-2, #181d26)',
+                border: cPal === m ? '1px solid #60a5fa' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: cPal === m ? '#60a5fa' : '#fff',
               }}>×{m}</button>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: 'var(--surface-2, #181d26)', padding: 8, borderRadius: 10 }}>
             <div>Миффлин: <b>{bmrMifflin}</b> BMR · <b style={{ color: '#00e68a' }}>{Math.round(bmrMifflin * cPal)}</b> ккал</div>
             <div>Катч-МакАрдл: <b>{bmrKatch}</b> BMR · <b style={{ color: '#60a5fa' }}>{Math.round(bmrKatch * cPal)}</b> ккал</div>
             <div>Каннингем: <b>{bmrCunn}</b> BMR · <b style={{ color: '#a78bfa' }}>{Math.round(bmrCunn * cPal)}</b> ккал</div>
@@ -6091,13 +6091,13 @@ const InfoTab: React.FC = () => {
             {([['low', 'Лёгкая'], ['med', 'Средняя'], ['high', 'Тяжёлая']] as const).map(([id, lbl]) => (
               <button type="button" key={id} onClick={() => setPeriInt(id)} style={{
                 flex: 1, minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-                background: periInt === id ? 'rgba(249,115,22,0.18)' : '#202023',
-                border: periInt === id ? '1px solid #f97316' : '1px solid rgba(255,255,255,0.08)',
+                background: periInt === id ? 'rgba(249,115,22,0.18)' : 'var(--surface-2, #181d26)',
+                border: periInt === id ? '1px solid #f97316' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 color: periInt === id ? '#f97316' : '#fff',
               }}>{lbl}</button>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.65, background: '#202023', padding: 8, borderRadius: 10 }}>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.65, background: 'var(--surface-2, #181d26)', padding: 8, borderRadius: 10 }}>
             <div>До тренировки (за 1.5–2ч): <b>{periPreC} г У</b> + <b>{periProtMeal} г Б</b></div>
             <div>После тренировки: <b>{periPostC} г У</b> + <b>{periProtMeal} г Б</b></div>
             <div>Лейцин-порог на приём: <b>{aN >= 50 ? '3.0 г (50+)' : '2.5 г'}</b> (~{Math.round(periProtMeal * 0.08 * 10) / 10} г из {periProtMeal} г Б)</div>
@@ -6111,7 +6111,7 @@ const InfoTab: React.FC = () => {
             <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Дост. угл (г)<input type="number" value={glCarbs} onChange={e => setGlCarbs(e.target.value)} style={calcInputSt} /></label>
             <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>ГИ (0–100)<input type="number" value={glGi} onChange={e => setGlGi(e.target.value)} style={calcInputSt} /></label>
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: 'var(--surface-2, #181d26)', padding: 8, borderRadius: 10 }}>
             <div>Гликемическая нагрузка приёма: <b style={{ color: glCat.col }}>{glVal}</b></div>
             <div>Уровень: <b style={{ color: glCat.col }}>{glCat.label}</b></div>
           </div>
@@ -6124,7 +6124,7 @@ const InfoTab: React.FC = () => {
             <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Калий (мг)<input type="number" value={elK} onChange={e => setElK(e.target.value)} style={calcInputSt} /></label>
             <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Натрий (мг)<input type="number" value={elNa} onChange={e => setElNa(e.target.value)} style={calcInputSt} /></label>
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: 'var(--surface-2, #181d26)', padding: 8, borderRadius: 10 }}>
             <div>K:Na соотношение: <b style={{ color: knaRatio >= 2 ? '#22c55e' : '#f59e0b' }}>{knaRatio}:1</b> {knaRatio >= 2 ? '(норма ≥2:1)' : '(ниже 2:1)'}</div>
             <div>Углеводная загрузка (6–8 г/кг): <b>{carbLoadMin}–{carbLoadMax} г/сут</b></div>
           </div>
@@ -6137,7 +6137,7 @@ const InfoTab: React.FC = () => {
             <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Калории/сут<input type="number" value={eaKcal} onChange={e => setEaKcal(e.target.value)} style={calcInputSt} /></label>
             <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Трен. (мин/д)<input type="number" value={eaTrainMin} onChange={e => setEaTrainMin(e.target.value)} style={calcInputSt} /></label>
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.55, background: '#202023', padding: 8, borderRadius: 10 }}>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.55, background: 'var(--surface-2, #181d26)', padding: 8, borderRadius: 10 }}>
             <div>
               EA: <b style={{ color: eaRes.status === 'optimal' ? '#00e68a' : eaRes.status === 'reduced' ? '#fbbf24' : '#ef4444' }}>{eaRes.ea} ккал/кг FFM</b> ({eaRes.zoneLabel})
             </div>
@@ -6153,7 +6153,7 @@ const InfoTab: React.FC = () => {
           {sections.map((s, i) => {
             const isOpen = openIdx === i;
             return (
-              <div key={i} style={{ borderRadius: 12, background: '#202023', border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+              <div key={i} style={{ borderRadius: 12, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', overflow: 'hidden' }}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
@@ -6446,8 +6446,8 @@ const FavoritesTab: React.FC = () => {
         fontWeight: favTab === t ? 700 : 500,
         cursor: 'pointer',
         minHeight: 44,
-        border: favTab === t ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
-        background: favTab === t ? 'linear-gradient(135deg,rgba(0,230,138,0.18),rgba(0,200,160,0.12))' : '#202023',
+        border: favTab === t ? '1px solid #00e68a' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        background: favTab === t ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
         color: favTab === t ? '#00e68a' : 'rgba(255,255,255,0.7)',
         boxShadow: favTab === t ? '0 2px 8px rgba(0,230,138,0.2)' : 'none',
       }}
@@ -6507,8 +6507,8 @@ const FavoritesTab: React.FC = () => {
                       minHeight: 44,
                       padding: '6px 10px',
                       borderRadius: 10,
-                      border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
-                      background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                      border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: active ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                       color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
                       fontSize: 11,
                       fontWeight: active ? 700 : 500,
@@ -6556,8 +6556,8 @@ const FavoritesTab: React.FC = () => {
                           gap: 8,
                           padding: '8px 10px',
                           borderRadius: 14,
-                          background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           marginBottom: 4,
                           boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
                         }}
@@ -6662,7 +6662,7 @@ const FavoritesTab: React.FC = () => {
                   style={{
                     padding: '8px 10px',
                     borderRadius: 10,
-                    background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
+                    background: 'var(--surface-2, #181d26)',
                     border: '1px solid rgba(255,255,255,0.04)',
                     marginBottom: 4,
                     display: 'flex',
@@ -6721,7 +6721,7 @@ const FavoritesTab: React.FC = () => {
                     style={{
                       padding: '8px 10px',
                       borderRadius: 10,
-                      background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
+                      background: 'var(--surface-2, #181d26)',
                       border: '1px solid rgba(255,255,255,0.04)',
                       marginBottom: 4,
                     }}
@@ -6783,7 +6783,7 @@ const FavoritesTab: React.FC = () => {
                   style={{
                     padding: '8px 10px',
                     borderRadius: 10,
-                    background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
+                    background: 'var(--surface-2, #181d26)',
                     border: '1px solid rgba(255,255,255,0.04)',
                     marginBottom: 4,
                   }}
@@ -7722,7 +7722,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     const todayProtein = todayEntries.reduce((s, e) => s + (e.p || 0), 0);
     return (
       <div
-        className="nutrition-hero"
+        className="nutrition-hero ath-scope"
         style={{
           position: 'fixed',
           inset: 0,
@@ -7800,13 +7800,12 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 minHeight: 44,
                 padding: '8px 14px',
                 borderRadius: 12,
-                border: '1px solid rgba(0,230,138,0.35)',
-                background: 'rgba(0,230,138,0.16)',
-                color: '#00e68a',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
-                backdropFilter: 'blur(6px)',
               }}
             >
               ＋ Записать приём
@@ -7927,7 +7926,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
 
   return (
     <div
-      className="screen nutrition nutrition-screen nutrition-tabs"
+      className="screen nutrition nutrition-screen nutrition-tabs ath-scope"
       style={{
         position: 'relative',
         flex: 1,
@@ -7945,13 +7944,13 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
           flexDirection: 'column',
           alignItems: 'stretch',
           gap: 0,
-          padding: '8px 12px 8px',
+          padding: '8px 12px',
           flexShrink: 0,
-          background: '#18181b',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
-          position: 'static',
-          top: 0,
-          zIndex: 20,
+          background: 'var(--surface-1, #12161d)',
+          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          position: 'relative',
+          top: 'auto',
+          zIndex: 1,
         }}
       >
         {/* Единый ряд навигации: назад + бургер + текущий раздел. Дубль-подпись раздела убран. */}
@@ -7962,7 +7961,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
             alignItems: 'center',
             gap: 10,
             flexShrink: 0,
-            background: '#18181b',
+            background: 'transparent',
           }}
         >
           <button
@@ -7971,12 +7970,12 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
             style={{
               width: 48,
               height: 48,
-              borderRadius: 14,
+              borderRadius: 'var(--ath-radius, 14px)',
               cursor: 'pointer',
               fontSize: 20,
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.08)',
-              background: '#202023',
+              color: 'var(--text, #f8fafc)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -7993,14 +7992,14 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
             style={{
               width: 48,
               height: 48,
-              borderRadius: 14,
+              borderRadius: 'var(--ath-radius, 14px)',
               cursor: 'pointer',
               fontSize: 22,
               fontWeight: 800,
               flexShrink: 0,
-              background: navOpen ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-              border: navOpen ? 'none' : '1px solid rgba(255,255,255,0.14)',
-              color: navOpen ? '#000' : '#fff',
+              background: navOpen ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+              border: navOpen ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              color: navOpen ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -8009,21 +8008,21 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
             ☰
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', letterSpacing: -0.3, lineHeight: 1.15 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', letterSpacing: -0.3, lineHeight: 1.15 }}>
               Питание
             </div>
             <div
               style={{
                 fontSize: 11,
                 fontWeight: 600,
-                color: '#fff',
+                color: 'var(--text-secondary, rgba(248,250,252,0.82))',
                 whiteSpace: 'normal',
                 overflowWrap: 'anywhere',
                 lineHeight: 1.3,
               }}
             >
               {TAB_LABELS[tab] || tab}
-              <span style={{ color: 'rgba(255,255,255,0.55)', fontWeight: 400 }}>
+              <span style={{ color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 400 }}>
                 {' '}
                 ·{' '}
                 {nutritionSection === 'diary'
@@ -8055,9 +8054,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(var(--nut-accent-rgb, 0,230,138),0.12)',
-                border: '1px solid rgba(var(--nut-accent-rgb, 0,230,138),0.25)',
-                color: 'var(--nut-accent, #00e68a)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                color: 'var(--accent, #00e68a)',
               }}
             >
               <NativeIcon name="scan" size={18} />
@@ -8101,10 +8100,10 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 style={{
                   padding: '8px 12px',
                   minHeight: 44,
-                  borderRadius: 12,
-                  border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
-                  background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
-                  color: active ? '#00e68a' : 'rgba(255,255,255,0.82)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  color: active ? 'var(--accent, #00e68a)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
                   fontSize: 12,
                   fontWeight: active ? 800 : 600,
                   cursor: 'pointer',
@@ -8143,9 +8142,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
               bottom: 0,
               left: 0,
               width: 'min(84vw,320px)',
-              background: '#18181b',
-              borderRight: '1px solid rgba(255,255,255,0.08)',
-              boxShadow: '8px 0 32px rgba(0,0,0,0.5)',
+              background: 'var(--surface-1, #12161d)',
+              borderRight: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: 'var(--ath-shadow-elevated, 0 14px 36px rgba(0,0,0,0.42))',
               overflowY: 'auto',
               overscrollBehavior: 'contain',
               touchAction: 'pan-y',
@@ -8159,17 +8158,17 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: '#fff' }}>Питание</div>
+              <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>Питание</div>
               <button
                 onClick={() => setNavOpen(false)}
                 aria-label="Закрыть меню"
                 style={{
                   width: 44,
                   height: 44,
-                  borderRadius: 12,
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  background: '#202023',
-                  color: '#fff',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: 'var(--surface-2, #181d26)',
+                  color: 'var(--text, #f8fafc)',
                   cursor: 'pointer',
                   fontSize: 16,
                 }}
@@ -8202,9 +8201,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                     textAlign: 'left',
                     fontSize: 12,
                     fontWeight: 800,
-                    border: nutritionSection === s.id ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
-                    background: nutritionSection === s.id ? 'rgba(0,230,138,0.12)' : 'transparent',
-                    color: nutritionSection === s.id ? '#00e68a' : '#fff',
+                    border: nutritionSection === s.id ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: nutritionSection === s.id ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
+                    color: nutritionSection === s.id ? 'var(--accent, #00e68a)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
                   }}
                 >
                   {s.label}
@@ -8234,9 +8233,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                           textAlign: 'left',
                           fontSize: 12,
                           fontWeight: isActive ? 800 : 600,
-                          border: isActive ? '1.5px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
-                          background: isActive ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-                          color: isActive ? '#000' : '#fff',
+                          border: isActive ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          background: isActive ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                          color: isActive ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                         }}
                       >
                         {TAB_LABELS[t] || t}
@@ -8244,12 +8243,12 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                           <span
                             style={{
                               marginLeft: 6,
-                              background: isActive ? 'rgba(0,0,0,0.12)' : 'rgba(0,230,138,0.12)',
+                              background: isActive ? 'rgba(0,0,0,0.12)' : 'var(--accent-soft, rgba(0,230,138,0.14))',
                               borderRadius: 999,
                               padding: '2px 7px',
                               fontSize: 10,
                               fontWeight: 800,
-                              color: isActive ? '#000' : '#00e68a',
+                              color: isActive ? 'var(--accent-contrast, #06281c)' : 'var(--accent, #00e68a)',
                             }}
                           >
                             {cartCount}
@@ -8296,9 +8295,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                         textAlign: 'left',
                         fontSize: 12,
                         fontWeight: isActive ? 800 : 600,
-                        border: isActive ? '1.5px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
-                        background: isActive ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-                        color: isActive ? '#000' : '#fff',
+                        border: isActive ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background: isActive ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                        color: isActive ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                       }}
                     >
                       {TAB_LABELS[t] || t}
@@ -8340,9 +8339,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 padding: '4px 8px',
                 borderRadius: 6,
                 fontSize: 10,
-                background: 'rgba(var(--nut-accent-rgb, 0,230,138),0.1)',
-                color: 'var(--nut-accent, #00e68a)',
-                border: '1px solid rgba(var(--nut-accent-rgb, 0,230,138),0.2)',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                 whiteSpace: 'nowrap',
               }}
             >

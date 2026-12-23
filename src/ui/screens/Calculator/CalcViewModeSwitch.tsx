@@ -21,7 +21,7 @@ export const CalcViewModeSwitch: React.FC<CalcViewModeSwitchProps> = ({ mode, on
       style={{
         marginBottom: 10,
         borderRadius: 14,
-        background: 'linear-gradient(135deg, rgba(96,165,250,0.06), rgba(0,230,138,0.03))',
+        background: 'rgba(96,165,250,0.06)',
         border: '1.5px solid rgba(96,165,250,0.16)',
         padding: '10px 12px',
       }}

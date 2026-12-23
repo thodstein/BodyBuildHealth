@@ -225,7 +225,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
           padding: '9px 11px',
           borderRadius: 10,
           background: 'var(--surface-subtle, rgba(245,158,11,0.08))',
-          border: '1px solid var(--border, rgba(245,158,11,0.35))',
+          border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
           color: 'var(--text, #fff)',
           fontSize: 11,
           lineHeight: 1.5,
@@ -247,8 +247,8 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
             marginBottom: 10,
             padding: '9px 11px',
             borderRadius: 10,
-            background: 'rgba(239,68,68,0.10)',
-            border: '1px solid rgba(239,68,68,0.35)',
+            background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+            border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
             color: 'var(--bb-tint-fecaca, #fecaca)',
             fontSize: 11,
             lineHeight: 1.5,
@@ -266,8 +266,8 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
             marginBottom: 10,
             padding: '9px 11px',
             borderRadius: 10,
-            background: autoSyncCourse ? 'rgba(56,189,248,0.10)' : 'rgba(255,255,255,0.04)',
-            border: autoSyncCourse ? '1px solid rgba(56,189,248,0.35)' : '1px solid rgba(255,255,255,0.12)',
+            background: autoSyncCourse ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--surface-2, #181d26)',
+            border: autoSyncCourse ? '1px solid var(--info-soft, rgba(56,189,248,0.14))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             fontSize: 11,
             lineHeight: 1.45,
             color: 'var(--text, #fff)',
@@ -289,7 +289,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                 minHeight: 36,
                 padding: '4px 10px',
                 fontSize: 10,
-                borderColor: autoSyncCourse ? 'rgba(56,189,248,0.5)' : 'rgba(255,255,255,0.2)',
+                borderColor: autoSyncCourse ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--border-strong, rgba(255,255,255,0.16))',
               }}
             >
               {autoSyncCourse ? 'Перейти на ручной ввод' : 'Вернуть авто-синк курса'}
@@ -311,8 +311,8 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
             marginBottom: 10,
             padding: '9px 11px',
             borderRadius: 10,
-            background: 'rgba(244,114,182,0.10)',
-            border: '1px solid rgba(244,114,182,0.40)',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             color: 'var(--text, #fff)',
             fontSize: 11,
             lineHeight: 1.5,
@@ -388,9 +388,9 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                       ...NOTE,
                       marginBottom: 4,
                       padding: '5px 7px',
-                      background: 'rgba(59,130,246,0.08)',
+                      background: 'var(--info-soft, rgba(56,189,248,0.14))',
                       borderRadius: 6,
-                      border: '1px solid rgba(59,130,246,0.15)',
+                      border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
                     }}
                   >
                     🛡️ Защита суставов: тяжёлые базовые остаются тяжёлыми (RIR 1-2), но осевая нагрузка на позвоночник
@@ -404,9 +404,9 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                       ...NOTE,
                       marginBottom: 4,
                       padding: '5px 7px',
-                      background: 'rgba(168,85,247,0.08)',
+                      background: 'var(--surface-2, #181d26)',
                       borderRadius: 6,
-                      border: '1px solid rgba(168,85,247,0.15)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     💉 Окно пампа GH+инсулин: только в памп-дни — внутри тренировки 30-60 г быстрых углеводов + 10 г EAA
@@ -419,9 +419,9 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                       ...NOTE,
                       marginBottom: 4,
                       padding: '5px 7px',
-                      background: 'rgba(236,72,153,0.08)',
+                      background: 'var(--surface-2, #181d26)',
                       borderRadius: 6,
-                      border: '1px solid rgba(236,72,153,0.15)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     🩸 BFR доступен: окклюзионный тренинг 20-30% от 1ПМ, схема 30-15-15-15 с паузой 30 сек, только для
@@ -435,9 +435,9 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                       ...NOTE,
                       marginBottom: 4,
                       padding: '5px 7px',
-                      background: 'rgba(34,197,94,0.08)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                       borderRadius: 6,
-                      border: '1px solid rgba(34,197,94,0.15)',
+                      border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                     }}
                   >
                     🧬{' '}
@@ -452,9 +452,9 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                       ...NOTE,
                       marginBottom: 4,
                       padding: '5px 7px',
-                      background: 'rgba(34,197,94,0.08)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                       borderRadius: 6,
-                      border: '1px solid rgba(34,197,94,0.15)',
+                      border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                     }}
                   >
                     🧬 MGF+IGF1 чередованием по неделям (не одновременно): MGF-недели — повреждение/стретч, IGF1-недели
@@ -468,9 +468,9 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                       color: 'var(--warning, #fbbf24)',
                       marginBottom: 4,
                       padding: '5px 7px',
-                      background: 'rgba(251,191,36,0.08)',
+                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                       borderRadius: 6,
-                      border: '1px solid rgba(251,191,36,0.2)',
+                      border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                     }}
                   >
                     🛡 Инсулин {meth.insulinSafety.doseIU} IU: ≥{meth.insulinSafety.requiredCarbsG} г быстрых углеводов +
@@ -537,8 +537,8 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                             fontSize: 11,
                             fontWeight: 700,
                             cursor: 'pointer',
-                            background: 'rgba(139,92,246,0.12)',
-                            border: '1px solid rgba(139,92,246,0.4)',
+                            background: 'var(--surface-2, #181d26)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             color: 'var(--bb-tint-c4b5fd, #c4b5fd)',
                           }}
                         >
@@ -685,8 +685,8 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
               marginTop: 8,
               padding: 10,
               borderRadius: 10,
-              background: 'rgba(236,72,153,0.06)',
-              border: '1px solid rgba(236,72,153,0.18)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               ...NOTE,
             }}
           >
@@ -702,7 +702,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                 marginTop: 6,
                 opacity: 0.85,
                 padding: '5px 7px',
-                background: 'rgba(236,72,153,0.08)',
+                background: 'var(--surface-2, #181d26)',
                 borderRadius: 6,
               }}
             >
@@ -717,8 +717,8 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
               marginTop: 8,
               padding: 10,
               borderRadius: 10,
-              background: 'rgba(250,204,21,0.06)',
-              border: '1px solid rgba(250,204,21,0.18)',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+              border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
               ...NOTE,
             }}
           >
@@ -735,7 +735,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
                 marginTop: 6,
                 opacity: 0.85,
                 padding: '5px 7px',
-                background: 'rgba(250,204,21,0.08)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                 borderRadius: 6,
               }}
             >

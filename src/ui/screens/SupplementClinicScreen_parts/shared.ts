@@ -19,11 +19,12 @@ import { DOSE_RANGES } from '../SupportScreen_parts/SupportEffectiveDose';
 
 // ── Styles ──
 export const card: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.55)',
-  border: '1px solid rgba(255,255,255,0.08)',
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
   padding: 14,
   marginBottom: 12,
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
 };
 export const chip = (active: boolean): React.CSSProperties => ({
   display: 'inline-flex',
@@ -32,9 +33,10 @@ export const chip = (active: boolean): React.CSSProperties => ({
   padding: '7px 11px',
   borderRadius: 11,
   fontSize: 13,
-  border: '1px solid ' + (active ? 'var(--accent)' : 'rgba(255,255,255,0.12)'),
-  background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
-  color: active ? 'var(--accent)' : 'var(--text-dim)',
+  minHeight: 44,
+  border: '1px solid ' + (active ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--border-subtle, rgba(255,255,255,0.08))'),
+  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+  color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
   cursor: 'pointer',
 });
 export const sectionTitle: React.CSSProperties = {
@@ -46,21 +48,22 @@ export const sectionTitle: React.CSSProperties = {
   fontWeight: 700,
 };
 export const btnPrimary: React.CSSProperties = {
-  background: 'linear-gradient(135deg, var(--accent), #00b894)',
-  color: '#021',
+  background: 'var(--accent, #00e68a)',
+  color: 'var(--accent-contrast, #06281c)',
   border: 'none',
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  minHeight: 44,
   padding: '11px 16px',
   fontWeight: 800,
   fontSize: 14,
   cursor: 'pointer',
-  boxShadow: '0 6px 20px rgba(0,230,138,0.25)',
 };
 export const btnGhost: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.05)',
-  color: 'var(--text)',
-  border: '1px solid rgba(255,255,255,0.12)',
-  borderRadius: 12,
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  minHeight: 44,
   padding: '10px 14px',
   fontWeight: 700,
   fontSize: 13,
@@ -98,28 +101,34 @@ export function buildMasterDB(ids: string[]): { db: MasterDB; subById: Record<st
     const sub: SubstanceEntry = {
       id: e.id,
       name: e.nameRu || e.name || e.id,
-      category: Array.isArray(e.category) ? e.category.join('/') : (e.category || ''),
+      category: Array.isArray(e.category) ? e.category.join('/') : e.category || '',
       mechanisms: e.mechanisms || [],
       risks: [...(e.organs || []), ...(e.systems || [])],
     };
     subs.push(sub);
     subById[e.id] = sub;
-    for (const s of (e.synergies || []))
+    for (const s of e.synergies || [])
       interactions.push({
         substanceA: e.id,
         substanceB: s.with,
         type: 'synergy',
         severity: sevN(s.severity),
-        mechanisms: (s.mechanism || '').split(/[,;]/).map((x: string) => x.trim()).filter(Boolean),
+        mechanisms: (s.mechanism || '')
+          .split(/[,;]/)
+          .map((x: string) => x.trim())
+          .filter(Boolean),
         description: s.effect || '',
       });
-    for (const c of (e.conflicts || []))
+    for (const c of e.conflicts || [])
       interactions.push({
         substanceA: e.id,
         substanceB: c.with,
         type: c.severity === 'HIGH' ? 'danger' : 'conflict',
         severity: sevN(c.severity),
-        mechanisms: (c.mechanism || '').split(/[,;]/).map((x: string) => x.trim()).filter(Boolean),
+        mechanisms: (c.mechanism || '')
+          .split(/[,;]/)
+          .map((x: string) => x.trim())
+          .filter(Boolean),
         description: c.effect || '',
       });
   }
@@ -175,7 +184,7 @@ export function getDoseInfo(id: string): DoseInfo {
   let bestForm: { name: string; bio: number } | null = null;
   if (e?.forms?.length) {
     for (const f of e.forms) {
-      const bio = getCatalogFormBio(f);
+      const bio = getCatalogFormBio(f, id);
       if (!bestForm || bio > bestForm.bio) bestForm = { name: f.name, bio };
     }
   }
@@ -192,18 +201,42 @@ export function getTimingForId(id: string): { slot: string; reason: string } {
   const base = cats[0] || id.split('_')[0];
   if ((CATEGORY_TIMING as any)[base]) return (CATEGORY_TIMING as any)[base];
   const map: Record<string, string> = {
-    fat_soluble: 'morning_food', hepatoprotector: 'morning_food', liver: 'morning_food',
-    bile: 'night_empty', choleretic: 'morning_food', cardioprotector: 'morning_food',
-    cardio: 'morning_food', mineral: 'morning_empty', amino: 'morning_empty',
-    antioxidant: 'morning_empty', vitamin: 'morning_food', neuro: 'morning_food',
-    neuroprotector: 'morning_food', immune: 'morning_food', immunomodulator: 'morning_food',
-    sleep: 'night_empty', hormonal: 'morning_empty', adaptogen: 'morning_food',
-    joint: 'morning_food', renal: 'morning_food', renoprotector: 'morning_food',
-    thyroid: 'morning_food', antiinflammatory: 'morning_food', gut: 'morning_empty',
-    probiotic: 'morning_empty', peptide: 'morning_empty', pharma: 'morning_food',
-    herb: 'morning_food', nootropic: 'morning_food', metabolic: 'morning_food',
-    anabolic: 'morning_empty', antimicrobial: 'morning_empty', anxiolytic: 'night_empty',
-    anti_aging: 'morning_food', mitochondrial: 'morning_food', anticoagulant: 'morning_food',
+    fat_soluble: 'morning_food',
+    hepatoprotector: 'morning_food',
+    liver: 'morning_food',
+    bile: 'night_empty',
+    choleretic: 'morning_food',
+    cardioprotector: 'morning_food',
+    cardio: 'morning_food',
+    mineral: 'morning_empty',
+    amino: 'morning_empty',
+    antioxidant: 'morning_empty',
+    vitamin: 'morning_food',
+    neuro: 'morning_food',
+    neuroprotector: 'morning_food',
+    immune: 'morning_food',
+    immunomodulator: 'morning_food',
+    sleep: 'night_empty',
+    hormonal: 'morning_empty',
+    adaptogen: 'morning_food',
+    joint: 'morning_food',
+    renal: 'morning_food',
+    renoprotector: 'morning_food',
+    thyroid: 'morning_food',
+    antiinflammatory: 'morning_food',
+    gut: 'morning_empty',
+    probiotic: 'morning_empty',
+    peptide: 'morning_empty',
+    pharma: 'morning_food',
+    herb: 'morning_food',
+    nootropic: 'morning_food',
+    metabolic: 'morning_food',
+    anabolic: 'morning_empty',
+    antimicrobial: 'morning_empty',
+    anxiolytic: 'night_empty',
+    anti_aging: 'morning_food',
+    mitochondrial: 'morning_food',
+    anticoagulant: 'morning_food',
   };
   const slot = map[base] || 'morning_food';
   return { slot, reason: 'Категория по умолчанию — утро с едой.' };

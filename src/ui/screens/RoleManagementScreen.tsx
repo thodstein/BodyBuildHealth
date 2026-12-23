@@ -202,7 +202,7 @@ export const RoleManagementScreen: React.FC = () => {
   const currentUserId = getCurrentUserId();
 
   return (
-    <div className="screen role-management">
+    <div className="screen role-management ath-scope">
       <div className="role-management-header">
         <h2>Управление ролями и правами доступа</h2>
         <p>Настройка ролей пользователей и их прав доступа к функционалу системы</p>

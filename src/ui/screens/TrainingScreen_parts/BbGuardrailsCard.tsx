@@ -41,7 +41,7 @@ export const BbGuardrailsCard: React.FC<BbGuardrailsCardProps> = ({ plan, onSend
         marginTop: 10,
         padding: 12,
         borderRadius: 14,
-        border: '1px solid var(--border, rgba(255,255,255,0.1))',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         background: 'var(--surface-subtle, rgba(255,255,255,0.03))',
         color: 'var(--text, #fff)',
       }}
@@ -65,7 +65,7 @@ export const BbGuardrailsCard: React.FC<BbGuardrailsCardProps> = ({ plan, onSend
             style={{
               padding: 8,
               borderRadius: 10,
-              border: '1px solid var(--border, rgba(255,255,255,0.08))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               background: 'var(--surface, rgba(0,0,0,0.16))',
             }}
           >

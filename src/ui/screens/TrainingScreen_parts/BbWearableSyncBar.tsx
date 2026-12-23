@@ -97,8 +97,8 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
         marginTop: 8,
         padding: '8px 10px',
         borderRadius: 10,
-        border: '1px solid var(--border, rgba(148,163,184,0.22))',
-        background: 'rgba(15,23,42,0.18)',
+        border: '1px solid var(--surface-subtle, rgba(255,255,255,0.045))',
+        background: 'var(--surface-2, #181d26)',
         display: 'flex',
         flexDirection: 'column',
         gap: 6,
@@ -119,7 +119,7 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
             ⚡ Восстановление: <strong>{Math.round(factor * 100)}%</strong>
           </span>
           {personalBaseline != null && (
-            <span style={{ color: '#38bdf8' }}>
+            <span style={{ color: 'var(--info, #38bdf8)' }}>
               База HRV: {personalBaseline} мс
               {hrvRatioPct != null && ` (${hrvRatioPct >= 0 ? '+' : ''}${hrvRatioPct}%)`}
             </span>
@@ -143,10 +143,10 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
               style={{
                 minHeight: 44,
                 padding: '6px 10px',
-                borderRadius: 8,
-                border: '1px solid rgba(56,189,248,0.45)',
-                background: 'rgba(56,189,248,0.12)',
-                color: '#38bdf8',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--info, #38bdf8)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                color: 'var(--info, #38bdf8)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -163,7 +163,7 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
               minHeight: 44,
               padding: '6px 10px',
               borderRadius: 8,
-              border: '1px solid var(--border, rgba(148,163,184,0.32))',
+              border: '1px solid var(--text-muted, rgba(248,250,252,0.58))',
               background: 'transparent',
               color: 'var(--text, #e2e8f0)',
               fontSize: 11,
@@ -184,7 +184,7 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
             flexDirection: 'column',
             gap: 6,
             paddingTop: 6,
-            borderTop: '1px dashed var(--border, rgba(148,163,184,0.25))',
+            borderTop: '1px dashed var(--surface-subtle, rgba(255,255,255,0.045))',
           }}
         >
           <div style={{ fontSize: 10, color: 'var(--text-secondary, #94a3b8)' }}>
@@ -211,10 +211,10 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
                     padding: '6px 10px',
                     borderRadius: 8,
                     border: active
-                      ? '1px solid rgba(56,189,248,0.55)'
-                      : '1px solid var(--border, rgba(148,163,184,0.32))',
-                    background: active ? 'rgba(56,189,248,0.14)' : 'transparent',
-                    color: active ? '#38bdf8' : 'var(--text, #e2e8f0)',
+                      ? '1px solid var(--info, #38bdf8)'
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: active ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--surface-2, #181d26)',
+                    color: active ? 'var(--info, #38bdf8)' : 'var(--text, #f8fafc)',
                     fontSize: 11,
                     fontWeight: active ? 700 : 600,
                     cursor: 'pointer',
@@ -233,12 +233,13 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
             placeholder={'date,hrv,rhr,sleep,steps\n2026-12-10,64,56,7.5,8400'}
             style={{
               width: '100%',
-              borderRadius: 8,
-              padding: 8,
-              fontSize: 11,
-              border: '1px solid var(--border, rgba(148,163,184,0.32))',
-              background: 'rgba(15,23,42,0.35)',
-              color: 'var(--text, #e2e8f0)',
+              minHeight: 96,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              padding: 10,
+              fontSize: 16,
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
               fontFamily: 'monospace',
             }}
           />
@@ -250,10 +251,10 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
               style={{
                 minHeight: 44,
                 padding: '8px 12px',
-                borderRadius: 8,
-                border: '1px solid rgba(16,185,129,0.5)',
-                background: 'rgba(16,185,129,0.16)',
-                color: '#10b981',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -264,7 +265,7 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
             <label
               style={{
                 fontSize: 11,
-                color: '#93c5fd',
+                color: 'var(--info, #38bdf8)',
                 cursor: 'pointer',
                 minHeight: 44,
                 display: 'inline-flex',
@@ -279,7 +280,7 @@ export const BbWearableSyncBar: React.FC<BbWearableSyncBarProps> = ({ wearableDa
       )}
 
       {statusMsg && (
-        <div data-bb="wearable-sync-status" style={{ fontSize: 10, color: '#93c5fd' }}>
+        <div data-bb="wearable-sync-status" style={{ fontSize: 10.5, color: 'var(--info, #38bdf8)' }}>
           {statusMsg}
         </div>
       )}

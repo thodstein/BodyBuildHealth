@@ -36,7 +36,7 @@ export const SubstancesScreen: React.FC = () => {
   const toggleExpand = (id: string) => setExpandedId(prev => prev === id ? null : id);
 
   return (
-    <div className="screen substances">
+    <div className="screen substances ath-scope">
       <h2>Справочник веществ</h2>
 
       <div className="card" style={{ marginBottom: 12 }}>

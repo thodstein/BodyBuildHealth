@@ -367,10 +367,10 @@ const StepperField: React.FC<{
     minWidth: 44,
     minHeight: 44,
     flexShrink: 0,
-    borderRadius: 12,
-    border: '1px solid rgba(255,255,255,0.14)',
-    background: 'rgba(255,255,255,0.07)',
-    color: '#fff',
+    borderRadius: 'var(--ath-radius-sm, 10px)',
+    border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+    background: 'var(--surface-2, #181d26)',
+    color: 'var(--text, #f8fafc)',
     fontSize: 19,
     fontWeight: 800,
     lineHeight: 1,
@@ -429,17 +429,17 @@ const StepperField: React.FC<{
             flex: 1,
             minWidth: 0,
             width: '100%',
-            minHeight: 44,
-            height: 44,
+            minHeight: 48,
+            height: 48,
             boxSizing: 'border-box',
             textAlign: 'center',
             fontSize: 16,
             fontWeight: 700,
             fontVariantNumeric: 'tabular-nums',
-            color: '#fff',
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.14)',
-            borderRadius: 12,
+            color: 'var(--text, #f8fafc)',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: '8px 6px',
           }}
         />
@@ -501,15 +501,15 @@ const ScaleRow: React.FC<{
                 minWidth: 44,
                 minHeight: 44,
                 height: 44,
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 cursor: 'pointer',
                 fontSize: 15,
                 fontWeight: 800,
                 fontVariantNumeric: 'tabular-nums',
-                color: active ? '#fff' : 'rgba(255,255,255,0.72)',
-                background: active ? withAlpha(colors.primary, '30') : 'rgba(255,255,255,0.05)',
-                border: active ? `1px solid ${withAlpha(colors.primary, 'aa')}` : '1px solid rgba(255,255,255,0.12)',
-                boxShadow: active ? `0 2px 10px ${withAlpha(colors.primary, '26')}` : 'none',
+                color: active ? 'var(--text, #f8fafc)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                background: active ? withAlpha(colors.primary, '30') : 'var(--surface-2, #181d26)',
+                border: active ? `1px solid ${withAlpha(colors.primary, 'aa')}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+
                 transition: 'background 0.15s, border-color 0.15s',
               }}
             >
@@ -834,9 +834,9 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
 
   const statChipStyle: React.CSSProperties = {
     padding: '8px 10px',
-    borderRadius: 12,
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.08)',
+    borderRadius: 'var(--ath-radius-sm, 10px)',
+    background: 'var(--surface-2, #181d26)',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
     minWidth: 0,
   };
 
@@ -845,10 +845,10 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
       className="pf-today-checkin today-checkin-card"
       aria-label={L('Чек-ин дня')}
       style={{
-        borderRadius: 16,
-        background: 'linear-gradient(180deg, rgba(30,30,36,0.92), rgba(18,18,22,0.92))',
-        border: `1px solid ${withAlpha(colors.primary, '30')}`,
-        boxShadow: '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        boxShadow: 'var(--ath-shadow-card)',
         overflow: 'hidden',
       }}
     >
@@ -867,7 +867,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
           padding: '11px 13px',
           background: 'transparent',
           border: 'none',
-          color: '#fff',
+          color: 'var(--text, #f8fafc)',
           cursor: 'pointer',
           textAlign: 'left',
         }}
@@ -877,7 +877,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
           style={{
             width: 34,
             height: 34,
-            borderRadius: 11,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             flexShrink: 0,
             display: 'flex',
             alignItems: 'center',
@@ -906,15 +906,15 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
           style={{
             width: 32,
             height: 32,
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             flexShrink: 0,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             fontSize: 13,
-            color: open ? '#fff' : colors.textMuted,
-            background: open ? withAlpha(colors.primary, '24') : 'rgba(255,255,255,0.06)',
-            border: `1px solid ${open ? withAlpha(colors.primary, '45') : 'rgba(255,255,255,0.1)'}`,
+            color: open ? 'var(--text, #f8fafc)' : colors.textMuted,
+            background: open ? withAlpha(colors.primary, '24') : 'var(--surface-2, #181d26)',
+            border: `1px solid ${open ? withAlpha(colors.primary, '45') : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
             transition: 'transform 0.2s',
           }}
@@ -927,7 +927,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
         <div
           id="pf-checkin-body"
           className="pf-checkin-body"
-          style={{ padding: '4px 13px 13px', borderTop: '1px solid rgba(255,255,255,0.07)' }}
+          style={{ padding: '4px 13px 13px', borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
         >
           {/* Сегодня: сохранённое состояние + прогресс заполнения */}
           <div style={{ marginTop: 10 }}>
@@ -941,7 +941,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
               style={{
                 height: 5,
                 borderRadius: 99,
-                background: 'rgba(255,255,255,0.08)',
+                background: 'var(--surface-3, #202733)',
                 overflow: 'hidden',
                 marginBottom: 8,
               }}
@@ -971,7 +971,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                     style={{
                       fontSize: 13,
                       fontWeight: 800,
-                      color: it.value === '—' ? colors.textSubtle : '#fff',
+                      color: it.value === '—' ? colors.textSubtle : 'var(--text, #f8fafc)',
                       fontVariantNumeric: 'tabular-nums',
                       marginTop: 1,
                     }}
@@ -1068,14 +1068,13 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                   flex: '1 1 170px',
                   minHeight: 48,
                   padding: '11px 14px',
-                  borderRadius: 14,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   border: 'none',
                   cursor: 'pointer',
                   fontSize: 13,
                   fontWeight: 800,
                   color: 'var(--accent-contrast, #04120c)',
-                  background: `linear-gradient(135deg, ${withAlpha(colors.primary, 'ff')}, ${withAlpha(colors.primary, 'bb')})`,
-                  boxShadow: `0 4px 16px ${withAlpha(colors.primary, '28')}`,
+                  background: 'var(--accent-gradient, linear-gradient(135deg, #34d399, #22c55e))',
                 }}
               >
                 ✓ {L('Записать чек-ин', 'Save check-in')}
@@ -1095,7 +1094,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 style={{
                   marginTop: 8,
                   padding: '8px 10px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: 'rgba(239,68,68,0.12)',
                   border: '1px solid rgba(239,68,68,0.4)',
                   color: '#fecaca',
@@ -1120,7 +1119,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
             >
               <div style={statChipStyle} data-stat="streak">
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>{L('Серия')}</div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
                   🔥 {streak.current} {dayWord(streak.current)}
                 </div>
               </div>
@@ -1128,7 +1127,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
                   {L('Рекорд серии')}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
                   {bestStreak} {dayWord(bestStreak)}
                 </div>
               </div>
@@ -1136,7 +1135,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
                   {L('Дней чек-ина')}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
                   {stats.totalDays}
                 </div>
               </div>
@@ -1144,7 +1143,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
                   {L('Лучший сон')}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
                   {stats.bestSleep > 0 ? `${fmtNum(stats.bestSleep)} ${L('ч')}` : '—'}
                 </div>
               </div>
@@ -1152,7 +1151,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
                   {L('Мин. вес')}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
                   {stats.lowestWeight > 0 ? formatWeightL(stats.lowestWeight) : '—'}
                 </div>
               </div>
@@ -1165,9 +1164,9 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 style={{
                   minHeight: 44,
                   padding: '8px 12px',
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.14)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                   color: colors.text,
                   fontSize: 11.5,
                   fontWeight: 700,
@@ -1199,7 +1198,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                     style={{
                       fontSize: 13,
                       fontWeight: 800,
-                      color: it.value === '—' ? colors.textSubtle : '#fff',
+                      color: it.value === '—' ? colors.textSubtle : 'var(--text, #f8fafc)',
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
@@ -1216,16 +1215,16 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
             style={{
               marginTop: 12,
               padding: '10px 11px',
-              borderRadius: 12,
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: colors.textMuted, textTransform: 'uppercase' }}>
                 {L('Тренд веса (7)')}
               </span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: hasTrendData ? '#fff' : colors.textSubtle }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: hasTrendData ? 'var(--text, #f8fafc)' : colors.textSubtle }}>
                 {trendText}
               </span>
             </div>
@@ -1254,7 +1253,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                     </span>
                     {pct !== null && (
                       <span
-                        style={{ fontSize: 12, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}
+                        style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}
                       >
                         {pct}%
                       </span>
@@ -1265,7 +1264,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                       style={{
                         height: 6,
                         borderRadius: 99,
-                        background: 'rgba(255,255,255,0.08)',
+                        background: 'var(--surface-3, #202733)',
                         overflow: 'hidden',
                         marginTop: 6,
                       }}
@@ -1321,14 +1320,14 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                     alignItems: 'center',
                     gap: 6,
                     padding: '7px 10px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     fontSize: 11.5,
                     fontWeight: 700,
-                    color: a.unlocked ? '#fff' : colors.textSubtle,
-                    background: a.unlocked ? withAlpha(colors.primary, '24') : 'rgba(255,255,255,0.04)',
+                    color: a.unlocked ? 'var(--text, #f8fafc)' : colors.textSubtle,
+                    background: a.unlocked ? withAlpha(colors.primary, '24') : 'var(--surface-2, #181d26)',
                     border: a.unlocked
                       ? `1px solid ${withAlpha(colors.primary, '66')}`
-                      : '1px solid rgba(255,255,255,0.09)',
+                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     opacity: a.unlocked ? 1 : 0.75,
                   }}
                 >

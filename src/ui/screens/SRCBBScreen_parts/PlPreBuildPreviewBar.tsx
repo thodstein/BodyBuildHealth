@@ -111,7 +111,7 @@ export const PlPreBuildPreviewBar: React.FC<{
       </AthKpiGrid>
 
       <div style={{ marginTop: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 11, color: 'var(--text-dim)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
           <span>&lt;70% ({pct(stats.lt70)}%)</span>
           <span>70–80% ({pct(stats.z70_80)}%)</span>
           <span>80–90% ({pct(stats.z80_90)}%)</span>

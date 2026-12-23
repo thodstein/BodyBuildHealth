@@ -90,9 +90,9 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
           onClick={handleBuildAnnualFromCycles}
           style={{
             ...BTN_SMALL,
-            background: 'linear-gradient(135deg, #0A84FF, #30D158)',
-            color: '#fff',
-            border: 'none',
+            background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+            color: 'var(--accent-contrast, #06281c)',
+            border: '1px solid transparent',
           }}
         >
           {L(
@@ -106,9 +106,9 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
             onClick={handleBuildSeason}
             style={{
               ...BTN_SMALL,
-              background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
-              color: '#fff',
-              border: 'none',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+              color: 'var(--accent-contrast, #06281c)',
+              border: '1px solid transparent',
             }}
           >
             {L('✦ Сезон 2 пика')}
@@ -116,20 +116,20 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
         ) : (
           <span
             data-ss="season-hint"
-            style={{ fontSize: 11, color: '#fff', opacity: 0.75, alignSelf: 'center', lineHeight: 1.4 }}
+            style={{ fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.75, alignSelf: 'center', lineHeight: 1.4 }}
           >
             {L('Два пика: «Год из циклов» или «Профессиональный сезон»')}
           </span>
         )}
       </div>
-      <div data-ss="season-hint-flow" style={{ fontSize: 11, color: '#fff', opacity: 0.75, lineHeight: 1.4 }}>
+      <div data-ss="season-hint-flow" style={{ fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.75, lineHeight: 1.4 }}>
         {L(
           'Сезон — один поток: «Год из циклов» / «Профессиональный сезон» / «Сезон из 2–3 стартов»; «Сезон 2 пика» — быстрый стронг-вариант.',
         )}
       </div>
       {annual && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
             {L(
               `Год: ${annual.totalWeeks}нед · ${annual.blocks.length} блоков`,
               `Year: ${annual.totalWeeks} wks · ${annual.blocks.length} blocks`,
@@ -138,7 +138,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
         </div>
       )}
       <div data-ss="multi-meet" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{L('Мультистарт: 2–3 старта')}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{L('Мультистарт: 2–3 старта')}</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <Field label={L('Дата 2-го старта')}>
             <input
@@ -166,9 +166,9 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
           disabled={!plan}
           style={{
             ...BTN_SMALL,
-            background: 'linear-gradient(135deg, #0A84FF, #30D158)',
-            color: '#fff',
-            border: 'none',
+            background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+            color: 'var(--accent-contrast, #06281c)',
+            border: '1px solid transparent',
             opacity: plan ? 1 : 0.5,
           }}
         >
@@ -223,7 +223,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
               }}
               style={INPUT}
             />
-            <div style={{ fontSize: 10, color: '#fff', opacity: 0.6, marginTop: 4 }}>
+            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.6, marginTop: 4 }}>
               {L(
                 `Авто = слайдер мезоцикла (${weeks} нед); 4-52 - вручную`,
                 `Auto = mesocycle slider (${weeks} wks); 4-52 manual`,
@@ -272,7 +272,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                         />
                       </Field>
                     ))}
-                    <div style={{ gridColumn: '1 / -1', fontSize: 10, color: '#fff', opacity: 0.6 }}>
+                    <div style={{ gridColumn: '1 / -1', fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.6 }}>
                       {L('Сумма задаёт горизонт; тейпер ограничен 2 нед; при датах старта цели игнорируются.')}
                     </div>
                   </div>
@@ -327,7 +327,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                 marginTop: 8,
                 fontSize: 11.5,
                 fontWeight: 700,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 background: 'rgba(245,158,11,0.10)',
                 border: '1px solid rgba(245,158,11,0.28)',
                 borderRadius: 10,
@@ -357,7 +357,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                         borderRadius: 9,
                         background: `${ph.color}1f`,
                         border: `1px solid ${ph.color}55`,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
@@ -375,9 +375,9 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                       key={i}
                       style={{
                         fontSize: 11,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         lineHeight: 1.45,
-                        borderLeft: `3px solid ${ph?.color || 'rgba(255,255,255,0.2)'}`,
+                        borderLeft: `3px solid ${ph?.color || 'var(--border-strong, rgba(255,255,255,0.16))'}`,
                         paddingLeft: 8,
                         display: 'flex',
                         gap: 6,
@@ -430,7 +430,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                       borderRadius: 7,
                       background: `${c.color}26`,
                       border: `1px solid ${c.color}66`,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       fontWeight: c.blockStart ? 800 : 600,
                       fontVariantNumeric: 'tabular-nums',
                     }}
@@ -487,11 +487,11 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                 <div
                   style={{
                     fontSize: 10.5,
-                    color: '#fff',
-                    background: 'rgba(255,255,255,0.03)',
+                    color: 'var(--text, #f8fafc)',
+                    background: 'var(--surface-2, #181d26)',
                     padding: '7px 9px',
                     borderRadius: 9,
-                    border: '0.5px solid rgba(255,255,255,0.06)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     lineHeight: 1.5,
                   }}
                 >

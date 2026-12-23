@@ -4,7 +4,7 @@
  * Модель всех направлений (BB/ARM/COMBAT/HYBRID/PL custom/PL LMS) — plan-summary-model.ts.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { CARD, DIM, DIM_STRONG, ACCENT } from '../training-ui';
+import { CARD, DIM, DIM_STRONG, ACCENT } from '../ManualUI';
 import { GROUP_RU } from '../program-types';
 import type { UserProgram } from '../../../../engines/user-program/user-program.types';
 import { PHASE_LABELS } from './shared';
@@ -110,7 +110,7 @@ const PlanSummaryTableInner: React.FC<{
                 }}
                 style={{
                   padding: '8px 10px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   fontSize: 11,
                   cursor: 'pointer',
                   minHeight: 44,
@@ -136,7 +136,7 @@ const PlanSummaryTableInner: React.FC<{
             marginBottom: 6,
             padding: '4px 8px',
             borderRadius: 6,
-            background: 'rgba(255,255,255,0.02)',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
           }}
         >
           Фаза: <b style={{ color: phaseColors[week.phase] || '#fff' }}>{PHASE_LABELS_SP[week.phase] || week.phase}</b>
@@ -149,16 +149,16 @@ const PlanSummaryTableInner: React.FC<{
               key={si}
               style={{
                 marginBottom: 8,
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 overflow: 'hidden',
-                border: '1px solid rgba(255,255,255,0.06)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 background: 'rgba(24,24,27,0.3)',
               }}
             >
               <div
                 style={{
                   padding: '8px 12px',
-                  background: 'rgba(0,230,138,0.08)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -301,7 +301,7 @@ const PlanSummaryTableInner: React.FC<{
                                 fontSize: 10,
                                 padding: '1px 4px',
                                 borderRadius: 4,
-                                background: 'rgba(255,255,255,0.06)',
+                                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                                 color: DIM,
                               }}
                             >
@@ -351,7 +351,7 @@ const PlanSummaryTableInner: React.FC<{
                           {block.rationale && (
                             <div style={{ fontSize: 11, color: '#60a5fa' }}>📝 {block.rationale}</div>
                           )}
-                          {block.note && <div style={{ fontSize: 11, color: '#f59e0b' }}>💬 {block.note}</div>}
+                          {block.note && <div style={{ fontSize: 11, color: 'var(--warning, #f59e0b)' }}>💬 {block.note}</div>}
                           {block.comment && (
                             <div style={{ fontSize: 11, color: DIM, fontStyle: 'italic' }}>{block.comment}</div>
                           )}
@@ -370,8 +370,8 @@ const PlanSummaryTableInner: React.FC<{
                                     fontSize: 11,
                                     padding: '2px 8px',
                                     borderRadius: 4,
-                                    background: 'rgba(255,255,255,0.04)',
-                                    border: '1px solid rgba(255,255,255,0.06)',
+                                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                     color: DIM_STRONG,
                                   }}
                                 >
@@ -385,7 +385,7 @@ const PlanSummaryTableInner: React.FC<{
                             </div>
                           )}
                           {block.techniques && block.techniques.length > 0 && block.techniques[0] !== 'none' && (
-                            <div style={{ fontSize: 11, color: '#a78bfa', marginTop: 4 }}>
+                            <div style={{ fontSize: 11, color: 'var(--accent-purple, #a78bfa)', marginTop: 4 }}>
                               🔧 {block.techniques.map((t) => t.replace(/_/g, ' ')).join(', ')}
                             </div>
                           )}

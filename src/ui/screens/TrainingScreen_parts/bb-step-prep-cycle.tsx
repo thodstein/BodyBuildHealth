@@ -204,16 +204,16 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, alignItems: 'center' }}>
-        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-pink, #ec4899)' }}>🏁 Prep-цикл</span>
-        <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>
+        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>🏁 Prep-цикл</span>
+        <span style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
           Отдельный режим подготовки к соревнованиям (не трогает обычную сборку)
         </span>
         <button
           style={{
             ...BTN_GHOST,
             marginLeft: 'auto',
-            color: 'var(--bb-tint-fb7185, #fb7185)',
-            borderColor: 'rgba(244,63,94,0.3)',
+            color: 'var(--danger, #ff4757)',
+            borderColor: 'var(--danger, #ff4757)',
           }}
           onClick={() => {
             setPrepMode(false);
@@ -234,17 +234,19 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
             onClick={() => setPrepStep(s.id)}
             style={{
               padding: '6px 10px',
-              borderRadius: 999,
-              border: 'none',
+              borderRadius: 10,
+              border: prepStep === s.id
+                ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               cursor: 'pointer',
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 800,
               minHeight: 44,
               background:
                 prepStep === s.id
-                  ? 'linear-gradient(135deg,var(--accent-pink, #ec4899),var(--bb-tint-be185d, #be185d))'
-                  : 'rgba(255,255,255,0.05)',
-              color: prepStep === s.id ? 'var(--text, #fff)' : 'var(--text, #fff)',
+                  ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                  : 'var(--surface-2, #181d26)',
+              color: prepStep === s.id ? 'var(--accent, #00e68a)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
             }}
           >
             {s.label}
@@ -268,8 +270,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 color: 'var(--text, #fff)',
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(236,72,153,0.06)',
-                border: '1px solid rgba(236,72,153,0.2)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               💡 {prepProfile.balanceNote}
@@ -314,12 +316,13 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
             value={pcShowDate}
             onChange={(e) => e.target.value && setPcShowDate(e.target.value)}
             style={{
+              minHeight: 48,
               padding: '10px 12px',
-              borderRadius: 10,
-              background: 'rgba(255,255,255,0.05)',
-              color: 'var(--text, #fff)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              fontSize: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              fontSize: 13,
               width: '100%',
               boxSizing: 'border-box',
             }}
@@ -337,8 +340,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 fontSize: 10,
                 padding: '6px 8px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <span
@@ -387,12 +390,13 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
               style={{
                 flex: 1,
                 minWidth: 90,
+                minHeight: 48,
                 padding: '8px 10px',
-                borderRadius: 8,
-                background: 'rgba(255,255,255,0.05)',
-                color: 'var(--text, #fff)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                fontSize: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                fontSize: 16,
               }}
             />
             <input
@@ -400,12 +404,13 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
               value={prepCompDraft.date}
               onChange={(e) => setPrepCompDraft((d) => ({ ...d, date: e.target.value }))}
               style={{
+                minHeight: 48,
                 padding: '8px 10px',
-                borderRadius: 8,
-                background: 'rgba(255,255,255,0.05)',
-                color: 'var(--text, #fff)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                fontSize: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                fontSize: 13,
               }}
             />
             <PopupSelect
@@ -450,12 +455,13 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
             onChange={(e) => setPrepBodyFat(e.target.value ? Number(e.target.value) : undefined)}
             placeholder="напр. 14"
             style={{
+              minHeight: 48,
               padding: '10px 12px',
-              borderRadius: 10,
-              background: 'rgba(255,255,255,0.05)',
-              color: 'var(--text, #fff)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              fontSize: 12,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              fontSize: 16,
               width: '100%',
               boxSizing: 'border-box',
             }}
@@ -532,8 +538,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 color: 'var(--warning, #fbbf24)',
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(251,191,36,0.08)',
-                border: '1px solid rgba(251,191,36,0.25)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
               }}
             >
               💡 Рекомендация: «{PREP_MINIMAL_MODE_LABELS[minRec.mode]}» — {minRec.reason}
@@ -578,7 +584,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                   color: 'var(--text, #fff)',
                   padding: '8px 10px',
                   borderRadius: 10,
-                  background: 'rgba(255,255,255,0.04)',
+                  background: 'var(--surface-2, #181d26)',
                 }}
               >
                 {p.description}
@@ -611,8 +617,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 color: 'var(--danger, #f87171)',
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(239,68,68,0.08)',
-                border: '1px solid rgba(239,68,68,0.3)',
+                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
               }}
             >
               ⚠ Параметры изменены после сборки — результат будет пересобран.
@@ -700,8 +706,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
               style={{
                 ...BTN,
                 flex: 1,
-                background: 'linear-gradient(135deg,var(--accent-pink, #ec4899),var(--bb-tint-be185d, #be185d))',
-                color: 'var(--text, #fff)',
+                background: 'var(--accent-gradient, linear-gradient(135deg, var(--accent, #00e68a), var(--bb-tint-00c853, #00c853)))',
+                color: 'var(--accent-contrast, #06281c)',
               }}
               disabled={pcBusy}
               onClick={handleBuildPrep}
@@ -728,8 +734,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 fontSize: 10,
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(96,165,250,0.06)',
-                border: '1px solid rgba(96,165,250,0.2)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
               }}
             >
               <div style={{ fontWeight: 800, color: 'var(--info, #60a5fa)', marginBottom: 4 }}>
@@ -752,8 +758,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                       borderRadius: 8,
                       cursor: 'pointer',
                       fontSize: 10,
-                      background: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.1)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       color: 'var(--text, #fff)',
                     }}
                   >
@@ -784,8 +790,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 color: 'var(--danger, #f87171)',
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(239,68,68,0.08)',
-                border: '1px solid rgba(239,68,68,0.3)',
+                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
               }}
             >
               ⚠ Параметры изменены после сборки — результат устарел. Вернитесь и нажмите «🏁 Собрать prep-цикл» заново.
@@ -799,8 +805,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 color: 'var(--warning, #fbbf24)',
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(251,191,36,0.07)',
-                border: '1px solid rgba(251,191,36,0.2)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
               }}
             >
               {w}
@@ -893,8 +899,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 fontSize: 10,
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(96,165,250,0.06)',
-                border: '1px solid rgba(96,165,250,0.2)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
               }}
             >
               <div style={{ fontWeight: 800, color: 'var(--info, #60a5fa)', marginBottom: 4 }}>
@@ -928,8 +934,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
               fontSize: 10,
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <div style={{ fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 4 }}>🧮 Что учтено в объёме</div>
@@ -955,8 +961,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                 fontSize: 10,
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(59,130,246,0.06)',
-                border: '1px solid rgba(59,130,246,0.2)',
+                background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
               }}
             >
               <div style={{ fontWeight: 800, color: 'var(--info, #60a5fa)', marginBottom: 4 }}>
@@ -971,8 +977,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                       borderRadius: 8,
                       fontSize: 10,
                       fontWeight: 700,
-                      background: 'rgba(59,130,246,0.1)',
-                      border: '1px solid rgba(59,130,246,0.3)',
+                      background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                      border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
                       color: 'var(--bb-tint-93c5fd, #93c5fd)',
                     }}
                   >
@@ -987,8 +993,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     borderRadius: 8,
                     fontSize: 10,
                     fontWeight: 700,
-                    background: 'rgba(245,158,11,0.1)',
-                    border: '1px solid rgba(245,158,11,0.3)',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                    border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                     color: 'var(--warning, #fbbf24)',
                   }}
                 >
@@ -1032,7 +1038,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     fontSize: 10,
                     padding: '8px 10px',
                     borderRadius: 10,
-                    background: 'rgba(34,197,94,0.05)',
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                     border: `1px solid ${color}44`,
                   }}
                 >
@@ -1064,8 +1070,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     fontSize: 10,
                     padding: '8px 10px',
                     borderRadius: 10,
-                    background: 'rgba(251,146,60,0.06)',
-                    border: '1px solid rgba(251,146,60,0.2)',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                    border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                   }}
                 >
                   <div style={{ fontWeight: 800, color: 'var(--bb-tint-fb923c, #fb923c)', marginBottom: 4 }}>
@@ -1090,8 +1096,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                   fontSize: 10,
                   padding: '8px 10px',
                   borderRadius: 10,
-                  background: 'rgba(34,197,94,0.05)',
-                  border: '1px solid rgba(34,197,94,0.2)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                 }}
               >
                 <div
@@ -1136,8 +1142,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     fontSize: 10,
                     padding: '8px 10px',
                     borderRadius: 10,
-                    background: 'rgba(167,139,250,0.06)',
-                    border: '1px solid rgba(167,139,250,0.2)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                 >
                   <div style={{ fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', marginBottom: 4 }}>
@@ -1198,8 +1204,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     fontSize: 10,
                     padding: '8px 10px',
                     borderRadius: 10,
-                    background: 'rgba(34,197,94,0.05)',
-                    border: '1px solid rgba(34,197,94,0.2)',
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                    border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                   }}
                 >
                   <div style={{ fontWeight: 800, color: 'var(--success, #4ade80)', marginBottom: 4 }}>
@@ -1231,8 +1237,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     fontSize: 10,
                     padding: '8px 10px',
                     borderRadius: 10,
-                    background: 'rgba(34,197,94,0.05)',
-                    border: '1px solid rgba(34,197,94,0.18)',
+                    background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                    border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                   }}
                 >
                   <div style={{ fontWeight: 800, color: 'var(--success, #4ade80)', marginBottom: 4 }}>
@@ -1251,13 +1257,13 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                           fontWeight: 700,
                           background:
                             w.phase === 'peak_week'
-                              ? 'rgba(236,72,153,0.12)'
+                              ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                               : w.phase === 'taper'
-                                ? 'rgba(245,158,11,0.12)'
+                                ? 'var(--warn-soft, rgba(255,165,2,0.14))'
                                 : w.refeed
-                                  ? 'rgba(34,197,94,0.15)'
-                                  : 'rgba(255,255,255,0.05)',
-                          border: `1px solid ${w.refeed ? 'rgba(34,197,94,0.4)' : 'rgba(255,255,255,0.1)'}`,
+                                  ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                                  : 'var(--surface-2, #181d26)',
+                          border: `1px solid ${w.refeed ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                           color:
                             w.phase === 'peak_week'
                               ? 'var(--accent-pink, #f472b6)'
@@ -1310,8 +1316,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                   fontSize: 10,
                   padding: '8px 10px',
                   borderRadius: 10,
-                  background: 'rgba(168,85,247,0.06)',
-                  border: '1px solid rgba(168,85,247,0.2)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 <div style={{ fontWeight: 800, color: 'var(--bb-tint-c084fc, #c084fc)', marginBottom: 4 }}>
@@ -1330,12 +1336,13 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                     placeholder="мин"
                     style={{
                       width: 70,
+                      minHeight: 48,
                       padding: '8px 10px',
-                      borderRadius: 8,
-                      background: 'rgba(255,255,255,0.05)',
-                      color: 'var(--text, #fff)',
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      fontSize: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      fontSize: 16,
                     }}
                   />
                   <button
@@ -1362,8 +1369,8 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
               style={{
                 ...BTN,
                 flex: '1 1 140px',
-                background: 'linear-gradient(135deg,var(--accent-pink, #ec4899),var(--bb-tint-be185d, #be185d))',
-                color: 'var(--text, #fff)',
+                background: 'var(--accent-gradient, linear-gradient(135deg, var(--accent, #00e68a), var(--bb-tint-00c853, #00c853)))',
+                color: 'var(--accent-contrast, #06281c)',
               }}
               onClick={handleSavePrepCycle}
             >

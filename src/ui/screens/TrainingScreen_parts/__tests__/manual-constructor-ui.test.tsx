@@ -573,10 +573,12 @@ describe('Шапка ручного конструктора закреплен�
     expect(band!.querySelector('.manual-stepper')).toBeInTheDocument();
   });
 
-  it('CSS: полоса шапки sticky, топбар редактора — в потоке', () => {
+  it('CSS: полоса шапки в потоке (Athletic Precision), топбар редактора — тоже', () => {
     const css = readFileSync('src/styles.css', 'utf8');
-    expect(css).toMatch(/\.manual-sticky-top\s*\{[^}]*position:\s*sticky/);
-    expect(css).toMatch(/\.manual-sticky-top\s*\{[^}]*top:\s*0/);
+    const band = css.match(/\.manual-sticky-top\s*\{([^}]*)\}/);
+    expect(band).toBeTruthy();
+    expect(band![1]).toMatch(/position:\s*relative/);
+    expect(band![1]).not.toMatch(/position:\s*sticky/);
     // Шапка закреплена, полоса действий — в потоке: две липкие полосы
     // (шапка + два ряда кнопок) съедали бы почти весь экран телефона.
     expect(css).toMatch(/\.manual-constructor--editor \.editor-topbar-shell\s*\{[^}]*position:\s*static/);
@@ -592,10 +594,12 @@ describe('Шапка ручного конструктора закреплен�
 // Теперь «Сохранить» и «⋯» — в компактной полосе, закреплённой под шапкой,
 // а ряд экспорта остался в потоке.
 describe('Компактная панель действий редактора закреплена', () => {
-  it('CSS: полоса sticky под шапкой (top = --manual-sticky-h)', () => {
+  it('CSS: полоса в потоке под шапкой (без sticky)', () => {
     const css = readFileSync('src/styles.css', 'utf8');
-    expect(css).toMatch(/\.manual-constructor--editor \.editor-compactbar\s*\{[^}]*position:\s*sticky/);
-    expect(css).toMatch(/\.manual-constructor--editor \.editor-compactbar\s*\{[^}]*top:\s*var\(--manual-sticky-h/);
+    const bar = css.match(/\.manual-constructor--editor \.editor-compactbar\s*\{([^}]*)\}/);
+    expect(bar).toBeTruthy();
+    expect(bar![1]).toMatch(/position:\s*relative/);
+    expect(bar![1]).not.toMatch(/position:\s*sticky/);
     // Карточки не прячутся под двумя закреплёнными полосами.
     expect(css).toMatch(/scroll-margin-top:\s*calc\(var\(--manual-sticky-h[^;]*var\(--editor-compact-h/);
   });

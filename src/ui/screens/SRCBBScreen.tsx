@@ -156,29 +156,28 @@ type Mode = 'pl' | 'bb' | 'manual';
 // Фаза 3: карточки/кнопки — из единого кита training-ui (без локальных копий токенов).
 const CARD = TRAIN_CARD;
 const SMALL = TRAIN_SMALL;
-const ACCENT = 'var(--accent)';
+const ACCENT = 'var(--accent, #00e68a)';
 const BTN = TRAIN_BTN;
 const BTN_GHOST = TRAIN_BTN_GHOST;
 const PILL = (active: boolean) =>
   ({
     padding: '8px 14px',
-    borderRadius: 20,
+    borderRadius: 999,
     fontSize: 11,
     fontWeight: active ? 800 : 500,
     cursor: 'pointer',
-    border: active ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
-    background: active ? 'linear-gradient(135deg,var(--accent) 0%, #00c8a0 100%)' : 'rgba(255,255,255,0.04)',
-    color: active ? '#000' : '#fff',
+    border: active ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    background: active ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
+    color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
     flexShrink: 0,
-    boxShadow: active ? '0 2px 10px rgba(0,230,138,0.25), inset 0 1px 0 rgba(255,255,255,0.2)' : 'none',
-    backdropFilter: 'blur(8px)',
+    boxShadow: 'none',
     transition: 'all 0.2s ease',
     transform: active ? 'translateY(-1px)' : 'none',
   }) as React.CSSProperties;
 const IN = TRAIN_IN;
 /** P0-1: одноразовый вопрос о дате старта (после массового «съезда» дат). */
 const PL_MEET_DATE_PROMPT_KEY = 'he_pl_meet_date_prompt_v1';
-const H: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: 'var(--accent)', marginBottom: 8 };
+const H: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: 'var(--accent, #00e68a)', marginBottom: 8 };
 
 /** 6 групп Frequency Planner ← канонические мышцы volume-landmarks (без выдуманных цифр). */
 function plToolGroupOf(group: string): 'chest' | 'back' | 'legs' | 'shoulders' | 'arms' | 'core' | null {
@@ -1598,9 +1597,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         style={{
           marginBottom: 10,
           padding: '10px 12px',
-          borderRadius: 12,
-          background: 'rgba(0,230,138,0.06)',
-          border: '1px solid rgba(0,230,138,0.25)',
+          borderRadius: 'var(--ath-radius, 14px)',
+          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+          border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -1608,10 +1607,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.5, minWidth: 0 }}>
+        <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.5, minWidth: 0 }}>
           ✏️ Правка блока годового плана: {ctx.weeks} нед · фаза «{ctx.phase}»
           {!ctx.isBB && ctx.cycleId ? ` · цикл «${getCycleById(ctx.cycleId)?.meta.title ?? ctx.cycleId}»` : ''}
-          <div style={{ fontSize: 10, color: '#fff' }}>
+          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
             {ctx.isBB
               ? 'Соберите план с нужным числом недель и нажмите «💾 Сохранить в годовой план».'
               : 'Задайте длительность блока (или оставьте оригинал цикла) и нажмите «💾 Сохранить в годовой план»; при применении макроцикла раскладка адаптируется только по согласию.'}
@@ -1624,18 +1623,18 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 type="button"
                 aria-label="Уменьшить недели блока"
                 onClick={() => setCycleWeeks((w) => Math.max(1, (w || ctx.weeks || 1) - 1))}
-                style={{ ...BTN_GHOST, minHeight: 32, fontSize: 11, padding: '4px 8px' }}
+                style={{ ...BTN_GHOST, minHeight: 44, fontSize: 11, padding: '4px 8px' }}
               >
                 −
               </button>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a', minWidth: 46, textAlign: 'center' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)', minWidth: 46, textAlign: 'center' }}>
                 {cycleWeeks} нед
               </span>
               <button
                 type="button"
                 aria-label="Увеличить недели блока"
                 onClick={() => setCycleWeeks((w) => Math.min(52, (w || ctx.weeks || 1) + 1))}
-                style={{ ...BTN_GHOST, minHeight: 32, fontSize: 11, padding: '4px 8px' }}
+                style={{ ...BTN_GHOST, minHeight: 44, fontSize: 11, padding: '4px 8px' }}
               >
                 +
               </button>
@@ -1644,7 +1643,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           <button
             type="button"
             onClick={saveMacroEdit}
-            style={{ ...BTN, minHeight: 36, fontSize: 10, padding: '6px 12px' }}
+            style={{ ...BTN, minHeight: 44, fontSize: 10, padding: '6px 12px' }}
           >
             💾 Сохранить в годовой план
           </button>
@@ -1658,7 +1657,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               }
               setSubView('macro');
             }}
-            style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10, padding: '6px 12px' }}
+            style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10, padding: '6px 12px' }}
           >
             ✕ Отменить
           </button>
@@ -2964,7 +2963,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         }
       }
     }
-    const COL: Record<string, string> = { squat: 'var(--accent)', bench: '#60a5fa', deadlift: '#f59e0b' };
+    const COL: Record<string, string> = { squat: 'var(--accent, #00e68a)', bench: 'var(--info, #1e90ff)', deadlift: 'var(--warning, #ffa502)' };
     const LBL: Record<string, string> = { squat: 'Присед', bench: 'Жим', deadlift: 'Становая' };
     return Object.keys(byLift)
       .map((lift) => {
@@ -3240,10 +3239,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   return (
     <div
       key={mainTab}
-      className="pl-auto-screen"
+      className="pl-auto-screen ath-scope"
       style={{
         padding: '12px 0',
-        color: '#fff',
+        color: 'var(--text, #f8fafc)',
         width: '100%',
         maxWidth: '100%',
         margin: 0,
@@ -3259,7 +3258,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             <AthIcon name={mainTab === 'pl' ? 'award' : mainTab === 'bb' ? 'dumbbell' : 'sliders'} size={16} />
           </span>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
               {mainTab === 'pl' ? 'ПЛ-авто · Силовой цикл' : mainTab === 'bb' ? 'Бодибилдинг (ББ)' : 'Ручной конструктор'}
             </div>
             <div className="ath-planner-head__meta">Циклы · защита исходника · тапер · помост</div>
@@ -3308,9 +3307,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           aria-live="polite"
           style={{
             ...CARD,
-            borderColor: 'rgba(0,230,138,0.3)',
-            background: 'var(--accent-dim)',
-            color: 'var(--accent)',
+            borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+            color: 'var(--accent, #00e68a)',
             fontSize: 11,
           }}
         >
@@ -3436,7 +3435,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                       {exerciseE1rm.some((e) => detectLift(e.name, '') === 'squat') && (
                         <button type="button"
                           onClick={() => calibratePmFromDiary('squat')}
-                          style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 30, fontSize: 10 }}
+                          style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 44, fontSize: 10 }}
                         >
                           📈 Из дневника
                         </button>
@@ -3454,7 +3453,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                       {exerciseE1rm.some((e) => detectLift(e.name, '') === 'bench') && (
                         <button type="button"
                           onClick={() => calibratePmFromDiary('bench')}
-                          style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 30, fontSize: 10 }}
+                          style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 44, fontSize: 10 }}
                         >
                           📈 Из дневника
                         </button>
@@ -3472,7 +3471,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                       {exerciseE1rm.some((e) => detectLift(e.name, '') === 'dead') && (
                         <button type="button"
                           onClick={() => calibratePmFromDiary('deadlift')}
-                          style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 30, fontSize: 10 }}
+                          style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 44, fontSize: 10 }}
                         >
                           📈 Из дневника
                         </button>
@@ -3485,8 +3484,8 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                         marginTop: 10,
                         padding: '8px 10px',
                         borderRadius: 8,
-                        background: 'rgba(0,230,138,0.04)',
-                        border: '1px solid var(--accent-dim)',
+                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                        border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                       }}
                     >
                       <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>
@@ -3524,7 +3523,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             }
             return (
               <>
-                <div style={{ fontSize: 11, color: '#fff', marginBottom: 6 }}>
+                <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
                   Цикл использует {ruCount(exs.length, RU_EXERCISES)}. Укажите ПМ для каждого:
                 </div>
                 <div
@@ -3575,14 +3574,14 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   marginTop: 8,
                   padding: '8px 10px',
                   borderRadius: 8,
-                  background: 'rgba(96,165,250,0.06)',
-                  border: '1px solid rgba(96,165,250,0.18)',
+                  background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                  border: '1px solid var(--info, #1e90ff)',
                   fontSize: 11,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                 }}
               >
                 <div>
-                  📅 Оригинальная длина цикла: <b style={{ color: '#60a5fa' }}>{sourceWeeks} нед.</b> · календарь
+                  📅 Оригинальная длина цикла: <b style={{ color: 'var(--info, #1e90ff)' }}>{sourceWeeks} нед.</b> · календарь
                   берётся из исходной раскладки СРЦ.
                 </div>
                 {/* Главный переключатель согласия на изменение исходного цикла */}
@@ -3613,7 +3612,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     data-pl="allow-cycle-modification"
                     onClick={() => setAllowCycleModification((v) => !v)}
                     className="ath-btn"
-                    style={{ justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
+                    style={{  minHeight: 44,justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
                   >
                     <span>{allowCycleModification ? '✓' : '○'}</span>
                     <span>
@@ -3627,7 +3626,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     aria-pressed={sourceChangeConsent}
                     onClick={() => setSourceChangeConsent((v) => !v)}
                     className="ath-btn"
-                    style={{ marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
+                    style={{  minHeight: 44,marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
                   >
                     <span>{sourceChangeConsent ? '✓' : '○'}</span>
                     <span>
@@ -3641,7 +3640,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     aria-pressed={acwrConsent}
                     onClick={() => setAcwrConsent((v) => !v)}
                     className="ath-btn"
-                    style={{ marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
+                    style={{  minHeight: 44,marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
                   >
                     <span>{acwrConsent ? '✓' : '○'}</span>
                     <span>
@@ -3655,7 +3654,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   aria-pressed={profileContextConsent}
                   onClick={() => setProfileContextConsent((v) => !v)}
                   className="ath-btn"
-                  style={{ marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
+                  style={{  minHeight: 44,marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
                 >
                   <span>{profileContextConsent ? '✓' : '○'}</span>
                   <span>
@@ -3684,10 +3683,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     fontWeight: 800,
                     cursor: 'pointer',
                     border: 'none',
-                    background: pedAuto ? '#00e68a' : 'rgba(255,255,255,0.1)',
-                    color: pedAuto ? '#000' : '#fff',
+                    background: pedAuto ? 'var(--accent, #00e68a)' : 'var(--surface-3, #202733)',
+                    color: pedAuto ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                     flexShrink: 0,
-                    minHeight: 32,
+                    minHeight: 44,
                   }}
                 >
                   АВТО {pedAuto ? 'ON' : 'OFF'}
@@ -3695,7 +3694,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               }
             />
             {pedAuto && peds.length > 0 && (
-              <div style={{ marginTop: 6, fontSize: 10, color: '#fff' }}>
+              <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                 ⚡ Авто-прогрессия ПМ включена:{' '}
                 {courseIntensity === 'heavy' ? 'Тяжёлая' : courseIntensity === 'moderate' ? 'Умеренная' : 'Лёгкая'}{' '}
                 интенсивность →{' '}
@@ -3703,7 +3702,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               </div>
             )}
             {!pedAuto && peds.length > 0 && (
-              <div style={{ marginTop: 6, fontSize: 10, color: '#fff' }}>
+              <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                 ⏸ Авто-прогрессия выключена → базовая progression цикла
               </div>
             )}
@@ -3764,19 +3763,19 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 return (
                   <div style={{ marginTop: 6, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11 }}>
                     <div>
-                      <span style={{ color: '#fff' }}>Рекомендация: </span>
-                      <span style={{ fontWeight: 700, color: '#f59e0b' }}>{adjCal}</span>
+                      <span style={{ color: 'var(--text, #f8fafc)' }}>Рекомендация: </span>
+                      <span style={{ fontWeight: 700, color: 'var(--warning, #ffa502)' }}>{adjCal}</span>
                     </div>
                     <div>
-                      <span style={{ color: '#fff' }}>Белок: </span>
-                      <span style={{ fontWeight: 700, color: '#22c55e' }}>{n.pro}</span>
+                      <span style={{ color: 'var(--text, #f8fafc)' }}>Белок: </span>
+                      <span style={{ fontWeight: 700, color: 'var(--accent, #00e68a)' }}>{n.pro}</span>
                     </div>
                     <div style={{ gridColumn: '1/-1' }}>
-                      <span style={{ color: '#fff' }}>💡 </span>
-                      <span style={{ color: '#fff' }}>{n.tip}</span>
+                      <span style={{ color: 'var(--text, #f8fafc)' }}>💡 </span>
+                      <span style={{ color: 'var(--text, #f8fafc)' }}>{n.tip}</span>
                     </div>
                     {pedAdapt.combinedMrvMultiplier > 1 && (
-                      <div style={{ gridColumn: '1/-1', marginTop: 4, fontSize: 10, color: '#f59e0b' }}>
+                      <div style={{ gridColumn: '1/-1', marginTop: 4, fontSize: 10, color: 'var(--warning, #ffa502)' }}>
                         💉 PED увеличивают потребность в калориях — рекомендация по калориям скорректирована; белок при
                         необходимости задайте полем «Белок (г/кг)» выше.
                       </div>
@@ -3793,26 +3792,26 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                       style={{
                         marginTop: 8,
                         padding: 8,
-                        borderRadius: 10,
-                        background: 'rgba(245,158,11,0.06)',
-                        border: '1px solid rgba(245,158,11,0.2)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                        border: '1px solid var(--warning, #ffa502)',
                       }}
                     >
-                      <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--warning, #ffa502)', marginBottom: 4 }}>
                         🏁 Тапер{taperNote ? ' применён' : ' включён'}
                         {mockMeetOn ? ' · 🎯 mock meet' : ''}
                         {meetWeekOn ? ' · 🏁 соревнования' : ''} — питание по фазе
                       </div>
                       {losing ? (
-                        <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
-                          <b style={{ color: '#f59e0b' }}>Сброс веса к старту</b> ({bw} → {targetBw} кг): дефицит
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
+                          <b style={{ color: 'var(--warning, #ffa502)' }}>Сброс веса к старту</b> ({bw} → {targetBw} кг): дефицит
                           300-500 ккал, белок 2.2-2.8 г/кг (сохранить мышцы), клетчатка 30+ г. За 48-24ч — сгонка воды:
                           вода+натрий → вода-натрий, взвешивание утром. MRV ниже при дефиците — объём ассистентов уже
                           скорректирован.
                         </div>
                       ) : (
-                        <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
-                          <b style={{ color: '#f59e0b' }}>Набор к старту</b> (вес в категории): профицит 200-400 ккал,
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
+                          <b style={{ color: 'var(--warning, #ffa502)' }}>Набор к старту</b> (вес в категории): профицит 200-400 ккал,
                           белок 1.8-2.2 г/кг. За 48-72ч до прикидок — углеводная нагрузка 4-7 г/кг (гликоген к
                           попыткам), соль по плану. Тапер = разгрузка, питание = заправка.
                         </div>
@@ -3867,9 +3866,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 marginTop: 8,
                 padding: 8,
                 borderRadius: 8,
-                background: 'rgba(139,92,246,0.08)',
-                border: '1px solid rgba(139,92,246,0.2)',
-                color: '#c4b5fd',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--accent-purple, #a78bfa)',
+                color: 'var(--accent-purple, #a78bfa)',
                 fontSize: 11,
                 lineHeight: 1.5,
               }}
@@ -3880,10 +3879,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             </div>
           )}
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('diagnostics')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('diagnostics')}>
               2 Корректор →
             </button>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('plan')}>
               3 План →
             </button>
           </div>
@@ -3954,7 +3953,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   <div style={{ marginBottom: 8 }}>
                     <b>Почему этот цикл:</b> {explainSelection(best)}
                   </div>
-                  <div style={{ fontSize: 11, color: '#fff' }}>{best.cycle.meta.howItWorks}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>{best.cycle.meta.howItWorks}</div>
                   <button type="button"
                     onClick={() => {
                       try {
@@ -3967,14 +3966,15 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                       }
                     }}
                     style={{
-                      marginTop: 10,
+
+                      minHeight: 44,                      marginTop: 10,
                       width: '100%',
                       padding: 10,
                       borderRadius: 8,
                       border: 'none',
                       cursor: 'pointer',
-                      background: 'linear-gradient(135deg,var(--accent),#00c853)',
-                      color: '#000',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                      color: 'var(--accent-contrast, #06281c)',
                       fontWeight: 700,
                       fontSize: 12,
                     }}
@@ -4027,20 +4027,21 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     gap: 6,
                     marginBottom: 6,
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                   }}
                 >
                   <span>Фильтр активен · найдено {filteredPlCycles.length}</span>
                   <button type="button"
                     onClick={resetAllFilters}
                     style={{
-                      padding: '4px 10px',
+
+                      minHeight: 44,                      padding: '4px 10px',
                       borderRadius: 8,
                       fontSize: 10,
                       fontWeight: 700,
-                      border: '1px solid rgba(255,255,255,0.12)',
-                      background: 'rgba(255,255,255,0.04)',
-                      color: '#fff',
+                      border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
                       cursor: 'pointer',
                     }}
                   >
@@ -4113,9 +4114,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             style={{
               marginTop: 10,
               padding: '8px 12px',
-              borderRadius: 12,
-              background: 'rgba(245,158,11,0.05)',
-              border: '1px solid rgba(245,158,11,0.18)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+              border: '1px solid var(--warning, #ffa502)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -4123,7 +4124,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               flexWrap: 'wrap',
             }}
           >
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #ffa502)' }}>
               🏁 Соревнования сезона ({meetList.length})
               {taperNote ? ` · 📉 тапер в плане (+${taperWeeksToAdd} нед)` : ''}
               {mockMeetOn ? ' · 🎯 mock' : ''}
@@ -4134,11 +4135,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               onClick={() => setSubView('competition')}
               style={{
                 ...BTN_GHOST,
-                minHeight: 36,
+                minHeight: 44,
                 fontSize: 10,
-                border: '1px solid rgba(245,158,11,0.4)',
-                color: '#f59e0b',
-                background: 'rgba(245,158,11,0.1)',
+                border: '1px solid var(--warning, #ffa502)',
+                color: 'var(--warning, #ffa502)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
               }}
               title="Открыть мастерскую тапера: сезон, параметры, тренер, генерация тапер-плана"
             >
@@ -4256,11 +4257,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               style={{
                 marginTop: 10,
                 padding: '8px 12px',
-                borderRadius: 10,
-                background: 'rgba(139,92,246,0.06)',
-                border: '1px solid rgba(139,92,246,0.2)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--accent-purple, #a78bfa)',
                 fontSize: 11,
-                color: '#c4b5fd',
+                color: 'var(--accent-purple, #a78bfa)',
                 lineHeight: 1.5,
               }}
             >
@@ -4275,25 +4276,25 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                         const isBlocked = s.fitMode === 'strict_skip';
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span style={{ color: 'rgba(196,181,253,0.85)' }}>
+                            <span style={{ color: 'var(--accent-purple, #a78bfa)' }}>
                               {s.periodLabel ? `${s.periodLabel}: ` : ''}
                               {s.cycleTitle} · {s.weeks} нед
                             </span>
                             {isShrink && (
-                              <span style={{ color: '#fb923c', fontWeight: 700, fontSize: 10 }}>
+                              <span style={{ color: 'var(--warning, #ffa502)', fontWeight: 700, fontSize: 10 }}>
                                 ⬇ сжат по согласию {s.cycleWeeks}→{s.weeks}
                               </span>
                             )}
                             {isExtend && (
-                              <span style={{ color: '#60a5fa', fontWeight: 700, fontSize: 10 }}>
+                              <span style={{ color: 'var(--info, #1e90ff)', fontWeight: 700, fontSize: 10 }}>
                                 ⬆ растянут по согласию
                               </span>
                             )}
                             {s.fitMode === 'skip' && (
-                              <span style={{ color: '#f59e0b', fontWeight: 700, fontSize: 10 }}>только старт</span>
+                              <span style={{ color: 'var(--warning, #ffa502)', fontWeight: 700, fontSize: 10 }}>только старт</span>
                             )}
                             {isBlocked && (
-                              <span style={{ color: '#ef4444', fontWeight: 700, fontSize: 10 }}>
+                              <span style={{ color: 'var(--danger, #ff4757)', fontWeight: 700, fontSize: 10 }}>
                                 ⛔ без согласия — пропущен
                               </span>
                             )}
@@ -4303,7 +4304,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     </div>
                   )}
                   {seasonNotes.slice(0, 8).map((n, i) => (
-                    <div key={i} style={{ color: 'rgba(196,181,253,0.6)', fontSize: 10 }}>
+                    <div key={i} style={{ color: 'var(--accent-purple, #a78bfa)', fontSize: 10 }}>
                       {n}
                     </div>
                   ))}
@@ -4316,11 +4317,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   <button type="button"
                     style={{
                       ...BTN_GHOST,
-                      minHeight: 32,
+                      minHeight: 44,
                       fontSize: 10,
                       marginLeft: 6,
-                      border: '1px solid rgba(168,85,247,0.4)',
-                      color: '#c4b5fd',
+                      border: '1px solid var(--accent-purple, #a78bfa)',
+                      color: 'var(--accent-purple, #a78bfa)',
                     }}
                     onClick={() => setSubView('settings')}
                   >
@@ -4331,10 +4332,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             </div>
           )}
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('diagnostics')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('diagnostics')}>
               ← 2 Слабые точки + 10 калькуляторов
             </button>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('charts')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('charts')}>
               4 Графики →
             </button>
           </div>
@@ -4369,14 +4370,14 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                       const intensity = w.tonnage / maxT;
                       const bg =
                         intensity > 0.85
-                          ? '#ef4444'
+                          ? 'var(--danger, #ff4757)'
                           : intensity > 0.6
-                            ? '#f59e0b'
+                            ? 'var(--warning, #ffa502)'
                             : intensity > 0.35
-                              ? '#eab308'
+                              ? 'var(--warning, #ffa502)'
                               : intensity > 0.15
-                                ? '#22c55e'
-                                : '#14532d';
+                                ? 'var(--accent, #00e68a)'
+                                : 'var(--accent, #00e68a)';
                       return (
                         <div
                           key={w.week}
@@ -4386,7 +4387,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                             padding: '6px 2px',
                             borderRadius: 6,
                             background: bg,
-                            color: intensity > 0.6 ? '#000' : '#fff',
+                            color: intensity > 0.6 ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                             fontSize: 10,
                             fontWeight: 800,
                             cursor: 'default',
@@ -4397,7 +4398,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                       );
                     })}
                   </div>
-                  <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>
+                  <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 6 }}>
                     Цвет = относительный тонаж недели (зелёный → красный). Наведите на ячейку для сетов/кг.
                     Светло-зелёные — разгрузки/тапер.
                   </div>
@@ -4408,7 +4409,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           {/* 📈 Тренды e1RM из дневника (план: шаг 4 — графики) */}
           <BbCard icon="📈" accent="#60a5fa" title="Тренды e1RM (из дневника тренировок)" style={{ marginTop: 8 }}>
             {e1rmSeries.length === 0 ? (
-              <div style={{ fontSize: 11, color: '#fff' }}>
+              <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                 Нет данных дневника — выполняйте тренировки, и здесь появятся графики приседа/жима/тяги.
               </div>
             ) : (
@@ -4423,7 +4424,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   const px = (i: number) => (i / Math.max(1, pts.length - 1)) * W;
                   const py = (v: number) => H - 3 - ((v - min) / range) * (H - 6);
                   const trend = pts.length >= 2 ? ((pts[pts.length - 1] - pts[0]) / Math.max(1, pts[0])) * 100 : 0;
-                  const dirColor = trend <= -5 ? '#ef4444' : trend <= 1 ? '#eab308' : '#22c55e';
+                  const dirColor = trend <= -5 ? 'var(--danger, #ff4757)' : trend <= 1 ? 'var(--warning, #ffa502)' : 'var(--accent, #00e68a)';
                   return (
                     <div key={s.lift} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: s.color, width: 84, flexShrink: 0 }}>
@@ -4450,7 +4451,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             )}
             {exerciseE1rm.length > 0 && (
               <>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                   Тренд по упражнению:
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
@@ -4459,15 +4460,16 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                       key={e.name}
                       onClick={() => setSelectedTrendEx(selectedTrendEx === e.name ? null : e.name)}
                       style={{
-                        padding: '4px 9px',
-                        borderRadius: 14,
+
+                        minHeight: 44,                        padding: '4px 9px',
+                        borderRadius: 'var(--ath-radius, 14px)',
                         cursor: 'pointer',
                         fontWeight: 600,
                         fontSize: 10,
                         border:
-                          selectedTrendEx === e.name ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)',
-                        background: selectedTrendEx === e.name ? 'var(--accent-dim)' : 'rgba(255,255,255,0.03)',
-                        color: selectedTrendEx === e.name ? 'var(--accent)' : '#fff',
+                          selectedTrendEx === e.name ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background: selectedTrendEx === e.name ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                        color: selectedTrendEx === e.name ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                       }}
                     >
                       {e.name} · {e.e1} кг
@@ -4478,7 +4480,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   (() => {
                     if (exTrendSeries.length < 2) {
                       return (
-                        <div style={{ fontSize: 10, color: '#fff' }}>
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                           нужно ≥2 тренировок с «{selectedTrendEx}» для графика (найдено {exTrendSeries.length})
                         </div>
                       );
@@ -4493,18 +4495,18 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     const py = (v: number) => H - 3 - ((v - min) / range) * (H - 6);
                     return (
                       <div>
-                        <div style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700, marginBottom: 2 }}>
+                        <div style={{ fontSize: 10, color: 'var(--accent, #00e68a)', fontWeight: 700, marginBottom: 2 }}>
                           {selectedTrendEx} · посл: {vals[vals.length - 1]} кг
                         </div>
                         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: 200 }}>
                           <polyline
                             points={exTrendSeries.map((p, i) => `${px(i)},${py(p.e1)}`).join(' ')}
                             fill="none"
-                            stroke="var(--accent)"
+                            stroke="var(--accent, #00e68a)"
                             strokeWidth={1.8}
                           />
                           {exTrendSeries.map((p, i) => (
-                            <circle key={i} cx={px(i)} cy={py(p.e1)} r={2.5} fill="var(--accent)" />
+                            <circle key={i} cx={px(i)} cy={py(p.e1)} r={2.5} fill="var(--accent, #00e68a)" />
                           ))}
                         </svg>
                       </div>
@@ -4514,10 +4516,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             )}
           </BbCard>
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('plan')}>
               ← 3 План
             </button>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('reference')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('reference')}>
               5 Справка и отчёты →
             </button>
           </div>
@@ -4549,10 +4551,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 }}
                 style={{
                   ...BTN_GHOST,
-                  minHeight: 36,
+                  minHeight: 44,
                   fontSize: 11,
-                  border: '1px solid rgba(0,230,138,0.3)',
-                  color: '#00e68a',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                  color: 'var(--accent, #00e68a)',
                 }}
               >
                 🖨 Печать / PDF
@@ -4572,10 +4574,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 }}
                 style={{
                   ...BTN_GHOST,
-                  minHeight: 36,
+                  minHeight: 44,
                   fontSize: 11,
-                  border: '1px solid rgba(96,165,250,0.3)',
-                  color: '#60a5fa',
+                  border: '1px solid var(--info, #1e90ff)',
+                  color: 'var(--info, #1e90ff)',
                 }}
               >
                 📥 Excel (.xlsx)
@@ -4618,17 +4620,17 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           })()}
           {effectiveSrc && (
             <div style={{ marginTop: 10 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa', marginBottom: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', marginBottom: 6 }}>
                 📦 Block View — весь блок
               </div>
               <BlockView plan={effectiveSrc} />
             </div>
           )}
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('charts')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('charts')}>
               ← 4 Графики
             </button>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('competition')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('competition')}>
               🏁 Соревнования →
             </button>
           </div>
@@ -4644,10 +4646,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             sessions={diarySessions}
           />
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('settings')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('settings')}>
               ← 1 Настройки
             </button>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('plan')}>
               3 План →
             </button>
           </div>
@@ -4659,7 +4661,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           icon="🏁"
           accent="#f59e0b"
           title="Тапер/пик в макроцикле (ПЛ)"
-          style={{ margin: '0 0 10px', background: 'rgba(245,158,11,0.05)' }}
+          style={{ margin: '0 0 10px', background: 'var(--warn-soft, rgba(255,165,2,0.14))' }}
         >
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <PopupSelect
@@ -4698,15 +4700,15 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 }
               }}
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 borderRadius: 8,
                 fontSize: 10,
                 fontWeight: 700,
                 cursor: 'pointer',
                 padding: '8px 12px',
-                border: '1px solid rgba(167,139,250,0.4)',
-                color: '#a78bfa',
-                background: 'rgba(139,92,246,0.1)',
+                border: '1px solid var(--accent-purple, #a78bfa)',
+                color: 'var(--accent-purple, #a78bfa)',
+                background: 'var(--surface-2, #181d26)',
               }}
               title="Подобрать схему/весовую цель тапера макроцикла под усталость, ACWR, вес и план ПМ"
             >
@@ -4716,11 +4718,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               onClick={() => setMacroMockMeet((v) => !v)}
               style={{
                 ...BTN_GHOST,
-                minHeight: 40,
+                minHeight: 44,
                 fontSize: 10,
-                border: macroMockMeet ? '1px solid #a78bfa' : '1px solid rgba(255,255,255,0.08)',
-                background: macroMockMeet ? 'rgba(139,92,246,0.15)' : 'rgba(255,255,255,0.02)',
-                color: macroMockMeet ? '#a78bfa' : '#fff',
+                border: macroMockMeet ? '1px solid var(--accent-purple, #a78bfa)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: macroMockMeet ? 'var(--surface-2, #181d26)' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                color: macroMockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)',
               }}
             >
               🎯 Mock meet перед стартом{macroMockMeet ? ' ✓' : ''}
@@ -4731,18 +4733,18 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               onClick={() => setMacroPostMeet((v) => !v)}
               style={{
                 ...BTN_GHOST,
-                minHeight: 36,
+                minHeight: 44,
                 fontSize: 10,
                 flex: 1,
                 minWidth: 180,
-                border: macroPostMeet ? '1px solid #34d399' : '1px solid rgba(255,255,255,0.08)',
-                background: macroPostMeet ? 'rgba(52,211,153,0.12)' : 'rgba(255,255,255,0.02)',
-                color: macroPostMeet ? '#34d399' : '#fff',
+                border: macroPostMeet ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: macroPostMeet ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                color: macroPostMeet ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
               }}
             >
               🔄 Пост-старт восстановление{macroPostMeet ? ' ✓' : ''}
             </button>
-            <span style={{ alignSelf: 'center', fontSize: 10, color: '#fff', flex: 2, minWidth: 200 }}>
+            <span style={{ alignSelf: 'center', fontSize: 10, color: 'var(--text, #f8fafc)', flex: 2, minWidth: 200 }}>
               Применяется при «✓ Применить макроцикл»: тапер к peak-блокам, прикиды на неделях соревнований, mock meet и
               пост-разгрузка — для КАЖДОГО старта.
             </span>
@@ -4846,10 +4848,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           <div style={H}>🔧 Инструменты планирования</div>
           <PlannerToolsPanel mode="pl" />
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('macro')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('macro')}>
               ← 🗓 Годовой план
             </button>
-            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('competition')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }} onClick={() => setSubView('competition')}>
               🏁 Соревнования →
             </button>
           </div>
@@ -4891,7 +4893,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       {/* P0-1: одноразовая проверка даты старта (после массового «съезда» дат) */}
       {meetDateAsk && (
         <TrainingModal title="🏁 Проверьте дату старта" onClose={() => resolveMeetDateAsk(meetDateAsk.id, null)}>
-          <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 10 }}>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5, marginBottom: 10 }}>
             В сохранённом плане старт «{meetDateAsk.name}» стоит на <b>{meetDateAsk.date}</b>. Раньше дата
             пересчитывалась из «недель до старта» и могла «съехать» ближе к сегодняшнему дню. Эта дата верна?
           </div>
@@ -4903,10 +4905,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             style={{
               width: '100%',
               padding: '10px',
-              borderRadius: 10,
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.14)',
-              color: '#fff',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              color: 'var(--text, #f8fafc)',
               fontSize: 13,
               minHeight: 44,
               boxSizing: 'border-box',
@@ -4919,10 +4921,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               style={{
                 flex: 1,
                 padding: '10px',
-                borderRadius: 10,
-                border: '1px solid rgba(34,197,94,0.35)',
-                background: 'rgba(34,197,94,0.12)',
-                color: '#4ade80',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                color: 'var(--accent, #00e68a)',
                 fontWeight: 800,
                 fontSize: 12,
                 cursor: 'pointer',
@@ -4937,10 +4939,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               style={{
                 flex: 1,
                 padding: '10px',
-                borderRadius: 10,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
                 border: 'none',
-                background: 'linear-gradient(135deg,#f59e0b,#d97706)',
-                color: '#fff',
+                background: 'var(--warning, #ffa502)',
+                color: 'var(--text, #f8fafc)',
                 fontWeight: 800,
                 fontSize: 12,
                 cursor: 'pointer',
@@ -4962,7 +4964,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'rgba(0,0,0,0.85)',
+            background: 'rgba(6, 8, 12, 0.82)',
             padding: 16,
           }}
           onClick={() => setResetAsk(false)}
@@ -4972,16 +4974,16 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             style={{
               width: '100%',
               maxWidth: 400,
-              borderRadius: 16,
-              background: '#18181b',
-              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
               padding: 16,
               boxSizing: 'border-box',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+              boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#fb7185', marginBottom: 8 }}>🔄 Начать заново?</div>
-            <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 12 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--danger, #ff4757)', marginBottom: 8 }}>🔄 Начать заново?</div>
+            <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5, marginBottom: 12 }}>
               Собранный план и все правки будут сброшены. Параметры останутся на месте — можно собрать план заново.
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -4990,10 +4992,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 style={{
                   flex: 1,
                   padding: '10px',
-                  borderRadius: 10,
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   background: 'transparent',
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -5007,11 +5009,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 style={{
                   flex: 1,
                   padding: '10px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,#f43f5e,#e11d48)',
-                  color: '#fff',
+                  background: 'var(--danger, #ff4757)',
+                  color: 'var(--text, #f8fafc)',
                   fontWeight: 800,
                   fontSize: 12,
                   minHeight: 44,

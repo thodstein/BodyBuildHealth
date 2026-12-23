@@ -79,7 +79,7 @@ const GOOD_BTN_STYLE: React.CSSProperties = {
   flex: '1 1 120px',
   minHeight: 44,
   background: 'rgba(48,209,88,0.16)',
-  border: '0.5px solid rgba(48,209,88,0.40)',
+  border: '1px solid rgba(48,209,88,0.40)',
   color: TEXT_1,
 };
 
@@ -88,7 +88,7 @@ const NO_LIFT_BTN_STYLE: React.CSSProperties = {
   flex: '1 1 120px',
   minHeight: 44,
   background: 'rgba(255,159,10,0.16)',
-  border: '0.5px solid rgba(255,159,10,0.40)',
+  border: '1px solid rgba(255,159,10,0.40)',
   color: TEXT_1,
 };
 
@@ -637,8 +637,8 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
                       gap: 6,
                       padding: '8px 10px',
                       borderRadius: 12,
-                      border: `0.5px solid ${isCurrent ? 'rgba(0,230,138,0.42)' : 'rgba(255,255,255,0.08)'}`,
-                      background: isCurrent ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.02)',
+                      border: `1px solid ${isCurrent ? 'rgba(0,230,138,0.42)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                      background: isCurrent ? 'rgba(0,230,138,0.06)' : 'var(--surface-2, #181d26)',
                     }}
                   >
                     <div style={{ ...ROW, gap: 8 }}>
@@ -821,8 +821,8 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
             fontSize: 11,
             lineHeight: 1.5,
             color: TEXT_1,
-            background: 'rgba(58,58,60,0.55)',
-            border: '0.5px solid rgba(255,255,255,0.10)',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             borderRadius: 10,
             padding: '10px 12px',
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',

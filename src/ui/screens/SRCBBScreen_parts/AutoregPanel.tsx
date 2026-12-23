@@ -8,15 +8,15 @@ import { autoregulate, type AutoregOutput } from '../../../engines/autoregulatio
 import { getProfile, updateSection } from '../../../core/profile-manager';
 import { useEditorToast } from '../TrainingScreen_parts/EditorToast';
 
-const CARD: React.CSSProperties = { background: 'var(--glass-bg)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 'var(--radius-sm)', padding: 12, margin: '6px 0' };
-const ACCENT = '#00e68a';
-const IN: React.CSSProperties = { background: '#18181b', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '8px', minHeight: 38, width: '100%', boxSizing: 'border-box' as const };
-const SEL: React.CSSProperties = { ...IN, minHeight: 40 };
-const LABEL: React.CSSProperties = { color: '#fff', fontSize: 11, margin: '4px 0 2px' };
-const H: React.CSSProperties = { color: '#fff', fontSize: 14, fontWeight: 600, margin: '4px 0 6px' };
-const SMALL: React.CSSProperties = { color: '#fff', fontSize: 12, lineHeight: 1.4 };
+const CARD: React.CSSProperties = { background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', padding: 12, margin: '6px 0', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
+const ACCENT = 'var(--accent, #00e68a)';
+const IN: React.CSSProperties = { background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius-sm, 10px)', padding: '8px', minHeight: 48, width: '100%', boxSizing: 'border-box' as const };
+const SEL: React.CSSProperties = { ...IN, minHeight: 44 };
+const LABEL: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 11, margin: '4px 0 2px' };
+const H: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 14, fontWeight: 600, margin: '4px 0 6px' };
+const SMALL: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 12, lineHeight: 1.4 };
 
-const dirColor = (d: string) => d === 'increase' ? ACCENT : d === 'decrease' ? '#ef4444' : '#a1a1aa';
+const dirColor = (d: string) => d === 'increase' ? ACCENT : d === 'decrease' ? 'var(--danger, #ff4757)' : 'var(--text-muted, rgba(248,250,252,0.58))';
 const dirLabel = (d: string) => d === 'increase' ? '↑ увеличить' : d === 'decrease' ? '↓ уменьшить' : '→ держать';
 
 export const AutoregPanel: React.FC = () => {
@@ -93,17 +93,17 @@ export const AutoregPanel: React.FC = () => {
     <div className="pl-autoreg">
       {ToastNode}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-        <div><div style={LABEL}>Готовность (PRI), %</div><input style={IN} type="number" min={0} max={100} value={readiness} onChange={e => setReadiness(+e.target.value)} /></div>
-        <div><div style={LABEL}>Усталость, %</div><input style={IN} type="number" min={0} max={100} value={fatigue} onChange={e => setFatigue(+e.target.value)} /></div>
-        <div><div style={LABEL}>Восстановление, %</div><input style={IN} type="number" min={0} max={100} value={recovery} onChange={e => setRecovery(+e.target.value)} /></div>
+        <div><div style={LABEL}>Готовность (PRI), %</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={0} max={100} value={readiness} onChange={e => setReadiness(+e.target.value)} /></div>
+        <div><div style={LABEL}>Усталость, %</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={0} max={100} value={fatigue} onChange={e => setFatigue(+e.target.value)} /></div>
+        <div><div style={LABEL}>Восстановление, %</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={0} max={100} value={recovery} onChange={e => setRecovery(+e.target.value)} /></div>
         <div><div style={LABEL}>Цель</div><select style={SEL} value={goal} onChange={e => setGoal(e.target.value as any)}>
           <option value="strength">Сила</option>
           <option value="hypertrophy">Гипертрофия</option>
         </select></div>
-        <div><div style={LABEL}>План. интенсивность %1RM</div><input style={IN} type="number" min={50} max={100} value={intensity} onChange={e => setIntensity(+e.target.value)} /></div>
-        <div><div style={LABEL}>План. сеты/упр</div><input style={IN} type="number" min={1} max={10} value={sets} onChange={e => setSets(+e.target.value)} /></div>
-        <div><div style={LABEL}>План. повт</div><input style={IN} type="number" min={1} max={20} value={reps} onChange={e => setReps(+e.target.value)} /></div>
-        <div><div style={LABEL}>План. частота дн/нед</div><input style={IN} type="number" min={1} max={7} value={freq} onChange={e => setFreq(+e.target.value)} /></div>
+        <div><div style={LABEL}>План. интенсивность %1RM</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={50} max={100} value={intensity} onChange={e => setIntensity(+e.target.value)} /></div>
+        <div><div style={LABEL}>План. сеты/упр</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={1} max={10} value={sets} onChange={e => setSets(+e.target.value)} /></div>
+        <div><div style={LABEL}>План. повт</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={1} max={20} value={reps} onChange={e => setReps(+e.target.value)} /></div>
+        <div><div style={LABEL}>План. частота дн/нед</div><input style={{ ...(IN), minHeight: 48 }} type="number" min={1} max={7} value={freq} onChange={e => setFreq(+e.target.value)} /></div>
       </div>
 
       <div style={{ display: 'flex', gap: 8, margin: '10px 0', flexWrap: 'wrap' }}>
@@ -111,31 +111,31 @@ export const AutoregPanel: React.FC = () => {
           onClick={autofillFromProfile}
           aria-label="Загрузить из Профиля"
           style={{
-            flex: 1, minHeight: 40, padding: '10px 14px', borderRadius: 8, cursor: 'pointer',
-            background: 'rgba(99,102,241,0.15)', color: '#818cf8', fontWeight: 700, fontSize: 12,
-            border: '1px solid rgba(99,102,241,0.3)',
+            flex: 1, minHeight: 44, padding: '10px 14px', borderRadius: 8, cursor: 'pointer',
+            background: 'var(--surface-2, #181d26)', color: 'var(--accent-purple, #a78bfa)', fontWeight: 700, fontSize: 12,
+            border: '1px solid var(--accent-purple, #a78bfa)',
           }}
         >📋 Из профиля</button>
         <button
           onClick={saveToProfile}
           aria-label="Сохранить в Профиль"
           style={{
-            flex: 1, minHeight: 40, padding: '10px 14px', borderRadius: 8, cursor: 'pointer',
-            background: 'rgba(0,230,138,0.15)', color: '#00e68a', fontWeight: 700, fontSize: 12,
-            border: '1px solid rgba(0,230,138,0.3)',
+            flex: 1, minHeight: 44, padding: '10px 14px', borderRadius: 8, cursor: 'pointer',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontWeight: 700, fontSize: 12,
+            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
           }}
         >💾 Сохранить в профиль</button>
       </div>
       {lastSavedAt && (
-        <div style={{ fontSize: 10, color: '#fff', marginBottom: 6, textAlign: 'center' }}>
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 6, textAlign: 'center' }}>
           ✓ Сохранено: {new Date(lastSavedAt).toLocaleTimeString('ru')}
         </div>
       )}
 
       {out && (
         <div>
-          {out.sessionCancelled && <div style={{ ...CARD, borderColor: '#ef4444' }}><div style={{ color: '#ef4444', fontWeight: 700 }}>🛑 Сессия отменена — критическая неготовность.</div></div>}
-          {out.sessionDowngraded && !out.sessionCancelled && <div style={{ ...CARD, borderColor: '#f59e0b' }}><div style={{ color: '#f59e0b', fontWeight: 700 }}>⚠ Сессия даунгрейдится — высокая суставная/накопленная усталость.</div></div>}
+          {out.sessionCancelled && <div style={{ ...CARD, borderColor: 'var(--danger, #ff4757)' }}><div style={{ color: 'var(--danger, #ff4757)', fontWeight: 700 }}>🛑 Сессия отменена — критическая неготовность.</div></div>}
+          {out.sessionDowngraded && !out.sessionCancelled && <div style={{ ...CARD, borderColor: 'var(--warning, #ffa502)' }}><div style={{ color: 'var(--warning, #ffa502)', fontWeight: 700 }}>⚠ Сессия даунгрейдится — высокая суставная/накопленная усталость.</div></div>}
 
           <div style={CARD}>
             <div style={H}>📋 Решения авто-регуляции</div>
@@ -152,13 +152,13 @@ export const AutoregPanel: React.FC = () => {
 };
 
 const DecisionRow: React.FC<{ label: string; dir: string; extra: string; reasons: string[] }> = ({ label, dir, extra, reasons }) => (
-  <div style={{ padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+  <div style={{ padding: '6px 0', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <span style={{ color: '#fff', fontSize: 12, fontWeight: 600 }}>{label}</span>
+      <span style={{ color: 'var(--text, #f8fafc)', fontSize: 12, fontWeight: 600 }}>{label}</span>
       <span style={{ color: dirColor(dir), fontSize: 12, fontWeight: 700 }}>{dirLabel(dir)}</span>
     </div>
     <div style={{ ...SMALL, marginTop: 2 }}>{extra}</div>
-    {reasons.length > 0 && <div style={{ ...SMALL, color: '#fff', marginTop: 2 }}>• {reasons.join(' • ')}</div>}
+    {reasons.length > 0 && <div style={{ ...SMALL, color: 'var(--text, #f8fafc)', marginTop: 2 }}>• {reasons.join(' • ')}</div>}
   </div>
 );
 

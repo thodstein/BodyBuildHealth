@@ -65,7 +65,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'intel',
       title: 'Интеллект тренировки',
       icon: '⚡',
-      accent: '#00e68a',
+      accent: 'var(--accent, #00e68a)',
       short: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз',
       desc: 'ACWR/Banister/monotony · сон/HRV/готовность · PRI/RPE-вес · Хольт/what-if — один снапшот, без дублей',
       render: () => <UnifiedIntelligenceHub />,
@@ -74,7 +74,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'strength',
       title: 'Анализ силы',
       icon: '🏋️',
-      accent: '#3b82f6',
+      accent: 'var(--info, #1e90ff)',
       short: '1RM (7 формул), VBT, относительная сила, нормативы, аналитика',
       desc: 'Один снапшот пол/вес/присед/жим/тяга → 5 секций: 1RM · VBT · отн.сила · нормативы · аналитика',
       render: () => <StrengthAnalysisHub />,
@@ -83,7 +83,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'diagnostics',
       title: 'Диагностика движения',
       icon: '🔬',
-      accent: '#60a5fa',
+      accent: 'var(--info, #1e90ff)',
       short: '9 лифтов: углы, траектория штанги, скорость, видео',
       desc: 'Мастер 9 движений + мёртвые точки + лимитеры + VBT + видео — точечные коррекции в план',
       render: () => <DiagnosticsWrap />,
@@ -92,7 +92,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'joints',
       title: 'Суставы и ортопедия',
       icon: '🦴',
-      accent: '#f43f5e',
+      accent: 'var(--danger, #ff4757)',
       short: 'JSI теплокарта · анатомия · нагрузка · прехаб · видео',
       desc: '9 блоков в одном скролле: JSI → анатомия → нагрузка → геометрия → прехаб → недельный план → видео',
       render: () => <JointMasterCard />,
@@ -101,7 +101,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'volume',
       title: 'Объём-хаб',
       icon: '📐',
-      accent: '#22c55e',
+      accent: 'var(--success, #22c55e)',
       short: 'MEV/MAV/MRV · тоннаж/КПШ · блины',
       desc: 'Один расчёт объёма: пер-мышца MEV/MAV/MRV · тоннаж/КПШ/УОИ · блины 8 грифов — без дублей',
       render: () => <VolumeHub division="pl" initialMode="volume" />,
@@ -110,7 +110,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'tempo',
       title: 'Темп повторений',
       icon: '⏱️',
-      accent: '#f59e0b',
+      accent: 'var(--warning, #ffa502)',
       short: 'Эксцентрика/пауза/концентрика/пауза по цели — полный контроль TUT (дубль Интеллекта).',
       desc: 'Темп по цели тренировки: эксцентрика/паузы/концентрика — один источник (Интеллект → Темп)',
       render: () => <TempoTab />,
@@ -119,7 +119,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'lab',
       title: 'Лаборатория упражнений',
       icon: '🧬',
-      accent: '#06b6d4',
+      accent: 'var(--accent-cyan, #38bdf8)',
       short: 'Подбор · техника · PRO+замена · сравнение',
       desc: '4 шага: подбор+нагрузка/блины/тоннаж/1RM/VBT + техника + force-векторы + сравнение — каталог drawer',
       render: () => <ExerciseLabMerged />,
@@ -128,7 +128,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'tools',
       title: 'PRI / схема повторов',
       icon: '🧠',
-      accent: '#8b5cf6',
+      accent: 'var(--accent-purple, #a78bfa)',
       short: 'PRI готовность → объём/RIR + схема повторов',
       desc: 'PRI-тест Masuda → целевой объём/RIR + схема повторов — источник Helms/RPE/RIR',
       render: () => <ToolsHub />,
@@ -137,7 +137,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'mixes',
       title: 'Миксы',
       icon: '🧪',
-      accent: '#ec4899',
+      accent: 'var(--accent-pink, #f472b6)',
       short: 'Тренировочные + пресеты здоровья',
       desc: 'Тренировочные (памп/сила/фокус пред/интра/пост) + 7 пресетов здоровья — ISSN/Examine',
       render: () => <MixHub />,
@@ -146,7 +146,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'metabolic',
       title: 'Метаболика',
       icon: '⚖️',
-      accent: '#38bdf8',
+      accent: 'var(--accent-cyan, #38bdf8)',
       short: 'Вода · шаги · КБЖУ · жир · кортизол',
       desc: '16 режимов: EFSA/Mifflin/Navy/HPA — один снапшот с/без ААС, переключатель натурал/ААС',
       render: () => <MetabolicHub />,
@@ -159,7 +159,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'tempo',
       title: 'Темп повторений',
       icon: '⏱️',
-      accent: '#f59e0b',
+      accent: 'var(--warning, #ffa502)',
       short: 'Эксцентрика/пауза/концентрика/пауза по цели — полный контроль TUT (источник: Интеллект → Темп).',
       desc: 'Темп по цели тренировки: эксцентрика/паузы/концентрика — один источник (Интеллект → Темп)',
       render: () => <TempoTab />,
@@ -169,7 +169,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'intel',
       title: 'Интеллект тренировки',
       icon: '⚡',
-      accent: '#00e68a',
+      accent: 'var(--accent, #00e68a)',
       short: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз',
       desc: 'ACWR/Banister/monotony · сон/HRV/готовность · PRI/RPE-вес · Хольт/what-if — один снапшот, без дублей',
       render: () => <UnifiedIntelligenceHub />,
@@ -178,7 +178,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'strength',
       title: 'Анализ силы',
       icon: '🏋️',
-      accent: '#3b82f6',
+      accent: 'var(--info, #1e90ff)',
       short: '1RM (7 формул), VBT, относительная сила, нормативы, аналитика',
       desc: 'Один снапшот пол/вес/присед/жим/тяга → 5 секций: 1RM · VBT · отн.сила · нормативы · аналитика',
       render: () => <StrengthAnalysisHub />,
@@ -187,7 +187,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'diagnostics',
       title: 'Диагностика движения',
       icon: '🔬',
-      accent: '#60a5fa',
+      accent: 'var(--info, #1e90ff)',
       short: '9 лифтов: углы, траектория штанги, скорость, видео',
       desc: 'Мастер 9 движений + мёртвые точки + лимитеры + VBT + видео — точечные коррекции в план',
       render: () => <DiagnosticsWrap />,
@@ -196,7 +196,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'joints',
       title: 'Суставы и ортопедия',
       icon: '🦴',
-      accent: '#f43f5e',
+      accent: 'var(--danger, #ff4757)',
       short: 'JSI теплокарта · анатомия · нагрузка · прехаб · видео',
       desc: '9 блоков в одном скролле: JSI → анатомия → нагрузка → геометрия → прехаб → недельный план → видео',
       render: () => <JointMasterCard />,
@@ -205,7 +205,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'volume',
       title: 'Объём-хаб',
       icon: '📐',
-      accent: '#22c55e',
+      accent: 'var(--success, #22c55e)',
       short: 'MEV/MAV/MRV · тоннаж/КПШ · блины',
       desc: 'Один расчёт объёма: пер-мышца MEV/MAV/MRV · тоннаж/КПШ/УОИ · блины 8 грифов — без дублей',
       render: () => <VolumeHub division="bb" />,
@@ -214,7 +214,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'lab',
       title: 'Лаборатория упражнений',
       icon: '🧬',
-      accent: '#06b6d4',
+      accent: 'var(--accent-cyan, #38bdf8)',
       short: 'Подбор · техника · PRO+замена · сравнение',
       desc: '4 шага: подбор+нагрузка/блины/тоннаж/1RM/VBT + техника + force-векторы + сравнение — каталог drawer',
       render: () => <ExerciseLabMerged />,
@@ -223,7 +223,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'mixes',
       title: 'Миксы',
       icon: '🧪',
-      accent: '#ec4899',
+      accent: 'var(--accent-pink, #f472b6)',
       short: 'Тренировочные + пресеты здоровья',
       desc: 'Тренировочные (памп/сила/фокус пред/интра/пост) + 7 пресетов здоровья — ISSN/Examine',
       render: () => <MixHub />,
@@ -232,7 +232,7 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       id: 'metabolic',
       title: 'Метаболика',
       icon: '⚖️',
-      accent: '#38bdf8',
+      accent: 'var(--accent-cyan, #38bdf8)',
       short: 'Вода · шаги · КБЖУ · жир · кортизол',
       desc: '16 режимов: EFSA/Mifflin/Navy/HPA — один снапшот с/без ААС, переключатель натурал/ААС',
       render: () => <MetabolicHub />,
@@ -247,17 +247,16 @@ const TITLE_RU: Record<'pl' | 'bb', string> = {
 
 // — красивые раскрывающиеся карточки —
 const cardStyle = (accent: string, open: boolean): React.CSSProperties => ({
-  background: open ? `linear-gradient(135deg, ${accent}0F, rgba(24,24,27,0.50))` : 'rgba(24,24,27,0.42)',
-  border: `1px solid ${open ? accent + '28' : 'rgba(255,255,255,0.07)'}`,
+  background: open ? 'var(--surface-2, #181d26)' : 'var(--surface-1, #12161d)',
+  border: `1px solid ${open ? accent : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
   borderLeft: `3px solid ${accent}`,
-  borderRadius: 14,
+  borderRadius: 'var(--ath-radius, 14px)',
   overflow: 'hidden',
   margin: '8px 0',
-  backdropFilter: 'blur(12px)' as any,
-  boxShadow: open ? `0 4px 16px ${accent}14, inset 0 1px 0 rgba(255,255,255,0.04)` : '0 2px 8px rgba(0,0,0,0.18)',
-  transition: 'all 0.2s ease',
+  boxShadow: open ? 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))' : 'none',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease',
 });
-const headerBtnStyle = (accent: string, open: boolean): React.CSSProperties => ({
+const headerBtnStyle = (open: boolean): React.CSSProperties => ({
   width: '100%',
   display: 'flex',
   alignItems: 'center',
@@ -266,24 +265,22 @@ const headerBtnStyle = (accent: string, open: boolean): React.CSSProperties => (
   cursor: 'pointer',
   border: 'none',
   textAlign: 'left' as const,
-  background: open
-    ? `linear-gradient(135deg, ${accent}16, rgba(255,255,255,0.02))`
-    : `linear-gradient(135deg, ${accent}0C, transparent)`,
-  borderBottom: open ? `1px solid ${accent}14` : 'none',
-  transition: 'all 0.2s ease',
-  minHeight: 0,
+  background: 'transparent',
+  borderBottom: open ? '1px solid var(--border-subtle, rgba(255,255,255,0.08))' : 'none',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease',
+  minHeight: 44,
 });
 
 export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => {
   const [openId, setOpenId] = useState<string | null>(null);
   const tools = TOOLS[mode] || [];
   return (
-    <div className="train-plannertools" style={{ marginTop: 6, minWidth: 0, maxWidth: '100%' }}>
+    <div className="train-plannertools ath-scope" style={{ marginTop: 6, minWidth: 0, maxWidth: '100%' }}>
       <div
         style={{
           fontSize: 12,
           fontWeight: 800,
-          color: 'var(--accent)',
+          color: 'var(--accent, #00e68a)',
           margin: '8px 0 4px',
           textTransform: 'uppercase',
           letterSpacing: 0.3,
@@ -294,13 +291,13 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
       <div
         style={{
           fontSize: 10,
-          color: '#fff',
+          color: 'var(--text-dim, rgba(248,250,252,0.68))',
           marginBottom: 8,
           lineHeight: 1.4,
           padding: '6px 10px',
-          borderRadius: 9,
-          background: 'rgba(255,255,255,0.03)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         {TITLE_RU[mode]} — каждый инструмент — отдельная красивая карточка. Раскройте — он откроется прямо здесь с
@@ -313,24 +310,24 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
             <button
               onClick={() => setOpenId(open ? null : t.id)}
               aria-expanded={open}
-              style={headerBtnStyle(t.accent, open)}
+              style={headerBtnStyle(open)}
             >
               <span
                 style={{
                   width: 30,
                   height: 30,
-                  borderRadius: 9,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
-                  background: `linear-gradient(135deg, ${t.accent}, ${t.accent}CC)`,
-                  color: open ? '#000' : '#fff',
+                  background: 'var(--surface-2, #181d26)',
+                  color: t.accent,
                   fontSize: 15,
                   fontWeight: 800,
-                  boxShadow: `0 2px 10px ${t.accent}35`,
-                  border: `1px solid ${t.accent}55`,
-                  transition: 'all 0.2s',
+                  boxShadow: 'none',
+                  border: `1px solid ${t.accent}`,
+                  transition: 'background-color 0.14s ease, border-color 0.14s ease',
                 }}
               >
                 {t.icon}
@@ -340,7 +337,7 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
                   style={{
                     fontSize: 12,
                     fontWeight: 800,
-                    color: open ? t.accent : '#fff',
+                    color: open ? t.accent : 'var(--text, #f8fafc)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 6,
@@ -354,8 +351,8 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
                         fontSize: 8,
                         padding: '2px 6px',
                         borderRadius: 20,
-                        background: `${t.accent}18`,
-                        border: `1px solid ${t.accent}28`,
+                        background: 'var(--surface-2, #181d26)',
+                        border: `1px solid ${t.accent}`,
                         color: t.accent,
                         fontWeight: 800,
                         letterSpacing: 0.3,
@@ -369,8 +366,7 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
                 <span
                   style={{
                     fontSize: 10,
-                    color: '#fff',
-                    opacity: 0.72,
+                    color: 'var(--text-muted, rgba(248,250,252,0.58))',
                     display: 'block',
                     marginTop: 1,
                     lineHeight: 1.3,
@@ -391,13 +387,13 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
-                  background: open ? `${t.accent}18` : 'rgba(255,255,255,0.06)',
-                  border: `1px solid ${open ? t.accent + '28' : 'rgba(255,255,255,0.08)'}`,
-                  color: open ? t.accent : 'rgba(255,255,255,0.5)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: `1px solid ${open ? t.accent : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                  color: open ? t.accent : 'var(--text-muted, rgba(248,250,252,0.58))',
                   fontSize: 10,
                   fontWeight: 800,
                   transform: open ? 'rotate(0deg)' : 'rotate(-90deg)',
-                  transition: 'all 0.2s',
+                  transition: 'transform 0.14s ease, border-color 0.14s ease',
                 }}
               >
                 {open ? '▼' : '▶'}
@@ -411,12 +407,12 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
                   minWidth: 0,
                   maxWidth: '100%',
                   overflowX: 'hidden',
-                  background: 'rgba(0,0,0,0.10)',
+                  background: 'transparent',
                 }}
               >
                 <Suspense
                   fallback={
-                    <div style={{ padding: '18px 12px', textAlign: 'center', fontSize: 12, color: 'var(--text-dim)' }}>
+                    <div style={{ padding: '18px 12px', textAlign: 'center', fontSize: 12, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                       Загрузка…
                     </div>
                   }
@@ -433,16 +429,16 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
           style={{
             marginTop: 8,
             padding: '8px 10px',
-            borderRadius: 10,
-            background: 'rgba(0,230,138,0.06)',
-            border: '1px solid rgba(0,230,138,0.14)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             fontSize: 10,
-            color: '#fff',
+            color: 'var(--text-dim, rgba(248,250,252,0.68))',
             lineHeight: 1.45,
             textAlign: 'center',
           }}
         >
-          Все инструменты Интеллекта теперь внутри ПЛ-авто → <b style={{ color: '#00e68a' }}>Инструменты</b>. Дубли
+          Все инструменты Интеллекта теперь внутри ПЛ-авто → <b style={{ color: 'var(--accent, #00e68a)' }}>Инструменты</b>. Дубли
           убраны — один снапшот питает всё.
         </div>
       )}

@@ -74,7 +74,7 @@ const PlannerToastHost: React.FC = () => {
       {toasts.map(t => {
         const c = TOAST_COLORS[t.type] || TOAST_COLORS.success;
         return (
-          <div key={t.id} role="status" style={{ width: '100%', padding: '10px 14px', borderRadius: 12, background: c.bg, border: `1px solid ${c.border}`, color: c.text, fontSize: 11, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,0.35)', backdropFilter: 'blur(10px)', textAlign: 'center', wordBreak: 'break-word' }}>
+          <div key={t.id} role="status" style={{ width: '100%', padding: '10px 14px', borderRadius: 12, background: c.bg, border: `1px solid ${c.border}`, color: c.text, fontSize: 11, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,0.35)', textAlign: 'center', wordBreak: 'break-word' }}>
             {t.msg}
           </div>
         );
@@ -178,24 +178,23 @@ const IndividualPlanInner: React.FC<{ embedded?: boolean }> = ({ embedded }) => 
       <div className="plan-root" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 12, maxWidth: 560, margin: '0 auto', paddingLeft: 2, paddingRight: 2 }}>
         <div className="plan-tabbar plan-tabbar-sticky" style={{
           display:'flex', gap:4, padding:4, overflowX:'auto', scrollbarWidth:'none',
-          background:'linear-gradient(180deg, rgba(32,32,36,0.92), rgba(18,18,20,0.96))',
-          border:'1px solid rgba(255,255,255,0.07)', borderRadius:16,
-          boxShadow:'0 8px 28px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06)',
-          backdropFilter:'blur(14px)', WebkitBackdropFilter:'blur(14px)',
-          position: 'static', top: 0, zIndex: 20,
+          background:'var(--surface-1, #12161d)',
+          border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:'var(--ath-radius, 14px)',
+          boxShadow:'none',
+          position: 'static', top: 'auto', zIndex: 1,
         }}>
           {visibleTabs.map(t => {
             const active = activeTab === t.key;
             return (
               <button key={t.key} onClick={() => setTab(t.key)} className="plan-tab" data-active={active} style={{
-                flexShrink:0, padding:'9px 14px', borderRadius:12, cursor:'pointer', minHeight: 38,
+                flexShrink:0, padding:'9px 14px', borderRadius:'var(--ath-radius-sm, 10px)', cursor:'pointer', minHeight: 38,
                 fontSize: 12, fontWeight: active ? 800 : 600, letterSpacing:'-0.2px',
-                border: active ? '1px solid rgba(0,230,138,0.38)' : '1px solid transparent',
-                background: active ? 'linear-gradient(135deg,#00e68a 0%, #00c8a0 46%, #00b894 100%)' : 'transparent',
-                color: active ? '#0A0A0A' : '#fff',
-                boxShadow: active ? '0 4px 16px rgba(0,230,138,0.32), inset 0 1px 0 rgba(255,255,255,0.22)' : 'none',
-                transform: active ? 'translateY(-0.5px)' : 'none',
-                transition:'all 0.22s cubic-bezier(0.16,1,0.3,1)',
+                border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid transparent',
+                background: active ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'transparent',
+                color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
+                boxShadow: 'none',
+                transform: 'none',
+                transition:'background 0.18s ease, color 0.18s ease, border-color 0.18s ease',
                 display:'inline-flex', alignItems:'center', gap:6,
               }}>
                 <span style={{ fontSize: 13, lineHeight: 1, filter: active ? 'none' : 'grayscale(0.12)' }}>{t.icon}</span>{t.label}
@@ -376,7 +375,7 @@ const ReportTab: React.FC = () => {
       <div style={{ display:'flex', gap:6, marginBottom:8, flexWrap:'wrap' }}>
         <button type="button" onClick={() => runReport(reportSource)} style={{
           flex:1, minHeight:44, padding:'10px 16px', borderRadius:10, cursor:'pointer', fontSize:11, fontWeight:800,
-          background:'linear-gradient(135deg,#00e68a,#00c8a0)', border:'none', color:'#000',
+          background:'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', border:'none', color:'var(--accent-contrast, #06281c)',
         }}>📊 Сгенерировать отчёт</button>
         {r && (
           <>

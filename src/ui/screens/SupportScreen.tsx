@@ -613,16 +613,15 @@ export const SupportScreen: React.FC<{
     borderRadius: 12,
     fontSize: 12,
     cursor: 'pointer',
-    background: 'rgba(255,255,255,0.06)',
-    border: '1px solid rgba(255,255,255,0.08)',
-    color: 'rgba(255,255,255,0.75)',
+    background: 'var(--surface-2, #181d26)',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    color: 'var(--text-secondary, rgba(248,250,252,0.82))',
     fontWeight: 700,
     whiteSpace: 'nowrap' as const,
     minHeight: 34,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    backdropFilter: 'blur(10px)',
   };
   const BackNav = ({ homeLabel = '← На главную' }: { homeLabel?: string }) => (
     <div
@@ -5829,21 +5828,11 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
     <Suspense fallback={<SupportLazyFallback />}>
       <div
         ref={rootRef}
-        className={`screen support-screen support-root${supApk}`}
+        className={`screen support-screen support-root ath-scope${supApk}`}
         data-sup="root"
         data-sec={section}
         data-ptab={protocolTab || undefined}
         style={{
-          paddingTop:
-            section === 'protocols'
-              ? '60px'
-              : section === 'generator'
-                ? '108px'
-                : section === 'info' || calcView === 'info' || calcView === 'peptides'
-                  ? '112px'
-                  : section !== 'home'
-                    ? '56px'
-                    : '12px',
           paddingBottom: `calc(16px + var(--nav-height, 68px) + env(safe-area-inset-bottom, 0px))`,
           overflowY: 'auto',
           overflowX: 'clip',
@@ -5857,17 +5846,11 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
             className="support-topbar"
             data-sup="topbar"
             style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              zIndex: 150,
+              position: 'relative',
               paddingTop: 'env(safe-area-inset-top, 0px)',
-              background: 'rgba(10,10,10,0.78)',
-              backdropFilter: 'blur(16px) saturate(150%)',
-              WebkitBackdropFilter: 'blur(16px) saturate(150%)',
-              borderBottom: '1px solid rgba(255,255,255,0.07)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
+              background: 'var(--surface-1, #12161d)',
+              borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: 'none',
             }}
           >
             <div
@@ -5875,7 +5858,7 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
                 display: 'flex',
                 gap: 6,
                 padding: '6px 12px',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
+                borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 alignItems: 'center',
                 overflowX: 'auto',
               }}
@@ -5915,10 +5898,17 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
                     cursor: 'pointer',
                     flexShrink: 0,
                     minHeight: 34,
-                    background: genTab === id ? 'var(--accent)' : 'rgba(255,255,255,0.06)',
-                    color: genTab === id ? '#000' : 'rgba(255,255,255,0.72)',
-                    border: '1px solid ' + (genTab === id ? 'var(--accent)' : 'rgba(255,255,255,0.08)'),
-                    boxShadow: genTab === id ? '0 2px 12px rgba(0,230,138,0.3)' : 'none',
+                    background: genTab === id ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
+                    color:
+                      genTab === id
+                        ? 'var(--accent-contrast, #06281c)'
+                        : 'var(--text-secondary, rgba(248,250,252,0.82))',
+                    border:
+                      '1px solid ' +
+                      (genTab === id
+                        ? 'var(--accent-line, rgba(0,230,138,0.45))'
+                        : 'var(--border-subtle, rgba(255,255,255,0.08))'),
+                    boxShadow: 'none',
                     transition: 'all 0.2s',
                   }}
                 >
@@ -5935,17 +5925,11 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
             className="support-topbar"
             data-sup="topbar"
             style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              zIndex: 150,
+              position: 'relative',
               paddingTop: 'env(safe-area-inset-top, 0px)',
-              background: 'rgba(10,10,10,0.78)',
-              backdropFilter: 'blur(16px) saturate(150%)',
-              WebkitBackdropFilter: 'blur(16px) saturate(150%)',
-              borderBottom: '1px solid rgba(255,255,255,0.07)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
+              background: 'var(--surface-1, #12161d)',
+              borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: 'none',
             }}
           >
             <div
@@ -5953,7 +5937,7 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
                 display: 'flex',
                 gap: 6,
                 padding: '6px 12px',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
+                borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 alignItems: 'center',
                 overflowX: 'auto',
               }}
@@ -5969,17 +5953,11 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
             className="support-topbar"
             data-sup="topbar"
             style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              zIndex: 150,
+              position: 'relative',
               paddingTop: 'env(safe-area-inset-top, 0px)',
-              background: 'rgba(10,10,10,0.78)',
-              backdropFilter: 'blur(16px) saturate(150%)',
-              WebkitBackdropFilter: 'blur(16px) saturate(150%)',
-              borderBottom: '1px solid rgba(255,255,255,0.07)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
+              background: 'var(--surface-1, #12161d)',
+              borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: 'none',
             }}
           >
             <div
@@ -5987,7 +5965,7 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
                 display: 'flex',
                 gap: 6,
                 padding: '6px 12px',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
+                borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 alignItems: 'center',
                 overflowX: 'auto',
               }}
@@ -6035,10 +6013,17 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
                     cursor: 'pointer',
                     flexShrink: 0,
                     minHeight: 34,
-                    background: infoTab === id ? 'var(--accent)' : 'rgba(255,255,255,0.06)',
-                    color: infoTab === id ? '#000' : 'rgba(255,255,255,0.72)',
-                    border: '1px solid ' + (infoTab === id ? 'var(--accent)' : 'rgba(255,255,255,0.08)'),
-                    boxShadow: infoTab === id ? '0 2px 12px rgba(0,230,138,0.3)' : 'none',
+                    background: infoTab === id ? 'var(--accent, #00e68a)' : 'var(--surface-2, #181d26)',
+                    color:
+                      infoTab === id
+                        ? 'var(--accent-contrast, #06281c)'
+                        : 'var(--text-secondary, rgba(248,250,252,0.82))',
+                    border:
+                      '1px solid ' +
+                      (infoTab === id
+                        ? 'var(--accent-line, rgba(0,230,138,0.45))'
+                        : 'var(--border-subtle, rgba(255,255,255,0.08))'),
+                    boxShadow: 'none',
                     transition: 'all 0.2s',
                   }}
                 >
@@ -6226,7 +6211,7 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
                             overflow: 'hidden',
                           }}
                         >
-                          <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+                          <div style={{ height: 3, background: 'var(--accent, #00e68a)' }} />
                           <div style={{ padding: '14px 16px' }}>
                             <div style={{ fontSize: 14, fontWeight: 700, color: '#00e68a', marginBottom: 10 }}>
                               🧬 Системы организма (ТЗ)
@@ -6297,8 +6282,8 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
                                 padding: '10px',
                                 borderRadius: 8,
                                 border: 'none',
-                                background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                                color: '#000',
+                                background: 'var(--accent, #00e68a)',
+                                color: 'var(--accent-contrast, #06281c)',
                                 fontWeight: 700,
                                 fontSize: 12,
                                 cursor: 'pointer',
@@ -6786,9 +6771,9 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
               gap: 8,
               padding: '10px 14px calc(10px + env(safe-area-inset-bottom, 0px))',
               borderRadius: 16,
-              background: 'rgba(0,0,0,0.6)',
-              border: '1px solid rgba(0,230,138,0.3)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+              background: 'var(--surface-1, #12161d)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
             }}
           >
             <span style={{ fontSize: 12, fontWeight: 700, color: '#00e68a' }}>
@@ -6820,9 +6805,9 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
                 fontSize: 12,
                 minHeight: 44,
                 cursor: 'pointer',
-                background: 'linear-gradient(135deg,#00e68a,#00c853)',
+                background: 'var(--accent, #00e68a)',
                 border: 'none',
-                color: '#000',
+                color: 'var(--accent-contrast, #06281c)',
                 fontWeight: 800,
               }}
             >

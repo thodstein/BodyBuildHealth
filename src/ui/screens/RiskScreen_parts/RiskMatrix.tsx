@@ -70,19 +70,19 @@ export const RiskMatrix: React.FC<{
 
   return (
     <div className="risk-matrix">
-      <div className="card" style={{ padding:16, borderRadius:18, background:'rgba(20,22,30,0.55)', border:'1px solid rgba(255,255,255,0.09)', boxShadow:'0 12px 30px rgba(0,0,0,0.20)' }}>
+      <div className="card" style={{ padding:16, borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap:8, marginBottom: 12, flexWrap:'wrap' }}>
-          <h3 style={{ margin: 0, fontSize:15, fontWeight:800, color:'#fff' }}>🔬 Матрица механизмов</h3>
+          <h3 style={{ margin: 0, fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)' }}>🔬 Матрица механизмов</h3>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={() => setView('matrix')}
-              style={{ minHeight:44, padding: '10px 18px', borderRadius: 999, border: view === 'matrix' ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.12)', background: view === 'matrix' ? 'var(--accent)' : 'rgba(255,255,255,0.06)', color: view === 'matrix' ? '#000' : '#fff', fontSize: 13, fontWeight:800, cursor: 'pointer' }}
+              style={{ minHeight:48, padding: '10px 18px', borderRadius: 'var(--ath-radius-sm, 10px)', border: view === 'matrix' ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: view === 'matrix' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: view === 'matrix' ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 13, fontWeight:800, cursor: 'pointer' }}
             >
               Механизмы
             </button>
             <button
               onClick={() => setView('systems')}
-              style={{ minHeight:44, padding: '10px 18px', borderRadius: 999, border: view === 'systems' ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.12)', background: view === 'systems' ? 'var(--accent)' : 'rgba(255,255,255,0.06)', color: view === 'systems' ? '#000' : '#fff', fontSize: 13, fontWeight:800, cursor: 'pointer' }}
+              style={{ minHeight:48, padding: '10px 18px', borderRadius: 'var(--ath-radius-sm, 10px)', border: view === 'systems' ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: view === 'systems' ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: view === 'systems' ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 13, fontWeight:800, cursor: 'pointer' }}
             >
               По системам
             </button>
@@ -91,7 +91,7 @@ export const RiskMatrix: React.FC<{
 
         {view === 'matrix' ? (
           <div>
-            <div style={{ display: 'flex', gap: 8, flexWrap:'wrap', marginBottom: 10, fontSize: 12, fontWeight:700, color: '#fff' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap:'wrap', marginBottom: 10, fontSize: 12, fontWeight:700, color: 'var(--text, #f8fafc)' }}>
               <span>🟢 &lt;20%</span>
               <span>🟡 20-40%</span>
               <span>🟠 40-60%</span>
@@ -100,27 +100,27 @@ export const RiskMatrix: React.FC<{
             </div>
 
             {rows.map((row) => (
-              <div key={row.mechanismKey} style={{ background: 'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', borderRadius: 14, padding: '12px', marginBottom: 8, borderLeft: `4px solid ${getTextColor(row.net)}` }}>
+              <div key={row.mechanismKey} style={{ background: 'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 14, padding: '12px', marginBottom: 8, borderLeft: `4px solid ${getTextColor(row.net)}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap:'wrap', gap:8, marginBottom: 6 }}>
-                  <div style={{ fontWeight: 800, fontSize: 13, color: '#fff', minWidth:0 }}>{row.mechanismLabel}</div>
+                  <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--text, #f8fafc)', minWidth:0 }}>{row.mechanismLabel}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink:0 }}>
-                    <span style={{ fontSize: 11, color: '#fff' }}>{row.systemLabel}</span>
-                    <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: row.net > 60 ? 'rgba(239,68,68,0.16)' : row.net > 30 ? 'rgba(234,179,8,0.16)' : 'rgba(34,197,94,0.14)', border:`1px solid ${row.net > 60 ? 'rgba(239,68,68,0.30)' : row.net > 30 ? 'rgba(234,179,8,0.30)' : 'rgba(34,197,94,0.26)'}`, color: '#fff' }}>
+                    <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>{row.systemLabel}</span>
+                    <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: row.net > 60 ? 'rgba(239,68,68,0.16)' : row.net > 30 ? 'rgba(234,179,8,0.16)' : 'rgba(34,197,94,0.14)', border:`1px solid ${row.net > 60 ? 'rgba(239,68,68,0.30)' : row.net > 30 ? 'rgba(234,179,8,0.30)' : 'rgba(34,197,94,0.26)'}`, color: 'var(--text, #f8fafc)' }}>
                       {row.net > 60 ? '❗ Высокий' : row.net > 30 ? '⚡ Умеренный' : '✓ Низкий'}
                     </span>
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <div style={{ flex: 1, background: 'rgba(255,255,255,0.08)', borderRadius: 999, height: 8, overflow: 'hidden' }}>
+                  <div style={{ flex: 1, background: 'var(--surface-2, #181d26)', borderRadius: 999, height: 8, overflow: 'hidden' }}>
                     <div style={{ width: `${Math.min(100, row.net)}%`, height: '100%', background: getRiskColor(row.net), borderRadius: 999, transition: 'width 0.3s' }} />
                   </div>
                   <span style={{ fontWeight: 800, fontSize: 14, color: getTextColor(row.net), minWidth: 44, textAlign:'right' }}>{Math.round(row.net)}%</span>
                 </div>
                 {row.mechanismDescription && row.mechanismDescription.length > 0 && (
-                  <div style={{ fontSize: 12, color: '#fff', marginTop: 6, lineHeight: 1.5 }}>{row.mechanismDescription.substring(0, 120)}{row.mechanismDescription.length > 120 ? '...' : ''}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.5 }}>{row.mechanismDescription.substring(0, 120)}{row.mechanismDescription.length > 120 ? '...' : ''}</div>
                 )}
                 {row.coverage > 0 && (
-                  <div style={{ fontSize: 12, fontWeight:700, color: '#fff', marginTop: 4 }}>
+                  <div style={{ fontSize: 12, fontWeight:700, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
                     🛡️ Защита: {Math.round(row.coverage * 100)}%
                   </div>
                 )}
@@ -134,9 +134,9 @@ export const RiskMatrix: React.FC<{
               const avgNet = sysRows.length > 0 ? sysRows.reduce((s, r) => s + r.net, 0) / sysRows.length : 0;
 
               return (
-                <div key={sysKey} style={{ marginBottom: 12, background: 'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding: '12px 14px', borderRadius: 14 }}>
+                <div key={sysKey} style={{ marginBottom: 12, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '12px 14px', borderRadius: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <div style={{ color:'#fff' }}>
+                    <div style={{ color: 'var(--text, #f8fafc)' }}>
                       <span style={{ fontSize: 18 }}>{sysInfo?.icon || '⚠️'}</span>
                       <span style={{ fontWeight: 800, fontSize:14, marginLeft: 8 }}>{sysInfo?.label || sysKey}</span>
                     </div>
@@ -151,13 +151,13 @@ export const RiskMatrix: React.FC<{
                     return (
                       <div key={row.mechanismKey} style={{ marginBottom: 8 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems:'center', gap:8, fontSize: 12 }}>
-                          <div style={{ color:'#fff' }}>
+                          <div style={{ color: 'var(--text, #f8fafc)' }}>
                             <span style={{ fontWeight: 700 }}>{row.mechanismLabel}</span>
-                            {specMech && <div style={{ fontSize: 11, color: '#fff', marginTop: 2 }}>{specMech.description.substring(0, 60)}…</div>}
+                            {specMech && <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 2 }}>{specMech.description.substring(0, 60)}…</div>}
                           </div>
                           <span style={{ color: getTextColor(row.net), fontWeight: 800, fontSize:13 }}>{Math.round(row.net)}%</span>
                         </div>
-                        <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 999, height: 8, overflow: 'hidden', marginTop:4 }}>
+                        <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 999, height: 8, overflow: 'hidden', marginTop:4 }}>
                           <div style={{ width: `${Math.min(100, row.net)}%`, height: '100%', background: getRiskColor(row.net), borderRadius: 999 }} />
                         </div>
                       </div>
@@ -167,7 +167,7 @@ export const RiskMatrix: React.FC<{
                   {sysInfo?.keyMarkers && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                       {sysInfo.keyMarkers.map((m, i) => (
-                        <span key={i} style={{ background: 'rgba(0,230,138,0.10)', border:'1px solid rgba(0,230,138,0.20)', padding: '5px 10px', borderRadius: 999, fontSize: 11, fontWeight:700, color:'#fff' }}>{m}</span>
+                        <span key={i} style={{ background: 'rgba(0,230,138,0.10)', border:'1px solid rgba(0,230,138,0.20)', padding: '5px 10px', borderRadius: 999, fontSize: 11, fontWeight:700, color: 'var(--text, #f8fafc)' }}>{m}</span>
                       ))}
                     </div>
                   )}

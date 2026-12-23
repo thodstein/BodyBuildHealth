@@ -74,9 +74,9 @@ const rowStyle: React.CSSProperties = {
   padding: '10px 12px',
   marginTop: 4,
   borderRadius: 8,
-  border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(255,255,255,0.04)',
-  color: '#fff',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 12,
   fontWeight: 600,
   textAlign: 'left',
@@ -108,13 +108,22 @@ export const ExerciseSwapSheet: React.FC<ExerciseSwapSheetProps> = ({
       style={{
         marginTop: 8,
         padding: 10,
-        borderRadius: 12,
-        background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: 'var(--surface-2, #181d26)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{ flex: 1, minWidth: 0, color: '#fff', fontSize: 12, fontWeight: 700, lineHeight: 1.3 }}>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            color: 'var(--text, #f8fafc)',
+            fontSize: 12,
+            fontWeight: 700,
+            lineHeight: 1.3,
+          }}
+        >
           Заменить упражнение: {original}
         </div>
         <button
@@ -127,9 +136,9 @@ export const ExerciseSwapSheet: React.FC<ExerciseSwapSheetProps> = ({
             minHeight: 44,
             padding: '0 10px',
             borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.1)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             background: 'transparent',
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
@@ -152,9 +161,9 @@ export const ExerciseSwapSheet: React.FC<ExerciseSwapSheetProps> = ({
           marginTop: 8,
           padding: '10px 12px',
           borderRadius: 8,
-          border: '1px solid rgba(255,255,255,0.1)',
-          background: 'rgba(0,0,0,0.25)',
-          color: '#fff',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          background: 'var(--surface-2, #181d26)',
+          color: 'var(--text, #f8fafc)',
           fontSize: 12,
         }}
       />
@@ -170,8 +179,8 @@ export const ExerciseSwapSheet: React.FC<ExerciseSwapSheetProps> = ({
             ...rowStyle,
             marginTop: 8,
             minHeight: 44,
-            border: '1px solid rgba(255,255,255,0.14)',
-            color: 'var(--accent)',
+            border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+            color: 'var(--accent, #00e68a)',
             fontWeight: 700,
             opacity: revertLocked ? 0.45 : 1,
             cursor: revertLocked ? 'not-allowed' : 'pointer',
@@ -189,13 +198,13 @@ export const ExerciseSwapSheet: React.FC<ExerciseSwapSheetProps> = ({
             data-act="swap-option"
             aria-label={c.name}
             onClick={() => onPick({ id: c.id, name: c.name, muscleGroup: c.group })}
-            style={rowStyle}
+            style={{ ...rowStyle, minHeight: 44 }}
           >
             {c.name}
           </button>
         ))}
         {rows.length === 0 && (
-          <div style={{ padding: '10px 4px', color: 'rgba(255,255,255,0.6)', fontSize: 11 }}>
+          <div style={{ padding: '10px 4px', color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 11 }}>
             {q ? 'Ничего не найдено' : 'Нет доступных замен — выберите «Отмена»'}
           </div>
         )}

@@ -62,15 +62,15 @@ export const PharmaPeptideCalc: React.FC = () => {
     return Object.values(PHARMA_DB).filter(s => !!s?.name && GROWTH_CLASSES.has(s.class) && s.id !== 'mk677' && !inPeptideDb.has((s.name || '').toLowerCase()));
   }, []);
 
-  const cardStyle: React.CSSProperties = { background:'rgba(22,22,26,0.62)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)', borderRadius:14, padding:14, boxShadow:'0 6px 18px rgba(0,0,0,0.18)' };
+  const cardStyle: React.CSSProperties = { background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:14, padding:14, boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' };
 
   return (
     <div className="pharma-pep" style={{ display:'flex', flexDirection:'column', gap:10 }}>
-      <div style={{ padding:'12px 14px', borderRadius:14, background:'linear-gradient(135deg, rgba(167,139,250,0.12), rgba(59,130,246,0.06))', border:'1px solid rgba(167,139,250,0.16)' }}>
+      <div style={{ padding:'12px 14px', borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid rgba(167,139,250,0.16)' }}>
         <div style={{ display:'flex', alignItems:'center', gap:8 }}>
           <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(167,139,250,0.14)', border:'1px solid rgba(167,139,250,0.18)', fontSize:12 }}>🧬</span>
           <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>Пептидный калькулятор</span>
-          <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'rgba(255,255,255,0.06)', padding:'2px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>{PEPTIDE_LIST.length} пептидов</span>
+          <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'var(--surface-2, #181d26)', padding:'2px 7px', borderRadius:20, border:'1px solid rgba(255,255,255,0.06)' }}>{PEPTIDE_LIST.length} пептидов</span>
         </div>
         <div style={{ fontSize:11, color:'#fff', marginTop:6, lineHeight:1.45 }}>Разведение, биодоступность, PK-модель, риски и синергии. Выбери пептид — всё пересчитается.</div>
       </div>
@@ -84,7 +84,7 @@ export const PharmaPeptideCalc: React.FC = () => {
           {PEPTIDE_LIST.map((p: any) => (
             <button key={p.id} onClick={() => { setPeptideId(p.id); setGrowthId(null); setPepAmount(p.amountMg || 2); setPepRoute(p.routes?.[0] || 'sc'); setPepProtocol(null); }} style={{
               padding:'6px 11px', borderRadius:20, fontSize:11, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer',
-              background: peptideId === p.id && !growthId ? 'linear-gradient(135deg, #a78bfa, #8b5cf6)' : 'rgba(255,255,255,0.05)',
+              background: peptideId === p.id && !growthId ? 'var(--accent-purple-solid, #7c3aed)' : 'var(--surface-2, #181d26)',
               color: peptideId === p.id && !growthId ? '#fff' : '#fff',
               border:`1px solid ${peptideId === p.id && !growthId ? 'rgba(167,139,250,0.35)' : 'rgba(255,255,255,0.07)'}`,
               boxShadow: peptideId===p.id && !growthId ? '0 4px 12px rgba(139,92,246,0.18)' : 'none',
@@ -97,7 +97,7 @@ export const PharmaPeptideCalc: React.FC = () => {
             return (
               <button key={s.id} onClick={() => { setGrowthId(s.id); setPeptideId(''); setPepProtocol(null); }} style={{
                 padding:'5px 9px', borderRadius:20, fontSize:10, fontWeight:700, whiteSpace:'nowrap', cursor:'pointer',
-                background: selG ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'rgba(255,255,255,0.04)',
+                background: selG ? 'var(--accent-purple-solid, #7c3aed)' : 'var(--surface-2, #181d26)',
                 color: selG ? '#fff' : '#fff',
                 border:`1px solid ${selG ? 'rgba(139,92,246,0.32)' : 'rgba(255,255,255,0.06)'}`,
               }}>{s.name}</button>
@@ -106,7 +106,7 @@ export const PharmaPeptideCalc: React.FC = () => {
         </div>
 
         {sel && (
-          <div style={{ marginTop:10, padding:'11px', borderRadius:12, background:'linear-gradient(135deg, rgba(167,139,250,0.08), rgba(167,139,250,0.03))', border:'1px solid rgba(167,139,250,0.14)' }}>
+          <div style={{ marginTop:10, padding:'11px', borderRadius:12, background:'var(--surface-1, #12161d)', border:'1px solid rgba(167,139,250,0.14)' }}>
             <div style={{ fontSize:12, fontWeight:800, color:'#c4b5fd', marginBottom:4 }}>{sel.name || sel.shortName}</div>
             <div style={{ fontSize:11, color:'#fff', lineHeight:1.4 }}><b style={{ color:'#fff' }}>Эффекты:</b> {(sel.effects || []).join(', ') || '—'}</div>
             <div style={{ fontSize:11, color:'#fff', marginTop:4, display:'flex', gap:10, flexWrap:'wrap' }}>
@@ -116,7 +116,7 @@ export const PharmaPeptideCalc: React.FC = () => {
             </div>
             {(sel.mechanisms || []).length>0 && <div style={{ fontSize:10, color:'#fff', marginTop:6 }}><b style={{ color:'#c4b5fd' }}>Механизмы:</b> {(sel.mechanisms || []).join(', ')}</div>}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:8, fontSize:10 }}>
-              <span style={{ background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.06)', padding:'3px 8px', borderRadius:20, color:'#fff' }}><b style={{ color:'#fff' }}>Во флаконе</b> {sel.amountMg || '—'} мг</span>
+              <span style={{ background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.06)', padding:'3px 8px', borderRadius:20, color:'#fff' }}><b style={{ color:'#fff' }}>Во флаконе</b> {sel.amountMg || '—'} мг</span>
               <span style={{ background: sel.riskLevel==='high'?'rgba(239,68,68,0.10)': sel.riskLevel==='medium'?'rgba(245,158,11,0.10)':'rgba(34,197,94,0.10)', border:`1px solid ${sel.riskLevel==='high'?'rgba(239,68,68,0.16)': sel.riskLevel==='medium'?'rgba(245,158,11,0.16)':'rgba(34,197,94,0.16)'}`, padding:'3px 8px', borderRadius:20, color: sel.riskLevel==='high'?'#f87171': sel.riskLevel==='medium'?'#fbbf24':'#4ade80', fontWeight:700 }}>
                 Риск: {sel.riskLevel==='high'?'Высокий': sel.riskLevel==='medium'?'Средний': sel.riskLevel==='low'?'Низкий':'—'}
               </span>
@@ -155,13 +155,13 @@ export const PharmaPeptideCalc: React.FC = () => {
           const cross = drawForDose(pepAmount, pepDilution, pepDose);
           const rev = waterForTargetUnits(pepAmount, pepDose, 10);
           return (
-            <div style={{ marginTop:10, padding:'11px', borderRadius:12, background:'linear-gradient(135deg, rgba(59,130,246,0.08), rgba(59,130,246,0.03))', border:'1px solid rgba(59,130,246,0.14)' }}>
+            <div style={{ marginTop:10, padding:'11px', borderRadius:12, background:'var(--surface-1, #12161d)', border:'1px solid rgba(59,130,246,0.14)' }}>
               <div style={{ fontSize:10, color:'#fff', marginBottom:6, fontWeight:700, letterSpacing:0.3, textTransform:'uppercase' as const }}>Результат разведения</div>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, fontSize:11 }}>
-                <div style={{ background:'rgba(0,0,0,0.18)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Конц. <b style={{ color:'#60a5fa' }}>{dilution.concentrationMcgPerMl.toFixed(1)} мкг/мл</b></div>
-                <div style={{ background:'rgba(0,0,0,0.18)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Объём <b style={{ color:'#60a5fa' }}>{dilution.doseVolumeMl.toFixed(3)} мл</b></div>
-                <div style={{ background:'rgba(0,0,0,0.18)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Единиц <b style={{ color:'#60a5fa' }}>{dilution.syringeUnitsDisplay}</b></div>
-                <div style={{ background:'rgba(0,0,0,0.18)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Доз/флакон <b style={{ color:'#60a5fa' }}>{dilution.dosesPerVial.toFixed(1)}</b></div>
+                <div style={{ background:'var(--surface-2, #181d26)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Конц. <b style={{ color:'#60a5fa' }}>{dilution.concentrationMcgPerMl.toFixed(1)} мкг/мл</b></div>
+                <div style={{ background:'var(--surface-2, #181d26)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Объём <b style={{ color:'#60a5fa' }}>{dilution.doseVolumeMl.toFixed(3)} мл</b></div>
+                <div style={{ background:'var(--surface-2, #181d26)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Единиц <b style={{ color:'#60a5fa' }}>{dilution.syringeUnitsDisplay}</b></div>
+                <div style={{ background:'var(--surface-2, #181d26)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Доз/флакон <b style={{ color:'#60a5fa' }}>{dilution.dosesPerVial.toFixed(1)}</b></div>
               </div>
               <div style={{ fontSize:11, color:'#fff', marginTop:8 }}>Кросс-проверка: {cross.volMl} мл = {cross.units}u · {recommendPeptideSyringe(cross.units)}</div>
               {cross.units > 0 && cross.units < 5 && <div style={{ fontSize:11, color:'#fbbf24', fontWeight:700, marginTop:4 }}>⚠ Доза &lt;5u — добавь воды для точности метки</div>}
@@ -169,7 +169,7 @@ export const PharmaPeptideCalc: React.FC = () => {
               <div style={{ fontSize:11, color:'#fff', marginTop:4 }}>Реверс: чтобы доза была ровно 10u — воды {rev} мл</div>
               {sel && (sel.fridgeLifeDays || sel.rtLifeHours) && <div style={{ fontSize:11, color:'#fff', marginTop:4 }}>Стабильность: холодильник {sel.fridgeLifeDays ?? '—'} дн · комната {sel.rtLifeHours ?? '—'} ч</div>}
               <button onClick={() => { saveCalcSnapshot('peptides', `${sel?.shortName || peptideId} ${pepDose}мкг → ${dilution.syringeUnitsDisplay}`); printHtml(buildCalcHtml('Пептид', [['Пептид', sel?.shortName || peptideId], ['Доза', `${pepDose} мкг`], ['Объём', `${dilution.doseVolumeMl.toFixed(3)} мл`], ['Шприц', dilution.syringeUnitsDisplay]])); }} style={{ marginTop:8, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(59,130,246,0.22)', background:'rgba(59,130,246,0.10)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>💾 В историю + 🖨 Печать</button>
-              <button onClick={() => downloadCsv('peptide.csv', [['Пептид', 'Доза мкг', 'Объём мл', 'Шприц', 'Доз/флакон'], [sel?.shortName || peptideId, pepDose, dilution.doseVolumeMl.toFixed(3), dilution.syringeUnitsDisplay, dilution.dosesPerVial.toFixed(1)]])} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 Разведение CSV</button>
+              <button onClick={() => downloadCsv('peptide.csv', [['Пептид', 'Доза мкг', 'Объём мл', 'Шприц', 'Доз/флакон'], [sel?.shortName || peptideId, pepDose, dilution.doseVolumeMl.toFixed(3), dilution.syringeUnitsDisplay, dilution.dosesPerVial.toFixed(1)]])} style={{ marginTop:6, width:'100%', minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', fontWeight:800, fontSize:12, cursor:'pointer' }}>📥 Разведение CSV</button>
               <div style={{ marginTop:8, fontSize:10, color:'#fff' }}>Стартовые ориентиры: {PEPTIDE_DOSE_REF.map((r) => `${r.id} ${r.doseMcg}мкг=${r.units}u`).join(' · ')}</div>
             </div>
           );
@@ -200,7 +200,7 @@ export const PharmaPeptideCalc: React.FC = () => {
             <div style={{ marginTop:10, maxHeight:140, overflowY:'auto', border:'1px solid rgba(255,255,255,0.06)', borderRadius:10, background:'rgba(0,0,0,0.16)' }}>
               <table style={{ width:'100%', fontSize:10, borderCollapse:'collapse' }}>
                 <thead>
-                  <tr style={{ background:'rgba(255,255,255,0.04)', position: 'static', top:0 }}>
+                  <tr style={{ background:'var(--surface-2, #181d26)', position: 'static', top:0 }}>
                     <th style={{ padding:'6px 8px', textAlign:'left', color:'#fff', fontSize:10 }}>День</th>
                     <th style={{ padding:'6px 8px', color:'#fff' }}>💉</th>
                     <th style={{ padding:'6px 8px', textAlign:'right', color:'#fff' }}>Конц.</th>
@@ -253,7 +253,7 @@ export const PharmaPeptideCalc: React.FC = () => {
             return (
               <button key={day} onClick={() => setPepSchedule(active ? pepSchedule.filter(d => d !== day) : [...pepSchedule, day])} style={{
                 padding:'7px 11px', borderRadius:10, fontSize:11, fontWeight:800, cursor:'pointer',
-                background: active ? 'linear-gradient(135deg, #f59e0b, #e07b00)' : 'rgba(255,255,255,0.04)',
+                background: active ? 'var(--warning-solid, #b45309)' : 'var(--surface-2, #181d26)',
                 color: active ? '#fff' : '#fff',
                 border:`1px solid ${active ? 'rgba(245,158,11,0.35)' : 'rgba(255,255,255,0.07)'}`,
                 boxShadow: active ? '0 4px 12px rgba(245,158,11,0.18)' : 'none',
@@ -271,13 +271,13 @@ export const PharmaPeptideCalc: React.FC = () => {
             <button onClick={() => setPepSchedule(weeklySchedule(peptideId || 'pep', defaultFreqWeek(peptideId)))} style={{ minHeight:44, padding:'6px 12px', borderRadius:9, border:'1px solid rgba(245,158,11,0.25)', background:'rgba(245,158,11,0.10)', color:'#fff', fontWeight:800, fontSize:11, cursor:'pointer' }}>Применить частоту</button>
           </div>
         </div>
-        <div style={{ padding:'10px 11px', borderRadius:12, background:'linear-gradient(135deg, rgba(245,158,11,0.08), rgba(245,158,11,0.03))', border:'1px solid rgba(245,158,11,0.14)' }}>
+        <div style={{ padding:'10px 11px', borderRadius:12, background:'var(--warn-soft, rgba(255,165,2,0.14))', border:'1px solid rgba(245,158,11,0.14)' }}>
           <div style={{ fontSize:10, color:'#fff', marginBottom:6, fontWeight:700, letterSpacing:0.3, textTransform:'uppercase' as const }}>Итого</div>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, fontSize:11 }}>
-            <div style={{ background:'rgba(0,0,0,0.18)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Доз/нед: <b style={{ color:'#fbbf24' }}>{pepSchedule.length}</b></div>
-            <div style={{ background:'rgba(0,0,0,0.18)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Всего доз: <b style={{ color:'#fbbf24' }}>{Math.round(pepTotalDays / 7 * pepSchedule.length)}</b></div>
-            <div style={{ background:'rgba(0,0,0,0.18)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Нед. расход: <b style={{ color:'#fbbf24' }}>{(pepSchedule.length * pepDose / 1000).toFixed(1)} мг</b></div>
-            <div style={{ background:'rgba(0,0,0,0.18)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Общий: <b style={{ color:'#fbbf24' }}>{(pepTotalDays / 7 * pepSchedule.length * pepDose / 1000).toFixed(1)} мг</b></div>
+            <div style={{ background:'var(--surface-2, #181d26)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Доз/нед: <b style={{ color:'#fbbf24' }}>{pepSchedule.length}</b></div>
+            <div style={{ background:'var(--surface-2, #181d26)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Всего доз: <b style={{ color:'#fbbf24' }}>{Math.round(pepTotalDays / 7 * pepSchedule.length)}</b></div>
+            <div style={{ background:'var(--surface-2, #181d26)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Нед. расход: <b style={{ color:'#fbbf24' }}>{(pepSchedule.length * pepDose / 1000).toFixed(1)} мг</b></div>
+            <div style={{ background:'var(--surface-2, #181d26)', padding:'7px 8px', borderRadius:9, border:'1px solid rgba(255,255,255,0.04)' }}>Общий: <b style={{ color:'#fbbf24' }}>{(pepTotalDays / 7 * pepSchedule.length * pepDose / 1000).toFixed(1)} мг</b></div>
           </div>
         </div>
       </div>
@@ -347,7 +347,7 @@ export const PharmaPeptideCalc: React.FC = () => {
           ))}
         </div>
         {pepProtocol && (
-          <div style={{ background:'linear-gradient(135deg, rgba(139,92,246,0.10), rgba(139,92,246,0.04))', borderRadius:12, padding:11, border:'1px solid rgba(139,92,246,0.16)' }}>
+          <div style={{ background:'var(--surface-1, #12161d)', borderRadius:12, padding:11, border:'1px solid rgba(139,92,246,0.16)' }}>
             <div style={{ fontSize:11, fontWeight:800, marginBottom:7, color:'#c4b5fd', display:'flex', alignItems:'center', gap:6 }}>
               {pepProtocol.goal} <span style={{ background:'rgba(139,92,246,0.16)', padding:'2px 7px', borderRadius:20, fontSize:11, color:'#fff' }}>синергия {pepProtocol.synergyScore.toFixed(1)}</span>
             </div>

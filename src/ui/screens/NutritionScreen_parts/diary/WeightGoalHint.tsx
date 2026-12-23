@@ -37,7 +37,7 @@ export const WeightGoalHint: React.FC<WeightGoalHintProps> = ({
       style={{
         padding: 14,
         borderRadius: 18,
-        background: 'linear-gradient(135deg, #18181b 0%, #1e1e22 100%)',
+        background: 'var(--surface-1, #12161d)',
         border: '1px solid rgba(255,255,255,0.06)',
         borderLeft: '3px solid var(--accent)',
         boxShadow: '0 4px 16px rgba(0,0,0,0.15)',

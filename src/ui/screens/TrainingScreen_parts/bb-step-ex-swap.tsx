@@ -129,20 +129,20 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
   };
 
   const modalNode = (
-    <div style={{ position:'fixed', inset:0, zIndex:250, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.85)', paddingBottom:'env(safe-area-inset-bottom, 0px)' }}
+    <div style={{ position:'fixed', inset:0, zIndex:250, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(6,8,12,0.82)', paddingBottom:'env(safe-area-inset-bottom, 0px)' }}
       onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Замена упражнения: ${exSwapModal.currentName}`} tabIndex={-1} style={{ width:'88%', maxWidth:400, maxHeight:'78vh', borderRadius:16, background:'var(--card-bg, #18181b)', color:'var(--text, #fff)', border:'1px solid var(--border, rgba(255,255,255,0.1))', overflow:'hidden', outline:'none' }}>
-        <div style={{ height:3, background:'linear-gradient(90deg,var(--accent, #00e68a),var(--bb-tint-00c853, #00c853))' }} />
+      <div onClick={e => e.stopPropagation()} ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Замена упражнения: ${exSwapModal.currentName}`} tabIndex={-1} style={{ width:'88%', maxWidth:400, maxHeight:'78vh', borderRadius:'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', color:'var(--text, #f8fafc)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', boxShadow:'var(--ath-shadow-elevated, 0 14px 36px rgba(0,0,0,0.42))', overflow:'hidden', outline:'none' }}>
+        <div style={{ height:3, background:'var(--accent, #00e68a)' }} />
         <div style={{ padding:'14px 16px', maxHeight:'calc(78vh - 3px)', overflowY:'auto' }}>
           <div style={{ fontSize:14, fontWeight:700, color:'var(--accent, #00e68a)', marginBottom:10 }}>🔄 Замена: {exSwapModal.currentName}</div>
           {injSet.has(swapNormMuscle) && (
-            <div style={{ fontSize:10, color:'var(--warning, #fbbf24)', marginBottom:8, padding:'5px 8px', borderRadius:8, background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.3)' }}>
+            <div style={{ fontSize:11, color:'var(--warning, #ffa502)', marginBottom:8, padding:'6px 10px', borderRadius:'var(--ath-radius-sm, 10px)', background:'var(--warn-soft, rgba(255,165,2,0.14))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
               ⚠ Группа в активной травме — оставлены только безопасные варианты.
             </div>
           )}
           {strictIds.size > 0 && (
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8, marginBottom:8, flexWrap:'wrap' }}>
-              <span style={{ fontSize:10, color:'var(--text-dim, rgba(255,255,255,0.8))', flex:1 }}>
+              <span style={{ fontSize:11, color:'var(--text-dim, rgba(248,250,252,0.68))', flex:1 }}>
                 {showAllMuscle
                   ? `Показан весь безопасный пул мышцы (${filtered.length})`
                   : `💡 Однотипные движения (${filtered.length})`}
@@ -151,7 +151,7 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
                 type="button"
                 data-bb="swap-toggle-all-muscle"
                 onClick={() => setShowAllMuscle(v => !v)}
-                style={{ padding:'6px 10px', minHeight:44, borderRadius:8, fontSize:11, fontWeight:700, cursor:'pointer', border:'1px solid var(--border, rgba(255,255,255,0.18))', background:'var(--surface-subtle, rgba(255,255,255,0.05))', color:'var(--text, #fff)' }}
+                style={{ padding:'6px 10px', minHeight:44, borderRadius:'var(--ath-radius-sm, 10px)', fontSize:11, fontWeight:700, cursor:'pointer', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)' }}
               >
                 {showAllMuscle ? 'Только однотипные' : 'Вся мышца'}
               </button>
@@ -159,7 +159,7 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
           )}
           <input type="text" placeholder="Поиск упражнений..." value={exSwapSearch} autoFocus
             onChange={e => setExSwapSearch(e.target.value)}
-            style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1px solid var(--border, rgba(255,255,255,0.1))', background:'var(--input-bg, rgba(0,0,0,0.3))', color:'var(--text, #fff)', fontSize:13, boxSizing:'border-box', marginBottom:8 }} />
+            style={{ width:'100%', minHeight:48, padding:'10px 12px', borderRadius:'var(--ath-radius-sm, 10px)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', fontSize:16, boxSizing:'border-box', marginBottom:8 }} />
           <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginBottom:8 }} data-bb="swap-eq-filters">
             {([
               ['all', 'Все'],
@@ -176,10 +176,10 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
                   aria-pressed={on}
                   onClick={() => { setEqFilter(id); setVisibleLimit(30); }}
                   style={{
-                    minHeight:44, padding:'6px 10px', borderRadius:8, cursor:'pointer', fontSize:10, fontWeight:700,
-                    border: on ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border, rgba(255,255,255,0.12))',
-                    background: on ? 'rgba(0,230,138,0.15)' : 'var(--surface-subtle, rgba(255,255,255,0.03))',
-                    color: on ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
+                    minHeight:44, padding:'6px 10px', borderRadius:'var(--ath-radius-sm, 10px)', cursor:'pointer', fontSize:11, fontWeight:700,
+                    border: on ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: on ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                    color: on ? 'var(--accent, #00e68a)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
                   }}
                 >
                   {label}
@@ -194,19 +194,19 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
               const exSfr = sfrOf(ex as any);
               const jointStress = String((ex as any).jointStress || '');
               return <button type="button" key={ex.id} disabled={isCurrent} onClick={() => { onReplace(exSwapModal.si, exSwapModal.ei, ex.name); onClose(); }}
-                style={{ display:'block', width:'100%', padding:'8px 10px', borderRadius:10, minHeight:44, cursor:isCurrent?'default':'pointer', textAlign:'left', fontSize:11, fontWeight:isCurrent?400:500, background:'var(--surface-subtle, rgba(255,255,255,0.03))', border:'1px solid var(--border, rgba(255,255,255,0.08))', color:'var(--text, #fff)', opacity:isCurrent?0.5:1 }}>
+                style={{ display:'block', width:'100%', padding:'8px 10px', borderRadius:'var(--ath-radius-sm, 10px)', minHeight:44, cursor:isCurrent?'default':'pointer', textAlign:'left', fontSize:11, fontWeight:isCurrent?400:500, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)', opacity:isCurrent?0.5:1 }}>
                 <div style={{ display:'flex', justifyContent:'space-between', gap:6, alignItems:'center' }}>
                   <span>{ex.name}{outOfStrict ? ' ⚠' : ''}</span>
                   <span style={{ fontSize:10, color:'var(--text-dim, rgba(255,255,255,0.75))', flexShrink:0 }}>{EX_TYPE_RU[String(ex.type || '').toLowerCase()] || ex.type} · {fmtEq(ex.equipment)}</span>
                 </div>
                 <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:3, fontSize:10 }}>
                   {exSfr != null && (
-                    <span style={{ color: exSfr >= 4 ? '#4ade80' : exSfr >= 2.5 ? '#38bdf8' : '#fbbf24', fontWeight:700 }}>
+                    <span style={{ color: exSfr >= 4 ? 'var(--accent, #00e68a)' : exSfr >= 2.5 ? 'var(--info, #38bdf8)' : 'var(--warning, #ffa502)', fontWeight:700 }}>
                       SFR {exSfr.toFixed(1)}
                     </span>
                   )}
                   {jointStress && (
-                    <span style={{ color: jointStress === 'high' ? '#fda4af' : jointStress === 'low' ? '#4ade80' : '#fcd34d' }}>
+                    <span style={{ color: jointStress === 'high' ? 'var(--danger, #ff4757)' : jointStress === 'low' ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)' }}>
                       {jointStress === 'high' ? '⚠ высокий риск' : jointStress === 'low' ? '✓ мягко для суставов' : 'средняя нагрузка'}
                     </span>
                   )}
@@ -219,7 +219,7 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
                 type="button"
                 data-bb="swap-show-more"
                 onClick={() => setVisibleLimit(v => v + 30)}
-                style={{ width:'100%', minHeight:44, padding:'8px 10px', borderRadius:10, cursor:'pointer', fontSize:11, fontWeight:700, border:'1px solid rgba(56,189,248,0.35)', background:'rgba(56,189,248,0.1)', color:'#7dd3fc' }}
+                style={{ width:'100%', minHeight:44, padding:'8px 10px', borderRadius:'var(--ath-radius-sm, 10px)', cursor:'pointer', fontSize:11, fontWeight:700, border:'1px solid var(--info, #38bdf8)', background:'var(--info-soft, rgba(56,189,248,0.14))', color:'var(--info, #38bdf8)' }}
               >
                 Показать ещё (+{Math.min(30, remainingCount)} из {remainingCount})
               </button>
@@ -230,7 +230,7 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
               </div>
             )}
           </div>
-          <button type="button" onClick={onClose} style={{ width:'100%', marginTop:10, padding:'10px', minHeight:44, borderRadius:10, border:'1px solid var(--border, rgba(255,255,255,0.1))', background:'transparent', color:'var(--text, #fff)', fontWeight:700, fontSize:12, cursor:'pointer' }}>Закрыть</button>
+          <button type="button" onClick={onClose} style={{ width:'100%', marginTop:10, padding:'10px', minHeight:44, borderRadius:'var(--ath-radius-sm, 10px)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', fontWeight:700, fontSize:12, cursor:'pointer' }}>Закрыть</button>
         </div>
       </div>
     </div>

@@ -25,9 +25,9 @@ const WEEK_STATUS_RU: Record<CombatPlanFactWeekStatus, string> = {
 };
 
 const WEEK_STATUS_COLOR: Record<CombatPlanFactWeekStatus, string> = {
-  done: '#34c759',
-  behind: '#f59e0b',
-  'in-progress': '#a855f7',
+  done: '#2ed573',
+  behind: '#ffa502',
+  'in-progress': '#a78bfa',
   upcoming: '#94a3b8',
 };
 
@@ -80,15 +80,15 @@ export const CbPlanFactCard: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
       <div data-cb="plan-fact" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div
           data-cb="plan-fact-summary"
-          style={{ fontSize: 12, fontWeight: 700, color: '#fff', fontVariantNumeric: 'tabular-nums' }}
+          style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}
         >
           <Highlight
             color={
               fact.pct !== null && fact.pct >= 80
-                ? '#34c759'
+                ? '#2ed573'
                 : fact.pct !== null && fact.pct < 50
-                  ? '#f59e0b'
-                  : '#a855f7'
+                  ? '#ffa502'
+                  : '#a78bfa'
             }
           >
             {summary}
@@ -107,7 +107,7 @@ export const CbPlanFactCard: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
                 title={`Неделя ${wk.week} · ${WEEK_STATUS_RU[wk.status]}`}
                 style={{
                   padding: '4px 8px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   background: col + '14',
                   border: `0.5px solid ${col}2e`,
                   color: col,
@@ -125,8 +125,8 @@ export const CbPlanFactCard: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
         </div>
 
         {fact.missed.length > 0 && (
-          <div data-cb="plan-fact-missed" style={{ fontSize: 10.5, color: '#fff', opacity: 0.85, lineHeight: 1.45 }}>
-            <Highlight color="#f59e0b">пропущено:</Highlight> {fact.missed.join('; ')}
+          <div data-cb="plan-fact-missed" style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', opacity: 0.85, lineHeight: 1.45 }}>
+            <Highlight color="var(--warning, #ffa502)">пропущено:</Highlight> {fact.missed.join('; ')}
           </div>
         )}
       </div>

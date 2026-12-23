@@ -199,13 +199,13 @@ export function LabSliceInput({ label, slice, onChange }: { label: string; slice
           ...(slice?.units ? { units: slice.units } : {}),
         });
       }} style={{ ...INPUT, width: 130, fontSize: 9 }} />
-      <button onClick={() => onChange(null)} style={{ ...PILL, fontSize: 9, background: '#ef4444', color: '#fff', padding: '3px 8px' }}>✕</button>
+      <button onClick={() => onChange(null)} style={{ ...PILL, fontSize: 9, background: '#ef4444', color: 'var(--text, #f8fafc)', padding: '3px 8px' }}>✕</button>
     </div>
     {slice && <>
       <div style={{ fontSize: 9, fontWeight: 600, color: '#818cf8', marginBottom: 2 }}>Половые гормоны</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 3, marginBottom: 4 }}>
         {['LH','FSH','Total T','Free T','E2','Prolactin','SHBG','DHT','Progesterone','Cortisol'].map(m =>
-          <div key={m}><span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{ruMarker(m)}</span>
+          <div key={m}><span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{ruMarker(m)}</span>
             <input value={slice.panelSex?.[m] || ''} onChange={e => onChange(withLabValue(slice, 'panelSex', m, e.target.value))} placeholder={labUnitHint(m)} style={{ ...INPUT, padding: '3px 6px', fontSize: 9 }} />
             <UnitPicker panel="panelSex" marker={m} slice={slice} onChange={onChange} />
           </div>)}
@@ -213,21 +213,21 @@ export function LabSliceInput({ label, slice, onChange }: { label: string; slice
       <div style={{ fontSize: 9, fontWeight: 600, color: '#22c55e', marginBottom: 2 }}>Биохимия</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 3, marginBottom: 4 }}>
         {['ALT','AST','GGT','Bilirubin','Glucose','Creatinine','Urea','Uric acid','CRP','Homocysteine'].map(m =>
-          <div key={m}><span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{ruMarker(m)}</span>
+          <div key={m}><span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{ruMarker(m)}</span>
             <input value={slice.panelBiochem?.[m] || ''} onChange={e => onChange(withLabValue(slice, 'panelBiochem', m, e.target.value))} placeholder={labUnitHint(m)} style={{ ...INPUT, padding: '3px 6px', fontSize: 9 }} />
           </div>)}
       </div>
       <div style={{ fontSize: 9, fontWeight: 600, color: '#fbbf24', marginBottom: 2 }}>Гематология</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 3, marginBottom: 4 }}>
         {['HCT','Hemoglobin','RBC','WBC','Platelets','Neutrophils','Lymphocytes'].map(m =>
-          <div key={m}><span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{ruMarker(m)}</span>
+          <div key={m}><span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{ruMarker(m)}</span>
             <input value={slice.panelHematology?.[m] || ''} onChange={e => onChange(withLabValue(slice, 'panelHematology', m, e.target.value))} placeholder={labUnitHint(m)} style={{ ...INPUT, padding: '3px 6px', fontSize: 9 }} />
           </div>)}
       </div>
       <div style={{ fontSize: 9, fontWeight: 600, color: '#a855f7', marginBottom: 2 }}>Тиреоидные</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 3 }}>
         {['TSH','T3 free','T4 free','Anti-TPO','Anti-TG'].map(m =>
-          <div key={m}><span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{ruMarker(m)}</span>
+          <div key={m}><span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{ruMarker(m)}</span>
             <input value={slice.panelThyroid?.[m] || ''} onChange={e => onChange(withLabValue(slice, 'panelThyroid', m, e.target.value))} placeholder={labUnitHint(m)} style={{ ...INPUT, padding: '3px 6px', fontSize: 9 }} />
           </div>)}
       </div>
@@ -246,7 +246,7 @@ export function FullLabInput({ values, onChange }: { values: LabSlice | null; on
     {FULL_PANELS.map(pan => <div key={pan.key} style={{ marginBottom:6 }}>
       <div style={{ fontSize: 9, fontWeight:600, color:pan.color, marginBottom:2 }}>{pan.label}</div>
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:3 }}>
-        {pan.markers.map(m => <div key={m}><span style={{ fontSize: 9, color:'var(--text-dim)' }}>{ruMarker(m)}</span>
+        {pan.markers.map(m => <div key={m}><span style={{ fontSize: 9, color:'var(--text-dim, rgba(248,250,252,0.68))' }}>{ruMarker(m)}</span>
           <input value={(s[pan.key] as Record<string,string>)?.[m] || ''} onChange={e => upd(pan.key, m, e.target.value)} placeholder={labUnitHint(m, String(pan.key))} style={{ ...INPUT, padding:'3px 6px', fontSize:9 }} />
           <UnitPicker panel={String(pan.key)} marker={m} slice={s} onChange={onChange} />
         </div>)}

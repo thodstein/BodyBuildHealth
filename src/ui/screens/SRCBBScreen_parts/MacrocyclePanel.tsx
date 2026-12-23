@@ -548,7 +548,7 @@ const SectionHead: React.FC<{ icon: string; title: string; right?: React.ReactNo
       alignItems: 'center',
       gap: 6,
       marginBottom: 8,
-      borderBottom: '1px solid rgba(255,255,255,0.08)',
+      borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
       paddingBottom: 6,
     }}
   >
@@ -559,7 +559,7 @@ const SectionHead: React.FC<{ icon: string; title: string; right?: React.ReactNo
         fontWeight: 800,
         textTransform: 'uppercase',
         letterSpacing: 0.3,
-        color: '#fff',
+        color: 'var(--text, #f8fafc)',
         flex: 1,
         minWidth: 0,
       }}
@@ -1913,12 +1913,14 @@ export const MacrocyclePanel: React.FC<Props> = ({
   }, [macro, bbMacro, selectedBlockIdx, isBB]);
 
   return (
-    <div className="macrocycle-panel">
+    <div className="macrocycle-panel ath-scope">
       {/* Параметры */}
       <div
         style={{
           ...cardStyle,
-          borderColor: isHighContrast ? 'rgba(255,255,255,0.14)' : 'var(--glass-border, rgba(255,255,255,0.09))',
+          borderColor: isHighContrast
+            ? 'var(--border-strong, rgba(255,255,255,0.16))'
+            : 'var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -1941,8 +1943,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
               marginBottom: 8,
               padding: 8,
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}
           >
             <PopupSelect
@@ -1985,8 +1987,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 padding: '10px 12px',
                 fontSize: 11,
                 fontWeight: 700,
-                borderColor: uiPrefs.showIcons ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'rgba(255,255,255,0.12)',
-                color: uiPrefs.showIcons ? 'var(--accent)' : 'var(--text, #fff)',
+                borderColor: uiPrefs.showIcons
+                  ? 'var(--accent-line, rgba(0,230,138,0.45))'
+                  : 'var(--border-strong, rgba(255,255,255,0.16))',
+                color: uiPrefs.showIcons ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
               }}
             >
               <span>Иконки фаз</span>
@@ -2133,6 +2137,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   min={12}
                   max={104}
                   value={totalWeeks}
+                  style={{ minHeight: 48 }}
                   onChange={(e) => {
                     const value = Number(e.target.value);
                     if (Number.isFinite(value)) setTotalWeeks(Math.max(12, Math.min(104, Math.round(value))));
@@ -2173,12 +2178,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
             marginTop: 10,
             padding: 10,
             borderRadius: 8,
-            background: 'rgba(255,255,255,0.02)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
               🏁 Соревнования ({competitions.length})
             </span>
             <button
@@ -2293,16 +2298,16 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 style={{
                   marginBottom: 8,
                   padding: 10,
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 {/* Название + неделя (попап) + дублировать + удалить */}
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
                   <input
                     aria-label={`Название соревнования ${c.name}`}
-                    style={{ ...IN, flex: 1, padding: '4px 10px', fontSize: 12, minHeight: 44 }}
+                    style={{ ...IN, flex: 1, padding: '4px 10px', fontSize: 12, minHeight: 48 }}
                     value={c.name}
                     placeholder="Название (например, «Первенство области»)"
                     onChange={(e) => setComp({ name: e.target.value })}
@@ -2340,7 +2345,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     style={{
                       border: 'none',
                       background: 'transparent',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       cursor: 'pointer',
                       fontSize: 14,
                       padding: 4,
@@ -2358,7 +2363,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     style={{
                       border: 'none',
                       background: 'transparent',
-                      color: '#ef4444',
+                      color: 'var(--danger, #ff4757)',
                       cursor: 'pointer',
                       fontSize: 14,
                       padding: 4,
@@ -2373,7 +2378,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 </div>
                 {/* Дата → авто-расчёт недели */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <span style={{ fontSize: 10, color: '#fff', flexShrink: 0 }}>📅 Дата:</span>
+                  <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', flexShrink: 0 }}>📅 Дата:</span>
                   <input
                     type="date"
                     aria-label={`Дата соревнования ${c.name}`}
@@ -2383,8 +2388,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       flex: 1,
                       padding: '4px 8px',
                       fontSize: 11,
-                      minHeight: 44,
-                      color: c.date ? '#00e68a' : '#fff',
+                      minHeight: 48,
+                      color: c.date ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                     }}
                     onChange={(e) => {
                       const d = e.target.value;
@@ -2398,7 +2403,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       });
                     }}
                   />
-                  {c.date && <span style={{ fontSize: 10, color: '#00e68a', flexShrink: 0 }}>→ нед {c.week}</span>}
+                  {c.date && (
+                    <span style={{ fontSize: 10, color: 'var(--accent, #00e68a)', flexShrink: 0 }}>→ нед {c.week}</span>
+                  )}
                 </div>
                 {/* ⏳ Обратный отсчёт до старта + дата недели */}
                 <div
@@ -2408,7 +2415,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     alignItems: 'center',
                     marginBottom: 8,
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                   }}
                 >
                   <span>
@@ -2442,14 +2449,18 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         style={{
                           flex: 1,
                           minHeight: 44,
-                          borderRadius: 10,
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
                           cursor: 'pointer',
                           fontWeight: 700,
                           fontSize: 11,
                           textAlign: 'center',
-                          background: active ? v.color + '1f' : 'rgba(255,255,255,0.03)',
-                          border: active ? `1px solid ${v.color}` : '1px solid rgba(255,255,255,0.08)',
-                          color: active ? v.color : '#fff',
+                          background: active
+                            ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                            : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                          border: active
+                            ? `1px solid ${v.color}`
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          color: active ? v.color : 'var(--text, #f8fafc)',
                         }}
                       >
                         {v.icon} {p} — {v.label}
@@ -2468,7 +2479,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         marginBottom: 4,
                       }}
                     >
-                      <span style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>
+                      <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
                         🔗 Циклы на пик: {chosenCycles} выбр.
                       </span>
                       <button
@@ -2514,7 +2525,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               style={{
                                 border: 'none',
                                 background: 'transparent',
-                                color: '#ef4444',
+                                color: 'var(--danger, #ff4757)',
                                 cursor: 'pointer',
                                 fontSize: 11,
                                 padding: 2,
@@ -2564,12 +2575,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
           )}
         </div>
         {competitionValidation && (
-          <div role="alert" style={{ marginTop: 8, color: '#fca5a5', fontSize: 11 }}>
+          <div role="alert" style={{ marginTop: 8, color: 'var(--danger, #ff4757)', fontSize: 11 }}>
             ⚠ {competitionValidation}
           </div>
         )}
         {buildError && !competitionValidation && (
-          <div role="alert" style={{ marginTop: 8, color: '#fca5a5', fontSize: 11 }}>
+          <div role="alert" style={{ marginTop: 8, color: 'var(--danger, #ff4757)', fontSize: 11 }}>
             ⚠ {buildError}
           </div>
         )}
@@ -2620,19 +2631,19 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       : { score: 75, label: '✅ База/подготовка' };
             const rdColor = readiness
               ? readiness.score >= 90
-                ? '#22c55e'
+                ? 'var(--success, #22c55e)'
                 : readiness.score >= 80
-                  ? '#eab308'
-                  : '#93c5fd'
-              : '#fff';
+                  ? 'var(--warning, #ffa502)'
+                  : 'var(--info, #1e90ff)'
+              : 'var(--text, #f8fafc)';
             return (
               <div
                 style={{
                   marginBottom: 8,
                   padding: 10,
-                  borderRadius: 12,
-                  background: 'rgba(0,230,138,0.05)',
-                  border: '1px solid rgba(0,230,138,0.18)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                 }}
                 className="macrocycle-today-card"
               >
@@ -2646,7 +2657,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     marginBottom: 4,
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                     🔔 Сегодня — нед {currentWeekIdx} ({formatMacroDate(macroWeekStartDate(currentWeekIdx))})
                   </div>
                   {readiness && (
@@ -2657,8 +2668,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         fontWeight: 800,
                         padding: '2px 8px',
                         borderRadius: 8,
-                        background: rdColor + '18',
-                        border: `1px solid ${rdColor}44`,
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border: `1px solid ${rdColor}`,
                         color: rdColor,
                       }}
                     >
@@ -2666,7 +2677,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                   {blockLabel
                     ? `Фаза: ${blockLabel}${cycleTitle ? ` · цикл «${cycleTitle}»` : ''}`
                     : 'Макроцикл ещё не покрывает эту неделю'}
@@ -2744,7 +2755,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
               const phaseColor =
                 phaseVisual?.color ??
                 (isBB ? BB_PHASE_COLOR[b.phase as BBMacroPhase] : PHASE_COLOR[b.phase as MacroPhase]) ??
-                '#888';
+                'var(--text-muted, rgba(248,250,252,0.58))';
               const phaseLabel =
                 phaseVisual?.label ??
                 (isBB ? BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] : PHASE_LABEL_RU[b.phase as MacroPhase]) ??
@@ -2779,18 +2790,18 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   }}
                   className="macrocycle-week-card"
                   style={{
-                    background: `linear-gradient(180deg, ${phaseColor}30, ${phaseColor}10)`,
+                    background: 'var(--surface-2, #181d26)',
                     border: isSel
                       ? `1.5px solid ${phaseColor}`
                       : isCurrent
-                        ? `1px solid #fff`
-                        : `1px solid ${phaseColor}40`,
-                    borderRadius: 12,
+                        ? '1px solid var(--text, #f8fafc)'
+                        : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     cursor: 'pointer',
                     padding: '8px 10px',
                     position: 'relative',
-                    boxShadow: isSel ? `0 3px 14px ${phaseColor}40` : 'none',
-                    outline: isCurrent ? '1.5px solid rgba(255,255,255,0.28)' : 'none',
+                    boxShadow: 'none',
+                    outline: isCurrent ? '1.5px solid var(--border-strong, rgba(255,255,255,0.16))' : 'none',
                   }}
                   title={`${phaseLabel}: нед ${b.weekOffset}-${b.weekOffset + b.weeks - 1}${compForThisBlock ? ' · 🏁 ' + compForThisBlock.name : ''}`}
                 >
@@ -2822,7 +2833,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           lineHeight: 1,
                           color: compForThisBlock
                             ? COMPETITION_PRIORITY_VISUAL[compForThisBlock.priority].color
-                            : '#ef4444',
+                            : 'var(--danger, #ff4757)',
                           flexShrink: 0,
                         }}
                         title={compForThisBlock?.name}
@@ -2837,7 +2848,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       style={{
                         fontSize: 10.5,
                         fontWeight: 700,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         lineHeight: 1.35,
                         marginBottom: 4,
                         overflowWrap: 'anywhere',
@@ -2847,7 +2858,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       {cycTitle}
                     </div>
                   )}
-                  <div style={{ fontSize: 9.5, color: '#fff', lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 9.5, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
                     Нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} ({b.weeks}н) · 📅{' '}
                     {formatMacroDate(macroWeekStartDate(b.weekOffset))}
                   </div>
@@ -2859,11 +2870,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         right: 6,
                         fontSize: 9,
                         fontWeight: 800,
-                        color: '#06281c',
-                        background: '#fff',
+                        color: 'var(--accent-contrast, #06281c)',
+                        background: 'var(--accent, #00e68a)',
                         padding: '1px 5px',
                         borderRadius: 6,
-                        boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
                       }}
                     >
                       📍 нед {currentWeekIdx}
@@ -2876,7 +2886,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
 
           {/* Линейка недель — выровнена по границам блоков */}
           <div
-            style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text-dim, #fff)' }}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 9,
+              color: 'var(--text-dim, rgba(248,250,252,0.68))',
+            }}
           >
             {(() => {
               const src = isBB ? bbMacro! : macro!;
@@ -2905,7 +2920,14 @@ export const MacrocyclePanel: React.FC<Props> = ({
           {/* Маркер текущей недели — редактор (степпер-кнопки) */}
           <div
             className="macrocycle-current-week"
-            style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, fontSize: 10, color: '#fff' }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              marginBottom: 10,
+              fontSize: 10,
+              color: 'var(--text, #f8fafc)',
+            }}
           >
             <span>📍 Текущая неделя:</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
@@ -2917,10 +2939,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 style={{
                   minHeight: 44,
                   minWidth: 44,
-                  borderRadius: 10,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(255,255,255,0.04)',
-                  color: '#fff',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  color: 'var(--text, #f8fafc)',
                   cursor: 'pointer',
                   fontSize: 14,
                 }}
@@ -2936,9 +2958,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   fontSize: 13,
                   color: 'var(--accent, #00e68a)',
                   padding: '10px 6px',
-                  borderRadius: 10,
-                  border: '1px solid rgba(0,230,138,0.25)',
-                  background: 'rgba(0,230,138,0.06)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                 }}
               >
                 {currentWeekIdx} / {isBB ? bbMacro!.totalWeeks : macro!.totalWeeks}
@@ -2955,10 +2977,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 style={{
                   minHeight: 44,
                   minWidth: 44,
-                  borderRadius: 10,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(255,255,255,0.04)',
-                  color: '#fff',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  color: 'var(--text, #f8fafc)',
                   cursor: 'pointer',
                   fontSize: 14,
                 }}
@@ -2973,10 +2995,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 style={{
                   minHeight: 44,
                   minWidth: 44,
-                  borderRadius: 10,
-                  border: '1px solid rgba(0,230,138,0.2)',
-                  background: 'rgba(0,230,138,0.06)',
-                  color: '#00e68a',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                  color: 'var(--accent, #00e68a)',
                   cursor: 'pointer',
                   fontSize: 13,
                 }}
@@ -2999,10 +3021,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   style={{
                     minHeight: 44,
                     padding: '0 10px',
-                    borderRadius: 10,
-                    border: '1px solid rgba(139,92,246,0.3)',
-                    background: 'rgba(139,92,246,0.07)',
-                    color: '#a78bfa',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    color: 'var(--accent-purple, #a78bfa)',
                     cursor: 'pointer',
                     fontSize: 11,
                     fontWeight: 700,
@@ -3012,7 +3034,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 </button>
               );
             })()}
-            <span style={{ color: '#fff' }}>(маркер на таймлайне)</span>
+            <span style={{ color: 'var(--text, #f8fafc)' }}>(маркер на таймлайне)</span>
           </div>
 
           {/* Обзор соревнований (если есть) */}
@@ -3023,11 +3045,11 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   marginBottom: 10,
                   padding: 8,
                   borderRadius: 8,
-                  background: 'rgba(239,68,68,0.06)',
-                  border: '1px solid rgba(239,68,68,0.15)',
+                  background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginBottom: 4 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--danger, #ff4757)', marginBottom: 4 }}>
                   🏁 Соревнования в макроцикле:
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -3038,7 +3060,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       const block = src.blocks.find(
                         (b) => b.competitionId === c.id && b.phase === (isBB ? 'contest_prep' : 'competition'),
                       );
-                      const priorityColor = c.priority === 'A' ? '#ef4444' : c.priority === 'B' ? '#f59e0b' : '#a78bfa';
+                      const priorityColor =
+                        c.priority === 'A'
+                          ? 'var(--danger, #ff4757)'
+                          : c.priority === 'B'
+                            ? 'var(--warning, #ffa502)'
+                            : 'var(--accent-purple, #a78bfa)';
                       return (
                         <div
                           key={c.id}
@@ -3049,14 +3076,14 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             alignItems: 'center',
                             gap: 6,
                             fontSize: 10,
-                            color: 'var(--text-light, #fff)',
+                            color: 'var(--text-light, #f8fafc)',
                           }}
                         >
                           <span style={{ color: priorityColor, fontWeight: 700 }}>
                             {c.priority === 'A' ? '🔴' : c.priority === 'B' ? '🟡' : '🟣'} [{c.priority}]
                           </span>
                           <span style={{ fontWeight: 600 }}>{c.name}</span>
-                          <span style={{ color: '#fff' }}>
+                          <span style={{ color: 'var(--text, #f8fafc)' }}>
                             · нед {c.week}
                             {block ? ` (блок ${block.weekOffset})` : ''}
                           </span>
@@ -3071,7 +3098,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
           {activeBlock &&
             (() => {
               const abColor = isBB
-                ? (BB_PHASE_COLOR[activeBlock.phase as BBMacroPhase] ?? '#888')
+                ? (BB_PHASE_COLOR[activeBlock.phase as BBMacroPhase] ?? 'var(--text-muted, rgba(248,250,252,0.58))')
                 : PHASE_COLOR[activeBlock.phase as MacroPhase];
               const abIcon = isBB
                 ? (BB_PHASE_ICON[activeBlock.phase as BBMacroPhase] ?? '')
@@ -3084,9 +3111,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   className="macrocycle-active-block"
                   style={{
                     padding: 10,
-                    borderRadius: 8,
-                    background: abColor + '15',
-                    border: `1px solid ${abColor}40`,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     marginBottom: 8,
                   }}
                 >
@@ -3098,7 +3125,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       style={{
                         fontSize: 13,
                         fontWeight: 700,
-                        color: 'var(--text-light, #fff)',
+                        color: 'var(--text-light, #f8fafc)',
                         borderLeft: `3px solid ${abColor}`,
                         paddingLeft: 6,
                       }}
@@ -3106,7 +3133,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       {abIcon} {abLabel}
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: 11, color: '#fff' }}>
+                      <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                         Нед {activeBlock.weekOffset}–{activeBlock.weekOffset + activeBlock.weeks - 1} (
                         {activeBlock.weeks} нед ·{' '}
                         {Math.round(
@@ -3125,9 +3152,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               minHeight: 44,
                               minWidth: 44,
                               borderRadius: 8,
-                              border: '1px solid rgba(255,255,255,0.1)',
-                              background: 'rgba(255,255,255,0.04)',
-                              color: '#fff',
+                              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                              color: 'var(--text, #f8fafc)',
                               cursor: 'pointer',
                               fontSize: 12,
                             }}
@@ -3143,9 +3170,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               minHeight: 44,
                               minWidth: 44,
                               borderRadius: 8,
-                              border: '1px solid rgba(255,255,255,0.1)',
-                              background: 'rgba(255,255,255,0.04)',
-                              color: '#fff',
+                              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                              color: 'var(--text, #f8fafc)',
                               cursor: 'pointer',
                               fontSize: 12,
                             }}
@@ -3159,7 +3186,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   <div className="macrocycle-active-block__description" style={{ ...SMALL, marginBottom: 6 }}>
                     {activeBlock.description}
                   </div>
-                  <div style={{ ...SMALL, marginBottom: 6, fontSize: 10, color: '#fff' }}>
+                  <div style={{ ...SMALL, marginBottom: 6, fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                     🗓 {formatMacroDate(macroWeekStartDate(activeBlock.weekOffset))}–
                     {formatMacroDate(macroWeekEndDate(activeBlock.weekOffset + activeBlock.weeks - 1))}
                   </div>
@@ -3172,21 +3199,21 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           {cyc ? (
                             <>
                               <div>
-                                <b style={{ color: '#fff' }}>Цикл:</b> «{cyc.meta.title}»
+                                <b style={{ color: 'var(--text, #f8fafc)' }}>Цикл:</b> «{cyc.meta.title}»
                               </div>
-                              <div style={{ marginTop: 2, color: '#fff' }}>
+                              <div style={{ marginTop: 2, color: 'var(--text, #f8fafc)' }}>
                                 {cyc.meta.sessionsPerWeek} дн/нед · {macroLevelRu(cyc.meta.level)} ·{' '}
                                 {periodLabelRu(cyc.meta.period)}
                               </div>
                               {cyc.meta.howItWorks && (
-                                <div style={{ marginTop: 4, color: '#fff', fontSize: 10 }}>
+                                <div style={{ marginTop: 4, color: 'var(--text, #f8fafc)', fontSize: 10 }}>
                                   {cyc.meta.howItWorks.slice(0, 160)}
                                   {cyc.meta.howItWorks.length > 160 ? '…' : ''}
                                 </div>
                               )}
                             </>
                           ) : (
-                            <div style={{ color: '#ef4444' }}>Цикл {activeBlock.cycleId} не найден</div>
+                            <div style={{ color: 'var(--danger, #ff4757)' }}>Цикл {activeBlock.cycleId} не найден</div>
                           )}
                         </div>
                       );
@@ -3211,10 +3238,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             marginTop: 6,
                             padding: 8,
                             borderRadius: 8,
-                            background: 'rgba(59,130,246,0.05)',
-                            border: '1px solid rgba(59,130,246,0.15)',
+                            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             fontSize: 10,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             lineHeight: 1.6,
                           }}
                         >
@@ -3287,7 +3314,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     </button>
                   </div>
                   {!isBB && (
-                    <div style={{ ...SMALL, marginTop: 6, color: '#fff', fontSize: 10 }}>
+                    <div style={{ ...SMALL, marginTop: 6, color: 'var(--text, #f8fafc)', fontSize: 10 }}>
                       Тапер и прикидки применяются автоматически при «✓ Применить макроцикл»: тапер к финалу peak-блока,
                       meet-неделя (прикиды + разминка) на неделе соревнований, mock meet и пост-старт разгрузка.
                       Раскладка/весовая цель — настройки над панелью; отдельный тапер-калькулятор — вкладка «🏁
@@ -3333,13 +3360,20 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           style={{
                             marginTop: 8,
                             padding: 8,
-                            borderRadius: 10,
-                            background: 'rgba(139,92,246,0.05)',
-                            border: '1px solid rgba(139,92,246,0.2)',
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
+                            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           }}
                           className="macrocycle-phase-cycles"
                         >
-                          <div style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa', marginBottom: 4 }}>
+                          <div
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 800,
+                              color: 'var(--accent-purple, #a78bfa)',
+                              marginBottom: 4,
+                            }}
+                          >
                             🔄 Циклы фазы «{PHASE_LABEL_RU[activeBlock.phase as MacroPhase] ?? activeBlock.phase}» ·{' '}
                             {ruCount(phaseBlocks.length, RU_BLOCKS)} · всего {phaseTotal} нед
                           </div>
@@ -3353,11 +3387,11 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 marginBottom: 4,
                                 padding: 6,
                                 borderRadius: 8,
-                                background: 'rgba(255,255,255,0.02)',
-                                border: '1px solid rgba(255,255,255,0.06)',
+                                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                               }}
                             >
-                              <div style={{ fontSize: 9, color: '#fff', gridColumn: '1 / -1' }}>
+                              <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', gridColumn: '1 / -1' }}>
                                 Блок {index + 1} · нед {block.weekOffset}–{block.weekOffset + block.weeks - 1} ·{' '}
                                 {block.cycleId
                                   ? `«${getCycleById(block.cycleId)?.meta.title ?? block.cycleId}»`
@@ -3474,7 +3508,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 ↔ Свести в один цикл
                               </button>
                             )}
-                            <div style={{ fontSize: 9, color: '#fff', marginTop: 4, textAlign: 'center' }}>
+                            <div
+                              style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 4, textAlign: 'center' }}
+                            >
                               Изменения сохраняются сразу
                             </div>
                           </div>
@@ -3493,8 +3529,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           minHeight: 44,
                           marginTop: 6,
                           width: '100%',
-                          borderColor: 'rgba(0,230,138,0.3)',
-                          color: '#00e68a',
+                          borderColor: 'var(--accent-line, rgba(0,230,138,0.45))',
+                          color: 'var(--accent, #00e68a)',
                         }}
                       >
                         ⚙️ Собрать этот цикл (сплит + фазы)
@@ -3554,11 +3590,11 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               style={{
                                 marginTop: 6,
                                 padding: 10,
-                                borderRadius: 10,
-                                background: 'linear-gradient(135deg, rgba(245,158,11,0.07), rgba(24,24,27,0.4))',
-                                border: '1px solid rgba(245,158,11,0.25)',
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                background: 'var(--surface-2, #181d26)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                 fontSize: 10,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 lineHeight: 1.5,
                               }}
                             >
@@ -3602,7 +3638,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                     cursor: 'pointer',
                                     fontSize: 11,
                                     fontWeight: 800,
-                                    color: '#f59e0b',
+                                    color: 'var(--warning, #ffa502)',
                                     marginLeft: 'auto',
                                   }}
                                   title="Пик-неделя (тапер ББ): вода/натрий/карбы/позы — 7 дней к сцене"
@@ -3611,7 +3647,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 </button>
                               </div>
                               {res?.config?.specialization && res.config.specialization !== 'none' && (
-                                <div style={{ marginTop: 4, fontSize: 9, color: '#c084fc' }}>
+                                <div style={{ marginTop: 4, fontSize: 9, color: 'var(--accent-purple, #a78bfa)' }}>
                                   ⭐ Специализация: {CONTEST_SPECIALIZATION_LABELS[res.config.specialization]} — упор в
                                   тапере и пик-неделе.
                                 </div>
@@ -3639,14 +3675,16 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                             borderRadius: 6,
                                             borderLeft: `3px solid ${phColor}`,
                                             background:
-                                              d.day === 7 ? 'rgba(251,191,36,0.08)' : 'rgba(255,255,255,0.02)',
+                                              d.day === 7
+                                                ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                                                : 'var(--surface-subtle, rgba(255,255,255,0.045))',
                                           }}
                                         >
                                           <span
                                             style={{
                                               fontWeight: 700,
                                               minWidth: 34,
-                                              color: d.day === 7 ? '#fbbf24' : '#fff',
+                                              color: d.day === 7 ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)',
                                             }}
                                           >
                                             День {d.day}
@@ -3659,16 +3697,16 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                               fontSize: 8,
                                               fontWeight: 700,
                                               textAlign: 'center',
-                                              background: phColor + '18',
+                                              background: 'var(--surface-2, #181d26)',
                                               color: phColor,
-                                              border: `1px solid ${phColor}40`,
+                                              border: `1px solid ${phColor}`,
                                             }}
                                           >
                                             {PHASE_LABELS_RU[d.phase]}
                                           </span>
                                           <span
                                             style={{
-                                              color: '#fff',
+                                              color: 'var(--text, #f8fafc)',
                                               flex: 1,
                                               minWidth: 0,
                                               overflow: 'hidden',
@@ -3685,16 +3723,18 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                     })}
                                   </div>
                                   {res && res.rationale.length > 0 && (
-                                    <div style={{ marginTop: 6, color: '#fff' }}>
+                                    <div style={{ marginTop: 6, color: 'var(--text, #f8fafc)' }}>
                                       {res.rationale.slice(0, 2).map((r, i) => (
                                         <div key={i}>• {r}</div>
                                       ))}
                                     </div>
                                   )}
                                   {res && res.warnings.length > 0 && (
-                                    <div style={{ marginTop: 4, color: '#f59e0b' }}>⚠ {res.warnings[0]}</div>
+                                    <div style={{ marginTop: 4, color: 'var(--warning, #ffa502)' }}>
+                                      ⚠ {res.warnings[0]}
+                                    </div>
                                   )}
-                                  <div style={{ marginTop: 4, color: '#fff' }}>
+                                  <div style={{ marginTop: 4, color: 'var(--text, #f8fafc)' }}>
                                     Протокол на {pk.weight} кг · {pk.category} — при сборке цикла применяется
                                     автоматически (галочка в попапе).
                                   </div>
@@ -3727,15 +3767,15 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                   marginTop: 6,
                                   padding: 8,
                                   borderRadius: 8,
-                                  background: 'rgba(34,197,94,0.04)',
-                                  border: '1px dashed rgba(34,197,94,0.25)',
+                                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                  border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
                                   fontSize: 10,
-                                  color: '#fff',
+                                  color: 'var(--text, #f8fafc)',
                                   lineHeight: 1.5,
                                 }}
                               >
-                                ⚖️ <b style={{ color: '#22c55e' }}>Чек-ин prep</b>: записывайте вес в «📓 Дневники →
-                                Вес» — динамика и прогресс к цели появятся здесь.
+                                ⚖️ <b style={{ color: 'var(--success, #22c55e)' }}>Чек-ин prep</b>: записывайте вес в
+                                «📓 Дневники → Вес» — динамика и прогресс к цели появятся здесь.
                               </div>
                             );
                           }
@@ -3748,10 +3788,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 marginTop: 6,
                                 padding: 8,
                                 borderRadius: 8,
-                                background: 'rgba(34,197,94,0.04)',
-                                border: '1px solid rgba(34,197,94,0.2)',
+                                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                 fontSize: 10,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 lineHeight: 1.6,
                               }}
                               className="macrocycle-prep-checkin"
@@ -3766,14 +3806,14 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 }}
                               >
                                 <span>
-                                  <b style={{ color: '#22c55e' }}>⚖️ Чек-ин prep:</b> {ci.last.weight} кг (
-                                  {ci.last.date})
+                                  <b style={{ color: 'var(--success, #22c55e)' }}>⚖️ Чек-ин prep:</b> {ci.last.weight}{' '}
+                                  кг ({ci.last.date})
                                 </span>
-                                <span style={{ color: '#fff' }}>
+                                <span style={{ color: 'var(--text, #f8fafc)' }}>
                                   {ci.inPrepCount > 0 ? `замеров в prep: ${ci.inPrepCount}` : ''}
                                 </span>
                               </div>
-                              <div style={{ color: '#fff' }}>
+                              <div style={{ color: 'var(--text, #f8fafc)' }}>
                                 {[delta7, delta14].filter(Boolean).join(' · ') || 'нет замеров за 14 дней'}
                                 {ci.target != null && ` · цель ${ci.target} кг`}
                               </div>
@@ -3784,7 +3824,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                       flex: 1,
                                       height: 5,
                                       borderRadius: 3,
-                                      background: 'rgba(255,255,255,0.08)',
+                                      background: 'var(--surface-2, #181d26)',
                                       overflow: 'hidden',
                                     }}
                                   >
@@ -3792,12 +3832,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                       style={{
                                         width: `${ci.progressPct}%`,
                                         height: '100%',
-                                        background: 'linear-gradient(90deg,#22c55e,#00e68a)',
+                                        background: 'var(--accent, #00e68a)',
                                         borderRadius: 3,
                                       }}
                                     />
                                   </div>
-                                  <span style={{ fontSize: 9, color: '#22c55e', fontWeight: 700 }}>
+                                  <span style={{ fontSize: 9, color: 'var(--success, #22c55e)', fontWeight: 700 }}>
                                     {ci.progressPct}%
                                   </span>
                                 </div>
@@ -3812,9 +3852,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
             })()}
 
           {/* ⚙️ Фазы: правка длительности фаз (перенесено после активного блока) */}
-          <BbCard icon="⚙️" accent="#60a5fa" title="Фазы" style={{ marginTop: 12 }}>
+          <BbCard icon="⚙️" accent="var(--info, #1e90ff)" title="Фазы" style={{ marginTop: 12 }}>
             <div className="macrocycle-phase-editor">
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
                 Правка длительности фаз
               </div>
               <div
@@ -3848,7 +3888,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             setEditWeeks((prev) => ({ ...prev, [phase]: Math.min(src.totalWeeks, Math.round(v)) }));
                         }}
                       />
-                      <div style={{ fontSize: 8, color: '#fff', textAlign: 'center' }}>сумма блоков: {phaseWeeks}</div>
+                      <div style={{ fontSize: 8, color: 'var(--text, #f8fafc)', textAlign: 'center' }}>
+                        сумма блоков: {phaseWeeks}
+                      </div>
                     </div>
                   );
                 })}
@@ -3866,11 +3908,11 @@ export const MacrocyclePanel: React.FC<Props> = ({
           {(isBB ? bbMacro : macro) && (
             <BbCard
               icon="🧩"
-              accent="#a855f7"
+              accent="var(--accent-purple, #a78bfa)"
               title="Сборка года по конструкторам"
               className="macrocycle-annual-build"
               desc="Каждый блок года собирается СВОИМ конструктором: ПЛ-блоки — СРЦ-циклами, ББ-блоки — ББ-авто, ручные — в редакторе. Собранные блоки не пересобираются без изменений; правка макро помечает блок «устарел»."
-              style={{ marginTop: 12, background: 'rgba(139,92,246,0.04)' }}
+              style={{ marginTop: 12, background: 'var(--surface-1, #12161d)' }}
             >
               <div
                 className="macrocycle-build-grid"
@@ -3885,8 +3927,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     fontSize: 11,
                     padding: '9px 10px',
                     minHeight: 44,
-                    border: '1px solid rgba(139,92,246,0.4)',
-                    color: 'var(--accent)',
+                    border: '1px solid var(--accent-purple, #a78bfa)',
+                    color: 'var(--accent, #00e68a)',
                   }}
                   title="Собрать все несобранные/устаревшие блоки их конструкторами"
                 >
@@ -3909,8 +3951,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     fontSize: 11,
                     padding: '9px 10px',
                     minHeight: 44,
-                    border: '1px solid rgba(251,191,36,0.4)',
-                    color: 'var(--warning)',
+                    border: '1px solid var(--warning, #ffa502)',
+                    color: 'var(--warning, #ffa502)',
                   }}
                   title="Пересобрать только устаревшие/несобранные блоки, готовые не трогать"
                 >
@@ -3989,9 +4031,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         borderRadius: 8,
                         fontSize: 10,
                         lineHeight: 1.5,
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px dashed rgba(255,255,255,0.14)',
-                        color: 'var(--text)',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
                       <div>
@@ -4028,9 +4070,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         borderRadius: 8,
                         fontSize: 10,
                         lineHeight: 1.5,
-                        background: 'rgba(239,68,68,0.08)',
-                        border: '1px solid rgba(239,68,68,0.25)',
-                        color: 'var(--danger)',
+                        background: 'var(--danger-soft, rgba(255,71,87,0.14))',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: 'var(--danger, #ff4757)',
                       }}
                     >
                       ⚠ Разметка года: {v.warnings.join('; ')}
@@ -4050,9 +4092,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         borderRadius: 8,
                         fontSize: 10,
                         lineHeight: 1.5,
-                        background: 'rgba(34,197,94,0.04)',
-                        border: '1px solid rgba(34,197,94,0.18)',
-                        color: '#fff',
+                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
                       📈 Дневник: {ruCount(ds.sessions7, RU_SESSIONS)} (7д) · {ds.sessions28} (28д)
@@ -4111,9 +4153,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         fontSize: 10,
                         lineHeight: 1.5,
                         cursor: 'pointer',
-                        background: 'rgba(96,165,250,0.06)',
-                        border: '1px solid rgba(96,165,250,0.22)',
-                        color: '#fff',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
                       📍 Текущая неделя {currentWeekIdx}: нед {active.ref.startWeek}–
@@ -4123,7 +4165,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   );
                 })()}
               {annualPlan && (
-                <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.6 }}>
+                <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.6 }}>
                   {(() => {
                     const built = annualPlan.blocks.filter((b) => b.status === 'built').length;
                     const stale = annualPlan.blocks.filter((b) => b.status === 'stale').length;
@@ -4137,7 +4179,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     const danger = mb > 4;
                     return (
                       <div
-                        style={{ marginTop: 4, fontSize: 9, fontWeight: 700, color: danger ? 'var(--danger)' : '#fff' }}
+                        style={{
+                          marginTop: 4,
+                          fontSize: 9,
+                          fontWeight: 700,
+                          color: danger ? 'var(--danger, #ff4757)' : 'var(--text, #f8fafc)',
+                        }}
                         title="Компактная форма: без снапшотов BBPlan/program BB-блоков (восстанавливаются при передаче)"
                       >
                         🗄 План: {(mb * 1024).toFixed(0)} КБ (лимит ~5 МБ)
@@ -4174,7 +4221,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               : 'собран';
                       const phaseColor =
                         (isBB ? BB_PHASE_COLOR[b.ref.phase as BBMacroPhase] : PHASE_COLOR[b.ref.phase as MacroPhase]) ??
-                        '#888';
+                        'var(--text-muted, rgba(248,250,252,0.58))';
                       const phaseIcon = isBB
                         ? (BB_PHASE_ICON[b.ref.phase as BBMacroPhase] ?? '')
                         : (PHASE_ICON[b.ref.phase as MacroPhase] ?? '');
@@ -4197,9 +4244,11 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           aria-label={`Блок ${phaseLabel}: недели ${b.ref.startWeek}-${b.ref.startWeek + b.ref.weeks - 1} · ${kindLabel} · ${note}`}
                           className="macrocycle-week-card"
                           style={{
-                            background: `linear-gradient(180deg, ${phaseColor}30, ${phaseColor}10)`,
-                            border: isSel ? `1.5px solid ${phaseColor}` : `1px solid ${phaseColor}40`,
-                            borderRadius: 10,
+                            background: 'var(--surface-2, #181d26)',
+                            border: isSel
+                              ? `1.5px solid ${phaseColor}`
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            borderRadius: 'var(--ath-radius-sm, 10px)',
                             padding: '8px 10px',
                             cursor: 'pointer',
                             opacity: b.status === 'built' ? 1 : 0.8,
@@ -4227,13 +4276,13 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               {statusIcon}
                             </span>
                           </div>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                             Нед {b.ref.startWeek}–{b.ref.startWeek + b.ref.weeks - 1}
                           </span>
                           <span
                             style={{
                               fontSize: 9,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
@@ -4249,7 +4298,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
               )}
               {/* 📸 Снапшоты сборки года: сравнение и восстановление */}
               {scenarioList.length > 0 && (
-                <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.6 }}>
+                <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.6 }}>
                   {scenarioList.map((s) => (
                     <div
                       key={s.id}
@@ -4292,27 +4341,28 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       </button>
                     </div>
                   ))}
-                  {scenarioNote && <div style={{ color: '#fff', marginTop: 2 }}>{scenarioNote}</div>}
+                  {scenarioNote && <div style={{ color: 'var(--text, #f8fafc)', marginTop: 2 }}>{scenarioNote}</div>}
                   {scenarioCompare && (
                     <div
                       style={{
                         marginTop: 4,
                         padding: 6,
                         borderRadius: 8,
-                        background: 'rgba(139,92,246,0.06)',
-                        border: '1px solid rgba(139,92,246,0.2)',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                       className="macrocycle-scenario-compare-detail"
                     >
-                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', marginBottom: 3 }}>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent, #00e68a)', marginBottom: 3 }}>
                         ⇄ {scenarioCompare.label} — блоки:
                       </div>
                       {scenarioCompare.diffs.length === 0 && (
-                        <div style={{ fontSize: 10, color: '#fff' }}>идентичны — изменений нет</div>
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>идентичны — изменений нет</div>
                       )}
                       {scenarioCompare.diffs.map((d) => (
-                        <div key={d.blockKey} style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
-                          <span style={{ fontWeight: 700, color: '#fff' }}>Нед {d.startWeek}:</span> {d.phase}
+                        <div key={d.blockKey} style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
+                          <span style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>Нед {d.startWeek}:</span>{' '}
+                          {d.phase}
                           {d.kindA && d.kindB && (
                             <span>
                               {' '}
@@ -4326,7 +4376,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             </span>
                           )}
                           {d.configChanged && d.configFields && d.configFields.length > 0 && (
-                            <div style={{ marginLeft: 10, color: 'rgba(251,191,36,0.9)' }}>
+                            <div style={{ marginLeft: 10, color: 'var(--warning, #ffa502)' }}>
                               {d.configFields.map((f) => (
                                 <div key={f.field}>
                                   ⚙ {f.label}: {f.a} → {f.b}
@@ -4363,13 +4413,13 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       style={{
                         marginTop: 6,
                         padding: 8,
-                        borderRadius: 10,
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid rgba(139,92,246,0.18)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}
                       className="macrocycle-annual-block-config"
                     >
-                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', marginBottom: 4 }}>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent, #00e68a)', marginBottom: 4 }}>
                         ⚙️ Блок: нед {b.ref.startWeek}–{b.ref.startWeek + b.ref.weeks - 1} · {b.ref.phase}
                         {recommended !== b.ref.kind && (
                           <button
@@ -4383,9 +4433,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               fontWeight: 700,
                               minHeight: 44,
                               cursor: 'pointer',
-                              border: '1px dashed rgba(34,197,94,0.4)',
-                              background: 'rgba(34,197,94,0.08)',
-                              color: 'var(--success)',
+                              border: '1px dashed var(--success, #22c55e)',
+                              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                              color: 'var(--success, #22c55e)',
                             }}
                             title="Рекомендуемый конструктор по фазе года"
                           >
@@ -4407,9 +4457,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               minHeight: 44,
                               cursor: 'pointer',
                               border:
-                                b.ref.kind === k.id ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)',
-                              background: b.ref.kind === k.id ? 'rgba(139,92,246,0.25)' : 'transparent',
-                              color: b.ref.kind === k.id ? 'var(--accent)' : '#fff',
+                                b.ref.kind === k.id
+                                  ? '1px solid var(--accent)'
+                                  : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                              background:
+                                b.ref.kind === k.id ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
+                              color: b.ref.kind === k.id ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                             }}
                           >
                             {k.label}
@@ -4421,12 +4474,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         style={{
                           marginTop: 6,
                           padding: 8,
-                          borderRadius: 10,
-                          background: 'rgba(255,255,255,0.02)',
-                          border: '1px dashed rgba(255,255,255,0.14)',
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                          border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
                         }}
                       >
-                        <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5, marginBottom: 4 }}>
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5, marginBottom: 4 }}>
                           ➕ Вставить цикл другого направления: в ПЛ-год можно поставить ББ-цикл (масса/сушка), в ББ-год
                           — ПЛ-цикл из каталога.
                         </div>
@@ -4440,8 +4493,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 fontSize: 10,
                                 padding: '4px 10px',
                                 minHeight: 44,
-                                borderColor: 'rgba(52,211,153,0.35)',
-                                color: 'var(--success)',
+                                borderColor: 'var(--success, #22c55e)',
+                                color: 'var(--success, #22c55e)',
                               }}
                               title="Блок будет собран ББ-конструктором (масса/сушка)"
                             >
@@ -4457,7 +4510,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 fontSize: 10,
                                 padding: '4px 10px',
                                 minHeight: 44,
-                                borderColor: 'rgba(96,165,250,0.35)',
+                                borderColor: 'var(--info, #1e90ff)',
                                 color: 'var(--info)',
                               }}
                               title="Выбрать ПЛ-цикл из каталога СРЦ"
@@ -4470,7 +4523,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           crossPick.key === b.ref.blockKey &&
                           (crossPick.kind === 'bb' ? (
                             <div style={{ marginTop: 6 }}>
-                              <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                                 Какой ББ-цикл вставить в этот блок?
                               </div>
                               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -4500,9 +4553,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                       fontWeight: 700,
                                       minHeight: 44,
                                       cursor: 'pointer',
-                                      border: '1px solid rgba(52,211,153,0.4)',
-                                      background: 'rgba(52,211,153,0.1)',
-                                      color: 'var(--success)',
+                                      border: '1px solid var(--success, #22c55e)',
+                                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                      color: 'var(--success, #22c55e)',
                                     }}
                                   >
                                     {label}
@@ -4512,7 +4565,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             </div>
                           ) : (
                             <div style={{ marginTop: 6 }}>
-                              <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                                 Какой ПЛ-цикл из каталога вставить?
                               </div>
                               <PopupSelect
@@ -4572,8 +4625,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               fontSize: 10,
                               padding: '4px 10px',
                               minHeight: 44,
-                              borderColor: b.config.cycleConsent ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)',
-                              color: b.config.cycleConsent ? 'var(--success)' : '#fff',
+                              borderColor: b.config.cycleConsent
+                                ? 'var(--success, #22c55e)'
+                                : 'var(--border-strong, rgba(255,255,255,0.16))',
+                              color: b.config.cycleConsent ? 'var(--success, #22c55e)' : 'var(--text, #f8fafc)',
                             }}
                             title="Разрешить производную подгонку длины цикла; исходный цикл останется неизменным"
                           >
@@ -4636,7 +4691,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 }
                               />
                               {sugg && !cur && (
-                                <span style={{ fontSize: 10, color: 'var(--success)' }}>
+                                <span style={{ fontSize: 10, color: 'var(--success, rgb(34,197,94))' }}>
                                   💡 Совет: {sugg.note}{' '}
                                   <button
                                     type="button"
@@ -4646,8 +4701,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                       fontSize: 10,
                                       padding: '4px 10px',
                                       minHeight: 44,
-                                      borderColor: 'rgba(34,197,94,0.4)',
-                                      color: 'var(--success)',
+                                      borderColor: 'var(--success, rgb(34,197,94))',
+                                      color: 'var(--success, rgb(34,197,94))',
                                     }}
                                   >
                                     Применить цикл
@@ -4721,8 +4776,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               fontSize: 10,
                               padding: '4px 10px',
                               minHeight: 44,
-                              borderColor: b.config.rpeParity ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)',
-                              color: b.config.rpeParity ? 'var(--success)' : 'var(--text)',
+                              borderColor: b.config.rpeParity
+                                ? 'var(--success, rgb(34,197,94))'
+                                : 'var(--border-strong, rgba(255,255,255,0.16))',
+                              color: b.config.rpeParity
+                                ? 'var(--success, rgb(34,197,94))'
+                                : 'var(--text, rgb(248,250,252))',
                             }}
                           >
                             📊 RIR-паритет{b.config.rpeParity ? ' ✓' : ''}
@@ -4745,7 +4804,12 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           return (
                             <div
                               data-arm="arm-profile"
-                              style={{ fontSize: 10, color: 'var(--text)', marginBottom: 4, lineHeight: 1.4 }}
+                              style={{
+                                fontSize: 10,
+                                color: 'var(--text, rgb(248,250,252))',
+                                marginBottom: 4,
+                                lineHeight: 1.4,
+                              }}
                             >
                               {`профиль: ${parts.join(' · ')}`}
                             </div>
@@ -4794,8 +4858,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               fontSize: 10,
                               padding: '4px 10px',
                               minHeight: 44,
-                              borderColor: b.config.peakWeek ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)',
-                              color: b.config.peakWeek ? 'var(--warning)' : '#fff',
+                              borderColor: b.config.peakWeek
+                                ? 'var(--warning, #ffa502)'
+                                : 'var(--border-strong, rgba(255,255,255,0.16))',
+                              color: b.config.peakWeek ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)',
                             }}
                           >
                             🎭 Пик-неделя{b.config.peakWeek ? ' ✓' : ''}
@@ -4842,8 +4908,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               fontSize: 10,
                               padding: '4px 10px',
                               minHeight: 44,
-                              borderColor: b.config.prep ? 'rgba(236,72,153,0.5)' : 'rgba(255,255,255,0.12)',
-                              color: b.config.prep ? '#ec4899' : '#fff',
+                              borderColor: b.config.prep
+                                ? 'var(--accent-pink, #f472b6)'
+                                : 'var(--border-strong, rgba(255,255,255,0.16))',
+                              color: b.config.prep ? 'var(--accent-pink, #f472b6)' : 'var(--text, #f8fafc)',
                             }}
                           >
                             🏁 Prep-цикл{b.config.prep ? ' ✓' : ''}
@@ -4887,8 +4955,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               fontSize: 10,
                               padding: '4px 10px',
                               minHeight: 44,
-                              borderColor: taperCfg?.enabled ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)',
-                              color: taperCfg?.enabled ? 'var(--warning)' : '#fff',
+                              borderColor: taperCfg?.enabled
+                                ? 'var(--warning, #ffa502)'
+                                : 'var(--border-strong, rgba(255,255,255,0.16))',
+                              color: taperCfg?.enabled ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)',
                             }}
                           >
                             📉 Taper внутри блока{taperCfg?.enabled ? ` (${taperCfg.weeks ?? 2} нед) ✓` : ''}
@@ -5004,9 +5074,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             style={{
                               marginTop: 6,
                               padding: 8,
-                              borderRadius: 10,
-                              background: 'rgba(245,158,11,0.05)',
-                              border: '1px solid rgba(245,158,11,0.2)',
+                              borderRadius: 'var(--ath-radius-sm, 10px)',
+                              background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             }}
                           >
                             <div
@@ -5073,8 +5143,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                     fontSize: 10,
                                     padding: '4px 10px',
                                     minHeight: 44,
-                                    borderColor: taperCfg.mockMeet ? 'rgba(167,139,250,0.5)' : 'rgba(255,255,255,0.12)',
-                                    color: taperCfg.mockMeet ? 'var(--accent)' : '#fff',
+                                    borderColor: taperCfg.mockMeet
+                                      ? 'var(--accent-purple, #a78bfa)'
+                                      : 'var(--border-strong, rgba(255,255,255,0.16))',
+                                    color: taperCfg.mockMeet ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                                   }}
                                 >
                                   🎯 Mock meet (прикиды){taperCfg.mockMeet ? ' ✓' : ''}
@@ -5092,8 +5164,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                     fontSize: 10,
                                     padding: '4px 10px',
                                     minHeight: 44,
-                                    borderColor: taperCfg.postMeet ? 'rgba(52,211,153,0.5)' : 'rgba(255,255,255,0.12)',
-                                    color: taperCfg.postMeet ? 'var(--success)' : '#fff',
+                                    borderColor: taperCfg.postMeet
+                                      ? 'var(--success, #22c55e)'
+                                      : 'var(--border-strong, rgba(255,255,255,0.16))',
+                                    color: taperCfg.postMeet ? 'var(--success, #22c55e)' : 'var(--text, #f8fafc)',
                                   }}
                                 >
                                   🔄 Пост-старт{taperCfg.postMeet ? ' ✓' : ''}
@@ -5119,13 +5193,20 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         if (rows.length === 0) return null;
                         return (
                           <div style={{ marginTop: 6 }}>
-                            <div style={{ fontSize: 10, fontWeight: 700, color: '#f472b6', marginBottom: 4 }}>
+                            <div
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: 'var(--accent-pink, #f472b6)',
+                                marginBottom: 4,
+                              }}
+                            >
                               📉 Недели taper (тренировочный цикл в плане)
                             </div>
                             <div style={{ overflowX: 'auto' }}>
                               <table style={{ width: '100%', fontSize: 10, borderCollapse: 'collapse', minWidth: 420 }}>
                                 <thead>
-                                  <tr style={{ color: '#fff', textAlign: 'left' }}>
+                                  <tr style={{ color: 'var(--text, #f8fafc)', textAlign: 'left' }}>
                                     <th style={{ padding: '4px 6px' }}>Нед</th>
                                     <th style={{ padding: '4px 6px' }}>Фаза</th>
                                     <th style={{ padding: '4px 6px', textAlign: 'right' }}>Сетов</th>
@@ -5146,16 +5227,21 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                     const firstBlock = w.sessions[0]?.blocks?.[0];
                                     const isPeak = (w as { phase?: string }).phase === 'peaking';
                                     const phaseLabel = isPeak ? '🎭 Пик-неделя' : w.deload ? '📉 Делод' : '📉 Тапер';
-                                    const phaseColor = isPeak ? '#ec4899' : '#f472b6';
+                                    const phaseColor = isPeak
+                                      ? 'var(--accent-pink, #f472b6)'
+                                      : 'var(--accent-pink, #f472b6)';
                                     return (
-                                      <tr key={w.week} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                                      <tr
+                                        key={w.week}
+                                        style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
+                                      >
                                         <td style={{ padding: '4px 6px', fontWeight: 700 }}>{w.week}</td>
                                         <td style={{ padding: '4px 6px', color: phaseColor, fontWeight: 700 }}>
                                           {phaseLabel}
                                         </td>
                                         <td style={{ padding: '4px 6px', textAlign: 'right' }}>{totalSets}</td>
                                         <td style={{ padding: '4px 6px', textAlign: 'right' }}>{rirMin}–4</td>
-                                        <td style={{ padding: '4px 6px', color: '#fff' }}>
+                                        <td style={{ padding: '4px 6px', color: 'var(--text, #f8fafc)' }}>
                                           {firstBlock
                                             ? `${firstBlock.exerciseName}${firstBlock.sets?.[0]?.weight ? ` · ${firstBlock.sets[0].weight} кг` : ''}`
                                             : 'памп/отдых'}
@@ -5166,7 +5252,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 </tbody>
                               </table>
                             </div>
-                            <div style={{ fontSize: 9, color: '#fff', marginTop: 3 }}>
+                            <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 3 }}>
                               Объём снижается, веса сохраняются, RIR 2–4, без отказа и новых упражнений. Изменения
                               настроек выше пересобирают эти недели.
                             </div>
@@ -5202,9 +5288,11 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     borderRadius: 8,
                     fontSize: 11,
                     lineHeight: 1.5,
-                    background: annualStatusNote.startsWith('⚠') ? 'rgba(245,158,11,0.08)' : 'rgba(0,230,138,0.08)',
-                    border: `1px solid ${annualStatusNote.startsWith('⚠') ? 'rgba(245,158,11,0.3)' : 'rgba(0,230,138,0.25)'}`,
-                    color: annualStatusNote.startsWith('⚠') ? 'var(--warning)' : 'var(--accent)',
+                    background: annualStatusNote.startsWith('⚠')
+                      ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                      : 'var(--accent-soft, rgba(0,230,138,0.14))',
+                    border: `1px solid ${annualStatusNote.startsWith('⚠') ? 'var(--warning, #ffa502)' : 'var(--accent-line, rgba(0,230,138,0.45))'}`,
+                    color: annualStatusNote.startsWith('⚠') ? 'var(--warning, #ffa502)' : 'var(--accent, #00e68a)',
                   }}
                 >
                   {annualStatusNote}
@@ -5258,9 +5346,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   style={{
                     marginTop: 12,
                     padding: 12,
-                    borderRadius: 14,
-                    background: 'linear-gradient(180deg, rgba(0,230,138,0.09), rgba(0,230,138,0.02))',
-                    border: '1px solid rgba(0,230,138,0.25)',
+                    borderRadius: 'var(--ath-radius, 14px)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -5270,14 +5358,14 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         style={{
                           fontSize: 12,
                           fontWeight: 800,
-                          color: 'var(--accent)',
+                          color: 'var(--accent, #00e68a)',
                           textTransform: 'uppercase',
                           letterSpacing: 0.4,
                         }}
                       >
                         Обоснование плана
                       </div>
-                      <div style={{ fontSize: 10, color: '#fff' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                         Тренерская логика года — почему он устроен именно так
                       </div>
                     </div>
@@ -5286,23 +5374,23 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     style={{
                       marginTop: 8,
                       padding: 8,
-                      borderRadius: 10,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.07)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#fff' }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
                       🎯 Периодизация на {src.totalWeeks} нед
                       {isBB ? ` · фокус: ${(src as { trainingFocus?: string }).trainingFocus ?? 'гипертрофия'}` : ''}
                     </div>
-                    <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.55, marginTop: 3 }}>
+                    <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.55, marginTop: 3 }}>
                       Год — это последовательность фаз, где каждая готовит фундамент для следующей. Тренировочный стимул
                       меняется, а разгрузочные периоды защищают от перетренированности и накопления усталости — так
                       прогресс становится устойчивым, а не «взрывным и с откатом».
                     </div>
                   </div>
                   <div style={{ marginTop: 8 }}>
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                       🗓 Фазы и их роль
                     </div>
                     {src.blocks.map((b, i) => {
@@ -5311,8 +5399,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         ? (BB_PHASE_LABEL_RU[phase as BBMacroPhase] ?? phase)
                         : (PHASE_LABEL_RU[phase as MacroPhase] ?? phase);
                       const color = isBB
-                        ? (BB_PHASE_COLOR[phase as BBMacroPhase] ?? '#888')
-                        : (PHASE_COLOR[phase as MacroPhase] ?? '#888');
+                        ? (BB_PHASE_COLOR[phase as BBMacroPhase] ?? 'var(--text-muted, rgba(248,250,252,0.58))')
+                        : (PHASE_COLOR[phase as MacroPhase] ?? 'var(--text-muted, rgba(248,250,252,0.58))');
                       const icon = isBB
                         ? (BB_PHASE_ICON[phase as BBMacroPhase] ?? '')
                         : (PHASE_ICON[phase as MacroPhase] ?? '');
@@ -5324,7 +5412,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             gap: 8,
                             alignItems: 'flex-start',
                             padding: '5px 0',
-                            borderTop: i === 0 ? 'none' : '1px solid rgba(255,255,255,0.05)',
+                            borderTop: i === 0 ? 'none' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           }}
                         >
                           <span style={{ fontSize: 13, width: 18, textAlign: 'center', flexShrink: 0 }}>{icon}</span>
@@ -5333,7 +5421,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               {label} · нед {b.weekOffset}–{b.weekOffset + b.weeks - 1}
                               {b.cycleId ? ' · цикл' : ''}
                             </div>
-                            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+                            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                               {coachByPhase[phase] ?? 'период плана'}
                             </div>
                           </div>
@@ -5342,7 +5430,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     })}
                   </div>
                   <div style={{ marginTop: 8 }}>
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                       ✅ Что учтено в расчёте
                     </div>
                     {rationale.length > 0 ? (
@@ -5351,20 +5439,28 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           key={i}
                           style={{
                             fontSize: 10,
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             lineHeight: 1.55,
                             padding: '2px 0 2px 14px',
                             position: 'relative',
                           }}
                         >
-                          <span style={{ position: 'absolute', left: 2, top: 4, color: 'var(--accent)', fontSize: 10 }}>
+                          <span
+                            style={{
+                              position: 'absolute',
+                              left: 2,
+                              top: 4,
+                              color: 'var(--accent, #00e68a)',
+                              fontSize: 10,
+                            }}
+                          >
                             ▸
                           </span>
                           {r}
                         </div>
                       ))
                     ) : (
-                      <div style={{ fontSize: 10, color: '#fff' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                         Обоснование появится после построения макроцикла.
                       </div>
                     )}
@@ -5383,9 +5479,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   style={{
                     marginTop: 12,
                     padding: 10,
-                    borderRadius: 12,
-                    background: 'rgba(255,255,255,0.02)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                   className="macro-cardio-layer"
                 >
@@ -5394,7 +5490,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     const cardioId = (src as { cardioCycleId?: string }).cardioCycleId;
                     if (!cardioId)
                       return (
-                        <div style={{ fontSize: 10, color: '#fff' }}>
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                           Кардио-цикл не привязан. Постройте цикл в конструкторе кардио и привяжите его (🔗 Интеграции →
                           годовой план).
                         </div>
@@ -5402,26 +5498,26 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     const cardio = loadCardioCycles().find((c) => c.id === cardioId);
                     if (!cardio) {
                       return (
-                        <div style={{ marginTop: 8, fontSize: 10, color: '#fff' }}>
+                        <div style={{ marginTop: 8, fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                           ❤️ Кардио привязано ({cardioId}), но цикл не найден в библиотеке.
                         </div>
                       );
                     }
                     const cs = cardioCycleSummary(cardio);
                     const cardioPhaseColor: Record<string, string> = {
-                      base: '#22c55e',
-                      build: '#3b82f6',
-                      maintenance: '#8b5cf6',
-                      contest_prep: '#f59e0b',
-                      taper: '#eab308',
-                      peak: '#ef4444',
-                      transition: '#71717a',
+                      base: 'var(--success, #22c55e)',
+                      build: 'var(--info, #1e90ff)',
+                      maintenance: 'var(--accent-purple, #a78bfa)',
+                      contest_prep: 'var(--warning, #ffa502)',
+                      taper: 'var(--warning, #ffa502)',
+                      peak: 'var(--danger, #ff4757)',
+                      transition: 'var(--text-muted, rgba(248,250,252,0.58))',
                     };
                     const cw = cardio.weeks.find(
                       (x) => x.week === Math.min(cardio.totalWeeks, Math.max(1, currentWeekIdx)),
                     );
                     return (
-                      <div style={{ fontSize: 10, color: '#fff' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
                           <span style={{ fontWeight: 700 }}>❤️ Кардио: {cardio.name}</span>
                           <span>
@@ -5429,7 +5525,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             {cs.hiitWeeks} HIIT-нед
                           </span>
                           {cw && (
-                            <span style={{ color: '#fff' }}>
+                            <span style={{ color: 'var(--text, #f8fafc)' }}>
                               📍 сейчас: {CARDIO_PHASE_LABEL_RU[cw.phase]}
                               {cw.deload ? ' · делод' : ''}
                               {cw.taper ? ' · taper' : ''}
@@ -5454,8 +5550,10 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                   width: 8,
                                   height: 8,
                                   borderRadius: 2,
-                                  background: c ? (cardioPhaseColor[c.phase] ?? '#888') : 'rgba(255,255,255,0.04)',
-                                  outline: active ? '1.5px solid #fff' : 'none',
+                                  background: c
+                                    ? (cardioPhaseColor[c.phase] ?? 'var(--text-muted, rgba(248,250,252,0.58))')
+                                    : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                  outline: active ? '1.5px solid var(--text, #f8fafc)' : 'none',
                                 }}
                               />
                             );
@@ -5474,9 +5572,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
               style={{
                 marginTop: 10,
                 padding: 10,
-                borderRadius: 12,
-                background: 'rgba(255,255,255,0.02)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
               className="macrocycle-scenarios"
             >
@@ -5499,7 +5597,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 }
               />
               {scenarios.length === 0 && (
-                <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                   Сохраните сценарий (например, соревнование в июне), перестройте план (например, сентябрь) — и сравните
                   фазы.
                 </div>
@@ -5509,7 +5607,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   <span
                     style={{
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       flex: 1,
                       minWidth: 0,
                       overflow: 'hidden',
@@ -5519,7 +5617,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   >
                     {s.label}
                   </span>
-                  <span style={{ fontSize: 9, color: '#fff', flexShrink: 0 }}>
+                  <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', flexShrink: 0 }}>
                     {new Date(s.ts).toLocaleDateString('ru-RU')}
                   </span>
                   <button
@@ -5537,7 +5635,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     style={{
                       border: 'none',
                       background: 'transparent',
-                      color: '#ef4444',
+                      color: 'var(--danger, #ff4757)',
                       cursor: 'pointer',
                       fontSize: 11,
                       padding: 4,
@@ -5561,15 +5659,15 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         marginTop: 8,
                         padding: 8,
                         borderRadius: 8,
-                        background: 'rgba(0,230,138,0.04)',
-                        border: '1px solid rgba(0,230,138,0.15)',
+                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                        border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                       }}
                       className="macrocycle-scenario-compare"
                     >
-                      <div style={{ fontSize: 10, fontWeight: 800, color: '#00e68a', marginBottom: 4 }}>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent, #00e68a)', marginBottom: 4 }}>
                         ⇄ {compareWith.label} → текущий ({src.totalWeeks} нед)
                       </div>
-                      <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                         {scenarioSummary(compareWith.data)} → {scenarioSummary(src)}
                       </div>
                       {diffs.map((d) => (
@@ -5577,7 +5675,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           <span
                             style={{
                               flex: 1,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               minWidth: 0,
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -5586,14 +5684,19 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           >
                             {d.phase}
                           </span>
-                          <span style={{ color: '#fff', flexShrink: 0 }}>
+                          <span style={{ color: 'var(--text, #f8fafc)', flexShrink: 0 }}>
                             {d.weeksA} → {d.weeksB} нед
                           </span>
                           <span
                             style={{
                               fontWeight: 700,
                               flexShrink: 0,
-                              color: d.diff > 0 ? '#00e68a' : d.diff < 0 ? '#ef4444' : 'rgba(255,255,255,0.35)',
+                              color:
+                                d.diff > 0
+                                  ? 'var(--accent, #00e68a)'
+                                  : d.diff < 0
+                                    ? 'var(--danger, #ff4757)'
+                                    : 'var(--text-muted, rgba(248,250,252,0.58))',
                             }}
                           >
                             {d.diff > 0 ? `+${d.diff}` : d.diff}
@@ -5611,7 +5714,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         if (!ca || !cb) return null;
                         const cmp = compareCardioCycles(ca, cb);
                         return (
-                          <div style={{ marginTop: 4, fontSize: 10, color: 'rgba(249,115,22,0.9)', fontWeight: 600 }}>
+                          <div
+                            style={{ marginTop: 4, fontSize: 10, color: 'var(--warning, #ffa502)', fontWeight: 600 }}
+                          >
                             ❤️ Кардио: {ca.name} → {cb.name} · {formatCardioComparison(cmp)}
                           </div>
                         );
@@ -5632,8 +5737,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                 const pct = Math.round((b.weeks / total) * 100);
                 const color =
                   'cycleId' in b
-                    ? (PHASE_COLOR[b.phase as MacroPhase] ?? '#888')
-                    : (BB_PHASE_COLOR[b.phase as BBMacroPhase] ?? '#888');
+                    ? (PHASE_COLOR[b.phase as MacroPhase] ?? 'var(--text-muted, rgba(248,250,252,0.58))')
+                    : (BB_PHASE_COLOR[b.phase as BBMacroPhase] ?? 'var(--text-muted, rgba(248,250,252,0.58))');
                 const label =
                   'cycleId' in b
                     ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase)
@@ -5653,9 +5758,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   style={{
                     marginTop: 12,
                     padding: 10,
-                    borderRadius: 12,
-                    background: 'rgba(255,255,255,0.02)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}
                   className="macrocycle-year-stats"
                 >
@@ -5663,7 +5768,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     icon="📊"
                     title={`Итог года — ${total} нед`}
                     right={
-                      <span style={{ fontSize: 9, color: '#fff', fontWeight: 600 }}>
+                      <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', fontWeight: 600 }}>
                         {comps.length > 0 ? `🏁 ${comps.length} соревн.` : ''}
                         {activeLabel ? ` · 📍 сейчас: ${activeLabel}` : ''}
                       </span>
@@ -5676,8 +5781,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         marginBottom: 4,
                         padding: b.isActive ? '4px 6px' : 0,
                         borderRadius: 6,
-                        background: b.isActive ? b.color + '14' : 'transparent',
-                        border: b.isActive ? `1px solid ${b.color}40` : '1px solid transparent',
+                        background: b.isActive ? 'var(--surface-2, #181d26)' : 'transparent',
+                        border: b.isActive ? `1px solid ${b.color}` : '1px solid transparent',
                       }}
                     >
                       <div
@@ -5691,7 +5796,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       >
                         <span
                           style={{
-                            color: '#fff',
+                            color: 'var(--text, #f8fafc)',
                             fontWeight: b.isActive ? 800 : 600,
                             flex: 1,
                             minWidth: 0,
@@ -5703,7 +5808,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           {b.icon} {b.label}
                           {b.cycleTitle ? ` — ${b.cycleTitle}` : ''}
                         </span>
-                        <span style={{ color: '#fff', flexShrink: 0 }}>
+                        <span style={{ color: 'var(--text, #f8fafc)', flexShrink: 0 }}>
                           нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} · {b.weeks}н · {b.pct}%
                         </span>
                       </div>
@@ -5711,7 +5816,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         style={{
                           height: 5,
                           borderRadius: 3,
-                          background: 'rgba(255,255,255,0.06)',
+                          background: 'var(--surface-2, #181d26)',
                           overflow: 'hidden',
                           marginTop: 2,
                         }}
@@ -5728,7 +5833,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         flexDirection: 'column',
                         gap: 3,
                         fontSize: 10,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
                       {[...comps]
@@ -5744,7 +5849,11 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             else break;
                           }
                           const taperOk = taperWeeks >= 2;
-                          const rdColor = taperOk ? '#22c55e' : taperWeeks === 1 ? '#eab308' : '#ef4444';
+                          const rdColor = taperOk
+                            ? 'var(--success, #22c55e)'
+                            : taperWeeks === 1
+                              ? 'var(--warning, #ffa502)'
+                              : 'var(--danger, #ff4757)';
                           return (
                             <div key={c.id} style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
                               <span>{v.icon}</span>
@@ -5752,7 +5861,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                                 {c.name}
                               </span>
-                              <span style={{ color: '#fff' }}>
+                              <span style={{ color: 'var(--text, #f8fafc)' }}>
                                 нед {c.week}
                                 {c.date ? ` (${c.date})` : ''}
                               </span>
@@ -5769,8 +5878,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                   borderRadius: 6,
                                   fontSize: 9,
                                   fontWeight: 800,
-                                  background: rdColor + '16',
-                                  border: `1px solid ${rdColor}44`,
+                                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                  border: `1px solid ${rdColor}`,
                                   color: rdColor,
                                 }}
                               >
@@ -5834,8 +5943,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                   width: 8,
                                   height: 8,
                                   borderRadius: 2,
-                                  background: block?.color ?? 'rgba(255,255,255,0.05)',
-                                  outline: active ? '1.5px solid #fff' : 'none',
+                                  background: block?.color ?? 'var(--surface-2, #181d26)',
+                                  outline: active ? '1.5px solid var(--text, #f8fafc)' : 'none',
                                   overflow: 'hidden',
                                 }}
                               >
@@ -5847,7 +5956,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                       bottom: 0,
                                       height: 3,
                                       width: `${Math.max(25, Math.round((cmin / cardioMax) * 100))}%`,
-                                      background: '#f97316',
+                                      background: 'var(--warning, #ffa502)',
                                       borderRadius: 1,
                                     }}
                                   />
@@ -5857,7 +5966,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           })}
                         </div>
                         {hasCardio && (
-                          <div style={{ fontSize: 9, color: 'rgba(249,115,22,0.85)', marginTop: 3, fontWeight: 600 }}>
+                          <div style={{ fontSize: 9, color: 'var(--warning, #ffa502)', marginTop: 3, fontWeight: 600 }}>
                             ▮ Кардио-слой: минуты/нед (макс {cardioMax} мин
                             {annualPlan ? ' · по блокам года' : ' · цикл макро'})
                           </div>
@@ -5870,19 +5979,19 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     const d = diaryMacroStats();
                     if (!d.acwr && d.sessions7 === 0) {
                       return (
-                        <div style={{ fontSize: 9, color: '#fff', marginTop: 4 }}>
+                        <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 4 }}>
                           🗺 Фазы по неделям (ACWR появится, когда в дневнике будут sRPE-сессии).
                         </div>
                       );
                     }
                     const zoneColor =
                       d.acwr?.zone === 'dangerous'
-                        ? '#ef4444'
+                        ? 'var(--danger, #ff4757)'
                         : d.acwr?.zone === 'caution'
-                          ? '#f59e0b'
+                          ? 'var(--warning, #ffa502)'
                           : d.acwr?.zone === 'undertrained'
-                            ? '#fff'
-                            : '#00e68a';
+                            ? 'var(--text, #f8fafc)'
+                            : 'var(--accent, #00e68a)';
                     return (
                       <div
                         style={{
@@ -5891,7 +6000,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           flexDirection: 'column',
                           gap: 2,
                           fontSize: 10,
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                         }}
                       >
                         <div>
@@ -5920,7 +6029,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
               return (
                 <BbCard
                   icon="📈"
-                  accent="#60a5fa"
+                  accent="var(--info, #1e90ff)"
                   title={`Макроцикл (вертикально) — ${total} нед`}
                   style={{ marginTop: 12 }}
                 >
@@ -5929,8 +6038,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       const pct = (b.weeks / total) * 100;
                       const isBBb = 'cycleId' in b;
                       const color = isBBb
-                        ? (PHASE_COLOR[b.phase as MacroPhase] ?? '#888')
-                        : (BB_PHASE_COLOR[b.phase as BBMacroPhase] ?? '#888');
+                        ? (PHASE_COLOR[b.phase as MacroPhase] ?? 'var(--text-muted, rgba(248,250,252,0.58))')
+                        : (BB_PHASE_COLOR[b.phase as BBMacroPhase] ?? 'var(--text-muted, rgba(248,250,252,0.58))');
                       const label = isBBb
                         ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase)
                         : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
@@ -5959,9 +6068,11 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               padding: '6px 10px',
                               borderRadius: 8,
                               cursor: 'pointer',
-                              background: `${color}14`,
-                              border: `1px solid ${isCurrent ? '#fff' : `${color}30`}`,
-                              outline: isCurrent ? '1.5px solid rgba(255,255,255,0.25)' : 'none',
+                              background: isCurrent
+                                ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                                : 'var(--surface-2, #181d26)',
+                              border: `1px solid ${isCurrent ? 'var(--text, #f8fafc)' : color}`,
+                              outline: isCurrent ? '1.5px solid var(--border-strong, rgba(255,255,255,0.16))' : 'none',
                             }}
                             title={`${label}: нед ${b.weekOffset}-${b.weekOffset + b.weeks - 1}`}
                           >
@@ -5977,7 +6088,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               <span style={{ fontSize: 11, fontWeight: 800, color }}>
                                 {icon} {label}
                               </span>
-                              <span style={{ fontSize: 9, color: '#fff', fontWeight: 700 }}>
+                              <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
                                 нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} · {b.weeks}н · {Math.round(pct)}%
                               </span>
                             </div>
@@ -5985,7 +6096,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                               <div
                                 style={{
                                   fontSize: 10,
-                                  color: '#fff',
+                                  color: 'var(--text, #f8fafc)',
                                   fontWeight: 700,
                                   marginTop: 2,
                                   overflowWrap: 'anywhere',
@@ -5995,7 +6106,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                                 {cycTitle}
                               </div>
                             )}
-                            <div style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>
+                            <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 2 }}>
                               📅 {formatMacroDate(macroWeekStartDate(b.weekOffset))}
                             </div>
                           </div>
@@ -6003,7 +6114,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       );
                     })}
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff', marginTop: 6 }}>
+                  <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', marginTop: 6 }}>
                     Клик по блоку — выбрать его. Маркер «📍 нед N» показывает текущую неделю.
                   </div>
                 </BbCard>
@@ -6019,16 +6130,18 @@ export const MacrocyclePanel: React.FC<Props> = ({
               style={{
                 marginTop: 6,
                 padding: 10,
-                borderRadius: 10,
-                background: macroFitConsent ? 'rgba(34,197,94,0.08)' : 'rgba(245,158,11,0.08)',
-                border: `1px solid ${macroFitConsent ? 'rgba(34,197,94,0.3)' : 'rgba(245,158,11,0.35)'}`,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                background: macroFitConsent
+                  ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                  : 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: `1px solid ${macroFitConsent ? 'var(--success, #22c55e)' : 'var(--warning, #ffa502)'}`,
               }}
             >
               <div
                 style={{
                   fontSize: 11,
                   fontWeight: 800,
-                  color: macroFitConsent ? '#22c55e' : '#f59e0b',
+                  color: macroFitConsent ? 'var(--success, #22c55e)' : 'var(--warning, #ffa502)',
                   marginBottom: 4,
                 }}
               >
@@ -6036,7 +6149,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   ? `✓ Согласие дано: ${ruCount(macroFitChanges.length, RU_CYCLES)} будут адаптированы под длину блоков`
                   : `⚠️ Требуется согласие: ${ruCount(macroFitChanges.length, RU_CYCLES)} будут растянуты/сжаты/повторены под блоки`}
               </div>
-              <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5, marginBottom: 4 }}>
+              <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5, marginBottom: 4 }}>
                 {macroFitChanges.map((ch) => (
                   <div key={`${ch.blockIdx}-${ch.cycleId}`}>
                     • «{ch.title}» — {ch.cycleWeeks} нед цикла → {ch.blockWeeks} нед блока (нед {ch.weekFrom}–
@@ -6044,7 +6157,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   </div>
                 ))}
               </div>
-              <div style={{ fontSize: 9.5, color: '#fff', lineHeight: 1.45, marginBottom: 6 }}>
+              <div style={{ fontSize: 9.5, color: 'var(--text, #f8fafc)', lineHeight: 1.45, marginBottom: 6 }}>
                 Оригинал цикла не изменяется — строится производная раскладка. Либо отредактируйте длину блока (⚙️
                 Фазы), чтобы совпала с длиной цикла.
               </div>
@@ -6165,9 +6278,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     borderRadius: 8,
                     fontSize: 11,
                     lineHeight: 1.5,
-                    background: 'rgba(245,158,11,0.08)',
-                    border: '1px solid rgba(245,158,11,0.3)',
-                    color: 'var(--warning)',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                    border: '1px solid var(--warning, #ffa502)',
+                    color: 'var(--warning, #ffa502)',
                   }}
                 >
                   ⚠ Не сохранено: хранилище недоступно
@@ -6200,7 +6313,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     lineHeight: 1.5,
                     background: 'var(--glass-bg, rgba(255,255,255,0.04))',
                     border: '1px solid var(--glass-border, rgba(255,255,255,0.09))',
-                    color: 'var(--text, #fff)',
+                    color: 'var(--text, #f8fafc)',
                   }}
                 >
                   {macroIoNote}
@@ -6237,10 +6350,13 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         lineHeight: 1.5,
                         background:
                           yearNote.startsWith('✅') || yearNote.startsWith('🚀')
-                            ? 'rgba(0,230,138,0.08)'
-                            : 'rgba(245,158,11,0.08)',
-                        border: `1px solid ${yearNote.startsWith('✅') || yearNote.startsWith('🚀') ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.3)'}`,
-                        color: yearNote.startsWith('✅') || yearNote.startsWith('🚀') ? '#00e68a' : '#f59e0b',
+                            ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                            : 'var(--warn-soft, rgba(255,165,2,0.14))',
+                        border: `1px solid ${yearNote.startsWith('✅') || yearNote.startsWith('🚀') ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--warning, #ffa502)'}`,
+                        color:
+                          yearNote.startsWith('✅') || yearNote.startsWith('🚀')
+                            ? 'var(--accent, #00e68a)'
+                            : 'var(--warning, #ffa502)',
                       }}
                     >
                       {yearNote}
@@ -6290,17 +6406,19 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   maxWidth: 440,
                   maxHeight: '84vh',
                   overflow: 'auto',
-                  borderRadius: 16,
-                  background: '#18181b',
-                  border: '1px solid rgba(255,255,255,0.12)',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  background: 'var(--surface-1, #12161d)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                 }}
               >
-                <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+                <div style={{ height: 3, background: 'var(--accent, #00e68a)' }} />
                 <div style={{ padding: '14px 16px' }}>
                   <div
                     style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
                   >
-                    <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>⚙️ Сборка цикла ББ</div>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
+                      ⚙️ Сборка цикла ББ
+                    </div>
                     <button
                       type="button"
                       aria-label="Закрыть"
@@ -6310,7 +6428,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         minHeight: 44,
                         border: 'none',
                         background: 'transparent',
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         cursor: 'pointer',
                         fontSize: 15,
                       }}
@@ -6318,7 +6436,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       ✕
                     </button>
                   </div>
-                  <div style={{ fontSize: 11, color: '#fff', marginBottom: 10, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginBottom: 10, lineHeight: 1.5 }}>
                     Блок «{BB_PHASE_LABEL_RU[block.phase]}» ({block.weeks} нед). Выберите сплит, настройте фазы
                     ББ-макроцикла и соберите цикл — затем отправьте его в ручной конструктор или ББ-авто.
                   </div>
@@ -6339,7 +6457,7 @@ export const MacrocyclePanel: React.FC<Props> = ({
                     style={{
                       fontSize: 10,
                       fontWeight: 800,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       textTransform: 'uppercase',
                       letterSpacing: 0.3,
                       margin: '8px 0 6px',
@@ -6369,8 +6487,14 @@ export const MacrocyclePanel: React.FC<Props> = ({
                   <div
                     style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '8px 0' }}
                   >
-                    <span style={{ fontSize: 11, color: '#fff' }}>Итого недель:</span>
-                    <span style={{ fontSize: 16, fontWeight: 800, color: total >= 4 ? '#00e68a' : '#f59e0b' }}>
+                    <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>Итого недель:</span>
+                    <span
+                      style={{
+                        fontSize: 16,
+                        fontWeight: 800,
+                        color: total >= 4 ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)',
+                      }}
+                    >
                       {total}
                     </span>
                   </div>
@@ -6412,9 +6536,9 @@ export const MacrocyclePanel: React.FC<Props> = ({
                           borderRadius: 8,
                           textAlign: 'left',
                           fontSize: 11,
-                          color: 'var(--text, #fff)',
-                          background: 'rgba(245,158,11,0.05)',
-                          border: '1px solid rgba(245,158,11,0.25)',
+                          color: 'var(--text, #f8fafc)',
+                          background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         <span
@@ -6427,8 +6551,8 @@ export const MacrocyclePanel: React.FC<Props> = ({
                             alignItems: 'center',
                             justifyContent: 'center',
                             borderRadius: 4,
-                            border: '1px solid rgba(245,158,11,0.5)',
-                            color: 'var(--warning)',
+                            border: '1px solid var(--warning, #ffa502)',
+                            color: 'var(--warning, #ffa502)',
                           }}
                         >
                           {builderPeakWeek ? '✓' : ''}
@@ -6459,10 +6583,13 @@ export const MacrocyclePanel: React.FC<Props> = ({
                         lineHeight: 1.5,
                         background:
                           builderMsg.startsWith('✅') || builderMsg.startsWith('🚀')
-                            ? 'rgba(0,230,138,0.08)'
-                            : 'rgba(245,158,11,0.08)',
-                        border: `1px solid ${builderMsg.startsWith('✅') || builderMsg.startsWith('🚀') ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.3)'}`,
-                        color: builderMsg.startsWith('✅') || builderMsg.startsWith('🚀') ? '#00e68a' : '#f59e0b',
+                            ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                            : 'var(--warn-soft, rgba(255,165,2,0.14))',
+                        border: `1px solid ${builderMsg.startsWith('✅') || builderMsg.startsWith('🚀') ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--warning, #ffa502)'}`,
+                        color:
+                          builderMsg.startsWith('✅') || builderMsg.startsWith('🚀')
+                            ? 'var(--accent, #00e68a)'
+                            : 'var(--warning, #ffa502)',
                       }}
                     >
                       {builderMsg}
@@ -6473,15 +6600,15 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       style={{
                         marginTop: 10,
                         padding: 10,
-                        borderRadius: 10,
-                        background: 'rgba(0,230,138,0.06)',
-                        border: '1px solid rgba(0,230,138,0.2)',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                        border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                       }}
                     >
-                      <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', marginBottom: 4 }}>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)', marginBottom: 4 }}>
                         ✅ Цикл собран:
                       </div>
-                      <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.5, marginBottom: 8 }}>
+                      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.5, marginBottom: 8 }}>
                         {builderPlan.label}
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
@@ -6507,16 +6634,17 @@ export const MacrocyclePanel: React.FC<Props> = ({
                       marginTop: 10,
                       padding: 8,
                       borderRadius: 8,
-                      background: 'rgba(245,158,11,0.05)',
-                      border: '1px solid rgba(245,158,11,0.2)',
+                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.5,
                     }}
                   >
-                    🏁 <b style={{ color: '#f59e0b' }}>Тапер для ББ — единая система</b>: галочка выше накладывает
-                    пик-неделю на последнюю неделю contest prep (вода/натрий/карбы/позы). Полный протокол с настройками
-                    (категория, стратегии загрузки, день шоу по часам) — во вкладке «🏁 Тапер ББ» блока питания.
+                    🏁 <b style={{ color: 'var(--warning, #ffa502)' }}>Тапер для ББ — единая система</b>: галочка выше
+                    накладывает пик-неделю на последнюю неделю contest prep (вода/натрий/карбы/позы). Полный протокол с
+                    настройками (категория, стратегии загрузки, день шоу по часам) — во вкладке «🏁 Тапер ББ» блока
+                    питания.
                   </div>
                 </div>
               </div>

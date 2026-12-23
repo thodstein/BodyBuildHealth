@@ -139,15 +139,15 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
     return (
       <div className="labs-problems" style={{ padding:'8px 0 60px', display:'flex', flexDirection:'column', gap:10 }}>
         <button onClick={() => setSelectedPanelId(null)} style={{
-          padding:'10px 16px', borderRadius:999, cursor:'pointer', fontWeight:800, fontSize:12, minHeight:44,
-          background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)', color:'#fff',
+          padding:'10px 16px', borderRadius:999, cursor:'pointer', fontWeight:800, fontSize:12, minHeight:48,
+          background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)',
           marginBottom:2, alignSelf:'flex-start',
         }}>← Назад к списку</button>
 
         {/* Header */}
         <div style={{
           padding: '12px 14px', borderRadius: 14, marginBottom: 10,
-          background: 'rgba(20,22,30,0.6)', border: '1px solid var(--glass-border)',
+          background: 'var(--surface-1, #12161d)', border: '1px solid var(--glass-border)',
         }}>
           <div style={{ display: 'flex', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
             <span style={{
@@ -160,7 +160,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
             </span>
             <span style={{
               padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 600,
-              background: 'var(--bg-secondary)', color: '#fff', border: '1px solid var(--border)',
+              background: 'var(--bg-secondary)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border)',
             }}>
               {PHASE_LABELS[selectedPanel.phase] || selectedPanel.phase}
             </span>
@@ -168,7 +168,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
           <h3 style={{ margin: '0 0 4px', fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>
             {selectedPanel.title}
           </h3>
-          <p style={{ margin: 0, fontSize: 11, color: '#fff', lineHeight: 1.4 }}>
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
             {selectedPanel.problem}
           </p>
         </div>
@@ -213,7 +213,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
           <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 700, color: '#f97316' }}>
             🩺 Клинический комментарий
           </h4>
-          <p style={{ margin: 0, fontSize: 11, color: '#fff', lineHeight: 1.5 }}>
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
             {selectedPanel.clinicalNotes}
           </p>
         </div>
@@ -223,7 +223,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
           <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
             📋 Рекомендуемые действия
           </h4>
-          <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: '#fff', lineHeight: 1.6 }}>
+          <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.6 }}>
             {selectedPanel.recommendedActions.map((a, i) => (
               <li key={i}>{a}</li>
             ))}
@@ -233,7 +233,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
         {/* Copy referral button */}
         <button onClick={() => handleCopyReferral(selectedPanel)} style={{
           width: '100%', padding: '12px', borderRadius: 12, cursor: 'pointer', fontWeight: 700, fontSize: 12,
-          background: referralCopied ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.15)' : 'linear-gradient(135deg, rgba(var(--labs-accent-rgb, 0,230,138),0.12), rgba(var(--labs-accent-rgb, 0,230,138),0.04))',
+          background: referralCopied ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.15)' : 'var(--accent-soft, rgba(0,230,138,0.14))',
           border: `1px solid ${referralCopied ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.5)' : 'rgba(var(--labs-accent-rgb, 0,230,138),0.25)'}`,
           color: 'var(--accent)', transition: 'all 0.2s',
         }}>
@@ -248,13 +248,13 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
     <div className="labs-problems" style={{ padding: '8px 0 60px' }}>
       {/* Header + symptom link */}
       <div style={{ marginBottom: 12 }}>
-        <p style={{ margin: '0 0 8px', fontSize: 11, color: '#fff', lineHeight: 1.4 }}>
+        <p style={{ margin: '0 0 8px', fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
           Выберите клинический сценарий для получения персонального перечня лабораторных маркеров,
           референсных значений и расшифровки отклонений.
         </p>
         <button onClick={handleSymptomLinkClick} style={{
           padding: '8px 14px', borderRadius: 12, cursor: 'pointer', fontWeight: 600, fontSize: 11,
-          background: 'linear-gradient(135deg, rgba(168,85,247,0.12), rgba(168,85,247,0.04))',
+          background: 'rgba(168,85,247,0.12)',
           border: '1px solid rgba(168,85,247,0.25)', color: '#a855f7',
           display: 'flex', alignItems: 'center', gap: 6,
         }}>
@@ -268,11 +268,11 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span style={{ fontWeight: 700, fontSize: 12, color: '#a855f7' }}>🔍 Симптом → анализы</span>
             <button onClick={() => { setShowSymptomLink(false); setSymptomLinkedPanels([]); setSymptomSearchQ(''); setSelectedSymptomIds([]); }} style={{
-              background: 'var(--bg-secondary)', border: '1px solid var(--border)', color: '#fff',
+              background: 'var(--bg-secondary)', border: '1px solid var(--border)', color: 'var(--text, #f8fafc)',
               borderRadius: 8, padding: '3px 10px', fontSize: 10, cursor: 'pointer',
             }}>✕</button>
           </div>
-          <p style={{ fontSize: 10, color: '#fff', margin: '0 0 8px' }}>
+          <p style={{ fontSize: 10, color: 'var(--text, #f8fafc)', margin: '0 0 8px' }}>
             Введите название симптома на русском — например «головная боль», «отёки», «тошнота»
           </p>
 
@@ -310,7 +310,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
                 position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 10,
                 marginTop: 4, borderRadius: 10, overflow: 'hidden',
                 background: 'var(--bg)', border: '1px solid var(--border)',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.4)', maxHeight: 220, overflowY: 'auto',
+                boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', maxHeight: 220, overflowY: 'auto',
               }}>
                 {filteredSymptoms.map(s => (
                   <button key={s.id} onClick={() => addSymptom(s.id)} style={{
@@ -320,7 +320,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   }}>
                     <span>{s.symptom}</span>
-                    <span style={{ fontSize:11, color:'#fff', fontWeight:600 }}>{s.category}</span>
+                    <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', fontWeight:600 }}>{s.category}</span>
                   </button>
                 ))}
               </div>
@@ -331,7 +331,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
             width: '100%', padding: '9px 14px', borderRadius: 10, cursor: 'pointer', fontWeight: 600, fontSize: 11,
             background: selectedSymptomIds.length > 0 ? 'var(--accent)' : 'var(--bg-secondary)',
             border: selectedSymptomIds.length > 0 ? 'none' : '1px solid var(--border)',
-            color: selectedSymptomIds.length > 0 ? '#000' : '#fff',
+            color: selectedSymptomIds.length > 0 ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
           }}>
             🔍 Найти анализы для {selectedSymptomIds.length > 0 ? ruCount(selectedSymptomIds.length, RU_SYMPTOMS) : 'симптомов'}
           </button>
@@ -357,7 +357,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
           )}
 
           {selectedSymptomIds.length > 0 && symptomLinkedPanels.length === 0 && (
-            <div style={{ marginTop: 6, fontSize: 10, color: '#fff', textAlign: 'center' }}>
+            <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #f8fafc)', textAlign: 'center' }}>
               Нет панелей для выбранных симптомов
             </div>
           )}
@@ -371,12 +371,12 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
           return (
             <button key={ph} onClick={() => setFilterPhase(ph)} aria-pressed={active} style={{
               padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800,
-              whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:44,
+              whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:48,
               transition:'all 0.2s',
-              background: active ? 'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))' : 'rgba(21,38,66,0.60)',
-              color: active ? '#0a1a08' : '#fff',
-              border: active ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-              boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+              background: active ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+              color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+              border: active ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: active ? 'none' : 'none',
             }}>
               {ph === 'all' ? 'Все фазы' : PHASE_LABELS[ph] || ph}
             </button>
@@ -390,11 +390,11 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
           return (
             <button key={ur} onClick={() => setFilterUrgency(ur)} aria-pressed={active} style={{
               padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800,
-              whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:44,
+              whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:48,
               transition:'all 0.2s',
-              background: active ? 'var(--accent)' : 'rgba(21,38,66,0.60)',
-              color: active ? '#000' : '#fff',
-              border: active ? '1px solid var(--accent)' : '1px solid rgba(140,190,255,0.14)',
+              background: active ? 'var(--accent)' : 'var(--surface-2, #181d26)',
+              color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+              border: active ? '1px solid var(--accent)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             }}>
               {ur === 'all' ? 'Все срочности' : URGENCY_LABELS[ur] || ur}
             </button>
@@ -406,11 +406,11 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
       <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
         {filteredPanels.map(panel => (
           <button key={panel.id} onClick={() => setSelectedPanelId(panel.id)} style={{
-            padding:'14px 14px', borderRadius:16, cursor:'pointer', textAlign:'left', width:'100%', minHeight:72,
-            background:'linear-gradient(180deg, rgba(21,38,66,0.72), rgba(12,23,40,0.72))', border:`1px solid ${URGENCY_COLORS[panel.urgency]}30`,
+            padding:'14px 14px', borderRadius: 'var(--ath-radius, 14px)', cursor:'pointer', textAlign:'left', width:'100%', minHeight:72,
+            background:'var(--surface-1, #12161d)', border:`1px solid ${URGENCY_COLORS[panel.urgency]}30`,
             borderLeft:`3px solid ${URGENCY_COLORS[panel.urgency]}`,
-            boxShadow:'0 8px 22px rgba(0,0,0,0.35)',
-            color:'#fff', transition:'all 0.2s',
+            boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
+            color: 'var(--text, #f8fafc)', transition:'all 0.2s',
             display:'flex', gap:10, alignItems:'center',
           }}>
             <div style={{ flex:1, minWidth:0 }}>
@@ -424,7 +424,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
                 </span>
                 <span style={{
                   padding:'3px 8px', borderRadius:999, fontSize:10, fontWeight:800,
-                  background:'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(255,255,255,0.10)',
+                  background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}>
                   {PHASE_LABELS[panel.phase]}
                 </span>
@@ -435,8 +435,8 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
                   {panel.markers.length} маркеров
                 </span>
               </div>
-              <div style={{ fontSize:14, fontWeight:800, color:'#fff', marginBottom:4 }}>{panel.title}</div>
-              <div style={{ fontSize:12, color:'#fff', lineHeight:1.5 }}>{panel.problem}</div>
+              <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:4 }}>{panel.title}</div>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>{panel.problem}</div>
             </div>
             <span style={{ color:URGENCY_COLORS[panel.urgency], fontSize:16, flexShrink:0 }}>→</span>
           </button>
@@ -444,7 +444,7 @@ const LabsProblemPanelsTab: React.FC<{ sex?: 'male' | 'female' }> = ({ sex }) =>
       </div>
 
       {filteredPanels.length === 0 && (
-        <div style={{ textAlign: 'center', padding: 20, color: '#fff', fontSize: 12 }}>
+        <div style={{ textAlign: 'center', padding: 20, color: 'var(--text, #f8fafc)', fontSize: 12 }}>
           Нет панелей для выбранных фильтров
         </div>
       )}

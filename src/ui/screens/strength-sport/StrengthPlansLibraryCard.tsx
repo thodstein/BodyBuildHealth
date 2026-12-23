@@ -283,7 +283,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
             data-ss="library-status"
             role="status"
             aria-live="polite"
-            style={{ fontSize: 13, fontWeight: 600, color: '#fff', lineHeight: 1.45 }}
+            style={{ fontSize: 13, fontWeight: 600, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
           >
             {status}
           </div>
@@ -305,13 +305,13 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
               data-ss="library-item"
               data-plan-id={item.id}
               style={{
-                border: '0.5px solid rgba(84,84,88,0.34)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                 borderRadius: 12,
                 padding: '10px 12px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 6,
-                background: 'rgba(58,58,60,0.30)',
+                background: 'var(--surface-2, #181d26)',
               }}
             >
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -331,8 +331,8 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                   </Badge>
                 )}
               </div>
-              <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.4 }}>{item.autoName}</div>
-              {summary && <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.4 }}>{summary}</div>}
+              <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>{item.autoName}</div>
+              {summary && <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>{summary}</div>}
               {dateText && (
                 <div style={{ fontSize: 11, color: TEXT_3 }}>
                   {L('Сохранён:', 'Saved:')} {dateText}
@@ -348,8 +348,8 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     ...BTN_SMALL,
                     minHeight: 44,
                     ...(picked
-                      ? { border: `1px solid ${ACCENT}`, color: ACCENT, background: 'rgba(255,255,255,0.06)' }
-                      : { background: 'rgba(255,255,255,0.06)' }),
+                      ? { border: `1px solid ${ACCENT}`, color: ACCENT, background: 'var(--surface-2, #181d26)' }
+                      : { background: 'var(--surface-2, #181d26)' }),
                   }}
                 >
                   {picked ? L('Убрать из сравнения', 'Remove from comparison') : L('В сравнение', 'Compare')}
@@ -393,7 +393,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     type="button"
                     data-ss="library-rename-cancel"
                     onClick={cancelRename}
-                    style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
+                    style={{ ...BTN_SMALL, background: 'var(--surface-2, #181d26)' }}
                   >
                     {L('Отмена', 'Cancel')}
                   </button>
@@ -406,7 +406,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                   <button
                     type="button"
                     onClick={() => startRename(item)}
-                    style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
+                    style={{ ...BTN_SMALL, background: 'var(--surface-2, #181d26)' }}
                   >
                     {L('Переименовать', 'Rename')}
                   </button>
@@ -415,7 +415,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     data-ss="library-delete"
                     aria-expanded={confirmId === item.id}
                     onClick={() => setConfirmId(confirmId === item.id ? null : item.id)}
-                    style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
+                    style={{ ...BTN_SMALL, background: 'var(--surface-2, #181d26)' }}
                   >
                     {L('Удалить', 'Delete')}
                   </button>
@@ -436,7 +436,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     type="button"
                     data-ss="library-delete-confirm-yes"
                     onClick={() => handleDelete(item)}
-                    style={{ ...BTN_SMALL, border: '0.5px solid rgba(255,59,48,0.45)', color: '#FF3B30' }}
+                    style={{ ...BTN_SMALL, border: '1px solid rgba(255,59,48,0.45)', color: '#FF3B30' }}
                   >
                     {L('Подтвердить', 'Confirm')}
                   </button>
@@ -444,7 +444,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     type="button"
                     data-ss="library-delete-confirm-cancel"
                     onClick={() => setConfirmId(null)}
-                    style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
+                    style={{ ...BTN_SMALL, background: 'var(--surface-2, #181d26)' }}
                   >
                     {L('Отмена', 'Cancel')}
                   </button>
@@ -460,8 +460,8 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
               marginTop: 8,
               padding: '10px 12px',
               borderRadius: 12,
-              border: '0.5px solid rgba(84,84,88,0.34)',
-              background: 'rgba(58,58,60,0.30)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: 'var(--surface-2, #181d26)',
               display: 'flex',
               flexDirection: 'column',
               gap: 8,
@@ -476,7 +476,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                 justifyContent: 'space-between',
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.4 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.4 }}>
                 {L(
                   `Сравнение планов: выбрано ${pickedIds.length}/2`,
                   `Plan comparison: ${pickedIds.length}/2 selected`,
@@ -487,7 +487,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                 data-ss="library-compare-clear"
                 aria-label={L('Очистить выбор планов для сравнения', 'Clear the selected plans for comparison')}
                 onClick={clearPicked}
-                style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
+                style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)' }}
               >
                 {L('Очистить выбор', 'Clear selection')}
               </button>
@@ -505,14 +505,14 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                 data-ss="library-compare-msg"
                 role="status"
                 aria-live="polite"
-                style={{ fontSize: 12, fontWeight: 600, color: '#fff', lineHeight: 1.45 }}
+                style={{ fontSize: 12, fontWeight: 600, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
               >
                 {compareStatusText}
               </div>
             )}
             {compareView && (
               <div data-ss="library-compare-result" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.45 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   A: {compareView.a.name} · B: {compareView.b.name}
                 </div>
                 <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
@@ -543,10 +543,10 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                       gridTemplateColumns: 'minmax(86px, 1.2fr) repeat(3, minmax(56px, 1fr))',
                       gap: 6,
                       fontSize: 12,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       lineHeight: 1.45,
                       padding: '4px 0',
-                      borderTop: '0.5px solid rgba(255,255,255,0.08)',
+                      borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
                     <span>{r.label}</span>

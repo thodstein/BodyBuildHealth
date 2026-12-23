@@ -57,7 +57,7 @@ export const StrengthSportGymProfilesBlock: React.FC<StrengthSportGymProfilesBlo
                 style={{
                   ...BTN_SMALL,
                   minHeight: 44,
-                  ...(active ? { border: '0.5px solid rgba(0,230,138,0.55)', background: 'rgba(0,230,138,0.14)' } : {}),
+                  ...(active ? { border: '1px solid rgba(0,230,138,0.55)', background: 'rgba(0,230,138,0.14)' } : {}),
                 }}
               >
                 {gp.builtin ? '★ ' : ''}
@@ -66,7 +66,7 @@ export const StrengthSportGymProfilesBlock: React.FC<StrengthSportGymProfilesBlo
               {!gp.builtin &&
                 (gymDeleteConfirmId === gp.id ? (
                   <>
-                    <span style={{ fontSize: 11, color: '#fff' }}>{L('Удалить?')}</span>
+                    <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>{L('Удалить?')}</span>
                     <button
                       type="button"
                       data-ss="gym-profile-delete-confirm"

@@ -370,7 +370,7 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
             data-ss="catalog-saved"
             aria-label={L('Открыть мои планы', 'Open my plans')}
             onClick={onOpenSaved}
-            style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
+            style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)' }}
           >
             {L('Мои планы', 'My plans')}
           </button>
@@ -446,8 +446,8 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
           gap: 8,
           padding: 10,
           borderRadius: RADIUS_MD,
-          border: `0.5px solid ${SEPARATOR}`,
-          background: 'rgba(58,58,60,0.30)',
+          border: `1px solid ${SEPARATOR}`,
+          background: 'var(--surface-2, #181d26)',
           minWidth: 0,
         }}
       >
@@ -536,8 +536,8 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
             alignItems: 'center',
             padding: '8px 10px',
             borderRadius: RADIUS_MD,
-            border: `0.5px solid ${picks.length >= 2 ? ACCENT_BORDER : GLASS_BORDER}`,
-            background: 'rgba(58,58,60,0.36)',
+            border: `1px solid ${picks.length >= 2 ? ACCENT_BORDER : GLASS_BORDER}`,
+            background: 'var(--surface-2, #181d26)',
             minWidth: 0,
           }}
         >
@@ -570,7 +570,7 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
             data-ss="catalog-compare-clear"
             aria-label={L('Очистить выбор для сравнения', 'Clear comparison selection')}
             onClick={clearPicks}
-            style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
+            style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)' }}
           >
             {L('Очистить', 'Clear')}
           </button>
@@ -591,8 +591,8 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
             gap: 8,
             padding: 14,
             borderRadius: RADIUS_MD,
-            border: `0.5px solid ${GLASS_BORDER}`,
-            background: 'rgba(58,58,60,0.30)',
+            border: `1px solid ${GLASS_BORDER}`,
+            background: 'var(--surface-2, #181d26)',
             minWidth: 0,
           }}
         >

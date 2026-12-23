@@ -24,7 +24,6 @@ import {
 } from '../../../engines/combat/combat-ready-programs';
 import {
   ACCENT,
-  ACCENT_GRAD,
   BTN,
   BTN_PRIMARY,
   BTN_SMALL,
@@ -180,7 +179,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
     minWidth: 44,
     padding: '10px 12px',
     fontSize: 12,
-    borderRadius: 12,
+    borderRadius: 'var(--ath-radius-sm, 10px)',
     whiteSpace: 'normal',
     textAlign: 'center',
   });
@@ -244,7 +243,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           aria-label="Фильтр по дням в неделю"
           style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
         >
-          <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>Дней/нед:</span>
+          <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Дней/нед:</span>
           {(['all', 2, 3, 4] as const).map((d) => (
             <ChipToggle key={String(d)} active={fDays === d} onClick={() => setFDays(d)}>
               {d === 'all' ? 'Все' : `${d}×`}
@@ -257,7 +256,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           aria-label="Фильтр по максимуму недель"
           style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
         >
-          <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>Недель до:</span>
+          <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Недель до:</span>
           {[0, 4, 6, 8, 10, 12].map((w) => (
             <ChipToggle key={w} active={fWeeksMax === w} onClick={() => setFWeeksMax(w)}>
               {w === 0 ? 'Любая' : `≤${w}`}
@@ -270,7 +269,12 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           data-cb="ready-count"
           role="status"
           aria-live="polite"
-          style={{ fontSize: 12, color: '#d8b4fe', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
+          style={{
+            fontSize: 12,
+            color: 'var(--accent-purple, #a78bfa)',
+            fontWeight: 700,
+            fontVariantNumeric: 'tabular-nums',
+          }}
         >
           Найдено: {filtered.length} из {COMBAT_READY_PROGRAMS.length}
         </div>
@@ -284,14 +288,14 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           flexDirection: 'column',
           gap: 8,
           padding: '12px 14px',
-          borderRadius: 14,
-          background: 'linear-gradient(180deg, rgba(168,85,247,0.08), rgba(20,22,28,0.55))',
-          border: '1px solid rgba(168,85,247,0.22)',
+          borderRadius: 'var(--ath-radius, 14px)',
+          background: 'var(--surface-1, #12161d)',
+          border: '1px solid rgba(167,139,250,0.22)',
           fontSize: 12,
-          color: '#fff',
+          color: 'var(--text, #f8fafc)',
         }}
       >
-        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>Адаптация под атлета</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>Адаптация под атлета</div>
         <div role="group" aria-label="Режим адаптации" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <ChipToggle active={adaptMode === 'faithful'} onClick={() => setAdaptMode('faithful')}>
             Точно по шаблону
@@ -305,7 +309,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           aria-label="Дней в неделю для адаптации"
           style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
         >
-          <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>Дней/нед:</span>
+          <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Дней/нед:</span>
           {([2, 3, 4] as const).map((d) => (
             <ChipToggle key={d} active={adaptDays === d} onClick={() => setAdaptDays(d)}>
               {d}×
@@ -317,7 +321,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           aria-label="Уровень для адаптации"
           style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
         >
-          <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>Уровень:</span>
+          <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Уровень:</span>
           {READY_LEVELS.map((l) => (
             <ChipToggle key={l} active={adaptLevel === l} onClick={() => setAdaptLevel(l)}>
               {READY_LEVEL_LABEL[l] || l}
@@ -329,7 +333,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           aria-label="Цель для адаптации"
           style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
         >
-          <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>Цель:</span>
+          <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Цель:</span>
           <ChipToggle active={adaptGoal === 'keep'} onClick={() => setAdaptGoal('keep')}>
             Цель шаблона
           </ChipToggle>
@@ -364,15 +368,15 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           aria-live="polite"
           style={{
             padding: '10px 12px',
-            borderRadius: 12,
-            background: 'rgba(168,85,247,0.10)',
-            border: '1px solid rgba(168,85,247,0.26)',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            background: 'rgba(167,139,250,0.10)',
+            border: '1px solid rgba(167,139,250,0.26)',
             fontSize: 11,
             lineHeight: 1.5,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#d8b4fe' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
             Заметки адаптации · «{lastNotes.programName}» ·{' '}
             {lastNotes.mode === 'faithful' ? 'точно по шаблону' : 'адаптировано под атлета'}
           </div>
@@ -390,24 +394,30 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
           data-cb="ready-compare"
           style={{
             padding: '12px 14px',
-            borderRadius: 14,
-            background: 'rgba(20,22,28,0.55)',
-            border: '1px solid rgba(168,85,247,0.26)',
+            borderRadius: 'var(--ath-radius, 14px)',
+            background: 'var(--surface-1, #12161d)',
+            border: '1px solid rgba(167,139,250,0.26)',
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', marginBottom: 8 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 8 }}>
             Сравнение: {compareA.name} ↔ {compareB.name}
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table
               className="cb-ready-compare"
-              style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, color: '#fff' }}
+              style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, color: 'var(--text, #f8fafc)' }}
             >
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '6px 8px', color: '#d8b4fe' }}>Критерий</th>
-                  <th style={{ textAlign: 'left', padding: '6px 8px', color: '#d8b4fe' }}>{compareA.name}</th>
-                  <th style={{ textAlign: 'left', padding: '6px 8px', color: '#d8b4fe' }}>{compareB.name}</th>
+                  <th style={{ textAlign: 'left', padding: '6px 8px', color: 'var(--accent-purple, #a78bfa)' }}>
+                    Критерий
+                  </th>
+                  <th style={{ textAlign: 'left', padding: '6px 8px', color: 'var(--accent-purple, #a78bfa)' }}>
+                    {compareA.name}
+                  </th>
+                  <th style={{ textAlign: 'left', padding: '6px 8px', color: 'var(--accent-purple, #a78bfa)' }}>
+                    {compareB.name}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -418,7 +428,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                       style={{
                         textAlign: 'left',
                         padding: '6px 8px',
-                        borderTop: '1px solid rgba(255,255,255,0.08)',
+                        borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         whiteSpace: 'nowrap',
                         fontWeight: 700,
                       }}
@@ -428,7 +438,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                     <td
                       style={{
                         padding: '6px 8px',
-                        borderTop: '1px solid rgba(255,255,255,0.08)',
+                        borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         verticalAlign: 'top',
                       }}
                     >
@@ -437,7 +447,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                     <td
                       style={{
                         padding: '6px 8px',
-                        borderTop: '1px solid rgba(255,255,255,0.08)',
+                        borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         verticalAlign: 'top',
                       }}
                     >
@@ -465,10 +475,10 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
             className="cb-empty cb-ready-empty"
             style={{
               padding: '16px 14px',
-              borderRadius: 14,
-              border: '1px dashed rgba(255,255,255,0.14)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              border: '1px dashed var(--border-strong, rgba(255,255,255,0.16))',
               fontSize: 12,
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               textAlign: 'center',
             }}
           >
@@ -487,25 +497,25 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
               style={{
                 textAlign: 'left',
                 padding: '12px 14px',
-                borderRadius: 14,
+                borderRadius: 'var(--ath-radius, 14px)',
                 fontSize: 12,
-                background: 'linear-gradient(180deg, rgba(255,255,255,0.035), rgba(20,22,28,0.55))',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'var(--surface-1, #12161d)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 borderLeft: `4px solid ${edge}`,
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>{p.name}</span>
+                <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{p.name}</span>
                 <span
                   className="cb-cycle-meta"
                   style={{
                     fontSize: 12,
                     fontWeight: 800,
-                    color: '#d8b4fe',
-                    background: 'rgba(168,85,247,0.18)',
+                    color: 'var(--accent-purple, #a78bfa)',
+                    background: 'rgba(167,139,250,0.18)',
                     padding: '5px 12px',
                     borderRadius: 22,
-                    border: '1px solid rgba(168,85,247,0.33)',
+                    border: '1px solid rgba(167,139,250,0.33)',
                     whiteSpace: 'nowrap',
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -542,11 +552,11 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                     style={{
                       fontSize: 11,
                       fontWeight: 700,
-                      color: '#fff',
-                      background: 'rgba(255,255,255,0.06)',
+                      color: 'var(--text, #f8fafc)',
+                      background: 'var(--surface-3, #202733)',
                       padding: '4px 10px',
                       borderRadius: 22,
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
@@ -555,11 +565,13 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                 ))}
               </div>
 
-              <div style={{ fontSize: 12, color: '#fff', marginTop: 6, lineHeight: 1.45 }}>{p.blurb}</div>
+              <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.45 }}>
+                {p.blurb}
+              </div>
 
               <div
                 className="cb-ready-phases"
-                style={{ fontSize: 11, color: '#d8b4fe', marginTop: 6, lineHeight: 1.45 }}
+                style={{ fontSize: 11, color: 'var(--accent-purple, #a78bfa)', marginTop: 6, lineHeight: 1.45 }}
               >
                 Фазы: {p.phases.map((ph) => `${ph.label} ${ph.weeks}`).join(' → ')}
               </div>
@@ -568,19 +580,22 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                 className="cb-ready-schedule"
                 style={{
                   fontSize: 11,
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   marginTop: 6,
                   fontFamily: 'ui-monospace, monospace',
-                  background: 'rgba(0,0,0,0.18)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   padding: '6px 8px',
-                  borderRadius: 10,
-                  border: '1px solid rgba(255,255,255,0.05)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 {p.schedulePreview}
               </div>
 
-              <div className="cb-ready-tags" style={{ fontSize: 10.5, color: '#fff', marginTop: 6, opacity: 0.9 }}>
+              <div
+                className="cb-ready-tags"
+                style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', marginTop: 6, opacity: 0.9 }}
+              >
                 Теги: {p.tags.join(' · ')}
               </div>
 
@@ -592,12 +607,12 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                   style={{
                     marginTop: 8,
                     padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(168,85,247,0.08)',
-                    border: '1px solid rgba(168,85,247,0.22)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'rgba(167,139,250,0.08)',
+                    border: '1px solid rgba(167,139,250,0.22)',
                     fontSize: 11,
                     lineHeight: 1.5,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     display: 'grid',
                     gap: 4,
                   }}
@@ -630,8 +645,8 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                             marginTop: 4,
                             padding: '6px 8px',
                             borderRadius: 8,
-                            background: 'rgba(0,0,0,0.16)',
-                            border: '0.5px solid rgba(168,85,247,0.18)',
+                            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                            border: '0.5px solid rgba(167,139,250,0.18)',
                           }}
                         >
                           <b>Отличия faithful → adapted:</b>
@@ -702,7 +717,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                     minWidth: 44,
                     fontSize: 12,
                     padding: '8px 10px',
-                    borderRadius: 14,
+                    borderRadius: 'var(--ath-radius, 14px)',
                   }}
                 >
                   Применить
@@ -719,7 +734,7 @@ export const CbReadyLibrary: React.FC<CbReadyLibraryProps> = ({ context, onApply
                     minWidth: 44,
                     fontSize: 12,
                     padding: '10px 12px',
-                    borderRadius: 14,
+                    borderRadius: 'var(--ath-radius, 14px)',
                     whiteSpace: 'normal',
                     opacity: busyId === p.id ? 0.7 : 1,
                   }}

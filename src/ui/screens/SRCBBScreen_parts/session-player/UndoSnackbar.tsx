@@ -28,11 +28,11 @@ export const UndoSnackbar: React.FC<UndoSnackbarProps> = ({ label, onUndo, onDis
         alignItems: 'center',
         gap: 10,
         padding: '10px 10px 10px 14px',
-        borderRadius: 16,
-        background: '#111827',
-        border: '1px solid rgba(255,255,255,0.14)',
-        boxShadow: '0 14px 32px rgba(0,0,0,0.45)',
-        color: '#fff',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+        boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
+        color: 'var(--text, #f8fafc)',
       }}
     >
       <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, lineHeight: 1.35 }}>{label}</span>
@@ -44,9 +44,9 @@ export const UndoSnackbar: React.FC<UndoSnackbarProps> = ({ label, onUndo, onDis
           minHeight: 44,
           minWidth: 44,
           padding: '8px 14px',
-          borderRadius: 12,
+          borderRadius: 'var(--ath-radius, 14px)',
           border: '1px solid var(--accent, #00e68a)',
-          background: 'rgba(0,230,138,0.12)',
+          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
           color: 'var(--accent, #00e68a)',
           fontSize: 12,
           fontWeight: 800,
@@ -62,12 +62,13 @@ export const UndoSnackbar: React.FC<UndoSnackbarProps> = ({ label, onUndo, onDis
           aria-label="Скрыть уведомление об отмене"
           onClick={onDismiss}
           style={{
+            minHeight: 44,
             width: 44,
             height: 44,
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius, 14px)',
             border: 'none',
             background: 'transparent',
-            color: 'rgba(255,255,255,0.7)',
+            color: 'var(--text-dim, rgba(248,250,252,0.68))',
             fontSize: 16,
             cursor: 'pointer',
             flexShrink: 0,

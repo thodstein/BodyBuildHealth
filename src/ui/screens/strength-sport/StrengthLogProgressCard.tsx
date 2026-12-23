@@ -209,23 +209,23 @@ const cardStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   fontSize: 12,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.45,
 };
 
 const entryStyle: React.CSSProperties = {
-  border: '0.5px solid rgba(84,84,88,0.34)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   borderRadius: 12,
   padding: '8px 10px',
   display: 'flex',
   flexDirection: 'column',
   gap: 3,
-  background: 'rgba(58,58,60,0.30)',
+  background: 'var(--surface-2, #181d26)',
 };
 
 const lineStyle: React.CSSProperties = {
   fontSize: 12,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.5,
   overflowWrap: 'anywhere',
 };
@@ -233,7 +233,7 @@ const lineStyle: React.CSSProperties = {
 const subHeadingStyle: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 800,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.3,
 };
 
@@ -609,7 +609,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 data-ss="log-progress-total"
                 role="status"
                 aria-live="polite"
-                style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.45 }}
+                style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}
               >
                 {L(
                   `Сетов: ${analytics!.madeSets}/${analytics!.totalSets} · make ${
@@ -658,7 +658,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                         aria-valuenow={w.donePct}
                         style={{
                           height: 8,
-                          background: 'rgba(255,255,255,0.08)',
+                          background: 'var(--surface-2, #181d26)',
                           borderRadius: 999,
                           overflow: 'hidden',
                         }}
@@ -742,7 +742,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                     const liftAttempts = positiveCount((l as { attempts?: unknown }).attempts);
                     return (
                       <div key={l.exerciseId} data-ss="log-progress-lift" data-ex={l.exerciseId} style={entryStyle}>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>
                           {l.exerciseName}
                         </div>
                         {liftAttempts === 0 && liftSkipped > 0 ? (
@@ -786,7 +786,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                               minWidth: 0,
                               maxWidth: '100%',
                               fontSize: 11,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               lineHeight: 1.35,
                             }}
                           >
@@ -872,7 +872,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       }
                       style={entryStyle}
                     >
-                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.35 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.35 }}>
                         {l.exerciseName}
                       </div>
                       <div style={lineStyle}>{liftPlanFactText(l, L)}</div>
@@ -888,13 +888,13 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 4,
-                    border: '0.5px solid rgba(84,84,88,0.34)',
+                    border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                     borderRadius: 12,
                     padding: '8px 10px',
-                    background: 'rgba(58,58,60,0.30)',
+                    background: 'var(--surface-2, #181d26)',
                   }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', lineHeight: 1.3 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>
                     {L('Подсказки по аксессуарам (advisory)', 'Accessory hints (advisory)')}
                   </div>
                   <div style={{ fontSize: 12.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.86 }}>
@@ -909,7 +909,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       data-ss="progress-hint"
                       data-ex={h.exerciseId}
                       data-week={h.week}
-                      style={{ fontSize: 12, color: '#fff', lineHeight: 1.45, overflowWrap: 'anywhere' }}
+                      style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45, overflowWrap: 'anywhere' }}
                     >
                       {`${h.exerciseName}: ${h.reason}`}
                     </div>
@@ -960,7 +960,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       data-day={s.day}
                       style={entryStyle}
                     >
-                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.35 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.35 }}>
                         {L(
                           `Нед ${s.week} · день ${s.day}${s.date ? ` · ${s.date}` : ''}${
                             s.sessionTag
@@ -1032,10 +1032,10 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 6,
-                border: '0.5px solid rgba(84,84,88,0.34)',
+                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                 borderRadius: 12,
                 padding: '8px 10px',
-                background: 'rgba(58,58,60,0.30)',
+                background: 'var(--surface-2, #181d26)',
                 minWidth: 0,
                 maxWidth: '100%',
               }}
@@ -1064,7 +1064,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               )}
               {eventPrEvents.length > 0 && (
                 <div data-ss="event-prs" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{L('PR ивентов', 'Event PRs')}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{L('PR ивентов', 'Event PRs')}</div>
                   {eventPrEvents.map((p, i) => (
                     <div
                       key={`${p.exerciseId}:${p.kind}:${p.week}:${p.day}:${i}`}
@@ -1080,7 +1080,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               )}
               {(eventExercises.length > 0 || goalResults.length > 0) && (
                 <div data-ss="event-goals" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                     {L('Цели в единицах ивента', 'Goals in event units')}
                   </div>
                   {eventExercises.length > 0 && (
@@ -1422,7 +1422,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
             {importOpen && (
               <div
                 data-ss="log-progress-import-panel"
-                style={{ ...entryStyle, gap: 6, background: 'rgba(44,44,46,0.55)' }}
+                style={{ ...entryStyle, gap: 6, background: 'var(--surface-2, #181d26)' }}
               >
                 <label
                   style={{
@@ -1453,9 +1453,9 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
                       borderRadius: 8,
                       padding: 8,
-                      background: 'rgba(58,58,60,0.72)',
-                      color: '#fff',
-                      border: '0.5px solid rgba(255,255,255,0.18)',
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
+                      border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                     }}
                   />
                 </label>

@@ -3,7 +3,7 @@
  * F4.6: вынесено из ProgramEditorPanels.tsx.
  */
 import React from 'react';
-import { CARD, DIM_STRONG, ACCENT } from '../training-ui';
+import { CARD, DIM_STRONG, ACCENT } from '../ManualUI';
 import { GROUP_RU } from '../program-types';
 import type { UserBlock } from '../../../../engines/user-program/user-program.types';
 import { newId } from '../../../../engines/user-program/user-program.types';
@@ -32,14 +32,14 @@ export const PlanDiagnosticsPanel: React.FC<PanelProps> = ({ program, dir, onCha
   const barColor = q.score >= 75 ? '#22c55e' : q.score >= 50 ? '#f59e0b' : '#ef4444';
 
   return (
-    <div style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + barColor, background: 'linear-gradient(135deg, ' + barColor + '08, rgba(167,139,250,0.04))' }}>
+    <div style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + barColor, background: 'var(--surface-1, #12161d)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🔬 Диагностика программы</span>
         <span style={{ fontSize: 14, fontWeight: 800, color: barColor }}>{q.score}/100 {q.grade}</span>
-        <div style={{ flex: 1, minWidth: 80, maxWidth: 120, background: 'rgba(255,255,255,0.06)', borderRadius: 6, height: 6, overflow: 'hidden' }}>
+        <div style={{ flex: 1, minWidth: 80, maxWidth: 120, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', borderRadius: 6, height: 6, overflow: 'hidden' }}>
           <div style={{ width: q.score + '%', height: '100%', background: barColor, borderRadius: 6, transition: 'width 0.3s' }} />
         </div>
-        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginLeft: 'auto' }}>{weak.length} недобор · {overloaded.length} перегруз · {high.length} зона · {ok.length} ок</span>
+        <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))', marginLeft: 'auto' }}>{weak.length} недобор · {overloaded.length} перегруз · {high.length} зона · {ok.length} ок</span>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
@@ -79,7 +79,7 @@ export const PlanDiagnosticsPanel: React.FC<PanelProps> = ({ program, dir, onCha
 
       {overloaded.length > 0 && (
         <div style={{ marginBottom: 8, padding: 8, borderRadius: 8, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#ef4444', marginBottom: 4 }}>⚠ Превышение MRV — снизьте объём:</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--danger, #ef4444)', marginBottom: 4 }}>⚠ Превышение MRV — снизьте объём:</div>
           {overloaded.map(o => (
             <div key={o.muscle} style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)' }}>{GROUP_RU[o.muscle] ?? o.muscle}: {ruCount(o.peakSets, RU_SETS)} {'>'} MRV {o.mrv} (−{ruCount(o.peakSets - o.mrv, RU_SETS)})</div>
           ))}
@@ -88,7 +88,7 @@ export const PlanDiagnosticsPanel: React.FC<PanelProps> = ({ program, dir, onCha
 
       {pctCalc >= 30 && (
         <div style={{ padding: 8, borderRadius: 8, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>⚖ Дисбаланс нагрузки ({Math.round(pctCalc)}%) — выровняйте объём между группами</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #f59e0b)' }}>⚖ Дисбаланс нагрузки ({Math.round(pctCalc)}%) — выровняйте объём между группами</div>
         </div>
       )}
 

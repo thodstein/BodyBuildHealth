@@ -174,8 +174,8 @@ export const CalcPhaseLabCards: React.FC<Props> = ({ phase, flags, peds, subs, e
               style={{
                 padding: '5px 7px',
                 borderRadius: 6,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
             >
               <div
@@ -298,8 +298,8 @@ export const CalcPhaseLabCards: React.FC<Props> = ({ phase, flags, peds, subs, e
                 style={{
                   padding: '5px 7px',
                   borderRadius: 6,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 <div style={{ fontSize: 9.5, fontWeight: 700, color: '#bfdbfe', marginBottom: 1 }}>

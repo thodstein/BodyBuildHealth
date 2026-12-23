@@ -80,17 +80,17 @@ describe('PLCompetitionTab', () => {
     a.cycle.autoRegMode = 'auto';
     render(<PLCompetitionTab api={a} />);
     const autoBtn = screen.getByText('🤖 Авто');
-    expect(autoBtn.style.background).toBe('rgb(96, 165, 250)');
-    expect(autoBtn.style.color).toBe('rgb(0, 0, 0)');
+    expect(autoBtn.style.background).toBe('var(--info, #1e90ff)');
+    expect(autoBtn.style.color).toBe('var(--accent-contrast, #06281c)');
     const offBtn = screen.getByText('ВЫКЛ');
-    expect(offBtn.style.color).not.toBe('rgb(0, 0, 0)');
+    expect(offBtn.style.color).not.toBe('var(--accent-contrast, #06281c)');
   });
 
-  it('активный режим «ВЫКЛ» тоже подсвечен (фон #71717a, текст чёрный)', () => {
+  it('активный режим «ВЫКЛ» тоже подсвечен (токен text-muted, контрастный текст)', () => {
     render(<PLCompetitionTab api={api()} />);
     const offBtn = screen.getByText('ВЫКЛ');
-    expect(offBtn.style.background).toBe('rgb(113, 113, 122)');
-    expect(offBtn.style.color).toBe('rgb(0, 0, 0)');
+    expect(offBtn.style.background).toBe('var(--text-muted, rgba(248,250,252,0.58))');
+    expect(offBtn.style.color).toBe('var(--accent-contrast, #06281c)');
   });
 
   it('тумблер «🏋 С тренировками» включает опцию ICS сессий (§5-bis п.4)', () => {

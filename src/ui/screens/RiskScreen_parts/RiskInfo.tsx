@@ -416,32 +416,32 @@ export const RiskInfo: React.FC = () => {
     <div className="risk-info" style={{ paddingBottom:80 }}>
       {/* ─── REFERENCE INFO — APK PRO ─── */}
       <div style={{ padding:'10px 0 6px' }}>
-        <div style={{ fontSize:17, fontWeight:800, color:'#fff' }}>ℹ️ Справочная информация</div>
-        <div style={{ fontSize:12, color:'#fff', marginTop:4, lineHeight:1.5 }}>
+        <div style={{ fontSize:17, fontWeight:800, color: 'var(--text, #f8fafc)' }}>ℹ️ Справочная информация</div>
+        <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:4, lineHeight:1.5 }}>
           Полный справочник: формулы расчёта, механизмы риска по системам, пороги дозировок, генетические факторы, фармподдержка и описание моделей V7 Monte Carlo.
         </div>
       </div>
       <div style={{ display:'flex', gap:8, marginBottom:10 }}>
-        <button onClick={() => setExpanded(Object.fromEntries(SECTIONS.map(s => [s.id, true])))} style={{ flex:1, minHeight:44, borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff' }}>▼ Развернуть все</button>
-        <button onClick={() => setExpanded({})} style={{ flex:1, minHeight:44, borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff' }}>▲ Свернуть{openCount > 0 ? ` (${openCount})` : ''}</button>
+        <button onClick={() => setExpanded(Object.fromEntries(SECTIONS.map(s => [s.id, true])))} style={{ flex:1, minHeight:48, borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>▼ Развернуть все</button>
+        <button onClick={() => setExpanded({})} style={{ flex:1, minHeight:48, borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>▲ Свернуть{openCount > 0 ? ` (${openCount})` : ''}</button>
       </div>
       <div className="risk-info-nav" style={{ display:'flex', gap:8, overflowX:'auto', padding:'2px 2px 10px', scrollbarWidth:'none' }}>
         {SECTIONS.map(s => (
-          <button key={s.id} onClick={() => { setExpanded(prev => ({ ...prev, [s.id]: true })); try { setTimeout(() => document.getElementById(`risk-info-${s.id}`)?.scrollIntoView({ behavior:'smooth', block:'start' }), 50); } catch {} }} style={{ flexShrink:0, minHeight:44, padding:'8px 14px', borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background: expanded[s.id] ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.06)', border: expanded[s.id] ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.10)', color:'#fff' }}>{s.icon} {s.title.split('—')[0].split('(')[0].trim().slice(0,18)}</button>
+          <button key={s.id} onClick={() => { setExpanded(prev => ({ ...prev, [s.id]: true })); try { setTimeout(() => document.getElementById(`risk-info-${s.id}`)?.scrollIntoView({ behavior:'smooth', block:'start' }), 50); } catch {} }} style={{ flexShrink:0, minHeight:48, padding:'8px 14px', borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background: expanded[s.id] ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)', border: expanded[s.id] ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.10)', color: 'var(--text, #f8fafc)' }}>{s.icon} {s.title.split('—')[0].split('(')[0].trim().slice(0,18)}</button>
         ))}
       </div>
       {SECTIONS.map(s => (
-        <div key={s.id} id={`risk-info-${s.id}`} style={{ padding:0, overflow:'hidden', marginBottom:10, borderRadius:18, background:'rgba(20,22,30,0.55)', border:'1px solid rgba(255,255,255,0.09)', boxShadow:'0 10px 26px rgba(0,0,0,0.18)', scrollMarginTop:170 }}>
+        <div key={s.id} id={`risk-info-${s.id}`} style={{ padding:0, overflow:'hidden', marginBottom:10, borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', scrollMarginTop:170 }}>
           <button onClick={() => toggle(s.id)} aria-expanded={!!expanded[s.id]} style={{
             display:'flex', alignItems:'center', gap:10, width:'100%', minHeight:60, padding:'14px 14px', cursor:'pointer', textAlign:'left',
-            background: expanded[s.id] ? 'rgba(255,255,255,0.04)' : 'transparent', border:'none', borderBottom: expanded[s.id] ? '1px solid rgba(255,255,255,0.07)' : 'none', color:'#fff', fontSize:14, fontWeight:800, lineHeight:1.3,
+            background: expanded[s.id] ? 'var(--surface-subtle, rgba(255,255,255,0.045))' : 'transparent', border:'none', borderBottom: expanded[s.id] ? '1px solid rgba(255,255,255,0.07)' : 'none', color: 'var(--text, #f8fafc)', fontSize:14, fontWeight:800, lineHeight:1.3,
           }}>
-            <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:12, transition:'transform 0.2s', transform: expanded[s.id] ? 'rotate(90deg)' : 'rotate(0deg)', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff' }}>▶</span>
+            <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:12, transition:'transform 0.2s', transform: expanded[s.id] ? 'rotate(90deg)' : 'rotate(0deg)', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>▶</span>
             <span style={{ fontSize:20, flexShrink:0 }}>{s.icon}</span> <span style={{ flex:1 }}>{s.title}</span>
-            <span style={{ flexShrink:0, fontSize:12, fontWeight:800, padding:'5px 10px', borderRadius:999, background: expanded[s.id] ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff' }}>{expanded[s.id] ? '−' : '+'}</span>
+            <span style={{ flexShrink:0, fontSize:12, fontWeight:800, padding:'5px 10px', borderRadius:999, background: expanded[s.id] ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>{expanded[s.id] ? '−' : '+'}</span>
           </button>
           {expanded[s.id] && (
-            <div style={{ padding:'14px 14px 16px', fontSize:12, color:'#fff', lineHeight:1.7, whiteSpace:'pre-line' }}>
+            <div style={{ padding:'14px 14px 16px', fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.7, whiteSpace:'pre-line' }}>
               {s.content}
             </div>
           )}

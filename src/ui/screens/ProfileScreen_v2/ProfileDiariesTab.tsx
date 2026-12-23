@@ -722,12 +722,11 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
         zIndex: 1100,
         maxWidth: 480,
         margin: '0 auto',
-        background: 'rgba(22,22,28,0.92)',
-        backdropFilter: 'blur(14px)',
-        border: '1px solid rgba(255,255,255,0.14)',
-        borderRadius: 16,
+        background: 'var(--surface-1, #12161d)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        borderRadius: 'var(--ath-radius, 14px)',
         padding: '10px 14px 8px',
-        boxShadow: '0 14px 44px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)',
+        boxShadow: 'var(--ath-shadow-card)',
         animation: 'snackbar-in 0.28s cubic-bezier(0.32, 0.72, 0.28, 1)',
       }}
     >
@@ -2734,25 +2733,20 @@ export const ProfileDiariesTab: React.FC<{
             color={colors.purple}
             defaultOpen
           >
-            {/* Sticky quick-jump navigation */}
+            {/* Quick-jump навигация — в потоке, без липкой шапки */}
             <div
               className="pf-djump"
               style={{
-                position: 'sticky',
-                top: -8,
-                zIndex: 10,
+                position: 'static',
                 display: 'flex',
                 gap: 7,
                 flexWrap: 'nowrap',
                 overflowX: 'auto',
                 scrollbarWidth: 'none',
-                padding: '10px 2px 8px',
-                margin: '-12px -16px 10px',
-                background: 'linear-gradient(180deg, rgba(16,16,20,0.96), rgba(16,16,20,0.75) 80%, transparent)',
-                borderBottom: '1px solid rgba(255,255,255,0.07)',
-                borderRadius: '0 0 14px 14px',
-                backdropFilter: 'blur(14px)',
-                WebkitBackdropFilter: 'blur(14px)',
+                padding: '4px 2px 8px',
+                margin: '0 0 10px',
+                background: 'transparent',
+                borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               }}
               role="navigation"
               aria-label={L('Быстрая навигация по дневникам')}
@@ -2809,14 +2803,13 @@ export const ProfileDiariesTab: React.FC<{
                   style={{
                     flex: '0 0 auto',
                     minHeight: 44,
-                    padding: '8px 15px',
-                    borderRadius: 999,
+                    padding: '8px 13px',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     fontSize: 12,
                     fontWeight: 800,
-                    color: '#fff',
-                    background: `linear-gradient(135deg, ${DIARY_META[d.key].color}20, ${DIARY_META[d.key].color}08)`,
-                    border: `1px solid ${DIARY_META[d.key].color}40`,
-                    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.07)`,
+                    color: 'var(--text, #f8fafc)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: `1px solid ${withAlpha(DIARY_META[d.key].color, '40')}`,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
                     display: 'flex',

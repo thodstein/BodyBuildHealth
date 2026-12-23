@@ -373,32 +373,32 @@ export default function LabsCatalogTab({
       <div style={{ ...LABS_CARD, padding:14, marginBottom:10, display:'flex', alignItems:'center', gap:12 }}>
         <div style={{ width:40, height:40, borderRadius:13, display:'flex', alignItems:'center', justifyContent:'center', background: catalogMode==='markers'? 'rgba(var(--labs-accent-rgb, 0,230,138),0.14)' : 'rgba(168,85,247,0.14)', border:`1px solid ${catalogMode==='markers'?'rgba(var(--labs-accent-rgb, 0,230,138),0.22)':'rgba(168,85,247,0.22)'}`, color: catalogMode === 'markers' ? LABS_ACCENT : '#a855f7', flexShrink:0 }}><NativeIcon name={catalogMode === 'markers' ? 'bookOpen' : 'cross'} size={18} /></div>
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontSize:15, fontWeight:800, color:'#fff', letterSpacing:-0.2 }}>{catalogMode === 'markers' ? 'Каталог маркеров' : 'Обследования'}</div>
-          <div style={{ fontSize:12, color:'#fff', marginTop:2, lineHeight:1.4 }}>{catalogMode === 'markers' ? `${ruCount(catalogEntries.length, RU_MARKERS)} • ${filledCount} заполнено для «${PHASE_LABELS[selectedPhase]}»` : `${INVESTIGATIONS.length} панелей • группировка по типу исследования`}</div>
+          <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', letterSpacing:-0.2 }}>{catalogMode === 'markers' ? 'Каталог маркеров' : 'Обследования'}</div>
+          <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:2, lineHeight:1.4 }}>{catalogMode === 'markers' ? `${ruCount(catalogEntries.length, RU_MARKERS)} • ${filledCount} заполнено для «${PHASE_LABELS[selectedPhase]}»` : `${INVESTIGATIONS.length} панелей • группировка по типу исследования`}</div>
         </div>
         <LabsBadge color={catalogMode==='markers'? LABS_ACCENT : '#a855f7'}>{catalogMode === 'markers' ? `${catalogEntries.length}` : `${INVESTIGATIONS.length}`}</LabsBadge>
       </div>
 
       {/* Л9: легенда женских порогов (только при sex=female) */}
       {sex === 'female' && catalogMode === 'markers' && (
-        <div data-female-labs-legend style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', fontSize:11, color:'#fff', lineHeight:1.45 }}>
+        <div data-female-labs-legend style={{ marginBottom:10, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)', fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.45 }}>
           {FEMALE_LABS_NOTE}
         </div>
       )}
 
       {/* Mode toggle — TOP APK segmented 48px */}
-      <div style={{ display:'flex', gap:6, padding:5, borderRadius:16, background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)', marginBottom:10 }}>
+      <div style={{ display:'flex', gap:6, padding:5, borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom:10 }}>
         <button onClick={() => setCatalogMode('markers')} aria-pressed={catalogMode==='markers'} style={{
           flex:1, padding:'12px 0', fontSize:13, fontWeight:800, cursor:'pointer', borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', gap:6, minHeight:48,
-          background: catalogMode === 'markers' ? `linear-gradient(135deg, ${LABS_ACCENT}, var(--accent-2, ${LABS_ACCENT}))` : 'transparent', color: catalogMode === 'markers' ? '#0a1a08' : '#fff', border:'none', boxShadow: catalogMode==='markers'?'0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)':'none'
+          background: catalogMode === 'markers' ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'transparent', color: catalogMode === 'markers' ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))', border:'none', boxShadow: 'none'
         }}><NativeIcon name="chart" size={14} /> Маркеры</button>
         <button onClick={() => setCatalogMode('investigations')} aria-pressed={catalogMode==='investigations'} style={{
           flex:1, padding:'12px 0', fontSize:13, fontWeight:800, cursor:'pointer', borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', gap:6, minHeight:48,
-          background: catalogMode === 'investigations' ? 'linear-gradient(135deg, #a855f7, #7c3aed)' : 'transparent', color:'#fff', border:'none', boxShadow: catalogMode==='investigations'?'0 6px 18px rgba(168,85,247,0.35)':'none'
+          background: catalogMode === 'investigations' ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'transparent', color: catalogMode === 'investigations' ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))', border:'none', boxShadow: 'none'
         }}><NativeIcon name="file" size={14} /> Обследования</button>
       </div>
 
-      <div style={{ fontSize:11, color:'#fff', marginBottom:10, lineHeight:1.5 }}>
+      <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginBottom:10, lineHeight:1.5 }}>
         {catalogMode === 'markers'
           ? 'Справочник лабораторных маркеров с референсами, описаниями и вводом значений. Группировка по системам организма.'
           : `${INVESTIGATIONS.length} исследований и лабораторных панелей для мониторинга на курсе.`}
@@ -411,17 +411,17 @@ export default function LabsCatalogTab({
         return (
           <div>
             {grouped.map(g => (
-              <div key={g.type} style={{ marginBottom:10, borderRadius:16, overflow:'hidden', border:'1px solid rgba(140,190,255,0.12)', background:'rgba(21,38,66,0.45)', borderLeft:'3px solid #a855f7' }}>
+              <div key={g.type} style={{ marginBottom:10, borderRadius: 'var(--ath-radius, 14px)', overflow:'hidden', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-1, #12161d)', borderLeft:'3px solid #a855f7' }}>
                 <button onClick={() => setInvExpandedTypes(prev => ({ ...prev, [g.type]: !prev[g.type] }))} style={{
                   display:'flex', justifyContent:'space-between', alignItems:'center', width:'100%', padding:'12px 12px', minHeight:56,
-                  cursor:'pointer', background: invExpandedTypes[g.type]? 'rgba(168,85,247,0.08)' : 'transparent', border:'none', color:'#fff', fontSize:14, fontWeight:800, textAlign:'left',
+                  cursor:'pointer', background: invExpandedTypes[g.type]? 'rgba(168,85,247,0.08)' : 'transparent', border:'none', color: 'var(--text, #f8fafc)', fontSize:14, fontWeight:800, textAlign:'left',
                   borderBottom: invExpandedTypes[g.type] ? '1px solid rgba(168,85,247,0.18)' : 'none',
                 }}>
                   <div style={{ display:'flex', alignItems:'center', gap:10, minWidth:0 }}>
                     <span style={{ width:32, height:32, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(168,85,247,0.16)', border:'1px solid rgba(168,85,247,0.25)', fontSize:12, fontWeight:800, flexShrink:0 }}>{g.items.length}</span>
                     <span style={{ overflow:'hidden', textOverflow:'ellipsis' }}>{INVEST_TYPE_CONFIG[g.type].label}</span>
                   </div>
-                  <span style={{ width:28, height:28, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', fontSize:12, transition:'transform 0.2s', transform: invExpandedTypes[g.type] ? 'rotate(180deg)' : 'none', flexShrink:0 }}>▾</span>
+                  <span style={{ width:28, height:28, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:12, transition:'transform 0.2s', transform: invExpandedTypes[g.type] ? 'rotate(180deg)' : 'none', flexShrink:0 }}>▾</span>
                 </button>
                 {invExpandedTypes[g.type] && (
                   <div style={{ padding: '6px 10px 10px' }}>
@@ -429,49 +429,49 @@ export default function LabsCatalogTab({
                       const expanded = invExpandedCards[inv.id] || false;
                       return (
                         <div key={inv.id} onClick={() => setInvExpandedCards(prev => ({ ...prev, [inv.id]: !prev[inv.id] }))} style={{
-                          background: expanded ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.06)' : 'rgba(21,38,66,0.45)',
+                          background: expanded ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.06)' : 'var(--surface-1, #12161d)',
                           borderRadius:14, padding:'12px 12px', marginBottom:8, cursor:'pointer', minHeight:64,
-                          border: expanded ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.25)' : '1px solid rgba(140,190,255,0.12)',
+                          border: expanded ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.25)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           transition:'all 0.15s',
                         }}>
                           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:8, marginBottom: expanded ? 8 : 0 }}>
                             <div style={{ flex:1, minWidth:0 }}>
-                              <div style={{ fontWeight:800, fontSize:13, color: expanded ? 'var(--accent)' : '#fff', marginBottom:4, lineHeight:1.4 }}>{inv.name}</div>
-                              <div style={{ fontSize:12, color:'#fff', lineHeight:1.5, marginBottom:6 }}>{inv.description}</div>
+                              <div style={{ fontWeight:800, fontSize:13, color: expanded ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom:4, lineHeight:1.4 }}>{inv.name}</div>
+                              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.5, marginBottom:6 }}>{inv.description}</div>
                               <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
                                 <span style={{ fontSize:11, color:'var(--accent)', fontWeight:800, background:'rgba(var(--labs-accent-rgb, 0,230,138),0.10)', padding:'4px 8px', borderRadius:999, display:'inline-flex', alignItems:'center', gap:4 }}><NativeIcon name="clock" size={10} /> {inv.frequency}</span>
-                                <span style={{ fontSize:11, color:'#fff', fontWeight:700 }}>
+                                <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', fontWeight:700 }}>
                                   {inv.markers.length > 0 ? ruCount(inv.markers.length, RU_MARKERS) : `${inv.isInstrumental ? 'Инструментальное' : 'Описательная оценка'}`}
                                 </span>
                               </div>
                             </div>
-                            <span style={{ fontSize:13, color:'#fff', flexShrink:0, marginLeft:8, transition:'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'none' }}>▾</span>
+                            <span style={{ fontSize:13, color: 'var(--text, #f8fafc)', flexShrink:0, marginLeft:8, transition:'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'none' }}>▾</span>
                           </div>
                           {expanded && (
-                            <div style={{ marginTop:10, borderTop:'1px solid rgba(140,190,255,0.12)', paddingTop:10 }}>
+                            <div style={{ marginTop:10, borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', paddingTop:10 }}>
                               {inv.isInstrumental ? (
-                                <div style={{ fontSize:12, color:'#fff', lineHeight:1.6 }}>
+                                <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.6 }}>
                                   {inv.markers.length > 0 ? (
                                     <>
-                                      <div style={{ fontSize:12, fontWeight:800, color:'#fff', marginBottom:6 }}>Контролируемые параметры:</div>
+                                      <div style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:6 }}>Контролируемые параметры:</div>
                                       {inv.markers.map(code => {
                                         const info = UCUM_MAP[code];
                                         const norm = getLabNorm(code, sex);
                                         return (
-                                          <div key={code} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'8px 10px', fontSize:12, background:'rgba(255,255,255,0.02)', borderRadius:10, marginBottom:4, border:'1px solid rgba(140,190,255,0.08)' }}>
-                                            <span style={{ color:'#fff', fontWeight:600 }}>{info?.name || code}</span>
-                                            {norm && <span style={{ color:'#fff', fontWeight:700, whiteSpace:'nowrap' }}>{norm.lln}–{norm.uln} {norm.unit}{norm.female ? ' ♀' : ''}</span>}
+                                          <div key={code} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'8px 10px', fontSize:12, background:'var(--surface-subtle, rgba(255,255,255,0.045))', borderRadius:10, marginBottom:4, border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                                            <span style={{ color: 'var(--text, #f8fafc)', fontWeight:600 }}>{info?.name || code}</span>
+                                            {norm && <span style={{ color: 'var(--text, #f8fafc)', fontWeight:700, whiteSpace:'nowrap' }}>{norm.lln}–{norm.uln} {norm.unit}{norm.female ? ' ♀' : ''}</span>}
                                           </div>
                                         );
                                       })}
                                     </>
                                   ) : (
-                                    <div style={{ color:'#fff', fontStyle:'italic', fontSize:12, lineHeight:1.6 }}>Описательное исследование — оценивается врачом по заключению</div>
+                                    <div style={{ color: 'var(--text, #f8fafc)', fontStyle:'italic', fontSize:12, lineHeight:1.6 }}>Описательное исследование — оценивается врачом по заключению</div>
                                   )}
                                 </div>
                               ) : (
                                 <div>
-                                  <div style={{ fontSize:12, fontWeight:800, color:'#fff', marginBottom:6 }}>Входящие маркеры:</div>
+                                  <div style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:6 }}>Входящие маркеры:</div>
                                   <div style={{ display:'grid', gap:6 }}>
                                     {inv.markers.map(code => {
                                       const info = UCUM_MAP[code];
@@ -480,13 +480,13 @@ export default function LabsCatalogTab({
                                         <div key={code} style={{
                                           display:'flex', justifyContent:'space-between', alignItems:'center', gap:8,
                                           padding:'10px 12px', borderRadius:12, fontSize:12, minHeight:48,
-                                          background:'rgba(255,255,255,0.03)',
-                                          border:'1px solid rgba(140,190,255,0.10)',
+                                          background:'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                          border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         }}>
-                                          <span style={{ fontWeight:700, color:'#fff' }}>{info?.name || code}</span>
+                                          <span style={{ fontWeight:700, color: 'var(--text, #f8fafc)' }}>{info?.name || code}</span>
                                           <div style={{ display:'flex', gap:6, alignItems:'center', flexShrink:0 }}>
-                                            <span style={{ color:'#fff', fontWeight:700 }}>{norm ? `${norm.lln}–${norm.uln}` : '—'}</span>
-                                            <span style={{ color:'#fff', fontSize:11 }}>{norm?.unit || ''}</span>
+                                            <span style={{ color: 'var(--text, #f8fafc)', fontWeight:700 }}>{norm ? `${norm.lln}–${norm.uln}` : '—'}</span>
+                                            <span style={{ color: 'var(--text, #f8fafc)', fontSize:11 }}>{norm?.unit || ''}</span>
                                             {norm?.female && <span style={{ fontSize:10, fontWeight:800, color:'#f9a8d4' }}>♀</span>}
                                           </div>
                                         </div>
@@ -518,15 +518,15 @@ export default function LabsCatalogTab({
             <button key={key} onClick={() => onPhaseChange(key)} aria-pressed={active} style={{
               display:'flex', alignItems:'center', gap:12, padding:'12px 16px', borderRadius:14, minHeight:56, flexShrink:0, scrollSnapAlign:'start',
               whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.18s ease',
-              background: active ? 'linear-gradient(135deg, rgba(var(--labs-accent-rgb, 0,230,138),0.18) 0%, rgba(var(--labs-accent-rgb, 0,230,138),0.06) 100%)' : 'rgba(21,38,66,0.60)',
-              border: active ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid rgba(140,190,255,0.14)',
-              boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.28)' : 'none',
-              color:'#fff',
+              background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+              border: active ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: active ? 'none' : 'none',
+              color: 'var(--text, #f8fafc)',
             }}>
               <span style={{ width:18, height:18, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', border: active ? '2px solid var(--labs-accent, #00e68a)' : '2px solid rgba(255,255,255,0.22)', background: active ? 'var(--labs-accent, #00e68a)' : 'transparent' }}>
-                {active && <span style={{ width:8, height:8, borderRadius:'50%', background:'#0a1a08' }} />}
+                {active && <span style={{ width:8, height:8, borderRadius:'50%', background:'var(--accent-contrast, #06281c)' }} />}
               </span>
-              <span style={{ fontSize:13, fontWeight:800, color: active ? 'var(--labs-accent, #00e68a)' : '#fff' }}>{label}</span>
+              <span style={{ fontSize:13, fontWeight:800, color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))' }}>{label}</span>
             </button>
           );
         })}
@@ -542,17 +542,17 @@ export default function LabsCatalogTab({
             value={search}
             onChange={e => setSearch(e.target.value)}
             style={{
-              width:'100%', padding:'14px 12px 14px 36px', background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)',
-              borderRadius:16, color:'#fff', fontSize:13, boxSizing:'border-box', outline:'none', minHeight:48,
+              width:'100%', padding:'14px 12px 14px 36px', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius: 'var(--ath-radius, 14px)', color: 'var(--text, #f8fafc)', fontSize:13, boxSizing:'border-box', outline:'none', minHeight:48,
             }}
           />
-          {search && <button onClick={()=>setSearch('')} aria-label="Очистить поиск" style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', background:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.10)', color:'#fff', borderRadius:999, width:28, height:28, display:'flex', alignItems:'center', justifyContent:'center', fontSize:12, cursor:'pointer' }}>✕</button>}
+          {search && <button onClick={()=>setSearch('')} aria-label="Очистить поиск" style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', borderRadius:999, width:28, height:28, display:'flex', alignItems:'center', justifyContent:'center', fontSize:12, cursor:'pointer' }}>✕</button>}
         </div>
         <button onClick={handleSave} disabled={saving || filledCount === 0} style={{
-          padding:'12px 16px', borderRadius:16, border:'none', cursor: (saving || filledCount === 0) ? 'not-allowed' : 'pointer', minHeight:48,
-          background: saved ? '#22c55e' : filledCount > 0 ? `linear-gradient(135deg, ${LABS_ACCENT}, var(--accent-2, ${LABS_ACCENT}))` : 'rgba(255,255,255,0.06)',
-          color: saved ? '#fff' : filledCount > 0 ? '#0a1a08' : '#fff',
-          fontWeight:800, fontSize:13, transition:'all 0.2s', whiteSpace:'nowrap', boxShadow: filledCount>0? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+          padding:'12px 16px', borderRadius: 'var(--ath-radius, 14px)', border:'none', cursor: (saving || filledCount === 0) ? 'not-allowed' : 'pointer', minHeight:48,
+          background: saved ? '#22c55e' : filledCount > 0 ? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)',
+          color: saved ? '#fff' : filledCount > 0 ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+          fontWeight:800, fontSize:13, transition:'all 0.2s', whiteSpace:'nowrap', boxShadow: filledCount>0? 'none' : 'none',
         }}>
           {saving ? '⏳' : saved ? '✓ Сохранено' : `💾 ${filledCount}`}
         </button>
@@ -562,7 +562,7 @@ export default function LabsCatalogTab({
           хранения и решает, какой бланк текущий, поэтому анализ месячной давности
           не должен получать сегодняшнюю дату. */}
       <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
-        <span style={{ fontSize:11, fontWeight:700, color:'#fff', whiteSpace:'nowrap' }}>Дата бланка</span>
+        <span style={{ fontSize:11, fontWeight:700, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap' }}>Дата бланка</span>
         <input
           type="date"
           aria-label="Дата бланка"
@@ -570,8 +570,8 @@ export default function LabsCatalogTab({
           value={entryDate}
           onChange={e => setEntryDate(e.target.value)}
           style={{
-            flex:1, minHeight:44, padding:'10px 12px', background:'rgba(21,38,66,0.60)',
-            border:'1px solid rgba(140,190,255,0.14)', borderRadius:14, color:'#fff',
+            flex:1, minHeight:48, padding:'10px 12px', background:'var(--surface-2, #181d26)',
+            border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:14, color: 'var(--text, #f8fafc)',
             fontSize:13, boxSizing:'border-box', outline:'none',
           }}
         />
@@ -585,7 +585,7 @@ export default function LabsCatalogTab({
           <div style={{ fontSize:12, fontWeight:800, color:'#fbbf24', marginBottom:4 }}>
             ⚠ Не сохранено — {skipped.length}: в записи нет числа
           </div>
-          <div style={{ fontSize:11, color:'#fff', lineHeight:1.5 }}>
+          <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>
             {skipped.map(s => (
               <div key={s.name + s.text} data-lab-save-skipped-field={s.name}>
                 • {s.name} «{s.text}» — {s.reason}
@@ -599,19 +599,19 @@ export default function LabsCatalogTab({
       {/* System filter chips — TOP APK 44px, белый текст */}
       <div className="labs-filter-row" style={{ display:'flex', gap:8, overflowX:'auto', marginBottom:10, scrollbarWidth:'none', padding:'2px 2px 6px' }}>
         <button onClick={() => { setFilterSys('all'); }} style={{
-          padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:44,
-          background: filterSys === 'all' ? `linear-gradient(135deg, ${LABS_ACCENT}, var(--accent-2, ${LABS_ACCENT}))` : 'rgba(21,38,66,0.60)',
-          color: filterSys === 'all' ? '#0a1a08' : '#fff',
-          border: filterSys === 'all' ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-          boxShadow: filterSys==='all' ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+          padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:48,
+          background: filterSys === 'all' ? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)',
+          color: filterSys === 'all' ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+          border: filterSys === 'all' ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          boxShadow: filterSys==='all' ? 'none' : 'none',
         }}>Все {filterSys==='all' && `• ${filtered.length}`}</button>
         {systemOrder.map(sys => {
           const active = filterSys===sys;
           return (
             <button key={sys} onClick={() => setFilterSys(sys === filterSys ? 'all' : sys)} aria-pressed={active} style={{
-              padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, display:'flex', alignItems:'center', gap:6, minHeight:44,
-              background: active? sysColors[sys]+'22' : 'rgba(21,38,66,0.60)', color:'#fff', border: active? `1px solid ${sysColors[sys]+'45'}` : '1px solid rgba(140,190,255,0.14)',
-              boxShadow: active? `0 6px 18px ${sysColors[sys]+'30'}` : 'none',
+              padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, display:'flex', alignItems:'center', gap:6, minHeight:48,
+              background: active? sysColors[sys]+'22' : 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: active? `1px solid ${sysColors[sys]+'45'}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              boxShadow: active? 'none' : 'none',
             }}>
               <span>{sysIcons[sys] || ''}</span> {sysLabels[sys] || sys}
             </button>
@@ -621,8 +621,8 @@ export default function LabsCatalogTab({
 
       {/* Filled count — premium */}
       <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
-        <div style={{ flex:1, height:4, background:'rgba(255,255,255,0.06)', borderRadius:999, overflow:'hidden' }}><div style={{ width:`${catalogEntries.length? Math.round(filledCount/catalogEntries.length*100):0}%`, height:'100%', background: filledCount===catalogEntries.length? LABS_ACCENT : '#eab308', transition:'width 0.4s' }} /></div>
-        <span style={{ fontSize:10, fontWeight:700, color:'#fff', whiteSpace:'nowrap' }}>{filledCount} / {catalogEntries.length} • фаза «{PHASE_LABELS[selectedPhase] || selectedPhase}»</span>
+        <div style={{ flex:1, height:4, background:'var(--surface-2, #181d26)', borderRadius:999, overflow:'hidden' }}><div style={{ width:`${catalogEntries.length? Math.round(filledCount/catalogEntries.length*100):0}%`, height:'100%', background: filledCount===catalogEntries.length? LABS_ACCENT : '#eab308', transition:'width 0.4s' }} /></div>
+        <span style={{ fontSize:10, fontWeight:700, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap' }}>{filledCount} / {catalogEntries.length} • фаза «{PHASE_LABELS[selectedPhase] || selectedPhase}»</span>
       </div>
 
       {/* System groups */}
@@ -632,15 +632,15 @@ export default function LabsCatalogTab({
         const isOpen = openSystems[sys] !== false;
         const sysFilled = entries.filter(e => values[e.code] && values[e.code].trim() !== '').length;
         return (
-          <div key={sys} style={{ marginBottom:10, borderRadius:16, overflow:'hidden', border:`1px solid ${sysColors[sys]}22`, background:'rgba(21,38,66,0.45)', borderLeft:`3px solid ${sysColors[sys]}`, boxShadow:'0 8px 22px rgba(0,0,0,0.35)' }}>
+          <div key={sys} style={{ marginBottom:10, borderRadius: 'var(--ath-radius, 14px)', overflow:'hidden', border:`1px solid ${sysColors[sys]}22`, background:'var(--surface-1, #12161d)', borderLeft:`3px solid ${sysColors[sys]}`, boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
             <button onClick={() => setOpenSystems(prev => ({ ...prev, [sys]: !prev[sys] }))} style={{
               display:'flex', alignItems:'center', gap:10, width:'100%', padding:'12px 12px', cursor:'pointer', minHeight:52,
-              background: isOpen? sysColors[sys]+'12' : 'transparent', border:'none', color:'#fff', fontSize:14, fontWeight:800, textAlign:'left', borderBottom: isOpen? `1px solid ${sysColors[sys]}1E` : 'none',
+              background: isOpen? sysColors[sys]+'12' : 'transparent', border:'none', color: 'var(--text, #f8fafc)', fontSize:14, fontWeight:800, textAlign:'left', borderBottom: isOpen? `1px solid ${sysColors[sys]}1E` : 'none',
             }}>
               <span style={{ width:28, height:28, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background: sysColors[sys]+'1E', border:`1px solid ${sysColors[sys]}30`, fontSize:11, transition:'transform 0.2s', transform: isOpen?'rotate(90deg)':'rotate(0deg)', flexShrink:0 }}>▶</span>
               <span style={{ fontSize:16, flexShrink:0 }}>{sysIcons[sys] || '📋'}</span>
               <span style={{ flex:1 }}>{sysLabels[sys] || sys}</span>
-              <span style={{ fontSize:11, fontWeight:800, padding:'4px 10px', borderRadius:999, background: sysFilled===entries.length? 'rgba(var(--labs-accent-rgb, 0,230,138),0.14)' : 'rgba(255,255,255,0.06)', border:`1px solid ${sysFilled===entries.length? 'rgba(var(--labs-accent-rgb, 0,230,138),0.18)' : 'rgba(255,255,255,0.08)'}`, color: sysFilled===entries.length? LABS_ACCENT : '#fff' }}>
+              <span style={{ fontSize:11, fontWeight:800, padding:'4px 10px', borderRadius:999, background: sysFilled===entries.length? 'rgba(var(--labs-accent-rgb, 0,230,138),0.14)' : 'var(--surface-2, #181d26)', border:`1px solid ${sysFilled===entries.length? 'rgba(var(--labs-accent-rgb, 0,230,138),0.18)' : 'var(--surface-2, #181d26)'}`, color: sysFilled===entries.length? LABS_ACCENT : 'var(--text, #f8fafc)' }}>
                 {sysFilled}/{entries.length}
               </span>
             </button>
@@ -668,8 +668,8 @@ export default function LabsCatalogTab({
                     return (
                       <div key={entry.code} style={{
                         display:'flex', alignItems:'center', gap:10, padding:'12px 12px', borderRadius:14, minHeight:64,
-                        background: hasVal? 'rgba(var(--labs-accent-rgb, 0,230,138),0.10)' : existing? 'rgba(59,130,246,0.10)' : 'rgba(255,255,255,0.03)',
-                        border:`1px solid ${hasVal? 'rgba(var(--labs-accent-rgb, 0,230,138),0.22)' : existing? 'rgba(59,130,246,0.20)' : 'rgba(140,190,255,0.12)'}`,
+                        background: hasVal? 'rgba(var(--labs-accent-rgb, 0,230,138),0.10)' : existing? 'rgba(59,130,246,0.10)' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                        border:`1px solid ${hasVal? 'rgba(var(--labs-accent-rgb, 0,230,138),0.22)' : existing? 'rgba(59,130,246,0.20)' : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                         borderLeft:`3px solid ${hasVal? rowColor : sysColors[sys]}`,
                         cursor:'pointer', transition:'transform 0.12s',
                       }} onClick={() => setDetailEntry(entry)}>
@@ -682,10 +682,10 @@ export default function LabsCatalogTab({
                         </div>
                         {/* Name + ref */}
                         <div style={{ flex:1, minWidth:0 }}>
-                          <div style={{ fontWeight:800, fontSize:13, marginBottom:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', color:'#fff' }}>
+                          <div style={{ fontWeight:800, fontSize:13, marginBottom:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', color: 'var(--text, #f8fafc)' }}>
                             {entry.name}
                           </div>
-                          <div style={{ fontSize:11, color:'#fff', display:'flex', alignItems:'center', gap:5 }}>
+                          <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', display:'flex', alignItems:'center', gap:5 }}>
                             {entry.lln}–{entry.uln} {entry.unit}
                             {entry.female && <span data-female-lab-row={entry.code} style={{ fontSize:9, fontWeight:800, padding:'1px 5px', borderRadius:999, background:'rgba(244,114,182,0.14)', border:'1px solid rgba(244,114,182,0.30)', color:'#f9a8d4' }}>♀</span>}
                           </div>
@@ -701,16 +701,16 @@ export default function LabsCatalogTab({
                             inputMode="decimal"
                             aria-label={entry.name}
                             style={{
-                              width:60, padding:'10px 8px', background:'rgba(0,0,0,0.30)', minHeight:44,
-                              border:`1px solid ${hasVal ? rowColor : 'rgba(140,190,255,0.16)'}`,
-                              borderRadius:10, color: hasVal ? rowColor : '#fff',
+                              width:60, padding:'10px 8px', background:'var(--surface-2, #181d26)', minHeight:48,
+                              border:`1px solid ${hasVal ? rowColor : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                              borderRadius:10, color: hasVal ? rowColor : 'var(--text, #f8fafc)',
                               fontSize:13, fontWeight:800, textAlign:'right',
                             }}
                           />
-                          <span style={{ fontSize:10, color:'#fff', width:28, textAlign:'left', fontWeight:700 }}>
+                          <span style={{ fontSize:10, color: 'var(--text, #f8fafc)', width:28, textAlign:'left', fontWeight:700 }}>
                             {entry.unit}
                           </span>
-                          <span data-lab-bound={existing?.bound ? 'yes' : undefined} style={{ fontSize:12, width:32, textAlign:'center', fontWeight:800, color: hasVal ? rowColor : '#fff' }}>
+                          <span data-lab-bound={existing?.bound ? 'yes' : undefined} style={{ fontSize:12, width:32, textAlign:'center', fontWeight:800, color: hasVal ? rowColor : 'var(--text, #f8fafc)' }}>
                             {hasVal ? (typed!.bound ? (side === 'high' ? '▲' : side === 'low' ? '▼' : typed!.bound) : (numVal > entry.uln ? '▲' : numVal < entry.lln ? '▼' : '✓')) : existing ? (existing.bound ?? '📋') : '—'}
                           </span>
                         </div>
@@ -725,7 +725,7 @@ export default function LabsCatalogTab({
       })}
 
       {catalogEntries.length > 0 && Object.keys(grouped).length === 0 && (
-        <div style={{ textAlign: 'center', padding: 40, color: '#fff', fontSize: 12 }}>
+        <div style={{ textAlign: 'center', padding: 40, color: 'var(--text, #f8fafc)', fontSize: 12 }}>
           Ничего не найдено
         </div>
       )}
@@ -745,7 +745,7 @@ export default function LabsCatalogTab({
           : '';
         return (
           <div style={{ position:'fixed', inset:0, zIndex:200, background:'rgba(0,0,0,0.70)', display:'flex', alignItems:'flex-end', justifyContent:'center', padding:'12px 12px calc(var(--nav-height, 76px)*2 + max(env(safe-area-inset-bottom, 0px), 28px) + 40px)' }} onClick={() => setDetailEntry(null)}>
-            <div style={{ width:'100%', maxWidth:560, zIndex:201, background:'linear-gradient(180deg, rgba(21,38,66,0.96), rgba(12,23,40,0.96))', border:'1px solid rgba(140,190,255,0.16)', borderRadius:'22px', padding:'0 18px calc(18px + env(safe-area-inset-bottom,0px))', boxShadow:'0 24px 64px rgba(0,0,0,0.60)', maxHeight:'80vh', overflowY:'auto' }} onClick={e => e.stopPropagation()}>
+            <div style={{ width:'100%', maxWidth:560, zIndex:201, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', padding:'0 18px calc(18px + env(safe-area-inset-bottom,0px))', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', maxHeight:'80vh', overflowY:'auto' }} onClick={e => e.stopPropagation()}>
               <div style={{ width:40, height:4, borderRadius:999, background:'rgba(255,255,255,0.20)', margin:'10px auto 4px' }} />
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, marginBottom:12 }}>
                 <div style={{ display:'flex', alignItems:'center', gap:10, minWidth:0 }}>
@@ -756,50 +756,50 @@ export default function LabsCatalogTab({
                     {detailEntry.code.slice(0, 3)}
                   </div>
                   <div style={{ minWidth:0 }}>
-                    <div style={{ fontWeight:800, fontSize:15, color:'#fff' }}>{detailEntry.name}</div>
-                    <div style={{ fontSize:12, color:'#fff', marginTop:1 }}>{detailEntry.code}</div>
+                    <div style={{ fontWeight:800, fontSize:15, color: 'var(--text, #f8fafc)' }}>{detailEntry.name}</div>
+                    <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:1 }}>{detailEntry.code}</div>
                   </div>
                 </div>
-                <button onClick={() => setDetailEntry(null)} aria-label="Закрыть" style={{ background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)', color:'#fff', borderRadius:999, minWidth:44, minHeight:44, padding:'10px 14px', fontSize:14, fontWeight:800, cursor:'pointer', flexShrink:0 }}>✕</button>
+                <button onClick={() => setDetailEntry(null)} aria-label="Закрыть" style={{ background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', borderRadius:999, minWidth:44, minHeight:48, padding:'10px 14px', fontSize:14, fontWeight:800, cursor:'pointer', flexShrink:0 }}>✕</button>
               </div>
 
               <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:8, marginBottom:10 }}>
-                <div style={{ padding:'10px 12px', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(140,190,255,0.10)', borderRadius:12 }}>
-                  <div style={{ fontSize:11, color:'#fff', marginBottom:3, fontWeight:700 }}>Система</div>
-                  <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>{sysLabels[detailEntry.system] || detailEntry.system}</div>
+                <div style={{ padding:'10px 12px', background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12 }}>
+                  <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginBottom:3, fontWeight:700 }}>Система</div>
+                  <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{sysLabels[detailEntry.system] || detailEntry.system}</div>
                 </div>
-                <div style={{ padding:'10px 12px', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(140,190,255,0.10)', borderRadius:12 }}>
-                  <div style={{ fontSize:11, color:'#fff', marginBottom:3, fontWeight:700 }}>Референс</div>
+                <div style={{ padding:'10px 12px', background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12 }}>
+                  <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginBottom:3, fontWeight:700 }}>Референс</div>
                   <div style={{ fontSize:13, fontWeight:800, color:'var(--accent)' }}>{detailEntry.lln}–{detailEntry.uln}{detailEntry.female ? ' ♀' : ''}</div>
                 </div>
-                <div style={{ padding:'10px 12px', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(140,190,255,0.10)', borderRadius:12 }}>
-                  <div style={{ fontSize:11, color:'#fff', marginBottom:3, fontWeight:700 }}>Единица</div>
-                  <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>{detailEntry.unit || '—'}</div>
+                <div style={{ padding:'10px 12px', background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12 }}>
+                  <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginBottom:3, fontWeight:700 }}>Единица</div>
+                  <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{detailEntry.unit || '—'}</div>
                 </div>
                 {info && info.coeff !== 1 && (
-                  <div style={{ padding:'10px 12px', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(140,190,255,0.10)', borderRadius:12 }}>
-                    <div style={{ fontSize:11, color:'#fff', marginBottom:3, fontWeight:700 }}>Коэффициент</div>
-                    <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>{info.coeff}</div>
+                  <div style={{ padding:'10px 12px', background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12 }}>
+                    <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginBottom:3, fontWeight:700 }}>Коэффициент</div>
+                    <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{info.coeff}</div>
                   </div>
                 )}
               </div>
 
               {/* Quick input in detail */}
               <div style={{ display:'flex', alignItems:'center', gap:8, padding:'12px 12px', background:'rgba(var(--labs-accent-rgb, 0,230,138),0.08)', border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.20)', borderRadius:14, marginBottom:10, flexWrap:'wrap' as const }}>
-                <span style={{ fontSize:12, fontWeight:800, color:'#fff', flexShrink:0 }}>Значение:</span>
+                <span style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', flexShrink:0 }}>Значение:</span>
                 <input
                   value={val}
                   onChange={e => handleValueChange(upper, e.target.value)}
                   placeholder={existing ? labValueLabel(existing.value, existing.bound) : ''}
                   type="text" inputMode="decimal" aria-label={detailEntry.name}
                   style={{
-                    flex:1, minWidth:100, padding:'10px 12px', background:'rgba(0,0,0,0.30)', minHeight:48,
-                    border:`1px solid ${hasVal ? rowColor : 'rgba(140,190,255,0.16)'}`,
-                    borderRadius:12, color: hasVal ? rowColor : '#fff',
+                    flex:1, minWidth:100, padding:'10px 12px', background:'var(--surface-2, #181d26)', minHeight:48,
+                    border:`1px solid ${hasVal ? rowColor : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                    borderRadius:12, color: hasVal ? rowColor : 'var(--text, #f8fafc)',
                     fontSize:14, fontWeight:800, textAlign:'right', boxSizing:'border-box',
                   }}
                 />
-                <span style={{ fontSize:12, color:'#fff', flexShrink:0, fontWeight:700 }}>{detailEntry.unit}</span>
+                <span style={{ fontSize:12, color: 'var(--text, #f8fafc)', flexShrink:0, fontWeight:700 }}>{detailEntry.unit}</span>
                 {hasVal && (
                   <span style={{
                     fontSize:12, fontWeight:800, flexShrink:0,
@@ -812,12 +812,12 @@ export default function LabsCatalogTab({
 
               {existing && (
                 <div style={{ padding:'10px 12px', background:'rgba(59,130,246,0.10)', border:'1px solid rgba(59,130,246,0.20)', borderRadius:12, marginBottom:10 }}>
-                  <span style={{ fontSize:12, color:'#fff', fontWeight:600 }}>Текущее значение в фазе: <b>{labValueLabel(existing.value, existing.bound)} {existing.unit}</b></span>
+                  <span style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:600 }}>Текущее значение в фазе: <b>{labValueLabel(existing.value, existing.bound)} {existing.unit}</b></span>
                 </div>
               )}
 
               {detailEntry.description && (
-                <div style={{ fontSize:13, color:'#fff', lineHeight:1.7, padding:'12px 0', borderTop:'1px solid rgba(140,190,255,0.12)' }}>
+                <div style={{ fontSize:13, color: 'var(--text, #f8fafc)', lineHeight:1.7, padding:'12px 0', borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                   {detailEntry.description}
                 </div>
               )}

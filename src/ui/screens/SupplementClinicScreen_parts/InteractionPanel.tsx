@@ -81,8 +81,8 @@ export const InteractionPanel: React.FC<{ stackIds: string[] }> = ({ stackIds })
           <div style={{...sectionTitle,color:'#ef4444',fontSize:14}}>🔴 Конфликты ({conflicts.length})</div>
           {conflicts.map((p,i)=>(
             <div key={i} style={{padding:'10px 12px',marginBottom:4,borderRadius:12,background:'rgba(239,68,68,0.04)',border:'1px solid rgba(239,68,68,0.12)'}}>
-              <div style={{fontWeight:700,fontSize:13,color:'#fff'}}>{entryName(p.a)} × {entryName(p.b)}</div>
-              {p.desc&&<div style={{fontSize:12,color:'#ff8a9b',marginTop:4,lineHeight:1.4}}>{p.desc}</div>}
+              <div style={{fontWeight:700,fontSize:13,color: 'var(--text, #f8fafc)'}}>{entryName(p.a)} × {entryName(p.b)}</div>
+              {p.desc&&<div style={{fontSize:12,color: 'var(--danger, #ff8a9b)',marginTop:4,lineHeight:1.4}}>{p.desc}</div>}
               {p.mechanism&&<div style={{fontSize:11,color:'rgba(235,235,245,0.6)',marginTop:4,lineHeight:1.4}}>{p.mechanism}</div>}
               {!p.desc&&!p.mechanism&&p.sharedMech>0&&<div style={{fontSize:11,color:'rgba(235,235,245,0.5)',marginTop:4}}>Конфликт по {p.sharedMech} общим механизмам</div>}
               <div style={{display:'flex',gap:6,alignItems:'center',marginTop:6}}>
@@ -100,7 +100,7 @@ export const InteractionPanel: React.FC<{ stackIds: string[] }> = ({ stackIds })
           <div style={{...sectionTitle,color:'#22c55e',fontSize:14}}>🟢 Синергии ({synergies.length})</div>
           {synergies.map((p,i)=>(
             <div key={i} style={{padding:'10px 12px',marginBottom:4,borderRadius:12,background:'rgba(34,197,94,0.04)',border:'1px solid rgba(34,197,94,0.12)'}}>
-              <div style={{fontWeight:700,fontSize:13,color:'#fff'}}>{entryName(p.a)} × {entryName(p.b)}</div>
+              <div style={{fontWeight:700,fontSize:13,color: 'var(--text, #f8fafc)'}}>{entryName(p.a)} × {entryName(p.b)}</div>
               {p.desc&&<div style={{fontSize:12,color:'#4ade80',marginTop:4,lineHeight:1.4}}>{p.desc}</div>}
               {p.mechanism&&<div style={{fontSize:11,color:'rgba(235,235,245,0.6)',marginTop:4,lineHeight:1.4}}>{p.mechanism}</div>}
               <div style={{display:'flex',gap:6,alignItems:'center',marginTop:6}}>
@@ -120,7 +120,7 @@ export const InteractionPanel: React.FC<{ stackIds: string[] }> = ({ stackIds })
           </div>
           <div id="ip-neutral-list" style={{display:'none',flexDirection:'column',gap:4,marginTop:6}}>
             {neutral.map((p,i)=>(
-              <div key={i} style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'6px 10px',borderRadius:8,background:'rgba(255,255,255,0.03)'}}>
+              <div key={i} style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'6px 10px',borderRadius:8,background: 'var(--surface-2, #181d26)'}}>
                 <span style={{fontSize:12}}>{entryName(p.a)} × {entryName(p.b)}</span>
                 <span style={{fontSize:11,color:'rgba(255,255,255,0.3)'}}>{p.score>0?'+':''}{p.score} · {p.sharedMech} мех</span>
               </div>

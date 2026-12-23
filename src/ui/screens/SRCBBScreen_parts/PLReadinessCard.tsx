@@ -43,9 +43,9 @@ const LEVEL_LABEL: Record<'green' | 'yellow' | 'red', string> = {
 };
 
 const INPUT_STYLE: React.CSSProperties = {
-  width: '100%', minHeight: 36, padding: '6px 8px', borderRadius: 8,
-  background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.14)',
-  color: '#fff', fontSize: 13, fontWeight: 700, boxSizing: 'border-box',
+  width: '100%', minHeight: 48, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)',
+  background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  color: 'var(--text, #f8fafc)', fontSize: 13, fontWeight: 700, boxSizing: 'border-box',
 };
 
 export const PLReadinessCard: React.FC<PLReadinessCardProps> = ({ onNote, previewDay, previewDayLabel }) => {
@@ -91,56 +91,56 @@ export const PLReadinessCard: React.FC<PLReadinessCardProps> = ({ onNote, previe
         defaultOpen={!stored}
         title={`🌅 Утренний чек-ин · готовность ${verdict.score}/100 (${LEVEL_LABEL[verdict.level]})${saved ? ' · применён на сегодня' : ''}`}
       >
-        <div style={{ fontSize: 10, color: '#fff', opacity: 0.8, lineHeight: 1.45, marginBottom: 8 }}>
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.8, lineHeight: 1.45, marginBottom: 8 }}>
           Влияет только на <b>сегодняшнюю</b> тренировку (объём/RIR, в красной зоне — вес). Структура плана и недели не меняется;
           нагрузку чек-ин не повышает никогда.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6 }}>
-          <label style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>
+          <label style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
             Сон, ч
             <input
               type="number" min={0} max={14} step={0.5} value={sleepHours}
-              aria-label="Сон, часов" style={INPUT_STYLE}
+              aria-label="Сон, часов" style={{ ...(INPUT_STYLE), minHeight: 48 }}
               onChange={e => { setSleepHours(Number(e.target.value)); setSaved(false); }}
             />
           </label>
-          <label style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>
+          <label style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
             HRV, % от базы
             <input
               type="number" min={30} max={300} step={1} value={hrvPct}
-              aria-label="HRV, процент от базы" style={INPUT_STYLE}
+              aria-label="HRV, процент от базы" style={{ ...(INPUT_STYLE), minHeight: 48 }}
               onChange={e => { setHrvPct(Number(e.target.value)); setSaved(false); }}
             />
           </label>
-          <label style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>
+          <label style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
             Мышечная боль 0–10
             <input
               type="number" min={0} max={10} step={1} value={doms}
-              aria-label="Мышечная боль" style={INPUT_STYLE}
+              aria-label="Мышечная боль" style={{ ...(INPUT_STYLE), minHeight: 48 }}
               onChange={e => { setDoms(Number(e.target.value)); setSaved(false); }}
             />
           </label>
-          <label style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>
+          <label style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
             Стресс 0–10
             <input
               type="number" min={0} max={10} step={1} value={stress}
-              aria-label="Стресс" style={INPUT_STYLE}
+              aria-label="Стресс" style={{ ...(INPUT_STYLE), minHeight: 48 }}
               onChange={e => { setStress(Number(e.target.value)); setSaved(false); }}
             />
           </label>
-          <label style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>
+          <label style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
             Вес сегодня, кг
             <input
               type="number" min={0} max={300} step={0.1} value={weight}
-              aria-label="Вес сегодня" style={INPUT_STYLE}
+              aria-label="Вес сегодня" style={{ ...(INPUT_STYLE), minHeight: 48 }}
               onChange={e => { setWeight(Number(e.target.value)); setSaved(false); }}
             />
           </label>
-          <label style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>
+          <label style={{ fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
             Обычный вес, кг
             <input
               type="number" min={0} max={300} step={0.1} value={baseline}
-              aria-label="Обычный утренний вес" style={INPUT_STYLE}
+              aria-label="Обычный утренний вес" style={{ ...(INPUT_STYLE), minHeight: 48 }}
               onChange={e => { setBaseline(Number(e.target.value)); setSaved(false); }}
             />
           </label>
@@ -152,20 +152,20 @@ export const PLReadinessCard: React.FC<PLReadinessCardProps> = ({ onNote, previe
         {verdict.reasons.length > 0 && (
           <div style={{ marginTop: 4 }}>
             {verdict.reasons.map((r, i) => (
-              <div key={i} style={{ fontSize: 10, color: '#fff', opacity: 0.85, lineHeight: 1.4 }}>· {r}</div>
+              <div key={i} style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.85, lineHeight: 1.4 }}>· {r}</div>
             ))}
           </div>
         )}
         {preview.length > 0 && (
           <div data-pl="pl-checkin-preview" style={{ marginTop: 6 }}>
-            <div style={{ fontSize: 10, color: '#fff', fontWeight: 700, marginBottom: 2 }}>
+            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', fontWeight: 700, marginBottom: 2 }}>
               Что изменится в {previewDayLabel ? `«${previewDayLabel}»` : 'первом дне недели'}:
             </div>
-            <div style={{ fontSize: 9, color: '#fff', opacity: 0.65, marginBottom: 3 }}>
+            <div style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.65, marginBottom: 3 }}>
               Плеер применит это к тому дню, который открыт; остальные дни недели чек-ин не меняет.
             </div>
             {preview.map(p => (
-              <div key={p.name} style={{ fontSize: 10, color: p.changed ? color : '#fff', opacity: p.changed ? 1 : 0.75 }}>
+              <div key={p.name} style={{ fontSize: 10, color: p.changed ? color : 'var(--text, #f8fafc)', opacity: p.changed ? 1 : 0.75 }}>
                 {p.name}: {p.before} → {p.after}{p.changed ? '' : ' (без изменений)'}
               </div>
             ))}
@@ -183,8 +183,8 @@ export const PLReadinessCard: React.FC<PLReadinessCardProps> = ({ onNote, previe
                 : '⚠ Не удалось сохранить чек-ин (localStorage недоступен).');
             }}
             style={{
-              minHeight: 38, padding: '8px 12px', borderRadius: 10, border: `1px solid ${color}`,
-              background: 'rgba(255,255,255,0.04)', color, fontSize: 12, fontWeight: 800, cursor: 'pointer',
+              minHeight: 44, padding: '8px 12px', borderRadius: 'var(--ath-radius-sm, 10px)', border: `1px solid ${color}`,
+              background: 'var(--surface-2, #181d26)', color, fontSize: 12, fontWeight: 800, cursor: 'pointer',
             }}
           >{saved ? '✓ Обновить на сегодня' : 'Применить на сегодня'}</button>
           <button
@@ -196,14 +196,14 @@ export const PLReadinessCard: React.FC<PLReadinessCardProps> = ({ onNote, previe
               onNote?.('🌅 Чек-ин сброшен — тренировка снова идёт по плану.');
             }}
             style={{
-              minHeight: 38, padding: '8px 12px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)',
-              background: 'transparent', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+              minHeight: 44, padding: '8px 12px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: 'transparent', color: 'var(--text, #f8fafc)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
             }}
           >Сбросить</button>
         </div>
         <div style={{ marginTop: 6 }}>
           {verdict.notes.map((n, i) => (
-            <div key={i} style={{ fontSize: 9, color: '#fff', opacity: 0.6, lineHeight: 1.45 }}>· {n}</div>
+            <div key={i} style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.6, lineHeight: 1.45 }}>· {n}</div>
           ))}
         </div>
       </BbFoldCard>

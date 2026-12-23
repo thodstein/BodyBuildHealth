@@ -113,7 +113,10 @@ export const ArmProgramLibraryPicker: React.FC<{
   };
 
   return (
-    <div className={className ? `ad-program-lib ${className}` : 'ad-program-lib'} data-arm="program-library">
+    <div
+      className={className ? `ad-program-lib ath-scope ${className}` : 'ad-program-lib ath-scope'}
+      data-arm="program-library"
+    >
       <div style={{ marginBottom: 8 }}>
         <input
           data-arm="program-search"
@@ -124,13 +127,14 @@ export const ArmProgramLibraryPicker: React.FC<{
           placeholder="🔍 Поиск: название, тег, описание…"
           style={{
             width: '100%',
-            minHeight: 44,
+            minHeight: 48,
             padding: '10px 12px',
-            borderRadius: 12,
-            border: '1px solid var(--ad-edge, rgba(255,255,255,0.09))',
-            background: 'var(--ad-field, rgba(6,13,29,0.85))',
-            color: 'var(--ad-text, var(--text, white))',
-            fontSize: 12,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--surface-2)',
+            color: 'var(--text)',
+            fontSize: 16,
+            fontVariantNumeric: 'tabular-nums',
             boxSizing: 'border-box',
           }}
         />

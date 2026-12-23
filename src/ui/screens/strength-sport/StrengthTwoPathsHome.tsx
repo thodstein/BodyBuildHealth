@@ -44,8 +44,8 @@ function pathCardStyle(accent: string): React.CSSProperties {
     gap: 8,
     padding: 14,
     borderRadius: RADIUS_LG,
-    background: 'rgba(58,58,60,0.42)',
-    border: `0.5px solid ${GLASS_BORDER}`,
+    background: 'var(--surface-2, #181d26)',
+    border: `1px solid ${GLASS_BORDER}`,
     borderTop: `3px solid ${accent}`,
   };
 }
@@ -207,8 +207,8 @@ export const StrengthTwoPathsHome: React.FC<StrengthTwoPathsHomeProps> = ({
             justifyContent: 'space-between',
             padding: '10px 12px',
             borderRadius: RADIUS_LG,
-            border: `0.5px solid ${SEPARATOR}`,
-            background: 'rgba(58,58,60,0.30)',
+            border: `1px solid ${SEPARATOR}`,
+            background: 'var(--surface-2, #181d26)',
             minWidth: 0,
           }}
         >

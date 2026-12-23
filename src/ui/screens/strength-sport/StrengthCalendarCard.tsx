@@ -88,7 +88,7 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
           `${weeksCount} wk · ${totalSessions} ${totalSessions === 1 ? 'session' : 'sessions'}`,
         )}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: '#fff' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: 'var(--text, #f8fafc)' }}>
           {weeksData.map((wk) => {
             const sessions = Array.isArray(wk?.sessions) ? wk.sessions : [];
             const sorted = sessions
@@ -107,10 +107,10 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
                 key={`${wk.week}-${wk.phase}`}
                 data-calendar-week={wk.week}
                 style={{
-                  border: '0.5px solid rgba(84,84,88,0.34)',
+                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                   borderRadius: 12,
                   padding: '8px 10px',
-                  background: 'rgba(58,58,60,0.30)',
+                  background: 'var(--surface-2, #181d26)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 6,
@@ -144,7 +144,7 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
                           flexWrap: 'wrap',
                           padding: '6px 8px',
                           borderRadius: 10,
-                          background: 'rgba(255,255,255,0.03)',
+                          background: 'var(--surface-2, #181d26)',
                           fontSize: 12,
                           lineHeight: 1.4,
                         }}
@@ -178,10 +178,10 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
                 flexWrap: 'wrap',
                 padding: '8px 10px',
                 borderRadius: 12,
-                border: '0.5px solid rgba(48,209,88,0.3)',
+                border: '1px solid rgba(48,209,88,0.3)',
                 background: 'rgba(48,209,88,0.08)',
                 fontSize: 12,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
               }}
             >
               <span style={{ flex: 1 }}>

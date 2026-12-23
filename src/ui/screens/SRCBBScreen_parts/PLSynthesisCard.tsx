@@ -53,9 +53,9 @@ const btn = (active = false): React.CSSProperties => ({
   minHeight: 44,
   padding: '8px 12px',
   borderRadius: 9,
-  border: active ? '1px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.14)',
-  background: active ? 'rgba(0,230,138,0.16)' : 'rgba(255,255,255,0.04)',
-  color: '#fff',
+  border: active ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 11,
   fontWeight: 700,
   cursor: 'pointer',
@@ -65,9 +65,9 @@ const inputStyle: React.CSSProperties = {
   minHeight: 44,
   padding: '8px 10px',
   borderRadius: 9,
-  border: '1px solid rgba(255,255,255,0.16)',
-  background: 'rgba(0,0,0,0.25)',
-  color: '#fff',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 12,
   width: 96,
   boxSizing: 'border-box',
@@ -75,7 +75,7 @@ const inputStyle: React.CSSProperties = {
 
 const labelStyle: React.CSSProperties = {
   fontSize: 10,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   opacity: 0.85,
   marginBottom: 3,
   display: 'block',
@@ -252,13 +252,13 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
     <div data-pl="pl-synth-card">
       <BbCard icon="🧬" accent="#22d3ee" title="Синтез из реальных блоков (путь B)" style={{ marginBottom: 10 }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-          <span style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>Режим:</span>
+          <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Режим:</span>
           <button
             type="button"
             data-pl="synth-mode-standard"
             aria-pressed={!fast}
             onClick={() => onModeChange('standard')}
-            style={btn(!fast)}
+            style={{ ...btn(!fast), minHeight: 44 }}
           >
             Обычный
           </button>
@@ -267,11 +267,11 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
             data-pl="synth-mode-fast"
             aria-pressed={fast}
             onClick={() => onModeChange('fast')}
-            style={btn(fast)}
+            style={{ ...btn(fast), minHeight: 44 }}
           >
             ⚡ Быстрый
           </button>
-          <span style={{ fontSize: 10, color: '#fff', opacity: 0.8 }}>
+          <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.8 }}>
             {fast
               ? 'Минимум полей, тот же движок, проверки и согласие.'
               : 'Полный конструктор: путь, календарь, ограничения, цель и сравнение.'}
@@ -286,7 +286,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
             alignItems: 'center',
             marginBottom: 8,
             fontSize: 10,
-            color: '#fff',
+            color: 'var(--text, #f8fafc)',
           }}
         >
           <span>
@@ -314,7 +314,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                 data-pl={`synth-path-${m}`}
                 aria-pressed={pathMode === m}
                 onClick={() => setPathMode(m)}
-                style={btn(pathMode === m)}
+                style={{ ...btn(pathMode === m), minHeight: 44 }}
               >
                 {m === 'auto' ? 'Авто' : m === 'compose' ? 'Композиция блоков' : 'Дневной синтез'}
               </button>
@@ -333,7 +333,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
               value={weeksInput}
               disabled={useMeet}
               onChange={(e) => setWeeksInput(Math.max(1, Math.min(52, Math.round(Number(e.target.value) || 1))))}
-              style={{ ...inputStyle, opacity: useMeet ? 0.5 : 1 }}
+              style={{ minHeight: 48, ...inputStyle, opacity: useMeet ? 0.5 : 1 }}
               data-pl="synth-weeks"
               aria-label="Длина плана в неделях"
             />
@@ -343,7 +343,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
             data-pl="synth-use-meet"
             aria-pressed={useMeet}
             onClick={() => setUseMeet((v) => !v)}
-            style={btn(useMeet)}
+            style={{ ...btn(useMeet), minHeight: 44 }}
           >
             🏁 До старта
           </button>
@@ -356,7 +356,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
               step={1}
               value={skippedWeeks}
               onChange={(e) => setSkippedWeeks(Math.max(0, Math.min(51, Math.round(Number(e.target.value) || 0))))}
-              style={{ ...inputStyle, width: 72 }}
+              style={{ minHeight: 48, ...inputStyle, width: 72 }}
               data-pl="synth-skipped"
               aria-label="Пропущено недель (не догонять объёмом)"
             />
@@ -373,7 +373,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                         type="button"
                         onClick={() => setMeetId(m.id)}
                         aria-pressed={meetId === m.id}
-                        style={btn(meetId === m.id)}
+                        style={{ ...btn(meetId === m.id), minHeight: 44 }}
                       >
                         {m.name} · {m.weeksToStart} нед
                       </button>
@@ -389,7 +389,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                     max={52}
                     value={meetWeeks}
                     onChange={(e) => setMeetWeeks(Math.max(2, Math.min(52, Math.round(Number(e.target.value) || 2))))}
-                    style={inputStyle}
+                    style={{ ...inputStyle, minHeight: 48 }}
                     aria-label="Недель до старта"
                   />
                 </label>
@@ -404,7 +404,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                       max={4}
                       value={taperWeeks}
                       onChange={(e) => setTaperWeeks(Math.max(1, Math.min(4, Math.round(Number(e.target.value) || 2))))}
-                      style={{ ...inputStyle, width: 72 }}
+                      style={{ minHeight: 48, ...inputStyle, width: 72 }}
                       aria-label="Недель тапера"
                     />
                   </label>
@@ -412,7 +412,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                     type="button"
                     aria-pressed={postMeet}
                     onClick={() => setPostMeet((v) => !v)}
-                    style={btn(postMeet)}
+                    style={{ ...btn(postMeet), minHeight: 44 }}
                   >
                     + пост-нед
                   </button>
@@ -429,7 +429,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                 max={240}
                 value={minutes}
                 onChange={(e) => setMinutes(Math.max(20, Math.min(240, Math.round(Number(e.target.value) || 90))))}
-                style={{ ...inputStyle, width: 84 }}
+                style={{ minHeight: 48, ...inputStyle, width: 84 }}
                 aria-label="Лимит минут на сессию"
               />
             </label>
@@ -440,14 +440,14 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
           <div
             data-pl="synth-goal"
             style={{
-              border: '1px solid rgba(255,255,255,0.1)',
-              borderRadius: 10,
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               padding: 8,
               marginBottom: 8,
-              background: 'rgba(255,255,255,0.02)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
             }}
           >
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
               🎯 Цель по разряду (из таблиц нормативов)
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
@@ -457,7 +457,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                   type="button"
                   onClick={() => setGoalFed(f)}
                   aria-pressed={goalFed === f}
-                  style={btn(goalFed === f)}
+                  style={{ ...btn(goalFed === f), minHeight: 44 }}
                 >
                   {f === 'fpr' ? 'ФПР/IPF' : f.toUpperCase()}
                 </button>
@@ -468,7 +468,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                   type="button"
                   onClick={() => setGoalGear(g)}
                   aria-pressed={goalGear === g}
-                  style={btn(goalGear === g)}
+                  style={{ ...btn(goalGear === g), minHeight: 44 }}
                 >
                   {g === 'classic' ? 'Классика' : g === 'single-ply' ? 'Однослой' : 'Многослой'}
                 </button>
@@ -479,7 +479,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                   type="button"
                   onClick={() => setGoalSex(s)}
                   aria-pressed={goalSex === s}
-                  style={btn(goalSex === s)}
+                  style={{ ...btn(goalSex === s), minHeight: 44 }}
                 >
                   {s === 'male' ? 'Муж' : 'Жен'}
                 </button>
@@ -492,7 +492,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                   max={250}
                   value={goalBw}
                   onChange={(e) => setGoalBw(Math.max(30, Math.min(250, Math.round(Number(e.target.value) || 80))))}
-                  style={{ ...inputStyle, width: 76 }}
+                  style={{ minHeight: 48, ...inputStyle, width: 76 }}
                   aria-label="Вес тела для норматива"
                 />
               </label>
@@ -504,13 +504,13 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                   type="button"
                   onClick={() => setGoalRank(r)}
                   aria-pressed={goalRank === r}
-                  style={btn(goalRank === r)}
+                  style={{ ...btn(goalRank === r), minHeight: 44 }}
                 >
                   {RANK_LABELS[r]}
                 </button>
               ))}
             </div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
               {goalResult.ok ? (
                 <>
                   <div>
@@ -544,8 +544,8 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
             style={{
               ...btn(true),
               minHeight: 48,
-              background: 'linear-gradient(135deg, var(--accent, #00e68a), #22d3ee)',
-              color: '#06110d',
+              background: 'var(--accent-cyan, #38bdf8)',
+              color: 'var(--accent-contrast, #06281c)',
               border: 'none',
             }}
           >
@@ -568,7 +568,10 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
               data-pl="synth-message"
               style={{
                 fontSize: 11,
-                color: message.startsWith('⛔') || message.startsWith('⚠') ? '#f59e0b' : '#22c55e',
+                color:
+                  message.startsWith('⛔') || message.startsWith('⚠')
+                    ? 'var(--warning, #ffa502)'
+                    : 'var(--accent, #00e68a)',
               }}
             >
               {message}
@@ -577,7 +580,10 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
         </div>
 
         {seasonResult && (
-          <div data-pl="synth-season-result" style={{ marginTop: 10, fontSize: 11, color: '#fff', lineHeight: 1.5 }}>
+          <div
+            data-pl="synth-season-result"
+            style={{ marginTop: 10, fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}
+          >
             <div style={{ fontWeight: 800, marginBottom: 4 }}>
               {seasonResult.ok ? `🏁 Сезон по стартам: ${seasonResult.totalWeeks} нед` : '⛔ Сезон не собран'}
             </div>
@@ -590,7 +596,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                 ))}
                 {seasonResult.rationale && <div style={{ opacity: 0.85, marginTop: 4 }}>{seasonResult.rationale}</div>}
                 {seasonResult.warnings.slice(0, 4).map((w, i) => (
-                  <div key={i} style={{ color: '#f59e0b' }}>
+                  <div key={i} style={{ color: 'var(--warning, #ffa502)' }}>
                     {w}
                   </div>
                 ))}
@@ -607,8 +613,8 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                   ...btn(true),
                   minHeight: 48,
                   marginTop: 8,
-                  background: '#22c55e',
-                  color: '#05130a',
+                  background: 'var(--accent, #00e68a)',
+                  color: 'var(--accent-contrast, #06281c)',
                   border: 'none',
                 }}
               >
@@ -619,7 +625,10 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
         )}
 
         {lastResult && (
-          <div data-pl="synth-result" style={{ marginTop: 10, fontSize: 11, color: '#fff', lineHeight: 1.5 }}>
+          <div
+            data-pl="synth-result"
+            style={{ marginTop: 10, fontSize: 11, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}
+          >
             <div style={{ fontWeight: 800, marginBottom: 4 }}>
               {lastResult.ok ? (fast ? '⚡ Быстрый вариант' : '📋 Результат синтеза') : '⛔ Синтез заблокирован'}
             </div>
@@ -667,7 +676,7 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onModeChange('standard')}
-                    style={{ ...btn(false), marginTop: 6 }}
+                    style={{ minHeight: 44, ...btn(false), marginTop: 6 }}
                   >
                     Открыть обычный режим
                   </button>
@@ -680,7 +689,13 @@ export const PLSynthesisCard: React.FC<PLSynthesisCardProps> = ({
                   type="button"
                   data-pl="synth-apply"
                   onClick={apply}
-                  style={{ ...btn(true), minHeight: 48, background: '#22c55e', color: '#05130a', border: 'none' }}
+                  style={{
+                    ...btn(true),
+                    minHeight: 48,
+                    background: 'var(--accent, #00e68a)',
+                    color: 'var(--accent-contrast, #06281c)',
+                    border: 'none',
+                  }}
                 >
                   ✅ Применить синтезированный план
                 </button>

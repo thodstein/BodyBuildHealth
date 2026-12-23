@@ -18,9 +18,10 @@ import { FOOD_DB } from '../../../core/nutrition-database';
 
 const SMALL: React.CSSProperties = { color: '#fff', fontSize: 11, lineHeight: 1.4 };
 const CARD: React.CSSProperties = {
-  background: '#18181b',
-  borderRadius: 14,
-  border: '1px solid rgba(0,230,138,0.18)',
+  background: 'var(--surface-1, #12161d)',
+  borderRadius: 'var(--ath-radius, 14px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
   padding: 12,
   marginBottom: 10,
 };
@@ -315,8 +316,8 @@ export const PeriWorkoutCard: React.FC = () => {
     gap: 10,
     padding: '10px 12px',
     borderRadius: 12,
-    border: '1px solid rgba(255,255,255,0.07)',
-    background: '#202023',
+    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    background: 'var(--surface-2, #181d26)',
     color: '#fff',
     cursor: 'pointer',
     minHeight: 56,
@@ -381,7 +382,7 @@ export const PeriWorkoutCard: React.FC = () => {
         style={{
           ...modernCardBg,
           padding: 12,
-          border: syncState ? '1px solid rgba(0,230,138,0.22)' : '1px solid rgba(255,255,255,0.06)',
+          border: syncState ? '1px solid rgba(0,230,138,0.22)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -454,7 +455,7 @@ export const PeriWorkoutCard: React.FC = () => {
               padding: '10px',
               borderRadius: 10,
               border: 'none',
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               color: '#000',
               fontWeight: 800,
               fontSize: 11,
@@ -840,7 +841,7 @@ export const PeriWorkoutCard: React.FC = () => {
 
           {/* ─── Что реально стоит в рационе (he_day_plan) ─── */}
           {inRation.has && syncState && applied ? (
-            <div style={{ ...modernCardBg, padding: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div style={{ ...modernCardBg, padding: 12, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span style={{ fontSize: 14 }}>🍽️</span>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>В рационе сейчас</div>
@@ -938,7 +939,6 @@ export const PeriWorkoutCard: React.FC = () => {
             inset: 0,
             zIndex: 1000,
             background: 'rgba(0,0,0,0.75)',
-            backdropFilter: 'blur(8px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -952,10 +952,9 @@ export const PeriWorkoutCard: React.FC = () => {
               maxWidth: 380,
               padding: 20,
               borderRadius: 20,
-              background: 'linear-gradient(135deg, #1a1c26 0%, #18181b 100%)',
+              background: 'var(--surface-2, #181d26)',
               border: '1px solid rgba(0,230,138,0.2)',
               boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
-              backdropFilter: 'blur(20px)',
             }}
           >
             {popup === 'intensity' && (
@@ -966,7 +965,7 @@ export const PeriWorkoutCard: React.FC = () => {
                       width: 36,
                       height: 36,
                       borderRadius: 10,
-                      background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -988,7 +987,7 @@ export const PeriWorkoutCard: React.FC = () => {
                       width: 44,
                       height: 44,
                       borderRadius: 10,
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background: 'rgba(255,255,255,0.04)',
                       color: 'rgba(255,255,255,0.6)',
                       cursor: 'pointer',
@@ -1021,8 +1020,8 @@ export const PeriWorkoutCard: React.FC = () => {
                           cursor: 'pointer',
                           minHeight: 56,
                           textAlign: 'left',
-                          border: active ? `1.5px solid ${m.color}` : '1px solid rgba(255,255,255,0.07)',
-                          background: active ? `linear-gradient(135deg, ${m.color}22, ${m.color}0d)` : '#202023',
+                          border: active ? `1.5px solid ${m.color}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          background: active ? `${m.color}1a` : 'var(--surface-2, #181d26)',
                           color: '#fff',
                           boxShadow: active ? `0 4px 16px ${m.color}30` : 'none',
                         }}
@@ -1086,7 +1085,7 @@ export const PeriWorkoutCard: React.FC = () => {
                     padding: '11px',
                     borderRadius: 12,
                     border: 'none',
-                    background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                    background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                     color: '#000',
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -1107,8 +1106,8 @@ export const PeriWorkoutCard: React.FC = () => {
                       borderRadius: 10,
                       background:
                         popup === 'volume'
-                          ? 'linear-gradient(135deg,#60a5fa,#3b82f6)'
-                          : 'linear-gradient(135deg,#f59e0b,#f97316)',
+                          ? 'var(--info, #1e90ff)'
+                          : 'var(--warning, #ffa502)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1134,7 +1133,7 @@ export const PeriWorkoutCard: React.FC = () => {
                       width: 44,
                       height: 44,
                       borderRadius: 10,
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background: 'rgba(255,255,255,0.04)',
                       color: 'rgba(255,255,255,0.6)',
                       cursor: 'pointer',
@@ -1154,8 +1153,8 @@ export const PeriWorkoutCard: React.FC = () => {
                       width: 48,
                       height: 48,
                       borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      background: '#202023',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: 'var(--surface-2, #181d26)',
                       color: '#fff',
                       cursor: 'pointer',
                       fontSize: 20,
@@ -1180,8 +1179,8 @@ export const PeriWorkoutCard: React.FC = () => {
                         width: '100%',
                         padding: '10px',
                         borderRadius: 12,
-                        background: '#202023',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         color: '#fff',
                         fontSize: 22,
                         fontWeight: 800,
@@ -1201,8 +1200,8 @@ export const PeriWorkoutCard: React.FC = () => {
                       width: 48,
                       height: 48,
                       borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      background: '#202023',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      background: 'var(--surface-2, #181d26)',
                       color: '#fff',
                       cursor: 'pointer',
                       fontSize: 20,
@@ -1223,8 +1222,8 @@ export const PeriWorkoutCard: React.FC = () => {
                       style={{
                         padding: '8px 14px',
                         borderRadius: 999,
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        background: Number(draft) === v ? 'rgba(0,230,138,0.12)' : '#202023',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        background: Number(draft) === v ? 'rgba(0,230,138,0.12)' : 'var(--surface-2, #181d26)',
                         color: Number(draft) === v ? '#00e68a' : 'rgba(255,255,255,0.75)',
                         cursor: 'pointer',
                         fontSize: 12,
@@ -1245,7 +1244,7 @@ export const PeriWorkoutCard: React.FC = () => {
                       flex: 1,
                       padding: '11px',
                       borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background: 'rgba(255,255,255,0.04)',
                       color: 'rgba(255,255,255,0.7)',
                       fontWeight: 600,
@@ -1263,7 +1262,7 @@ export const PeriWorkoutCard: React.FC = () => {
                       padding: '11px',
                       borderRadius: 12,
                       border: 'none',
-                      background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                      background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
                       color: '#000',
                       fontWeight: 700,
                       cursor: 'pointer',

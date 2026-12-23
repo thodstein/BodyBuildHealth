@@ -111,10 +111,9 @@ export const WeekView: React.FC<WeekViewProps> = ({
         style={{
           padding: 16,
           borderRadius: 18,
-          background: 'linear-gradient(135deg, #18181b 0%, #1e1e22 100%)',
+          background: 'var(--surface-1, #12161d)',
           border: '1px solid rgba(255,255,255,0.06)',
           boxShadow: '0 6px 24px rgba(0,0,0,0.18)',
-          backdropFilter: 'blur(8px)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
@@ -123,7 +122,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
               width: 28,
               height: 28,
               borderRadius: 8,
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -190,7 +189,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
               fontSize: 10,
               fontWeight: 800,
               border: isThisWeek ? '1.5px solid #00e68a' : '1px solid rgba(0,230,138,0.18)',
-              background: isThisWeek ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : 'rgba(0,230,138,0.08)',
+              background: isThisWeek ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'rgba(0,230,138,0.08)',
               color: isThisWeek ? '#000' : '#00e68a',
               opacity: isThisWeek ? 1 : 0.9,
             }}
@@ -332,7 +331,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
             marginTop: 12,
             padding: '10px 12px',
             borderRadius: 12,
-            background: 'linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))',
+            background: 'var(--surface-1, #12161d)',
             border: '1px solid rgba(255,255,255,0.04)',
             alignItems: 'center',
           }}
@@ -521,7 +520,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
         style={{
           padding: 14,
           borderRadius: 18,
-          background: 'linear-gradient(135deg, #18181b 0%, #1e1e22 100%)',
+          background: 'var(--surface-1, #12161d)',
           border: '1px solid rgba(255,255,255,0.06)',
           boxShadow: '0 4px 16px rgba(0,0,0,0.15)',
         }}
@@ -532,7 +531,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
               width: 26,
               height: 26,
               borderRadius: 8,
-              background: 'linear-gradient(135deg,#a78bfa,#7c3aed)',
+              background: 'var(--accent-purple, #a78bfa)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -589,7 +588,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
                   borderRadius: 14,
                   cursor: onSelectDate ? 'pointer' : 'default',
                   background: isSelected
-                    ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(0,200,160,0.08))'
+                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                     : isToday
                       ? 'linear-gradient(135deg, rgba(0,230,138,0.08), rgba(0,230,138,0.02))'
                       : isEmpty
@@ -751,7 +750,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
                         background: isOver
                           ? 'linear-gradient(90deg,#ef4444,#f87171)'
                           : isGood
-                            ? 'linear-gradient(90deg,#00e68a,#00c8a0)'
+                            ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
                             : 'linear-gradient(90deg,#f59e0b,#fbbf24)',
                         transition: 'width 0.5s cubic-bezier(0.22,1,0.36,1)',
                         boxShadow: isGood

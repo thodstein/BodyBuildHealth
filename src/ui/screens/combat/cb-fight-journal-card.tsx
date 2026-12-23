@@ -26,7 +26,7 @@ const fieldStyle: React.CSSProperties = {
   fontSize: 16,
   minHeight: 44,
   padding: '8px 10px',
-  borderRadius: 10,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
 };
 const actionStyle: React.CSSProperties = {
   ...BTN_SMALL,
@@ -140,11 +140,11 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
             aria-live="polite"
             style={{
               fontSize: 11,
-              color: '#fff',
-              background: 'rgba(168,85,247,0.14)',
+              color: 'var(--text, #f8fafc)',
+              background: 'rgba(167,139,250,0.14)',
               padding: '6px 10px',
-              borderRadius: 10,
-              border: '0.5px solid rgba(168,85,247,0.24)',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '0.5px solid rgba(167,139,250,0.24)',
               lineHeight: 1.4,
             }}
           >
@@ -153,7 +153,7 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
         )}
 
         <div data-cb="fight-journal-reminders" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#e9d5ff' }}>Ближайшие события</div>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>Ближайшие события</div>
           {reminders.length === 0 ? (
             <div style={{ fontSize: 11, color: TEXT_3 }}>Ближайших событий нет</div>
           ) : (
@@ -168,17 +168,17 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
                   flexWrap: 'wrap',
                   alignItems: 'baseline',
                   fontSize: 11,
-                  color: '#fff',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '0.5px solid rgba(255,255,255,0.06)',
-                  borderRadius: 10,
+                  color: 'var(--text, #f8fafc)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   padding: '6px 10px',
                   lineHeight: 1.4,
                 }}
               >
                 <span>{r.text}</span>
                 {r.daysLeft != null && (
-                  <span style={{ marginLeft: 'auto', fontSize: 10.5, fontWeight: 700, color: '#d8b4fe' }}>
+                  <span style={{ marginLeft: 'auto', fontSize: 10.5, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>
                     {r.daysLeft === 0 ? 'сегодня' : `через ${r.daysLeft} дн.`}
                   </span>
                 )}
@@ -188,7 +188,7 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
         </div>
 
         <div data-cb="fight-journal-list" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#e9d5ff' }}>Журнал боёв</div>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>Журнал боёв</div>
           {sorted.length === 0 ? (
             <div style={{ fontSize: 11, color: TEXT_3 }}>Записей пока нет — добавьте бой ниже</div>
           ) : (
@@ -201,22 +201,22 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '0.5px solid rgba(255,255,255,0.06)',
-                  borderRadius: 10,
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
                   padding: '8px 10px',
                 }}
               >
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <Highlight color="#a855f7">{f.date}</Highlight>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{f.name}</span>
+                  <Highlight color="var(--accent-purple, #a78bfa)">{f.date}</Highlight>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{f.name}</span>
                   {f.result && (
-                    <span style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', opacity: 0.85 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text, #f8fafc)', opacity: 0.85 }}>
                       Результат: {f.result}
                     </span>
                   )}
                   {f.weightKg != null && (
-                    <span style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', opacity: 0.85 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text, #f8fafc)', opacity: 0.85 }}>
                       {f.weightKg} кг
                     </span>
                   )}
@@ -233,7 +233,7 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
                       padding: '8px 10px',
                       background: 'rgba(239,68,68,0.10)',
                       border: '0.5px solid rgba(239,68,68,0.24)',
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                     }}
                   >
                     ✕ Удалить
@@ -246,7 +246,7 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#e9d5ff' }}>Добавить бой</div>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>Добавить бой</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 6 }}>
             <input
               aria-label="Дата боя"

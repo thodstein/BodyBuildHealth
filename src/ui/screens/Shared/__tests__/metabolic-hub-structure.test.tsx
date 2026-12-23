@@ -70,11 +70,11 @@ describe('MetabolicHub: группировка 16 калькуляторов', (
     expect(container.querySelectorAll('.mh-mode')).toHaveLength(16);
   });
 
-  it('селектор не уезжает: контейнер sticky, а не static', () => {
+  it('Athletic Precision: селектор в потоке (static), без sticky-шапки', () => {
     const { container } = render(<MetabolicHub />);
-    const sticky = container.querySelector('#mh-results') as HTMLElement;
-    expect(sticky).toBeTruthy();
-    expect(sticky.style.position).toBe('sticky');
+    const results = container.querySelector('#mh-results') as HTMLElement;
+    expect(results).toBeTruthy();
+    expect(results.style.position).toBe('static');
   });
 });
 

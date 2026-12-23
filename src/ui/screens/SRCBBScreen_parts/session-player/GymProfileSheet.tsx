@@ -61,10 +61,10 @@ const INPUT: React.CSSProperties = {
   boxSizing: 'border-box',
   minHeight: 44,
   padding: '10px 12px',
-  borderRadius: 10,
-  border: '1px solid rgba(255,255,255,0.14)',
-  background: 'rgba(255,255,255,0.05)',
-  color: '#fff',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 13,
   fontWeight: 600,
 };
@@ -73,17 +73,17 @@ const LABEL: React.CSSProperties = {
   display: 'block',
   fontSize: 11,
   fontWeight: 700,
-  color: 'rgba(255,255,255,0.72)',
+  color: 'var(--text-dim, rgba(248,250,252,0.68))',
   marginBottom: 5,
 };
 
 const BTN: React.CSSProperties = {
   minHeight: 44,
   padding: '10px 14px',
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius, 14px)',
   border: 'none',
   background: 'var(--accent, #00e68a)',
-  color: '#0a0a0a',
+  color: 'var(--text-dim, rgba(248,250,252,0.68))',
   fontWeight: 800,
   fontSize: 13,
   cursor: 'pointer',
@@ -91,9 +91,9 @@ const BTN: React.CSSProperties = {
 
 const GHOST: React.CSSProperties = {
   ...BTN,
-  background: 'rgba(255,255,255,0.05)',
-  color: '#fff',
-  border: '1px solid rgba(255,255,255,0.14)',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
 };
 
 export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose, onProfileChanged }) => {
@@ -223,7 +223,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
         position: 'fixed',
         inset: 0,
         zIndex: 9600,
-        background: 'rgba(0,0,0,0.62)',
+        background: 'rgba(6, 8, 12, 0.82)',
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',
@@ -239,26 +239,30 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
           maxWidth: 460,
           maxHeight: '86vh',
           overflowY: 'auto',
-          background: '#141821',
-          border: '1px solid rgba(255,255,255,0.12)',
-          borderRadius: 18,
+          background: 'var(--surface-1, #12161d)',
+          border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+          borderRadius: 'var(--ath-radius, 14px)',
           padding: 14,
-          boxShadow: '0 18px 44px rgba(0,0,0,0.5)',
+          boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <div style={{ flex: 1, minWidth: 0, color: '#fff', fontSize: 15, fontWeight: 800 }}>🏋️ Профиль зала</div>
+          <div style={{ flex: 1, minWidth: 0, color: 'var(--text, #f8fafc)', fontSize: 15, fontWeight: 800 }}>
+            🏋️ Профиль зала
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Закрыть профиль зала"
-            style={{ ...GHOST, minWidth: 44, padding: '8px 10px' }}
+            style={{ minHeight: 44, ...GHOST, minWidth: 44, padding: '8px 10px' }}
           >
             ✕
           </button>
         </div>
 
-        <div style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11, lineHeight: 1.4, marginBottom: 10 }}>
+        <div
+          style={{ color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 11, lineHeight: 1.4, marginBottom: 10 }}
+        >
           Шаг веса, гриф и блины используются в степперах, калькуляторе блинов и рекомендации «следующий подход».
         </div>
 
@@ -282,10 +286,12 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
                   flex: '0 0 auto',
                   minHeight: 44,
                   padding: '8px 12px',
-                  borderRadius: 12,
-                  border: active ? '1px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.12)',
-                  background: active ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
-                  color: active ? 'var(--accent, #00e68a)' : '#fff',
+                  borderRadius: 'var(--ath-radius, 14px)',
+                  border: active
+                    ? '1px solid var(--accent, #00e68a)'
+                    : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                   fontSize: 12,
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -298,7 +304,12 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
         </div>
 
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button type="button" data-act="gym-profile-add" onClick={onAddNew} style={{ ...GHOST, flex: 1 }}>
+          <button
+            type="button"
+            data-act="gym-profile-add"
+            onClick={onAddNew}
+            style={{ minHeight: 44, ...GHOST, flex: 1 }}
+          >
             ＋ Новый зал
           </button>
           <button
@@ -306,7 +317,13 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
             data-act="gym-profile-delete"
             onClick={onDelete}
             disabled={profiles.length <= 1}
-            style={{ ...GHOST, flex: 1, opacity: profiles.length <= 1 ? 0.45 : 1, color: '#fca5a5' }}
+            style={{
+              minHeight: 44,
+              ...GHOST,
+              flex: 1,
+              opacity: profiles.length <= 1 ? 0.45 : 1,
+              color: 'var(--danger, #ff4757)',
+            }}
           >
             Удалить
           </button>
@@ -319,7 +336,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
             </label>
             <input
               id="gym-profile-name"
-              style={INPUT}
+              style={{ ...INPUT, minHeight: 48 }}
               value={draft.name}
               maxLength={40}
               onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
@@ -332,7 +349,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
               </label>
               <input
                 id="gym-profile-bar"
-                style={INPUT}
+                style={{ ...INPUT, minHeight: 48 }}
                 type="text"
                 inputMode="decimal"
                 value={barText}
@@ -350,7 +367,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
               </label>
               <input
                 id="gym-profile-db"
-                style={INPUT}
+                style={{ ...INPUT, minHeight: 48 }}
                 type="text"
                 inputMode="decimal"
                 value={dbStepText}
@@ -369,7 +386,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
             </label>
             <input
               id="gym-profile-machine"
-              style={INPUT}
+              style={{ ...INPUT, minHeight: 48 }}
               type="text"
               inputMode="decimal"
               value={machineStepText}
@@ -387,7 +404,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
             </label>
             <input
               id="gym-profile-plates"
-              style={INPUT}
+              style={{ ...INPUT, minHeight: 48 }}
               type="text"
               inputMode="decimal"
               value={platesText}
@@ -398,16 +415,16 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
         </div>
 
         {error && (
-          <div role="alert" style={{ marginTop: 8, color: '#fca5a5', fontSize: 11, fontWeight: 600 }}>
+          <div role="alert" style={{ marginTop: 8, color: 'var(--danger, #ff4757)', fontSize: 11, fontWeight: 600 }}>
             {error}
           </div>
         )}
 
         <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-          <button type="button" data-act="gym-profile-save" onClick={onSave} style={{ ...BTN, flex: 2 }}>
+          <button type="button" data-act="gym-profile-save" onClick={onSave} style={{ minHeight: 44, ...BTN, flex: 2 }}>
             ✓ Сохранить
           </button>
-          <button type="button" onClick={onClose} style={{ ...GHOST, flex: 1 }}>
+          <button type="button" onClick={onClose} style={{ minHeight: 44, ...GHOST, flex: 1 }}>
             Готово
           </button>
         </div>

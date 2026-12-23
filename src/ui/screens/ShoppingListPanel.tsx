@@ -109,22 +109,23 @@ const BUILTIN_TEMPLATES_EN: Record<string, string> = {
 };
 
 const CARD: React.CSSProperties = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
-  border: `1px solid ${colors.border}`,
-  borderRadius: 16,
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius, 14px)',
   padding: 14,
   boxSizing: 'border-box',
+  boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
 };
 
 const INPUT: React.CSSProperties = {
   width: '100%',
   minHeight: 44,
-  borderRadius: 12,
+  borderRadius: 'var(--ath-radius-sm, 10px)',
   padding: '10px 12px',
   fontSize: 16,
-  color: colors.text,
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.12)',
+  color: 'var(--text, #f8fafc)',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   outline: 'none',
   boxSizing: 'border-box',
 };
@@ -134,9 +135,9 @@ const SHEET: React.CSSProperties = {
   maxWidth: 560,
   maxHeight: '86dvh',
   overflowY: 'auto',
-  background: colors.bgSolid,
-  border: `1px solid ${colors.border}`,
-  borderRadius: '20px 20px 0 0',
+  background: 'var(--surface-1, #12161d)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  borderRadius: 'var(--ath-radius-lg, 18px) var(--ath-radius-lg, 18px) 0 0',
   padding: '16px 14px calc(env(safe-area-inset-bottom, 0px) + 20px)',
   boxShadow: '0 -12px 40px rgba(0,0,0,0.5)',
   boxSizing: 'border-box',
@@ -159,26 +160,26 @@ function btn(tone: 'primary' | 'ghost' | 'danger' | 'accentSoft'): React.CSSProp
       tone === 'primary'
         ? '1px solid transparent'
         : tone === 'danger'
-          ? '1px solid rgba(239,68,68,0.45)'
+          ? '1px solid rgba(239,68,68,0.4)'
           : tone === 'accentSoft'
-            ? `1px solid ${withAlpha(colors.primary, '55')}`
-            : '1px solid rgba(255,255,255,0.14)',
+            ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
     color:
       tone === 'primary'
-        ? '#06231a'
+        ? 'var(--accent-contrast, #06281c)'
         : tone === 'danger'
-          ? '#fca5a5'
+          ? 'var(--danger, #fca5a5)'
           : tone === 'accentSoft'
-            ? colors.primary
-            : colors.textMuted,
+            ? 'var(--accent, #00e68a)'
+            : 'var(--text-dim, rgba(248,250,252,0.68))',
     background:
       tone === 'primary'
-        ? colors.primary
+        ? 'var(--accent, #00e68a)'
         : tone === 'danger'
-          ? 'rgba(239,68,68,0.14)'
+          ? 'var(--danger-soft, rgba(239,68,68,0.14))'
           : tone === 'accentSoft'
-            ? withAlpha(colors.primary, '18')
-            : 'rgba(255,255,255,0.05)',
+            ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+            : 'var(--surface-2, #181d26)',
   };
 }
 
@@ -192,9 +193,9 @@ function chip(active: boolean): React.CSSProperties {
     cursor: 'pointer',
     whiteSpace: 'nowrap',
     flexShrink: 0,
-    border: active ? `1px solid ${withAlpha(colors.primary, '77')}` : `1px solid ${colors.border}`,
-    color: active ? colors.primary : colors.textMuted,
-    background: active ? withAlpha(colors.primary, '1f') : 'rgba(255,255,255,0.04)',
+    border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+    background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
   };
 }
 
@@ -203,9 +204,9 @@ const STEP_BTN: React.CSSProperties = {
   minHeight: 44,
   padding: 0,
   borderRadius: 12,
-  border: `1px solid ${colors.border}`,
-  background: 'rgba(255,255,255,0.05)',
-  color: colors.text,
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 17,
   fontWeight: 800,
   cursor: 'pointer',
@@ -222,9 +223,9 @@ const PILL: React.CSSProperties = {
   borderRadius: 10,
   fontSize: 11.5,
   fontWeight: 700,
-  color: colors.textMuted,
-  background: 'rgba(255,255,255,0.05)',
-  border: `1px solid ${colors.border}`,
+  color: 'var(--text-dim, rgba(248,250,252,0.68))',
+  background: 'var(--surface-2, #181d26)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   fontVariantNumeric: 'tabular-nums',
 };
 
@@ -753,7 +754,7 @@ export const ShoppingListPanel: React.FC = () => {
         style={{
           borderRadius: 14,
           padding: 10,
-          background: item.checked ? 'rgba(255,255,255,0.025)' : 'rgba(255,255,255,0.045)',
+          background: item.checked ? 'var(--surface-1, #12161d)' : 'var(--surface-2, #181d26)',
           border: `1px solid ${colors.border}`,
           boxSizing: 'border-box',
         }}
@@ -768,8 +769,8 @@ export const ShoppingListPanel: React.FC = () => {
             style={{
               ...STEP_BTN,
               flexShrink: 0,
-              border: `1px solid ${item.checked ? withAlpha(colors.primary, '88') : 'rgba(255,255,255,0.25)'}`,
-              background: item.checked ? withAlpha(colors.primary, '24') : 'rgba(255,255,255,0.04)',
+              border: item.checked ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: item.checked ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
               color: colors.primary,
             }}
           >
@@ -1084,7 +1085,7 @@ export const ShoppingListPanel: React.FC = () => {
           : L('Импорт списка', 'Import list');
 
   return (
-    <div data-shopping="root" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 12 }}>
+    <div data-shopping="root" className="ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 12 }}>
       {notice && (
         <div
           data-shopping="notice"
@@ -1152,7 +1153,7 @@ export const ShoppingListPanel: React.FC = () => {
           style={{
             height: 8,
             borderRadius: 8,
-            background: 'rgba(255,255,255,0.08)',
+            background: 'var(--surface-3, #202733)',
             overflow: 'hidden',
             marginTop: 10,
           }}
@@ -1246,7 +1247,7 @@ export const ShoppingListPanel: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 12,
-                    background: 'rgba(255,255,255,0.04)',
+                    background: 'var(--surface-2, #181d26)',
                     border: `1px solid ${colors.border}`,
                   }}
                 >
@@ -1810,7 +1811,7 @@ export const ShoppingListPanel: React.FC = () => {
                             style={{
                               padding: 10,
                               borderRadius: 12,
-                              background: 'rgba(255,255,255,0.04)',
+                              background: 'var(--surface-2, #181d26)',
                               border: `1px solid ${colors.border}`,
                             }}
                           >
@@ -1887,7 +1888,7 @@ export const ShoppingListPanel: React.FC = () => {
                         style={{
                           padding: 10,
                           borderRadius: 12,
-                          background: 'rgba(255,255,255,0.04)',
+                          background: 'var(--surface-2, #181d26)',
                           border: `1px solid ${colors.border}`,
                         }}
                       >
@@ -2152,7 +2153,7 @@ export const ShoppingListPanel: React.FC = () => {
                                 fontSize: 10.5,
                                 padding: '2px 6px',
                                 borderRadius: 8,
-                                background: 'rgba(255,255,255,0.06)',
+                                background: 'var(--surface-2, #181d26)',
                                 color: colors.textSubtle,
                                 whiteSpace: 'nowrap',
                               }}

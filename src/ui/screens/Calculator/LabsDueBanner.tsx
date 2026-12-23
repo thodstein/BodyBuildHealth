@@ -42,12 +42,10 @@ export const LabsDueBanner: React.FC<LabsDueBannerProps> = ({ systems, onOpenLab
       role="alert"
       data-labsdue={pinned ? 'pinned' : 'unpinned'}
       style={{
-        position: pinned ? 'sticky' : 'static',
-        top: pinned ? 'calc(env(safe-area-inset-top, 0px) + 56px)' : undefined,
-        zIndex: pinned ? 200 : undefined,
+        position: 'static',
         marginBottom: 8,
         borderRadius: 12,
-        background: 'linear-gradient(135deg, rgba(245,158,11,0.10), rgba(239,68,68,0.06))',
+        background: 'rgba(245,158,11,0.10)',
         border: '1px solid rgba(245,158,11,0.35)',
         padding: '8px 10px',
         boxShadow: '0 4px 16px rgba(245,158,11,0.10)',
@@ -60,7 +58,7 @@ export const LabsDueBanner: React.FC<LabsDueBannerProps> = ({ systems, onOpenLab
             <span style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b' }}>
               Сдайте анализы
             </span>
-            <span style={{ fontSize: 9, color: '#fff', fontWeight: 600 }}>
+            <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)', fontWeight: 600 }}>
               · {totalMarkers} {totalMarkers === 1 ? 'маркер' : totalMarkers < 5 ? 'маркера' : 'маркеров'}
             </span>
           </div>
@@ -95,7 +93,7 @@ export const LabsDueBanner: React.FC<LabsDueBannerProps> = ({ systems, onOpenLab
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#fff',
+              color: 'var(--text, #f8fafc)',
               fontSize: 16,
               lineHeight: 1,
               padding: 4,
@@ -128,7 +126,7 @@ export const LabsDueBanner: React.FC<LabsDueBannerProps> = ({ systems, onOpenLab
               gap: 3,
               padding: '3px 7px',
               borderRadius: 999,
-              background: 'rgba(255,255,255,0.04)',
+              background: 'var(--surface-2, #181d26)',
               border: `1px solid ${s.color}55`,
               fontSize: 10,
               fontWeight: 600,
@@ -140,8 +138,8 @@ export const LabsDueBanner: React.FC<LabsDueBannerProps> = ({ systems, onOpenLab
             <span>{s.name}</span>
             <span style={{
               fontSize: 9,
-              color: '#fff',
-              background: 'rgba(255,255,255,0.06)',
+              color: 'var(--text, #f8fafc)',
+              background: 'var(--surface-2, #181d26)',
               borderRadius: 999,
               padding: '0 5px',
               minWidth: 16,
@@ -189,9 +187,9 @@ export const LabsDueBanner: React.FC<LabsDueBannerProps> = ({ systems, onOpenLab
           style={{
             padding: '6px 10px',
             borderRadius: 8,
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.10)',
-            color: '#fff',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            color: 'var(--text, #f8fafc)',
             fontSize: 10,
             fontWeight: 600,
               cursor: 'pointer',
@@ -224,7 +222,7 @@ export const LabsDueBanner: React.FC<LabsDueBannerProps> = ({ systems, onOpenLab
               </div>
               <div style={{
                 fontSize: 9,
-                color: '#fff',
+                color: 'var(--text, #f8fafc)',
                 lineHeight: 1.5,
                 paddingLeft: 18,
               }}>

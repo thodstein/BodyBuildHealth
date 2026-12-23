@@ -81,14 +81,14 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
   return (
     <div style={{ fontSize:12, lineHeight:1.6, display:'flex', flexDirection:'column', gap:12 }}>
       {/* hero header */}
-      <div style={{ padding:'14px', borderRadius:14, background:'linear-gradient(135deg, rgba(139,92,246,0.14), rgba(59,130,246,0.08))', border:'1px solid rgba(139,92,246,0.18)', position:'relative', overflow:'hidden' }}>
+      <div style={{ padding:'14px', borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid rgba(139,92,246,0.18)', position:'relative', overflow:'hidden' }}>
         <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 320px 140px at 85% 0%, rgba(139,92,246,0.18), transparent 60%)', pointerEvents:'none' }} />
         <div style={{ position:'relative', display:'flex', alignItems:'flex-start', gap:10 }}>
-          <div style={{ width:40, height:40, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg, #8b5cf6, #7c3aed)', color:'#fff', fontSize:16, flexShrink:0, boxShadow:'0 6px 16px rgba(139,92,246,0.35)' }}>🧬</div>
+          <div style={{ width:40, height:40, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--accent-purple-solid, #7c3aed)', color:'#fff', fontSize:16, flexShrink:0, boxShadow:'0 6px 16px rgba(139,92,246,0.35)' }}>🧬</div>
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:15, fontWeight:900, color:'#fff', letterSpacing:-0.3, lineHeight:1.1 }}>{sub.name}</div>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
-              <span style={{ fontSize:10, padding:'3px 8px', borderRadius:20, background:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontWeight:700 }}>{CLASS_LABELS[sub.class] || sub.class}</span>
+              <span style={{ fontSize:10, padding:'3px 8px', borderRadius:20, background:'var(--surface-3, #202733)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff', fontWeight:700 }}>{CLASS_LABELS[sub.class] || sub.class}</span>
               {sub.pk && <span style={{ fontSize:10, padding:'3px 8px', borderRadius:20, background:'rgba(0,230,138,0.10)', border:'1px solid rgba(0,230,138,0.18)', color:'#00e68a', fontWeight:700 }}>T½ {formatHalfLife(sub.pk.halfLifeHours)}</span>}
               {sub.pk && <span style={{ fontSize:10, padding:'3px 8px', borderRadius:20, background:'rgba(59,130,246,0.10)', border:'1px solid rgba(59,130,246,0.18)', color:'#60a5fa', fontWeight:700 }}>{(sub.pk.bioavailability*100).toFixed(0)}% биодоступность</span>}
             </div>
@@ -151,7 +151,7 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
       )}
 
       {sub.linkedRisks && sub.linkedRisks.length > 0 && (
-        <div style={{ padding:'10px 12px', borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ padding:'10px 12px', borderRadius:12, background:'var(--surface-1, #12161d)', border:'1px solid rgba(255,255,255,0.06)' }}>
           <div style={{ fontSize:10, color:'#fff', fontWeight:800, marginBottom:6 }}>Связанные риски</div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
             {sub.linkedRisks.map((r, i) => (
@@ -240,13 +240,13 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
           <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
             {(sub.sideEffects || detail?.sideEffects || []).map((se: any, i: number) => {
               if (typeof se === 'string') return <span key={i} style={{ fontSize:10, padding:'4px 8px', borderRadius:20, background:'rgba(245,158,11,0.08)', color:'#fcd34d', border:'1px solid rgba(245,158,11,0.12)' }}>{se}</span>;
-              return <span key={i} style={{ fontSize:10, padding:'4px 8px', borderRadius:20, background: se.frequency === 'common' ? 'rgba(245,158,11,0.10)' : 'rgba(255,255,255,0.04)', color: se.frequency === 'common' ? '#fcd34d' : '#fff', border:`1px solid ${se.frequency==='common'?'rgba(245,158,11,0.14)':'rgba(255,255,255,0.06)'}` }}>{se.effect} <span style={{ opacity:0.6, fontSize:11 }}>• {se.frequency==='common'?'часто':se.frequency==='rare'?'редко':'очень редко'}</span></span>;
+              return <span key={i} style={{ fontSize:10, padding:'4px 8px', borderRadius:20, background: se.frequency === 'common' ? 'rgba(245,158,11,0.10)' : 'var(--surface-2, #181d26)', color: se.frequency === 'common' ? '#fcd34d' : '#fff', border:`1px solid ${se.frequency==='common'?'rgba(245,158,11,0.14)':'var(--surface-2, #181d26)'}` }}>{se.effect} <span style={{ opacity:0.6, fontSize:11 }}>• {se.frequency==='common'?'часто':se.frequency==='rare'?'редко':'очень редко'}</span></span>;
             })}
           </div>
         </div>
       )}
 
-      <div style={{ padding:'12px', borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ padding:'12px', borderRadius:12, background:'var(--surface-1, #12161d)', border:'1px solid rgba(255,255,255,0.06)' }}>
           <div style={{ fontSize:11, fontWeight:800, color:'#fff', marginBottom:8, display:'flex', alignItems:'center', gap:6 }}>📊 Фармакодинамика <span style={{ marginLeft:'auto', fontSize:11, color:'#fff' }}>тапни для описания</span></div>
             {pdEntries.map(([key, val]) => {
               const absVal = Math.abs(val);
@@ -255,16 +255,16 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
               const mechanism = PD_MECHANISMS[key] || '';
               const isExpanded = expandedPD === key;
               return (
-                <div key={key} style={{ marginBottom:8, padding:'7px 8px', borderRadius:9, background: isExpanded ? 'rgba(255,255,255,0.04)' : 'transparent', border:`1px solid ${isExpanded ? 'rgba(255,255,255,0.06)' : 'transparent'}` }}>
+                <div key={key} style={{ marginBottom:8, padding:'7px 8px', borderRadius:9, background: isExpanded ? 'var(--surface-2, #181d26)' : 'transparent', border:`1px solid ${isExpanded ? 'var(--surface-2, #181d26)' : 'transparent'}` }}>
                   <div style={{ display:'flex', justifyContent:'space-between', cursor:'pointer', alignItems:'center' }} onClick={() => setExpandedPD(isExpanded ? null : key)}>
                     <span style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{PD_LABELS[key] || key} <span style={{ fontSize:11, color:'#fff' }}>{isExpanded ? '▾' : '▸'}</span></span>
                     <span style={{ color: pdBarColor(key, val), fontWeight:800, fontSize:11, background:`${pdBarColor(key,val)}14`, padding:'2px 7px', borderRadius:20 }}>{val.toFixed(2)}</span>
                   </div>
-                  <div style={{ background:'rgba(255,255,255,0.06)', borderRadius:20, height:6, marginTop:6, overflow:'hidden' }}>
+                  <div style={{ background:'var(--surface-2, #181d26)', borderRadius:20, height:6, marginTop:6, overflow:'hidden' }}>
                     <div style={{ width:`${pct}%`, background: pdBarColor(key, val), height:6, borderRadius:20, minWidth:2, boxShadow:`0 0 8px ${pdBarColor(key,val)}55` }} />
                   </div>
                   {isExpanded && mechanism && (
-                    <div style={{ fontSize:10, color:'#fff', lineHeight:1.45, marginTop:6, padding:'6px 8px', background:'rgba(0,0,0,0.18)', borderRadius:8, border:'1px solid rgba(255,255,255,0.04)' }}>
+                    <div style={{ fontSize:10, color:'#fff', lineHeight:1.45, marginTop:6, padding:'6px 8px', background:'var(--surface-2, #181d26)', borderRadius:8, border:'1px solid rgba(255,255,255,0.04)' }}>
                       {mechanism}
                     </div>
                   )}
@@ -290,14 +290,14 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
         <div style={{ padding:'12px', borderRadius:12, background:'rgba(0,230,138,0.04)', border:'1px solid rgba(0,230,138,0.12)' }}>
           <div style={{ fontSize:12, fontWeight:800, color:'#00e68a', marginBottom:8, display:'flex', alignItems:'center', gap:6 }}>🧬 Механизм-ориентированная модель <span style={{ marginLeft:'auto', fontSize:10, background:'rgba(0,230,138,0.12)', padding:'2px 7px', borderRadius:20 }}>{Object.keys(tzGroupedData).length} систем</span></div>
           {Object.entries(tzGroupedData).map(([organId, mechs]) => (
-              <details key={organId} style={{ marginBottom:6, background:'rgba(255,255,255,0.02)', borderRadius:9, border:'1px solid rgba(255,255,255,0.05)', overflow:'hidden' }}>
+              <details key={organId} style={{ marginBottom:6, background:'var(--surface-1, #12161d)', borderRadius:9, border:'1px solid rgba(255,255,255,0.05)', overflow:'hidden' }}>
                 <summary style={{ cursor:'pointer', padding:'8px 10px', fontSize:11, fontWeight:700, listStyle:'none', display:'flex', alignItems:'center', gap:6, color:'#fff' }}>
                   <span style={{ width:22, height:22, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,230,138,0.12)', fontSize:11 }}>{TZ_SYSTEM_ICONS[organId] || '•'}</span> {TZ_SYSTEM_LABELS[organId] || organId}
-                  <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'rgba(255,255,255,0.06)', padding:'2px 7px', borderRadius:20 }}>{mechs.length} мех.</span>
+                  <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'var(--surface-2, #181d26)', padding:'2px 7px', borderRadius:20 }}>{mechs.length} мех.</span>
                 </summary>
                 <div style={{ padding:'6px 8px 8px', display:'flex', flexDirection:'column', gap:4 }}>
                   {mechs.map(m => (
-                    <div key={m.mechId} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'6px 8px', borderRadius:8, fontSize:10, background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.04)' }}>
+                    <div key={m.mechId} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'6px 8px', borderRadius:8, fontSize:10, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.04)' }}>
                       <span style={{ color:'#fff', flex:1, fontWeight:600 }}>{m.label}</span>
                       <span style={{ fontWeight:800, padding:'2px 7px', borderRadius:20, fontSize:10, background:m.weight >= 4 ? 'rgba(239,68,68,0.14)' : m.weight >= 3 ? 'rgba(249,115,22,0.14)' : m.weight >= 2 ? 'rgba(234,179,8,0.14)' : 'rgba(34,197,94,0.14)', color:m.weight >= 4 ? '#f87171' : m.weight >= 3 ? '#fb923c' : m.weight >= 2 ? '#facc15' : '#4ade80', border:`1px solid ${m.weight>=4?'rgba(239,68,68,0.18)':m.weight>=3?'rgba(249,115,22,0.18)':m.weight>=2?'rgba(234,179,8,0.18)':'rgba(34,197,94,0.18)'}` }}>
                         w={m.weight}
@@ -315,12 +315,12 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
           <div style={{ fontSize:12, fontWeight:800, color:'#f87171', marginBottom:8 }}>🩸 Влияние на анализы</div>
           <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
             {labInfoData.effects.map((eff, i) => (
-                <div key={i} style={{ display:'flex', alignItems:'flex-start', gap:8, padding:'8px 10px', borderRadius:10, background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.04)' }}>
+                <div key={i} style={{ display:'flex', alignItems:'flex-start', gap:8, padding:'8px 10px', borderRadius:10, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.04)' }}>
                   <span style={{ width:22, height:22, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:`${dirColor[eff.direction]}18`, color: dirColor[eff.direction], fontWeight:800, fontSize:12, flexShrink:0, border:`1px solid ${dirColor[eff.direction]}30` }}>{dirArrow[eff.direction]}</span>
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ fontSize:11, fontWeight:800, color:'#fff' }}>
                       {getMarkerName(eff.marker)}
-                      <span style={{ marginLeft:6, fontSize:11, color:'#fff', background:'rgba(255,255,255,0.06)', padding:'1px 6px', borderRadius:20 }}>
+                      <span style={{ marginLeft:6, fontSize:11, color:'#fff', background:'var(--surface-2, #181d26)', padding:'1px 6px', borderRadius:20 }}>
                         {eff.strength >= 0.4 ? 'значимо' : eff.strength >= 0.2 ? 'умеренно' : 'слабо'} {(eff.strength * 100).toFixed(0)}%
                       </span>
                     </div>
@@ -333,7 +333,7 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
       )}
 
       {(sub.description || (detail?.description)) && (
-        <div style={{ padding:'12px', borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ padding:'12px', borderRadius:12, background:'var(--surface-1, #12161d)', border:'1px solid rgba(255,255,255,0.06)' }}>
           <div style={{ fontSize:11, fontWeight:800, color:'#fff', marginBottom:6 }}>📝 Описание</div>
           <div style={{ color:'#fff', lineHeight:1.5, fontSize:11 }}>{decodeGarbled((detail?.description || sub.description) || '')}</div>
         </div>
@@ -357,9 +357,9 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
           <div style={{ fontSize:11, fontWeight:800, color:'#60a5fa', marginBottom:8 }}>💉 Диапазон дозировок</div>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
             {(() => { const dr = detail?.dosageRange || sub.dosageRange; if (!dr) return null; return <>
-              <div style={{ padding:'7px 9px', borderRadius:9, background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.04)' }}><div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>Минимум</div><div style={{ fontSize:12, fontWeight:800, color:'#fff' }}>{dr.min} <span style={{ fontSize:10, color:'#fff' }}>{dr.unit}</span></div></div>
+              <div style={{ padding:'7px 9px', borderRadius:9, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.04)' }}><div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>Минимум</div><div style={{ fontSize:12, fontWeight:800, color:'#fff' }}>{dr.min} <span style={{ fontSize:10, color:'#fff' }}>{dr.unit}</span></div></div>
               <div style={{ padding:'7px 9px', borderRadius:9, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.14)' }}><div style={{ fontSize:11, color:'#fbbf24', fontWeight:700 }}>Максимум</div><div style={{ fontSize:12, fontWeight:800, color:'#fbbf24' }}>{dr.max} <span style={{ fontSize:10, color:'#fbbf24' }}>{dr.unit}</span></div></div>
-              <div style={{ gridColumn:'1 / -1', padding:'7px 9px', borderRadius:9, background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.04)' }}><div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>Частота</div><div style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{String(dr.frequency)}</div></div>
+              <div style={{ gridColumn:'1 / -1', padding:'7px 9px', borderRadius:9, background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.04)' }}><div style={{ fontSize:11, color:'#fff', fontWeight:700 }}>Частота</div><div style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{String(dr.frequency)}</div></div>
             </>; })()}
           </div>
         </div>
@@ -389,7 +389,7 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
         </div>
       )}
       {((detail?.sideEffects && detail.sideEffects.length > 0) || (sub.sideEffects && sub.sideEffects.length > 0)) && (
-        <div style={{ padding:'12px', borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ padding:'12px', borderRadius:12, background:'var(--surface-1, #12161d)', border:'1px solid rgba(255,255,255,0.06)' }}>
           <div style={{ fontSize:11, fontWeight:800, color:'#fff', marginBottom:8 }}>⚠️ Побочные эффекты</div>
           <div style={{ display:'flex', flexDirection:'column', gap:5 }}>
           {(detail?.sideEffects || sub.sideEffects || []).map((se, i) => (
@@ -404,10 +404,10 @@ export const DrugDetailCard: React.FC<{ sub: PharmaSubstance; detail?: PharmaDet
         </div>
       )}
 
-      <div style={{ display:'flex', gap:8, position: 'static', bottom:0, paddingTop:8, background:'linear-gradient(180deg, transparent, #18181b 28%)' }}>
+      <div style={{ display:'flex', gap:8, position: 'static', bottom:0, paddingTop:8, background:'var(--surface-1, #12161d)' }}>
         <button onClick={handleAddToCourse} style={{
           flex:1, padding:'11px 12px', borderRadius:12, border:'1px solid rgba(0,230,138,0.22)', cursor:'pointer',
-          fontSize:12, fontWeight:800, background:'linear-gradient(135deg, #00e68a, #00b368)', color:'#000', boxShadow:'0 4px 14px rgba(0,230,138,0.22)',
+          fontSize:12, fontWeight:800, background:'var(--accent, #00e68a)', color:'#000', boxShadow:'0 4px 14px rgba(0,230,138,0.22)',
         }}>+ В курс</button>
         <button onClick={handleAddToCart} style={{
           flex:1, padding:'11px 12px', borderRadius:12, border:'1px solid rgba(245,158,11,0.18)', cursor:'pointer',
@@ -431,14 +431,14 @@ const CatalogRow = React.memo<{
     <div onClick={() => onSelect(s.id)} style={{
       display:'flex', alignItems:'center', justifyContent:'space-between', gap:10,
       padding: flat ? '9px 10px' : '8px 10px 8px 12px', borderRadius:12, cursor:'pointer', marginBottom:6,
-      background: isSelected ? 'linear-gradient(135deg, rgba(139,92,246,0.14), rgba(139,92,246,0.06))' : 'rgba(255,255,255,0.04)',
+      background: isSelected ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
       border: isSelected ? '1px solid rgba(139,92,246,0.32)' : '1px solid rgba(255,255,255,0.06)',
       borderLeft: !flat && isSelected ? '3px solid #8b5cf6' : !flat ? '3px solid transparent' : undefined,
       boxShadow: isSelected ? '0 4px 14px rgba(139,92,246,0.12)' : 'none',
       transition:'all 0.18s ease',
     }}>
       <div style={{ display:'flex', alignItems:'center', gap:9, minWidth:0, flex:1 }}>
-        <div style={{ width:30, height:30, borderRadius:9, display:'flex', alignItems:'center', justifyContent:'center', background: isSelected ? 'rgba(139,92,246,0.18)' : 'rgba(255,255,255,0.06)', border:`1px solid ${isSelected ? 'rgba(139,92,246,0.22)' : 'rgba(255,255,255,0.06)'}`, fontSize:12, flexShrink:0 }}>
+        <div style={{ width:30, height:30, borderRadius:9, display:'flex', alignItems:'center', justifyContent:'center', background: isSelected ? 'rgba(139,92,246,0.18)' : 'var(--surface-2, #181d26)', border:`1px solid ${isSelected ? 'rgba(139,92,246,0.22)' : 'var(--surface-2, #181d26)'}`, fontSize:12, flexShrink:0 }}>
           {s.class.includes('test') ? '💉' : s.class.includes('oral') ? '💊' : s.class.includes('pept') ? '🧪' : s.class.includes('sarm') ? '🧬' : '🔬'}
         </div>
         <div style={{ minWidth:0, flex:1 }}>
@@ -534,21 +534,21 @@ export const CatalogTab: React.FC = () => {
         <span style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', fontSize:13, opacity:0.5, pointerEvents:'none' }}>🔍</span>
         <input type="text" placeholder="Поиск по названию, классу, эфиру..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
           style={{ width:'100%', padding:'11px 36px 11px 36px', borderRadius:14, border:'1px solid rgba(255,255,255,0.07)',
-            background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:13, fontWeight:500, boxSizing:'border-box', backdropFilter:'blur(8px)', outline:'none' }} />
+            background:'var(--surface-2, #181d26)', color:'#fff', fontSize:13, fontWeight:500, boxSizing:'border-box',  outline:'none' }} />
         {searchQuery && (
-          <button onClick={()=>setSearchQuery('')} style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', width:26, height:26, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'#fff', cursor:'pointer', fontSize:10 }}>✕</button>
+          <button onClick={()=>setSearchQuery('')} style={{ position:'absolute', right:8, top:'50%', transform:'translateY(-50%)', width:26, height:26, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)', background:'var(--surface-2, #181d26)', color:'#fff', cursor:'pointer', fontSize:10 }}>✕</button>
         )}
       </div>
 
-      <div style={{ padding:'10px 10px', borderRadius:14, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.05)' }}>
+      <div style={{ padding:'10px 10px', borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid rgba(255,255,255,0.05)' }}>
         <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:8 }}>
           <span style={{ fontSize:10, fontWeight:800, color:'#fff', letterSpacing:0.4, textTransform:'uppercase' as const }}>Фильтр по классу</span>
-          <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'rgba(255,255,255,0.06)', padding:'2px 7px', borderRadius:20 }}>{filteredList.length} поз.</span>
+          <span style={{ marginLeft:'auto', fontSize:10, color:'#fff', background:'var(--surface-2, #181d26)', padding:'2px 7px', borderRadius:20 }}>{filteredList.length} поз.</span>
         </div>
         <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
           <button onClick={() => setFilterClass('all')} style={{
             padding:'6px 12px', borderRadius:20, fontSize:11, cursor:'pointer', fontWeight:800,
-            background: filterClass === 'all' ? 'linear-gradient(135deg, #22c55e, #16a34a)' : 'rgba(255,255,255,0.05)',
+            background: filterClass === 'all' ? 'var(--success-solid, #16a34a)' : 'var(--surface-2, #181d26)',
             color: filterClass === 'all' ? '#fff' : '#fff',
             border:`1px solid ${filterClass === 'all' ? 'rgba(34,197,94,0.35)' : 'rgba(255,255,255,0.07)'}`,
             boxShadow: filterClass==='all' ? '0 4px 12px rgba(34,197,94,0.18)' : 'none',
@@ -556,7 +556,7 @@ export const CatalogTab: React.FC = () => {
           {PHARMA_CLASSES.map(cls => (
             <button key={cls} onClick={() => setFilterClass(cls)} style={{
               padding:'6px 11px', borderRadius:20, fontSize:11, cursor:'pointer', fontWeight:700,
-              background: filterClass === cls ? 'linear-gradient(135deg, #22c55e, #16a34a)' : 'rgba(255,255,255,0.05)',
+              background: filterClass === cls ? 'var(--success-solid, #16a34a)' : 'var(--surface-2, #181d26)',
               color: filterClass === cls ? '#fff' : '#fff',
               border:`1px solid ${filterClass === cls ? 'rgba(34,197,94,0.35)' : 'rgba(255,255,255,0.07)'}`,
               boxShadow: filterClass===cls ? '0 4px 12px rgba(34,197,94,0.14)' : 'none',
@@ -570,11 +570,11 @@ export const CatalogTab: React.FC = () => {
           {Object.entries(filteredGrouped).map(([cls, substances]) => {
             const isCollapsed = collapsedClasses[cls] ?? false;
             return (
-              <div key={cls} style={{ borderRadius:14, overflow:'hidden', border:'1px solid rgba(255,255,255,0.06)', background:'rgba(255,255,255,0.02)' }}>
+              <div key={cls} style={{ borderRadius:14, overflow:'hidden', border:'1px solid rgba(255,255,255,0.06)', background:'var(--surface-1, #12161d)' }}>
                 <div onClick={() => toggleClass(cls)} style={{
                   display:'flex', justifyContent:'space-between', alignItems:'center',
                   padding:'10px 12px', cursor:'pointer',
-                  background: isCollapsed ? 'rgba(255,255,255,0.02)' : 'linear-gradient(90deg, rgba(139,92,246,0.10), rgba(139,92,246,0.02))', borderBottom: isCollapsed ? 'none' : '1px solid rgba(255,255,255,0.06)',
+                  background: isCollapsed ? 'rgba(255,255,255,0.02)' : 'var(--surface-1, #12161d)', borderBottom: isCollapsed ? 'none' : '1px solid rgba(255,255,255,0.06)',
                 }}>
                   <span style={{ display:'flex', alignItems:'center', gap:8, fontSize:12, fontWeight:800, color:'#fff' }}>
                     <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.14)', border:'1px solid rgba(139,92,246,0.18)', fontSize:11 }}>🧬</span>
@@ -583,7 +583,7 @@ export const CatalogTab: React.FC = () => {
                       {substances.length}
                     </span>
                   </span>
-                  <span style={{ width:24, height:24, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.06)', fontSize:10, color:'#fff' }}>{isCollapsed ? '▸' : '▾'}</span>
+                  <span style={{ width:24, height:24, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.06)', fontSize:10, color:'#fff' }}>{isCollapsed ? '▸' : '▾'}</span>
                 </div>
                 {!isCollapsed && <div style={{ padding:'8px', display:'flex', flexDirection:'column', gap:0 }}>{substances.map(s => (
                   <CatalogRow
@@ -615,7 +615,7 @@ export const CatalogTab: React.FC = () => {
         </div>
       )}
       {filteredList.length === 0 && (
-        <div style={{ padding:24, textAlign:'center', borderRadius:14, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ padding:24, textAlign:'center', borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid rgba(255,255,255,0.06)' }}>
           <div style={{ fontSize:22, marginBottom:6, opacity:0.6 }}>🔍</div>
           <div style={{ color:'#fff', fontSize:12, fontWeight:600 }}>{debouncedSearch ? 'Ничего не найдено' : 'Нет данных'}</div>
           {debouncedSearch && <div style={{ color:'#fff', fontSize:10, marginTop:4 }}>Попробуй другой запрос или сбрось фильтр</div>}
@@ -626,23 +626,23 @@ export const CatalogTab: React.FC = () => {
         <div style={{
           position:'fixed', inset:0, zIndex:300,
           display:'flex', alignItems:'center', justifyContent:'center',
-          background:'rgba(0,0,0,0.72)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)', padding:12,
+          background:'rgba(6,8,12,0.82)', padding:12,
         }} onClick={() => setSelectedId(null)}>
           <div onClick={e => e.stopPropagation()} style={{
             width:'100%', maxWidth:520, maxHeight:'88vh',
-            borderRadius:20, background:'linear-gradient(180deg, #1a1a1f, #121214)',
+            borderRadius:20, background:'var(--surface-1, #12161d)',
             border:'1px solid rgba(255,255,255,0.08)',
             boxShadow:'0 24px 64px rgba(0,0,0,0.55)',
             overflow:'hidden', display:'flex', flexDirection:'column',
           }}>
-            <div style={{ height:3, background:'linear-gradient(90deg, #8b5cf6, #00e68a)' }} />
+            <div style={{ height:3, background:'var(--accent, #00e68a)' }} />
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'12px 14px', borderBottom:'1px solid rgba(255,255,255,0.06)', flexShrink:0 }}>
               <div style={{ display:'flex', alignItems:'center', gap:9, minWidth:0 }}>
                 <div style={{ width:28, height:28, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.14)', border:'1px solid rgba(139,92,246,0.18)', fontSize:13 }}>🧬</div>
                 <span style={{ fontSize:13, fontWeight:900, color:'#fff', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{selected.name}</span>
               </div>
               <button onClick={() => setSelectedId(null)} style={{
-                background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)',
+                background:'var(--surface-2, #181d26)', border:'1px solid rgba(255,255,255,0.08)',
                 color:'#fff', borderRadius:10, padding:'6px 10px',
                 cursor:'pointer', fontSize:11, fontWeight:800, flexShrink:0,
               }}>✕ Закрыть</button>

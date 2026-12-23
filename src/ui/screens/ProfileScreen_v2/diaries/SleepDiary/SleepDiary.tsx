@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BoolChip, SliderInput, colors, glassCard, inputStyle, withAlpha } from '../../ui';
+import { diaryDarkTokens } from '../diary-page-styles';
 import { formatProfileDate, pick, tr, useLocale } from '../../profile-i18n';
 import { NativeIcon, type NativeIconName } from '../../../../native/NativeIcons';
 import { useDiaryDraft } from '../../diary-modals';
@@ -95,35 +96,31 @@ const defaultGoals: SleepGoals = {
 const btnBase: React.CSSProperties = {
   minHeight: 44,
   padding: '10px 17px',
-  borderRadius: 14,
-  border: `1px solid rgba(255,255,255,0.11)`,
-  background: 'rgba(255,255,255,0.06)',
-  backdropFilter: 'blur(12px) saturate(140%)',
-  WebkitBackdropFilter: 'blur(12px) saturate(140%)',
-  color: '#fff',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   cursor: 'pointer',
   fontSize: 13.5,
   fontWeight: 700,
   fontFamily: 'inherit',
-  transition: 'all 0.18s cubic-bezier(0.25,0.46,0.45,0.94)',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease',
   whiteSpace: 'nowrap',
   display: 'inline-flex',
   alignItems: 'center',
   gap: 7,
-  boxShadow: '0 4px 14px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.06)',
 };
 const btnPrimary: React.CSSProperties = {
   ...btnBase,
   background: `linear-gradient(135deg, ${ACCENT}, rgba(167,139,250,0.72))`,
   border: `1px solid rgba(167,139,250,0.65)`,
-  color: '#0a0a0f',
+  color: 'var(--accent-contrast, #0a0a0f)',
   fontWeight: 800,
-  boxShadow: '0 6px 22px rgba(167,139,250,0.35), inset 0 1px 0 rgba(255,255,255,0.22)',
 };
 const btnGhost: React.CSSProperties = {
   ...btnBase,
-  background: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(255,255,255,0.09)',
+  background: 'transparent',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
 };
 const menuItem: React.CSSProperties = {
   ...btnGhost,
@@ -145,12 +142,11 @@ const chip: React.CSSProperties = {
   fontSize: 12.5,
   fontWeight: 700,
   cursor: 'pointer',
-  border: `1px solid rgba(255,255,255,0.11)`,
-  background: 'rgba(255,255,255,0.05)',
-  backdropFilter: 'blur(10px)',
-  color: 'rgba(255,255,255,0.65)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text-dim, rgba(248,250,252,0.68))',
   fontFamily: 'inherit',
-  transition: 'all 0.18s ease',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease',
   whiteSpace: 'nowrap',
   display: 'inline-flex',
   alignItems: 'center',
@@ -158,9 +154,8 @@ const chip: React.CSSProperties = {
 const chipActive: React.CSSProperties = {
   ...chip,
   borderColor: 'rgba(167,139,250,0.6)',
-  background: 'linear-gradient(135deg, rgba(167,139,250,0.26), rgba(167,139,250,0.10))',
-  color: '#fff',
-  boxShadow: '0 4px 16px rgba(167,139,250,0.25), inset 0 1px 0 rgba(255,255,255,0.12)',
+  background: 'rgba(167,139,250,0.22)',
+  color: 'var(--text, #f8fafc)',
   fontWeight: 800,
 };
 
@@ -1168,6 +1163,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
       aria-label={L('Дневник сна')}
       tabIndex={-1}
       style={{
+        ...diaryDarkTokens,
         position: 'fixed',
         inset: 0,
         top: 0,
@@ -1175,8 +1171,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         right: 0,
         bottom: 0,
         zIndex: 2000,
-        background:
-          'radial-gradient(1000px 560px at 14% -12%, rgba(167,139,250,0.16), transparent 64%), radial-gradient(820px 480px at 100% -6%, rgba(56,189,248,0.09), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(139,92,246,0.06), transparent 62%), #08080a',
+        background: 'var(--surface-canvas, #090b0f)',
         color: colors.text,
         overflowY: 'auto',
         overflowX: 'hidden',

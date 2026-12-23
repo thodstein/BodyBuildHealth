@@ -169,7 +169,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       {
         icon: '📊',
         label: 'Показатели',
-        color: '#3b82f6',
+        color: 'var(--info, #1e90ff)',
         tools: [
           {
             icon: '🏋️',
@@ -208,7 +208,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       {
         icon: '🎯',
         label: 'Качество и диагностика',
-        color: '#a855f7',
+        color: 'var(--accent-purple, #a78bfa)',
         tools: [
           {
             icon: '⭐',
@@ -270,7 +270,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       {
         icon: '🛠',
         label: 'Инструменты сборки',
-        color: '#22c55e',
+        color: 'var(--success, #2ed573)',
         tools: [
           {
             icon: '📐',
@@ -301,7 +301,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       {
         icon: '⚕',
         label: 'Периодизация',
-        color: '#f59e0b',
+        color: 'var(--warning, #ffa502)',
         tools: [
           {
             icon: '🔄',
@@ -316,7 +316,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       {
         icon: '💊',
         label: 'Подготовка к тренировке',
-        color: '#ec4899',
+        color: 'var(--accent-pink, #f472b6)',
         tools: [
           {
             icon: '🧪',
@@ -394,13 +394,13 @@ export default function TrainingIntelligenceDashboard(p: Props) {
   };
 
   return (
-    <div className="train-inteldash" style={{ padding: '2px 0 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div className="train-inteldash ath-scope" style={{ padding: '2px 0 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ padding: '0 4px', marginBottom: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 180 }}>
-          <h3 style={{ margin: '0 0 2px', fontSize: 15, fontWeight: 800, color: '#fff' }}>
+          <h3 style={{ margin: '0 0 2px', fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
             ⚡ Интеллект тренировки
           </h3>
-          <p style={{ margin: 0, fontSize: 10, color: '#fff', opacity: 0.85, lineHeight: 1.35 }}>
+          <p style={{ margin: 0, fontSize: 10.5, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.35 }}>
             Командный центр: живые KPI всех 16 хабов, сигналы на сегодня и единый отчёт атлета
           </p>
         </div>
@@ -412,10 +412,10 @@ export default function TrainingIntelligenceDashboard(p: Props) {
             style={{
               minHeight: 44,
               padding: '8px 10px',
-              borderRadius: 10,
-              border: '1px solid rgba(59,130,246,0.35)',
-              background: 'rgba(59,130,246,0.12)',
-              color: '#93c5fd',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--info, #1e90ff)',
+              background: 'var(--info-soft, rgba(56, 189, 248, 0.14))',
+              color: 'var(--info, #1e90ff)',
               fontSize: 10,
               fontWeight: 700,
               cursor: 'pointer',
@@ -430,10 +430,10 @@ export default function TrainingIntelligenceDashboard(p: Props) {
             style={{
               minHeight: 44,
               padding: '8px 10px',
-              borderRadius: 10,
-              border: '1px solid rgba(0,230,138,0.35)',
-              background: 'rgba(0,230,138,0.1)',
-              color: '#00e68a',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
+              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+              color: 'var(--accent, #00e68a)',
               fontSize: 10,
               fontWeight: 700,
               cursor: 'pointer',
@@ -445,7 +445,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       </div>
 
       {reportMsg && (
-        <div role="status" style={{ fontSize: 11, fontWeight: 700, color: '#00e68a', padding: '0 4px' }}>
+        <div role="status" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)', padding: '0 4px' }}>
           {reportMsg}
         </div>
       )}
@@ -455,21 +455,27 @@ export default function TrainingIntelligenceDashboard(p: Props) {
         <div
           data-testid="intel-daily-brief"
           style={{
-            borderRadius: 14,
+            borderRadius: 'var(--ath-radius, 14px)',
             padding: 10,
-            background: 'linear-gradient(135deg, rgba(16,185,129,0.08), rgba(59,130,246,0.08))',
-            border: '1px solid rgba(0,230,138,0.22)',
+            background: 'var(--surface-1, #12161d)',
+            border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
+            boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))',
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
           }}
         >
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', letterSpacing: 0.3 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)', letterSpacing: 0.3 }}>
             ⚡ Умные действия сегодня
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
             {dailyBrief.map((sig) => {
-              const col = sig.severity === 'critical' ? '#ef4444' : sig.severity === 'warning' ? '#f59e0b' : '#60a5fa';
+              const col =
+                sig.severity === 'critical'
+                  ? 'var(--danger, #ff4757)'
+                  : sig.severity === 'warning'
+                    ? 'var(--warning, #ffa502)'
+                    : 'var(--info, #1e90ff)';
               return (
                 <div
                   key={sig.id}
@@ -478,16 +484,16 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                     alignItems: 'center',
                     gap: 8,
                     padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(24,24,27,0.55)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-2, #181d26)',
                     borderLeft: `3px solid ${col}`,
                     flexWrap: 'wrap',
                   }}
                 >
                   <span style={{ fontSize: 16 }}>{sig.icon}</span>
                   <div style={{ flex: 1, minWidth: 140 }}>
-                    <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>{sig.title}</div>
-                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)', lineHeight: 1.3 }}>{sig.detail}</div>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{sig.title}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}>{sig.detail}</div>
                   </div>
                   <button
                     type="button"
@@ -495,9 +501,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                     style={{
                       minHeight: 44,
                       padding: '8px 12px',
-                      borderRadius: 8,
-                      border: `1px solid ${col}55`,
-                      background: `${col}18`,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.16))',
+                      background: 'var(--surface-1, #12161d)',
                       color: col,
                       fontSize: 10,
                       fontWeight: 800,
@@ -523,13 +529,13 @@ export default function TrainingIntelligenceDashboard(p: Props) {
         aria-label="Поиск по хабам тренировок"
         style={{
           width: '100%',
-          minHeight: 44,
+          minHeight: 48,
           padding: '10px 12px',
-          borderRadius: 12,
-          border: '1px solid rgba(255,255,255,0.1)',
-          background: 'rgba(24,24,27,0.55)',
-          color: '#fff',
-          fontSize: 13,
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+          background: 'var(--surface-2, #181d26)',
+          color: 'var(--text, #f8fafc)',
+          fontSize: 14,
           boxSizing: 'border-box',
           outline: 'none',
         }}
@@ -549,9 +555,11 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                 minHeight: 44,
                 padding: '6px 12px',
                 borderRadius: 20,
-                border: active ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.1)',
-                background: active ? 'rgba(0,230,138,0.14)' : 'rgba(24,24,27,0.45)',
-                color: active ? '#00e68a' : '#fff',
+                border: active
+                  ? '1px solid var(--accent, #00e68a)'
+                  : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                background: active ? 'var(--accent-soft, rgba(0, 230, 138, 0.14))' : 'var(--surface-2, #181d26)',
+                color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -566,7 +574,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       {/* Избранные хабы (⭐) */}
       {!q && favoriteCards.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }} data-testid="intel-favorites">
-          <span style={{ fontSize: 10, color: '#fbbf24', fontWeight: 800 }}>⭐ Избранные:</span>
+          <span style={{ fontSize: 10, color: 'var(--warning, #ffa502)', fontWeight: 800 }}>⭐ Избранные:</span>
           {favoriteCards.map((t) => (
             <button
               key={`fav-${t.tab}`}
@@ -576,9 +584,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                 minHeight: 44,
                 padding: '6px 12px',
                 borderRadius: 20,
-                border: '1px solid rgba(251,191,36,0.38)',
-                background: 'rgba(251,191,36,0.1)',
-                color: '#fde68a',
+                border: '1px solid var(--warn-soft, rgba(255, 165, 2, 0.14))',
+                background: 'var(--warn-soft, rgba(255, 165, 2, 0.14))',
+                color: 'var(--warning, #ffa502)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -593,7 +601,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
       {/* Недавние хабы */}
       {!q && recentCards.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', fontWeight: 700 }}>Недавние:</span>
+          <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', fontWeight: 700 }}>Недавние:</span>
           {recentCards.map((t) => (
             <button
               key={`recent-${t.tab}`}
@@ -603,9 +611,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                 minHeight: 44,
                 padding: '6px 12px',
                 borderRadius: 20,
-                border: '1px solid rgba(0,230,138,0.28)',
-                background: 'rgba(0,230,138,0.08)',
-                color: '#00e68a',
+                border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
+                background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+                color: 'var(--accent, #00e68a)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -621,12 +629,12 @@ export default function TrainingIntelligenceDashboard(p: Props) {
         <div
           style={{
             padding: 14,
-            borderRadius: 12,
+            borderRadius: 'var(--ath-radius, 14px)',
             textAlign: 'center',
             fontSize: 12,
-            color: 'rgba(255,255,255,0.75)',
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            color: 'var(--text-dim, rgba(248, 250, 252, 0.68))',
+            background: 'var(--surface-1, #12161d)',
+            border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
           }}
         >
           По запросу «{search}» хабы не найдены.
@@ -639,12 +647,12 @@ export default function TrainingIntelligenceDashboard(p: Props) {
           <div
             key={cat.label}
             style={{
-              borderRadius: 14,
+              borderRadius: 'var(--ath-radius, 14px)',
               overflow: 'hidden',
-              background: 'rgba(24,24,27,0.22)',
-              borderTop: `1px solid ${isCollapsed ? 'rgba(255,255,255,0.04)' : cat.color + '22'}`,
-              borderRight: `1px solid ${isCollapsed ? 'rgba(255,255,255,0.04)' : cat.color + '22'}`,
-              borderBottom: `1px solid ${isCollapsed ? 'rgba(255,255,255,0.04)' : cat.color + '22'}`,
+              background: 'var(--surface-1, #12161d)',
+              borderTop: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+              borderRight: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+              borderBottom: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
               borderLeft: `3px solid ${cat.color}`,
             }}
           >
@@ -663,10 +671,8 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                 cursor: 'pointer',
                 border: 'none',
                 textAlign: 'left',
-                background: isCollapsed
-                  ? `linear-gradient(135deg, ${cat.color}14, rgba(255,255,255,0.01))`
-                  : `linear-gradient(135deg, ${cat.color}22, ${cat.color}0F)`,
-                borderBottom: isCollapsed ? 'none' : `1px solid ${cat.color}1E`,
+                background: isCollapsed ? 'var(--surface-1, #12161d)' : 'var(--surface-2, #181d26)',
+                borderBottom: isCollapsed ? 'none' : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                 transition: 'all 0.2s ease',
               }}
             >
@@ -675,12 +681,12 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                   style={{
                     width: 28,
                     height: 28,
-                    borderRadius: 8,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: `linear-gradient(135deg, ${cat.color}, ${cat.color}CC)`,
-                    boxShadow: `0 2px 10px ${cat.color}35`,
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
                     fontSize: 14,
                     flexShrink: 0,
                   }}
@@ -701,7 +707,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                   >
                     {cat.label}
                   </span>
-                  <span style={{ fontSize: 10, color: '#fff', opacity: 0.65, display: 'block', marginTop: 2 }}>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248, 250, 252, 0.58))', display: 'block', marginTop: 2 }}>
                     {ruCount(cat.tools.length, RU_TOOLS)}
                   </span>
                 </span>
@@ -712,9 +718,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                     fontSize: 10,
                     padding: '2px 7px',
                     borderRadius: 20,
-                    background: isCollapsed ? 'rgba(255,255,255,0.06)' : cat.color + '18',
-                    border: `1px solid ${isCollapsed ? 'rgba(255,255,255,0.08)' : cat.color + '28'}`,
-                    color: isCollapsed ? 'rgba(255,255,255,0.55)' : cat.color,
+                    background: isCollapsed ? 'var(--surface-subtle, rgba(255, 255, 255, 0.045))' : 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                    color: isCollapsed ? 'var(--text-muted, rgba(248, 250, 252, 0.58))' : cat.color,
                     fontWeight: 700,
                   }}
                 >
@@ -728,9 +734,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: isCollapsed ? 'rgba(255,255,255,0.06)' : cat.color + '18',
-                    border: `1px solid ${isCollapsed ? 'rgba(255,255,255,0.08)' : cat.color + '28'}`,
-                    color: isCollapsed ? 'rgba(255,255,255,0.55)' : cat.color,
+                    background: isCollapsed ? 'var(--surface-subtle, rgba(255, 255, 255, 0.045))' : 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
+                    color: isCollapsed ? 'var(--text-muted, rgba(248, 250, 252, 0.58))' : cat.color,
                     fontSize: 10,
                     transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
                     transition: 'transform 0.2s',
@@ -752,9 +758,9 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                       style={{
                         display: 'flex',
                         flexDirection: 'column',
-                        borderRadius: 10,
-                        background: 'rgba(255,255,255,0.03)',
-                        border: `1px solid ${isFav ? 'rgba(251,191,36,0.35)' : 'rgba(255,255,255,0.05)'}`,
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: `1px solid ${isFav ? 'var(--warning, #ffa502)' : 'var(--border-subtle, rgba(255, 255, 255, 0.08))'}`,
                         position: 'relative',
                       }}
                     >
@@ -766,13 +772,13 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                           display: 'flex',
                           flexDirection: 'column',
                           gap: 3,
-                          padding: '10px 38px 10px 8px',
+                          padding: '10px 48px 10px 8px',
                           minHeight: 44,
                           background: 'transparent',
                           border: 'none',
                           cursor: 'pointer',
                           textAlign: 'left',
-                          color: '#fff',
+                          color: 'var(--text, #f8fafc)',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 1, flexWrap: 'wrap' }}>
@@ -790,14 +796,14 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                               color: t.badge.color,
                               padding: '1px 6px',
                               borderRadius: 4,
-                              background: t.badge.color + '18',
+                              background: 'var(--surface-subtle, rgba(255, 255, 255, 0.045))',
                               whiteSpace: 'nowrap',
                             }}
                           >
                             {t.badge.text}
                           </span>
                         )}
-                        <span style={{ fontSize: 10, color: '#fff', opacity: 0.9, lineHeight: 1.3 }}>{t.desc}</span>
+                        <span style={{ fontSize: 10, color: 'var(--text-dim, rgba(248, 250, 252, 0.68))', lineHeight: 1.3 }}>{t.desc}</span>
                       </button>
                       <button
                         type="button"
@@ -808,7 +814,8 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                           position: 'absolute',
                           top: 2,
                           right: 2,
-                          width: 36,
+                          width: 44,
+                          minWidth: 44,
                           minHeight: 44,
                           display: 'flex',
                           alignItems: 'center',
@@ -816,7 +823,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
                           background: 'transparent',
                           border: 'none',
                           cursor: 'pointer',
-                          color: isFav ? '#fbbf24' : 'rgba(255,255,255,0.4)',
+                          color: isFav ? 'var(--warning, #ffa502)' : 'var(--text-faint, rgba(248, 250, 252, 0.48))',
                           fontSize: 14,
                         }}
                       >
@@ -840,11 +847,11 @@ export default function TrainingIntelligenceDashboard(p: Props) {
               gridColumn: '1 / -1',
               minHeight: 44,
               padding: '10px 12px',
-              borderRadius: 10,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
               cursor: 'pointer',
-              border: '1px solid rgba(0,230,138,0.25)',
-              background: 'rgba(0,230,138,0.06)',
-              color: '#00e68a',
+              border: '1px solid var(--accent-line, rgba(0, 230, 138, 0.45))',
+              background: 'var(--accent-soft, rgba(0, 230, 138, 0.14))',
+              color: 'var(--accent, #00e68a)',
               fontWeight: 700,
               fontSize: 11,
               textAlign: 'center',

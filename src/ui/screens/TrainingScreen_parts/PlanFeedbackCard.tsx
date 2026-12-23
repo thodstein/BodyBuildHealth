@@ -25,8 +25,8 @@ const btn: React.CSSProperties = {
   cursor: 'pointer',
   fontWeight: 700,
   fontSize: 11,
-  background: 'rgba(0,230,138,0.12)',
-  border: '1px solid rgba(0,230,138,0.3)',
+  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+  border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
   color: ACCENT,
 };
 
@@ -70,8 +70,8 @@ export const PlanFeedbackCard: React.FC<{
         ...CARD,
         padding: 10,
         marginBottom: 10,
-        background: 'rgba(139,92,246,0.06)',
-        border: '1px solid rgba(139,92,246,0.18)',
+        background: 'var(--surface-2, #181d26)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -105,7 +105,7 @@ export const PlanFeedbackCard: React.FC<{
                   gap: 6,
                   padding: '5px 8px',
                   borderRadius: 7,
-                  background: 'rgba(255,255,255,0.02)',
+                  background: 'var(--surface-2, #181d26)',
                   fontSize: 11,
                 }}
               >

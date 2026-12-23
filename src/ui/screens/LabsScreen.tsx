@@ -900,11 +900,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
   };
 
   return (
-    <div className="screen labs" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'auto', padding: 0 }}>
+    <div className="screen labs ath-scope" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'auto', padding: 0 }}>
 
       {/* ─── HERO PAGE — на весь экран, fixed overlay, glass не перекрывает ─── */}
       {mainTab === 'hero' && (
-        <div className="labs-hero" style={{ position:'fixed', inset:0, zIndex:80, display:'flex', flexDirection:'column', overflow:'hidden', background:'#050508' }}>
+        <div className="labs-hero" style={{ position:'fixed', inset:0, zIndex:80, display:'flex', flexDirection:'column', overflow:'hidden', background:'var(--surface-canvas, #050508)' }}>
           <HeroImg webp="/lab-hero.webp" src="/lab-hero.png" alt="" onError={e=>{ (e.currentTarget as HTMLImageElement).style.display='none'; }} style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'center top', opacity:1 }} />
           <div style={{ position:'absolute', inset:0, background:'linear-gradient(180deg, transparent 0%, transparent 62%, rgba(0,0,0,0.10) 88%, rgba(0,0,0,0.18) 100%)' }} />
           <div style={{ position:'relative', zIndex:1, flex:1, display:'flex', flexDirection:'column', justifyContent:'flex-end', padding:'16px 16px calc(20px + var(--nav-height,68px) + env(safe-area-inset-bottom,0px))', maxWidth:560, margin:'0 auto', width:'100%', boxSizing:'border-box' }}>
@@ -927,24 +927,24 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 { id: 'risks', icon: 'alertTriangle', title: 'Риски и индексы', desc: 'ASI/HMI/CR, риски по системам, механизм-модель ТЗ и верификация.', color: '#f97316' },
               ].map(card => (
                 <button key={card.id} onClick={() => setMainTab(card.id as MainLabTab)} className="labs-hero-card" data-id={card.id} style={{
-                  display:'flex', alignItems:'center', gap:12, padding:'11px 12px', borderRadius:14, cursor:'pointer', textAlign:'left', width:'100%',
-                  background:'transparent', border:'1px solid rgba(255,255,255,0.14)', backdropFilter:'none', WebkitBackdropFilter:'none', boxShadow:'none', color:'#fff', transition:'transform 0.16s ease, border-color 0.16s ease, background 0.16s ease',
-                }} onMouseEnter={e=>{ (e.currentTarget as HTMLButtonElement).style.transform='translateY(-1px)'; (e.currentTarget as HTMLButtonElement).style.borderColor='rgba(255,255,255,0.22)'; (e.currentTarget as HTMLButtonElement).style.background='rgba(255,255,255,0.06)'; }} onMouseLeave={e=>{ (e.currentTarget as HTMLButtonElement).style.transform='translateY(0)'; (e.currentTarget as HTMLButtonElement).style.borderColor='rgba(255,255,255,0.14)'; (e.currentTarget as HTMLButtonElement).style.background='transparent'; }}>
-                  <div style={{ width:40, height:40, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background: labsWithAlpha(card.color, '18'), border:`1px solid ${labsWithAlpha(card.color, '22')}`, color: card.color }}><NativeIcon name={card.icon as NativeIconName} size={19} /></div>
+                  display:'flex', alignItems:'center', gap:12, padding:'12px 14px', minHeight:64, borderRadius:'var(--ath-radius, 14px)', cursor:'pointer', textAlign:'left', width:'100%',
+                  background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', color: 'var(--text, #f8fafc)', transition:'border-color 0.16s ease, background-color 0.16s ease',
+                }} onMouseEnter={e=>{ (e.currentTarget as HTMLButtonElement).style.borderColor='var(--border-strong, rgba(255,255,255,0.16))'; (e.currentTarget as HTMLButtonElement).style.background='var(--surface-2, #181d26)'; }} onMouseLeave={e=>{ (e.currentTarget as HTMLButtonElement).style.borderColor='var(--border-subtle, rgba(255,255,255,0.08))'; (e.currentTarget as HTMLButtonElement).style.background='var(--surface-1, #12161d)'; }}>
+                  <div style={{ width:40, height:40, borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background: labsWithAlpha(card.color, '18'), border:`1px solid ${labsWithAlpha(card.color, '22')}`, color: card.color }}><NativeIcon name={card.icon as NativeIconName} size={19} /></div>
                   <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ fontSize:13, fontWeight:800, marginBottom:1, color:'#fff', letterSpacing:-0.2, display:'flex', alignItems:'center', gap:6, textShadow:'0 1px 10px rgba(0,0,0,0.7)' }}>
+                    <div style={{ fontSize:13, fontWeight:800, marginBottom:1, color: 'var(--text, #f8fafc)', letterSpacing:-0.2, display:'flex', alignItems:'center', gap:6 }}>
                       {card.title}
                       <span style={{ width:5, height:5, borderRadius:'50%', background:card.color }} />
                     </div>
-                    <div style={{ fontSize:10.5, color:'#fff', lineHeight:1.3, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', textShadow:'0 1px 8px rgba(0,0,0,0.6)' }}>{card.desc}</div>
+                    <div style={{ fontSize:10.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight:1.3, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{card.desc}</div>
                   </div>
-                  <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.10)', border:'1px solid rgba(255,255,255,0.14)', color:'#fff', fontSize:12, flexShrink:0 }}>→</span>
+                  <span style={{ width:26, height:26, borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize:12, flexShrink:0 }}>→</span>
                 </button>
               ))}
               {trendAlertList.length > 0 && (
                 <button onClick={() => { setMainTab('lab'); setSubTab('trends'); }} className="labs-hero-card labs-hero-alert" style={{
-                  display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 14, cursor: 'pointer', textAlign: 'left', width: '100%',
-                  background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.35)', color: '#fff',
+                  display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', minHeight: 56, borderRadius: 'var(--ath-radius, 14px)', cursor: 'pointer', textAlign: 'left', width: '100%',
+                  background: 'var(--surface-1, #12161d)', border: '1px solid rgba(239,68,68,0.35)', color: 'var(--text, #f8fafc)',
                   transition: 'all 0.2s',
                 }}>
                   <div style={{
@@ -955,7 +955,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   </div>
           <div style={{ flex: 1, minWidth:0 }}>
             <div style={{ fontSize:13, fontWeight:800, marginBottom:3, color:'#ef4444' }}>Критические тренды ({trendAlertList.length})</div>
-            <div style={{ fontSize:12, color:'#fff', lineHeight:1.5 }}>
+            <div style={{ fontSize:12, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight:1.5 }}>
               {trendAlertList.slice(0, 2).map(a => `${a.name} ${a.direction === 'up' ? '↑' : '↓'}`).join(', ')}
               {trendAlertList.length > 2 && ` +${trendAlertList.length - 2}`}
             </div>
@@ -970,19 +970,19 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
 
       {/* ─── TOP NAV BAR — sticky от верха скролла, шторка телефона — в padding с fallback 24px (env=0 в APK WebView) ─── */}
       {mainTab !== 'hero' && (
-        <div className="labs-topnav" style={{ position: 'static', top:0, zIndex:30, backdropFilter:'blur(20px)', WebkitBackdropFilter:'blur(20px)', background:'linear-gradient(180deg, rgba(21,38,66,0.92), rgba(12,23,40,0.92))', borderBottom:'1px solid rgba(140,190,255,0.14)', display:'flex', alignItems:'center', gap:10, padding:'10px 12px', paddingTop:'calc(10px + max(env(safe-area-inset-top, 0px), 24px))', flexShrink:0, boxShadow:'0 8px 24px rgba(0,0,0,0.35)', minHeight:56 }}>
+        <div className="labs-topnav" style={{ position: 'static', top:0, zIndex:30, background:'var(--surface-1, #12161d)', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', display:'flex', alignItems:'center', gap:10, padding:'10px 12px', paddingTop:'calc(10px + max(env(safe-area-inset-top, 0px), 24px))', flexShrink:0, minHeight:56 }}>
           <button onClick={() => setMainTab('hero')} aria-label="Назад в Лабораторию" style={{
-            minHeight:44, minWidth:44, padding:'10px 14px', cursor:'pointer', fontSize:13, fontWeight:800, color:'#fff', border:'1px solid rgba(140,190,255,0.16)', background:'rgba(21,38,66,0.70)', borderRadius:999, display:'flex', alignItems:'center', justifyContent:'center', gap:6, flexShrink:0,
+            minHeight:48, minWidth:48, padding:'10px 14px', cursor:'pointer', fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-2, #181d26)', borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', justifyContent:'center', gap:6, flexShrink:0,
           }}>←</button>
           <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ fontSize:16, fontWeight:800, color:'#fff', lineHeight:1.1, letterSpacing:-0.2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
+            <div style={{ fontSize:16, fontWeight:800, color: 'var(--text, #f8fafc)', lineHeight:1.1, letterSpacing:-0.2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
               {mainTab === 'risks' ? 'Риски и индексы' : (LAB_SUB_TABS.find(t => t.id === subTab)?.label || 'Анализы')}
             </div>
-            <div style={{ fontSize:12, color:'#fff', marginTop:2, lineHeight:1.3, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
+            <div style={{ fontSize:12, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginTop:2, lineHeight:1.3, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
               {mainTab === 'risks' ? 'ASI · HMI · CR · механизм-модель ТЗ' : `${ruCount(currentLabs.length, RU_MARKERS)} · ${PHASE_LABELS[selectedPhase] || selectedPhase}`}
             </div>
           </div>
-          <div style={{ width:38, height:38, borderRadius:13, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(var(--labs-accent-rgb, 0,230,138),0.14)', border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)', color:LABS_ACCENT, flexShrink:0 }}>
+          <div style={{ width:40, height:40, borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid var(--accent-line, rgba(0,230,138,0.45))', color:'var(--accent, #00e68a)', flexShrink:0 }}>
             <NativeIcon name={mainTab === 'risks' ? 'alertTriangle' : 'flask'} size={18} />
           </div>
         </div>
@@ -1035,21 +1035,21 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               <div style={{ ...LABS_CARD, marginTop:14 }}>
                 <div style={{ display:'flex', alignItems:'center', gap:10, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10, marginBottom:4 }}>
                   <span style={{ fontSize:18 }}>📈</span>
-                  <span style={{ fontSize:15, fontWeight:800, color:'#fff', flex:1 }}>Динамика маркеров</span>
+                  <span style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', flex:1 }}>Динамика маркеров</span>
                   {hasSelection && <span style={{ fontSize:11, color:LABS_ACCENT, fontWeight:800 }}>{selCodes.length} выбрано</span>}
                   <button onClick={() => setChartGridOpen(g => !g)} aria-expanded={chartGridOpen} style={{
-                    marginLeft:'auto', background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)',
-                    borderRadius:999, padding:'10px 14px', fontSize:12, fontWeight:800, color:'#fff', cursor:'pointer', whiteSpace:'nowrap', minHeight:44,
+                    marginLeft:'auto', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    borderRadius:999, padding:'10px 14px', fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', cursor:'pointer', whiteSpace:'nowrap', minHeight:48,
                   }}>{chartGridOpen ? '▲ Скрыть' : '▼ Маркеры'}</button>
                 </div>
                 {chartGridOpen && (<>
                 <div className="labs-filter-row" style={{ display:'flex', gap:8, overflowX:'auto', marginBottom:10, scrollbarWidth:'none', padding:'6px 2px' }}>
                   <button onClick={() => { setChartMarkerSearch(''); setChartFilterSys('all'); }} style={{
-                    padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:44,
-                    background: chartFilterSys === 'all' ? `linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))` : 'rgba(21,38,66,0.60)',
-                    color: chartFilterSys === 'all' ? '#0a1a08' : '#fff',
-                    border: chartFilterSys === 'all' ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-                    boxShadow: chartFilterSys==='all' ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                    padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:48,
+                    background: chartFilterSys === 'all' ? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)',
+                    color: chartFilterSys === 'all' ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                    border: chartFilterSys === 'all' ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    boxShadow: chartFilterSys==='all' ? 'none' : 'none',
                   }}>Все</button>
                   {['hepatic','renal','endocrine','hematologic','cardio','metabolic','reproductive','neuro','other'].map(sys => {
                     const sysMarkers = uniqMarkers.filter(m => {
@@ -1060,10 +1060,10 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     const active = chartFilterSys === sys;
                     return (
                       <button key={sys} onClick={() => setChartFilterSys(prev => prev === sys ? 'all' : sys)} aria-pressed={active} style={{
-                        padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:44,
-                        background: active ? 'var(--accent)' : 'rgba(21,38,66,0.60)',
-                        color: active ? '#000' : '#fff',
-                        border: active ? '1px solid var(--accent)' : '1px solid rgba(140,190,255,0.14)',
+                        padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', flexShrink:0, minHeight:48,
+                        background: active ? 'var(--accent)' : 'var(--surface-2, #181d26)',
+                        color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                        border: active ? '1px solid var(--accent)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}>
                         {sysLabels[sys] || sys}
                       </button>
@@ -1081,27 +1081,27 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                         setChartSelectedCodes(prev => { const next = new Set(prev); if (next.has(m.code)) next.delete(m.code); else next.add(m.code); return next; });
                       }} style={{
                         display:'flex', alignItems:'center', gap:10, padding:'12px 12px', borderRadius:14, cursor:'pointer', textAlign:'left', minHeight:60,
-                        background: isSelected ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.14)' : 'rgba(21,38,66,0.60)',
-                        border: isSelected ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid rgba(140,190,255,0.14)',
-                        boxShadow: isSelected ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.25)' : 'none',
-                        color:'#fff', fontSize:12, transition:'all 0.15s',
+                        background: isSelected ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.14)' : 'var(--surface-2, #181d26)',
+                        border: isSelected ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        boxShadow: isSelected ? 'none' : 'none',
+                        color: 'var(--text, #f8fafc)', fontSize:12, transition:'all 0.15s',
                       }}>
                         <div style={{
                           width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
                           background: isSelected ? 'var(--accent)' : 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)',
-                          color: isSelected ? '#000' : 'var(--accent)', fontSize:11, fontWeight:800,
+                          color: isSelected ? 'var(--accent-contrast, #06281c)' : 'var(--accent)', fontSize:11, fontWeight:800,
                         }}>
                           {isSelected ? '✓' : m.code.slice(0, 2)}
                         </div>
                         <div style={{ minWidth:0 }}>
-                          <div style={{ fontWeight:800, fontSize:13, color:'#fff', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{m.name}</div>
-                          <div style={{ fontSize:11, color:'#fff', marginTop:1 }}>{m.code}</div>
+                          <div style={{ fontWeight:800, fontSize:13, color: 'var(--text, #f8fafc)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{m.name}</div>
+                          <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:1 }}>{m.code}</div>
                         </div>
                       </button>
                     );
                   })}
                   {uniqMarkers.length === 0 && (
-                    <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 30, color: '#fff', fontSize: 12 }}>
+                    <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 30, color: 'var(--text, #f8fafc)', fontSize: 12 }}>
                       Введите анализы во вкладке «Текущие»
                     </div>
                   )}
@@ -1113,7 +1113,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                       {selCodes.map((code, i) => {
                         const info = ucumInfo(code);
                         return (
-                          <span key={code} style={{ display:'flex', alignItems:'center', gap:6, color:'#fff', fontSize:12, fontWeight:700, padding:'6px 10px', borderRadius:999, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(140,190,255,0.10)' }}>
+                          <span key={code} style={{ display:'flex', alignItems:'center', gap:6, color: 'var(--text, #f8fafc)', fontSize:12, fontWeight:700, padding:'6px 10px', borderRadius:999, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                             <span style={{ width:10, height:10, borderRadius:3, background:chartPalette[i % chartPalette.length], flexShrink:0 }} />
                             {info?.name || code}
                           </span>
@@ -1127,7 +1127,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                         return (
                           <g key={f}>
                             <line x1={xBase} y1={y} x2={chartW - 10} y2={y} stroke="rgba(255,255,255,0.04)" strokeWidth={0.5} />
-                            <text x={xBase - 5} y={y + 3} fill="#fff" fontSize={8} textAnchor="end">{(chartMin + f * chartRange).toFixed(1)}</text>
+                            <text x={xBase - 5} y={y + 3} fill="var(--text, #f8fafc)" fontSize={8} textAnchor="end">{(chartMin + f * chartRange).toFixed(1)}</text>
                           </g>
                         );
                       })}
@@ -1137,7 +1137,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                         const perBarW = selCodes.length > 1 ? groupW / selCodes.length : groupW;
                         return (
                           <g key={date}>
-                            <text x={x + barW / 2} y={chartH + 12} fill="#fff" fontSize={8} textAnchor="middle">{date.slice(5)}</text>
+                            <text x={x + barW / 2} y={chartH + 12} fill="var(--text, #f8fafc)" fontSize={8} textAnchor="middle">{date.slice(5)}</text>
                             {selCodes.map((code, ci) => {
                               const pts = seriesByCode[code] || [];
                               const pt = pts.find(p => p.date === date);
@@ -1161,14 +1161,14 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     </svg>
                     <div style={{ marginTop:10, textAlign:'center' }}>
                       <button onClick={() => setChartSelectedCodes(new Set())} style={{
-                        fontSize:12, fontWeight:800, color:'#fff', background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)',
-                        borderRadius:999, padding:'10px 18px', cursor:'pointer', minHeight:44,
+                        fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        borderRadius:999, padding:'10px 18px', cursor:'pointer', minHeight:48,
                       }}>✕ Сбросить выбор</button>
                     </div>
                   </div>
                 ) : (
                   <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 160, padding: 20 }}>
-                    <div style={{ textAlign: 'center', fontSize: 11, color: '#fff' }}>
+                    <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                       <div style={{ fontSize: 28, marginBottom: 10 }}>📊</div>
                       Выберите 1+ маркеров для сравнения
                     </div>
@@ -1191,19 +1191,19 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 <button key={key} onClick={() => handlePhaseChange(key)} aria-pressed={active} style={{
                   display:'flex', alignItems:'center', gap:12, padding:'12px 16px', borderRadius:14, minHeight:56, flexShrink:0, scrollSnapAlign:'start',
                   whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.18s ease',
-                  background: active ? 'linear-gradient(135deg, rgba(var(--labs-accent-rgb, 0,230,138),0.18) 0%, rgba(var(--labs-accent-rgb, 0,230,138),0.06) 100%)' : 'rgba(21,38,66,0.60)',
-                  border: active ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid rgba(140,190,255,0.14)',
-                  boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.28)' : 'none',
-                  color: '#fff',
+                  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  border: active ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  boxShadow: active ? 'none' : 'none',
+                  color: 'var(--text, #f8fafc)',
                 }}>
                   <span style={{
                     width:18, height:18, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center',
                     border: active ? '2px solid var(--labs-accent, #00e68a)' : '2px solid rgba(255,255,255,0.22)',
                     background: active ? 'var(--labs-accent, #00e68a)' : 'transparent',
                   }}>
-                    {active && <span style={{ width:8, height:8, borderRadius:'50%', background:'#0a1a08' }} />}
+                    {active && <span style={{ width:8, height:8, borderRadius:'50%', background:'var(--accent-contrast, #06281c)' }} />}
                   </span>
-                  <span style={{ fontSize:13, fontWeight:800, color: active ? 'var(--labs-accent, #00e68a)' : '#fff' }}>{label}</span>
+                  <span style={{ fontSize:13, fontWeight:800, color: active ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))' }}>{label}</span>
                 </button>
               );
             })}
@@ -1214,7 +1214,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
             <div style={{ marginBottom:10, padding:'12px 12px', borderRadius:14, background:'rgba(239,68,68,0.10)', border:'1px solid rgba(239,68,68,0.25)', borderLeft:'3px solid #ef4444' }}>
               <div style={{ fontWeight:800, fontSize:13, color:'#ef4444', marginBottom:6 }}>⚠️ Критические изменения трендов ({trendAlertList.length})</div>
               {trendAlertList.slice(0,5).map(a => (
-                <div key={a.code} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'6px 0', color:'#fff', fontSize:12 }}>
+                <div key={a.code} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'6px 0', color: 'var(--text, #f8fafc)', fontSize:12 }}>
                   <span style={{ fontWeight:600 }}>{a.name}</span>
                   <span style={{ color: a.direction === 'up' ? '#ef4444' : '#22c55e', fontWeight:800, whiteSpace:'nowrap' }}>
                     {a.direction === 'up' ? '↑' : '↓'} {a.significance}
@@ -1222,7 +1222,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 </div>
               ))}
               {trendAlertList.length > 5 && (
-                <div style={{ fontSize:11, color:'#fff', marginTop:6 }}>
+                <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:6 }}>
                   +{trendAlertList.length - 5} дополнительных — перейдите во вкладку «Тренды»
                 </div>
               )}
@@ -1232,19 +1232,19 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
           {/* Action buttons — TOP APK: 52px CTA, стекло + левая кромка, auto-fit */}
           <div className="labs-actions" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(160px, 1fr))', gap:8, marginBottom:10 }}>
             <button onClick={() => setShowLabInput(true)} style={{
-              padding:'14px 12px', borderRadius:16, cursor:'pointer', fontWeight:800, fontSize:13, minHeight:52,
-              background:'linear-gradient(180deg, rgba(21,38,66,0.78), rgba(12,23,40,0.78))',
-              border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.30)', borderLeft:'3px solid var(--labs-accent, #00e68a)', color:'#fff',
-              boxShadow:'0 8px 22px rgba(0,0,0,0.40)',
+              padding:'14px 12px', borderRadius: 'var(--ath-radius, 14px)', cursor:'pointer', fontWeight:800, fontSize:13, minHeight:52,
+              background:'var(--surface-1, #12161d)',
+              border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.30)', borderLeft:'3px solid var(--labs-accent, #00e68a)', color: 'var(--text, #f8fafc)',
+              boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
               display:'flex', alignItems:'center', justifyContent:'center', gap:8,
             }}>
               <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(var(--labs-accent-rgb, 0,230,138),0.14)', border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)', fontSize:15, flexShrink:0 }}>➕</span> Добавить анализы
             </button>
             <button onClick={handleNewLabs} style={{
-              padding:'14px 12px', borderRadius:16, cursor:'pointer', fontWeight:800, fontSize:13, minHeight:52,
-              background:'linear-gradient(180deg, rgba(21,38,66,0.78), rgba(12,23,40,0.78))',
-              border:'1px solid rgba(59,130,246,0.30)', borderLeft:'3px solid #3b82f6', color:'#fff',
-              boxShadow:'0 8px 22px rgba(0,0,0,0.40)',
+              padding:'14px 12px', borderRadius: 'var(--ath-radius, 14px)', cursor:'pointer', fontWeight:800, fontSize:13, minHeight:52,
+              background:'var(--surface-1, #12161d)',
+              border:'1px solid rgba(59,130,246,0.30)', borderLeft:'3px solid #3b82f6', color: 'var(--text, #f8fafc)',
+              boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
               display:'flex', alignItems:'center', justifyContent:'center', gap:8,
             }}>
               <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(59,130,246,0.14)', border:'1px solid rgba(59,130,246,0.22)', fontSize:15, flexShrink:0 }}>📋</span> Новые анализы (фаза)
@@ -1258,10 +1258,10 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" style={{ display:'none' }}
               onChange={e => { const f = e.target.files?.[0]; e.currentTarget.value = ''; if (f) handleFileUpload(f); }} />
             <button onClick={() => setShowImport(true)} style={{
-              width:'100%', padding:'14px 14px', borderRadius:16, border:'1px solid transparent',
-              background:'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))',
-              color:'#0a1a08', fontWeight:800, fontSize:14, cursor:'pointer', minHeight:52,
-              boxShadow:'0 8px 24px rgba(var(--labs-accent-rgb, 0,230,138),0.35)',
+              width:'100%', padding:'14px 14px', borderRadius: 'var(--ath-radius, 14px)', border:'1px solid transparent',
+              background:'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+              color: 'var(--accent-contrast, #06281c)', fontWeight:800, fontSize:14, cursor:'pointer', minHeight:52,
+              boxShadow: 'none',
               display:'flex', alignItems:'center', justifyContent:'center', gap:8,
             }}>
               <span style={{ fontSize:17 }}>📄</span> Импорт анализов (PDF / фото / текст)
@@ -1272,17 +1272,17 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
           {showNewLabsInline && (
             <div className="card" style={{ marginBottom: 10, padding: 10, border: '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.25)' }}>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginBottom:10 }}>
-                <span style={{ fontWeight:800, fontSize:14, color:'#fff' }}>📋 Новые анализы — {PHASE_LABELS[selectedPhase]}</span>
+                <span style={{ fontWeight:800, fontSize:14, color: 'var(--text, #f8fafc)' }}>📋 Новые анализы — {PHASE_LABELS[selectedPhase]}</span>
                 <button onClick={() => { setShowNewLabsInline(false); setBatchValues({}); }} aria-label="Закрыть ввод" style={{
-                  background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)', color:'#fff',
-                  borderRadius:999, minWidth:44, minHeight:44, padding:'10px 14px', fontSize:13, fontWeight:800, cursor:'pointer', flexShrink:0,
+                  background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)',
+                  borderRadius:999, minWidth:44, minHeight:48, padding:'10px 14px', fontSize:13, fontWeight:800, cursor:'pointer', flexShrink:0,
                 }}>✕</button>
               </div>
               {Object.entries(labsBySystem).map(([system, codes]) => (
                 <div key={system} style={{ marginBottom:8 }}>
                   <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:6 }}>
                     <div style={{ width:10, height:10, borderRadius:'50%', background: sysColors[system] || '#6b7280', flexShrink:0 }} />
-                    <span style={{ fontSize:12, fontWeight:800, color:'#fff' }}>{sysLabels[system] || system}</span>
+                    <span style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{sysLabels[system] || system}</span>
                   </div>
                   <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
                     {codes.map(code => {
@@ -1291,11 +1291,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                       return (
                         <div key={code} style={{
                           display:'flex', alignItems:'center', gap:6, padding:'8px 10px', borderRadius:12, minHeight:48,
-                          background: filled ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)' : 'rgba(21,38,66,0.60)',
-                          border: filled ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.30)' : '1px solid rgba(140,190,255,0.14)',
+                          background: filled ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)' : 'var(--surface-2, #181d26)',
+                          border: filled ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.30)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           transition:'all 0.15s',
                         }}>
-                          <span style={{ fontSize:12, fontWeight: filled ? 800 : 600, color: filled ? 'var(--accent)' : '#fff' }}>
+                          <span style={{ fontSize:12, fontWeight: filled ? 800 : 600, color: filled ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                             {filled ? '✓' : '○'} {info?.name || code}
                           </span>
                           <input
@@ -1305,11 +1305,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                             type="number"
                             aria-label={info?.name || code}
                             style={{
-                              width:64, padding:'8px 8px', background:'rgba(0,0,0,0.30)', border:'1px solid rgba(140,190,255,0.16)', minHeight:40,
+                              width:64, padding:'8px 8px', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', minHeight:48,
                               borderRadius:10, color:'var(--accent)', fontSize:13, fontWeight:800, textAlign:'right',
                             }}
                           />
-                          <span style={{ fontSize:10, color:'#fff', minWidth:20, fontWeight:700 }}>{info?.prefUnit || ''}</span>
+                          <span style={{ fontSize:10, color: 'var(--text, #f8fafc)', minWidth:20, fontWeight:700 }}>{info?.prefUnit || ''}</span>
                         </div>
                       );
                     })}
@@ -1318,53 +1318,53 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               ))}
               <div style={{ display:'flex', gap:8, marginTop:10 }}>
                 <button onClick={() => { setShowNewLabsInline(false); setBatchValues({}); }} style={{
-                  flex:1, padding:'12px 14px', borderRadius:14, border:'1px solid rgba(140,190,255,0.14)', minHeight:48,
-                  background:'rgba(21,38,66,0.60)', color:'#fff', fontWeight:800, fontSize:13, cursor:'pointer',
+                  flex:1, padding:'12px 14px', borderRadius:14, border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', minHeight:48,
+                  background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontWeight:800, fontSize:13, cursor:'pointer',
                 }}>✕ Отмена</button>
                 <button onClick={handleBatchSave} style={{
                   flex:1, padding:'12px 14px', borderRadius:14, border:'none', minHeight:48,
-                  background:'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))', color:'#0a1a08', fontWeight:800, fontSize:13, cursor:'pointer',
-                  boxShadow:'0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)',
+                  background:'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', fontWeight:800, fontSize:13, cursor:'pointer',
+                  boxShadow: 'none',
                 }}>✓ Сохранить все</button>
               </div>
             </div>
           )}
 
           {/* Penalty card — TOP APK 44px */}
-          <div className="card" style={{ marginBottom:10, padding:14, borderRadius:16, background: anyNoLabs ? 'rgba(239,68,68,0.10)' : 'linear-gradient(180deg, rgba(21,38,66,0.72), rgba(12,23,40,0.72))', border: anyNoLabs ? '1px solid rgba(239,68,68,0.30)' : '1px solid rgba(140,190,255,0.14)', borderLeft:`3px solid ${anyNoLabs ? '#ef4444' : LABS_ACCENT}` }}>
+          <div className="card" style={{ marginBottom:10, padding:14, borderRadius: 'var(--ath-radius, 14px)', background: anyNoLabs ? 'rgba(239,68,68,0.10)' : 'var(--surface-1, #12161d)', border: anyNoLabs ? '1px solid rgba(239,68,68,0.30)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderLeft:`3px solid ${anyNoLabs ? '#ef4444' : LABS_ACCENT}` }}>
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:10, marginBottom:6 }}>
-              <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>⚠️ Штраф за отсутствие анализов</span>
+              <span style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>⚠️ Штраф за отсутствие анализов</span>
               <button onClick={toggleGlobalNoLabs} aria-pressed={globalNoLabs} style={{
-                padding:'10px 16px', borderRadius:999, cursor:'pointer', fontWeight:800, fontSize:12, minHeight:44, flexShrink:0,
-                background: globalNoLabs ? 'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))' : '#ef4444', color: globalNoLabs ? '#0a1a08' : '#fff', border:'none',
-                boxShadow: globalNoLabs ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                padding:'10px 16px', borderRadius:999, cursor:'pointer', fontWeight:800, fontSize:12, minHeight:48, flexShrink:0,
+                background: globalNoLabs ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : '#ef4444', color: globalNoLabs ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))', border:'none',
+                boxShadow: globalNoLabs ? 'none' : 'none',
               }}>
                 {globalNoLabs ? '✅ Применён' : '🚫 Без анализов'}
               </button>
             </div>
             {anyNoLabs ? (
-              <div style={{ fontSize:12, color:'#fff', fontWeight:600 }}>Штраф ×{penalty.totalMultiplier.toFixed(2)} — коэффициент на все риски</div>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:600 }}>Штраф ×{penalty.totalMultiplier.toFixed(2)} — коэффициент на все риски</div>
             ) : (
-              <div style={{ fontSize:12, color:'#fff' }}>Нажмите чтобы применить штраф или введите анализы</div>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)' }}>Нажмите чтобы применить штраф или введите анализы</div>
             )}
           </div>
 
           {/* Required labs progress — TOP APK чипы 44px */}
-          <div className="card" style={{ marginBottom:10, padding:14, borderRadius:16 }}>
+          <div className="card" style={{ marginBottom:10, padding:14, borderRadius: 'var(--ath-radius, 14px)' }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginBottom:8 }}>
-              <span style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{PHASE_LABELS[selectedPhase]}</span>
+              <span style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{PHASE_LABELS[selectedPhase]}</span>
               <span style={{ fontSize:12, fontWeight:800, color: completionPct === 100 ? 'var(--accent)' : completionPct > 50 ? '#eab308' : '#ef4444', fontVariantNumeric:'tabular-nums' }}>
                 Готово {submittedCount}/{requiredLabs.length}
               </span>
             </div>
-            <div style={{ background:'rgba(255,255,255,0.08)', borderRadius:999, height:8, overflow:'hidden', marginBottom:10 }}>
+            <div style={{ background:'var(--surface-2, #181d26)', borderRadius:999, height:8, overflow:'hidden', marginBottom:10 }}>
               <div style={{ width:`${completionPct}%`, height:'100%', background: completionPct === 100 ? 'var(--accent)' : '#eab308', borderRadius:999, transition:'width 0.4s ease' }} />
             </div>
             {Object.entries(labsBySystem).map(([system, codes]) => (
               <div key={system} style={{ marginBottom:8 }}>
                 <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6 }}>
                   <div style={{ width:10, height:10, borderRadius:'50%', background: sysColors[system] || '#6b7280', flexShrink:0 }} />
-                  <span style={{ fontSize:12, fontWeight:800, color:'#fff' }}>{sysLabels[system] || system}</span>
+                  <span style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{sysLabels[system] || system}</span>
                 </div>
                 <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
                   {codes.map(code => {
@@ -1379,10 +1379,10 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     const isLow = latest && info ? (latest.value * (info.coeff || 1)) < (refLln ?? -Infinity) : false;
                     return (
                       <button key={code} onClick={() => { setInputCode(code); setInputUnit(info?.prefUnit || ''); setShowLabInput(true); }} style={{
-                        padding:'8px 12px', borderRadius:12, fontSize:12, cursor:'pointer', transition:'all 0.15s', minHeight:40,
-                        background: isSubmitted ? (isHigh ? 'rgba(239,68,68,0.14)' : isLow ? 'rgba(249,115,22,0.14)' : 'rgba(var(--labs-accent-rgb, 0,230,138),0.10)') : 'rgba(21,38,66,0.60)',
-                        border: isSubmitted ? (isHigh ? '1px solid rgba(239,68,68,0.35)' : isLow ? '1px solid rgba(249,115,22,0.35)' : '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)') : '1px solid rgba(140,190,255,0.14)',
-                        color: isSubmitted ? (isHigh ? '#ef4444' : isLow ? '#f97316' : 'var(--accent)') : '#fff',
+                        padding:'8px 12px', borderRadius:12, fontSize:12, cursor:'pointer', transition:'all 0.15s', minHeight:48,
+                        background: isSubmitted ? (isHigh ? 'rgba(239,68,68,0.14)' : isLow ? 'rgba(249,115,22,0.14)' : 'rgba(var(--labs-accent-rgb, 0,230,138),0.10)') : 'var(--surface-2, #181d26)',
+                        border: isSubmitted ? (isHigh ? '1px solid rgba(239,68,68,0.35)' : isLow ? '1px solid rgba(249,115,22,0.35)' : '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)') : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: isSubmitted ? (isHigh ? '#ef4444' : isLow ? '#f97316' : 'var(--accent)') : 'var(--text, #f8fafc)',
                         fontWeight: isSubmitted ? 800 : 600,
                       }}>
                         {isSubmitted ? (isHigh ? '↑' : isLow ? '↓' : '✓') : '○'} {info?.name || code}
@@ -1394,7 +1394,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               </div>
             ))}
             {missingLabs.length > 0 && missingLabs.length < requiredLabs.length && (
-              <div style={{ marginTop:6, padding:'10px 12px', background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.16)', borderRadius:12, fontSize:12, color:'#fff', lineHeight:1.5 }}>
+              <div style={{ marginTop:6, padding:'10px 12px', background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.16)', borderRadius:12, fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>
                 Не сдано: {missingLabs.slice(0, 8).join(', ')}{missingLabs.length > 8 ? ` +${missingLabs.length - 8}` : ''}
               </div>
             )}
@@ -1412,8 +1412,8 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
           {['baseline','pct','post_pct'].includes(selectedPhase) && (
             <div style={{ marginTop:10, display:'flex', flexDirection:'column', gap:10 }}>
               <div className="card" style={{ ...LABS_CARD, borderLeft:'3px solid #ec4899' }}>
-                <h4 style={{ margin:'0 0 8px', fontSize:15, fontWeight:800, color:'#fff', borderLeft:'3px solid #ec4899', paddingLeft:10 }}>🧬 Фертильность — расширенная спермограмма</h4>
-                <div style={{ fontSize:12, color:'#fff', marginBottom:8 }}>
+                <h4 style={{ margin:'0 0 8px', fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', borderLeft:'3px solid #ec4899', paddingLeft:10 }}>🧬 Фертильность — расширенная спермограмма</h4>
+                <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:8 }}>
                   Фаза: <b>{PHASE_LABELS[selectedPhase] || selectedPhase}</b>
                 </div>
                 <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(160px, 1fr))', gap:8 }}>
@@ -1443,7 +1443,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               </div>
 
               <div className="card" style={{ ...LABS_CARD, borderLeft:'3px solid #8b5cf6' }}>
-                <h4 style={{ margin:'0 0 8px', fontSize:15, fontWeight:800, color:'#fff', borderLeft:'3px solid #8b5cf6', paddingLeft:10 }}>🧬 Ингибин B и гормональный профиль</h4>
+                <h4 style={{ margin:'0 0 8px', fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', borderLeft:'3px solid #8b5cf6', paddingLeft:10 }}>🧬 Ингибин B и гормональный профиль</h4>
                 <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(160px, 1fr))', gap:8 }}>
                   <PopupNumber label="Ингибин B (pg/mL)" value={parseFloat(fertSperm.inhb||'')||0} min={0} max={500} step={1} suffix="pg/mL" onChange={v => updateFert('inhb', String(v))} />
                   <PopupNumber label="АМГ (ng/mL)" value={parseFloat(fertSperm.amh||'')||0} min={0} max={20} step={0.1} suffix="ng/mL" onChange={v => updateFert('amh', String(v))} />
@@ -1458,8 +1458,8 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               </div>
 
               <div className="card" style={{ ...LABS_CARD, borderLeft:'3px solid #22c55e' }}>
-                <h4 style={{ margin:'0 0 10px', fontSize:15, fontWeight:800, color:'#fff', borderLeft:'3px solid #22c55e', paddingLeft:10 }}>📋 Нормы ВОЗ 2021</h4>
-                <div style={{ display:'flex', flexDirection:'column', gap:6, fontSize:12, color:'#fff' }}>
+                <h4 style={{ margin:'0 0 10px', fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', borderLeft:'3px solid #22c55e', paddingLeft:10 }}>📋 Нормы ВОЗ 2021</h4>
+                <div style={{ display:'flex', flexDirection:'column', gap:6, fontSize:12, color: 'var(--text, #f8fafc)' }}>
                   {([
                     ['Объём эякулята','≥1.4 мл','#22c55e'],['Концентрация','≥16 млн/мл','#22c55e'],
                     ['Подвижность (PR+NP)','≥42%','#22c55e'],['Прогрессивная (PR)','≥30%','#22c55e'],
@@ -1467,7 +1467,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     ['Лейкоциты','<1 млн/мл','#22c55e'],['DFI','<30% (идеал <15%)','#f59e0b'],
                     ['Ингибин B','>80 pg/mL','#22c55e'],['pH','7.2-8.0','#22c55e'],
                   ] as [string,string,string][]).map(([k,v,c]) => (
-                    <div key={k} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'10px 12px', borderRadius:12, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(140,190,255,0.10)', minHeight:44 }}>
+                    <div key={k} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'10px 12px', borderRadius:12, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', minHeight:48 }}>
                       <span style={{ fontWeight:600 }}>{k}</span><span style={{ fontWeight:800, color:c, textAlign:'right' }}>{v}</span>
                     </div>
                   ))}
@@ -1493,11 +1493,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               return (
                 <button key={v.id} onClick={() => setJournalSubView(v.id)} aria-pressed={active} style={{
                   padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800,
-                  whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.2s', flexShrink:0, minHeight:44,
-                  background: active ? `linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))` : 'rgba(21,38,66,0.60)',
-                  color: active ? '#0a1a08' : '#fff',
-                  border: active ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-                  boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                  whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.2s', flexShrink:0, minHeight:48,
+                  background: active ? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)',
+                  color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                  border: active ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  boxShadow: active ? 'none' : 'none',
                 }}>
                   {v.icon} {v.label}
                 </button>
@@ -1539,24 +1539,24 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   setLabArchive(u);
                   try { localStorage.setItem('he_lab_reports', JSON.stringify(u)); localStorage.setItem('he_labs_report_current', JSON.stringify(r)); } catch { }
                   setLabReportGenerated(true);
-                }} style={{ padding:'14px 16px', borderRadius:16, cursor:'pointer', fontWeight:800, fontSize:14, minHeight:52, background:'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))', color:'#0a1a08', border:'none', flex:1, boxShadow:'0 8px 24px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' }}>📄 Сгенерировать отчёт</button>
-                <button onClick={() => { try { localStorage.removeItem('he_lab_reports'); localStorage.removeItem('he_labs_report_current'); setLabArchive([]); setLabReportGenerated(false); } catch {} }} style={{ padding:'14px 14px', borderRadius:16, cursor:'pointer', fontWeight:800, fontSize:13, minHeight:52, background:'rgba(239,68,68,0.10)', color:'#ef4444', border:'1px solid rgba(239,68,68,0.25)' }}>🗑</button>
+                }} style={{ padding:'14px 16px', borderRadius: 'var(--ath-radius, 14px)', cursor:'pointer', fontWeight:800, fontSize:14, minHeight:52, background:'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', border:'none', flex:1, boxShadow: 'none' }}>📄 Сгенерировать отчёт</button>
+                <button onClick={() => { try { localStorage.removeItem('he_lab_reports'); localStorage.removeItem('he_labs_report_current'); setLabArchive([]); setLabReportGenerated(false); } catch {} }} style={{ padding:'14px 14px', borderRadius: 'var(--ath-radius, 14px)', cursor:'pointer', fontWeight:800, fontSize:13, minHeight:52, background:'rgba(239,68,68,0.10)', color:'#ef4444', border:'1px solid rgba(239,68,68,0.25)' }}>🗑</button>
               </div>
               {labReportGenerated && (
                 <div style={{ ...LABS_CARD, marginBottom:10 }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginBottom:8 }}>
                     <span style={{ fontSize:14, fontWeight:800, color:LABS_ACCENT }}>✅ Отчёт сгенерирован</span>
-                    <span style={{ fontSize:11, color:'#fff' }}>{new Date().toLocaleString()}</span>
+                    <span style={{ fontSize:11, color: 'var(--text, #f8fafc)' }}>{new Date().toLocaleString()}</span>
                   </div>
-                  <div style={{ fontSize:12, color:'#fff' }}><b>Маркеров:</b> {labs.length} ({reportVerdicts.deviationCount} с откл.{reportVerdicts.unprovenCount > 0 ? `, ${reportVerdicts.unprovenCount} без вывода` : ''})</div>
+                  <div style={{ fontSize:12, color: 'var(--text, #f8fafc)' }}><b>Маркеров:</b> {labs.length} ({reportVerdicts.deviationCount} с откл.{reportVerdicts.unprovenCount > 0 ? `, ${reportVerdicts.unprovenCount} без вывода` : ''})</div>
                   <div style={{ maxHeight:200, overflowY:'auto', marginTop:8, display:'flex', flexDirection:'column', gap:4 }}>
                     {labs.map((l:any,i:number) => (
-                      <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'8px 10px', borderRadius:10, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(140,190,255,0.10)', fontSize:12, color:'#fff', minHeight:44 }}>
+                      <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, padding:'8px 10px', borderRadius:10, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:12, color: 'var(--text, #f8fafc)', minHeight:48 }}>
                         <span style={{ fontWeight:600 }}>{l.name||l.code}</span><span style={{ fontWeight:800, fontVariantNumeric:'tabular-nums' }}>{labValueLabel(l.value, l.bound)} {l.unit}</span>
                       </div>
                     ))}
                   </div>
-                  <div style={{ fontSize:11, color:'#fff', textAlign:'center', marginTop:8 }}>Сохранено в архив. Доступно в Профиле → Отчёты.</div>
+                  <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', textAlign:'center', marginTop:8 }}>Сохранено в архив. Доступно в Профиле → Отчёты.</div>
                   <div style={{ display:'flex', gap:8, marginTop:10, flexWrap:'wrap' }}>
                     <button onClick={() => {
                       const txt = `Анализы ${localIsoDate()} · ${ruCount(labs.length, RU_MARKERS)} (${reportVerdicts.deviationCount} с откл.${reportVerdicts.unprovenCount > 0 ? `, ${reportVerdicts.unprovenCount} без вывода` : ''})\n` + labs.map((l: any) => {
@@ -1564,39 +1564,39 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                         return `${l.name || l.code}: ${labValueLabel(l.value, l.bound)} ${l.unit || ''} (${l.date || ''})${verdict ? ` — ${verdict}` : ''}`;
                       }).join('\n');
                       void copyOrShareText(txt, 'Анализы').then(o => flashShare(shareOutcomeLabel(o)));
-                    }} style={{ flex:1, minHeight:44, padding:'10px 14px', borderRadius:12, cursor:'pointer', fontWeight:800, fontSize:12, background:'rgba(59,130,246,0.12)', border:'1px solid rgba(59,130,246,0.30)', color:'#fff' }}>📋 Копия / Share</button>
+                    }} style={{ flex:1, minHeight:48, padding:'10px 14px', borderRadius:12, cursor:'pointer', fontWeight:800, fontSize:12, background:'rgba(59,130,246,0.12)', border:'1px solid rgba(59,130,246,0.30)', color: 'var(--text, #f8fafc)' }}>📋 Копия / Share</button>
                     <button onClick={() => {
                       const csv = 'code;name;value;unit;date;verdict\n' + labs.map((l: any) => `${l.code};${(l.name || l.code).replace(/;/g, ',')};${labValueLabel(l.value, l.bound)};${l.unit || ''};${l.date || ''};${labVerdict(l.code)}`).join('\n');
                       void saveCsvApk(`labs-${localIsoDate()}.csv`, csv).then(o => flashShare(shareOutcomeLabel(o)));
-                    }} style={{ flex:1, minHeight:44, padding:'10px 14px', borderRadius:12, cursor:'pointer', fontWeight:800, fontSize:12, background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)', color:'#fff' }}>📥 CSV</button>
+                    }} style={{ flex:1, minHeight:48, padding:'10px 14px', borderRadius:12, cursor:'pointer', fontWeight:800, fontSize:12, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>📥 CSV</button>
                   </div>
-                  {shareStatus && <div role="status" style={{ fontSize:11, color:'#fff', textAlign:'center', marginTop:6 }}>{shareStatus}</div>}
+                  {shareStatus && <div role="status" style={{ fontSize:11, color: 'var(--text, #f8fafc)', textAlign:'center', marginTop:6 }}>{shareStatus}</div>}
                 </div>
               )}
               {labArchive.length > 0 && (
                 <div>
-                  <div style={{ fontSize:14, fontWeight:800, color:'#fff', marginBottom:8, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>📦 Архив ({labArchive.length})</div>
+                  <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:8, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>📦 Архив ({labArchive.length})</div>
                   {labArchive.slice(0,20).map((r:any) => (
-                    <div key={r.id} onClick={() => setSelectedArchivedLabReport(selectedArchivedLabReport?.id === r.id ? null : r)} style={{ borderRadius:14, padding:'12px 12px', marginBottom:8, background: selectedArchivedLabReport?.id === r.id ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.10)' : 'linear-gradient(180deg, rgba(21,38,66,0.60), rgba(12,23,40,0.60))', border:'1px solid rgba(140,190,255,0.12)', borderLeft:`3px solid ${LABS_ACCENT}`, fontSize:12, cursor:'pointer', minHeight:52 }}>
+                    <div key={r.id} onClick={() => setSelectedArchivedLabReport(selectedArchivedLabReport?.id === r.id ? null : r)} style={{ borderRadius:14, padding:'12px 12px', marginBottom:8, background: selectedArchivedLabReport?.id === r.id ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.10)' : 'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderLeft:`3px solid ${LABS_ACCENT}`, fontSize:12, cursor:'pointer', minHeight:52 }}>
                       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
                         <span style={{ color:LABS_ACCENT, fontWeight:800, fontSize:13 }}>{r.date}</span>
-                        <span style={{ color:'#fff', fontSize:12 }}>{r.totalMarkers} марк. · {r.abnormalCount || 0} откл.{r.unprovenCount ? ` · ${r.unprovenCount} без вывода` : ''}</span>
+                        <span style={{ color: 'var(--text, #f8fafc)', fontSize:12 }}>{r.totalMarkers} марк. · {r.abnormalCount || 0} откл.{r.unprovenCount ? ` · ${r.unprovenCount} без вывода` : ''}</span>
                       </div>
                       {selectedArchivedLabReport?.id === r.id && (
                         <div style={{ marginTop:8, padding:10, background:'rgba(0,0,0,0.20)', borderRadius:10 }}>
                             <div style={{ fontSize:12, fontWeight:800, color:LABS_ACCENT, marginBottom:6, display:'flex', alignItems:'center', gap:6 }}><NativeIcon name="file" size={12} /> Отчёт от {r.date}</div>
                           {(r.labs||[]).map((l:any, i:number) => (
-                            <div key={i} style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:12, padding:'4px 0', color:'#fff' }}>
+                            <div key={i} style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:12, padding:'4px 0', color: 'var(--text, #f8fafc)' }}>
                               <span>{l.name || l.code}</span>
                               <span style={{ fontWeight:700 }}>{labValueLabel(l.value, l.bound)} {l.unit}{l.verdict ? ` · ${l.verdict}` : ''}</span>
                             </div>
                           ))}
                           {r.trends && (
-                            <div style={{ marginTop:8, paddingTop:8, borderTop:'1px solid rgba(255,255,255,0.08)' }}>
+                            <div style={{ marginTop:8, paddingTop:8, borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                               <div style={{ fontSize:12, fontWeight:800, color:'var(--accent)', marginBottom:4 }}>📈 Тренды</div>
-                              <div style={{ fontSize:12, color:'#fff', marginBottom:4, lineHeight:1.5 }}>{r.trends.summary}</div>
+                              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:4, lineHeight:1.5 }}>{r.trends.summary}</div>
                               {r.trends.insights?.map((insight: string, i: number) => (
-                                <div key={i} style={{ fontSize:12, color:'#fff', padding:'2px 0', lineHeight:1.5 }}>{insight}</div>
+                                <div key={i} style={{ fontSize:12, color: 'var(--text, #f8fafc)', padding:'2px 0', lineHeight:1.5 }}>{insight}</div>
                               ))}
                               {r.trends.worsened?.length > 0 && (
                                 <div style={{ fontSize:12, color:'#ef4444', marginTop:4 }}>⚠️ Ухудшения: {r.trends.worsened.map((w: any) => `${w.name} ${w.direction === 'up' ? '↑' : '↓'}`).join(', ')}</div>
@@ -1615,8 +1615,8 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               {!labReportGenerated && labArchive.length === 0 && (
                 <div style={{ ...LABS_CARD, textAlign:'center', padding:24 }}>
                   <div style={{ fontSize:28, marginBottom:8 }}>📄</div>
-                  <div style={{ fontSize:14, fontWeight:800, color:'#fff', marginBottom:4 }}>Нет отчётов</div>
-                  <div style={{ fontSize:12, color:'#fff' }}>Нажмите «Сгенерировать отчёт»</div>
+                  <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:4 }}>Нет отчётов</div>
+                  <div style={{ fontSize:12, color: 'var(--text, #f8fafc)' }}>Нажмите «Сгенерировать отчёт»</div>
                 </div>
               )}
             </div>
@@ -1628,7 +1628,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0' }}>
                 <span style={{ fontSize: 18 }}>📦</span>
                 <span style={{ fontSize: 14, fontWeight: 700 }}>Архив результатов</span>
-                <span style={{ fontSize: 11, color: '#fff', marginLeft: 'auto' }}>{archiveLabs.length} записей • {new Set(archiveLabs.map(l => l.code.toUpperCase())).size} тестов</span>
+                <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginLeft: 'auto' }}>{archiveLabs.length} записей • {new Set(archiveLabs.map(l => l.code.toUpperCase())).size} тестов</span>
               </div>
               {/* Фазу не передаю: архив — это старые даты, а фаза посчитана на
                   сегодня. Женские E2/ЛГ/ФСГ покажут объединение фаз («по фазе»),
@@ -1685,9 +1685,9 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
           <div style={{ padding:'12px 0' }}>
             <div style={{ ...LABS_CARD, marginBottom:10 }}>
               <div style={{ display:'flex', alignItems:'center', gap:10, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10, marginBottom:4 }}>
-                <div style={{ fontSize:15, fontWeight:800, color:'#fff' }}>📈 Динамика маркеров ({report.trends.length})</div>
+                <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)' }}>📈 Динамика маркеров ({report.trends.length})</div>
               </div>
-              <div style={{ fontSize:12, color:'#fff', lineHeight:1.5 }}>{report.summary}</div>
+              <div style={{ fontSize:12, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight:1.5 }}>{report.summary}</div>
             </div>
             {report.trends.length > 0 && (
               <div className="labs-filter-row" style={{ display:'flex', gap:8, overflowX:'auto', padding:'2px 2px 8px', scrollbarWidth:'none', marginBottom:4 }}>
@@ -1695,31 +1695,31 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     const active = trendFilter === f;
                     return (
                       <button key={f} onClick={() => setTrendFilter(f)} aria-pressed={active} style={{
-                        padding:'10px 14px', borderRadius:999, fontSize:11, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', minHeight:44, flexShrink:0,
-                        background: active ? `linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))` : 'rgba(21,38,66,0.60)',
-                        color: active ? '#0a1a08' : '#fff',
-                        border: active ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-                        boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                        padding:'10px 14px', borderRadius:999, fontSize:11, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', minHeight:48, flexShrink:0,
+                        background: active ? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)',
+                        color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                        border: active ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        boxShadow: active ? 'none' : 'none',
                       }}>
                         {f === 'all' ? 'Все' : f === 'significant' ? 'Значимые' : f === 'critical' ? 'Критические' : f === 'worsened' ? 'Ухудшения' : 'Улучшения'}
                       </button>
                     );
                   })}
                   <button onClick={() => { setTrendSystemFilter('all'); }} style={{
-                    padding:'10px 14px', borderRadius:999, fontSize:11, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', minHeight:44, flexShrink:0,
-                    background: trendSystemFilter === 'all' ? 'var(--accent)' : 'rgba(21,38,66,0.60)',
-                    color: trendSystemFilter === 'all' ? '#000' : '#fff',
-                    border: trendSystemFilter === 'all' ? '1px solid var(--accent)' : '1px solid rgba(140,190,255,0.14)',
+                    padding:'10px 14px', borderRadius:999, fontSize:11, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', minHeight:48, flexShrink:0,
+                    background: trendSystemFilter === 'all' ? 'var(--accent)' : 'var(--surface-2, #181d26)',
+                    color: trendSystemFilter === 'all' ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                    border: trendSystemFilter === 'all' ? '1px solid var(--accent)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}>Все системы</button>
                   {Object.entries(LABS_SYSTEM_GROUPS).slice(0, 6).map(([sys, codes]) => {
                     const info = SYSTEM_INFO_ALL[sys];
                     const active = trendSystemFilter === sys;
                     return (
                       <button key={sys} onClick={() => setTrendSystemFilter(active ? 'all' : sys)} aria-pressed={active} style={{
-                        padding:'10px 14px', borderRadius:999, fontSize:11, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', minHeight:44, flexShrink:0,
-                        background: active ? 'var(--accent)' : 'rgba(21,38,66,0.60)',
-                        color: active ? '#000' : '#fff',
-                        border: active ? '1px solid var(--accent)' : '1px solid rgba(140,190,255,0.14)',
+                        padding:'10px 14px', borderRadius:999, fontSize:11, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', minHeight:48, flexShrink:0,
+                        background: active ? 'var(--accent)' : 'var(--surface-2, #181d26)',
+                        color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                        border: active ? '1px solid var(--accent)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       }}>
                         {info?.icon || ''} {info?.label || sys}
                       </button>
@@ -1728,7 +1728,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   <button onClick={() => {
                     const csv = exportTrendsToCSV(report);
                     void saveCsvApk(`lab-trends-${localIsoDate()}.csv`, csv).then(o => flashShare(shareOutcomeLabel(o)));
-                  }} style={{ padding:'10px 14px', borderRadius:999, border:'1px solid rgba(140,190,255,0.14)', background:'rgba(21,38,66,0.60)', color:'#fff', fontWeight:800, fontSize:11, cursor:'pointer', whiteSpace:'nowrap', minHeight:44, flexShrink:0 }}>
+                  }} style={{ padding:'10px 14px', borderRadius:999, border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontWeight:800, fontSize:11, cursor:'pointer', whiteSpace:'nowrap', minHeight:48, flexShrink:0 }}>
                     📥 CSV
                   </button>
                   <button onClick={() => {
@@ -1758,7 +1758,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                       <p style="margin-top:24px;font-size:11;color:#888">Generated by BioStackAI · ${new Date().toLocaleString()}</p>
                       </body></html>`;
                     void printHtmlApk(html, `lab-trends-${localIsoDate()}.html`, `${report.summary}\n${insights.join('\n')}`).then(o => flashShare(shareOutcomeLabel(o)));
-                  }} style={{ padding:'10px 14px', borderRadius:999, border:'1px solid rgba(140,190,255,0.14)', background:'rgba(21,38,66,0.60)', color:'#fff', fontWeight:800, fontSize:11, cursor:'pointer', whiteSpace:'nowrap', minHeight:44, flexShrink:0 }}>
+                  }} style={{ padding:'10px 14px', borderRadius:999, border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontWeight:800, fontSize:11, cursor:'pointer', whiteSpace:'nowrap', minHeight:48, flexShrink:0 }}>
                     🖨 Print
                   </button>
                 </div>
@@ -1776,7 +1776,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 <div style={{ marginBottom:12 }}>
                   <div style={{ fontSize:11, fontWeight:700, color:'#f97316', marginBottom:6 }}>💊 Рекомендации по коррекции</div>
                   {recommendations.map(({ trend, corrections }) => (
-                    <div key={trend.code} style={{ padding:'8px 10px', borderRadius:10, background:'rgba(249,115,22,0.08)', border:'1px solid rgba(249,115,22,0.16)', fontSize:11, color:'#fff', marginBottom:6, lineHeight:1.5 }}>
+                    <div key={trend.code} style={{ padding:'8px 10px', borderRadius:10, background:'rgba(249,115,22,0.08)', border:'1px solid rgba(249,115,22,0.16)', fontSize:11, color: 'var(--text, #f8fafc)', marginBottom:6, lineHeight:1.5 }}>
                       <b>{trend.name}</b> {trend.direction === 'up' ? '↑' : trend.direction === 'down' ? '↓' : '≈'} {trend.absoluteChange?.toFixed(1)} — поддержать: {corrections.join(', ')}
                     </div>
                   ))}
@@ -1792,10 +1792,10 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     const isVisible = visibleTrends.size === 0 || visibleTrends.has(t.code);
                     return (
                       <button key={t.code} onClick={() => toggleTrend(t.code)} aria-pressed={isVisible} style={{
-                        padding:'8px 12px', borderRadius:999, fontSize:11, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', minHeight:40, flexShrink:0,
-                        background: isVisible ? color + '26' : 'rgba(21,38,66,0.60)',
-                        color: isVisible ? color : '#fff',
-                        border: isVisible ? `1px solid ${color + '55'}` : '1px solid rgba(140,190,255,0.14)',
+                        padding:'8px 12px', borderRadius:999, fontSize:11, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', minHeight:48, flexShrink:0,
+                        background: isVisible ? color + '26' : 'var(--surface-2, #181d26)',
+                        color: isVisible ? color : 'var(--text, #f8fafc)',
+                        border: isVisible ? `1px solid ${color + '55'}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         opacity: isVisible ? 1 : 0.6,
                       }}>
                         {t.name}
@@ -1856,7 +1856,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                             );
                           })}
                           {dates.map((d, i) => (
-                            <text key={i} x={i * xStep} y={h + 14} fill="#fff" fontSize="7" textAnchor="middle">{d.slice(5)}</text>
+                            <text key={i} x={i * xStep} y={h + 14} fill="var(--text, #f8fafc)" fontSize="7" textAnchor="middle">{d.slice(5)}</text>
                           ))}
                         </g>
                       );
@@ -1866,7 +1866,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                      <div style={{
                         position:'fixed', left: Math.min(hoveredTrendPoint.x + 8, Math.max(8, (typeof window !== 'undefined' ? window.innerWidth : 360) - 132)), top: Math.max(8, hoveredTrendPoint.y - 32),
                         maxWidth:'70vw', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis',
-                       background:'rgba(0,0,0,0.88)', color:'#fff', padding:'6px 10px', borderRadius:8,
+                       background:'rgba(0,0,0,0.88)', color: 'var(--text, #f8fafc)', padding:'6px 10px', borderRadius:8,
                        fontSize:12, fontWeight:700, pointerEvents:'none', zIndex:1000,
                        border:'1px solid rgba(255,255,255,0.15)',
                      }}>
@@ -1893,7 +1893,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               </div>
             )}
             {report.trends.length === 0 && (
-              <div style={{ textAlign:'center', padding:30, fontSize:10, color:'#fff' }}>Загрузите 2+ анализа для сравнения</div>
+              <div style={{ textAlign:'center', padding:30, fontSize:10, color: 'var(--text, #f8fafc)' }}>Загрузите 2+ анализа для сравнения</div>
             )}
             <div style={{ marginTop:10 }}>
               <div style={{ fontSize:11, fontWeight:700, color:'var(--text)', marginBottom:6 }}>📋 Все маркеры</div>
@@ -1920,11 +1920,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               return (
                 <button key={v.id} onClick={() => setCatalogView(v.id)} aria-pressed={active} style={{
                   padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800,
-                  whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.2s', flexShrink:0, minHeight:44,
-                  background: active ? `linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))` : 'rgba(21,38,66,0.60)',
-                  color: active ? '#0a1a08' : '#fff',
-                  border: active ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-                  boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                  whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.2s', flexShrink:0, minHeight:48,
+                  background: active ? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)',
+                  color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                  border: active ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  boxShadow: active ? 'none' : 'none',
                 }}>
                   {v.icon} {v.label}
                 </button>
@@ -1951,19 +1951,19 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               <div style={{ display:'flex', gap:3, overflowX:'auto', marginBottom:10, scrollbarWidth:'none' }}>
                 {Object.entries(PHASE_LABELS).map(([key,label]) => (
                   <button key={key} onClick={() => handlePhaseChange(key)} aria-pressed={selectedPhase===key} style={{
-                    padding:'10px 14px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', minHeight:44,
-                    background: selectedPhase===key ? 'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))' : 'rgba(21,38,66,0.60)',
-                    color: selectedPhase===key ? '#0a1a08' : '#fff',
-                    border: selectedPhase===key ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-                    boxShadow: selectedPhase===key ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                    padding:'10px 14px', borderRadius:999, fontSize:12, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', minHeight:48,
+                    background: selectedPhase===key ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                    color: selectedPhase===key ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                    border: selectedPhase===key ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    boxShadow: selectedPhase===key ? 'none' : 'none',
                   }}>{label}</button>
                 ))}
               </div>
               <div className="card" style={{ ...LABS_CARD, borderLeft:`3px solid ${LABS_ACCENT}` }}>
-                <div style={{ fontSize:14, fontWeight:800, color:'#fff', marginBottom:6, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>
+                <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:6, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10 }}>
                   📋 План сдачи: {PHASE_LABELS[selectedPhase]}
                 </div>
-                <div style={{ fontSize:12, color:'#fff', marginBottom:10, lineHeight:1.6 }}>
+                <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:10, lineHeight:1.6 }}>
                   {(() => {
                     const phases: Record<string,string> = {
                        baseline:`Перед началом курса — полный базовый скрининг (${ruCount(requiredLabs.length, RU_MARKERS)}, включая ОАМ)`,
@@ -1981,13 +1981,13 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     const total = codes.length;
                     const pct = total > 0 ? Math.round(submitted/total*100) : 0;
                     return (
-                      <div key={system} style={{ padding:12, borderRadius:14, border:'1px solid rgba(140,190,255,0.12)', background:'rgba(255,255,255,0.02)' }}>
+                      <div key={system} style={{ padding:12, borderRadius:14, border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-subtle, rgba(255,255,255,0.045))' }}>
                         <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6 }}>
                           <div style={{ width:10, height:10, borderRadius:'50%', background: sysColors[system]||'#6b7280', flexShrink:0 }}/>
-                          <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>{sysLabels[system]||system}</span>
-                          <span style={{ fontSize:11, color:'#fff', marginLeft:'auto', fontWeight:700, fontVariantNumeric:'tabular-nums' }}>{submitted}/{total} · {pct}%</span>
+                          <span style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{sysLabels[system]||system}</span>
+                          <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginLeft:'auto', fontWeight:700, fontVariantNumeric:'tabular-nums' }}>{submitted}/{total} · {pct}%</span>
                         </div>
-                        <div style={{ height:8, background:'rgba(255,255,255,0.08)', borderRadius:999, overflow:'hidden' }}>
+                        <div style={{ height:8, background:'var(--surface-2, #181d26)', borderRadius:999, overflow:'hidden' }}>
                           <div style={{ width:`${pct}%`, height:'100%', background:pct===100?'var(--accent)':pct>50?'#eab308':'#f97316', borderRadius:999, transition:'width 0.4s' }}/>
                         </div>
                         <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginTop:8 }}>
@@ -2013,7 +2013,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 {missingLabs.length > 0 && (
                   <div style={{ marginTop:10, padding:'12px 12px', borderRadius:14, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.20)' }}>
                     <div style={{ fontSize:13, fontWeight:800, color:'#ef4444', marginBottom:4 }}>⚠️ Не сдано ({missingLabs.length})</div>
-                    <div style={{ fontSize:12, color:'#fff', lineHeight:1.6 }}>{missingLabs.slice(0,15).join(', ')}{missingLabs.length>15?` +${missingLabs.length-15}`:''}</div>
+                    <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.6 }}>{missingLabs.slice(0,15).join(', ')}{missingLabs.length>15?` +${missingLabs.length-15}`:''}</div>
                   </div>
                 )}
               </div>
@@ -2073,11 +2073,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 return (
                   <button key={v} onClick={() => setRisksView(v)} aria-pressed={active} style={{
                     padding:'10px 16px', borderRadius:999, fontSize:12, fontWeight:800,
-                    whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.2s', flexShrink:0, minHeight:44,
-                    background: active ? `linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))` : 'rgba(21,38,66,0.60)',
-                    color: active ? '#0a1a08' : '#fff',
-                    border: active ? '1px solid transparent' : '1px solid rgba(140,190,255,0.14)',
-                    boxShadow: active ? '0 6px 18px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                    whiteSpace:'nowrap', cursor:'pointer', transition:'all 0.2s', flexShrink:0, minHeight:48,
+                    background: active ? `var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))` : 'var(--surface-2, #181d26)',
+                    color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
+                    border: active ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    boxShadow: active ? 'none' : 'none',
                   }}>
                     {v === 'risks' ? '⚠️ Риски и индексы' : '🔬 Верификация рисков'}
                   </button>
@@ -2089,7 +2089,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
             ) : (
             <div>
             <div style={{ display:'flex', alignItems:'center', gap:10, borderLeft:`3px solid ${LABS_ACCENT}`, paddingLeft:10, margin:'12px 0 10px' }}>
-              <div style={{ fontSize:15, fontWeight:800, color:'#fff' }}>⚠️ Риски и индексы здоровья</div>
+              <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)' }}>⚠️ Риски и индексы здоровья</div>
             </div>
 
             {/* Labs Score Card (TZ Pipeline) — P0 fix: все маркеры фазы (lowercase id), а не поля 1 точки */}
@@ -2115,24 +2115,24 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   {labPharmaAlerts.map((a, i) => (
                     <div key={i} style={{
                       fontSize:12, padding:'12px 12px', borderRadius:14, minHeight:64,
-                      background: a.severity === 'critical' ? 'rgba(239,68,68,0.10)' : a.severity === 'high' ? 'rgba(245,158,11,0.10)' : 'rgba(21,38,66,0.60)',
-                      border: a.severity === 'critical' ? '1px solid rgba(239,68,68,0.30)' : a.severity === 'high' ? '1px solid rgba(245,158,11,0.30)' : '1px solid rgba(140,190,255,0.14)',
+                      background: a.severity === 'critical' ? 'rgba(239,68,68,0.10)' : a.severity === 'high' ? 'rgba(245,158,11,0.10)' : 'var(--surface-2, #181d26)',
+                      border: a.severity === 'critical' ? '1px solid rgba(239,68,68,0.30)' : a.severity === 'high' ? '1px solid rgba(245,158,11,0.30)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       borderLeft: `3px solid ${a.severity === 'critical' ? '#ef4444' : a.severity === 'high' ? '#f59e0b' : LABS_ACCENT}`,
                     }}>
                       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginBottom:4 }}>
-                        <span style={{ fontWeight:800, fontSize:13, color: a.severity === 'critical' ? '#ef4444' : a.severity === 'high' ? '#f59e0b' : '#fff' }}>
+                        <span style={{ fontWeight:800, fontSize:13, color: a.severity === 'critical' ? '#ef4444' : a.severity === 'high' ? '#f59e0b' : 'var(--text, #f8fafc)' }}>
                           {a.marker} {a.actualStatus === 'high' ? '↑' : a.actualStatus === 'low' ? '↓' : ''} {a.value}{a.unit}
                         </span>
-                        <span style={{ fontSize:10, padding:'3px 8px', borderRadius:999, fontWeight:800, background: a.severity === 'critical' ? '#ef4444' : a.severity === 'high' ? '#f59e0b' : '#22c55e', color: a.severity === 'critical' || a.severity === 'high' ? '#fff' : '#000', flexShrink:0 }}>
+                        <span style={{ fontSize:10, padding:'3px 8px', borderRadius:999, fontWeight:800, background: a.severity === 'critical' ? '#ef4444' : a.severity === 'high' ? '#f59e0b' : '#22c55e', color: a.severity === 'critical' || a.severity === 'high' ? '#fff' : 'var(--accent-contrast, #06281c)', flexShrink:0 }}>
                           {a.severity === 'critical' ? 'КРИТ' : a.severity === 'high' ? 'ВЫСОК' : 'МОНИТ'}
                         </span>
                       </div>
-                      <div style={{ color:'#fff', fontSize:12, lineHeight:1.5 }}>{(a.drugCause || []).map((id: string) => { const p = PHARMA_DB[id]; return p?.name || id.replace(/_/g, ' '); }).join(', ')} — {a.recommendation}</div>
+                      <div style={{ color: 'var(--text, #f8fafc)', fontSize:12, lineHeight:1.5 }}>{(a.drugCause || []).map((id: string) => { const p = PHARMA_DB[id]; return p?.name || id.replace(/_/g, ' '); }).join(', ')} — {a.recommendation}</div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div style={{ fontSize: 10, color: '#fff', textAlign: 'center', padding: '12px 0' }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', textAlign: 'center', padding: '12px 0' }}>
                   {hasLabs ? 'Связи анализов с препаратами не обнаружены' : 'Введите анализы для расчёта рисков'}
                 </div>
               )}
@@ -2156,20 +2156,20 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 ].map(item => (
                   <div key={item.label} style={{
                     padding:12, borderRadius:14, minHeight:72,
-                    background: item.val !== null ? `rgba(${item.inv ? (item.val >= 70 ? '34,197,94' : item.val >= 40 ? '234,179,8' : '239,68,68') : (item.val <= 30 ? '34,197,94' : item.val <= 60 ? '234,179,8' : '239,68,68')},0.08)` : 'rgba(21,38,66,0.60)',
-                    border: item.val !== null ? `1px solid rgba(${item.inv ? (item.val >= 70 ? '34,197,94' : item.val >= 40 ? '234,179,8' : '239,68,68') : (item.val <= 30 ? '34,197,94' : item.val <= 60 ? '234,179,8' : '239,68,68')},0.25)` : '1px solid rgba(140,190,255,0.14)',
+                    background: item.val !== null ? `rgba(${item.inv ? (item.val >= 70 ? '34,197,94' : item.val >= 40 ? '234,179,8' : '239,68,68') : (item.val <= 30 ? '34,197,94' : item.val <= 60 ? '234,179,8' : '239,68,68')},0.08)` : 'var(--surface-2, #181d26)',
+                    border: item.val !== null ? `1px solid rgba(${item.inv ? (item.val >= 70 ? '34,197,94' : item.val >= 40 ? '234,179,8' : '239,68,68') : (item.val <= 30 ? '34,197,94' : item.val <= 60 ? '234,179,8' : '239,68,68')},0.25)` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   }}>
                     <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10 }}>
                       <div style={{ flex:1, minWidth:0 }}>
-                        <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{item.label}</div>
-                        <div style={{ fontSize:12, color:'#fff', marginTop:2, lineHeight:1.4 }}>{item.desc}</div>
+                        <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{item.label}</div>
+                        <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginTop:2, lineHeight:1.4 }}>{item.desc}</div>
                       </div>
                       <div style={{ textAlign:'right', flexShrink:0, minWidth:64 }}>
                         {item.val !== null ? (
                           <><div style={{ fontSize:24, fontWeight:900, color: statusColor(item.val, item.inv), fontVariantNumeric:'tabular-nums', lineHeight:1 }}>{item.val}%</div>
                             <div style={{ fontSize:11, color: statusColor(item.val, item.inv), fontWeight:800, marginTop:2 }}>{statusLabel(item.val, item.inv)}</div></>
                         ) : (
-                          <div style={{ fontSize:12, color:'#fff' }}>Нет данных</div>
+                          <div style={{ fontSize:12, color: 'var(--text, #f8fafc)' }}>Нет данных</div>
                         )}
                       </div>
                     </div>
@@ -2178,8 +2178,8 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 {indexEntries.length > 0 && (
                   <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginTop:4 }}>
                     {indexEntries.map(d => (
-                      <div key={d.key} data-lab-index={d.key} data-lab-index-null={d.value === null ? 'yes' : undefined} data-lab-index-partial={d.value !== null && d.measured < d.total ? `${d.measured}/${d.total}` : undefined} style={{ padding:'10px 10px', borderRadius:12, background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.12)', display:'flex', justifyContent:'space-between', alignItems:'center', gap:6, minHeight:48 }}>
-                        <span style={{ fontSize:12, color:'#fff', fontWeight:600 }}>{d.label}</span>
+                      <div key={d.key} data-lab-index={d.key} data-lab-index-null={d.value === null ? 'yes' : undefined} data-lab-index-partial={d.value !== null && d.measured < d.total ? `${d.measured}/${d.total}` : undefined} style={{ padding:'10px 10px', borderRadius:12, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', display:'flex', justifyContent:'space-between', alignItems:'center', gap:6, minHeight:48 }}>
+                        <span style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:600 }}>{d.label}</span>
                         {d.value === null ? (
                           <span style={{ fontSize:11, color:'rgba(255,255,255,0.62)', fontWeight:700 }}>нет данных</span>
                         ) : (
@@ -2217,8 +2217,8 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     const c = lc[level];
                     return (
                       <div key={sys} style={{ display:'flex', alignItems:'center', gap:10, padding:'12px 12px', borderRadius:14, background: c.bg, border:`1px solid ${c.bg.replace('0.10', '0.22')}`, borderLeft:`3px solid ${c.bar}`, minHeight:56 }}>
-                        <span style={{ fontSize:12, fontWeight:800, minWidth:72, color:'#fff' }}>{sysLabels[sys] || sys}</span>
-                        <div style={{ flex:1, height:8, background:'rgba(255,255,255,0.08)', borderRadius:999, overflow:'hidden' }}>
+                        <span style={{ fontSize:12, fontWeight:800, minWidth:72, color: 'var(--text, #f8fafc)' }}>{sysLabels[sys] || sys}</span>
+                        <div style={{ flex:1, height:8, background:'var(--surface-2, #181d26)', borderRadius:999, overflow:'hidden' }}>
                           <div style={{ width:`${Math.min(100, val.net)}%`, height:'100%', background: c.bar, borderRadius:999, transition:'width 0.4s ease' }} />
                         </div>
                         <span style={{ fontSize:14, fontWeight:900, color: c.text, minWidth:36, textAlign:'right', fontVariantNumeric:'tabular-nums' }}>{Math.round(val.net)}%</span>
@@ -2227,7 +2227,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   })}
                 </div>
               ) : (
-                <div style={{ fontSize: 10, color: '#fff', textAlign: 'center', padding: '12px 0' }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', textAlign: 'center', padding: '12px 0' }}>
                   {hasLabs ? 'Все системы в норме' : 'Введите анализы для расчёта рисков'}
                 </div>
               )}
@@ -2261,9 +2261,9 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     };
                     return (
                       <div key={m.code + m.value} data-lab-marker-side={m.side} data-lab-marker-percent={absDev == null ? 'none' : 'yes'} style={{ display:'flex', alignItems:'center', gap:8, padding:'12px 12px', borderRadius:14, background: dc.bg, border:`1px solid ${dc.bg.replace('0.08', '0.20')}`, borderLeft:`3px solid ${dc.text}`, minHeight:56 }}>
-                        <span style={{ fontSize:10, color:'#fff', minWidth:52, fontWeight:700 }}>{sysLabels[m.system] || m.system}</span>
-                        <span style={{ fontSize:13, fontWeight:800, flex:1, color:'#fff', minWidth:0 }}>{m.name}</span>
-                        <span style={{ fontSize:10, color:'#fff', whiteSpace:'nowrap' }}>{m.lln}–{m.uln}</span>
+                        <span style={{ fontSize:10, color: 'var(--text, #f8fafc)', minWidth:52, fontWeight:700 }}>{sysLabels[m.system] || m.system}</span>
+                        <span style={{ fontSize:13, fontWeight:800, flex:1, color: 'var(--text, #f8fafc)', minWidth:0 }}>{m.name}</span>
+                        <span style={{ fontSize:10, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap' }}>{m.lln}–{m.uln}</span>
                         <span style={{ fontSize:13, fontWeight:800, color: dc.text, whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>{labValueLabel(m.value, m.bound)} <span style={{ fontSize:10, padding:'2px 6px', borderRadius:999, fontWeight:800, background: dc.text + '26', color: dc.text }}>{isHigh ? '↑' : '↓'}{absDev == null ? ' вне нормы' : `${absDev}%`}</span></span>
                       </div>
                     );
@@ -2275,7 +2275,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   )}
                 </div>
               ) : (
-                <div style={{ fontSize: 10, color: '#fff', textAlign: 'center', padding: '12px 0' }}>
+                <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', textAlign: 'center', padding: '12px 0' }}>
                   {hasLabs
                     ? (labRisks && labRisks.unknownCount > 0
                         ? `В норме: ${labRisks.normalCount} · без вывода: ${labRisks.unknownCount}`
@@ -2333,16 +2333,16 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               {riskSections.tz && (<div style={{ padding:'0 12px 12px' }}>
                 {tzSpecResult ? (
                   <>
-                    <div style={{ textAlign:'center', padding:'14px 12px', borderRadius:16, marginBottom:8,
-                      background:'linear-gradient(135deg, rgba(var(--labs-accent-rgb, 0,230,138),0.10) 0%, rgba(var(--labs-accent-rgb, 0,230,138),0.04) 100%)',
+                    <div style={{ textAlign:'center', padding:'14px 12px', borderRadius: 'var(--ath-radius, 14px)', marginBottom:8,
+                      background:'var(--accent-soft, rgba(0,230,138,0.14))',
                       border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)' }}>
-                      <div style={{ fontSize:12, color:'#fff', marginBottom:6, fontWeight:700 }}>Общий риск</div>
+                      <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:6, fontWeight:700 }}>Общий риск</div>
                       <div style={{ display:'flex', justifyContent:'center', gap:12, alignItems:'center' }}>
                         <span style={{ fontSize:28, fontWeight:900, color: tzSpecResult.overallRaw < 25 ? '#22c55e' : tzSpecResult.overallRaw < 50 ? '#eab308' : '#f97316', fontVariantNumeric:'tabular-nums' }}>{tzSpecResult.overallRaw}%</span>
-                        <span style={{ fontSize:18, color:'#fff' }}>→</span>
+                        <span style={{ fontSize:18, color: 'var(--text, #f8fafc)' }}>→</span>
                         <span style={{ fontSize:28, fontWeight:900, color: tzSpecResult.overallAfter < 25 ? '#22c55e' : tzSpecResult.overallAfter < 50 ? '#eab308' : '#f97316', fontVariantNumeric:'tabular-nums' }}>{tzSpecResult.overallAfter}%</span>
                       </div>
-                      <div style={{ fontSize:12, fontWeight:700, color:'#fff', marginTop:4 }}>
+                      <div style={{ fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)', marginTop:4 }}>
                         {tzSpecResult.overallCategory} · K_protect {tzSpecResult.k_protect_overall}%
                       </div>
                       {tzSpecResult.overallVerification !== undefined && (
@@ -2351,7 +2351,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                           {tzSpecResult.overallVerification < 0.5 && ' — оценка по фармакологии'}
                         </div>
                       )}
-                      <div style={{ height:8, background:'rgba(255,255,255,0.08)', borderRadius:999, margin:'8px 4px 0', overflow:'hidden' }}>
+                      <div style={{ height:8, background:'var(--surface-2, #181d26)', borderRadius:999, margin:'8px 4px 0', overflow:'hidden' }}>
                         <div style={{ height:'100%', width:`${Math.min(100, tzSpecResult.overallAfter)}%`, borderRadius:999,
                           background: tzSpecResult.overallAfter < 25 ? '#22c55e' : tzSpecResult.overallAfter < 50 ? '#eab308' : '#f97316' }} />
                       </div>
@@ -2365,7 +2365,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                             : '⚠ Расчёт неполный: часть препаратов не смоделирована, их вклад принят за 0 — проценты занижены.'}
                         </div>
                         {tzSpecResult.unmodeledDrugs?.length > 0 && (
-                          <div style={{ fontSize:11, color:'#fff', opacity:0.85, marginTop:3 }}>Не учтено: {tzSpecResult.unmodeledDrugs.join(', ')}</div>
+                          <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', opacity:0.85, marginTop:3 }}>Не учтено: {tzSpecResult.unmodeledDrugs.join(', ')}</div>
                         )}
                       </div>
                     )}
@@ -2380,9 +2380,9 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                       {tzSpecResult.organs.map((organ: TzSpecOrganResult) => {
                         const cc = (v: number) => v < 25 ? '#22c55e' : v < 50 ? '#eab308' : v < 75 ? '#f97316' : '#ef4444';
                         return (
-                          <div key={organ.id} style={{ padding:'12px 12px', borderRadius:14, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(140,190,255,0.12)', borderLeft:`3px solid ${cc(organ.afterPercent)}`, minHeight:56 }}>
+                          <div key={organ.id} style={{ padding:'12px 12px', borderRadius:14, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderLeft:`3px solid ${cc(organ.afterPercent)}`, minHeight:56 }}>
                             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
-                              <span style={{ fontSize:13, fontWeight:800, color:'#fff' }}>
+                              <span style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>
                                 {organ.icon} {organ.name}
                                 {organ.verification !== undefined && organ.verification < 0.5 && (
                                   <span style={{ color:'#fbbf24', marginLeft:4 }}>⚠</span>
@@ -2399,20 +2399,20 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                                 ))}
                               </div>
                             )}
-                            <div style={{ height:6, background:'rgba(255,255,255,0.08)', borderRadius:999, marginTop:6, overflow:'hidden' }}>
+                            <div style={{ height:6, background:'var(--surface-2, #181d26)', borderRadius:999, marginTop:6, overflow:'hidden' }}>
                               <div style={{ height:'100%', width:`${Math.min(100, organ.afterPercent)}%`, background: cc(organ.afterPercent), borderRadius:999 }} />
                             </div>
                           </div>
                         );
                       })}
                     </div>
-                    <div style={{ fontSize:11, color:'#fff', textAlign:'center', marginTop:8 }}>
+                    <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', textAlign:'center', marginTop:8 }}>
                       Из фазы «{PHASE_LABELS[selectedPhase]}» · покрытие модели {Math.round(tzSpecResult.d_cov * 100)}%
                     </div>
                   </>
                 ) : (
                   <div style={{ ...LABS_CARD, textAlign:'center', padding:20 }}>
-                    <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>
+                    <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)' }}>
                       {!hasLabs
                         ? 'Введите анализы в текущей фазе'
                         : (linked.course || []).length === 0
@@ -2427,7 +2427,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
             {anyNoLabs && (
               <div className="card" style={{ padding:'12px 14px', marginBottom:8, borderRadius:14, background:'rgba(239,68,68,0.10)', border:'1px solid rgba(239,68,68,0.30)', borderLeft:'3px solid #ef4444' }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
-                  <span style={{ fontSize:13, color:'#fff', fontWeight:800 }}>⚠️ Штраф за отсутствие анализов</span>
+                  <span style={{ fontSize:13, color: 'var(--text, #f8fafc)', fontWeight:800 }}>⚠️ Штраф за отсутствие анализов</span>
                   <span style={{ fontSize:14, fontWeight:900, color:'#ef4444', fontVariantNumeric:'tabular-nums' }}>×{penalty.totalMultiplier.toFixed(2)}</span>
                 </div>
               </div>
@@ -2443,7 +2443,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 📋 Требуемые анализы (MDSS + Калькулятор поддержки)
               </button>
               {riskSections.requiredLabs && (<div style={{ padding: '0 12px 12px' }}>
-                <div style={{ fontSize:11, color:'#fff', marginBottom:8, lineHeight:1.5 }}>
+                <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginBottom:8, lineHeight:1.5 }}>
                   Сводка маркеров, необходимых для полного расчёта рисков MDSS, подбора поддержки и лабораторных индексов.
                 </div>
                 {[
@@ -2480,10 +2480,10 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     'CRP (воспаление), GLU (метаболизм)',
                   ]},
                 ].map(group => (
-                  <div key={group.title} style={{ marginBottom:8, padding:'12px 12px', borderRadius:14, background:'rgba(21,38,66,0.45)', border:'1px solid rgba(140,190,255,0.12)', borderLeft:`3px solid ${LABS_ACCENT}` }}>
-                    <div style={{ fontSize:13, fontWeight:800, color:'#fff', marginBottom:6 }}>{group.icon} {group.title}</div>
+                  <div key={group.title} style={{ marginBottom:8, padding:'12px 12px', borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderLeft:`3px solid ${LABS_ACCENT}` }}>
+                    <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:6 }}>{group.icon} {group.title}</div>
                     {group.markers.map((m, i) => (
-                      <div key={i} style={{ fontSize:12, color:'#fff', lineHeight:1.6, paddingLeft:8 }}>• {m}</div>
+                      <div key={i} style={{ fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.6, paddingLeft:8 }}>• {m}</div>
                     ))}
                   </div>
                 ))}
@@ -2498,14 +2498,14 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
        )}
       {/* ─── BOTTOM TABS — плавающий бар с зазором 8px над дашбордом (var(--tabbar-lift), как остальные разделы) ─── */}
       {mainTab === 'lab' && (
-        <div className="labs-bottomtabs" style={{ position:'fixed', bottom:'var(--tabbar-lift, calc(var(--nav-height, 76px) + max(env(safe-area-inset-bottom, 0px), 28px) + 18px))', left:0, right:0, zIndex:25, display:'flex', gap:10, overflowX:'auto', padding:'10px 12px calc(10px + env(safe-area-inset-bottom,0px))', background:'linear-gradient(180deg, rgba(21,38,66,0.90), rgba(12,23,40,0.92))', backdropFilter:'blur(22px)', WebkitBackdropFilter:'blur(22px)', borderTop:'1px solid rgba(140,190,255,0.16)', scrollbarWidth:'none', boxShadow:'0 -12px 32px rgba(0,0,0,0.40)' }}>
+        <div className="labs-bottomtabs" style={{ position:'fixed', bottom:'var(--tabbar-lift, calc(var(--nav-height, 76px) + max(env(safe-area-inset-bottom, 0px), 28px) + 18px))', left:0, right:0, zIndex:25, display:'flex', gap:10, overflowX:'auto', padding:'10px 12px calc(10px + env(safe-area-inset-bottom,0px))', background:'var(--surface-1, #12161d)', borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', scrollbarWidth:'none', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
           {LAB_SUB_TABS.filter(t => t.id !== 'hero').map(t => {
             const active = subTab===t.id;
             return (
               <button key={t.id} onClick={() => setSubTab(t.id)} aria-pressed={active} style={{
-                flex:'0 0 auto', padding:'12px 18px', borderRadius:999, fontSize:13, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', minHeight:48,
-                background: active ? 'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))' : 'rgba(21,38,66,0.65)', color: active ? '#0a1a08' : '#fff', border: active ? '1px solid transparent' : '1px solid rgba(140,190,255,0.16)',
-                boxShadow: active ? '0 8px 22px rgba(var(--labs-accent-rgb, 0,230,138),0.38)' : 'none',
+                flex:'0 0 auto', padding:'12px 18px', borderRadius:'var(--ath-radius-sm, 10px)', fontSize:13, fontWeight:800, whiteSpace:'nowrap', cursor:'pointer', minHeight:48,
+                background: active ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)', color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))', border: active ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                boxShadow: 'none',
                 display:'inline-flex', alignItems:'center', gap:7,
               }}><NativeIcon name={t.icon} size={14} /> {t.label}</button>
             );
@@ -2516,17 +2516,17 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
         {/* OCR Import — floating bottom-sheet above nav + labs-bottomtabs */}
       {showImport && (
          <div style={{ position:'fixed', inset:0, zIndex:200, background:'rgba(0,0,0,0.70)', display:'flex', alignItems:'flex-end', justifyContent:'center', padding:'12px 12px calc(var(--nav-height, 76px)*2 + max(env(safe-area-inset-bottom, 0px), 28px) + 40px)' }} onClick={backdropClick}>
-          <div style={{ width:'100%', maxWidth:560, zIndex:201, background:'linear-gradient(180deg, rgba(21,38,66,0.96), rgba(12,23,40,0.96))', border:'1px solid rgba(140,190,255,0.16)', borderRadius:'22px', maxHeight:'80vh', overflow:'hidden', display:'flex', flexDirection:'column', boxShadow:'0 24px 64px rgba(0,0,0,0.60)', backdropFilter:'blur(20px)', WebkitBackdropFilter:'blur(20px)' }} onClick={e => e.stopPropagation()}>
+          <div style={{ width:'100%', maxWidth:560, zIndex:201, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', maxHeight:'80vh', overflow:'hidden', display:'flex', flexDirection:'column', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }} onClick={e => e.stopPropagation()}>
             <div style={{ width:40, height:4, borderRadius:999, background:'rgba(255,255,255,0.20)', margin:'10px auto 2px', flexShrink:0 }} />
-            <div style={{ padding:'12px 16px', borderBottom:'1px solid rgba(140,190,255,0.12)', display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, flexShrink:0 }}>
-              <span style={{ fontWeight:800, fontSize:15, color:'#fff', display:'inline-flex', alignItems:'center', gap:8 }}><NativeIcon name="file" size={16} /> Импорт анализов</span>
-               <button onClick={cancelOcr} aria-label="Закрыть импорт" style={{ background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)', color:'#fff', borderRadius:999, minWidth:44, minHeight:44, padding:'10px 14px', fontSize:14, cursor:'pointer' }}>✕</button>
+            <div style={{ padding:'12px 16px', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, flexShrink:0 }}>
+              <span style={{ fontWeight:800, fontSize:15, color: 'var(--text, #f8fafc)', display:'inline-flex', alignItems:'center', gap:8 }}><NativeIcon name="file" size={16} /> Импорт анализов</span>
+               <button onClick={cancelOcr} aria-label="Закрыть импорт" style={{ background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', borderRadius:999, minWidth:44, minHeight:48, padding:'10px 14px', fontSize:14, cursor:'pointer' }}>✕</button>
             </div>
             <div style={{ flex:1, overflowY:'auto', padding:'14px 16px calc(16px + env(safe-area-inset-bottom,0px))', maxHeight:'72vh' }}>
               {ocrLoading && (
                 <div style={{ textAlign:'center', padding:40 }} role="status" aria-live="polite">
                   <div className="loading-spinner" style={{ margin:'0 auto 16px' }} />
-                  <div style={{ fontSize:13, color:'#fff' }}>
+                  <div style={{ fontSize:13, color: 'var(--text, #f8fafc)' }}>
                     Распознаю документ...{ocrProgress > 0 ? ` ${Math.round(ocrProgress * 100)}%` : ''}
                   </div>
                   {/* Первый запуск в АПК компилирует wasm и грузит модели —
@@ -2534,31 +2534,31 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   <div style={{ width:'100%', maxWidth:260, height:6, borderRadius:999, background:'rgba(255,255,255,0.12)', margin:'12px auto 0', overflow:'hidden' }}>
                     <div style={{ width:`${Math.max(4, Math.round(ocrProgress * 100))}%`, height:'100%', borderRadius:999, background:'var(--accent, #00e68a)', transition:'width 0.3s ease' }} />
                   </div>
-                  <div style={{ fontSize:11, color:'#fff', opacity:0.7, marginTop:10 }}>
+                  <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', opacity:0.7, marginTop:10 }}>
                     {ocrProgress > 0 ? 'Распознавание на устройстве…' : 'Готовлю движок OCR (первый раз дольше)…'}
                   </div>
                 </div>
               )}
               {!ocrLoading && !ocrResult && (
                 <div>
-                  <p style={{ fontSize:13, color:'#fff', marginBottom:12, lineHeight:1.5 }}>Загрузите PDF, фото или вставьте текст результатов анализов.</p>
+                  <p style={{ fontSize:13, color: 'var(--text, #f8fafc)', marginBottom:12, lineHeight:1.5 }}>Загрузите PDF, фото или вставьте текст результатов анализов.</p>
                   <div style={{ display:'grid', gap:8 }}>
                     {isNativeApp() && (
-                      <button onClick={() => void handleNativePhoto()} disabled={nativePhotoBusy} style={{ padding:16, borderRadius:16, border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)', background:'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))', color:'#0a1a08', fontWeight:800, fontSize:14, cursor:'pointer', minHeight:56 }}>
+                      <button onClick={() => void handleNativePhoto()} disabled={nativePhotoBusy} style={{ padding:16, borderRadius: 'var(--ath-radius, 14px)', border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)', background:'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', fontWeight:800, fontSize:14, cursor:'pointer', minHeight:56 }}>
                         {nativePhotoBusy ? '⏳ Открываю камеру…' : '📷 Снять / выбрать фото (АПК)'}
                       </button>
                     )}
-                    <button onClick={() => fileInputRef.current?.click()} style={{ padding:16, borderRadius:16, border:'1px dashed rgba(140,190,255,0.25)', background:'rgba(21,38,66,0.60)', color:'#fff', fontWeight:800, fontSize:14, cursor:'pointer', minHeight:56 }}>
+                    <button onClick={() => fileInputRef.current?.click()} style={{ padding:16, borderRadius: 'var(--ath-radius, 14px)', border:'1px dashed var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontWeight:800, fontSize:14, cursor:'pointer', minHeight:56 }}>
                       📄 Выбрать PDF или фото
                     </button>
-                    <button onClick={() => { if (cameraInputRef.current) cameraInputRef.current.click(); }} style={{ padding:16, borderRadius:16, border:'1px dashed rgba(140,190,255,0.25)', background:'rgba(21,38,66,0.60)', color:'#fff', fontWeight:800, fontSize:14, cursor:'pointer', minHeight:56 }}>
+                    <button onClick={() => { if (cameraInputRef.current) cameraInputRef.current.click(); }} style={{ padding:16, borderRadius: 'var(--ath-radius, 14px)', border:'1px dashed var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontWeight:800, fontSize:14, cursor:'pointer', minHeight:56 }}>
                       📸 Сфотографировать
                     </button>
-                    <div style={{ borderTop:'1px solid rgba(140,190,255,0.12)', paddingTop:10 }}>
+                    <div style={{ borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', paddingTop:10 }}>
                       <textarea
                         placeholder="Вставьте текст анализов..."
                         rows={5}
-                        style={{ width:'100%', padding:'12px 14px', borderRadius:14, background:'rgba(0,0,0,0.30)', border:'1px solid rgba(140,190,255,0.16)', color:'#fff', fontSize:13, boxSizing:'border-box', resize:'vertical', marginBottom:8, minHeight:96 }}
+                        style={{ width:'100%', padding:'12px 14px', borderRadius:14, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', fontSize:13, boxSizing:'border-box', resize:'vertical', marginBottom:8, minHeight:96 }}
                         id="lab-text-paste"
                       />
                       <button onClick={async () => {
@@ -2587,7 +2587,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <span style={{ fontWeight: 700, fontSize: 13 }}>{ocrResult.labs.length > 0 ? `✅ Найдено: ${ocrResult.labs.length}` : '⚠️ Не найдено'}</span>
-                    <span style={{ fontSize: 10, color: '#fff' }}>{Math.round(ocrResult.confidence * 100)}%</span>
+                    <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{Math.round(ocrResult.confidence * 100)}%</span>
                   </div>
                   {ocrResult.warnings.length > 0 && (
                     <div role="alert" style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', color: '#f59e0b', fontSize: 11, lineHeight: 1.4 }}>
@@ -2596,25 +2596,25 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                         <button
                           type="button"
                           onClick={() => void copyOcrDiagnostics()}
-                          style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.12)', color: '#f59e0b', fontWeight: 700, fontSize: 11, cursor: 'pointer', minHeight: 40, width: '100%' }}
+                          style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.12)', color: '#f59e0b', fontWeight: 700, fontSize: 11, cursor: 'pointer', minHeight: 48, width: '100%' }}
                         >
                           {diagCopied ? '✅ Диагностика скопирована' : '📋 Скопировать диагностику (для поддержки)'}
                         </button>
                       )}
                     </div>
                   )}
-                  <div style={{ marginBottom: 8, fontSize: 10, color: '#fff', opacity: 0.65, lineHeight: 1.5 }}>
+                  <div style={{ marginBottom: 8, fontSize: 10, color: 'var(--text, #f8fafc)', opacity: 0.65, lineHeight: 1.5 }}>
                     ⚠️ OCR и AI могут ошибаться. Это не диагноз: сверьте цифры с бланком, при отклонениях обратитесь к врачу.
                   </div>
                   {ocrResult.labs.length === 0 && ocrResult.text.trim().length > 0 && (
-                    <details style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(21,38,66,0.60)', border: '1px solid rgba(140,190,255,0.14)' }}>
-                      <summary style={{ fontSize: 12, color: '#fff', fontWeight: 700, cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center' }}>
+                    <details style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                      <summary style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700, cursor: 'pointer', minHeight: 48, display: 'flex', alignItems: 'center' }}>
                         📄 Показать распознанный текст ({ocrResult.text.trim().length} символов)
                       </summary>
-                      <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 11, color: '#fff', maxHeight: 220, overflowY: 'auto', margin: '8px 0 0' }}>
+                      <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 11, color: 'var(--text, #f8fafc)', maxHeight: 220, overflowY: 'auto', margin: '8px 0 0' }}>
                         {ocrResult.text.trim().slice(0, 2000)}{ocrResult.text.trim().length > 2000 ? '… (обрезано)' : ''}
                       </pre>
-                      <div style={{ fontSize: 11, color: '#fff', marginTop: 8, lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 8, lineHeight: 1.5 }}>
                         Если здесь мусор или пусто — фото нечитаемо. Если текст есть, но маркеры не нашлись — скопируйте его в поле «Вставьте текст анализов» (кнопка «🔄 Попробовать другой файл» ниже).
                       </div>
                     </details>
@@ -2637,11 +2637,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                       <React.Fragment key={lab.code}>
                         <button onClick={() => toggleLabSelection(lab.code)} aria-pressed={isSelected} style={{
                           display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, width:'100%', padding:'12px 12px', marginBottom:8, borderRadius:14, cursor:'pointer', minHeight:60,
-                          background: isSelected ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)' : 'rgba(21,38,66,0.60)',
-                          border: isSelected ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid rgba(140,190,255,0.14)',
-                          borderLeft:`3px solid ${isSelected ? LABS_ACCENT : 'rgba(140,190,255,0.20)'}`,
+                          background: isSelected ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)' : 'var(--surface-2, #181d26)',
+                          border: isSelected ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          borderLeft:`3px solid ${isSelected ? LABS_ACCENT : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
                         }}>
-                          <span style={{ fontWeight:800, fontSize:13, color:'#fff', flex:1, textAlign:'left', minWidth:0 }}>{isSelected ? '✓ ' : '○ '}{lab.name || lab.code}</span>
+                          <span style={{ fontWeight:800, fontSize:13, color: 'var(--text, #f8fafc)', flex:1, textAlign:'left', minWidth:0 }}>{isSelected ? '✓ ' : '○ '}{lab.name || lab.code}</span>
                           <span style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', justifyContent:'flex-end', flexShrink:0 }}>
                             {compareLabel}
                             <span style={{ fontSize:10, padding:'3px 8px', borderRadius:999, fontWeight:800, background:confidenceColor + '22', color:confidenceColor, border:`1px solid ${confidenceColor}30` }}>
@@ -2651,7 +2651,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                           </span>
                         </button>
                         {lab.raw && !/^(?:error|warning|invalid pdf|pdf parsing)/i.test(lab.raw.trim()) && (
-                          <div style={{ margin:'-4px 4px 8px', fontSize:11, color:'#fff', lineHeight:1.5 }}>
+                          <div style={{ margin:'-4px 4px 8px', fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>
                             {lab.refLow !== undefined || lab.refHigh !== undefined ? `Норма: ${lab.refLow ?? '—'}–${lab.refHigh ?? '—'} · ` : ''}Источник: {lab.raw}
                           </div>
                         )}
@@ -2659,15 +2659,15 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     );
                   })}
                   {(ocrResult.source === 'image' || ocrResult.source === 'pdf') && lastOcrFileRef.current && (
-                    <div style={{ marginTop:12, padding:'12px', borderRadius:14, background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)' }}>
+                    <div style={{ marginTop:12, padding:'12px', borderRadius:14, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                       <button type="button" onClick={() => void runAiLabCheck()} disabled={aiBusy || aiOffline} style={{
                         width:'100%', padding:'12px 14px', minHeight:48,
-                        background: aiBusy ? 'rgba(255,255,255,0.06)' : 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)',
-                        color: aiBusy ? '#fff' : 'var(--accent, #00e68a)',
+                        background: aiBusy ? 'var(--surface-2, #181d26)' : 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)',
+                        color: aiBusy ? 'var(--text-dim, rgba(248,250,252,0.68))' : 'var(--accent, #00e68a)',
                         border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)', borderRadius:14,
                         fontWeight:800, fontSize:13, cursor: aiBusy ? 'wait' : 'pointer',
                       }}>{aiBusy ? '⏳ AI проверяет…' : aiOffline ? '📴 AI-проверка недоступна офлайн' : ocrResult.source === 'pdf' ? '🤖 AI-проверка PDF' : '🤖 AI-проверка фото'}</button>
-                      <div style={{ marginTop:6, fontSize:10, color:'#fff', opacity:0.65, lineHeight:1.5 }}>
+                      <div style={{ marginTop:6, fontSize:10, color: 'var(--text, #f8fafc)', opacity:0.65, lineHeight:1.5 }}>
                         {aiOffline ? 'Офлайн-OCR уже выполнен на устройстве. AI-проверка доступна при подключении к интернету.' : ocrResult.source === 'pdf' ? 'Отправит до 3 страниц PDF на сервер (тот же AI-сервис, что в питании). AI сверяется с OCR и не сохраняет анализы автоматически.' : 'Отправит фото на сервер для AI-проверки (тот же AI-сервис, что в питании). AI сверяется с OCR и не сохраняет анализы автоматически.'}
                       </div>
                       {aiChecked && (
@@ -2680,16 +2680,16 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   )}
                   <button onClick={confirmOcrLabs} disabled={selectedLabs.size === 0} style={{
                     width:'100%', marginTop:12, padding:'14px', minHeight:52,
-                    background: selectedLabs.size > 0 ? 'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))' : 'rgba(255,255,255,0.06)',
-                    color: selectedLabs.size > 0 ? '#0a1a08' : '#fff',
+                    background: selectedLabs.size > 0 ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                    color: selectedLabs.size > 0 ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
                     border:'none', borderRadius:14, fontWeight:800, fontSize:14, cursor: selectedLabs.size > 0 ? 'pointer' : 'not-allowed',
-                    boxShadow: selectedLabs.size > 0 ? '0 8px 24px rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : 'none',
+                    boxShadow: selectedLabs.size > 0 ? 'none' : 'none',
                   }}>✓ Сохранить {selectedLabs.size} показателей</button>
                   {ocrResult.labs.length === 0 && (
                     <button onClick={() => { setOcrResult(null); setSelectedLabs(new Set()); }} style={{
                       width:'100%', marginTop:8, padding:'14px', minHeight:52,
-                      background:'rgba(21,38,66,0.60)', color:'#fff',
-                      border:'1px solid rgba(140,190,255,0.14)', borderRadius:14, fontWeight:800, fontSize:13, cursor:'pointer',
+                      background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)',
+                      border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:14, fontWeight:800, fontSize:13, cursor:'pointer',
                     }}>🔄 Попробовать другой файл или вставить текст</button>
                   )}
                 </div>
@@ -2702,37 +2702,37 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
       {/* Lab Input Modal — floating sheet above nav + labs-bottomtabs */}
       {showLabInput && (
         <div style={{ position:'fixed', inset:0, zIndex:200, background:'rgba(0,0,0,0.70)', display:'flex', alignItems:'flex-end', justifyContent:'center', padding:'12px 12px calc(var(--nav-height, 76px)*2 + max(env(safe-area-inset-bottom, 0px), 28px) + 40px)' }} onClick={() => setShowLabInput(false)}>
-          <div style={{ width:'100%', maxWidth:560, zIndex:201, background:'linear-gradient(180deg, rgba(21,38,66,0.96), rgba(12,23,40,0.96))', border:'1px solid rgba(140,190,255,0.16)', borderRadius:'22px', boxShadow:'0 24px 64px rgba(0,0,0,0.60)', backdropFilter:'blur(20px)', WebkitBackdropFilter:'blur(20px)', maxHeight:'80dvh', overflow:'hidden', display:'flex', flexDirection:'column' }} onClick={e => e.stopPropagation()}>
+          <div style={{ width:'100%', maxWidth:560, zIndex:201, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 'var(--ath-radius, 14px)', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', maxHeight:'80dvh', overflow:'hidden', display:'flex', flexDirection:'column' }} onClick={e => e.stopPropagation()}>
             <div style={{ width:40, height:4, borderRadius:999, background:'rgba(255,255,255,0.20)', margin:'10px auto 4px', flexShrink:0 }} />
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, padding:'0 18px 12px', flexShrink:0 }}>
               <div style={{ display:'flex', alignItems:'center', gap:10 }}>
                 <span style={{ width:36, height:36, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(var(--labs-accent-rgb, 0,230,138),0.14)', border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)', fontSize:17 }}>🧪</span>
-                <span style={{ fontWeight:800, fontSize:15, color:'#fff' }}>Ввести результат</span>
+                <span style={{ fontWeight:800, fontSize:15, color: 'var(--text, #f8fafc)' }}>Ввести результат</span>
               </div>
-              <button onClick={() => { setShowLabInput(false); setInputRefSource('app'); setInputRefLo(''); setInputRefHi(''); setAddError(''); }} aria-label="Закрыть" style={{ background:'rgba(21,38,66,0.60)', border:'1px solid rgba(140,190,255,0.14)', color:'#fff', borderRadius:999, minWidth:44, minHeight:44, padding:'10px 14px', fontSize:14, cursor:'pointer' }}>✕</button>
+              <button onClick={() => { setShowLabInput(false); setInputRefSource('app'); setInputRefLo(''); setInputRefHi(''); setAddError(''); }} aria-label="Закрыть" style={{ background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', borderRadius:999, minWidth:44, minHeight:48, padding:'10px 14px', fontSize:14, cursor:'pointer' }}>✕</button>
             </div>
             <div style={{ flex:1, overflowY:'auto', padding:'0 18px 12px', WebkitOverflowScrolling:'touch' as any, minHeight:0 }}>
             {(() => { const info = ucumInfo(inputCode); return info ? (
-              <div style={{ fontSize:12, color:'#fff', marginBottom:10, padding:'10px 12px', background:'rgba(var(--labs-accent-rgb, 0,230,138),0.08)', border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.18)', borderRadius:12, lineHeight:1.5 }}>
+              <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:10, padding:'10px 12px', background:'rgba(var(--labs-accent-rgb, 0,230,138),0.08)', border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.18)', borderRadius:12, lineHeight:1.5 }}>
                 {info.name} • Норма: {info.lln}–{info.uln} {info.prefUnit}
               </div>
             ) : null; })()}
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(160px, 1fr))', gap:8 }}>
               <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
-                <label style={{ fontSize:12, color:'#fff', fontWeight:700 }}>Код маркера</label>
-                <input value={inputCode} onChange={e => setInputCode(e.target.value)} onFocus={e => { try { e.currentTarget.scrollIntoView({ block:'center' }); } catch {} }} placeholder="ALT" style={{ width:'100%', padding:'12px 12px', background:'rgba(0,0,0,0.30)', border:'1px solid rgba(140,190,255,0.16)', borderRadius:12, color:'#fff', fontSize:16, minHeight:48, boxSizing:'border-box' }} />
+                <label style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700 }}>Код маркера</label>
+                <input value={inputCode} onChange={e => setInputCode(e.target.value)} onFocus={e => { try { e.currentTarget.scrollIntoView({ block:'center' }); } catch {} }} placeholder="ALT" style={{ width:'100%', padding:'12px 12px', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12, color: 'var(--text, #f8fafc)', fontSize:16, minHeight:48, boxSizing:'border-box' }} />
               </div>
               <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
-                <label style={{ fontSize:12, color:'#fff', fontWeight:700 }}>Значение</label>
-                <input type="text" inputMode="decimal" value={inputValue || ''} onChange={e => setInputValue(e.target.value)} onFocus={e => { try { e.currentTarget.scrollIntoView({ block:'center' }); } catch {} }} placeholder="40 или >1000" style={{ width:'100%', padding:'12px 12px', background:'rgba(0,0,0,0.30)', border:'1px solid rgba(140,190,255,0.16)', borderRadius:12, color:'#fff', fontSize:16, minHeight:48, boxSizing:'border-box' }} />
+                <label style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700 }}>Значение</label>
+                <input type="text" inputMode="decimal" value={inputValue || ''} onChange={e => setInputValue(e.target.value)} onFocus={e => { try { e.currentTarget.scrollIntoView({ block:'center' }); } catch {} }} placeholder="40 или >1000" style={{ width:'100%', padding:'12px 12px', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12, color: 'var(--text, #f8fafc)', fontSize:16, minHeight:48, boxSizing:'border-box' }} />
               </div>
               <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
-                <label style={{ fontSize:12, color:'#fff', fontWeight:700 }}>Единица</label>
-                <input value={inputUnit} onChange={e => setInputUnit(e.target.value)} onFocus={e => { try { e.currentTarget.scrollIntoView({ block:'center' }); } catch {} }} placeholder="U/L" style={{ width:'100%', padding:'12px 12px', background:'rgba(0,0,0,0.30)', border:'1px solid rgba(140,190,255,0.16)', borderRadius:12, color:'#fff', fontSize:16, minHeight:48, boxSizing:'border-box' }} />
+                <label style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700 }}>Единица</label>
+                <input value={inputUnit} onChange={e => setInputUnit(e.target.value)} onFocus={e => { try { e.currentTarget.scrollIntoView({ block:'center' }); } catch {} }} placeholder="U/L" style={{ width:'100%', padding:'12px 12px', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12, color: 'var(--text, #f8fafc)', fontSize:16, minHeight:48, boxSizing:'border-box' }} />
               </div>
               <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
-                <label style={{ fontSize:12, color:'#fff', fontWeight:700 }}>Дата</label>
-                <input type="date" value={inputDate} onChange={e => setInputDate(e.target.value)} onFocus={e => { try { e.currentTarget.scrollIntoView({ block:'center' }); } catch {} }} style={{ width:'100%', padding:'12px 12px', background:'rgba(0,0,0,0.30)', border:'1px solid rgba(140,190,255,0.16)', borderRadius:12, color:'#fff', fontSize:16, minHeight:48, boxSizing:'border-box' }} />
+                <label style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700 }}>Дата</label>
+                <input type="date" value={inputDate} onChange={e => setInputDate(e.target.value)} onFocus={e => { try { e.currentTarget.scrollIntoView({ block:'center' }); } catch {} }} style={{ width:'100%', padding:'12px 12px', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius:12, color: 'var(--text, #f8fafc)', fontSize:16, minHeight:48, boxSizing:'border-box' }} />
               </div>
             </div>
             {(() => {
@@ -2745,10 +2745,10 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               const check = code && inputRefSource !== 'app' && inputRefSource !== 'blank'
                 ? presetForEntry(code, inputRefSource, inputUnit)
                 : null;
-              const selectStyle = { width: '100%', padding: '12px 12px', background: 'rgba(0,0,0,0.30)', border: '1px solid rgba(140,190,255,0.16)', borderRadius: 12, color: '#fff', fontSize: 16, minHeight: 48, boxSizing: 'border-box' as const };
+              const selectStyle = { width: '100%', padding: '12px 12px', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 12, color: 'var(--text, #f8fafc)', fontSize: 16, minHeight: 48, boxSizing: 'border-box' as const };
               return (
                 <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <label style={{ fontSize: 12, color: '#fff', fontWeight: 700 }}>Границы нормы</label>
+                  <label style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Границы нормы</label>
                   <select value={inputRefSource} onChange={e => setInputRefSource(e.target.value as 'app' | 'blank' | LabId)} style={selectStyle}>
                     <option value="app">{catalog ? 'Норма приложения (' + catalog.lln + '–' + catalog.uln + ' ' + catalog.prefUnit + ')' : 'Норма приложения'}</option>
                     {presetLabs.map(id => (
@@ -2780,16 +2780,16 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
             })()}
             {addError && <div style={{ fontSize:12, color:'#ef4444', textAlign:'center', marginTop:10, fontWeight:700 }}>{addError}</div>}
             </div>
-            <div style={{ flexShrink:0, padding:'12px 18px calc(18px + env(safe-area-inset-bottom,0px))', borderTop:'1px solid rgba(140,190,255,0.12)', background:'linear-gradient(0deg, rgba(12,23,40,0.98), rgba(12,23,40,0.92))' }}>
+            <div style={{ flexShrink:0, padding:'12px 18px calc(18px + env(safe-area-inset-bottom,0px))', borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-1, #12161d)' }}>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:8 }}>
               <button onClick={() => setShowLabInput(false)} style={{
-                padding:'14px', borderRadius:14, border:'1px solid rgba(140,190,255,0.14)', minHeight:52,
-                background:'rgba(21,38,66,0.60)', color:'#fff', fontWeight:800, fontSize:14, cursor:'pointer',
+                padding:'14px', borderRadius:14, border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', minHeight:52,
+                background:'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontWeight:800, fontSize:14, cursor:'pointer',
               }}>✕ Отмена</button>
               <button onClick={() => { setAddError(''); addLab(); }} style={{
                 padding:'14px', borderRadius:14, border:'none', minHeight:52,
-                background:'linear-gradient(135deg, var(--labs-accent, #00e68a), var(--accent-2, #00e68a))', color:'#0a1a08', fontWeight:800, fontSize:14, cursor:'pointer',
-                boxShadow:'0 8px 24px rgba(var(--labs-accent-rgb, 0,230,138),0.35)',
+                background:'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', fontWeight:800, fontSize:14, cursor:'pointer',
+                boxShadow: 'none',
               }}>✓ Сохранить</button>
             </div>
             </div>
@@ -2827,7 +2827,7 @@ function TrendRow({ trend }: { trend: LabTrend }) {
     sparkPath = points;
   }
   return (
-    <div style={{ display:'flex', alignItems:'center', gap:10, padding:'12px 12px', marginBottom:8, borderRadius:14, background:'linear-gradient(180deg, rgba(21,38,66,0.60), rgba(12,23,40,0.60))', border:'1px solid rgba(140,190,255,0.12)', borderLeft:`3px solid ${color}`, fontSize:11, minHeight:64, boxShadow:'0 6px 18px rgba(0,0,0,0.30)' }}>
+    <div style={{ display:'flex', alignItems:'center', gap:10, padding:'12px 12px', marginBottom:8, borderRadius:14, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderLeft:`3px solid ${color}`, fontSize:11, minHeight:64, boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
       <span style={{ fontSize:16, minWidth:24, textAlign:'center', color }}>{icon}</span>
       {pts.length >= 2 && (
         <svg width={sparkW} height={sparkH} viewBox={`0 0 ${sparkW} ${sparkH}`} style={{ flexShrink:0, opacity:0.9 }}>
@@ -2836,8 +2836,8 @@ function TrendRow({ trend }: { trend: LabTrend }) {
         </svg>
       )}
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontWeight:800, fontSize:13, color:'#fff', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{trend.name}</div>
-        <div style={{ fontSize:11, color:'#fff', marginTop:2 }}>
+        <div style={{ fontWeight:800, fontSize:13, color: 'var(--text, #f8fafc)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{trend.name}</div>
+        <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:2 }}>
           {trend.previousDate && <span>{trend.previousDate.slice(5)}: {labValueLabel(trend.previousValue, trend.previousBound)}</span>}
           {trend.previousDate && <span> → </span>}
           <span>{trend.currentDate.slice(5)}: {labValueLabel(trend.currentValue, trend.currentBound)} {trend.unit}</span>
@@ -2855,7 +2855,7 @@ function TrendRow({ trend }: { trend: LabTrend }) {
         </div>
       </div>
       {trend.refLow !== undefined && trend.refHigh !== undefined && (
-        <span style={{ fontSize:10, color:'#fff', whiteSpace:'nowrap', fontWeight:600 }}>Норма: {trend.refLow}–{trend.refHigh}</span>
+        <span style={{ fontSize:10, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap', fontWeight:600 }}>Норма: {trend.refLow}–{trend.refHigh}</span>
       )}
     </div>
   );

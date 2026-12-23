@@ -216,21 +216,21 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
   const popupOverlay: React.CSSProperties = {
     position: 'fixed', inset: 0, zIndex: 300,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
-    background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)',
+    background: 'rgba(6,8,12,0.82)',
   };
   const popupBox: React.CSSProperties = {
     width: '90%', maxWidth: 380, borderRadius: 18,
-    background: '#1a1a1d', border: '1px solid rgba(255,255,255,0.1)',
+    background: 'var(--surface-1, #12161d)', border: '1px solid rgba(255,255,255,0.1)',
     overflow: 'hidden', maxHeight: '85vh', display: 'flex', flexDirection: 'column',
   };
   const popupHeader = (col: string): React.CSSProperties => ({
-    height: 3, background: `linear-gradient(90deg,${col},${col}88)`,
+    height: 3, background: `${col}`,
   });
   const popupBody: React.CSSProperties = {
     padding: '12px 14px 10px', overflowY: 'auto', flex: 1,
   };
   const stickyHeader: React.CSSProperties = {
-    position: 'static', top: -12, zIndex: 10, background: '#1a1a1d',
+    position: 'static', top: -12, zIndex: 10, background: 'var(--surface-1, #12161d)',
     padding: '12px 14px 8px', marginBottom: 4, borderBottom: '1px solid rgba(255,255,255,0.06)',
   };
 
@@ -243,8 +243,8 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
 
   const searchInput: React.CSSProperties = {
     width: '100%', padding: '7px 10px', borderRadius: 8, fontSize: 9,
-    background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)',
-    color: '#fff', boxSizing: 'border-box', marginBottom: 8, outline: 'none',
+    background: 'rgba(0,0,0,0.3)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+    color: 'var(--text, #f8fafc)', boxSizing: 'border-box', marginBottom: 8, outline: 'none',
   };
 
   const itemBtn = (a: boolean, col: string): React.CSSProperties => ({
@@ -258,7 +258,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
   const primaryBtn = (col: string): React.CSSProperties => ({
     width: '100%', padding: '9px', borderRadius: 10, border: 'none',
     cursor: 'pointer', fontSize: 10, fontWeight: 700,
-    background: `linear-gradient(135deg,${col},${col}cc)`, color: '#000',
+    background: `${col}`, color: '#000',
   });
 
   // ── RENDER ──
@@ -389,14 +389,14 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
               <div style={{ display: 'flex', gap: 6 }}>
                 <button onClick={() => setMode('idle')} style={{
                   flex: 1, padding: '9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
-                  cursor: 'pointer', background: 'rgba(255,255,255,0.06)',
+                  cursor: 'pointer', background: 'var(--surface-2, #181d26)',
                   border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text)',
                 }}>Отмена</button>
                 {addTab !== 'stacks' && (
                   <button onClick={handleAddFinalize} disabled={addSelection.length === 0} style={{
                     flex: 2, padding: '9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
                     cursor: addSelection.length === 0 ? 'not-allowed' : 'pointer',
-                    background: addSelection.length === 0 ? 'rgba(0,230,138,0.06)' : 'linear-gradient(135deg,#00e68a,#00c853)',
+                    background: addSelection.length === 0 ? 'rgba(0,230,138,0.06)' : '#00e68a',
                     border: 'none', color: addSelection.length === 0 ? '#00e68a' : '#000',
                     opacity: addSelection.length === 0 ? 0.5 : 1,
                   }}>
@@ -422,7 +422,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                 Отметьте препараты для удаления из плана:
               </div>
               {planSubsFiltered.length === 0 ? (
-                <div style={{ fontSize: 9, color: 'var(--text-dim)', textAlign: 'center', padding: 20 }}>
+                <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', textAlign: 'center', padding: 20 }}>
                   Нет препаратов в плане
                 </div>
               ) : (
@@ -457,14 +457,14 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
               <div style={{ display: 'flex', gap: 6 }}>
                 <button onClick={() => setMode('idle')} style={{
                   flex: 1, padding: '9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
-                  cursor: 'pointer', background: 'rgba(255,255,255,0.06)',
+                  cursor: 'pointer', background: 'var(--surface-2, #181d26)',
                   border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text)',
                 }}>Отмена</button>
                 <button onClick={handleRemoveFinalize} disabled={selectedForRemove.length === 0} style={{
                   flex: 2, padding: '9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
                   cursor: selectedForRemove.length === 0 ? 'not-allowed' : 'pointer',
-                  background: selectedForRemove.length === 0 ? 'rgba(239,68,68,0.06)' : 'linear-gradient(135deg,#ef4444,#dc2626)',
-                  border: 'none', color: '#fff', opacity: selectedForRemove.length === 0 ? 0.5 : 1,
+                  background: selectedForRemove.length === 0 ? 'rgba(239,68,68,0.06)' : '#ef4444',
+                  border: 'none', color: 'var(--text, #f8fafc)', opacity: selectedForRemove.length === 0 ? 0.5 : 1,
                 }}>
                   🗑 Удалить ({selectedForRemove.length})
                 </button>
@@ -487,7 +487,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                 Выберите препарат для замены:
               </div>
               {planSubsFiltered.length === 0 ? (
-                <div style={{ fontSize: 9, color: 'var(--text-dim)', textAlign: 'center', padding: 20 }}>
+                <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', textAlign: 'center', padding: 20 }}>
                   Нет препаратов в плане
                 </div>
               ) : (
@@ -524,14 +524,14 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
               <div style={{ display: 'flex', gap: 6 }}>
                 <button onClick={() => setMode('idle')} style={{
                   flex: 1, padding: '9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
-                  cursor: 'pointer', background: 'rgba(255,255,255,0.06)',
+                  cursor: 'pointer', background: 'var(--surface-2, #181d26)',
                   border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text)',
                 }}>Отмена</button>
                 <button onClick={() => { if (replaceTarget) { setReplacePickerOpen(true); setAddSearch(''); } }}
                   disabled={!replaceTarget} style={{
                     flex: 2, padding: '9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
                     cursor: !replaceTarget ? 'not-allowed' : 'pointer',
-                    background: !replaceTarget ? 'rgba(99,102,241,0.06)' : 'linear-gradient(135deg,#818cf8,#6366f1)',
+                    background: !replaceTarget ? 'rgba(99,102,241,0.06)' : '#818cf8',
                     border: 'none', color: !replaceTarget ? '#818cf8' : '#000',
                     opacity: !replaceTarget ? 0.5 : 1,
                   }}>
@@ -585,13 +585,13 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
               <div style={{ display: 'flex', gap: 6 }}>
                 <button onClick={() => { setReplacePickerOpen(false); }} style={{
                   flex: 1, padding: '9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
-                  cursor: 'pointer', background: 'rgba(255,255,255,0.06)',
+                  cursor: 'pointer', background: 'var(--surface-2, #181d26)',
                   border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text)',
                 }}>Назад</button>
                 <button onClick={() => handleReplaceWith(addSelection)} disabled={addSelection.length === 0} style={{
                   flex: 2, padding: '9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
                   cursor: addSelection.length === 0 ? 'not-allowed' : 'pointer',
-                  background: addSelection.length === 0 ? 'rgba(99,102,241,0.06)' : 'linear-gradient(135deg,#818cf8,#6366f1)',
+                  background: addSelection.length === 0 ? 'rgba(99,102,241,0.06)' : '#818cf8',
                   border: 'none', color: addSelection.length === 0 ? '#818cf8' : '#000',
                   opacity: addSelection.length === 0 ? 0.5 : 1,
                 }}>
@@ -660,13 +660,13 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
             <div style={{ display: 'flex', gap: 6 }}>
               <button onClick={resetManager} style={{
                 flex: 1, padding: '8px', borderRadius: 8, fontSize: 9, fontWeight: 600,
-                cursor: 'pointer', background: 'rgba(255,255,255,0.06)',
+                cursor: 'pointer', background: 'var(--surface-2, #181d26)',
                 border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text)',
               }}>✕ Отменить</button>
               <button onClick={handleConfirm} style={{
                 flex: 2, padding: '8px', borderRadius: 8, fontSize: 9, fontWeight: 700,
                 cursor: 'pointer', border: 'none',
-                background: 'linear-gradient(135deg,#fbbf24,#f59e0b)', color: '#000',
+                background: '#fbbf24', color: '#000',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
               }}>
                 ✅ Подтвердить и применить

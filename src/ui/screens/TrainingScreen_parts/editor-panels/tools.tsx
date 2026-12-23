@@ -3,7 +3,7 @@
  * F4.6: вынесено из ProgramEditorPanels.tsx.
  */
 import React, { useState } from 'react';
-import { CARD, DIM, DIM_STRONG, ACCENT } from '../training-ui';
+import { CARD, DIM, DIM_STRONG, ACCENT } from '../ManualUI';
 import { GROUP_RU } from '../program-types';
 import type { UserProgram, UserBlock } from '../../../../engines/user-program/user-program.types';
 import { newId } from '../../../../engines/user-program/user-program.types';
@@ -72,7 +72,7 @@ export const SplitConsultant: React.FC<PanelProps> = ({ program, dir, onChange, 
                     fontSize: 11,
                     padding: '3px 6px',
                     borderRadius: 4,
-                    background: 'rgba(255,255,255,0.06)',
+                    background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                     color: DIM_STRONG,
                   }}
                 >
@@ -247,7 +247,7 @@ export const InteractiveVolumePanel: React.FC<PanelProps> = ({ program, dir, onC
       <div style={{ fontSize: 10, color: DIM, marginBottom: 6 }}>
         Сравнение с MEV/MAV/MRV для уровня <b>{program.meta.level}</b>
         {labMrvMult < 1 && <span> (лаб ×{labMrvMult.toFixed(2)})</span>}
-        {(prof.onCourse ?? false) && <span style={{ color: '#f59e0b' }}> · курс</span>}
+        {(prof.onCourse ?? false) && <span style={{ color: 'var(--warning, #f59e0b)' }}> · курс</span>}
         {canEdit && <span> · кнопки ± изменяют неделю 1</span>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -270,7 +270,7 @@ export const InteractiveVolumePanel: React.FC<PanelProps> = ({ program, dir, onC
                 gap: 4,
                 padding: '4px 6px',
                 borderRadius: 6,
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
               }}
             >
               <span style={{ fontSize: 11, color: DIM_STRONG, flex: '0 0 70px' }}>{GROUP_RU[m] ?? m}</span>
@@ -279,7 +279,7 @@ export const InteractiveVolumePanel: React.FC<PanelProps> = ({ program, dir, onC
                   flex: 1,
                   height: 8,
                   borderRadius: 4,
-                  background: 'rgba(255,255,255,0.06)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                   overflow: 'hidden',
                   minWidth: 50,
                 }}
@@ -399,7 +399,7 @@ export const ExerciseInfoPanel: React.FC<{ program: UserProgram; dir: string }> 
                       fontSize: 10,
                       padding: '1px 6px',
                       borderRadius: 4,
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                       color: DIM,
                     }}
                   >
@@ -502,7 +502,7 @@ export const SubstitutionPanel: React.FC<PanelProps> = ({ program, dir, onChange
 
   return (
     <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-      <div style={{ fontSize: 13, fontWeight: 800, color: '#f59e0b', marginBottom: 8 }}>
+      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 8 }}>
         🔄 Замены упражнений ({allBlocks.length} упр)
       </div>
       <div style={{ fontSize: 11, color: DIM, marginBottom: 8 }}>
@@ -525,7 +525,7 @@ export const SubstitutionPanel: React.FC<PanelProps> = ({ program, dir, onChange
               style={{
                 padding: 8,
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                 border: '1px solid rgba(255,255,255,0.04)',
               }}
             >
@@ -580,7 +580,7 @@ export const SubstitutionPanel: React.FC<PanelProps> = ({ program, dir, onChange
                       cursor: 'pointer',
                       background: 'rgba(245,158,11,0.10)',
                       border: '1px solid rgba(245,158,11,0.25)',
-                      color: '#f59e0b',
+                      color: 'var(--warning, #f59e0b)',
                       fontWeight: 600,
                       minHeight: 38,
                     }}

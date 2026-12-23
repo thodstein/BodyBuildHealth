@@ -1,137 +1,117 @@
 /* ═══════════════════════════════════════════════════════════════════
- * styles-native-arm.css — APK PRO-оформление арм-планировщика.
+ * styles-native-arm.css — APK-слой ARM-планировщика (Athletic Precision).
  *
- * База редизайна — arm-design.css (все платформы). Здесь ТОЛЬКО то, что
- * уместно лишь в нативном WebView: safe-area, глубокие тени, glow,
- * усиленный blur, snap-ленты. Логика подачи — в базовых
- * классах .ad-*.
+ * База — arm-design.css (все платформы). Здесь только нативные правки:
+ * safe-area, 44/48px тач-цели, snap-ленты, press/focus. Плоские поверхности
+ * surface-1/2 + border-subtle, без стекла/blur и неоновых свечений.
  *
- * Правила слоя (как в styles-native.css / styles-native-strongman.css):
- *  1. КАЖДЫЙ селектор начинается с `html.app-native` — в TG Mini App
- *     и web ни одно правило не матчится (проверено тестом apk-arm-pack).
- *  2. Файл грузится ТОЛЬКО в native через arm-apk-loader (динамический
- *     import за гейтом isNativeApp) — в TG-бандл не попадает вообще.
- *  3. Цвета — только var() + числовые rgb/rgba (hex нет) — акцент
- *     и темы APK подхватываются бесплатно, включая системный чип.
+ * Правила слоя:
+ *  1. КАЖДЫЙ селектор начинается с `html.app-native` — в TG/web не матчится.
+ *  2. Файл грузится ТОЛЬКО в native через arm-apk-loader.
+ *  3. Цвета — только var()/rgb/rgba (hex нет).
  * ═══════════════════════════════════════════════════════════════════ */
 
 /* ─── 1. ARM-ТОКЕНЫ (только native, наследуют глобальные) ─────────── */
 html.app-native {
-  --arm-edge: rgba(140, 190, 255, 0.14);
-  --arm-edge-soft: rgba(140, 190, 255, 0.09);
-  --arm-glow: rgba(var(--accent-rgb), 0.38);
-  --arm-glow-soft: rgba(var(--accent-rgb), 0.18);
-  --arm-ring: rgba(var(--accent-rgb), 0.2);
-  --arm-wash: rgba(var(--accent-rgb), 0.1);
+  --arm-edge: var(--border-subtle);
+  --arm-edge-soft: var(--border-subtle);
+  --arm-glow: var(--accent-soft);
+  --arm-glow-soft: var(--accent-soft);
+  --arm-ring: var(--accent-soft);
+  --arm-wash: var(--accent-soft);
   --arm-amber-rgb: 245, 158, 11;
-  --arm-amber-glow: rgba(245, 158, 11, 0.38);
+  --arm-amber-glow: rgba(245, 158, 11, 0.2);
   --arm-amber-wash: rgba(245, 158, 11, 0.1);
-  --arm-navy-1: rgba(21, 38, 66, 0.82);
-  --arm-navy-2: rgba(12, 23, 40, 0.86);
-  --arm-field: rgba(6, 13, 29, 0.9);
+  --arm-navy-1: var(--surface-1);
+  --arm-navy-2: var(--surface-2);
+  --arm-field: var(--surface-2);
 }
 
-/* ─── 2. КОРНИ — кинематографичный вход ──────────────────────────── */
+/* ─── 2. КОРНИ ───────────────────────────────────────────────────── */
 html.app-native .train-arm.arm-apk {
   position: relative;
-  animation: armApkIn 0.38s cubic-bezier(0.22, 0.68, 0, 1);
+  animation: armApkIn 0.3s cubic-bezier(0.22, 0.68, 0, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
 html.app-native .train-armdiag.arm-apk {
   position: relative;
-  animation: armApkIn 0.38s cubic-bezier(0.22, 0.68, 0, 1);
+  animation: armApkIn 0.3s cubic-bezier(0.22, 0.68, 0, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
 html.app-native .train-armgrip.arm-apk,
 html.app-native .train-armtech.arm-apk,
 html.app-native .train-armheatmap.arm-apk {
-  animation: armApkIn 0.38s cubic-bezier(0.22, 0.68, 0, 1);
+  animation: armApkIn 0.3s cubic-bezier(0.22, 0.68, 0, 1);
 }
 
-/* ─── 3. HERO — стекло с лаймовой кромкой ────────────────────────── */
+/* ─── 3. HERO — плоская карточка surface-1 + border-subtle ───────── */
 html.app-native .train-arm.arm-apk .ad-head {
-  border-radius: 22px !important;
+  border-radius: 14px !important;
   padding: 14px !important;
-  background: var(--arm-navy-1) !important;
-  border: 1px solid var(--arm-edge) !important;
-  border-top: 2px solid rgba(var(--accent-rgb), 0.5) !important;
-  box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
+  background: var(--surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: var(--ath-shadow-card) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-head {
-  border-radius: 22px !important;
+  border-radius: 14px !important;
   padding: 14px !important;
-  background: var(--arm-navy-1) !important;
-  border: 1px solid var(--arm-edge) !important;
-  border-top: 2px solid rgba(var(--arm-amber-rgb), 0.5) !important;
-  box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
+  background: var(--surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: var(--ath-shadow-card) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-head-ic {
-  width: 56px !important;
-  height: 56px !important;
-  border-radius: 18px !important;
-  font-size: 28px !important;
-  box-shadow:
-    0 10px 28px var(--arm-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 12px !important;
+  font-size: 26px !important;
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-line) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-head-ic {
-  width: 56px !important;
-  height: 56px !important;
-  border-radius: 18px !important;
-  font-size: 28px !important;
-  box-shadow:
-    0 10px 28px var(--arm-amber-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 12px !important;
+  font-size: 26px !important;
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-line) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-head-title {
   font-size: 20px !important;
-  letter-spacing: -0.6px !important;
+  letter-spacing: -0.4px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-hero-score {
-  box-shadow:
-    0 8px 24px var(--arm-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-line) !important;
+  box-shadow: none !important;
 }
 
-/* ─── 4. ШАГИ — стеклянная лента со snap, в потоке ───────────────── */
-/* НЕ sticky: раньше лента липла к верху экрана (top: safe-area, z-index 5)
-   и наезжала на контент планировщика/хаба. Теперь обычный ряд в потоке. */
+/* ─── 4. ШАГИ — плоская лента в потоке, без sticky/blur ──────────── */
 html.app-native .train-arm.arm-apk .ad-steps {
-  padding: 8px !important;
-  margin: 0 -4px 12px !important;
-  border-radius: 19px !important;
-  background: rgba(9, 18, 34, 0.88) !important;
-  border: 1px solid var(--arm-edge) !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
+  padding: 6px !important;
+  margin: 0 0 10px !important;
+  border-radius: 14px !important;
+  background: var(--surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
   scroll-snap-type: x mandatory !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-steps {
-  padding: 8px !important;
-  margin: 0 -4px 12px !important;
-  border-radius: 19px !important;
-  background: rgba(9, 18, 34, 0.88) !important;
-  border: 1px solid var(--arm-edge) !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
+  padding: 6px !important;
+  margin: 0 0 10px !important;
+  border-radius: 14px !important;
+  background: var(--surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
   scroll-snap-type: x mandatory !important;
 }
 
@@ -142,7 +122,7 @@ html.app-native .train-arm.arm-apk .ad-step {
 }
 
 html.app-native .train-arm.arm-apk .ad-step:active {
-  transform: scale(0.94) !important;
+  transform: scale(0.98) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-step {
@@ -150,7 +130,7 @@ html.app-native .train-armdiag.arm-apk .ad-step {
   scroll-snap-align: start !important;
 }
 
-/* ─── 5. КАРТОЧКИ — кит ББ-авто: карточку рисует AdSec, AdCard — плоский шаг ── */
+/* ─── 5. КАРТОЧКИ — surface-1 + border-subtle + radius 14 ─────────── */
 html.app-native .train-arm.arm-apk .ad-card {
   border-radius: 0 !important;
   border: 0 !important;
@@ -158,19 +138,15 @@ html.app-native .train-arm.arm-apk .ad-card {
   box-shadow: none !important;
   padding: 0 !important;
   margin: 0 !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
   animation: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-card {
-  border-radius: 20px !important;
-  border-top: 2px solid rgba(var(--arm-amber-rgb), 0.45) !important;
-  box-shadow:
-    0 16px 48px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
+  border-radius: 14px !important;
+  background: var(--surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: var(--ath-shadow-card) !important;
+  padding: 14px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-sec {
@@ -184,64 +160,64 @@ html.app-native .train-arm.arm-apk .ad-sec .ad-sec {
 }
 
 html.app-native .train-armdiag.arm-apk .ad-sec {
-  border-radius: 15px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
 }
 
-/* ─── 6. ГЛАВНЫЙ CTA — усиленное свечение + press ─────────────────── */
+/* ─── 6. КНОПКИ — Athletics: 48px, radius 10, primary accent-gradient ─ */
 html.app-native .train-arm.arm-apk .ad-btn[data-variant='primary'] {
   min-height: 56px !important;
-  border-radius: 17px !important;
-  font-size: 15.5px !important;
-  box-shadow:
-    0 12px 32px var(--arm-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  border-radius: 14px !important;
+  font-size: 15px !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-btn[data-variant='amber'] {
   min-height: 56px !important;
-  border-radius: 17px !important;
-  font-size: 15.5px !important;
-  box-shadow:
-    0 12px 32px var(--arm-amber-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  border-radius: 14px !important;
+  font-size: 15px !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-btn:active {
-  transform: scale(0.96) !important;
-  filter: brightness(1.12) !important;
+  transform: scale(0.98) !important;
+  filter: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-btn:active {
-  transform: scale(0.96) !important;
-  filter: brightness(1.12) !important;
+  transform: scale(0.98) !important;
+  filter: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-btn[data-variant='ghost'] {
-  min-height: 52px !important;
-  border-radius: 15px !important;
-  -webkit-backdrop-filter: blur(14px) !important;
-  backdrop-filter: blur(14px) !important;
+  min-height: 48px !important;
+  border-radius: 10px !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-btn[data-variant='ghost'] {
-  min-height: 52px !important;
-  border-radius: 15px !important;
+  min-height: 48px !important;
+  border-radius: 10px !important;
 }
 
-/* ─── 7. АКТИВНЫЕ ЧИПЫ/ПИЛЮЛИ — градиент + свечение ───────────────── */
+/* ─── 7. ЧИПЫ/ПИЛЮЛИ — 44px, плоский accent-soft актив ─────────────── */
+html.app-native .train-armdiag.arm-apk .ad-chip {
+  min-height: 44px !important;
+  scroll-snap-align: start !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.app-native .train-armdiag.arm-apk .ad-chip:active {
+  transform: scale(0.97) !important;
+}
+
 html.app-native .train-arm.arm-apk .ad-chip[data-active='true'] {
-  box-shadow:
-    0 0 0 3px var(--arm-ring),
-    0 8px 22px var(--arm-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-chip[data-active='true'] {
-  box-shadow:
-    0 0 0 3px rgba(var(--arm-amber-rgb), 0.2),
-    0 8px 22px var(--arm-amber-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-chip {
@@ -251,7 +227,12 @@ html.app-native .train-arm.arm-apk .ad-chip {
 }
 
 html.app-native .train-arm.arm-apk .ad-chip:active {
-  transform: scale(0.94) !important;
+  transform: scale(0.97) !important;
+}
+
+html.app-native .train-armdiag.arm-apk .ad-btn {
+  min-height: 48px !important;
+  border-radius: 10px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-pill {
@@ -260,34 +241,24 @@ html.app-native .train-arm.arm-apk .ad-pill {
 }
 
 html.app-native .train-arm.arm-apk .ad-pill[data-active='true'] {
-  box-shadow:
-    0 8px 22px var(--arm-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-pill[data-active='true'] {
-  box-shadow:
-    0 8px 22px var(--arm-amber-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-step[data-active='true'] {
-  box-shadow:
-    0 8px 22px var(--arm-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-step[data-active='true'] {
-  box-shadow:
-    0 8px 22px var(--arm-amber-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: none !important;
 }
 
-/* ─── 8. СПЛИТ-КАРТОЧКИ — выбор с радио и скор-бейджем ───────────── */
+/* ─── 8. СПЛИТ-КАРТОЧКИ ──────────────────────────────────────────── */
 html.app-native .train-arm.arm-apk .ad-split {
-  border-radius: 16px !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  backdrop-filter: blur(16px) !important;
+  border-radius: 14px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-split:active {
@@ -295,33 +266,27 @@ html.app-native .train-arm.arm-apk .ad-split:active {
 }
 
 html.app-native .train-arm.arm-apk .ad-split[data-active='true'] {
-  box-shadow:
-    0 0 0 3px var(--arm-ring),
-    0 10px 26px var(--arm-glow) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-split-score {
   font-variant-numeric: tabular-nums !important;
-  box-shadow: 0 6px 16px var(--arm-glow-soft) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-split[data-active='true'] .ad-split-score {
-  box-shadow:
-    0 6px 16px var(--arm-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: none !important;
 }
 
-/* ─── 9. СТАТ-ТАЙЛЫ — кромка + tabular + glow ─────────────────────── */
+/* ─── 9. СТАТ-ТАЙЛЫ — radius 10 + tabular ─────────────────────────── */
 html.app-native .train-arm.arm-apk .ad-stat {
-  border-radius: 15px !important;
-  border-top: 2px solid rgba(var(--accent-rgb), 0.5) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-stat {
-  border-radius: 15px !important;
-  border-top: 2px solid rgba(var(--arm-amber-rgb), 0.5) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-stat-v {
@@ -333,82 +298,88 @@ html.app-native .train-armdiag.arm-apk .ad-stat-v {
   font-variant-numeric: tabular-nums !important;
 }
 
-/* ─── 10. ПОЛЯ — 52px без iOS-зума + focus-кольцо ─────────────────── */
+/* ─── 10. ПОЛЯ — 48px, radius 10, surface-2 ───────────────────────── */
 html.app-native .train-arm.arm-apk input:not([type='checkbox']):not([type='radio']) {
-  min-height: 52px !important;
+  min-height: 48px !important;
   font-size: 16px !important;
-  border-radius: 14px !important;
-  background: var(--arm-field) !important;
+  border-radius: 10px !important;
+  background: var(--surface-2) !important;
+  border-color: var(--border-subtle) !important;
   font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-armdiag.arm-apk input:not([type='checkbox']):not([type='radio']) {
-  min-height: 52px !important;
+  min-height: 48px !important;
   font-size: 16px !important;
-  border-radius: 14px !important;
-  background: var(--arm-field) !important;
+  border-radius: 10px !important;
+  background: var(--surface-2) !important;
+  border-color: var(--border-subtle) !important;
 }
 
 html.app-native .train-arm.arm-apk select {
-  min-height: 52px !important;
+  min-height: 48px !important;
   font-size: 15px !important;
-  border-radius: 14px !important;
-  background-color: var(--arm-field) !important;
+  border-radius: 10px !important;
+  background-color: var(--surface-2) !important;
 }
 
 html.app-native .train-armdiag.arm-apk select {
-  min-height: 52px !important;
+  min-height: 48px !important;
   font-size: 15px !important;
-  border-radius: 14px !important;
-  background-color: var(--arm-field) !important;
+  border-radius: 10px !important;
+  background-color: var(--surface-2) !important;
 }
 
 html.app-native .train-arm.arm-apk input:focus {
-  border-color: rgba(var(--accent-rgb), 0.7) !important;
-  box-shadow: 0 0 0 3px var(--arm-ring) !important;
+  border-color: var(--accent-line) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft) !important;
+  outline: none !important;
 }
 
 html.app-native .train-arm.arm-apk select:focus {
-  border-color: rgba(var(--accent-rgb), 0.7) !important;
-  box-shadow: 0 0 0 3px var(--arm-ring) !important;
+  border-color: var(--accent-line) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft) !important;
+  outline: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk input:focus {
-  border-color: rgba(var(--arm-amber-rgb), 0.7) !important;
-  box-shadow: 0 0 0 3px rgba(var(--arm-amber-rgb), 0.2) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 0 0 3px var(--surface-hover) !important;
+  outline: none !important;
 }
 
-/* ─── 11. СЕКЦИИ-АККОРДЕОНЫ — шапка 52px + шеврон-пилюля ──────────── */
+/* ─── 11. СЕКЦИИ-АККОРДЕОНЫ — шапка 48px ──────────────────────────── */
 html.app-native .train-arm.arm-apk .ad-sec-head {
-  min-height: 52px !important;
+  min-height: 48px !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-sec-head {
-  min-height: 52px !important;
+  min-height: 48px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-sec-chev {
   width: 28px !important;
   height: 28px !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-sec-sum {
   font-variant-numeric: tabular-nums !important;
 }
 
-/* ─── 12. СЕССИИ — левая кромка + карточки упражнений ─────────────── */
+/* ─── 12. СЕССИИ — плоские карточки + content-visibility ──────────── */
 html.app-native .train-arm.arm-apk .ad-sess {
   border-radius: 14px !important;
-  border-left: 4px solid rgba(var(--accent-rgb), 0.8) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-left: 3px solid var(--accent-line) !important;
+  background: var(--surface-1) !important;
   box-shadow: none !important;
-  -webkit-backdrop-filter: blur(18px) !important;
-  backdrop-filter: blur(18px) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-ex {
   border-radius: 10px !important;
-  background: rgba(255, 255, 255, 0.025) !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border-subtle) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-ex-vl {
@@ -417,99 +388,105 @@ html.app-native .train-arm.arm-apk .ad-ex-vl {
 
 html.app-native .train-arm.arm-apk .ad-wtag {
   font-variant-numeric: tabular-nums !important;
-  box-shadow: 0 0 12px var(--arm-glow-soft) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-tag {
   font-variant-numeric: tabular-nums !important;
 }
 
-/* ─── 13. НЕДЕЛЬНЫЕ ПИЛЮЛИ — объём-бары с glow ────────────────────── */
+html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess {
+  content-visibility: auto !important;
+  contain-intrinsic-size: auto 240px !important;
+  animation: armApkIn 0.3s cubic-bezier(0.22, 0.68, 0, 1) backwards !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(2) {
+  animation-delay: 0.04s !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(3) {
+  animation-delay: 0.08s !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(n + 4) {
+  animation-delay: 0.12s !important;
+}
+
+/* ─── 13. НЕДЕЛЬНЫЕ ПИЛЮЛИ ────────────────────────────────────────── */
 html.app-native .train-arm.arm-apk .ad-wpill {
   min-width: 54px !important;
-  border-radius: 15px !important;
+  border-radius: 10px !important;
   scroll-snap-align: start !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-wpill:active {
-  transform: scale(0.93) !important;
+  transform: scale(0.97) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-wpill[data-active='true'] {
-  box-shadow:
-    0 0 0 3px var(--arm-ring),
-    0 8px 22px var(--arm-glow) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-wpill-t {
   font-variant-numeric: tabular-nums !important;
 }
 
-/* ─── 14. БАННЕРЫ/ТОСТ — blur + левая кромка ──────────────────────── */
+/* ─── 14. БАННЕРЫ/ТОСТ — плоские, без blur ────────────────────────── */
 html.app-native .train-arm.arm-apk .ad-banner {
-  border-radius: 15px !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  backdrop-filter: blur(16px) !important;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-banner {
-  border-radius: 15px !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  backdrop-filter: blur(16px) !important;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-toast {
-  border-radius: 15px !important;
-  -webkit-backdrop-filter: blur(18px) !important;
-  backdrop-filter: blur(18px) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5) !important;
-  animation: armApkPop 0.3s cubic-bezier(0.22, 0.68, 0, 1) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--ath-shadow-card) !important;
+  animation: armApkPop 0.24s cubic-bezier(0.22, 0.68, 0, 1) !important;
 }
 
-/* ─── 15. EMPTY + CTA — пустые состояния и панель действий ─────────── */
+/* ─── 15. EMPTY + CTA ─────────────────────────────────────────────── */
 html.app-native .train-arm.arm-apk .ad-empty {
-  border-radius: 18px !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  backdrop-filter: blur(16px) !important;
+  border-radius: 14px !important;
+  background: var(--surface-2) !important;
+  border: 1px dashed var(--border-strong) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-empty {
-  border-radius: 18px !important;
+  border-radius: 14px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-empty-t {
   font-size: 15px !important;
 }
 
-/* CTA-панель низа — в потоке (не липнет к низу вьюпорта и не перекрывает контент). */
 html.app-native .train-arm.arm-apk .ad-cta {
-  border-radius: 18px !important;
-  background: rgba(9, 18, 34, 0.9) !important;
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5) !important;
+  border-radius: 14px !important;
+  background: var(--surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-cta {
-  border-radius: 18px !important;
+  border-radius: 14px !important;
 }
 
-/* ─── 16. HEATMAP/GRIP/TECH — в ширину + радиусы ──────────────────── */
+/* ─── 16. HEATMAP/GRIP/TECH ───────────────────────────────────────── */
 html.app-native .train-arm.arm-apk .ad-heat {
-  border-radius: 15px !important;
+  border-radius: 10px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-heat svg {
-  border-radius: 15px !important;
+  border-radius: 10px !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-video {
-  border-radius: 15px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--ath-shadow-card) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-bars {
@@ -517,67 +494,56 @@ html.app-native .train-armdiag.arm-apk .ad-bars {
 }
 
 /* ─── 17. MOTION ──────────────────────────────────────────────────── */
-html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess {
-  animation: armApkIn 0.34s cubic-bezier(0.22, 0.68, 0, 1) backwards !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(2) {
-  animation-delay: 0.05s !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(3) {
-  animation-delay: 0.1s !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(n + 4) {
-  animation-delay: 0.15s !important;
-}
-
 @keyframes armApkIn {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.99);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 @keyframes armApkPop {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.97);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
-/* ─── 18. FOCUS-VISIBLE — янтарно-лаймовое кольцо ──────────────────── */
+/* ─── 18. FOCUS-VISIBLE — accent ring ─────────────────────────────── */
 html.app-native .train-arm.arm-apk .ad-btn:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-chip:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-step:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-pill:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-btn:focus-visible {
-  outline: 2px solid rgba(var(--arm-amber-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+html.app-native .train-armdiag.arm-apk .ad-chip:focus-visible {
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
@@ -585,9 +551,6 @@ html.app-native .train-armdiag.arm-apk .ad-btn:focus-visible {
 @media (max-width: 380px) {
   html.app-native .train-arm.arm-apk .ad-head {
     padding: 12px !important;
-  }
-  html.app-native .train-arm.arm-apk .ad-card {
-    padding: 0 !important;
   }
   html.app-native .train-arm.arm-apk .ad-head-title {
     font-size: 19px !important;
@@ -599,96 +562,105 @@ html.app-native .train-armdiag.arm-apk .ad-btn:focus-visible {
     min-width: 48px !important;
     height: 48px !important;
   }
-  html.app-native .train-arm.arm-apk .ad-head-sub {
-    font-size: 12px !important;
+  html.app-native .train-armdiag.arm-apk .ad-hero-score {
+    min-width: 48px !important;
+    height: 48px !important;
+  }
+  html.app-native .train-arm.arm-apk .ad-steps .ad-step {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+  html.app-native .train-arm.arm-apk .ad-wpill {
+    min-width: 48px !important;
+  }
+  html.app-native .train-armdiag.arm-apk .ad-hub-tabbar .ad-btn {
+    width: 100%;
+  }
+  html.app-native .train-armdiag.arm-apk [data-arm='hub-action-bar'] .ad-btn {
+    flex: 1 1 46%;
+  }
+  html.app-native .train-armdiag.arm-apk [data-arm='lift-table'] .ad-row {
+    gap: 4px !important;
   }
 }
 
 /* ─── 20. ХАБ PRO — gauge, bio, findings, стол-полоса ─────────────── */
 html.app-native .train-armdiag.arm-apk .ad-score-ring[data-level='ok'] {
-  filter: drop-shadow(0 0 14px rgba(48, 209, 88, 0.6)) !important;
+  filter: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-score-ring[data-level='warn'] {
-  filter: drop-shadow(0 0 14px var(--arm-amber-glow)) !important;
+  filter: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-score-ring[data-level='critical'] {
-  filter: drop-shadow(0 0 14px rgba(255, 59, 48, 0.65)) !important;
+  filter: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-bio {
-  border-radius: 15px !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  backdrop-filter: blur(16px) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-bio[data-valid='ok'] {
-  box-shadow:
-    0 6px 20px rgba(48, 209, 88, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-bio[data-valid='bad'] {
-  box-shadow:
-    0 6px 20px rgba(255, 59, 48, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-angle {
   font-variant-numeric: tabular-nums !important;
-  box-shadow: 0 0 12px var(--arm-amber-wash) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-finding {
   border-radius: 10px !important;
-  font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-strip {
-  scroll-snap-type: x mandatory !important;
+  gap: 8px !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-strip .ad-stat {
-  min-width: 78px !important;
-  scroll-snap-align: start !important;
+  min-width: 84px !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-volbar {
-  height: 6px !important;
-  border-radius: 99px !important;
+  border-radius: 999px !important;
 }
 
-/* ─── 21. ТАБЫ — force/vbt/видео/журналы/история ───────────────────── */
+/* ─── 21. ТАБЫ — force/vbt/видео/журналы/история ──────────────────── */
 html.app-native .train-armdiag.arm-apk .ad-tag[data-sev='ok'] {
-  box-shadow: 0 0 12px rgba(48, 209, 88, 0.25) !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-tag[data-sev='warn'] {
-  box-shadow: 0 0 12px var(--arm-amber-glow) !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-tag[data-sev='bad'] {
-  box-shadow: 0 0 12px rgba(255, 59, 48, 0.4) !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-bars > [data-bar]:last-child {
-  box-shadow: 0 0 12px var(--arm-amber-glow) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-video-ph {
-  border-radius: 15px !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  backdrop-filter: blur(12px) !important;
+  border-radius: 10px !important;
+  background: var(--surface-2) !important;
+  border: 1px dashed var(--border-strong) !important;
 }
 
 html.app-native .train-armdiag.arm-apk [data-arm='ftest'] {
-  border-top: 2px solid rgba(var(--arm-amber-rgb), 0.45) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  border-top: 2px solid var(--border-subtle) !important;
 }
 
 html.app-native .train-armdiag.arm-apk [data-arm='hist-strip'] {
-  scroll-snap-type: x mandatory !important;
+  flex-wrap: wrap !important;
+  overflow-x: visible !important;
+  scroll-snap-type: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk [data-arm='vbt-inputs'] .ad-field {
@@ -696,95 +668,84 @@ html.app-native .train-armdiag.arm-apk [data-arm='vbt-inputs'] .ad-field {
 }
 
 html.app-native .train-armdiag.arm-apk [data-arm='rehab-out'] {
-  box-shadow:
-    0 6px 20px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  font-variant-numeric: tabular-nums !important;
+  overflow-wrap: anywhere !important;
 }
 
 html.app-native .train-armdiag.arm-apk [data-arm='tiq-out'] {
-  box-shadow:
-    0 6px 20px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  font-variant-numeric: tabular-nums !important;
+  overflow-wrap: anywhere !important;
 }
 
-/* ─── 22. ВЕСА/ПОМОСТ + HEATMAP + ЦИКЛЫ ─────────────────────────────── */
+/* ─── 22. ВЕСА/ПОМОСТ + HEATMAP + ЦИКЛЫ ────────────────────────────── */
 html.app-native .train-arm.arm-apk [data-arm='platform-wr'] {
-  padding: 10px 12px !important;
-  border-radius: 15px !important;
-  background: rgba(255, 255, 255, 0.03) !important;
-  border: 1px solid var(--arm-edge-soft) !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-tag[data-sev='ok'] {
-  box-shadow: 0 0 12px rgba(48, 209, 88, 0.25) !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-tag[data-sev='warn'] {
-  box-shadow: 0 0 12px var(--arm-amber-glow) !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-tag[data-sev='bad'] {
-  box-shadow: 0 0 12px rgba(255, 59, 48, 0.4) !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-heat {
-  border-radius: 15px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  overflow-x: auto !important;
 }
 
 html.app-native .train-arm.arm-apk [data-arm='cycle-picker'] .ad-split {
-  scroll-snap-align: start !important;
+  padding: 12px !important;
 }
 
 html.app-native .train-arm.arm-apk [data-arm='cycle-phases'] {
-  scroll-snap-type: x mandatory !important;
+  flex-wrap: wrap !important;
 }
 
 html.app-native .train-arm.arm-apk [data-arm='split-rot'] {
-  scroll-snap-type: x mandatory !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-rot {
-  min-height: 30px !important;
-  display: inline-flex !important;
-  align-items: center !important;
   font-variant-numeric: tabular-nums !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-bio[data-valid='warn'] {
-  box-shadow:
-    0 6px 20px rgba(var(--arm-amber-rgb), 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow: none !important;
 }
 
-html.app-native .train-arm.arm-apk .ad-finding {
-  font-variant-numeric: tabular-nums !important;
+html.app-native .train-armdiag.arm-apk .ad-finding {
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-dot[data-s='ok'] {
-  box-shadow: 0 0 12px var(--arm-glow) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-dot[data-s='ok'] {
-  box-shadow: 0 0 12px rgba(48, 209, 88, 0.6) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk [data-arm='grip-impl'] {
-  scroll-snap-align: start !important;
+  min-width: 0 !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-ph {
-  min-width: 30px !important;
-  height: 30px !important;
   font-variant-numeric: tabular-nums !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-ph[data-phase='peaking'] {
-  box-shadow: 0 0 10px rgba(255, 59, 48, 0.35) !important;
+  box-shadow: none !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-ph[data-phase='deload'] {
-  box-shadow: 0 0 10px rgba(96, 165, 250, 0.3) !important;
+  box-shadow: none !important;
 }
 
 /* ─── 23. REDUCED MOTION ──────────────────────────────────────────── */
@@ -804,123 +765,6 @@ html.app-native .train-arm.arm-apk .ad-ph[data-phase='deload'] {
   html.app-native .train-arm.arm-apk .ad-card {
     animation: none !important;
   }
-}
-
-/* ─── 24. BB-СТРУКТУРА 7 ШАГОВ — quality/export, week-лента ─── */
-/* Групповые подписи в ленте шагов конструктора не рисуются (единый вид с
-   ББ-авто: только разделители), поэтому правила для .ad-step-group-label
-   удалены — иначе они были бы мёртвыми. */
-html.app-native .train-arm.arm-apk .ad-steps {
-  scrollbar-width: none !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-steps::-webkit-scrollbar {
-  display: none !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-steps .ad-step {
-  scroll-snap-align: start !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-steps .ad-step:active {
-  transform: scale(0.96) !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-steps .ad-step:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.7) !important;
-  outline-offset: 2px !important;
-}
-
-/* Шаги Проверка и Экспорт — акцентная верхняя кромка карточек */
-html.app-native .train-arm.arm-apk [data-arm='quality-card'] {
-  border-top: 2px solid rgba(var(--accent-rgb), 0.5) !important;
-}
-
-html.app-native .train-arm.arm-apk [data-arm='weights-card'] {
-  border-top: 2px solid rgba(var(--arm-amber-rgb), 0.5) !important;
-}
-
-/* Лента недель плана — snap + tabular */
-html.app-native .train-arm.arm-apk [data-arm='week-pills'] {
-  scroll-snap-type: x mandatory !important;
-  scrollbar-width: none !important;
-}
-
-html.app-native .train-arm.arm-apk [data-arm='week-pills']::-webkit-scrollbar {
-  display: none !important;
-}
-
-html.app-native .train-arm.arm-apk [data-arm='week-pills'] .ad-wpill:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.7) !important;
-  outline-offset: 2px !important;
-}
-
-/* Пустые состояния новых шагов — CTA во всю ширину */
-html.app-native .train-arm.arm-apk .ad-empty .ad-btn-block {
-  min-height: 48px !important;
-}
-
-/* Свитчи — press + focus + tabular */
-html.app-native .train-arm.arm-apk .ad-switch {
-  min-height: 52px !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-switch:active .ad-switch-track {
-  transform: scale(0.93) !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-switch:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
-  outline-offset: 2px !important;
-  border-radius: 12px !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-switch-label {
-  font-variant-numeric: tabular-nums !important;
-}
-
-/* Шиты — триггер 52px, опции 60px, press + focus */
-html.app-native .train-arm.arm-apk .ad-sheet-trigger {
-  min-height: 44px !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sheet-trigger:active {
-  transform: scale(0.99) !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sheet-trigger:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
-  outline-offset: 2px !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sheet-opt {
-  min-height: 44px !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sheet-opt:active {
-  transform: scale(0.98) !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sheet-opt:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.9) !important;
-  outline-offset: 2px !important;
-}
-
-html.app-native .train-arm.arm-apk .ad-sheet-value {
-  font-variant-numeric: tabular-nums !important;
-}
-
-@media (max-width: 380px) {
-  html.app-native .train-arm.arm-apk .ad-steps .ad-step {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-  }
-  html.app-native .train-arm.arm-apk .ad-wpill {
-    min-width: 48px !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
   html.app-native .train-arm.arm-apk .ad-steps .ad-step {
     transition: none !important;
   }
@@ -936,12 +780,111 @@ html.app-native .train-arm.arm-apk .ad-sheet-value {
   html.app-native .train-arm.arm-apk .ad-switch-thumb {
     transition: none !important;
   }
+  html.app-native .train-armdiag.arm-apk .ad-chip:active,
+  html.app-native .train-armdiag.arm-apk .ad-btn:active {
+    transform: none !important;
+  }
+}
+
+/* ─── 24. BB-СТРУКТУРА 7 ШАГОВ — quality/export, week-лента ─── */
+html.app-native .train-arm.arm-apk .ad-steps {
+  scrollbar-width: none !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-steps::-webkit-scrollbar {
+  display: none !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-steps .ad-step {
+  scroll-snap-align: start !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-steps .ad-step:active {
+  transform: scale(0.98) !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-steps .ad-step:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+html.app-native .train-arm.arm-apk [data-arm='quality-card'] {
+  border-top: 2px solid var(--accent-line) !important;
+}
+
+html.app-native .train-arm.arm-apk [data-arm='weights-card'] {
+  border-top: 2px solid var(--border-strong) !important;
+}
+
+html.app-native .train-arm.arm-apk [data-arm='week-pills'] {
+  scroll-snap-type: x mandatory !important;
+  scrollbar-width: none !important;
+}
+
+html.app-native .train-arm.arm-apk [data-arm='week-pills']::-webkit-scrollbar {
+  display: none !important;
+}
+
+html.app-native .train-arm.arm-apk [data-arm='week-pills'] .ad-wpill:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-empty .ad-btn-block {
+  min-height: 48px !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-switch {
+  min-height: 48px !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-switch:active .ad-switch-track {
+  transform: scale(0.96) !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-switch:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+  border-radius: 12px !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-switch-label {
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sheet-trigger {
+  min-height: 48px !important;
+  border-radius: 10px !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sheet-trigger:active {
+  transform: scale(0.99) !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sheet-trigger:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sheet-opt {
+  min-height: 48px !important;
+  border-radius: 10px !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sheet-opt:active {
+  transform: scale(0.98) !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sheet-opt:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+html.app-native .train-arm.arm-apk .ad-sheet-value {
+  font-variant-numeric: tabular-nums !important;
 }
 
 /* ─── 25. НОЛЬ БОКОВОГО СКРОЛЛА + ШИТЫ СТРОГО ПО ВЬЮПОРТУ ────────── */
-/* Страничный скролл вправо давали отрицательные поля лент
- * (ad-steps margin 0 -4px) — режем переполнение (clip, в отличие от
- * hidden, не создает скролл-контейнер и не ломает layout). */
 html.app-native body {
   overflow-x: clip !important;
 }
@@ -958,11 +901,15 @@ html.app-native .train-armdiag.arm-apk .ad-steps {
   margin-right: 0 !important;
 }
 
-/* Портальный шит: страховка геометрии поверх вьюпорта + safe-area низа */
 html.app-native .train-arm.arm-apk [data-arm='sheet-portal'] .ad-sheet-backdrop {
   position: fixed !important;
   inset: 0 !important;
   padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+
+html.app-native .train-arm.arm-apk [data-arm='export-actions'] .ad-btn:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
 }
 
 @media (max-width: 380px) {
@@ -971,71 +918,7 @@ html.app-native .train-arm.arm-apk [data-arm='sheet-portal'] .ad-sheet-backdrop 
   }
 }
 
-/* ─── 26. ПЕРФ АПК: меньше blur + пропуск закадровых карточек ────── */
-/* Полноэкранный blur 14-20px на слабых GPU даёт лаги скролла — в native
- * достаточно 8px (TG/web без изменений). */
-html.app-native .train-arm.arm-apk .ad-steps,
-html.app-native .train-arm.arm-apk .ad-cta,
-html.app-native .train-arm.arm-apk .ad-banner,
-html.app-native .train-arm.arm-apk .ad-toast {
-  -webkit-backdrop-filter: blur(8px) !important;
-  backdrop-filter: blur(8px) !important;
-}
-
-/* content-visibility оставлен только для сессий плана. Сплит-карточки шага
- * «Сплит и цикл» — длинные (300-420px) и с неточным contain-intrinsic-size
- * схлопывали список в пустоту: после прокрутки CTA «Собрать план» не
- * отрисовывался (live APK v3.0.27, 2026-12). */
-html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess {
-  content-visibility: auto !important;
-  contain-intrinsic-size: auto 240px !important;
-}
-
-html.app-native .train-arm.arm-apk [data-arm='export-actions'] .ad-btn:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.7) !important;
-  outline-offset: 2px !important;
-}
-
-/* ─── 27. ПЛАН: лента недель для длинных планов ──────────────────── */
-/* НЕ sticky: лента пилюль недель раньше липла под «липкой» лентой шагов
-   и вместе с ней перекрывала содержимое плана. Теперь обычный ряд в потоке. */
-html.app-native .train-arm.arm-apk [data-arm='week-pills'] {
-  background: rgba(9, 18, 34, 0.92) !important;
-  border-radius: 14px !important;
-  padding: 6px 4px 8px !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  backdrop-filter: blur(8px) !important;
-}
-
-/* --- 28. PRO-3: кнопки хабов 44px+ и новые хуки (VBT-2, red-flags, сценарии, WAF-класс, humerus, армлифтинг) --- */
-/* Чипы диаг-хаба: тач-норма 44px + press + focus (у .train-arm было, у .train-armdiag не было) */
-html.app-native .train-armdiag.arm-apk .ad-chip {
-  min-height: 44px !important;
-  scroll-snap-align: start !important;
-  font-variant-numeric: tabular-nums !important;
-}
-
-html.app-native .train-armdiag.arm-apk .ad-chip:active {
-  transform: scale(0.94) !important;
-}
-
-html.app-native .train-armdiag.arm-apk .ad-chip:focus-visible {
-  outline: 2px solid rgba(var(--arm-amber-rgb), 0.9) !important;
-  outline-offset: 2px !important;
-}
-
-/* Кнопки диаг-хаба: пол 48px (amber 56 / ghost 52 выигрывают специфичностью выше) */
-html.app-native .train-armdiag.arm-apk .ad-btn {
-  min-height: 48px !important;
-  border-radius: 15px !important;
-}
-
-html.app-native .train-armdiag.arm-apk .ad-btn:active {
-  transform: scale(0.96) !important;
-  filter: brightness(1.12) !important;
-}
-
-/* Новые строки PRO-3: вердикт/таблица снарядов, WAF-класс, humerus-стоп — tabular + перенос */
+/* --- 28. PRO-3: кнопки/чипы 44px+ и матрицы (VBT-2, red-flags, WAF, humerus, сухожилие) --- */
 html.app-native .train-armdiag.arm-apk [data-arm='lift-verdict'],
 html.app-native .train-armdiag.arm-apk [data-arm='lift-table'],
 html.app-native .train-armdiag.arm-apk [data-arm='waf-class'],
@@ -1054,27 +937,15 @@ html.app-native .train-armdiag.arm-apk [data-arm='humerus-checks'] {
 
 html.app-native .train-armdiag.arm-apk [data-arm='lift-export'] .ad-btn {
   min-height: 48px !important;
+  border-radius: 10px !important;
 }
 
 html.app-native .train-armdiag.arm-apk [data-arm='lift-export'] .ad-btn:focus-visible,
 html.app-native .train-armdiag.arm-apk [data-arm='humerus-checks'] .ad-chip:focus-visible {
-  outline: 2px solid rgba(var(--arm-amber-rgb), 0.9) !important;
+  outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }
 
-@media (max-width: 380px) {
-  html.app-native .train-armdiag.arm-apk .ad-hero-score {
-    min-width: 48px !important;
-    height: 48px !important;
-  }
-  html.app-native .train-armdiag.arm-apk [data-arm='lift-table'] .ad-row {
-    gap: 4px !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html.app-native .train-armdiag.arm-apk .ad-chip:active,
-  html.app-native .train-armdiag.arm-apk .ad-btn:active {
-    transform: none !important;
-  }
+html.app-native .train-armdiag.arm-apk [data-arm='lift-verdict'] {
+  border-radius: 14px !important;
 }

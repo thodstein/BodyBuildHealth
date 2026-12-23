@@ -22,12 +22,14 @@ export const CalendarScreen: React.FC<{ initialSubTab?: string; onBack?: () => v
       onBack={onBack}
       testId="calendar"
     >
+      <div className="ath-scope">
       {/* subtab в key: переход из поиска к другой задаче перемонтирует вкладку. */}
       <ProfilePlannerTab
         key={`${athleteId ?? 'all'}:${initialSubTab ?? ''}`}
         initialAthleteId={athleteId}
         initialTask={initialTask ?? null}
       />
+      </div>
     </ToolScreenShell>
   );
 };

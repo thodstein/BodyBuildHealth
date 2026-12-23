@@ -474,10 +474,10 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
   };
 
   return (
-    <div className="sup-autocalc" style={embedded ? {} : { padding: '0 12px 130px', maxWidth: 600, margin: '0 auto' }}>
+    <div className="sup-autocalc ath-scope" style={embedded ? {} : { padding: '0 12px 130px', maxWidth: 600, margin: '0 auto' }}>
       {!embedded && <div style={{ marginBottom: 10, textAlign: 'center' }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>🧮 {t('Калькулятор поддержки')}</div>
-        <div style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight:1.4 }}>Механизм-ориентированная модель ТЗ-28: лабы → 28 механизмов → отбор веществ по k×breadth → фаза → guardrails → бустеры</div>
+        <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight:1.4 }}>Механизм-ориентированная модель ТЗ-28: лабы → 28 механизмов → отбор веществ по k×breadth → фаза → guardrails → бустеры</div>
       </div>}
 
       <CalcViewModeSwitch mode={viewMode} onChange={setViewMode} />
@@ -485,7 +485,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
       {/* Автозаполнение — карточка как у старого калькулятора */}
       <Card icon="⚡" title="Автозаполнение" defaultOpen={true} cols={3}>
         <button onClick={fillProfile} style={{
-          background: 'var(--bg-primary)',
+          background: 'var(--surface-1, #12161d)',
           border: '2px solid rgba(0,230,138,0.2)',
           borderRadius: 10,
           padding: '10px 6px',
@@ -498,11 +498,11 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           justifyContent: 'center',
         }}>
           <span style={{ fontSize: 18 }}>👤</span>
-          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-light)' }}>Сведения</span>
-          <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>из профиля</span>
+          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary, rgba(248,250,252,0.82))' }}>Сведения</span>
+          <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>из профиля</span>
         </button>
         <button onClick={fillPharma} style={{
-          background: 'var(--bg-primary)',
+          background: 'var(--surface-1, #12161d)',
           border: '2px solid rgba(0,230,138,0.2)',
           borderRadius: 10,
           padding: '10px 6px',
@@ -515,11 +515,11 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           justifyContent: 'center',
         }}>
           <span style={{ fontSize: 18 }}>💉</span>
-          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-light)' }}>Фарма курс</span>
-          <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>из активного курса</span>
+          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary, rgba(248,250,252,0.82))' }}>Фарма курс</span>
+          <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>из активного курса</span>
         </button>
         <button onClick={fillLabs} style={{
-          background: 'var(--bg-primary)',
+          background: 'var(--surface-1, #12161d)',
           border: '2px solid rgba(0,230,138,0.2)',
           borderRadius: 10,
           padding: '10px 6px',
@@ -532,8 +532,8 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           justifyContent: 'center',
         }}>
           <span style={{ fontSize: 18 }}>🧪</span>
-          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-light)' }}>Анализы</span>
-          <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>из лаборатории</span>
+          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary, rgba(248,250,252,0.82))' }}>Анализы</span>
+          <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>из лаборатории</span>
         </button>
       </Card>
       {fillStatus && <div style={{ fontSize:9, color:'#00e68a', textAlign:'center', marginBottom:6, fontWeight: 700 }}>{fillStatus}</div>}
@@ -545,7 +545,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
       <div data-calc-card="ped" style={{
         marginBottom: 10,
         borderRadius: 14,
-        background: 'linear-gradient(135deg, rgba(59,130,246,0.06), rgba(99,102,241,0.04))',
+        background: 'rgba(59,130,246,0.06)',
         border: '1.5px solid rgba(59,130,246,0.18)',
         padding: '10px 12px',
       }}>
@@ -567,11 +567,11 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
       {/* ===== КАРТОЧКА ВЫБОРА ФАЗЫ ===== */}
       {(() => {
         const phases: { key: string; icon: string; label: string; desc: string; gradient: string; color: string; }[] = [
-          { key:'course', icon:'💉', label:'Курс ААС', desc:'Активный приём ААС/GH/инсулина. Риски макс.', gradient:'linear-gradient(135deg,rgba(239,68,68,0.1),rgba(220,38,38,0.05))', color: '#fca5a5' },
-          { key:'bridge', icon:'🌉', label:'Мост', desc:'Между курсами. Низкая доза, HPTA подавлена.', gradient:'linear-gradient(135deg,rgba(245,158,11,0.1),rgba(217,119,6,0.05))', color:'#f59e0b' },
-          { key:'pct', icon:'🔄', label:'ПКТ', desc:'Восстановление HPTA. SERM + hCG + T-бустеры.', gradient:'linear-gradient(135deg,rgba(59,130,246,0.1),rgba(37,99,235,0.05))', color:'#60a5fa' },
-          { key:'fertility', icon:'⚧', label:'Фертильность', desc:'Восстановление сперматогенеза. hCG + rFSH.', gradient:'linear-gradient(135deg,rgba(168,85,247,0.1),rgba(147,51,234,0.05))', color:'#a78bfa' },
-          { key:'trt', icon:'♾', label:'ЗГТ (TRT)', desc:'Терапевтический T. HPTA подавлена хронически.', gradient:'linear-gradient(135deg,rgba(34,197,94,0.1),rgba(22,163,74,0.05))', color:'#22c55e' },
+          { key:'course', icon:'💉', label:'Курс ААС', desc:'Активный приём ААС/GH/инсулина. Риски макс.', gradient:'rgba(239,68,68,0.1)', color: '#fca5a5' },
+          { key:'bridge', icon:'🌉', label:'Мост', desc:'Между курсами. Низкая доза, HPTA подавлена.', gradient:'rgba(245,158,11,0.1)', color:'#f59e0b' },
+          { key:'pct', icon:'🔄', label:'ПКТ', desc:'Восстановление HPTA. SERM + hCG + T-бустеры.', gradient:'rgba(59,130,246,0.1)', color:'#60a5fa' },
+          { key:'fertility', icon:'⚧', label:'Фертильность', desc:'Восстановление сперматогенеза. hCG + rFSH.', gradient:'rgba(168,85,247,0.1)', color:'#a78bfa' },
+          { key:'trt', icon:'♾', label:'ЗГТ (TRT)', desc:'Терапевтический T. HPTA подавлена хронически.', gradient:'rgba(34,197,94,0.1)', color:'#22c55e' },
         ];
         const current = state.pharma.phase;
         const protoDesc = (() => {
@@ -599,7 +599,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           <div style={{
             marginBottom: 10,
             borderRadius: 14,
-            background: 'linear-gradient(135deg, rgba(139,92,246,0.06), rgba(168,85,247,0.04))',
+            background: 'rgba(139,92,246,0.06)',
             border: '1.5px solid rgba(139,92,246,0.18)',
             padding: '10px 12px',
           }}>
@@ -677,7 +677,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           <div data-calc="options" style={{
             marginBottom: 10,
             borderRadius: 14,
-            background: 'linear-gradient(135deg, rgba(0,230,138,0.05), rgba(59,130,246,0.03))',
+            background: 'rgba(0,230,138,0.05)',
             border: '1.5px solid rgba(0,230,138,0.14)',
             padding: '10px 12px',
           }}>
@@ -741,7 +741,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
         <div style={{
           marginBottom: 10,
           borderRadius: 16,
-          background: 'linear-gradient(135deg, rgba(99,102,241,0.1), rgba(59,130,246,0.06))',
+          background: 'rgba(99,102,241,0.1)',
           border: '1.5px solid rgba(99,102,241,0.2)',
           padding: '14px 14px 12px',
           boxShadow: '0 4px 20px rgba(99,102,241,0.06)',
@@ -749,13 +749,13 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           overflow: 'hidden',
         }}>
           {/* Декоративная полоса */}
-          <div style={{ position:'absolute', top:0, left:0, right:0, height:3, background:'linear-gradient(90deg,#818cf8,#6366f1)', borderTopLeftRadius:16, borderTopRightRadius:16 }} />
+          <div style={{ position:'absolute', top:0, left:0, right:0, height:3, background:'#818cf8', borderTopLeftRadius:16, borderTopRightRadius:16 }} />
 
           {/* Заголовок */}
           <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
             <div style={{
               width:36, height:36, borderRadius:10,
-              background:'linear-gradient(135deg,rgba(99,102,241,0.2),rgba(59,130,246,0.15))',
+              background:'rgba(99,102,241,0.2)',
               display:'flex', alignItems:'center', justifyContent:'center',
               fontSize:18,
             }}>💉</div>
@@ -807,7 +807,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
                   {phClass && (
                     <span style={{
                       fontSize: 9, padding:'1px 6px', borderRadius:4,
-                      background:classColor, color:'var(--text-dim)', fontWeight:600,
+                      background:classColor, color:'var(--text-dim, rgba(248,250,252,0.68))', fontWeight:600,
                     }}>
                       {phClass === 'oral_17aa' ? 'орал' : phClass.slice(0,6)}
                     </span>
@@ -887,7 +887,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
         <div style={{ ...GLASS, padding: '6px 10px', marginBottom: 6 }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--text)', marginBottom: 3 }}>🧪 Анализы загружены</div>
           {labDerivedFields.length > 0 && (
-            <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>
+            <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
               🤖 Авто-вывод: {labDerivedFields.length} полей (печень/ССС/почки/цели/противопоказания)
             </div>
           )}
@@ -901,7 +901,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           <div style={{ fontSize: 9, fontWeight: 700, color: '#fbbf24', marginBottom: 3 }}>
             ✍️ Анализы главнее анкеты — перекрыто {labOverrides.length}
           </div>
-          <div style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight: 1.35 }}>
+          <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.35 }}>
             {labOverrides.map(o => (
               <div key={o.field} data-lab-override={o.field}>
                 • {o.title}: по анализам «{flagLevelRu(o.lab)}» ({o.marker} {o.value}, предел {o.limit}) — в анкете было «{flagLevelRu(o.manual)}»
@@ -918,7 +918,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           <div style={{ fontSize: 9, fontWeight: 700, color: '#fbbf24', marginBottom: 2 }}>
             ⚠ Единица не указана
           </div>
-          <div style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight: 1.35 }}>
+          <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.35 }}>
             {unitMissing.map(u => u.text).join(' · ')} — прочитано по величине. Выберите единицу
             в бланке анализов, иначе вердикт может быть противоположным (пг/мл против пмоль/л).
           </div>
@@ -932,7 +932,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           <div style={{ fontSize: 9, fontWeight: 700, color: '#fbbf24', marginBottom: 2 }}>
             ⚠ Запись без числа — {unreadFields.length}
           </div>
-          <div style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight: 1.35 }}>
+          <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.35 }}>
             {unreadFields.map(f => (
               <div key={f.key} data-lab-unread-field={f.key}>
                 • {ruMarker(f.marker)} «{f.text}» — {f.hint}
@@ -953,7 +953,7 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           <div style={{ fontSize: 9, fontWeight: 700, color: '#fbbf24', marginBottom: 2 }}>
             ⚠ Граница вместо числа
           </div>
-          <div style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight: 1.35 }}>
+          <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.35 }}>
             {boundNotes.map(n => n.text).join(' · ')} — прочитано как само число, точного значения
             в бланке нет. Если лаборатория даёт точное — впишите его.
           </div>
@@ -965,10 +965,10 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           «в норме» — поэтому называем такие поля вслух, с причиной. */}
       {unusedFields.length > 0 && (
         <div data-lab-unused style={{ ...GLASS, padding: '6px 10px', marginBottom: 6 }}>
-          <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-dim)', marginBottom: 2 }}>
+          <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom: 2 }}>
             ℹ️ Сохранено, но в расчёт не входит — {unusedFields.length}
           </div>
-          <div style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight: 1.35 }}>
+          <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.35 }}>
             {unusedFields.map(f => (
               <div key={f.key} data-lab-unused-field={f.key}>
                 • {ruMarker(f.marker)} — {f.reason}

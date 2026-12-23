@@ -102,16 +102,16 @@ const SMALL = TRAIN_SMALL;
 const BTN = TRAIN_BTN;
 const BTN_GHOST = TRAIN_BTN_GHOST;
 const SEL: React.CSSProperties = {
-  background: '#18181b',
-  color: '#fff',
-  border: '1px solid rgba(255,255,255,0.08)',
+  background: 'var(--surface-1, #12161d)',
+  color: 'var(--text, #f8fafc)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   borderRadius: 6,
   padding: '8px',
-  minHeight: 38,
+  minHeight: 44,
 };
 const IN = TRAIN_IN;
-const LABEL: React.CSSProperties = { color: '#fff', fontSize: 11, margin: '6px 0 3px' };
-const H: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: 'var(--accent)', marginBottom: 8 };
+const LABEL: React.CSSProperties = { color: 'var(--text, #f8fafc)', fontSize: 11, margin: '6px 0 3px' };
+const H: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: 'var(--accent, #00e68a)', marginBottom: 8 };
 const CAT_GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'];
 const GRP_RU: Record<string, string> = {
   chest: 'Грудь',
@@ -543,15 +543,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           style={{
                             padding: '6px 9px',
                             borderRadius: 9,
-                            background: 'rgba(255,255,255,0.05)',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            background: 'var(--surface-2, #181d26)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             minWidth: 0,
                           }}
                         >
                           <div
                             style={{
                               fontSize: 9,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -563,7 +563,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             style={{
                               fontSize: 12,
                               fontWeight: 800,
-                              color: '#38bdf8',
+                              color: 'var(--accent-cyan, #38bdf8)',
                               marginTop: 2,
                               overflowWrap: 'break-word',
                             }}
@@ -580,11 +580,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             key={i}
                             style={{
                               fontSize: 10,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               padding: '5px 8px',
                               borderRadius: 7,
-                              background: 'rgba(56,189,248,0.06)',
-                              border: '1px solid rgba(56,189,248,0.12)',
+                              background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                              border: '1px solid var(--accent-cyan, #38bdf8)',
                               lineHeight: 1.4,
                             }}
                           >
@@ -602,19 +602,19 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     const sp = displaySrc.synthProvenance!;
                     return (
                       <>
-                        <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                           {sp.mode === 'compose'
                             ? 'Композиция реальных блоков каталога'
                             : 'Дневной синтез из реального цикла (отбор дней/замены по каталогу)'}
                           {sp.meetWeek ? ` · старт: нед ${sp.meetWeek}${sp.postMeet ? ' + пост' : ''}` : ''}
                         </div>
                         {sp.blocks.map((b) => (
-                          <div key={`${b.blockId}-${b.startWeek}`} style={{ fontSize: 10, color: '#fff' }}>
+                          <div key={`${b.blockId}-${b.startWeek}`} style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                             • нед {b.startWeek}–{b.endWeek}: {b.cycleTitle} ({b.cycleId}) — {b.reason}
                           </div>
                         ))}
                         {sp.substitutions.length > 0 && (
-                          <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>
+                          <div style={{ fontSize: 10, color: 'var(--warning, #ffa502)', marginTop: 4 }}>
                             Замены по каталогу: {sp.substitutions.map((s) => `${s.from}→${s.to}`).join('; ')}
                           </div>
                         )}
@@ -624,7 +624,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               style={{
                                 cursor: 'pointer',
                                 fontSize: 10,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 minHeight: 44,
                                 display: 'flex',
                                 alignItems: 'center',
@@ -633,7 +633,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               Провенанс по неделям ({sp.weeks.length})
                             </summary>
                             {sp.weeks.map((w) => (
-                              <div key={w.week} style={{ fontSize: 9.5, color: '#fff', opacity: 0.9 }}>
+                              <div key={w.week} style={{ fontSize: 9.5, color: 'var(--text, #f8fafc)', opacity: 0.9 }}>
                                 нед {w.week}: {w.kind}
                                 {w.sourceCycleId ? ` · ${w.sourceCycleId}#${(w.sourceWeekIndex ?? 0) + 1}` : ''}
                                 {w.omittedDayIndexes?.length
@@ -644,7 +644,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           </details>
                         )}
                         {sp.warnings.slice(0, 5).map((w, i) => (
-                          <div key={i} style={{ fontSize: 10, color: '#f59e0b', marginTop: 2 }}>
+                          <div key={i} style={{ fontSize: 10, color: 'var(--warning, #ffa502)', marginTop: 2 }}>
                             {w}
                           </div>
                         ))}
@@ -665,9 +665,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       marginTop: 6,
                       padding: '6px 8px',
                       borderRadius: 7,
-                      color: '#f59e0b',
-                      background: 'rgba(245,158,11,0.08)',
-                      border: '1px solid rgba(245,158,11,0.25)',
+                      color: 'var(--warning, #ffa502)',
+                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                      border: '1px solid var(--warning, #ffa502)',
                       fontSize: 11,
                     }}
                   >
@@ -682,7 +682,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 style={{
                   marginTop: 8,
                   padding: '10px 12px',
-                  borderRadius: 12,
+                  borderRadius: 'var(--ath-radius, 14px)',
                   background: calendarTint,
                   border: '1px solid ' + calendarBorderTint,
                 }}
@@ -692,7 +692,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     style={{ width: 8, height: 8, borderRadius: '50%', background: calendarColor, flexShrink: 0 }}
                   />
                   <span style={{ fontSize: 12, fontWeight: 800, color: calendarColor }}>{calendarLabel}</span>
-                  <span style={{ fontSize: 10, color: '#fff', marginLeft: 'auto' }}>
+                  <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginLeft: 'auto' }}>
                     Неделя {wk.week} из {totalW}
                   </span>
                 </div>
@@ -744,15 +744,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           style={{
                             padding: '6px 9px',
                             borderRadius: 9,
-                            background: 'rgba(255,255,255,0.05)',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            background: 'var(--surface-2, #181d26)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             minWidth: 0,
                           }}
                         >
                           <div
                             style={{
                               fontSize: 9,
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -782,11 +782,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       key={i}
                       style={{
                         fontSize: 10,
-                        color: '#fff',
+                        color: 'var(--text, #f8fafc)',
                         padding: '5px 8px',
                         borderRadius: 7,
-                        background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'var(--surface-2, #181d26)',
+                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         lineHeight: 1.4,
                         wordBreak: 'break-word',
                       }}
@@ -819,15 +819,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             style={{
                               padding: '6px 9px',
                               borderRadius: 9,
-                              background: 'rgba(255,255,255,0.05)',
-                              border: '1px solid rgba(255,255,255,0.08)',
+                              background: 'var(--surface-2, #181d26)',
+                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                               minWidth: 0,
                             }}
                           >
                             <div
                               style={{
                                 fontSize: 9,
-                                color: '#fff',
+                                color: 'var(--text, #f8fafc)',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -839,7 +839,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               style={{
                                 fontSize: 12,
                                 fontWeight: 800,
-                                color: '#00e68a',
+                                color: 'var(--accent, #00e68a)',
                                 marginTop: 2,
                                 overflowWrap: 'break-word',
                               }}
@@ -886,14 +886,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   onClick={() => setEditMode((m) => !m)}
                   style={{
                     padding: '6px 10px',
-                    minHeight: 34,
+                    minHeight: 44,
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: 'pointer',
                     borderRadius: 8,
-                    border: editMode ? '1px solid #f59e0b' : '1px solid rgba(245,158,11,0.55)',
-                    background: editMode ? 'rgba(245,158,11,0.28)' : 'rgba(245,158,11,0.12)',
-                    color: '#f59e0b',
+                    border: editMode ? '1px solid var(--warning, #ffa502)' : '1px solid var(--warning, #ffa502)',
+                    background: editMode ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))',
+                    color: 'var(--warning, #ffa502)',
                   }}
                 >
                   {editMode ? '✓ Готово' : '✏️ Правка плана'}
@@ -904,14 +904,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     onClick={onRemoveDeload}
                     style={{
                       padding: '6px 10px',
-                      minHeight: 34,
+                      minHeight: 44,
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: 'pointer',
                       borderRadius: 8,
-                      border: '1px solid rgba(96,165,250,0.55)',
-                      background: 'rgba(96,165,250,0.12)',
-                      color: '#60a5fa',
+                      border: '1px solid var(--info, #1e90ff)',
+                      background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                      color: 'var(--info, #1e90ff)',
                     }}
                     title="Снять делод и пересобрать план по раскладке цикла"
                   >
@@ -925,7 +925,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     style={{
                       ...BTN_GHOST,
                       padding: '6px 10px',
-                      minHeight: 34,
+                      minHeight: 44,
                       fontSize: 11,
                       opacity: Object.keys(srcEdits).length === 0 ? 0.4 : 1,
                     }}
@@ -944,14 +944,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   }}
                   style={{
                     padding: '6px 10px',
-                    minHeight: 34,
+                    minHeight: 44,
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: 'pointer',
                     borderRadius: 8,
-                    border: '1px solid rgba(96,165,250,0.55)',
-                    background: 'rgba(96,165,250,0.12)',
-                    color: '#60a5fa',
+                    border: '1px solid var(--info, #1e90ff)',
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                    color: 'var(--info, #1e90ff)',
                   }}
                 >
                   📤 Экспорт
@@ -978,14 +978,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   }}
                   style={{
                     padding: '6px 10px',
-                    minHeight: 34,
+                    minHeight: 44,
                     fontSize: 11,
                     fontWeight: 700,
                     cursor: 'pointer',
                     borderRadius: 8,
-                    border: '1px solid rgba(56,189,248,0.55)',
-                    background: 'rgba(56,189,248,0.12)',
-                    color: '#38bdf8',
+                    border: '1px solid var(--accent-cyan, #38bdf8)',
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                    color: 'var(--accent-cyan, #38bdf8)',
                   }}
                 >
                   📲 Telegram Mini App
@@ -1000,30 +1000,30 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   hrvRatio: linked.profile?.settings?.baselineHrvRatio ?? 1.0,
                   combinedRirShift: autoRegMode === 'auto' ? autoRegResult.rirShift + bridgeRir : bridgeRir,
                 });
-                const modeColor = autoRegMode === 'auto' ? '#60a5fa' : autoRegMode === 'diary' ? '#22c55e' : '#71717a';
+                const modeColor = autoRegMode === 'auto' ? 'var(--info, #1e90ff)' : autoRegMode === 'diary' ? 'var(--accent, #00e68a)' : 'var(--text-muted, rgba(248,250,252,0.58))';
                 return (
                   <div
                     style={{
                       marginTop: 8,
                       padding: '8px 10px',
-                      borderRadius: 10,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
                       background:
                         autoRegMode === 'off'
-                          ? 'rgba(255,255,255,0.02)'
+                          ? 'var(--surface-subtle, rgba(255,255,255,0.045))'
                           : autoRegResult.deload
-                            ? 'rgba(239,68,68,0.08)'
+                            ? 'var(--danger-soft, rgba(255,71,87,0.14))'
                             : autoRegMode === 'diary'
-                              ? 'rgba(34,197,94,0.06)'
-                              : 'rgba(96,165,250,0.06)',
+                              ? 'var(--accent, #00e68a)'
+                              : 'var(--info, #1e90ff)',
                       border:
                         '1px solid ' +
                         (autoRegMode === 'off'
-                          ? 'rgba(255,255,255,0.06)'
+                          ? 'var(--border-subtle, rgba(255,255,255,0.08))'
                           : autoRegResult.deload
-                            ? 'rgba(239,68,68,0.25)'
+                            ? 'var(--danger, #ff4757)'
                             : autoRegMode === 'diary'
-                              ? 'rgba(34,197,94,0.2)'
-                              : 'rgba(96,165,250,0.2)'),
+                              ? 'var(--accent, #00e68a)'
+                              : 'var(--info, #1e90ff)'),
                     }}
                   >
                     <div
@@ -1042,9 +1042,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             fontWeight: 700,
                             color: stt.train
                               ? autoRegResult.deload && autoRegMode !== 'off'
-                                ? '#ef4444'
+                                ? 'var(--danger, #ff4757)'
                                 : modeColor
-                              : '#ef4444',
+                              : 'var(--danger, #ff4757)',
                           }}
                         >
                           {stt.train ? '✅' : '⚠️'} {stt.reason}
@@ -1059,16 +1059,16 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               borderRadius: 4,
                               background:
                                 autoRegResult.intensityNote === 'силовая'
-                                  ? 'rgba(239,68,68,0.15)'
+                                  ? 'var(--danger-soft, rgba(255,71,87,0.14))'
                                   : autoRegResult.intensityNote === 'восстановительная'
-                                    ? 'rgba(34,197,94,0.15)'
-                                    : 'rgba(245,158,11,0.15)',
+                                    ? 'var(--accent, #00e68a)'
+                                    : 'var(--warning, #ffa502)',
                               color:
                                 autoRegResult.intensityNote === 'силовая'
-                                  ? '#ef4444'
+                                  ? 'var(--danger, #ff4757)'
                                   : autoRegResult.intensityNote === 'восстановительная'
-                                    ? '#22c55e'
-                                    : '#f59e0b',
+                                    ? 'var(--accent, #00e68a)'
+                                    : 'var(--warning, #ffa502)',
                             }}
                           >
                             {autoRegResult.intensityNote === 'силовая'
@@ -1084,14 +1084,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       <AutoRegModeSwitch value={autoRegMode} onChange={setAutoRegMode} size="md" showTitleLabel />
                     </div>
                     {autoRegMode === 'auto' && (
-                      <div style={{ marginTop: 6, fontSize: 11, color: '#fff' }}>
+                      <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                         <div>
                           Топ-сет ×{autoRegResult.topSetPctMultiplier} · объём ×{autoRegResult.volumeMultiplier} · RIR +
                           {autoRegResult.rirShift}
                           {autoRegResult.deload ? ' · 🔴 DELOAD' : ''}
                         </div>
                         {autoRegResult.decisions.slice(0, 3).map((d, i) => (
-                          <div key={i} style={{ marginTop: 2, color: '#fff' }}>
+                          <div key={i} style={{ marginTop: 2, color: 'var(--text, #f8fafc)' }}>
                             • {d}
                           </div>
                         ))}
@@ -1103,12 +1103,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             disabled={!onApplyAutoReg}
                             style={{
                               ...BTN_GHOST,
-                              minHeight: 34,
+                              minHeight: 44,
                               fontSize: 10,
                               fontWeight: 700,
-                              border: '1px solid rgba(96,165,250,0.5)',
-                              color: onApplyAutoReg ? '#60a5fa' : 'rgba(96,165,250,0.5)',
-                              background: 'rgba(96,165,250,0.12)',
+                              border: '1px solid var(--info, #1e90ff)',
+                              color: onApplyAutoReg ? 'var(--info, #1e90ff)' : 'var(--info, #1e90ff)',
+                              background: 'var(--info-soft, rgba(56,189,248,0.14))',
                             }}
                             title="Зафиксировать множители и применить к плану ОДИН раз (план пересобирается с ними)"
                           >
@@ -1121,10 +1121,10 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               disabled={!onResetAutoReg}
                               style={{
                                 ...BTN_GHOST,
-                                minHeight: 34,
+                                minHeight: 44,
                                 fontSize: 10,
-                                border: '1px solid rgba(255,255,255,0.18)',
-                                color: '#fff',
+                                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                color: 'var(--text, #f8fafc)',
                               }}
                               title="Снять авторегуляцию и пересобрать план без поправок готовности"
                             >
@@ -1132,7 +1132,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             </button>
                           ) : null}
                         </div>
-                        <div style={{ marginTop: 4, fontSize: 10, color: autoRegCfg ? '#60a5fa' : '#f59e0b' }}>
+                        <div style={{ marginTop: 4, fontSize: 10, color: autoRegCfg ? 'var(--info, #1e90ff)' : 'var(--warning, #ffa502)' }}>
                           {autoRegCfg
                             ? `Применено к плану: вес ×${autoRegCfg.topSetPctMultiplier.toFixed(2)} · объём ×${autoRegCfg.volumeMultiplier.toFixed(2)} · RIR +${autoRegCfg.rirShift}` +
                               (samePLAutoReg(autoRegCfg, autoRegResult)
@@ -1143,13 +1143,13 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       </div>
                     )}
                     {autoRegMode === 'diary' && diaryAutoreg && (
-                      <div style={{ marginTop: 6, fontSize: 11, color: '#fff' }}>
-                        <div style={{ fontWeight: 700, color: '#22c55e' }}>
+                      <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text, #f8fafc)' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--accent, #00e68a)' }}>
                           ✓ {diaryAutoreg.summary.adjusted} скорректировано · {diaryAutoreg.summary.unchanged} в норме ·{' '}
                           {diaryAutoreg.summary.noData} без данных
                         </div>
                         {diaryAutoreg.summary.noData > 0 && (
-                          <div style={{ marginTop: 2, color: '#f59e0b' }}>
+                          <div style={{ marginTop: 2, color: 'var(--warning, #ffa502)' }}>
                             ⚠ {ruCount(diaryAutoreg.summary.noData, RU_EXERCISES)} без данных дневника — плановые веса
                           </div>
                         )}
@@ -1157,12 +1157,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           .filter(([, v]) => v.source === 'diary')
                           .slice(0, 4)
                           .map(([name, adj], i) => (
-                            <div key={i} style={{ marginTop: 2, color: '#fff' }}>
+                            <div key={i} style={{ marginTop: 2, color: 'var(--text, #f8fafc)' }}>
                               • {name}: {adj.factWeight}кг→{adj.adjustedWeight}кг (RPE {adj.factRPE}) {adj.note}
                             </div>
                           ))}
                         {diaryAutoreg.plateauWarnings.map((w, i) => (
-                          <div key={'pw' + i} style={{ marginTop: 2, color: '#ef4444' }}>
+                          <div key={'pw' + i} style={{ marginTop: 2, color: 'var(--danger, #ff4757)' }}>
                             🔴 {w}
                           </div>
                         ))}
@@ -1176,12 +1176,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               minHeight: 44,
                               fontSize: 10,
                               fontWeight: 700,
-                              border: '1px solid rgba(34,197,94,0.5)',
+                              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
                               color:
                                 onApplyDiaryAutoReg && diaryAutoreg.summary.adjusted > 0
-                                  ? '#22c55e'
-                                  : 'rgba(34,197,94,0.5)',
-                              background: 'rgba(34,197,94,0.12)',
+                                  ? 'var(--accent, #00e68a)'
+                                  : 'var(--accent, #00e68a)',
+                              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                             }}
                             title="Применить дневниковые корректировки весов/подходов/RIR к плану по вашему согласию"
                           >
@@ -1196,8 +1196,8 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                 ...BTN_GHOST,
                                 minHeight: 44,
                                 fontSize: 10,
-                                border: '1px solid rgba(255,255,255,0.18)',
-                                color: '#fff',
+                                border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                color: 'var(--text, #f8fafc)',
                               }}
                               title="Снять дневниковые корректировки и вернуть плановые веса цикла"
                             >
@@ -1205,7 +1205,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             </button>
                           ) : null}
                         </div>
-                        <div style={{ marginTop: 4, fontSize: 10, color: diaryAutoRegApplied ? '#22c55e' : '#f59e0b' }}>
+                        <div style={{ marginTop: 4, fontSize: 10, color: diaryAutoRegApplied ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)' }}>
                           {diaryAutoRegApplied
                             ? `Применено к плану по согласию: скорректировано ${diaryAutoreg.summary.adjusted} упр.`
                             : 'Предпросмотр по дневнику: к плану НЕ применено (кнопка «Применить к плану»)'}
@@ -1213,7 +1213,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       </div>
                     )}
                     {autoRegMode === 'diary' && !diaryAutoreg && (
-                      <div style={{ marginTop: 6, fontSize: 11, color: '#f59e0b' }}>
+                      <div style={{ marginTop: 6, fontSize: 11, color: 'var(--warning, #ffa502)' }}>
                         ⚠ Постройте план и выберите неделю — дневниковая авторегуляция применится к весам.
                       </div>
                     )}
@@ -1223,19 +1223,20 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
               {/* Авторегуляция ПРОГРЕССИИ ПМ (только ПМ, без объёма) — независимый переключатель */}
               {(() => {
                 const pmColor =
-                  pmAutoRegMode === 'auto' ? '#a78bfa' : pmAutoRegMode === 'diary' ? '#22c55e' : '#71717a';
+                  pmAutoRegMode === 'auto' ? 'var(--accent-purple, #a78bfa)' : pmAutoRegMode === 'diary' ? 'var(--accent, #00e68a)' : 'var(--text-muted, rgba(248,250,252,0.58))';
                 const pmSegBtn = (m: PMAutoRegMode, label: string) => (
                   <button type="button"
                     onClick={() => setPmAutoRegMode(m)}
                     style={{
-                      padding: '5px 10px',
+
+                      minHeight: 44,                      padding: '5px 10px',
                       borderRadius: 6,
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: 'pointer',
                       border: 'none',
-                      background: pmAutoRegMode === m ? pmColor : 'rgba(255,255,255,0.08)',
-                      color: pmAutoRegMode === m ? '#000' : '#fff',
+                      background: pmAutoRegMode === m ? pmColor : 'var(--surface-3, #202733)',
+                      color: pmAutoRegMode === m ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                     }}
                   >
                     {label}
@@ -1246,10 +1247,10 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     style={{
                       marginTop: 8,
                       padding: '8px 10px',
-                      borderRadius: 10,
-                      background: pmAutoRegMode === 'off' ? 'rgba(255,255,255,0.02)' : 'rgba(167,139,250,0.06)',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      background: pmAutoRegMode === 'off' ? 'var(--surface-subtle, rgba(255,255,255,0.045))' : 'var(--surface-2, #181d26)',
                       border:
-                        '1px solid ' + (pmAutoRegMode === 'off' ? 'rgba(255,255,255,0.06)' : 'rgba(167,139,250,0.25)'),
+                        '1px solid ' + (pmAutoRegMode === 'off' ? 'var(--border-subtle, rgba(255,255,255,0.08))' : 'var(--accent-purple, #a78bfa)'),
                     }}
                   >
                     <div
@@ -1263,7 +1264,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     >
                       <div>
                         <span
-                          style={{ fontSize: 11, fontWeight: 700, color: pmAutoRegMode === 'off' ? '#fff' : pmColor }}
+                          style={{ fontSize: 11, fontWeight: 700, color: pmAutoRegMode === 'off' ? 'var(--text, #f8fafc)' : pmColor }}
                         >
                           {pmAutoRegMode === 'off'
                             ? 'Прогрессия ПМ: по данным цикла'
@@ -1271,7 +1272,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               ? '⚡ ПМ по авторасчётам'
                               : '📒 ПМ по дневнику'}
                         </span>
-                        <span style={{ marginLeft: 6, fontSize: 10, color: '#fff' }}>только ПМ · без объёма</span>
+                        <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--text, #f8fafc)' }}>только ПМ · без объёма</span>
                       </div>
                       <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
                         <span style={{ fontSize: 10, fontWeight: 700, color: pmColor, marginRight: 4 }}>
@@ -1283,7 +1284,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       </div>
                     </div>
                     {pmAutoRegMode === 'auto' && (
-                      <div style={{ marginTop: 6, fontSize: 11, color: '#fff' }}>
+                      <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                         <div>
                           Темп ПМ рассчитывается автоматически (PED/курс/уровень), коррекция цикла игнорируется после
                           пересборки плана по вашему согласию.
@@ -1298,9 +1299,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               minHeight: 44,
                               fontSize: 10,
                               fontWeight: 700,
-                              border: '1px solid rgba(167,139,250,0.45)',
-                              color: '#a78bfa',
-                              background: 'rgba(167,139,250,0.12)',
+                              border: '1px solid var(--accent-purple, #a78bfa)',
+                              color: 'var(--accent-purple, #a78bfa)',
+                              background: 'var(--surface-2, #181d26)',
                             }}
                           >
                             ✅ Применить к плану (пересобрать)
@@ -1309,12 +1310,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       </div>
                     )}
                     {pmAutoRegMode === 'diary' && pmDiary && (
-                      <div style={{ marginTop: 6, fontSize: 11, color: '#fff' }}>
-                        <div style={{ fontWeight: 700, color: '#22c55e' }}>
+                      <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text, #f8fafc)' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--accent, #00e68a)' }}>
                           ✓ {pmDiary.adjusted} скорректировано · {pmDiary.noData} без данных
                         </div>
                         {pmDiary.decisions.slice(0, 4).map((d, i) => (
-                          <div key={i} style={{ marginTop: 2, color: '#fff' }}>
+                          <div key={i} style={{ marginTop: 2, color: 'var(--text, #f8fafc)' }}>
                             • {d}
                           </div>
                         ))}
@@ -1328,9 +1329,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               minHeight: 44,
                               fontSize: 10,
                               fontWeight: 700,
-                              border: '1px solid rgba(34,197,94,0.45)',
-                              color: '#22c55e',
-                              background: 'rgba(34,197,94,0.12)',
+                              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                              color: 'var(--accent, #00e68a)',
+                              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                             }}
                           >
                             ✅ Применить к плану (пересобрать)
@@ -1339,7 +1340,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       </div>
                     )}
                     {pmAutoRegMode === 'diary' && !pmDiary && (
-                      <div style={{ marginTop: 6, fontSize: 11, color: '#f59e0b' }}>
+                      <div style={{ marginTop: 6, fontSize: 11, color: 'var(--warning, #ffa502)' }}>
                         ⚠ Постройте план — дневниковая авторегуляция ПМ применится к кривой ПМ.
                       </div>
                     )}
@@ -1353,15 +1354,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 style={{
                   marginTop: 8,
                   padding: '8px 10px',
-                  borderRadius: 10,
-                  background: 'rgba(255,255,255,0.02)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                   Периодизация: линейная раскладка источника
                 </div>
-                <div style={{ marginTop: 4, fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                   DUP (ежедневное варьирование зон) не применяется к дословным авторским СРЦ-циклам: исходные проценты,
                   повторы и подходы защищены (faithful). В движке DUP остаётся только для не-faithful сборок.
                 </div>
@@ -1369,7 +1370,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
               {/* Exercise picker popup */}
               {pickerDay && (
                 <div
-                  style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', background: 'rgba(0,0,0,0.9)' }}
+                  style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', background: 'rgba(6, 8, 12, 0.82)' }}
                   onClick={() => setPickerDay(null)}
                   role="presentation"
                 >
@@ -1384,7 +1385,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       width: '100%',
                       maxWidth: 480,
                       margin: '0 auto',
-                      background: '#18181b',
+                      background: 'var(--surface-1, #12161d)',
                       display: 'flex',
                       flexDirection: 'column',
                       outline: 'none',
@@ -1398,14 +1399,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         padding: '12px 12px 0',
                       }}
                     >
-                      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)' }}>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent, #00e68a)' }}>
                         ＋ Упражнение в день
                       </span>
                       <button type="button"
                         onClick={() => setPickerDay(null)}
                         style={{
                           fontSize: 11,
-                          color: '#ef4444',
+                          color: 'var(--danger, #ff4757)',
                           border: 'none',
                           background: 'transparent',
                           cursor: 'pointer',
@@ -1427,14 +1428,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               setPickerExName('');
                             }}
                             style={{
-                              padding: '5px 10px',
-                              borderRadius: 16,
+
+                              minHeight: 44,                              padding: '5px 10px',
+                              borderRadius: 'var(--ath-radius, 14px)',
                               fontSize: 11,
                               cursor: 'pointer',
                               border:
-                                pickerGroup === g ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
-                              background: pickerGroup === g ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.03)',
-                              color: pickerGroup === g ? 'var(--accent)' : '#fff',
+                                pickerGroup === g ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                              background: pickerGroup === g ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                              color: pickerGroup === g ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                             }}
                           >
                             {GRP_RU[g] || g}
@@ -1452,8 +1454,8 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           overflowY: 'auto',
                           marginBottom: 8,
                           padding: 4,
-                          borderRadius: 10,
-                          background: 'var(--surface-2, rgba(255,255,255,0.03))',
+                          borderRadius: 'var(--ath-radius-sm, 10px)',
+                          background: 'var(--surface-2, #181d26)',
                           border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
@@ -1478,7 +1480,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                   ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
                                   : '1px solid transparent',
                                 background: selected ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
-                                color: selected ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
+                                color: selected ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                               }}
                             >
                               {ex.name}
@@ -1487,28 +1489,28 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         })}
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 8 }}>
-                        <span style={{ fontSize: 11, color: '#fff' }}>Подходы</span>
+                        <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>Подходы</span>
                         <input
                           type="number"
                           value={pickerScheme.sets}
                           onChange={(e) => setPickerScheme((s) => ({ ...s, sets: +e.target.value }))}
-                          style={{ width: 48, ...IN, padding: '4px', fontSize: 11 }}
+                          style={{  minHeight: 48,width: 48, ...IN, padding: '4px', fontSize: 11 }}
                         />
                         <span style={{ fontSize: 11 }}>×</span>
                         <input
                           type="number"
                           value={pickerScheme.reps}
                           onChange={(e) => setPickerScheme((s) => ({ ...s, reps: +e.target.value }))}
-                          style={{ width: 48, ...IN, padding: '4px', fontSize: 11 }}
+                          style={{  minHeight: 48,width: 48, ...IN, padding: '4px', fontSize: 11 }}
                         />
                         <span style={{ fontSize: 11 }}>×</span>
                         <input
                           type="number"
                           value={pickerScheme.weight}
                           onChange={(e) => setPickerScheme((s) => ({ ...s, weight: +e.target.value }))}
-                          style={{ width: 56, ...IN, padding: '4px', fontSize: 11 }}
+                          style={{  minHeight: 48,width: 56, ...IN, padding: '4px', fontSize: 11 }}
                         />
-                        <span style={{ fontSize: 11, color: '#fff' }}>кг</span>
+                        <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>кг</span>
                       </div>
                       <button type="button"
                         onClick={() => addExToDay(pickerDay)}
@@ -1523,9 +1525,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           fontWeight: 700,
                           fontSize: 11,
                           background: pickerExName
-                            ? 'linear-gradient(135deg,var(--accent),#00c8a0)'
-                            : 'rgba(255,255,255,0.1)',
-                          color: pickerExName ? '#000' : 'rgba(255,255,255,0.3)',
+                            ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                            : 'var(--surface-3, #202733)',
+                          color: pickerExName ? 'var(--accent-contrast, #06281c)' : 'var(--text-faint, rgba(248,250,252,0.48))',
                         }}
                       >
                         Добавить в день
@@ -1538,14 +1540,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 <div
                   style={{
                     fontSize: 12,
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     marginBottom: 6,
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
                   }}
                 >
-                  <span style={{ fontWeight: 700, color: '#fff' }}>
+                  <span style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                     Неделя {wk.week} из {totalW}
                   </span>
                   <span
@@ -1606,13 +1608,13 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         style={{
                           padding: '6px 0',
                           borderRadius: 8,
-                          border: active ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
+                          border: active ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           background: active ? color : tint,
-                          color: active ? '#000' : '#fff',
+                          color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)',
                           fontSize: 11,
                           fontWeight: 700,
                           cursor: 'pointer',
-                          minHeight: 36,
+                          minHeight: 44,
                           minWidth: 0,
                         }}
                       >
@@ -1627,9 +1629,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 style={{
                   marginTop: 8,
                   padding: 8,
-                  borderRadius: 10,
-                  background: 'rgba(255,255,255,0.02)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                 }}
               >
                 <div
@@ -1642,7 +1644,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     marginBottom: 6,
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                     📅 Календарь мезоцикла (нед × дни, тоннаж)
                   </div>
                   {/* Переключатель: оригинальный цикл / с учётом тапера (единый компонент) */}
@@ -1655,7 +1657,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 </div>
                 {(W.some(isTaperWeek) || W.some(isMockWeek) || W.some(isMeetWeek)) && (
                   <div
-                    style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 6, fontSize: 9, color: '#fff' }}
+                    style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 6, fontSize: 9, color: 'var(--text, #f8fafc)' }}
                   >
                     {W.some(isTaperWeek) && (
                       <span>
@@ -1731,29 +1733,29 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           cursor: 'pointer',
                           background: active
                             ? meet
-                              ? 'rgba(234,179,8,0.12)'
+                              ? 'var(--warn-soft, rgba(255,165,2,0.14))'
                               : mock
-                                ? 'rgba(167,139,250,0.12)'
+                                ? 'var(--surface-2, #181d26)'
                                 : post
-                                  ? 'rgba(52,211,153,0.1)'
+                                  ? 'var(--accent, #00e68a)'
                                   : taper
-                                    ? 'rgba(245,158,11,0.1)'
+                                    ? 'var(--warning, #ffa502)'
                                     : deload
-                                      ? 'rgba(96,165,250,0.12)'
-                                      : 'var(--accent-dim)'
+                                      ? 'var(--info, #1e90ff)'
+                                      : 'var(--accent-soft, rgba(0,230,138,0.14))'
                             : 'transparent',
                           border: active
                             ? meet
-                              ? '1px solid rgba(234,179,8,0.45)'
+                              ? '1px solid var(--warning, #ffa502)'
                               : mock
-                                ? '1px solid rgba(167,139,250,0.45)'
+                                ? '1px solid var(--accent-purple, #a78bfa)'
                                 : post
-                                  ? '1px solid rgba(52,211,153,0.4)'
+                                  ? '1px solid var(--accent, #00e68a)'
                                   : taper
-                                    ? '1px solid rgba(245,158,11,0.4)'
+                                    ? '1px solid var(--warning, #ffa502)'
                                     : deload
-                                      ? '1px solid rgba(96,165,250,0.45)'
-                                      : '1px solid rgba(0,230,138,0.3)'
+                                      ? '1px solid var(--info, #1e90ff)'
+                                      : '1px solid var(--accent, #00e68a)'
                             : '1px solid transparent',
                         }}
                       >
@@ -1763,17 +1765,17 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             fontWeight: 700,
                             color: active
                               ? meet
-                                ? '#eab308'
+                                ? 'var(--warning, #ffa502)'
                                 : mock
-                                  ? '#a78bfa'
+                                  ? 'var(--accent-purple, #a78bfa)'
                                   : post
-                                    ? '#34d399'
+                                    ? 'var(--accent, #00e68a)'
                                     : taper
-                                      ? '#f59e0b'
+                                      ? 'var(--warning, #ffa502)'
                                       : deload
-                                        ? '#60a5fa'
-                                        : 'var(--accent)'
-                              : '#fff',
+                                        ? 'var(--info, #1e90ff)'
+                                        : 'var(--accent, #00e68a)'
+                              : 'var(--text, #f8fafc)',
                             minWidth: 26,
                           }}
                         >
@@ -1810,15 +1812,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                   borderRadius: 3,
                                   background:
                                     t > 0
-                                      ? `linear-gradient(180deg, ${color}, ${colorFade})`
-                                      : 'rgba(255,255,255,0.04)',
+                                      ? `var(--surface-2, #181d26)`
+                                      : 'var(--surface-2, #181d26)',
                                   opacity: 0.4 + 0.6 * (t / maxT),
                                 }}
                               />
                             );
                           })}
                         </div>
-                        <span style={{ fontSize: 10, color: '#fff', minWidth: 38, textAlign: 'right' }}>
+                        <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', minWidth: 38, textAlign: 'right' }}>
                           {wTotal.toFixed(0)}
                         </span>
                       </div>
@@ -1832,11 +1834,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     key={i}
                     style={{
                       fontSize: 10,
-                      color: '#fff',
+                      color: 'var(--text, #f8fafc)',
                       padding: '5px 8px',
                       borderRadius: 7,
-                      background: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      background: 'var(--surface-2, #181d26)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       lineHeight: 1.4,
                       wordBreak: 'break-word',
                     }}
@@ -1852,11 +1854,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       key={n}
                       style={{
                         ...SMALL,
-                        color: '#fff',
-                        background: 'rgba(96,165,250,0.08)',
+                        color: 'var(--text, #f8fafc)',
+                        background: 'var(--info-soft, rgba(56,189,248,0.14))',
                         padding: '3px 8px',
                         borderRadius: 6,
-                        border: '1px solid rgba(96,165,250,0.15)',
+                        border: '1px solid var(--info, #1e90ff)',
                       }}
                     >
                       <b>{n}:</b> {pm.toFixed(1)} кг
@@ -1875,7 +1877,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   const minV = Math.min(...allVals),
                     maxV = Math.max(...allVals);
                   const W2 = displaySrc.weeks.length;
-                  const colors = ['var(--accent)', '#60a5fa', '#a855f7'];
+                  const colors = ['var(--accent, #00e68a)', 'var(--info, #1e90ff)', 'var(--accent-purple, #a78bfa)'];
                   const px = (i: number) => 24 + (i / Math.max(1, W2 - 1)) * 280;
                   const py = (v: number) => 70 - ((v - minV) / Math.max(1, maxV - minV)) * 56;
                   return (
@@ -1892,7 +1894,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             x2={304}
                             y1={14 + g * 18}
                             y2={14 + g * 18}
-                            stroke="rgba(255,255,255,0.06)"
+                            stroke="var(--text-faint, rgba(248,250,252,0.48))"
                             strokeWidth={0.5}
                           />
                         ))}
@@ -1975,7 +1977,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6, alignItems: 'center' }}>
                         <AutoRegModeSwitch value={autoRegMode} onChange={setAutoRegMode} />
                         <span
-                          style={{ fontSize: 9, color: autoRegMode === 'auto' && arMult !== 1 ? '#60a5fa' : '#fff' }}
+                          style={{ fontSize: 9, color: autoRegMode === 'auto' && arMult !== 1 ? 'var(--info, #1e90ff)' : 'var(--text, #f8fafc)' }}
                         >
                           {autoRegMode === 'auto'
                             ? arMult !== 1
@@ -2004,16 +2006,16 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           return (
                             <div
                               key={name}
-                              style={{ padding: 6, borderRadius: 6, background: 'rgba(245,158,11,0.08)', fontSize: 10 }}
+                              style={{ padding: 6, borderRadius: 6, background: 'var(--warn-soft, rgba(255,165,2,0.14))', fontSize: 10 }}
                             >
                               <b>{name}</b>
                               <div>1: {band(a.opener)} кг</div>
                               <div>2: {band(a.second)} кг</div>
                               <div>3: {band(a.third)} кг</div>
-                              <div style={{ color: '#f59e0b', marginTop: 3 }}>
+                              <div style={{ color: 'var(--warning, #ffa502)', marginTop: 3 }}>
                                 рекоменд.: {scale(a.opener)}/{scale(a.second)}/{scale(a.third)}
                               </div>
-                              {att ? null : <div style={{ color: '#f59e0b' }}>нет прикидов недели — по ПМ0</div>}
+                              {att ? null : <div style={{ color: 'var(--warning, #ffa502)' }}>нет прикидов недели — по ПМ0</div>}
                             </div>
                           );
                         })}
@@ -2036,11 +2038,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           }}
                           style={{
                             ...BTN_GHOST,
-                            minHeight: 36,
+                            minHeight: 44,
                             fontSize: 10,
-                            border: '1px solid rgba(0,230,138,0.35)',
-                            color: hasDiary ? '#00e68a' : 'rgba(0,230,138,0.75)',
-                            background: hasDiary ? 'rgba(0,230,138,0.08)' : 'rgba(0,230,138,0.04)',
+                            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                            color: hasDiary ? 'var(--accent, #00e68a)' : 'var(--accent, #00e68a)',
+                            background: hasDiary ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))',
                           }}
                           title="Заполнить ПМ0 из последних 1ПМ дневника тренировок (как в полях ПМ) — план пересоберите, попытки пересчитаются от прогноза цикла"
                         >
@@ -2059,13 +2061,13 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           }}
                           style={{
                             ...BTN_GHOST,
-                            minHeight: 36,
+                            minHeight: 44,
                             fontSize: 10,
                             border: cyclePmApplied
-                              ? '1px solid rgba(96,165,250,0.35)'
-                              : '1px solid rgba(255,255,255,0.08)',
-                            color: cyclePmApplied ? '#60a5fa' : 'rgba(255,255,255,0.3)',
-                            background: cyclePmApplied ? 'rgba(96,165,250,0.08)' : 'transparent',
+                              ? '1px solid var(--info, #1e90ff)'
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            color: cyclePmApplied ? 'var(--info, #1e90ff)' : 'var(--text-faint, rgba(248,250,252,0.48))',
+                            background: cyclePmApplied ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'transparent',
                           }}
                           title="Установить ПМ0 из прогноза цикла (pmRow финальной недели, уже с учётом пройденного цикла) — пересоберите план"
                         >
@@ -2075,7 +2077,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             : ''}
                         </button>
                         {!hasDiary && !cyclePmApplied && (
-                          <span style={{ fontSize: 9, color: '#fff' }}>
+                          <span style={{ fontSize: 9, color: 'var(--text, #f8fafc)' }}>
                             нет записей в дневнике — попытки от ПМ по циклу
                           </span>
                         )}
@@ -2105,7 +2107,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6, alignItems: 'center' }}>
                         <AutoRegModeSwitch value={autoRegMode} onChange={setAutoRegMode} />
                         <span
-                          style={{ fontSize: 9, color: autoRegMode === 'auto' && arMult !== 1 ? '#60a5fa' : '#fff' }}
+                          style={{ fontSize: 9, color: autoRegMode === 'auto' && arMult !== 1 ? 'var(--info, #1e90ff)' : 'var(--text, #f8fafc)' }}
                         >
                           {autoRegMode === 'auto'
                             ? arMult !== 1
@@ -2126,58 +2128,58 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               padding: 6,
                               borderRadius: 6,
                               background: wk.meetWeek
-                                ? 'rgba(234,179,8,0.08)'
+                                ? 'var(--warn-soft, rgba(255,165,2,0.14))'
                                 : wk.mockMeet
-                                  ? 'rgba(167,139,250,0.08)'
-                                  : 'rgba(245,158,11,0.08)',
-                              border: `1px solid ${wk.meetWeek ? 'rgba(234,179,8,0.3)' : wk.mockMeet ? 'rgba(167,139,250,0.25)' : 'rgba(245,158,11,0.2)'}`,
+                                  ? 'var(--surface-2, #181d26)'
+                                  : 'var(--warning, #ffa502)',
+                              border: `1px solid ${wk.meetWeek ? 'var(--warning, #ffa502)' : wk.mockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)'}`,
                               fontSize: 10,
                             }}
                           >
-                            <b style={{ color: wk.meetWeek ? '#eab308' : wk.mockMeet ? '#a78bfa' : '#f59e0b' }}>
+                            <b style={{ color: wk.meetWeek ? 'var(--warning, #ffa502)' : wk.mockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)' }}>
                               {l.name}
                             </b>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, marginTop: 4 }}>
                               <div
                                 style={{
                                   textAlign: 'center',
-                                  background: 'rgba(255,255,255,0.04)',
+                                  background: 'var(--surface-2, #181d26)',
                                   borderRadius: 6,
                                   padding: '4px 2px',
                                 }}
                               >
-                                <div style={{ color: '#fff' }}>1-я</div>
+                                <div style={{ color: 'var(--text, #f8fafc)' }}>1-я</div>
                                 <b style={{ fontSize: 12 }}>{scale(l.opener)}</b>
                               </div>
                               <div
                                 style={{
                                   textAlign: 'center',
-                                  background: 'rgba(255,255,255,0.04)',
+                                  background: 'var(--surface-2, #181d26)',
                                   borderRadius: 6,
                                   padding: '4px 2px',
                                 }}
                               >
-                                <div style={{ color: '#fff' }}>2-я</div>
+                                <div style={{ color: 'var(--text, #f8fafc)' }}>2-я</div>
                                 <b style={{ fontSize: 12 }}>{scale(l.second)}</b>
                               </div>
                               <div
                                 style={{
                                   textAlign: 'center',
                                   background: wk.meetWeek
-                                    ? 'rgba(234,179,8,0.14)'
+                                    ? 'var(--warn-soft, rgba(255,165,2,0.14))'
                                     : wk.mockMeet
-                                      ? 'rgba(167,139,250,0.14)'
-                                      : 'rgba(245,158,11,0.12)',
+                                      ? 'var(--surface-2, #181d26)'
+                                      : 'var(--warning, #ffa502)',
                                   borderRadius: 6,
                                   padding: '4px 2px',
-                                  border: `1px solid ${wk.meetWeek ? 'rgba(234,179,8,0.4)' : wk.mockMeet ? 'rgba(167,139,250,0.35)' : 'rgba(245,158,11,0.3)'}`,
+                                  border: `1px solid ${wk.meetWeek ? 'var(--warning, #ffa502)' : wk.mockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)'}`,
                                 }}
                               >
-                                <div style={{ color: '#fff' }}>3-я</div>
+                                <div style={{ color: 'var(--text, #f8fafc)' }}>3-я</div>
                                 <b
                                   style={{
                                     fontSize: 12,
-                                    color: wk.meetWeek ? '#eab308' : wk.mockMeet ? '#a78bfa' : '#f59e0b',
+                                    color: wk.meetWeek ? 'var(--warning, #ffa502)' : wk.mockMeet ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #ffa502)',
                                   }}
                                 >
                                   {scale(l.third)}
@@ -2201,7 +2203,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         }));
                         if (steps.length === 0) return null;
                         return (
-                          <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+                          <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                             🔥 Разминка под опенер {openerScaled} кг ({first.name}):{' '}
                             {steps.map((s) => `${Math.round(s.pct * 100)}%×${s.reps}`).join(' → ')} (
                             {steps.map((s) => s.weight).join('/')} кг)
@@ -2209,7 +2211,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         );
                       })()}
                       {/* Последние тяжёлые движения (тайминг разгрузки) */}
-                      <div style={{ marginTop: 4, fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+                      <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
                         ⏱ Последние тяжёлые:{' '}
                         {(
                           [
@@ -2222,7 +2224,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           .join(' · ')}{' '}
                         до старта.
                       </div>
-                      <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                      <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
                         {wk.meetWeek
                           ? '🏁 День старта: прикиды — реальные попытки на соревнованиях (опенер RIR2 → вторая RIR1 → третья RIR0). Разгрузка выполнена тапер-неделями — план полностью готов.'
                           : wk.mockMeet
@@ -2247,12 +2249,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 if (!hasAny) return null;
                 const statusColor = (s: string) =>
                   s === 'done'
-                    ? '#22c55e'
+                    ? 'var(--accent, #00e68a)'
                     : s === 'partial'
-                      ? '#f59e0b'
+                      ? 'var(--warning, #ffa502)'
                       : s === 'missed'
-                        ? '#ef4444'
-                        : 'rgba(255,255,255,0.35)';
+                        ? 'var(--danger, #ff4757)'
+                        : 'var(--text-faint, rgba(248,250,252,0.48))';
                 const statusLabel = (s: string) =>
                   s === 'done' ? '✓' : s === 'partial' ? '≈' : s === 'missed' ? '✗' : '·';
                 // Выдача через общий APK-мост (§5-quat): в Capacitor WebView
@@ -2273,7 +2275,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   <MetricCard title="📈 План vs факт (недели)" icon="📈" accent="#22c55e">
                     {compliance.hasDiary ? (
                       <>
-                        <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                           Выполнение: <b>{Math.round(compliance.overallPct * 100)}%</b> сетов плана по{' '}
                           {compliance.past.length} прошедн. нед.
                           {compliance.past.length === 0 && ' — в дневнике нет недель этого плана.'}
@@ -2307,15 +2309,16 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             onClick={() => setFactDaysOpen((v) => !v)}
                             aria-pressed={factDaysOpen}
                             style={{
-                              marginLeft: 4,
+
+                              minHeight: 44,                              marginLeft: 4,
                               padding: '3px 8px',
                               borderRadius: 6,
                               fontSize: 10,
                               fontWeight: 700,
                               cursor: 'pointer',
-                              border: '1px solid rgba(255,255,255,0.14)',
-                              background: factDaysOpen ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.03)',
-                              color: factDaysOpen ? '#22c55e' : '#fff',
+                              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                              background: factDaysOpen ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                              color: factDaysOpen ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                             }}
                           >
                             {factDaysOpen ? '▲ Скрыть дни' : '▼ По дням'}
@@ -2326,7 +2329,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             data-pl="fact-days"
                             style={{
                               margin: '2px 0 6px',
-                              borderTop: '1px solid rgba(255,255,255,0.06)',
+                              borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                               paddingTop: 4,
                             }}
                           >
@@ -2334,18 +2337,18 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               .filter((w) => w.days.some((d) => d.status !== 'upcoming'))
                               .map((w) => (
                                 <div key={w.week} style={{ marginBottom: 4 }}>
-                                  <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>
+                                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
                                     Нед {w.week} — {w.factSets}/{w.plannedSets} сетов
                                   </div>
                                   {w.days.map((d) => (
                                     <div
                                       key={d.day}
-                                      style={{ fontSize: 10, color: '#fff', lineHeight: 1.45, paddingLeft: 8 }}
+                                      style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45, paddingLeft: 8 }}
                                     >
                                       День {d.day}: {d.factSets}/{d.plannedSets} ({Math.round(d.setsPct * 100)}%){' '}
                                       <span style={{ color: statusColor(d.status) }}>{statusLabel(d.status)}</span>
                                       {d.exercises.filter((e) => e.status !== 'done').length > 0 && (
-                                        <span style={{ color: '#f59e0b' }}>
+                                        <span style={{ color: 'var(--warning, #ffa502)' }}>
                                           {' '}
                                           — не добито:{' '}
                                           {d.exercises
@@ -2361,20 +2364,20 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           </div>
                         )}
                         {compliance.notes.map((n, i) => (
-                          <div key={i} style={{ fontSize: 9, color: '#f59e0b' }}>
+                          <div key={i} style={{ fontSize: 9, color: 'var(--warning, #ffa502)' }}>
                             ⚠ {n}
                           </div>
                         ))}
                       </>
                     ) : (
-                      <div style={{ fontSize: 10, color: '#fff' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                         Дневник тренировок пуст — недельная сверка появится после первых записей.
                       </div>
                     )}
                     {drift.length > 0 && (
                       <div
                         data-pl="fact-drift"
-                        style={{ marginTop: 6, fontSize: 10, color: '#fbbf24', lineHeight: 1.45 }}
+                        style={{ marginTop: 6, fontSize: 10, color: 'var(--warning, #ffa502)', lineHeight: 1.45 }}
                       >
                         {driftWarningLine(drift)}
                         {/* §5-bis п.1: при зафиксированном дрейфе предлагаем самому
@@ -2384,16 +2387,17 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             data-pl="drift-autoreg"
                             onClick={() => setAutoRegMode('auto')}
                             style={{
-                              display: 'block',
+
+                              minHeight: 44,                              display: 'block',
                               marginTop: 4,
                               padding: '5px 10px',
                               borderRadius: 8,
                               fontSize: 10,
                               fontWeight: 700,
                               cursor: 'pointer',
-                              border: '1px solid rgba(96,165,250,0.4)',
-                              background: 'rgba(96,165,250,0.1)',
-                              color: '#60a5fa',
+                              border: '1px solid var(--info, #1e90ff)',
+                              background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                              color: 'var(--info, #1e90ff)',
                             }}
                           >
                             🤖 Включить авторегуляцию
@@ -2404,11 +2408,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     {intensity.advisory && (
                       <div
                         data-pl="vl-advisory"
-                        style={{ marginTop: 6, fontSize: 10, color: '#60a5fa', lineHeight: 1.45 }}
+                        style={{ marginTop: 6, fontSize: 10, color: 'var(--info, #1e90ff)', lineHeight: 1.45 }}
                       >
                         ⚡ {intensity.advisory}
                         {intensity.source === 'diary-velocity' && (
-                          <span data-pl="vl-source" style={{ marginLeft: 4, fontSize: 9, color: '#22c55e' }}>
+                          <span data-pl="vl-source" style={{ marginLeft: 4, fontSize: 9, color: 'var(--accent, #00e68a)' }}>
                             · по факту дневника
                           </span>
                         )}
@@ -2439,14 +2443,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                   )
                                 }
                                 style={{
-                                  padding: '4px 10px',
+
+                                  minHeight: 44,                                  padding: '4px 10px',
                                   borderRadius: 8,
                                   fontSize: 10,
                                   fontWeight: 700,
                                   cursor: 'pointer',
-                                  border: '1px solid rgba(255,255,255,0.14)',
-                                  background: 'rgba(255,255,255,0.03)',
-                                  color: '#fff',
+                                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                  background: 'var(--surface-2, #181d26)',
+                                  color: 'var(--text, #f8fafc)',
                                 }}
                               >
                                 📄 CSV
@@ -2462,14 +2467,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                   )
                                 }
                                 style={{
-                                  padding: '4px 10px',
+
+                                  minHeight: 44,                                  padding: '4px 10px',
                                   borderRadius: 8,
                                   fontSize: 10,
                                   fontWeight: 700,
                                   cursor: 'pointer',
-                                  border: '1px solid rgba(255,255,255,0.14)',
-                                  background: 'rgba(255,255,255,0.03)',
-                                  color: '#fff',
+                                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                                  background: 'var(--surface-2, #181d26)',
+                                  color: 'var(--text, #f8fafc)',
                                 }}
                               >
                                 🖨 HTML
@@ -2504,7 +2510,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             x2={W - 8}
                             y1={14 + g * ((H - PADY - 14) / 3)}
                             y2={14 + g * ((H - PADY - 14) / 3)}
-                            stroke="rgba(255,255,255,0.06)"
+                            stroke="var(--text-faint, rgba(248,250,252,0.48))"
                             strokeWidth={0.5}
                           />
                         ))}
@@ -2532,12 +2538,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           </span>
                         ))}
                       </div>
-                      <div style={{ fontSize: 11, color: '#fff', marginTop: 4, textAlign: 'center' }}>
+                      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 4, textAlign: 'center' }}>
                         PM0 плана: присед {pmSquat} · жим {pmBench} · становая {pmDead} кг
                       </div>
                       {exerciseE1rm.length > 0 && (
-                        <div style={{ marginTop: 10, borderTop: '1px solid var(--accent-dim)', paddingTop: 8 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+                        <div style={{ marginTop: 10, borderTop: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', paddingTop: 8 }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                             Личные 1ПМ по упражнениям (из дневника):
                           </div>
                           <div
@@ -2549,14 +2555,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               alignItems: 'center',
                             }}
                           >
-                            <div style={{ color: '#fff', fontWeight: 600 }}>Упражнение</div>
-                            <div style={{ color: '#fff', fontWeight: 600, textAlign: 'right' }}>1ПМ</div>
-                            <div style={{ color: '#fff', fontWeight: 600, textAlign: 'right' }}>подход</div>
+                            <div style={{ color: 'var(--text, #f8fafc)', fontWeight: 600 }}>Упражнение</div>
+                            <div style={{ color: 'var(--text, #f8fafc)', fontWeight: 600, textAlign: 'right' }}>1ПМ</div>
+                            <div style={{ color: 'var(--text, #f8fafc)', fontWeight: 600, textAlign: 'right' }}>подход</div>
                             {exerciseE1rm.slice(0, 15).map((e) => (
                               <React.Fragment key={e.name}>
                                 <div
                                   style={{
-                                    color: '#fff',
+                                    color: 'var(--text, #f8fafc)',
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
                                     whiteSpace: 'nowrap',
@@ -2565,25 +2571,25 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                 >
                                   {e.name}
                                 </div>
-                                <div style={{ color: 'var(--accent)', fontWeight: 700, textAlign: 'right' }}>
+                                <div style={{ color: 'var(--accent, #00e68a)', fontWeight: 700, textAlign: 'right' }}>
                                   {e.e1}
                                 </div>
-                                <div style={{ color: '#fff', textAlign: 'right' }}>
+                                <div style={{ color: 'var(--text, #f8fafc)', textAlign: 'right' }}>
                                   {e.w}×{e.r}
                                 </div>
                               </React.Fragment>
                             ))}
                           </div>
                           {exerciseE1rm.length > 15 && (
-                            <div style={{ fontSize: 10, color: '#fff', marginTop: 4, textAlign: 'center' }}>
+                            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 4, textAlign: 'center' }}>
                               показано 15 из {exerciseE1rm.length}
                             </div>
                           )}
                         </div>
                       )}
                       {exerciseE1rm.length > 0 && (
-                        <div style={{ marginTop: 10, borderTop: '1px solid var(--accent-dim)', paddingTop: 8 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+                        <div style={{ marginTop: 10, borderTop: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', paddingTop: 8 }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                             Тренд 1ПМ по упражнению (график во времени):
                           </div>
                           <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -2592,18 +2598,19 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                 key={e.name}
                                 onClick={() => setSelectedTrendEx((s) => (s === e.name ? null : e.name))}
                                 style={{
-                                  padding: '2px 7px',
-                                  borderRadius: 10,
+
+                                  minHeight: 44,                                  padding: '2px 7px',
+                                  borderRadius: 'var(--ath-radius-sm, 10px)',
                                   fontSize: 10,
                                   fontWeight: 600,
                                   cursor: 'pointer',
                                   border:
                                     selectedTrendEx === e.name
-                                      ? '1px solid var(--accent)'
-                                      : '1px solid rgba(255,255,255,0.08)',
+                                      ? '1px solid var(--accent, #00e68a)'
+                                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   background:
-                                    selectedTrendEx === e.name ? 'var(--accent-dim)' : 'rgba(255,255,255,0.03)',
-                                  color: selectedTrendEx === e.name ? 'var(--accent)' : '#fff',
+                                    selectedTrendEx === e.name ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                                  color: selectedTrendEx === e.name ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                                 }}
                               >
                                 {e.name} ({e.e1}кг)
@@ -2626,7 +2633,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               return (
                                 <div>
                                   <div
-                                    style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700, marginBottom: 2 }}
+                                    style={{ fontSize: 10, color: 'var(--accent, #00e68a)', fontWeight: 700, marginBottom: 2 }}
                                   >
                                     {selectedTrendEx}
                                   </div>
@@ -2638,32 +2645,32 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                         x2={W - 8}
                                         y1={12 + g * ((H - PADY - 12) / 2)}
                                         y2={12 + g * ((H - PADY - 12) / 2)}
-                                        stroke="rgba(255,255,255,0.05)"
+                                        stroke="var(--text-faint, rgba(248,250,252,0.48))"
                                         strokeWidth={0.5}
                                       />
                                     ))}
                                     <polyline
                                       points={exTrendSeries.map((p, i) => `${px(i)},${py(p.e1)}`).join(' ')}
                                       fill="none"
-                                      stroke="var(--accent)"
+                                      stroke="var(--accent, #00e68a)"
                                       strokeWidth={1.8}
                                     />
                                     {exTrendSeries.map((p, i) => (
-                                      <circle key={i} cx={px(i)} cy={py(p.e1)} r={2.5} fill="var(--accent)" />
+                                      <circle key={i} cx={px(i)} cy={py(p.e1)} r={2.5} fill="var(--accent, #00e68a)" />
                                     ))}
                                   </svg>
                                   <div style={{ display: 'flex', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
-                                    <span style={{ fontSize: 10, color: 'var(--accent)' }}>
+                                    <span style={{ fontSize: 10, color: 'var(--accent, #00e68a)' }}>
                                       посл: {exTrendSeries[exTrendSeries.length - 1].e1}кг
                                     </span>
-                                    <span style={{ fontSize: 10, color: '#fff' }}>макс: {maxV.toFixed(0)}кг</span>
-                                    <span style={{ fontSize: 10, color: '#fff' }}>тренировок: {n}</span>
+                                    <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>макс: {maxV.toFixed(0)}кг</span>
+                                    <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>тренировок: {n}</span>
                                   </div>
                                 </div>
                               );
                             })()}
                           {selectedTrendEx && exTrendSeries.length < 2 && (
-                            <div style={{ fontSize: 10, color: '#fff' }}>
+                            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                               нужно ≥2 тренировок для графика (найдено {exTrendSeries.length})
                             </div>
                           )}
@@ -2791,12 +2798,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   style={{
                     flex: 1,
                     padding: '12px',
-                    borderRadius: 10,
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
                     border: 'none',
                     cursor: 'pointer',
                     minHeight: 44,
-                    background: 'linear-gradient(135deg,#3b82f6,#2563eb)',
-                    color: '#fff',
+                    background: 'var(--info, #1e90ff)',
+                    color: 'var(--text, #f8fafc)',
                     fontWeight: 800,
                     fontSize: 12,
                   }}
@@ -2811,11 +2818,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   style={{
                     marginTop: 8,
                     padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(234,179,8,0.08)',
-                    border: '1px solid rgba(234,179,8,0.35)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                    border: '1px solid var(--warning, #ffa502)',
                     fontSize: 11,
-                    color: '#eab308',
+                    color: 'var(--warning, #ffa502)',
                     lineHeight: 1.45,
                   }}
                 >
@@ -2832,11 +2839,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   style={{
                     marginTop: 8,
                     padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(167,139,250,0.08)',
-                    border: '1px solid rgba(167,139,250,0.35)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--accent-purple, #a78bfa)',
                     fontSize: 11,
-                    color: '#a78bfa',
+                    color: 'var(--accent-purple, #a78bfa)',
                     lineHeight: 1.45,
                   }}
                 >
@@ -2849,11 +2856,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   style={{
                     marginTop: 8,
                     padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(245,158,11,0.08)',
-                    border: '1px solid rgba(245,158,11,0.35)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                    border: '1px solid var(--warning, #ffa502)',
                     fontSize: 11,
-                    color: '#f59e0b',
+                    color: 'var(--warning, #ffa502)',
                     lineHeight: 1.45,
                   }}
                 >
@@ -2867,11 +2874,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   style={{
                     marginTop: 8,
                     padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(96,165,250,0.08)',
-                    border: '1px solid rgba(96,165,250,0.35)',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                    border: '1px solid var(--info, #1e90ff)',
                     fontSize: 11,
-                    color: '#60a5fa',
+                    color: 'var(--info, #1e90ff)',
                     lineHeight: 1.45,
                   }}
                 >
@@ -2908,11 +2915,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               <div
                                 key={ei}
                                 style={{
-                                  background: 'rgba(255,255,255,0.02)',
+                                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                                   borderRadius: 8,
                                   padding: '6px 8px',
                                   marginBottom: 4,
-                                  border: '1px solid rgba(255,255,255,0.04)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   overflow: 'hidden',
                                   boxSizing: 'border-box',
                                 }}
@@ -2930,7 +2937,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                     style={{
                                       fontSize: 11,
                                       fontWeight: 600,
-                                      color: '#fff',
+                                      color: 'var(--text, #f8fafc)',
                                       flex: 1,
                                       minWidth: 0,
                                       overflowWrap: 'break-word',
@@ -2943,19 +2950,19 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                       fontSize: 11,
                                       color:
                                         e.load === 'main'
-                                          ? 'var(--accent)'
+                                          ? 'var(--accent, #00e68a)'
                                           : e.load === 'additional'
-                                            ? '#f59e0b'
-                                            : '#fff',
+                                            ? 'var(--warning, #ffa502)'
+                                            : 'var(--text, #f8fafc)',
                                       fontWeight: 600,
                                       padding: '1px 6px',
                                       borderRadius: 4,
                                       flexShrink: 0,
                                       background:
                                         e.load === 'main'
-                                          ? 'var(--accent-dim)'
+                                          ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                                           : e.load === 'additional'
-                                            ? 'rgba(245,158,11,0.1)'
+                                            ? 'var(--warning, #ffa502)'
                                             : 'transparent',
                                     }}
                                   >
@@ -2988,9 +2995,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                       flatIdx += ws.sets;
                                     });
                                     const INM: React.CSSProperties = {
-                                      background: '#18181b',
-                                      color: '#fff',
-                                      border: '1px solid rgba(255,255,255,0.1)',
+                                      background: 'var(--surface-1, #12161d)',
+                                      color: 'var(--text, #f8fafc)',
+                                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       borderRadius: 4,
                                       padding: '5px 4px',
                                       fontSize: 12,
@@ -2999,7 +3006,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                     };
                                     const IN_LBL: React.CSSProperties = {
                                       fontSize: 9,
-                                      color: '#fff',
+                                      color: 'var(--text, #f8fafc)',
                                       textTransform: 'uppercase' as const,
                                       letterSpacing: 0.5,
                                       textAlign: 'center' as const,
@@ -3011,7 +3018,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                         <div
                                           key={rowNum}
                                           style={{
-                                            background: 'rgba(255,255,255,0.025)',
+                                            background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                                             borderRadius: 6,
                                             padding: '4px 6px',
                                           }}
@@ -3019,7 +3026,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                           <div
                                             style={{
                                               fontSize: 10,
-                                              color: '#fff',
+                                              color: 'var(--text, #f8fafc)',
                                               marginBottom: 2,
                                               fontWeight: 600,
                                               display: 'flex',
@@ -3027,7 +3034,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                             }}
                                           >
                                             <span>Сет {rowNum}</span>
-                                            <span style={{ color: '#60a5fa', fontWeight: 700 }}>
+                                            <span style={{ color: 'var(--info, #1e90ff)', fontWeight: 700 }}>
                                               {Math.round(es.pct * 100)}%
                                               {es.pct > 1.1 && (
                                                 <span
@@ -3037,7 +3044,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                                     marginLeft: 4,
                                                     fontSize: 9,
                                                     fontWeight: 800,
-                                                    color: '#f59e0b',
+                                                    color: 'var(--warning, #ffa502)',
                                                   }}
                                                 >
                                                   ⚡ проходка
@@ -3061,7 +3068,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                                     return next;
                                                   })
                                                 }
-                                                style={{ ...INM, width: '100%' }}
+                                                style={{  minHeight: 48,...INM, width: '100%' }}
                                               />
                                             </div>
                                             <div>
@@ -3075,7 +3082,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                                     [k]: { ...prev[k], reps: +ev.target.value },
                                                   }))
                                                 }
-                                                style={{ ...INM, width: '100%' }}
+                                                style={{  minHeight: 48,...INM, width: '100%' }}
                                               />
                                             </div>
                                             <div>
@@ -3099,7 +3106,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                                       return next;
                                                     });
                                                   }}
-                                                  style={{ ...INM, width: '100%' }}
+                                                  style={{  minHeight: 48,...INM, width: '100%' }}
                                                   title="% от ПМ недели — вес пересчитается автоматически (до 130% — проходки источника)"
                                                 />
                                             </div>
@@ -3120,14 +3127,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                     flexDirection: 'column',
                                     gap: 4,
                                     padding: '5px 0',
-                                    borderBottom: '1px solid var(--accent-dim)',
+                                    borderBottom: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                                   }}
                                 >
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
                                     <div
                                       style={{
                                         fontSize: 11,
-                                        color: 'var(--accent)',
+                                        color: 'var(--accent, #00e68a)',
                                         fontWeight: 600,
                                         flex: 1,
                                         minWidth: 0,
@@ -3138,7 +3145,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                     >
                                       {a.name}
                                     </div>
-                                    <span style={{ fontSize: 10, color: '#fff', flexShrink: 0 }}>＋ добавлено</span>
+                                    <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)', flexShrink: 0 }}>＋ добавлено</span>
                                     <button type="button"
                                       onClick={() =>
                                         setSrcAdditions((prev) => {
@@ -3146,8 +3153,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                         })
                                       }
                                       style={{
-                                        fontSize: 11,
-                                        color: '#ef4444',
+
+                                        minHeight: 44,                                        fontSize: 11,
+                                        color: 'var(--danger, #ff4757)',
                                         border: 'none',
                                         background: 'transparent',
                                         cursor: 'pointer',
@@ -3172,9 +3180,10 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                         })
                                       }
                                       style={{
-                                        background: '#18181b',
-                                        color: '#fff',
-                                        border: '1px solid rgba(255,255,255,0.1)',
+
+                                        minHeight: 48,                                        background: 'var(--surface-1, #12161d)',
+                                        color: 'var(--text, #f8fafc)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         borderRadius: 5,
                                         padding: '6px 2px',
                                         fontSize: 11,
@@ -3199,9 +3208,10 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                         })
                                       }
                                       style={{
-                                        background: '#18181b',
-                                        color: '#fff',
-                                        border: '1px solid rgba(255,255,255,0.1)',
+
+                                        minHeight: 48,                                        background: 'var(--surface-1, #12161d)',
+                                        color: 'var(--text, #f8fafc)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         borderRadius: 5,
                                         padding: '6px 2px',
                                         fontSize: 11,
@@ -3226,9 +3236,10 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                         })
                                       }
                                       style={{
-                                        background: '#18181b',
-                                        color: '#fff',
-                                        border: '1px solid rgba(255,255,255,0.1)',
+
+                                        minHeight: 48,                                        background: 'var(--surface-1, #12161d)',
+                                        color: 'var(--text, #f8fafc)',
+                                        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         borderRadius: 5,
                                         padding: '6px 2px',
                                         fontSize: 11,
@@ -3248,14 +3259,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                 setPickerExName('');
                               }}
                               style={{
-                                marginTop: 6,
+
+                                minHeight: 44,                                marginTop: 6,
                                 padding: '5px 10px',
                                 borderRadius: 6,
                                 fontSize: 11,
                                 fontWeight: 600,
-                                border: '1px dashed rgba(0,230,138,0.4)',
-                                background: 'var(--accent-dim)',
-                                color: 'var(--accent)',
+                                border: '1px dashed var(--accent-line, rgba(0,230,138,0.45))',
+                                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                color: 'var(--accent, #00e68a)',
                                 cursor: 'pointer',
                               }}
                             >
@@ -3285,9 +3297,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               !e.name.toLowerCase().includes('подъём') &&
                               !e.name.toLowerCase().includes('махи');
                             const roleColor =
-                              e.load === 'main' ? '#00e68a' : e.load === 'additional' ? '#f59e0b' : '#fff';
+                              e.load === 'main' ? 'var(--accent, #00e68a)' : e.load === 'additional' ? 'var(--warning, #ffa502)' : 'var(--text, #f8fafc)';
                             const charColor =
-                              e.load === 'main' ? '#60a5fa' : e.load === 'additional' ? '#a855f7' : '#fff';
+                              e.load === 'main' ? 'var(--info, #1e90ff)' : e.load === 'additional' ? 'var(--accent-purple, #a78bfa)' : 'var(--text, #f8fafc)';
                             const charLabel =
                               e.load === 'main' ? '💪 Тяж' : e.load === 'additional' ? '🩸 Памп' : '🌿 Лёг';
                             const roleLabel =
@@ -3308,9 +3320,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                 style={{
                                   padding: '8px 10px',
                                   marginBottom: 6,
-                                  background: 'rgba(255,255,255,0.025)',
-                                  borderRadius: 10,
-                                  border: '0.5px solid rgba(255,255,255,0.04)',
+                                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                                  border: '0.5px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   overflow: 'hidden',
                                 }}
                               >
@@ -3328,8 +3340,8 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                       minWidth: 20,
                                       height: 20,
                                       borderRadius: '50%',
-                                      background: 'rgba(0,230,138,0.15)',
-                                      color: '#00e68a',
+                                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                      color: 'var(--accent, #00e68a)',
                                       fontSize: 11,
                                       fontWeight: 800,
                                       display: 'inline-flex',
@@ -3344,7 +3356,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                     style={{
                                       fontSize: 13,
                                       fontWeight: 800,
-                                      color: '#fff',
+                                      color: 'var(--text, #f8fafc)',
                                       lineHeight: 1.2,
                                       flex: 1,
                                       minWidth: 0,
@@ -3361,9 +3373,9 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                       fontWeight: 700,
                                       padding: '2px 6px',
                                       borderRadius: 5,
-                                      background: (isCompound ? '#00e68a' : '#f59e0b') + '20',
-                                      color: isCompound ? '#00e68a' : '#f59e0b',
-                                      border: '0.5px solid ' + (isCompound ? '#00e68a' : '#f59e0b') + '30',
+                                      background: (isCompound ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)') + '20',
+                                      color: isCompound ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)',
+                                      border: '0.5px solid ' + (isCompound ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'var(--warning, #ffa502)') + '30',
                                     }}
                                   >
                                     {isCompound ? 'База' : 'Изо'}
@@ -3406,17 +3418,17 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                     <span
                                       style={{
                                         fontSize: 10,
-                                        color: '#fff',
+                                        color: 'var(--text, #f8fafc)',
                                         padding: '3px 6px',
                                         borderRadius: 6,
-                                        background: 'rgba(34,197,94,0.1)',
-                                        border: '0.5px solid rgba(34,197,94,0.2)',
+                                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                        border: '0.5px solid var(--accent-line, rgba(0,230,138,0.45))',
                                         display: 'flex',
                                         justifyContent: 'space-between',
                                       }}
                                     >
-                                      <span style={{ color: 'rgba(34,197,94,0.8)' }}>Сеты</span>
-                                      <b style={{ color: '#fff' }}>
+                                      <span style={{ color: 'var(--accent, #00e68a)' }}>Сеты</span>
+                                      <b style={{ color: 'var(--text, #f8fafc)' }}>
                                         {e.workSets.reduce((n, ws) => n + ws.sets, 0)}×{firstWs.reps}
                                       </b>
                                     </span>
@@ -3424,66 +3436,66 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                   <span
                                     style={{
                                       fontSize: 10,
-                                      color: '#fff',
+                                      color: 'var(--text, #f8fafc)',
                                       padding: '3px 6px',
                                       borderRadius: 6,
-                                      background: 'rgba(245,158,11,0.1)',
-                                      border: '0.5px solid rgba(245,158,11,0.2)',
+                                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                                      border: '0.5px solid var(--warning, #ffa502)',
                                       display: 'flex',
                                       justifyContent: 'space-between',
                                     }}
                                   >
-                                    <span style={{ color: 'rgba(245,158,11,0.8)' }}>RIR</span>
-                                    <b style={{ color: '#fff' }}>{firstRir ?? e.rir}</b>
+                                    <span style={{ color: 'var(--warning, #ffa502)' }}>RIR</span>
+                                    <b style={{ color: 'var(--text, #f8fafc)' }}>{firstRir ?? e.rir}</b>
                                   </span>
                                   {firstWs && (
                                     <span
                                       style={{
                                         fontSize: 10,
-                                        color: '#fff',
+                                        color: 'var(--text, #f8fafc)',
                                         padding: '3px 6px',
                                         borderRadius: 6,
-                                        background: 'rgba(96,165,250,0.1)',
-                                        border: '0.5px solid rgba(96,165,250,0.2)',
+                                        background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                                        border: '0.5px solid var(--info, #1e90ff)',
                                         display: 'flex',
                                         justifyContent: 'space-between',
                                       }}
                                     >
-                                      <span style={{ color: 'rgba(96,165,250,0.8)' }}>Вес</span>
-                                      <b style={{ color: '#fff' }}>{firstWs.weight}кг </b>
+                                      <span style={{ color: 'var(--info, #1e90ff)' }}>Вес</span>
+                                      <b style={{ color: 'var(--text, #f8fafc)' }}>{firstWs.weight}кг </b>
                                     </span>
                                   )}
                                   {tempo && (
                                     <span
                                       style={{
                                         fontSize: 10,
-                                        color: '#fff',
+                                        color: 'var(--text, #f8fafc)',
                                         padding: '3px 6px',
                                         borderRadius: 6,
-                                        background: 'rgba(168,85,247,0.1)',
-                                        border: '0.5px solid rgba(168,85,247,0.2)',
+                                        background: 'var(--surface-2, #181d26)',
+                                        border: '0.5px solid var(--accent-purple, #a78bfa)',
                                         display: 'flex',
                                         justifyContent: 'space-between',
                                       }}
                                     >
-                                      <span style={{ color: 'rgba(168,85,247,0.8)' }}>Темп</span>
-                                      <b style={{ color: '#fff' }}>{tempo}</b>
+                                      <span style={{ color: 'var(--accent-purple, #a78bfa)' }}>Темп</span>
+                                      <b style={{ color: 'var(--text, #f8fafc)' }}>{tempo}</b>
                                     </span>
                                   )}
                                   <span
                                     style={{
                                       fontSize: 10,
-                                      color: '#fff',
+                                      color: 'var(--text, #f8fafc)',
                                       padding: '3px 6px',
                                       borderRadius: 6,
-                                      background: 'rgba(255,255,255,0.05)',
-                                      border: '0.5px solid rgba(255,255,255,0.1)',
+                                      background: 'var(--surface-2, #181d26)',
+                                      border: '0.5px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                       display: 'flex',
                                       justifyContent: 'space-between',
                                     }}
                                   >
-                                    <span style={{ color: '#fff' }}>Группа</span>
-                                    <b style={{ color: '#fff' }}>{e.group}</b>
+                                    <span style={{ color: 'var(--text, #f8fafc)' }}>Группа</span>
+                                    <b style={{ color: 'var(--text, #f8fafc)' }}>{e.group}</b>
                                   </span>
                                 </div>
                                 <div
@@ -3515,11 +3527,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                           key={si}
                                           style={{
                                             fontSize: 11,
-                                            color: '#fff',
+                                            color: 'var(--text, #f8fafc)',
                                             padding: '4px 8px',
                                             borderRadius: 6,
-                                            background: 'rgba(255,255,255,0.03)',
-                                            border: '0.5px solid rgba(255,255,255,0.06)',
+                                            background: 'var(--surface-2, #181d26)',
+                                            border: '0.5px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                             display: 'flex',
                                             alignItems: 'center',
                                             gap: 8,
@@ -3530,14 +3542,14 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                             style={{
                                               fontSize: 9,
                                               fontWeight: 700,
-                                              color: 'rgba(0,230,138,0.7)',
+                                              color: 'var(--accent, #00e68a)',
                                               minWidth: 40,
                                             }}
                                           >
                                             Сет {si + 1}
                                           </span>
-                                          <span style={{ fontWeight: 700, color: '#fff' }}>{es.reps} повт</span>
-                                          <span style={{ color: '#60a5fa', fontWeight: 700 }}>
+                                          <span style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{es.reps} повт</span>
+                                          <span style={{ color: 'var(--info, #1e90ff)', fontWeight: 700 }}>
                                             {Math.round(es.pct * 100)}%
                                             {es.pct > 1.1 && (
                                               <span
@@ -3547,16 +3559,16 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                                   marginLeft: 4,
                                                   fontSize: 9,
                                                   fontWeight: 800,
-                                                  color: '#f59e0b',
+                                                  color: 'var(--warning, #ffa502)',
                                                 }}
                                               >
                                                 ⚡ проходка
                                               </span>
                                             )}
                                           </span>
-                                          <span style={{ color: '#fff' }}>{es.weight}кг</span>
+                                          <span style={{ color: 'var(--text, #f8fafc)' }}>{es.weight}кг</span>
                                           {typeof es.rir === 'number' && (
-                                            <span style={{ color: '#f59e0b' }}>RIR {es.rir}</span>
+                                            <span style={{ color: 'var(--warning, #ffa502)' }}>RIR {es.rir}</span>
                                           )}
                                         </div>
                                       );
@@ -3578,17 +3590,17 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
               })}
               <MetricCard title={'Итоги мезоцикла (' + totalW + ' нед)'} icon="📊">
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                  <div style={{ ...SMALL, background: 'var(--accent-dim)', padding: '6px 8px', borderRadius: 8 }}>
-                    Тоннаж: <b style={{ color: '#fff' }}>{metricsSrc.cycleMetrics.tonnage.toFixed(0)}</b> кг·пов
+                  <div style={{ ...SMALL, background: 'var(--accent-soft, rgba(0,230,138,0.14))', padding: '6px 8px', borderRadius: 8 }}>
+                    Тоннаж: <b style={{ color: 'var(--text, #f8fafc)' }}>{metricsSrc.cycleMetrics.tonnage.toFixed(0)}</b> кг·пов
                   </div>
-                  <div style={{ ...SMALL, background: 'var(--accent-dim)', padding: '6px 8px', borderRadius: 8 }}>
-                    КПШ: <b style={{ color: '#fff' }}>{metricsSrc.cycleMetrics.kpsh}</b>
+                  <div style={{ ...SMALL, background: 'var(--accent-soft, rgba(0,230,138,0.14))', padding: '6px 8px', borderRadius: 8 }}>
+                    КПШ: <b style={{ color: 'var(--text, #f8fafc)' }}>{metricsSrc.cycleMetrics.kpsh}</b>
                   </div>
-                  <div style={{ ...SMALL, background: 'var(--accent-dim)', padding: '6px 8px', borderRadius: 8 }}>
-                    Инт. отн: <b style={{ color: '#fff' }}>{metricsSrc.cycleMetrics.relIntensity.toFixed(3)}</b>
+                  <div style={{ ...SMALL, background: 'var(--accent-soft, rgba(0,230,138,0.14))', padding: '6px 8px', borderRadius: 8 }}>
+                    Инт. отн: <b style={{ color: 'var(--text, #f8fafc)' }}>{metricsSrc.cycleMetrics.relIntensity.toFixed(3)}</b>
                   </div>
-                  <div style={{ ...SMALL, background: 'var(--accent-dim)', padding: '6px 8px', borderRadius: 8 }}>
-                    УОИ: <b style={{ color: '#fff' }}>{metricsSrc.cycleMetrics.uoi.toFixed(3)}</b>
+                  <div style={{ ...SMALL, background: 'var(--accent-soft, rgba(0,230,138,0.14))', padding: '6px 8px', borderRadius: 8 }}>
+                    УОИ: <b style={{ color: 'var(--text, #f8fafc)' }}>{metricsSrc.cycleMetrics.uoi.toFixed(3)}</b>
                   </div>
                 </div>
               </MetricCard>
@@ -3622,14 +3634,15 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           data-pl="vol-mode-group"
                           onClick={() => setVolByMuscle(false)}
                           style={{
-                            padding: '4px 8px',
+
+                            minHeight: 44,                            padding: '4px 8px',
                             borderRadius: 6,
                             border: 'none',
                             fontSize: 10,
                             fontWeight: 700,
                             cursor: 'pointer',
-                            color: '#fff',
-                            background: volByMuscle ? 'rgba(255,255,255,0.12)' : '#00e68a',
+                            color: 'var(--text, #f8fafc)',
+                            background: volByMuscle ? 'var(--surface-3, #202733)' : 'var(--accent, #00e68a)',
                           }}
                         >
                           Группы
@@ -3638,27 +3651,28 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           data-pl="vol-mode-muscle"
                           onClick={() => setVolByMuscle(true)}
                           style={{
-                            padding: '4px 8px',
+
+                            minHeight: 44,                            padding: '4px 8px',
                             borderRadius: 6,
                             border: 'none',
                             fontSize: 10,
                             fontWeight: 700,
                             cursor: 'pointer',
-                            color: '#fff',
-                            background: volByMuscle ? '#00e68a' : 'rgba(255,255,255,0.12)',
+                            color: 'var(--text, #f8fafc)',
+                            background: volByMuscle ? 'var(--accent, #00e68a)' : 'var(--surface-3, #202733)',
                           }}
                         >
                           По мышцам
                         </button>
                       </div>
                       {volByMuscle && (
-                        <div style={{ color: '#fff', fontSize: 9, opacity: 0.7, marginBottom: 6 }}>
+                        <div style={{ color: 'var(--text, #f8fafc)', fontSize: 9, opacity: 0.7, marginBottom: 6 }}>
                           Композиты разложены пропорционально: присед/выпады 60 % квадрицепс · 40 % бицепс бедра; жим
                           65/25/10 грудь/трицепс/передняя дельта; становая 45/30/25 бицепс бедра/ягодицы/спина.
                           Суммарный объём плана не меняется.
                         </div>
                       )}
-                      <div style={{ color: '#fff', fontSize: 11, marginBottom: 8 }}>
+                      <div style={{ color: 'var(--text, #f8fafc)', fontSize: 11, marginBottom: 8 }}>
                         Пиковая неделя: {volRows[0].peakWeek}
                         {W.some((w) => w.macroPhase === 'competition')
                           ? ` · 📉 +${W.filter((w) => w.macroPhase === 'competition').length} тапер-нед`
@@ -3668,12 +3682,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       {volRows.map((lm) => {
                         const c =
                           lm.status === 'over'
-                            ? '#ff5252'
+                            ? 'var(--danger, #ff4757)'
                             : lm.status === 'high'
-                              ? '#ffb74d'
+                              ? 'var(--warning, #ffa502)'
                               : lm.status === 'optimal'
-                                ? '#4caf50'
-                                : '#90caf9';
+                                ? 'var(--accent, #00e68a)'
+                                : 'var(--info, #1e90ff)';
                         const lbl =
                           lm.status === 'over'
                             ? 'ПЕРЕБОР'
@@ -3685,20 +3699,20 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         return (
                           <div key={lm.group} data-pl="volume-row" style={{ marginBottom: 6, minWidth: 0 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-                              <span style={{ color: '#fff', fontSize: 12, minWidth: 0, overflowWrap: 'break-word' }}>
+                              <span style={{ color: 'var(--text, #f8fafc)', fontSize: 12, minWidth: 0, overflowWrap: 'break-word' }}>
                                 {lm.muscle}
                               </span>
                               <span style={{ color: c, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
                                 {lm.sets} сет · MRV {lm.mrv} · {lbl}
                               </span>
                             </div>
-                            <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>
+                            <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>
                               MAV {lm.mav} · MEV {lm.mev}
                             </div>
                             <div
                               style={{
                                 height: 6,
-                                background: 'rgba(255,255,255,0.1)',
+                                background: 'var(--surface-3, #202733)',
                                 borderRadius: 3,
                                 marginTop: 3,
                                 overflow: 'hidden',
@@ -3721,7 +3735,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                   <div
                                     key={r.exercise}
                                     data-pl="volume-share"
-                                    style={{ fontSize: 9, color: '#fff', opacity: 0.85, marginTop: 2 }}
+                                    style={{ fontSize: 9, color: 'var(--text, #f8fafc)', opacity: 0.85, marginTop: 2 }}
                                   >
                                     · {r.exercise} — {r.sets} сет{r.sharePct >= 1 ? ` (${r.sharePct}%)` : ''}
                                   </div>
@@ -3730,7 +3744,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         );
                       })}
                       {volRows.some((l) => l.status === 'over') && (
-                        <div style={{ color: '#ff5252', fontSize: 11, marginTop: 4 }}>
+                        <div style={{ color: 'var(--danger, #ff4757)', fontSize: 11, marginTop: 4 }}>
                           ⚠ Объём выше верхней границы MRV. Важно: MRV — это верх РАБОЧЕГО ДИАПАЗОНА ориентировочной
                           модели, а не потолок организма. В РКИ (Camargo 2026, +120 % объёма за 8 недель) ухудшения
                           адаптации не нашли, поэтому решение ваше: снизить объём, если восстановление вас не
@@ -3854,12 +3868,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 style={{
                   marginTop: 8,
                   padding: 10,
-                  borderRadius: 10,
-                  background: 'rgba(96,165,250,0.06)',
-                  border: '1px solid rgba(96,165,250,0.15)',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                  border: '1px solid var(--info, #1e90ff)',
                 }}
               >
-                <div style={{ ...LABEL, color: '#60a5fa', margin: '0 0 4px' }}>➡️ Что дальше</div>
+                <div style={{ ...LABEL, color: 'var(--info, #1e90ff)', margin: '0 0 4px' }}>➡️ Что дальше</div>
                 <div style={SMALL}>
                   {phase === 'peak'
                     ? 'Цикл завершается пиковой фазой. После теста ПМ — неделя разгрузки (deload: 60% объёма, RIR 4), затем новый мезоцикл с пересчитанным PM0 (новый PM = результат теста). Система пересчитает прогрессию автоматически при вводе нового PM.'
@@ -3994,17 +4008,18 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       onClick={onClick}
                       aria-label={ariaLabel}
                       style={{
-                        padding: '10px 12px',
-                        borderRadius: 10,
+
+                        minHeight: 44,                        padding: '10px 12px',
+                        borderRadius: 'var(--ath-radius-sm, 10px)',
                         textAlign: 'left',
                         cursor: 'pointer',
-                        border: on ? '1px solid ' + color : '1px solid rgba(255,255,255,0.12)',
-                        background: on ? color + '22' : 'rgba(255,255,255,0.03)',
-                        color: '#fff',
+                        border: on ? '1px solid ' + color : '1px solid var(--text-faint, rgba(248,250,252,0.48))',
+                        background: on ? color + '22' : 'var(--surface-2, #181d26)',
+                        color: 'var(--text, #f8fafc)',
                       }}
                     >
-                      <div style={{ fontSize: 13, fontWeight: 800, color: on ? color : '#fff' }}>{label}</div>
-                      <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{sub}</div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: on ? color : 'var(--text, #f8fafc)' }}>{label}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginTop: 2 }}>{sub}</div>
                     </button>
                   );
                   return (
@@ -4014,7 +4029,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         inset: 0,
                         zIndex: 210,
                         display: 'flex',
-                        background: 'rgba(0,0,0,0.9)',
+                        background: 'rgba(6, 8, 12, 0.82)',
                       }}
                       onClick={() => setExpOpen(false)}
                       role="presentation"
@@ -4030,7 +4045,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           width: '100%',
                           maxWidth: 480,
                           margin: '0 auto',
-                          background: '#18181b',
+                          background: 'var(--surface-1, #12161d)',
                           display: 'flex',
                           flexDirection: 'column',
                           outline: 'none',
@@ -4044,12 +4059,12 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             padding: '12px 12px 0',
                           }}
                         >
-                          <span style={{ fontSize: 14, fontWeight: 700, color: '#60a5fa' }}>📤 Экспорт плана</span>
+                          <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--info, #1e90ff)' }}>📤 Экспорт плана</span>
                           <button type="button"
                             onClick={() => setExpOpen(false)}
                             style={{
                               fontSize: 11,
-                              color: '#ef4444',
+                              color: 'var(--danger, #ff4757)',
                               border: 'none',
                               background: 'transparent',
                               cursor: 'pointer',
@@ -4073,7 +4088,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         >
                           {!expFormat && (
                             <>
-                              <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>1 · Формат</div>
+                              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>1 · Формат</div>
                               {stepBtn(
                                 expFormat === 'xlsx',
                                 '📊 Excel (.xlsx)',
@@ -4092,7 +4107,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           )}
                           {expFormat && !expScope && (
                             <>
-                              <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>2 · Что выгружаем</div>
+                              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>2 · Что выгружаем</div>
                               {stepBtn(
                                 expScope === 'all',
                                 '📋 Весь план',
@@ -4125,7 +4140,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           )}
                           {expFormat && expScope === 'block' && (
                             <>
-                              <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>3 · Выберите блок</div>
+                              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>3 · Выберите блок</div>
                               {blocks.map((b) => (
                                 <div key={b.id} style={{ width: '100%' }}>
                                   {stepBtn(
@@ -4139,7 +4154,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                 </div>
                               ))}{' '}
                               {blocks.length === 0 && (
-                                <div style={{ fontSize: 11, color: '#fff' }}>
+                                <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
                                   Отдельных блоков нет — план однородный.
                                 </div>
                               )}
@@ -4147,7 +4162,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           )}
                           {expFormat && expScope === 'week' && (
                             <>
-                              <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>3 · Выберите неделю</div>
+                              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>3 · Выберите неделю</div>
                               <div
                                 style={{
                                   display: 'grid',
@@ -4164,19 +4179,20 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                       onClick={() => setExpWeek(w.week)}
                                       aria-label={'Экспорт неделя ' + w.week}
                                       style={{
-                                        padding: '8px 4px',
+
+                                        minHeight: 44,                                        padding: '8px 4px',
                                         borderRadius: 8,
                                         fontSize: 11,
                                         fontWeight: 700,
                                         cursor: 'pointer',
-                                        border: active2 ? '1px solid #eab308' : '1px solid rgba(255,255,255,0.1)',
-                                        background: active2 ? 'rgba(234,179,8,0.18)' : 'rgba(255,255,255,0.03)',
-                                        color: '#fff',
+                                        border: active2 ? '1px solid var(--warning, #ffa502)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                        background: active2 ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--surface-2, #181d26)',
+                                        color: 'var(--text, #f8fafc)',
                                       }}
                                     >
                                       <div>{w.week}</div>
                                       <div
-                                        style={{ fontSize: 8, color: PH_COLOR[ph2 as keyof typeof PH_COLOR] ?? '#fff' }}
+                                        style={{ fontSize: 8, color: PH_COLOR[ph2 as keyof typeof PH_COLOR] ?? 'var(--text, #f8fafc)' }}
                                       >
                                         {PH_RU[ph2 as keyof typeof PH_RU] ?? ph2}
                                       </div>
@@ -4194,11 +4210,11 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                 width: '100%',
                                 marginTop: 6,
                                 padding: '14px 12px',
-                                borderRadius: 10,
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
                                 cursor: 'pointer',
-                                border: '1px solid rgba(0,230,138,0.65)',
-                                background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                                color: '#000',
+                                border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+                                background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+                                color: 'var(--accent-contrast, #06281c)',
                                 fontSize: 13,
                                 fontWeight: 900,
                                 minHeight: 50,
@@ -4214,7 +4230,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             display: 'flex',
                             gap: 6,
                             padding: '10px 12px',
-                            borderTop: '1px solid rgba(255,255,255,0.08)',
+                            borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           }}
                         >
                           <button type="button"
@@ -4224,21 +4240,22 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             }}
                             disabled={!expFormat}
                             style={{
-                              padding: '10px 12px',
+
+                              minHeight: 44,                              padding: '10px 12px',
                               borderRadius: 8,
                               fontSize: 11,
                               fontWeight: 700,
                               cursor: 'pointer',
-                              border: '1px solid rgba(255,255,255,0.15)',
+                              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                               background: 'transparent',
-                              color: '#fff',
+                              color: 'var(--text, #f8fafc)',
                               opacity: expFormat ? 1 : 0.4,
                             }}
                           >
                             ⬅ Назад
                           </button>
                           <span
-                            style={{ flex: 1, padding: '10px 12px', fontSize: 11, color: '#fff', textAlign: 'center' }}
+                            style={{ flex: 1, padding: '10px 12px', fontSize: 11, color: 'var(--text, #f8fafc)', textAlign: 'center' }}
                           >
                             {ready ? 'Кнопка сохранения находится выше' : 'Выберите формат и объём'}
                           </span>

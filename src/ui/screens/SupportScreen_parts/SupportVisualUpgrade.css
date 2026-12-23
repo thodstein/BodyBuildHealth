@@ -3,21 +3,21 @@
    Цель: читаемость 12-13px, карточки со стеклом, нижний дашборд не перекрывает контент. */
 
 .support-screen {
-  --support-card-bg: rgba(24,24,27,0.55);
-  --support-card-border: rgba(255,255,255,0.07);
-  --support-radius: 16px;
-  --support-shadow: 0 4px 20px rgba(0,0,0,0.25);
+  --support-card-bg: var(--surface-1, #12161d);
+  --support-card-border: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  --support-radius: var(--ath-radius, 14px);
+  --support-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28));
 }
 
 /* Улучшенные скроллбары для каталога/дневника */
 .support-screen ::-webkit-scrollbar { width: 4px; height: 4px; }
-.support-screen ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+.support-screen ::-webkit-scrollbar-thumb { background: var(--border-strong, rgba(255, 255, 255, 0.16)); border-radius: 4px; }
 .support-screen ::-webkit-scrollbar-track { background: transparent; }
 
 /* Поиск в каталоге — более заметный фокус */
 .support-screen input:focus {
-  border-color: rgba(0,230,138,0.35) !important;
-  box-shadow: 0 0 0 3px rgba(0,230,138,0.12) !important;
+  border-color: var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(0, 230, 138, 0.14)) !important;
 }
 
 /* Плавные ховеры для всех кнопок в support-screen */
@@ -38,14 +38,14 @@
 /* Карточки каталога — мягкий ховер */
 .support-screen [style*="border-radius: 10"][style*="var(--bg-secondary)"]:hover,
 .support-screen [style*="border-radius: 12"][style*="var(--bg-secondary)"]:hover {
-  border-color: rgba(255,255,255,0.12) !important;
-  box-shadow: 0 6px 24px rgba(0,0,0,0.3) !important;
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.16)) !important;
+  box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
-/* Нижний дашборд — уже стеклянный, добавляем безопасную тень сверху */
+/* Нижний дашборд — плоская поверхность (Athletic Precision) */
 .support-screen > div[style*="position: fixed"][style*="bottom: 0"] {
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: var(--surface-1, #12161d);
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
 /* Заголовки секций — чуть крупнее */
@@ -53,97 +53,13 @@
 .support-screen h3 { font-size: 14px !important; }
 .support-screen h4 { font-size: 13px !important; }
 
-/* ВЕСЬ СЕРЫЙ ТЕКСТ В БЛОКЕ → БЕЛЫЙ (по требованию) — АБСОЛЮТНО ВЕСЬ, любой rgba серый + var(--text-dim/light) → #fff */
-.support-screen {
-  --text-dim: #fff !important;
-  --text-light: #fff !important;
-  --text-muted: #fff !important;
-  --text-secondary: #fff !important;
-}
-.support-screen [style*="color: rgba(255,255,255,0."],
-.support-screen [style*="color: rgba(255,255,255, 0."],
-.support-screen [style*="color:rgba(255,255,255,0"],
-.support-screen [style*="color: rgba(255, 255, 255, 0."],
-.support-screen [style*="color:rgba(255,"],
-.support-screen [style*="color: var(--text-dim)"],
-.support-screen [style*="color:var(--text-dim)"],
-.support-screen [style*="color: var(--text-light)"],
-.support-screen [style*="color:var(--text-light)"],
-.support-screen [style*="color: var(--text-muted)"],
-.support-screen [style*="color:var(--text-muted)"],
-.support-screen [style*="color: var(--text-secondary)"],
-.support-screen [style*="color:var(--text-secondary)"],
-.support-screen [style*="var(--text-dim)"],
-.support-screen [style*="var(--text-light)"] {
-  color: #fff !important;
-}
-/* Явный fallback по каждому уровню серого + с пробелами после запятых (браузер пишет rgba(255, 255, 255, 0.5)) */
-.support-screen [style*="rgba(255,255,255,0.3"],
-.support-screen [style*="rgba(255, 255, 255, 0.3"],
-.support-screen [style*="rgba(255,255,255,0.35"],
-.support-screen [style*="rgba(255, 255, 255, 0.35"],
-.support-screen [style*="rgba(255,255,255,0.38"],
-.support-screen [style*="rgba(255, 255, 255, 0.38"],
-.support-screen [style*="rgba(255,255,255,0.4"],
-.support-screen [style*="rgba(255, 255, 255, 0.4"],
-.support-screen [style*="rgba(255,255,255,0.45"],
-.support-screen [style*="rgba(255, 255, 255, 0.45"],
-.support-screen [style*="rgba(255,255,255,0.5"],
-.support-screen [style*="rgba(255, 255, 255, 0.5"],
-.support-screen [style*="rgba(255,255,255,0.55"],
-.support-screen [style*="rgba(255, 255, 255, 0.55"],
-.support-screen [style*="rgba(255,255,255,0.6"],
-.support-screen [style*="rgba(255, 255, 255, 0.6"],
-.support-screen [style*="rgba(255,255,255,0.65"],
-.support-screen [style*="rgba(255, 255, 255, 0.65"],
-.support-screen [style*="rgba(255,255,255,0.7"],
-.support-screen [style*="rgba(255, 255, 255, 0.7"],
-.support-screen [style*="rgba(255,255,255,0.72"],
-.support-screen [style*="rgba(255, 255, 255, 0.72"],
-.support-screen [style*="rgba(255,255,255,0.78"],
-.support-screen [style*="rgba(255, 255, 255, 0.78"],
-.support-screen [style*="rgba(255,255,255,0.8"],
-.support-screen [style*="rgba(255, 255, 255, 0.8"],
-.support-screen [style*="rgba(255,255,255,0.85"],
-.support-screen [style*="rgba(255, 255, 255, 0.85"] {
-  color: #fff !important;
-}
-/* Абсолютный fallback: любой inline color с rgba(255, — белый */
-.support-screen [style*="color: rgba(255,"],
-.support-screen [style*="color:rgba(255,"] {
-  color: #fff !important;
-}
-
-/* АБСОЛЮТНО ВЕСЬ СЕРЫЙ ТЕКСТ → БЕЛЫЙ (только color, фоны/рамки не трогаем).
-   Hex slate/gray: #94a3b8/#64748b/#6b7280/#9ca3af/#666/#888/#999/#e2e8f0.
-   Печатные HTML-строки (window.print) — это JS-строки, не DOM: не затрагиваются. */
-.support-screen [style*="#94a3b8"],
-.support-screen [style*="#64748b"],
-.support-screen [style*="#6b7280"],
-.support-screen [style*="#9ca3af"],
-.support-screen [style*="#666"],
-.support-screen [style*="#888"],
-.support-screen [style*="#999"],
-.support-screen [style*="#e2e8f0"],
-.support-screen [style*="color: gray"],
-.support-screen [style*="color:gray"],
-.support-screen [style*="color: grey"],
-.support-screen [style*="color:grey"] {
-  color: #fff !important;
-}
-
-/* var()-серые с fallback-формами var(--text-dim, ...) — префиксное покрытие */
-.support-screen [style*="var(--text-dim"],
-.support-screen [style*="var(--text-light"],
-.support-screen [style*="var(--text-muted"],
-.support-screen [style*="var(--text-secondary"] {
-  color: #fff !important;
-}
+/* Иерархия текста — из токенов .ath-scope (--text/--text-secondary/--text-dim/...),
+   без принудительного белого поверх dark/light/amoled. */
 
 /* Плейсхолдеры — читаемый белый */
 .support-screen input::placeholder,
 .support-screen textarea::placeholder {
-  color: rgba(255, 255, 255, 0.55) !important;
+  color: var(--text-muted, rgba(248, 250, 252, 0.58)) !important;
   opacity: 1 !important;
 }
 

@@ -241,7 +241,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
               title="📊 Фидбэк план → выполнение"
               defaultOpen={true}
               headerStyle={{
-                background: 'linear-gradient(135deg, rgba(139,92,246,0.14), rgba(139,92,246,0.05))',
+                background: 'var(--surface-2, #181d26)',
                 color: 'var(--accent-purple, #a78bfa)',
               }}
               badge={fb.deloadRecommended ? 'разгрузка' : undefined}
@@ -251,7 +251,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   style={{
                     padding: '4px 8px',
                     borderRadius: 8,
-                    background: 'rgba(239,68,68,0.12)',
+                    background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                     color: 'var(--danger, #ef4444)',
                     fontSize: 11,
                     fontWeight: 700,
@@ -273,7 +273,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       padding: '2px 6px',
                       borderRadius: 4,
                       fontSize: 11,
-                      background: 'rgba(96,165,250,0.1)',
+                      background: 'var(--info-soft, rgba(56,189,248,0.14))',
                       color: 'var(--info, #60a5fa)',
                     }}
                   >
@@ -286,7 +286,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       padding: '2px 6px',
                       borderRadius: 4,
                       fontSize: 11,
-                      background: 'rgba(245,158,11,0.1)',
+                      background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                       color: 'var(--warning, #f59e0b)',
                     }}
                   >
@@ -300,7 +300,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       padding: '2px 6px',
                       borderRadius: 4,
                       fontSize: 11,
-                      background: 'rgba(34,197,94,0.1)',
+                      background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                       color: 'var(--success, #22c55e)',
                     }}
                   >
@@ -319,7 +319,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
           title="📊 Наглядность (heatmap · taper-кривая · объём)"
           defaultOpen={false}
           headerStyle={{
-            background: 'linear-gradient(135deg, rgba(139,92,246,0.12), rgba(139,92,246,0.04))',
+            background: 'var(--surface-2, #181d26)',
             color: 'var(--accent-purple, #a78bfa)',
           }}
           badge="мышца×неделя · тапер"
@@ -344,12 +344,12 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <thead>
                         <tr>
                           <th
-                            style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px', textAlign: 'left' }}
+                            style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px', textAlign: 'left' }}
                           >
                             Мышца
                           </th>
                           {hmWeeks.map((w) => (
-                            <th key={w} style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>
+                            <th key={w} style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>
                               Нед {w}
                             </th>
                           ))}
@@ -358,7 +358,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <tbody>
                         {hmMuscles.map((m) => (
                           <tr key={m}>
-                            <td style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>
+                            <td style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>
                               {muscleLabel(m)}
                             </td>
                             {hmWeeks.map((w) => {
@@ -367,10 +367,10 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 <td
                                   key={w}
                                   style={{
-                                    border: '1px solid rgba(255,255,255,0.1)',
+                                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                     textAlign: 'center',
                                     background: c ? hmColor[c.status] + '22' : 'transparent',
-                                    color: c ? hmColor[c.status] : 'rgba(255,255,255,0.4)',
+                                    color: c ? hmColor[c.status] : 'var(--border-strong, rgba(255,255,255,0.16))',
                                   }}
                                 >
                                   {c ? c.sets : '·'}
@@ -383,7 +383,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     </table>
                   </div>
                   <div
-                    style={{ display: 'flex', gap: 10, fontSize: 10, color: 'rgba(255,255,255,0.7)', flexWrap: 'wrap' }}
+                    style={{ display: 'flex', gap: 10, fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', flexWrap: 'wrap' }}
                   >
                     <span>
                       <span style={{ color: 'var(--danger, #f87171)' }}>■</span> {'<'} MEV
@@ -411,13 +411,12 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               style={{
                                 height: Math.max(6, Math.round(t.volumePct * 56)),
                                 borderRadius: 6,
-                                background:
-                                  'linear-gradient(180deg,var(--danger-strong, #e11d48),var(--bb-tint-7f1d1d, #7f1d1d))',
-                                border: '1px solid rgba(225,29,72,0.4)',
-                                boxShadow: '0 0 8px rgba(225,29,72,0.25)',
+                                background: 'var(--danger, #ff4757)',
+                                border: '1px solid var(--danger, #ff4757)',
+                                boxShadow: 'none',
                               }}
                             />
-                            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 3 }}>
+                            <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginTop: 3 }}>
                               нед {t.week}
                             </div>
                             <div style={{ fontSize: 10, color: 'var(--bb-tint-fca5a5, #fca5a5)', fontWeight: 700 }}>
@@ -435,15 +434,15 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     <table style={{ borderCollapse: 'collapse', fontSize: 10, minWidth: 520 }}>
                       <thead>
                         <tr style={{ position: 'static', top: 0, background: 'var(--surface-strong, #18181b)' }}>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Нед</th>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Фаза</th>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>День</th>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Упражнение</th>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Мышца</th>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Сеты</th>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Повт</th>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Вес</th>
-                          <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>RIR</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>Нед</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>Фаза</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>День</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>Упражнение</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>Мышца</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>Сеты</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>Повт</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>Вес</th>
+                          <th style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '3px 6px' }}>RIR</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -452,28 +451,28 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                             <tr key={`${ri}-${xi}`}>
                               <td
                                 style={{
-                                  border: '1px solid rgba(255,255,255,0.05)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   padding: '2px 6px',
                                   color: BB_PHASE_COLOR[r.phase] || 'var(--text, #fff)',
                                 }}
                               >
                                 {r.week}
                               </td>
-                              <td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>
+                              <td style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '2px 6px' }}>
                                 {BB_PHASE_LABEL_RU[r.phase] || r.phase}
                               </td>
-                              <td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>
+                              <td style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '2px 6px' }}>
                                 {r.day}
                               </td>
-                              <td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>
+                              <td style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '2px 6px' }}>
                                 {ex.name}
                               </td>
-                              <td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>
+                              <td style={{ border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '2px 6px' }}>
                                 {muscleLabel(ex.muscle) || ex.muscle}
                               </td>
                               <td
                                 style={{
-                                  border: '1px solid rgba(255,255,255,0.05)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   padding: '2px 6px',
                                   textAlign: 'center',
                                 }}
@@ -482,7 +481,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               </td>
                               <td
                                 style={{
-                                  border: '1px solid rgba(255,255,255,0.05)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   padding: '2px 6px',
                                   textAlign: 'center',
                                 }}
@@ -491,7 +490,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               </td>
                               <td
                                 style={{
-                                  border: '1px solid rgba(255,255,255,0.05)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   padding: '2px 6px',
                                   textAlign: 'center',
                                 }}
@@ -500,7 +499,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               </td>
                               <td
                                 style={{
-                                  border: '1px solid rgba(255,255,255,0.05)',
+                                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   padding: '2px 6px',
                                   textAlign: 'center',
                                 }}
@@ -525,7 +524,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
           title="📊 План vs факт (по дневнику)"
           defaultOpen={true}
           headerStyle={{
-            background: 'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(0,230,138,0.03))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
             color: 'var(--accent, #00e68a)',
           }}
           badge="сеты · тоннаж · RIR"
@@ -544,14 +543,14 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: 16,
-                        background: 'rgba(0,230,138,0.12)',
+                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                         color:
                           fact.overallAdherence >= 0.9
                             ? 'var(--accent, #00e68a)'
                             : fact.overallAdherence >= 0.6
                               ? 'var(--warning, #fbbf24)'
                               : 'var(--danger, #f87171)',
-                        border: '1px solid rgba(0,230,138,0.3)',
+                        border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
                       }}
                     >
                       выполнение плана {Math.round(fact.overallAdherence * 100)}%
@@ -571,13 +570,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                             padding: '6px 8px',
                             borderRadius: 8,
                             background: 'rgba(0,0,0,0.15)',
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           }}
                         >
                           <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent, #00e68a)', width: 62 }}>
                             нед {w.weekNumber}
                           </span>
-                          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', width: 108 }}>
+                          <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))', width: 108 }}>
                             {w.startDate?.slice(5)}–{w.endDate?.slice(5)}
                           </span>
                           <span style={{ flex: 1, fontSize: 10, color: 'var(--text, #fff)' }}>
@@ -595,7 +594,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   </div>
                   {Object.keys(fact.byMuscle).length > 0 && (
                     <div style={{ marginTop: 8 }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginBottom: 4 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom: 4 }}>
                         По мышцам:
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -609,17 +608,17 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               borderRadius: 999,
                               background:
                                 v.adherence >= 0.9
-                                  ? 'rgba(0,230,138,0.12)'
+                                  ? 'var(--accent-soft, rgba(0,230,138,0.14))'
                                   : v.adherence >= 0.6
-                                    ? 'rgba(251,191,36,0.12)'
-                                    : 'rgba(248,113,113,0.12)',
+                                    ? 'var(--warn-soft, rgba(255,165,2,0.14))'
+                                    : 'var(--danger-soft, rgba(255,71,87,0.14))',
                               color:
                                 v.adherence >= 0.9
                                   ? 'var(--accent, #00e68a)'
                                   : v.adherence >= 0.6
                                     ? 'var(--warning, #fbbf24)'
                                     : 'var(--danger, #f87171)',
-                              border: '1px solid rgba(255,255,255,0.1)',
+                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             }}
                           >
                             {MUSCLE_LABEL_RU[m] || m}: {v.actualSets}/{v.plannedSets}
@@ -630,7 +629,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   )}
                   {fact.strength && Object.keys(fact.strength.byMuscle).length > 0 && (
                     <div data-bb="plan-fact-strength" style={{ marginTop: 8 }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.75)', marginBottom: 4 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
                         🏋️ Сила (плановый vs фактический e1RM
                         {fact.strength.overallDeltaPct != null
                           ? `: ${fact.strength.overallDeltaPct > 0 ? '+' : ''}${fact.strength.overallDeltaPct.toFixed(1)}%`
@@ -648,13 +647,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         >
                           <thead>
                             <tr style={{ color: 'var(--text-dim, rgba(255,255,255,0.6))', textAlign: 'left' }}>
-                              <th style={{ padding: '2px 6px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                              <th style={{ padding: '2px 6px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                                 Мышца
                               </th>
                               <th
                                 style={{
                                   padding: '2px 6px',
-                                  borderBottom: '1px solid rgba(255,255,255,0.08)',
+                                  borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   textAlign: 'right',
                                 }}
                               >
@@ -663,7 +662,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               <th
                                 style={{
                                   padding: '2px 6px',
-                                  borderBottom: '1px solid rgba(255,255,255,0.08)',
+                                  borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   textAlign: 'right',
                                 }}
                               >
@@ -672,7 +671,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               <th
                                 style={{
                                   padding: '2px 6px',
-                                  borderBottom: '1px solid rgba(255,255,255,0.08)',
+                                  borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   textAlign: 'right',
                                 }}
                               >
@@ -683,13 +682,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                           <tbody>
                             {Object.values(fact.strength.byMuscle).map((row) => (
                               <tr key={row.muscle} style={{ color: 'var(--text, #fff)' }}>
-                                <td style={{ padding: '2px 6px', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                                <td style={{ padding: '2px 6px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                                   {MUSCLE_LABEL_RU[row.muscle] || row.muscle}
                                 </td>
                                 <td
                                   style={{
                                     padding: '2px 6px',
-                                    borderBottom: '1px solid rgba(255,255,255,0.04)',
+                                    borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                     textAlign: 'right',
                                   }}
                                 >
@@ -698,7 +697,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 <td
                                   style={{
                                     padding: '2px 6px',
-                                    borderBottom: '1px solid rgba(255,255,255,0.04)',
+                                    borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                     textAlign: 'right',
                                   }}
                                 >
@@ -707,11 +706,11 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 <td
                                   style={{
                                     padding: '2px 6px',
-                                    borderBottom: '1px solid rgba(255,255,255,0.04)',
+                                    borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                     textAlign: 'right',
                                     color:
                                       row.deltaPct == null
-                                        ? 'rgba(255,255,255,0.45)'
+                                        ? 'var(--border-strong, rgba(255,255,255,0.16))'
                                         : row.deltaPct >= 0
                                           ? 'var(--accent, #00e68a)'
                                           : 'var(--danger, #f87171)',
@@ -730,7 +729,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     </div>
                   )}
                   {fact.unmatchedSessions.length > 0 && (
-                    <div style={{ marginTop: 6, fontSize: 10, color: 'rgba(255,255,255,0.5)' }}>
+                    <div style={{ marginTop: 6, fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
                       {ruCount(fact.unmatchedSessions.length, RU_SESSIONS)} вне диапазона плана (даты не совпадают с
                       неделями мезо).
                     </div>
@@ -743,7 +742,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
           title="🔧 Инструменты коррекции"
           defaultOpen={true}
           headerStyle={{
-            background: 'linear-gradient(135deg, rgba(96,165,250,0.12), rgba(96,165,250,0.04))',
+            background: 'var(--info-soft, rgba(56,189,248,0.14))',
             color: 'var(--info, #60a5fa)',
           }}
           badge="3 группы действий"
@@ -774,8 +773,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 marginBottom: 8,
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(245,158,11,0.08)',
-                border: '1px solid rgba(245,158,11,0.28)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -833,13 +832,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   value={startDateInput || ''}
                   onChange={(e) => setStartDateInput(e.target.value)}
                   style={{
-                    background: 'var(--input-bg, rgba(255,255,255,0.06))',
-                    border: '1px solid var(--border, rgba(255,255,255,0.15))',
-                    borderRadius: 6,
-                    color: 'var(--text, #fff)',
-                    fontSize: 11,
-                    padding: '4px 6px',
-                    minHeight: 44,
+                    background: 'var(--surface-2, #181d26)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    color: 'var(--text, #f8fafc)',
+                    fontSize: 13,
+                    padding: '8px 10px',
+                    minHeight: 48,
                   }}
                 />
               </label>
@@ -885,10 +884,10 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     fontSize: 11,
                     color: 'var(--info, #38bdf8)',
                     fontWeight: 700,
-                    background: 'rgba(56,189,248,0.12)',
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
                     padding: '3px 8px',
                     borderRadius: 16,
-                    border: '1px solid rgba(56,189,248,0.25)',
+                    border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
                   }}
                 >
                   📍 Текущая неделя: {currentWeek.week} ({currentWeek.start})
@@ -1030,7 +1029,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 <button
                   type="button"
                   data-bb="export-json-apk"
-                  style={{ ...BTN_GHOST, borderColor: 'rgba(56,189,248,0.4)', color: 'var(--info, #38bdf8)' }}
+                  style={{ ...BTN_GHOST, borderColor: 'var(--info-soft, rgba(56,189,248,0.14))', color: 'var(--info, #38bdf8)' }}
                   onClick={handleExportPlanJson}
                   title="Сохранить полный бэкап плана (.json) в устройство / APK Share"
                 >
@@ -1076,8 +1075,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 marginTop: 10,
                 padding: 12,
                 borderRadius: 12,
-                background: 'rgba(245,158,11,0.06)',
-                border: '1px solid rgba(245,158,11,0.15)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 8 }}>
@@ -1087,11 +1086,11 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10, minWidth: 500 }}>
                   <thead>
                     <tr style={{ color: 'var(--text, #fff)', textAlign: 'left' }}>
-                      <th style={{ padding: '4px 6px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>Вариант</th>
+                      <th style={{ padding: '4px 6px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>Вариант</th>
                       <th
                         style={{
                           padding: '4px 6px',
-                          borderBottom: '1px solid rgba(255,255,255,0.1)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           textAlign: 'center',
                         }}
                       >
@@ -1100,7 +1099,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <th
                         style={{
                           padding: '4px 6px',
-                          borderBottom: '1px solid rgba(255,255,255,0.1)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           textAlign: 'center',
                         }}
                       >
@@ -1109,7 +1108,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <th
                         style={{
                           padding: '4px 6px',
-                          borderBottom: '1px solid rgba(255,255,255,0.1)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           textAlign: 'center',
                         }}
                       >
@@ -1118,7 +1117,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <th
                         style={{
                           padding: '4px 6px',
-                          borderBottom: '1px solid rgba(255,255,255,0.1)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           textAlign: 'center',
                         }}
                       >
@@ -1127,7 +1126,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <th
                         style={{
                           padding: '4px 6px',
-                          borderBottom: '1px solid rgba(255,255,255,0.1)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           textAlign: 'center',
                         }}
                       >
@@ -1136,7 +1135,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <th
                         style={{
                           padding: '4px 6px',
-                          borderBottom: '1px solid rgba(255,255,255,0.1)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           textAlign: 'center',
                         }}
                       >
@@ -1145,7 +1144,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <th
                         style={{
                           padding: '4px 6px',
-                          borderBottom: '1px solid rgba(255,255,255,0.1)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           textAlign: 'center',
                         }}
                       >
@@ -1154,13 +1153,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <th
                         style={{
                           padding: '4px 6px',
-                          borderBottom: '1px solid rgba(255,255,255,0.1)',
+                          borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           textAlign: 'center',
                         }}
                       >
                         Кач-во
                       </th>
-                      <th style={{ padding: '4px 6px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}></th>
+                      <th style={{ padding: '4px 6px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1169,7 +1168,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             fontWeight: 600,
                           }}
                         >
@@ -1178,7 +1177,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             textAlign: 'center',
                           }}
                         >
@@ -1187,7 +1186,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             textAlign: 'center',
                           }}
                         >
@@ -1196,7 +1195,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             textAlign: 'center',
                           }}
                         >
@@ -1205,7 +1204,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             textAlign: 'center',
                           }}
                         >
@@ -1214,7 +1213,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             textAlign: 'center',
                           }}
                         >
@@ -1223,7 +1222,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             textAlign: 'center',
                           }}
                         >
@@ -1235,7 +1234,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             textAlign: 'center',
                           }}
                         >
@@ -1245,7 +1244,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             textAlign: 'center',
                           }}
                         >
@@ -1266,7 +1265,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <td
                           style={{
                             padding: '4px 6px',
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             display: 'flex',
                             gap: 4,
                           }}
@@ -1276,8 +1275,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                             style={{
                               padding: '3px 8px',
                               borderRadius: 6,
-                              border: '1px solid rgba(56,189,248,0.35)',
-                              background: diffVariantId === v.id ? 'rgba(56,189,248,0.18)' : 'rgba(56,189,248,0.08)',
+                              border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
+                              background: diffVariantId === v.id ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--info-soft, rgba(56,189,248,0.14))',
                               color: 'var(--info, #38bdf8)',
                               cursor: 'pointer',
                               fontSize: 11,
@@ -1294,8 +1293,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               style={{
                                 padding: '3px 8px',
                                 borderRadius: 6,
-                                border: '1px solid rgba(245,158,11,0.3)',
-                                background: 'rgba(245,158,11,0.08)',
+                                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
+                                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                                 color: 'var(--warning, #f59e0b)',
                                 cursor: 'pointer',
                                 fontSize: 11,
@@ -1312,8 +1311,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               padding: '3px 8px',
                               minHeight: 44,
                               borderRadius: 6,
-                              border: '1px solid rgba(0,230,138,0.3)',
-                              background: 'rgba(0,230,138,0.08)',
+                              border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
+                              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                               color: 'var(--accent, #00e68a)',
                               cursor: 'pointer',
                               fontSize: 11,
@@ -1335,8 +1334,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   padding: '3px 8px',
                                   minHeight: 44,
                                   borderRadius: 6,
-                                  border: '1px solid rgba(239,68,68,0.5)',
-                                  background: 'rgba(239,68,68,0.2)',
+                                  border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
+                                  background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                                   color: 'var(--bb-tint-fca5a5, #fca5a5)',
                                   cursor: 'pointer',
                                   fontSize: 11,
@@ -1353,7 +1352,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   padding: '3px 8px',
                                   minHeight: 44,
                                   borderRadius: 6,
-                                  border: '1px solid rgba(255,255,255,0.15)',
+                                  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                                   background: 'transparent',
                                   color: 'var(--text, #fff)',
                                   cursor: 'pointer',
@@ -1374,8 +1373,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 padding: '3px 8px',
                                 minHeight: 44,
                                 borderRadius: 6,
-                                border: '1px solid rgba(239,68,68,0.3)',
-                                background: 'rgba(239,68,68,0.08)',
+                                border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
+                                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                                 color: 'var(--danger, #ef4444)',
                                 cursor: 'pointer',
                                 fontSize: 11,
@@ -1401,7 +1400,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       padding: '8px 10px',
                       borderRadius: 10,
                       background: 'var(--surface-subtle, rgba(255,255,255,0.03))',
-                      border: '1px solid var(--border, rgba(255,255,255,0.08))',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 5,
@@ -1417,7 +1416,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                           <span style={{ minWidth: 96, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text, #fff)' }}>
                             {v.name}
                           </span>
-                          <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                          <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--surface-2, #181d26)', overflow: 'hidden' }}>
                             <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent, #00e68a)', borderRadius: 4 }} />
                           </div>
                           <span style={{ minWidth: 36, textAlign: 'right', color: 'var(--accent, #00e68a)', fontWeight: 700 }}>
@@ -1444,7 +1443,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       padding: 10,
                       borderRadius: 10,
                       background: 'var(--card-bg, rgba(24,24,27,0.5))',
-                      border: '1px solid var(--border, rgba(255,255,255,0.12))',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 6,
@@ -1469,7 +1468,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         padding: '8px 12px',
                         borderRadius: 10,
                         border: '1px solid var(--accent, #00e68a)',
-                        background: 'rgba(0,230,138,0.14)',
+                        background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                         color: 'var(--accent, #00e68a)',
                         fontSize: 11,
                         fontWeight: 800,
@@ -1503,8 +1502,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         marginTop: 8,
                         padding: 8,
                         borderRadius: 8,
-                        background: 'rgba(56,189,248,0.05)',
-                        border: '1px solid rgba(56,189,248,0.15)',
+                        background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                        border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
                       }}
                     >
                       <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--info, #38bdf8)', marginBottom: 4 }}>
@@ -1513,10 +1512,10 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
                         <thead>
                           <tr style={{ color: 'var(--text, #fff)', textAlign: 'left' }}>
-                            <th style={{ padding: '3px 6px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                            <th style={{ padding: '3px 6px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                               Неделя
                             </th>
-                            <th style={{ padding: '3px 6px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                            <th style={{ padding: '3px 6px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                               Изменения
                             </th>
                           </tr>
@@ -1524,13 +1523,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <tbody>
                           {meaningful.map((d) => (
                             <tr key={d.week}>
-                              <td style={{ padding: '3px 6px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                              <td style={{ padding: '3px 6px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                                 Нед {d.week}
                               </td>
                               <td
                                 style={{
                                   padding: '3px 6px',
-                                  borderBottom: '1px solid rgba(255,255,255,0.05)',
+                                  borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                   color: 'var(--warning, #f59e0b)',
                                 }}
                               >
@@ -1561,7 +1560,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
           title={`✏️ Редактор упражнений — неделя ${safeWeekSel}`}
           defaultOpen={true}
           headerStyle={{
-            background: 'linear-gradient(135deg, rgba(0,230,138,0.12), rgba(0,230,138,0.04))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
             color: 'var(--accent, #00e68a)',
           }}
           badge={`${wk.sessions.length} дн · ${W.length} нед`}
@@ -1590,8 +1589,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   marginBottom: 8,
                   padding: '8px 10px',
                   borderRadius: 10,
-                  background: 'rgba(24,24,27,0.55)',
-                  border: '1px solid rgba(56,189,248,0.22)',
+                  background: 'var(--surface-2, #181d26)',
+                  border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
                 }}
               >
                 <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--info, #7dd3fc)', marginBottom: 4 }}>
@@ -1617,7 +1616,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                           fontWeight: 700,
                           padding: '3px 7px',
                           borderRadius: 8,
-                          background: 'rgba(255,255,255,0.04)',
+                          background: 'var(--surface-2, #181d26)',
                           border: `1px solid ${col}`,
                           color: col,
                         }}
@@ -1645,8 +1644,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     borderRadius: 8,
                     fontSize: 11,
                     cursor: 'pointer',
-                    border: '1px solid rgba(96,165,250,0.3)',
-                    background: 'rgba(96,165,250,0.1)',
+                    border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
                     color: 'var(--info, #60a5fa)',
                   }}
                   title="Отменить последнюю правку"
@@ -1664,8 +1663,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     borderRadius: 8,
                     fontSize: 11,
                     cursor: 'pointer',
-                    border: '1px solid rgba(139,92,246,0.3)',
-                    background: 'rgba(139,92,246,0.1)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: 'var(--surface-2, #181d26)',
                     color: 'var(--accent-purple, #a78bfa)',
                   }}
                   title="Повторить правку"
@@ -1682,8 +1681,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   borderRadius: 8,
                   fontSize: 11,
                   cursor: 'pointer',
-                  border: '1px solid rgba(245,158,11,0.3)',
-                  background: 'rgba(245,158,11,0.1)',
+                  border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
+                  background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                   color: 'var(--warning, #f59e0b)',
                 }}
                 title="Применить ко всем упражнениям недели"
@@ -1705,7 +1704,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                       fontSize: 11,
                       cursor: 'pointer',
                       border:
-                        w.week === safeWeekSel ? '1px solid ' + PHASE_COLORS[ph] : '1px solid rgba(255,255,255,0.08)',
+                        w.week === safeWeekSel ? '1px solid ' + PHASE_COLORS[ph] : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                       background: w.week === safeWeekSel ? PHASE_COLORS[ph] + '20' : 'transparent',
                       color: w.week === safeWeekSel ? PHASE_COLORS[ph] : 'var(--text, #fff)',
                     }}
@@ -1722,8 +1721,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 marginBottom: 8,
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(245,158,11,0.06)',
-                border: '1px solid rgba(245,158,11,0.2)',
+                background: 'var(--warn-soft, rgba(255,165,2,0.14))',
+                border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
               }}
             >
               <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 6 }}>
@@ -1758,7 +1757,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   placeholder={bulkField === ('tempo' as any) ? '3-1-1-0' : undefined}
                   value={bulkValue}
                   onChange={(e2) => setBulkValue(e2.target.value)}
-                  style={{ width: bulkField === ('tempo' as any) ? 76 : 60, ...IN }}
+                  style={{ ...IN, width: bulkField === ('tempo' as any) ? 76 : 60, minHeight: 48 }}
                 />
                 <button
                   onClick={() => {
@@ -1787,8 +1786,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     borderRadius: 8,
                     fontSize: 11,
                     cursor: 'pointer',
-                    border: '1px solid rgba(245,158,11,0.35)',
-                    background: 'rgba(245,158,11,0.15)',
+                    border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))',
+                    background: 'var(--warn-soft, rgba(255,165,2,0.14))',
                     color: 'var(--warning, #f59e0b)',
                     fontWeight: 700,
                   }}
@@ -1802,7 +1801,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                     borderRadius: 8,
                     fontSize: 11,
                     cursor: 'pointer',
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'transparent',
                     color: 'var(--text, #fff)',
                   }}
@@ -1861,8 +1860,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                           marginBottom: 8,
                           padding: '8px 10px',
                           borderRadius: 10,
-                          background: 'rgba(255,255,255,0.03)',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                         }}
                       >
                         <div style={{ fontWeight: 700, fontSize: 11, color: 'var(--text, #fff)', marginBottom: 4 }}>
@@ -1890,7 +1889,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 fontWeight: 700,
                                 padding: '1px 6px',
                                 borderRadius: 5,
-                                background: 'rgba(148,163,184,0.15)',
+                                background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                                 color: 'var(--text-soft, #94a3b8)',
                                 marginLeft: 6,
                               }}
@@ -1905,7 +1904,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 fontWeight: 700,
                                 padding: '1px 6px',
                                 borderRadius: 5,
-                                background: 'rgba(45,212,191,0.15)',
+                                background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                                 color: 'var(--bb-tint-2dd4bf, #2dd4bf)',
                                 marginLeft: 6,
                               }}
@@ -1921,7 +1920,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   fontWeight: 700,
                                   padding: '1px 6px',
                                   borderRadius: 5,
-                                  background: 'rgba(232,121,249,0.15)',
+                                  background: 'var(--surface-2, #181d26)',
                                   color: 'var(--bb-tint-e879f9, #e879f9)',
                                   marginLeft: 6,
                                 }}
@@ -1960,7 +1959,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 width: 45,
                                 background: 'var(--surface-subtle, rgba(24,24,27,0.85))',
                                 color: 'var(--text, #fff)',
-                                border: '1px solid rgba(255,255,255,0.08)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                 borderRadius: 8,
                                 padding: '4px 8px',
                                 fontSize: 11,
@@ -1974,7 +1973,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               min={1}
                               max={30}
                               onCommit={(v) => commitEdits({ ...editsRef.current, [editKey]: { ...edit, reps: v } })}
-                              style={{ width: 45, ...IN }}
+                              style={{ ...IN, width: 45, minHeight: 48 }}
                             />
                           </div>
                           <div>
@@ -1984,7 +1983,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               min={0}
                               max={500}
                               onCommit={(v) => commitEdits({ ...editsRef.current, [editKey]: { ...edit, weight: v } })}
-                              style={{ width: 55, ...IN }}
+                              style={{ ...IN, width: 55, minHeight: 48 }}
                             />
                           </div>
                           <div>
@@ -1994,7 +1993,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               min={0}
                               max={5}
                               onCommit={(v) => commitEdits({ ...editsRef.current, [editKey]: { ...edit, rir: v } })}
-                              style={{ width: 45, ...IN }}
+                              style={{ ...IN, width: 45, minHeight: 48 }}
                             />
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
@@ -2012,8 +2011,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 borderRadius: 6,
                                 fontSize: 10,
                                 cursor: 'pointer',
-                                border: '1px solid rgba(255,255,255,0.12)',
-                                background: 'rgba(255,255,255,0.04)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                background: 'var(--surface-2, #181d26)',
                                 color: 'var(--text, #fff)',
                               }}
                             >
@@ -2027,7 +2026,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               onCommit={(v) =>
                                 commitEdits({ ...editsRef.current, [editKey]: { ...edit, restSeconds: v } })
                               }
-                              style={{ width: 52, ...IN }}
+                              style={{ ...IN, width: 52, minHeight: 48 }}
                             />
                             <button
                               type="button"
@@ -2042,8 +2041,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 borderRadius: 6,
                                 fontSize: 10,
                                 cursor: 'pointer',
-                                border: '1px solid rgba(255,255,255,0.12)',
-                                background: 'rgba(255,255,255,0.04)',
+                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                background: 'var(--surface-2, #181d26)',
                                 color: 'var(--text, #fff)',
                               }}
                             >
@@ -2057,8 +2056,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               borderRadius: 8,
                               fontSize: 11,
                               cursor: 'pointer',
-                              border: '1px solid rgba(255,255,255,0.1)',
-                              background: 'rgba(255,255,255,0.03)',
+                              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                              background: 'var(--surface-2, #181d26)',
                               color: 'var(--text, #fff)',
                             }}
                           >
@@ -2084,8 +2083,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               borderRadius: 8,
                               fontSize: 10,
                               cursor: 'pointer',
-                              border: '1px solid rgba(96,165,250,0.35)',
-                              background: 'rgba(96,165,250,0.1)',
+                              border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
+                              background: 'var(--info-soft, rgba(56,189,248,0.14))',
                               color: 'var(--info, #60a5fa)',
                               fontWeight: 700,
                             }}
@@ -2142,7 +2141,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               borderRadius: 8,
                               fontSize: 12,
                               cursor: 'grab',
-                              border: '1px solid var(--border, rgba(255,255,255,0.14))',
+                              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
                               background: 'var(--surface-subtle, rgba(255,255,255,0.04))',
                               color: 'var(--text, #fff)',
                               touchAction: 'none',
@@ -2161,9 +2160,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               borderRadius: 8,
                               fontSize: 11,
                               cursor: ei === 0 ? 'default' : 'pointer',
-                              border: '1px solid rgba(96,165,250,0.2)',
-                              background: ei === 0 ? 'transparent' : 'rgba(96,165,250,0.06)',
-                              color: ei === 0 ? 'rgba(255,255,255,0.2)' : 'var(--info, #60a5fa)',
+                              border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
+                              background: ei === 0 ? 'transparent' : 'var(--info-soft, rgba(56,189,248,0.14))',
+                              color: ei === 0 ? 'var(--border-strong, rgba(255,255,255,0.16))' : 'var(--info, #60a5fa)',
                             }}
                           >
                             ↑
@@ -2179,9 +2178,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               borderRadius: 8,
                               fontSize: 11,
                               cursor: ei === s.exercises.length - 1 ? 'default' : 'pointer',
-                              border: '1px solid rgba(96,165,250,0.2)',
-                              background: ei === s.exercises.length - 1 ? 'transparent' : 'rgba(96,165,250,0.06)',
-                              color: ei === s.exercises.length - 1 ? 'rgba(255,255,255,0.2)' : 'var(--info, #60a5fa)',
+                              border: '1px solid var(--info-soft, rgba(56,189,248,0.14))',
+                              background: ei === s.exercises.length - 1 ? 'transparent' : 'var(--info-soft, rgba(56,189,248,0.14))',
+                              color: ei === s.exercises.length - 1 ? 'var(--border-strong, rgba(255,255,255,0.16))' : 'var(--info, #60a5fa)',
                             }}
                           >
                             ↓
@@ -2198,8 +2197,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                 borderRadius: 8,
                                 fontSize: 11,
                                 cursor: 'pointer',
-                                border: '1px solid rgba(239,68,68,0.3)',
-                                background: 'rgba(239,68,68,0.08)',
+                                border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))',
+                                background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                                 color: 'var(--danger, #f87171)',
                               }}
                             >
@@ -2232,8 +2231,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, technique: on ? 'none' : tid } })}
                                   style={{
                                     minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700,
-                                    border: on ? '1px solid var(--accent-purple, #c084fc)' : '1px solid rgba(255,255,255,0.12)',
-                                    background: on ? 'rgba(192,132,252,0.22)' : 'rgba(255,255,255,0.04)',
+                                    border: on ? '1px solid var(--accent-purple, #c084fc)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                    background: on ? 'rgba(192,132,252,0.22)' : 'var(--surface-2, #181d26)',
                                     color: on ? 'var(--text, #f3e8ff)' : 'var(--text, #fff)',
                                   }}
                                 >
@@ -2253,8 +2252,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, supersetWith: on ? 'none' : nextName } })}
                                   style={{
                                     minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700,
-                                    border: on ? '1px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.12)',
-                                    background: on ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.04)',
+                                    border: on ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                    background: on ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                                     color: on ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
                                   }}
                                 >
@@ -2328,7 +2327,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               value={curTempo}
                               placeholder="3-1-1-0"
                               onCommit={(v) => commitEdits({ ...editsRef.current, [editKey]: { ...edit, tempo: v } })}
-                              style={{ width: 62, ...IN }}
+                              style={{ ...IN, width: 62, minHeight: 48 }}
                             />
                             {['2-0-1-0', '3-1-1-0', '3-0-1-2', '4-0-1-0'].map((tp) => (
                               <button
@@ -2343,8 +2342,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   border:
                                     curTempo === tp
                                       ? '1px solid var(--accent-purple, #a855f7)'
-                                      : '1px solid rgba(255,255,255,0.1)',
-                                  background: curTempo === tp ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.03)',
+                                      : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                  background: curTempo === tp ? 'var(--surface-2, #181d26)' : 'var(--surface-2, #181d26)',
                                   color: 'var(--text, #fff)',
                                 }}
                               >
@@ -2365,8 +2364,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               marginTop: 6,
                               padding: '6px 8px',
                               borderRadius: 8,
-                              background: 'rgba(255,255,255,0.03)',
-                              border: '0.5px solid rgba(255,255,255,0.07)',
+                              background: 'var(--surface-2, #181d26)',
+                              border: '0.5px solid var(--border-subtle, rgba(255,255,255,0.08))',
                               display: 'flex',
                               gap: 5,
                               flexWrap: 'wrap',
@@ -2381,9 +2380,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   fontFamily: 'monospace',
                                   padding: '2px 7px',
                                   borderRadius: 5,
-                                  background: 'rgba(34,197,94,0.1)',
+                                  background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                                   color: 'var(--bb-tint-86efac, #86efac)',
-                                  border: '0.5px solid rgba(34,197,94,0.25)',
+                                  border: '0.5px solid var(--accent-soft, rgba(0,230,138,0.14))',
                                 }}
                               >
                                 {ln}
@@ -2397,9 +2396,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   fontWeight: 700,
                                   padding: '2px 7px',
                                   borderRadius: 5,
-                                  background: 'rgba(248,113,113,0.12)',
+                                  background: 'var(--danger-soft, rgba(255,71,87,0.14))',
                                   color: 'var(--bb-tint-fca5a5, #fca5a5)',
-                                  border: '0.5px solid rgba(248,113,113,0.35)',
+                                  border: '0.5px solid var(--danger-soft, rgba(255,71,87,0.14))',
                                 }}
                               >
                                 💥 {editSetChain.label}: {editSetChain.parts.join(' → ')}
@@ -2417,7 +2416,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                             marginTop: 4,
                             padding: '3px 6px',
                             borderRadius: 4,
-                            background: 'rgba(0,230,138,0.04)',
+                            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
                             fontSize: 11,
                             color: 'var(--text, #fff)',
                           }}
@@ -2436,7 +2435,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         ...BTN_GHOST,
                         width: '100%',
                         marginTop: 4,
-                        borderColor: 'rgba(0,230,138,0.35)',
+                        borderColor: 'var(--accent-soft, rgba(0,230,138,0.14))',
                         color: 'var(--accent, #00e68a)',
                         fontSize: 11,
                       }}

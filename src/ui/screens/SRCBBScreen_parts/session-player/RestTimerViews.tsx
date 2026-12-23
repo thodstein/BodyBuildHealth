@@ -9,7 +9,20 @@
 import React, { useEffect, useRef } from 'react';
 import { formatClock, useRestRemaining, type RestClock } from './clock';
 
-const ACCENT = '#00e68a';
+const ACCENT = 'var(--accent, #00e68a)';
+const ACCENT_CONTRAST = 'var(--accent-contrast, #06281c)';
+const ACCENT_LINE = 'var(--accent-line, rgba(0, 230, 138, 0.45))';
+const TEXT = 'var(--text, #f8fafc)';
+const TEXT_DIM = 'var(--text-dim, rgba(248, 250, 252, 0.68))';
+const SURFACE_1 = 'var(--surface-1, #12161d)';
+const SURFACE_2 = 'var(--surface-2, #181d26)';
+const SURFACE_3 = 'var(--surface-3, #202733)';
+const BORDER_SUBTLE = 'var(--border-subtle, rgba(255, 255, 255, 0.08))';
+const BORDER_STRONG = 'var(--border-strong, rgba(255, 255, 255, 0.16))';
+const WARN = 'var(--warning, #ffa502)';
+const DANGER = 'var(--danger, #ff4757)';
+const CYAN = 'var(--accent-cyan, #38bdf8)';
+const CARD_SHADOW = 'var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28))';
 
 /**
  * Невидимый тикер отдыха: один раз на текущий отсчёт зовёт onComplete,
@@ -54,7 +67,7 @@ export const RestTimerEngine: React.FC<{
   return null;
 };
 
-/** Счётчик отдыха, уехавший вверх вместе с прошлым упражнением (sticky-строка). */
+/** Счётчик отдыха в потоке (не липнет к верху — без плавающих шапок). */
 export const RestTimerStrip: React.FC<{ clock: RestClock; onSkip: () => void }> = ({ clock, onSkip }) => {
   const remaining = useRestRemaining(clock);
   const countUp = !!clock.countUp;
@@ -62,28 +75,27 @@ export const RestTimerStrip: React.FC<{ clock: RestClock; onSkip: () => void }> 
   return (
     <div
       data-session="rest-strip"
+      className="ath-scope"
       style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 22,
+        position: 'relative',
         display: 'flex',
         alignItems: 'center',
         gap: 8,
         marginBottom: 8,
-        padding: '8px 10px',
-        borderRadius: 12,
-        background: 'linear-gradient(180deg, rgba(14,18,20,0.98), rgba(14,18,20,0.94))',
-        backdropFilter: 'blur(8px)',
-        border: `1px solid ${warn ? 'rgba(245,158,11,0.45)' : 'rgba(0,230,138,0.28)'}`,
-        boxShadow: '0 6px 14px rgba(0,0,0,0.35)',
+        padding: '8px 12px',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: SURFACE_1,
+        border: `1px solid ${warn ? WARN : ACCENT_LINE}`,
+        boxShadow: CARD_SHADOW,
       }}
     >
-      <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>⏱ {countUp ? 'Секундомер' : 'Отдых'}</span>
+      <span style={{ fontSize: 11, color: TEXT_DIM, fontWeight: 700 }}>⏱ {countUp ? 'Секундомер' : 'Отдых'}</span>
       <b
         style={{
-          fontSize: 15,
+          fontSize: 18,
           fontWeight: 800,
-          color: warn ? '#f59e0b' : ACCENT,
+          letterSpacing: '-0.02em',
+          color: warn ? WARN : ACCENT,
           fontVariantNumeric: 'tabular-nums',
           flex: 1,
         }}
@@ -95,13 +107,13 @@ export const RestTimerStrip: React.FC<{ clock: RestClock; onSkip: () => void }> 
         data-act="rest-strip-skip"
         onClick={onSkip}
         style={{
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: 700,
-          padding: '6px 12px',
-          borderRadius: 8,
-          border: '1px solid rgba(255,255,255,0.15)',
-          background: 'transparent',
-          color: '#fff',
+          padding: '0 12px',
+          borderRadius: 'var(--ath-radius-sm, 10px)',
+          border: `1px solid ${BORDER_STRONG}`,
+          background: SURFACE_2,
+          color: TEXT,
           cursor: 'pointer',
           minHeight: 44,
         }}
@@ -122,21 +134,24 @@ export const ExerciseRestCard: React.FC<{ clock: RestClock; onSkip: () => void }
   return (
     <div
       data-session="rest-card"
+      className="ath-scope"
       style={{
         marginTop: 8,
-        padding: '8px 10px',
-        borderRadius: 8,
-        background: 'rgba(0,230,138,0.06)',
-        border: '1px solid rgba(0,230,138,0.15)',
+        padding: '10px 12px',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: SURFACE_1,
+        border: `1px solid ${BORDER_SUBTLE}`,
+        borderLeft: `3px solid ${warn ? WARN : ACCENT}`,
+        boxShadow: CARD_SHADOW,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, color: '#fff' }}>⏱ {countUp ? 'Секундомер' : 'Отдых'}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <span style={{ fontSize: 11, color: TEXT_DIM, fontWeight: 700 }}>⏱ {countUp ? 'Секундомер' : 'Отдых'}</span>
         <span
           style={{
             fontSize: 20,
-            fontWeight: 700,
-            color: warn ? '#f59e0b' : ACCENT,
+            fontWeight: 800,
+            color: warn ? WARN : ACCENT,
             animation: warn && remaining > 0 ? 'pulse 1s ease-in-out infinite' : 'none',
             transition: 'color 0.3s ease',
             fontVariantNumeric: 'tabular-nums',
@@ -148,12 +163,13 @@ export const ExerciseRestCard: React.FC<{ clock: RestClock; onSkip: () => void }
           type="button"
           onClick={onSkip}
           style={{
-            fontSize: 10,
-            padding: '2px 10px',
-            borderRadius: 6,
-            border: '1px solid rgba(255,255,255,0.15)',
-            background: 'transparent',
-            color: '#fff',
+            fontSize: 11,
+            fontWeight: 700,
+            padding: '0 12px',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: `1px solid ${BORDER_STRONG}`,
+            background: SURFACE_2,
+            color: TEXT,
             cursor: 'pointer',
             minHeight: 44,
           }}
@@ -163,10 +179,10 @@ export const ExerciseRestCard: React.FC<{ clock: RestClock; onSkip: () => void }
       </div>
       <div
         style={{
-          marginTop: 4,
+          marginTop: 6,
           height: 4,
-          borderRadius: 2,
-          background: 'rgba(255,255,255,0.08)',
+          borderRadius: 999,
+          background: SURFACE_3,
           overflow: 'hidden',
         }}
       >
@@ -174,14 +190,14 @@ export const ExerciseRestCard: React.FC<{ clock: RestClock; onSkip: () => void }
           style={{
             height: '100%',
             width: `${pct}%`,
-            borderRadius: 2,
-            background: warn ? '#f59e0b' : ACCENT,
+            borderRadius: 999,
+            background: warn ? WARN : ACCENT,
             transition: 'width 1s linear',
           }}
         />
       </div>
       {!countUp && remaining === 0 && (
-        <div style={{ marginTop: 4, fontSize: 10, color: ACCENT, fontWeight: 600 }}>
+        <div style={{ marginTop: 4, fontSize: 11, color: ACCENT, fontWeight: 700 }}>
           ✅ Отдых завершён — можно приступать к следующему подходу
         </div>
       )}
@@ -218,21 +234,24 @@ export const InterExTimerCard: React.FC<{
   return (
     <div
       data-session="interex-card"
+      className="ath-scope"
       style={{
         marginTop: 8,
-        padding: '8px 10px',
-        borderRadius: 8,
-        background: 'rgba(59,130,246,0.06)',
-        border: '1px solid rgba(59,130,246,0.15)',
+        padding: '10px 12px',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: SURFACE_1,
+        border: `1px solid ${BORDER_SUBTLE}`,
+        borderLeft: `3px solid ${warn ? WARN : CYAN}`,
+        boxShadow: CARD_SHADOW,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, color: '#fff' }}>⏱ Переход к следующему</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <span style={{ fontSize: 11, color: TEXT_DIM, fontWeight: 700 }}>⏱ Переход к следующему</span>
         <span
           style={{
             fontSize: 20,
-            fontWeight: 700,
-            color: warn ? '#f59e0b' : '#60a5fa',
+            fontWeight: 800,
+            color: warn ? WARN : CYAN,
             fontVariantNumeric: 'tabular-nums',
           }}
         >
@@ -242,12 +261,13 @@ export const InterExTimerCard: React.FC<{
           type="button"
           onClick={onSkip}
           style={{
-            fontSize: 10,
-            padding: '2px 10px',
-            borderRadius: 6,
-            border: '1px solid rgba(255,255,255,0.15)',
-            background: 'transparent',
-            color: '#fff',
+            fontSize: 11,
+            fontWeight: 700,
+            padding: '0 12px',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: `1px solid ${BORDER_STRONG}`,
+            background: SURFACE_2,
+            color: TEXT,
             cursor: 'pointer',
             minHeight: 44,
           }}
@@ -258,8 +278,8 @@ export const InterExTimerCard: React.FC<{
       <div
         style={{
           height: 4,
-          borderRadius: 2,
-          background: 'rgba(255,255,255,0.08)',
+          borderRadius: 999,
+          background: SURFACE_3,
           overflow: 'hidden',
           marginTop: 6,
         }}
@@ -268,8 +288,8 @@ export const InterExTimerCard: React.FC<{
           style={{
             height: '100%',
             width: `${pct}%`,
-            borderRadius: 2,
-            background: warn ? '#f59e0b' : '#60a5fa',
+            borderRadius: 999,
+            background: warn ? WARN : CYAN,
             transition: 'width 1s linear',
           }}
         />
@@ -293,6 +313,7 @@ export const FloatingRestBar: React.FC<{
   return (
     <div
       data-session="rest-floating"
+      className="ath-scope"
       style={{
         position: 'fixed',
         bottom: 'var(--tabbar-lift, calc(var(--nav-height) + 46px))',
@@ -303,13 +324,11 @@ export const FloatingRestBar: React.FC<{
         flexDirection: 'column',
         gap: 8,
         padding: '10px 12px',
-        borderRadius: 16,
-        background: warn ? 'linear-gradient(135deg, #ef4444, #dc2626)' : 'linear-gradient(135deg, #00e68a, #00c853)',
-        color: warn ? '#fff' : '#000',
-        boxShadow: '0 10px 28px rgba(0,0,0,0.32)',
-        border: '1px solid rgba(255,255,255,0.18)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: warn ? DANGER : ACCENT,
+        color: warn ? 'var(--danger-contrast, #fff)' : ACCENT_CONTRAST,
+        boxShadow: 'var(--ath-shadow-elevated, 0 14px 36px rgba(0, 0, 0, 0.42))',
+        border: `1px solid ${warn ? DANGER : ACCENT_LINE}`,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -317,7 +336,7 @@ export const FloatingRestBar: React.FC<{
           style={{
             width: 36,
             height: 36,
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -355,12 +374,14 @@ export const FloatingRestBar: React.FC<{
           >
             {formatClock(remaining)}
           </div>
-          <div style={{ height: 4, borderRadius: 2, background: 'rgba(0,0,0,0.15)', overflow: 'hidden', marginTop: 4 }}>
+          <div
+            style={{ height: 4, borderRadius: 999, background: 'rgba(0,0,0,0.16)', overflow: 'hidden', marginTop: 4 }}
+          >
             <div
               style={{
                 width: `${pct}%`,
                 height: '100%',
-                background: warn ? '#fff' : '#000',
+                background: warn ? 'var(--danger-contrast, #fff)' : ACCENT_CONTRAST,
                 transition: 'width 1s linear',
               }}
             />
@@ -382,9 +403,9 @@ export const FloatingRestBar: React.FC<{
             aria-label="Минус 15 секунд отдыха"
             style={{
               padding: '8px 10px',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.25)',
-              background: 'transparent',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid rgba(0,0,0,0.22)',
+              background: 'rgba(0,0,0,0.12)',
               color: 'inherit',
               fontWeight: 800,
               fontSize: 12,
@@ -403,9 +424,9 @@ export const FloatingRestBar: React.FC<{
             aria-label="Плюс 15 секунд отдыха"
             style={{
               padding: '8px 10px',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.25)',
-              background: 'transparent',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid rgba(0,0,0,0.22)',
+              background: 'rgba(0,0,0,0.12)',
               color: 'inherit',
               fontWeight: 800,
               fontSize: 12,
@@ -422,10 +443,10 @@ export const FloatingRestBar: React.FC<{
           onClick={onSkip}
           style={{
             padding: '8px 10px',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             border: 'none',
-            background: warn ? '#fff' : '#000',
-            color: warn ? '#ef4444' : '#fff',
+            background: warn ? 'var(--danger-contrast, #fff)' : ACCENT_CONTRAST,
+            color: warn ? DANGER : TEXT,
             fontWeight: 800,
             fontSize: 12,
             cursor: 'pointer',

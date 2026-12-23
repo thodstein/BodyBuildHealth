@@ -104,19 +104,19 @@ describe('RiskScreen native hero', () => {
   });
 });
 
-describe('волна 12: липкая внутренняя навигация', () => {
-  it('7. CSS §69: сабтабы липнут под шапкой (labs/risk/pharma)', async () => {
+describe('волна 12: внутренняя навигация в потоке (без плавающих шапок)', () => {
+  it('7. CSS §116: сабтабы labs/risk/pharma не липнут (Athletic Precision)', async () => {
     const fs = await import('fs');
     const path = await import('path');
     const css = fs.readFileSync(path.join(process.cwd(), 'src', 'styles-native.css'), 'utf-8');
-    const i = css.indexOf('69. STICKY INNER NAV');
+    const i = css.indexOf('116. NO FLOATING HEADERS');
     expect(i).toBeGreaterThan(-1);
-    const block = css.slice(i, i + 2500);
+    const block = css.slice(i, i + 2600);
     expect(block).toContain('.labs-subtabs');
     expect(block).toContain('.risk-subtabs');
     expect(block).toContain('.pharma-subtabs');
-    expect(block).toContain('position: sticky');
-    expect(block).toContain('top: calc(max(env(safe-area-inset-top, 0px), 24px) + 46px)');
+    expect(block).toContain('position: static !important');
+    expect(block).toContain('top: auto !important');
     // Все селекторы слоя — только под html.app-native (TG 1-в-1).
     for (const line of block.split('\n')) {
       const t = line.trim();

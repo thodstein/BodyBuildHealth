@@ -60,7 +60,7 @@ export const SetNoteField = React.memo(function SetNoteField({
       maxLength={SET_NOTE_MAX}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      style={style}
+      style={{ ...style, minHeight: 48 }}
       onChange={(e) => {
         const raw = clampNote(e.target.value);
         setDraft(raw);

@@ -53,7 +53,7 @@ export function Card({
           right: 0,
           bottom: 0,
           background:
-            'linear-gradient(135deg, rgba(0,230,138,0.02), rgba(0,198,83,0.02))',
+            'rgba(0,230,138,0.02)',
           pointerEvents: 'none',
         }}
       />
@@ -71,14 +71,14 @@ export function Card({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 16 }}>{icon}</span>
-          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-light)' }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary, rgba(248,250,252,0.82))' }}>
             {title}
           </span>
         </div>
         <span
           style={{
             fontSize: 9,
-            color: 'var(--text-dim)',
+            color: 'var(--text-dim, rgba(248,250,252,0.68))',
             transform: open ? 'rotate(180deg)' : 'none',
             transition: 'transform 0.2s',
           }}
@@ -129,7 +129,7 @@ export function PopupSelect({
           fontSize: 9,
           cursor: 'pointer',
           background: value ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.04)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
           color: value ? 'var(--accent)' : 'rgba(255,255,255,0.5)',
           textAlign: 'left' as const,
           ...style,
@@ -157,12 +157,12 @@ export function PopupSelect({
               maxWidth: 360,
               maxHeight: '70vh',
               borderRadius: 16,
-              background: '#18181b',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(255,255,255,0.1)',
               overflow: 'hidden',
             }}
           >
-            <div style={{ height: 3, background: 'linear-gradient(90deg, #00e68a, #00c853)' }} />
+            <div style={{ height: 3, background: '#00e68a' }} />
             <div
               style={{
                 padding: '14px 16px',
@@ -233,9 +233,9 @@ export function PopupBool({
           fontSize: 10,
           fontWeight: 700,
           textAlign: 'center',
-          background: value ? 'linear-gradient(135deg,#00e68a,#00c853)' : 'rgba(255,255,255,0.04)',
+          background: value ? '#00e68a' : 'rgba(255,255,255,0.04)',
           border: value ? '2px solid var(--accent)' : '1px solid rgba(255,255,255,0.06)',
-          color: value ? '#000' : 'var(--text-dim)',
+          color: value ? '#000' : 'var(--text-dim, rgba(248,250,252,0.68))',
         }}
       >
         {label}
@@ -259,12 +259,12 @@ export function PopupBool({
               width: '80%',
               maxWidth: 300,
               borderRadius: 16,
-              background: '#18181b',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(255,255,255,0.1)',
               overflow: 'hidden',
             }}
           >
-            <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+            <div style={{ height: 3, background: '#00e68a' }} />
             <div style={{ padding: '14px 16px' }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)', marginBottom: 10 }}>
                 {label}
@@ -356,8 +356,8 @@ export function PopupNumber({
           fontWeight: 700,
           textAlign: 'center',
           background: 'rgba(0,230,138,0.04)',
-          border: '1px solid rgba(255,255,255,0.06)',
-          color: 'var(--text-light)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          color: 'var(--text-secondary, rgba(248,250,252,0.82))',
         }}
       >
         {label}
@@ -381,12 +381,12 @@ export function PopupNumber({
               width: '80%',
               maxWidth: 300,
               borderRadius: 16,
-              background: '#18181b',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(255,255,255,0.1)',
               overflow: 'hidden',
             }}
           >
-            <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+            <div style={{ height: 3, background: '#00e68a' }} />
             <div style={{ padding: '14px 16px' }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)', marginBottom: 10 }}>
                 {label}
@@ -415,9 +415,9 @@ export function PopupNumber({
                     flex: 1,
                     padding: '6px 10px',
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
+                    color: 'var(--text, #f8fafc)',
                     fontSize: 16,
                     fontWeight: 700,
                     textAlign: 'center',
@@ -434,7 +434,7 @@ export function PopupNumber({
                     borderRadius: 8,
                     border: 'none',
                     cursor: 'pointer',
-                    background: 'linear-gradient(135deg,#00e68a,#00c853)',
+                    background: '#00e68a',
                     color: '#000',
                     fontWeight: 700,
                     fontSize: 12,
@@ -480,8 +480,8 @@ export function PopupText({
           fontWeight: 700,
           textAlign: 'center',
           background: 'rgba(0,230,138,0.04)',
-          border: '1px solid rgba(255,255,255,0.06)',
-          color: value ? 'var(--text-light)' : 'var(--text-dim)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          color: value ? 'var(--text-secondary, rgba(248,250,252,0.82))' : 'var(--text-dim, rgba(248,250,252,0.68))',
         }}
       >
         {label}
@@ -505,12 +505,12 @@ export function PopupText({
               width: '80%',
               maxWidth: 300,
               borderRadius: 16,
-              background: '#18181b',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(255,255,255,0.1)',
               overflow: 'hidden',
             }}
           >
-            <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+            <div style={{ height: 3, background: '#00e68a' }} />
             <div style={{ padding: '14px 16px' }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)', marginBottom: 10 }}>
                 {label}
@@ -524,9 +524,9 @@ export function PopupText({
                   width: '100%',
                   padding: '10px 12px',
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                   background: 'rgba(0,0,0,0.3)',
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   fontSize: 14,
                   boxSizing: 'border-box',
                   marginBottom: 10,
@@ -543,7 +543,7 @@ export function PopupText({
                   borderRadius: 8,
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,#00e68a,#00c853)',
+                  background: '#00e68a',
                   color: '#000',
                   fontWeight: 700,
                   fontSize: 12,
@@ -575,11 +575,11 @@ interface PedConfig {
 }
 
 export const PED_CONFIGS: Record<string, PedConfig> = {
-  ghIU: { icon:'🧬', label:'GH', unit:'МЕ/день', min:0, max:20, step:0.5, presets:[2,4,6,8,10], color:'#60a5fa', gradient:'linear-gradient(135deg,#3b82f6,#2563eb)' },
-  insulinIU: { icon:'💉', label:'Инсулин', unit:'МЕ/день', min:0, max:50, step:1, presets:[5,10,15,20,30], color:'#fb923c', gradient:'linear-gradient(135deg,#f97316,#ea580c)' },
-  igfMcg: { icon:'🔬', label:'IGF-1 LR3', unit:'мкг/день', min:0, max:200, step:10, presets:[20,40,60,80,100], color:'#a78bfa', gradient:'linear-gradient(135deg,#8b5cf6,#7c3aed)' },
-  clenMcg: { icon:'🔥', label:'Clenbuterol', unit:'мкг/день', min:0, max:200, step:10, presets:[20,40,60,80,120], color:'#f87171', gradient:'linear-gradient(135deg,#ef4444,#dc2626)' },
-  t3Mcg: { icon:'⚡', label:'T3', unit:'мкг/день', min:0, max:100, step:5, presets:[12.5,25,37.5,50,75], color:'#fbbf24', gradient:'linear-gradient(135deg,#f59e0b,#d97706)' },
+  ghIU: { icon:'🧬', label:'GH', unit:'МЕ/день', min:0, max:20, step:0.5, presets:[2,4,6,8,10], color:'#60a5fa', gradient:'#3b82f6' },
+  insulinIU: { icon:'💉', label:'Инсулин', unit:'МЕ/день', min:0, max:50, step:1, presets:[5,10,15,20,30], color:'#fb923c', gradient:'#f97316' },
+  igfMcg: { icon:'🔬', label:'IGF-1 LR3', unit:'мкг/день', min:0, max:200, step:10, presets:[20,40,60,80,100], color:'#a78bfa', gradient:'#8b5cf6' },
+  clenMcg: { icon:'🔥', label:'Clenbuterol', unit:'мкг/день', min:0, max:200, step:10, presets:[20,40,60,80,120], color:'#f87171', gradient:'#ef4444' },
+  t3Mcg: { icon:'⚡', label:'T3', unit:'мкг/день', min:0, max:100, step:5, presets:[12.5,25,37.5,50,75], color:'#fbbf24', gradient:'#f59e0b' },
 };
 
 export function PopupPEDInput({
@@ -618,12 +618,12 @@ export function PopupPEDInput({
       >
         <span style={{ fontSize: 13, lineHeight: 1, flexShrink: 0 }}>{cfg.icon}</span>
         <div style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden' }}>
-          <div style={{ fontSize: 9, fontWeight: 700, color: active ? cfg.color : 'var(--text-dim)', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cfg.label}</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: active ? cfg.color : 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cfg.label}</div>
           <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.2 }}>{cfg.unit}</div>
         </div>
         {active ? (
           <div style={{
-            fontSize: 9, fontWeight: 800, color: '#fff',
+            fontSize: 9, fontWeight: 800, color: 'var(--text, #f8fafc)',
             background: cfg.gradient,
             padding: '2px 5px',
             borderRadius: 6,
@@ -643,7 +643,7 @@ export function PopupPEDInput({
           style={{
             position: 'fixed', inset: 0, zIndex: 300,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)',
+            background: 'rgba(6,8,12,0.82)',
           }}
           onClick={() => setOpen(false)}
         >
@@ -652,7 +652,7 @@ export function PopupPEDInput({
             style={{
               width: '88%', maxWidth: 340,
               borderRadius: 18,
-              background: '#1a1a1d',
+              background: 'var(--surface-1, #12161d)',
               border: '1px solid rgba(255,255,255,0.1)',
               overflow: 'hidden',
               boxShadow: `0 8px 40px ${cfg.color}20`,
@@ -736,7 +736,7 @@ export function PopupPEDInput({
                   style={{
                     flex: 1, padding: '8px 10px', borderRadius: 8, boxSizing: 'border-box',
                     border: `1px solid ${cfg.color}30`,
-                    background: 'rgba(0,0,0,0.4)', color: '#fff',
+                    background: 'rgba(0,0,0,0.4)', color: 'var(--text, #f8fafc)',
                     fontSize: 14, fontWeight: 700, textAlign: 'center',
                   }}
                 />
@@ -744,7 +744,7 @@ export function PopupPEDInput({
                   onClick={() => { const v = parseFloat(edit); if (!isNaN(v) && v >= 0) onChange(v); setOpen(false); }}
                   style={{
                     padding: '8px 18px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                    background: cfg.gradient, color: '#fff',
+                    background: cfg.gradient, color: 'var(--text, #f8fafc)',
                     fontWeight: 700, fontSize: 11, whiteSpace: 'nowrap',
                   }}
                 >

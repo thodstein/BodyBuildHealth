@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BTN, BTN_GHOST, CARD, DIM, IN, SMALL } from './training-ui';
+import { BTN, BTN_GHOST, CARD, DIM, IN, SMALL } from './ManualUI';
 import { TrainingModal } from './TrainingModal';
 import { EditorPopupSelect } from './EditorPopup';
 import { buildBBUserProgramFromProfileAsync } from './auto-fill-draft';
@@ -423,7 +423,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
                   fontSize: 10,
                   fontWeight: 800,
                   background: active ? '#a78bfa' : done ? '#22c55e' : 'rgba(255,255,255,0.08)',
-                  color: '#fff',
+                  color: 'var(--text, #f8fafc)',
                   border: active ? '2px solid #a78bfa' : '1px solid rgba(255,255,255,0.08)',
                 }}
               >
@@ -456,7 +456,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
       </div>
       {effStep === 1 && (
         <div className="manual-wiz-dir" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>Шаг 1 из 3: что вы тренируете?</div>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800 }}>Шаг 1 из 3: что вы тренируете?</div>
           <div style={{ fontSize: 10, color: DIM }}>
             Выберите основной тип программы. Его можно будет редактировать после создания.
           </div>
@@ -474,7 +474,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
                   fontSize: 11,
                   lineHeight: 1.15,
                   whiteSpace: 'normal',
-                  background: direction === id ? 'linear-gradient(135deg,#a78bfa,#7c3aed)' : '#7c3aed20',
+                  background: direction === id ? 'var(--accent-purple, #a78bfa)' : '#7c3aed20',
                   color: direction === id ? '#fff' : '#a78bfa',
                 }}
               >
@@ -486,7 +486,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
       )}
       {effStep === 2 && (
         <div className="manual-wiz-params" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>Шаг 2 из 3: параметры</div>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800 }}>Шаг 2 из 3: параметры</div>
           <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>
             Цель, уровень и формат — всё в одном шаге (было 3 шага).{' '}
             {direction === 'pl' ? 'Для ПЛ цель фиксирована.' : ''}
@@ -624,7 +624,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
               gap: 2,
             }}
           >
-            <div style={{ fontSize: 11, color: '#fff' }}>
+            <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>
               📋{' '}
               <b>
                 {direction === 'bb'
@@ -650,7 +650,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
               specializationMode) && (
               <div
                 className="manual-wiz-bb-summary"
-                style={{ fontSize: 10, color: '#a78bfa', display: 'flex', flexWrap: 'wrap', gap: 4 }}
+                style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', display: 'flex', flexWrap: 'wrap', gap: 4 }}
               >
                 {effectiveSplitPattern && (
                   <span>
@@ -678,7 +678,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
       )}
       {effStep === 3 && (
         <div className="manual-wiz-preview" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800 }}>
             Шаг 3 из 3: превью — как будет выглядеть программа
           </div>
           <div style={{ fontSize: 10, color: DIM }} data-wiz-goal={goal}>
@@ -704,7 +704,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#00e68a' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
                     💪 ББ · {(preview as any).prog?.meta?.daysPerWeek ?? days}д/нед × {weeks} нед
                   </span>
                   {(preview as any).quality && (
@@ -748,14 +748,14 @@ export const ManualProgramWizard: React.FC<Props> = ({
                         key={si}
                         style={{
                           fontSize: 10,
-                          color: '#fff',
-                          background: 'rgba(255,255,255,0.04)',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          color: 'var(--text, #f8fafc)',
+                          background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           borderRadius: 8,
                           padding: '6px 8px',
                         }}
                       >
-                        <b style={{ color: '#00e68a' }}>{s.name || `День ${si + 1}`}</b> ·{' '}
+                        <b style={{ color: 'var(--accent, #00e68a)' }}>{s.name || `День ${si + 1}`}</b> ·{' '}
                         {s.blocks
                           .slice(0, 2)
                           .map((b: any) => b.exerciseName)
@@ -799,7 +799,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
                   specializationMode) && (
                   <div
                     className="manual-wiz-preview-bb-params"
-                    style={{ fontSize: 10, color: '#a78bfa', display: 'flex', flexWrap: 'wrap', gap: 4 }}
+                    style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', display: 'flex', flexWrap: 'wrap', gap: 4 }}
                   >
                     {effectiveSplitPattern && (
                       <span>
@@ -828,7 +828,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
               data-wiz-arm-preview="1"
               style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b' }}>💪 Арм · {(preview as any).info}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--warning, #f59e0b)' }}>💪 Арм · {(preview as any).info}</div>
               <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
                 Создаётся редактируемый ARM-каркас: {(preview as any).weeks} нед × {(preview as any).days} дн/нед,
                 сессии. После создания можно перенести готовый годовой ARM-блок.
@@ -847,7 +847,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
                 gap: 4,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa' }}>🏆 ПЛ · {(preview as any).info}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>🏆 ПЛ · {(preview as any).info}</div>
               {(preview as any).cycle ? (
                 <>
                   {(preview as any).cycle.meta.description && (
@@ -860,12 +860,12 @@ export const ManualProgramWizard: React.FC<Props> = ({
                     </div>
                   )}
                   {(preview as any).deloadWeeks && (
-                    <div style={{ fontSize: 10, color: '#f59e0b' }}>
+                    <div style={{ fontSize: 10, color: 'var(--warning, #f59e0b)' }}>
                       🛌 Делод-недели: {(preview as any).deloadWeeks.join(', ')}
                     </div>
                   )}
                   {(preview as any).phases && (
-                    <div style={{ fontSize: 10, color: '#a78bfa' }}>
+                    <div style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)' }}>
                       🧩 Фазы:{' '}
                       {(preview as any).phases
                         .map((p: any) => `${p.title ?? p.phase ?? 'фаза'} (${p.weekStart}–${p.weekEnd})`)
@@ -925,7 +925,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
               flex: 1,
               minHeight: 44,
               minWidth: 160,
-              background: 'linear-gradient(135deg,#00e68a,#00c853)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               color: '#000',
               fontWeight: 800,
             }}
@@ -943,7 +943,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
       style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa' }}>🪄 Визард — шаг {effStep} из 3</span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>🪄 Визард — шаг {effStep} из 3</span>
         <button style={{ ...BTN_GHOST, minHeight: 44 }} onClick={onClose}>
           Отмена
         </button>

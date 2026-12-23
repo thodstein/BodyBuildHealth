@@ -48,10 +48,10 @@ const INPUT: React.CSSProperties = {
   boxSizing: 'border-box',
   minHeight: 44,
   padding: '9px 11px',
-  borderRadius: 10,
-  border: '1px solid rgba(255,255,255,0.14)',
-  background: 'rgba(255,255,255,0.05)',
-  color: '#fff',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 13,
   fontWeight: 600,
 };
@@ -62,10 +62,10 @@ const ROW: React.CSSProperties = {
   minHeight: 44,
   padding: '10px 12px',
   marginTop: 4,
-  borderRadius: 10,
-  border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(255,255,255,0.04)',
-  color: '#fff',
+  borderRadius: 'var(--ath-radius-sm, 10px)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
   fontSize: 12,
   fontWeight: 600,
   textAlign: 'left',
@@ -158,7 +158,7 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
         position: 'fixed',
         inset: 0,
         zIndex: 80,
-        background: 'rgba(0,0,0,0.62)',
+        background: 'rgba(6, 8, 12, 0.82)',
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',
@@ -175,15 +175,17 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
           maxHeight: '88vh',
           display: 'flex',
           flexDirection: 'column',
-          background: '#141821',
-          border: '1px solid rgba(255,255,255,0.12)',
-          borderRadius: 18,
+          background: 'var(--surface-1, #12161d)',
+          border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+          borderRadius: 'var(--ath-radius, 14px)',
           padding: 14,
-          boxShadow: '0 18px 44px rgba(0,0,0,0.5)',
+          boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ flex: 1, color: '#fff', fontSize: 15, fontWeight: 800 }}>＋ Упражнение в тренировку</div>
+          <div style={{ flex: 1, color: 'var(--text, #f8fafc)', fontSize: 15, fontWeight: 800 }}>
+            ＋ Упражнение в тренировку
+          </div>
           <button
             type="button"
             aria-label="Закрыть добавление упражнения"
@@ -191,10 +193,10 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
             style={{
               minWidth: 44,
               minHeight: 44,
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.14)',
-              background: 'rgba(255,255,255,0.05)',
-              color: '#fff',
+              borderRadius: 'var(--ath-radius, 14px)',
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
               fontSize: 14,
               cursor: 'pointer',
             }}
@@ -202,7 +204,7 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
             ✕
           </button>
         </div>
-        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', marginTop: 4, lineHeight: 1.4 }}>
+        <div style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginTop: 4, lineHeight: 1.4 }}>
           Только эта тренировка — план не изменится. Упражнение появится в сессии и дневнике.
         </div>
 
@@ -212,7 +214,7 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
           placeholder="Поиск: жим, тяга, присед…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          style={{ ...INPUT, marginTop: 10 }}
+          style={{ minHeight: 48, ...INPUT, marginTop: 10 }}
         />
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 0' }} role="tablist" aria-label="Мышца">
           <button
@@ -224,10 +226,12 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
               flex: '0 0 auto',
               minHeight: 44,
               padding: '8px 12px',
-              borderRadius: 20,
-              border: !group ? '1px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.12)',
-              background: !group ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
-              color: !group ? 'var(--accent, #00e68a)' : '#fff',
+              borderRadius: 999,
+              border: !group
+                ? '1px solid var(--accent, #00e68a)'
+                : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: !group ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+              color: !group ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
               fontSize: 11,
               fontWeight: 800,
               cursor: 'pointer',
@@ -248,10 +252,12 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
                   flex: '0 0 auto',
                   minHeight: 44,
                   padding: '8px 12px',
-                  borderRadius: 20,
-                  border: active ? '1px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.12)',
-                  background: active ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
-                  color: active ? 'var(--accent, #00e68a)' : '#fff',
+                  borderRadius: 999,
+                  border: active
+                    ? '1px solid var(--accent, #00e68a)'
+                    : '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+                  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                  color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
                   fontSize: 11,
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -265,7 +271,7 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
 
         <div style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 120, maxHeight: 260, paddingRight: 2 }}>
           {results.length === 0 && (
-            <div style={{ color: 'rgba(255,255,255,0.65)', fontSize: 12, padding: '12px 0' }}>
+            <div style={{ color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 12, padding: '12px 0' }}>
               Ничего не найдено — измените запрос или фильтр
             </div>
           )}
@@ -289,15 +295,25 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
                   setError('');
                 }}
                 style={{
+                  minHeight: 44,
                   ...ROW,
-                  border: active ? '1px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.08)',
-                  background: active ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.04)',
+                  border: active
+                    ? '1px solid var(--accent, #00e68a)'
+                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
                   opacity: already ? 0.4 : 1,
                   cursor: already ? 'not-allowed' : 'pointer',
                 }}
               >
                 <span style={{ display: 'block' }}>{ex.name}</span>
-                <span style={{ display: 'block', fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
+                <span
+                  style={{
+                    display: 'block',
+                    fontSize: 10,
+                    color: 'var(--text-dim, rgba(248,250,252,0.68))',
+                    marginTop: 2,
+                  }}
+                >
                   {GROUP_RU[ex.group] || ex.group}
                   {ex.equipment ? ` · ${ex.equipment}` : ''}
                   {already ? ' · уже в тренировке' : ''}
@@ -313,18 +329,20 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
             style={{
               marginTop: 10,
               padding: 10,
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.10)',
-              background: 'rgba(255,255,255,0.03)',
+              borderRadius: 'var(--ath-radius, 14px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
             }}
           >
-            <div style={{ color: '#fff', fontSize: 12, fontWeight: 800, marginBottom: 8 }}>{picked.name}</div>
+            <div style={{ color: 'var(--text, #f8fafc)', fontSize: 12, fontWeight: 800, marginBottom: 8 }}>
+              {picked.name}
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
-              <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', fontWeight: 700 }}>
+              <label style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', fontWeight: 700 }}>
                 Подходы
                 <input
                   aria-label="Число подходов"
-                  style={{ ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
+                  style={{ minHeight: 48, ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
                   type="number"
                   min={1}
                   max={20}
@@ -332,11 +350,11 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
                   onChange={(e) => setSets(Number(e.target.value) || 1)}
                 />
               </label>
-              <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', fontWeight: 700 }}>
+              <label style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', fontWeight: 700 }}>
                 Вес, {weightUnitLabel(units)}
                 <input
                   aria-label="Вес нового упражнения"
-                  style={{ ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
+                  style={{ minHeight: 48, ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
                   type="text"
                   inputMode="decimal"
                   value={weightText}
@@ -359,11 +377,11 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
                   }}
                 />
               </label>
-              <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', fontWeight: 700 }}>
+              <label style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', fontWeight: 700 }}>
                 Повторы
                 <input
                   aria-label="Повторы нового упражнения"
-                  style={{ ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
+                  style={{ minHeight: 48, ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
                   type="number"
                   min={1}
                   max={100}
@@ -371,11 +389,11 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
                   onChange={(e) => setReps(Number(e.target.value) || 1)}
                 />
               </label>
-              <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', fontWeight: 700 }}>
+              <label style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', fontWeight: 700 }}>
                 RIR
                 <input
                   aria-label="RIR нового упражнения"
-                  style={{ ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
+                  style={{ minHeight: 48, ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
                   type="number"
                   min={0}
                   max={10}
@@ -385,7 +403,10 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
               </label>
             </div>
             {error && (
-              <div role="alert" style={{ color: '#fca5a5', fontSize: 11, fontWeight: 600, marginTop: 8 }}>
+              <div
+                role="alert"
+                style={{ color: 'var(--danger, #ff4757)', fontSize: 11, fontWeight: 600, marginTop: 8 }}
+              >
                 {error}
               </div>
             )}
@@ -397,10 +418,10 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
                 width: '100%',
                 minHeight: 48,
                 marginTop: 10,
-                borderRadius: 12,
+                borderRadius: 'var(--ath-radius, 14px)',
                 border: 'none',
                 background: 'var(--accent, #00e68a)',
-                color: '#0a0a0a',
+                color: 'var(--text-dim, rgba(248,250,252,0.68))',
                 fontSize: 13,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -411,7 +432,7 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
           </div>
         )}
         {!picked && error && (
-          <div role="alert" style={{ color: '#fca5a5', fontSize: 11, fontWeight: 600, marginTop: 8 }}>
+          <div role="alert" style={{ color: 'var(--danger, #ff4757)', fontSize: 11, fontWeight: 600, marginTop: 8 }}>
             {error}
           </div>
         )}

@@ -91,7 +91,7 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
             onClick={onAddFood}
             aria-label="Добавить еду"
             style={{
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
               color: '#000',
               border: 'none',
               boxShadow: '0 6px 18px rgba(0,230,138,0.25)',

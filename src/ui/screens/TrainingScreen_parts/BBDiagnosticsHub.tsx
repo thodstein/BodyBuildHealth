@@ -303,7 +303,7 @@ export const BBDiagnosticsHub: React.FC = () => {
     && !state.poseResults.front && !state.poseResults.side
     // Сохранённый план — это уже данные: хаб его аудирует (баланс/стимул/объём).
     && !savedPlan;
-  const sColor = noDataAtAll ? '#94a3b8' : bbScoreColor(sLevel);
+  const sColor = noDataAtAll ? 'var(--text-muted, rgba(248,250,252,0.58))' : bbScoreColor(sLevel);
   const sLabel = noDataAtAll ? 'НЕТ ДАННЫХ' : sLevel === 'ok' ? 'ОК' : sLevel === 'warn' ? 'ВНИМАНИЕ' : 'КРИТИЧНО';
   // Фокус внимания: изоляция слабой зоны → внутренний, иначе внешний (нагрузка %1RM — в Анализе силы)
   const mmcAdvice = useMemo(() => {
@@ -1726,21 +1726,20 @@ export const BBDiagnosticsHub: React.FC = () => {
   };
 
   return (
-    <div className="train-bbdiag" data-bb="hub-root" style={{ padding: '6px 6px 12px', color: '#fff', maxWidth: 860, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ ...CARD, padding: '10px 10px 8px', margin: 0, background: 'linear-gradient(135deg,rgba(0,230,138,0.12),rgba(168,85,247,0.08))', border: '1px solid rgba(0,230,138,0.22)', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: -18, right: -18, width: 110, height: 110, borderRadius: 110, background: 'radial-gradient(circle,rgba(0,230,138,0.14),transparent 70%)', pointerEvents: 'none' }} />
+    <div className="train-bbdiag" data-bb="hub-root" style={{ padding: '6px 6px 12px', color: 'var(--text, #f8fafc)', maxWidth: 860, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ ...CARD, padding: '12px 12px 10px', margin: 0, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', position: 'relative', overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#00e68a,#a855f7)', color: '#fff', fontWeight: 900, fontSize: 16 }}>💪</div>
+          <div style={{ width: 36, height: 36, borderRadius: 'var(--ath-radius-sm, 10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: 'var(--accent, #00e68a)', fontWeight: 900, fontSize: 16 }}>💪</div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#fff', lineHeight: 1 }}>Движения ББ — диагностика</div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3, opacity: 0.9 }}>Скрининг + разбор упражнения + стимул-карта + пропорции. Нагрузка — ⚡ Интеллект, объём — 📐 Объём-хаб, суставы — 🦴 Ортопедия (здесь только ссылки).</div>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.1 }}>Движения ББ — диагностика</div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.35 }}>Скрининг + разбор упражнения + стимул-карта + пропорции. Нагрузка — ⚡ Интеллект, объём — 📐 Объём-хаб, суставы — 🦴 Ортопедия (здесь только ссылки).</div>
           </div>
           <div style={{ textAlign: 'center' }}>
             <div
               data-bb="score"
               data-state={noDataAtAll ? 'nodata' : sLevel}
               title={noDataAtAll ? 'Данных нет: скрининг не заполнен, замеров и дневника нет — балл не считается' : undefined}
-              style={{ width: 52, height: 52, borderRadius: 26, background: `conic-gradient(${sColor} ${noDataAtAll ? 0 : score}%, rgba(255,255,255,0.06) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${noDataAtAll ? 'rgba(148,163,184,0.45)' : sColor}`, fontWeight: 900, color: noDataAtAll ? '#94a3b8' : '#fff', fontSize: 14 }}
+              style={{ width: 52, height: 52, borderRadius: 26, background: `conic-gradient(${sColor} ${noDataAtAll ? 0 : score}%, rgba(255,255,255,0.06) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${noDataAtAll ? 'var(--text-muted, rgba(248,250,252,0.58))' : sColor}`, fontWeight: 900, color: noDataAtAll ? 'var(--text-muted, rgba(248,250,252,0.58))' : 'var(--text, #f8fafc)', fontSize: 14 }}
             >{noDataAtAll ? '—' : score}</div>
             <div
               style={{ fontSize: 10, color: sColor, fontWeight: 700, marginTop: 2 }}
@@ -1753,23 +1752,23 @@ export const BBDiagnosticsHub: React.FC = () => {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, marginBottom: 8 }}>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>Драйвер: {moveDriver.driver === 'none' ? '—' : moveDriver.label}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>{report.weakMusclesCanonical.length ? ruCount(report.weakMusclesCanonical.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: !report.symmetry.tested ? 'rgba(255,255,255,0.04)' : report.symmetry.score < 70 ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.08)', border: '1px solid rgba(255,255,255,0.06)', color: !report.symmetry.tested ? '#94a3b8' : report.symmetry.score < 70 ? '#ef4444' : '#22c55e' }}>{report.symmetry.tested ? `Симметрия ${report.symmetry.score}` : 'Симметрия — нет замеров'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: report.stimulus.noPlan ? '#94a3b8' : '#fff' }}>{report.stimulus.noPlan ? 'Стимул — нет плана' : report.stimulus.scorePenalty ? `Стимул −${report.stimulus.scorePenalty}` : 'Стимул: порядок'}</span>
-          {planAudit && <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.08)', border: '1px solid rgba(255,255,255,0.06)', color: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? '#ef4444' : '#22c55e' }}>SFR {planAudit.avgSfr ?? '—'}</span>}
-          {planAudit && <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.lengthenedRatio < 0.3 ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.08)', border: '1px solid rgba(255,255,255,0.06)', color: planAudit.lengthenedRatio < 0.3 ? '#ef4444' : '#22c55e' }}>раст. {(planAudit.lengthenedRatio * 100).toFixed(0)}%</span>}
-          {report.score.floors.length > 0 && <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.22)', color: '#ef4444' }}>порог: {report.score.floors[0]}</span>}
+          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>Драйвер: {moveDriver.driver === 'none' ? '—' : moveDriver.label}</span>
+          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>{report.weakMusclesCanonical.length ? ruCount(report.weakMusclesCanonical.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
+          <span style={{ padding: '2px 8px', borderRadius: 20, background: !report.symmetry.tested ? 'var(--surface-2, #181d26)' : report.symmetry.score < 70 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: !report.symmetry.tested ? 'var(--text-muted, rgba(248,250,252,0.58))' : report.symmetry.score < 70 ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)' }}>{report.symmetry.tested ? `Симметрия ${report.symmetry.score}` : 'Симметрия — нет замеров'}</span>
+          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: report.stimulus.noPlan ? 'var(--text-muted, rgba(248,250,252,0.58))' : 'var(--text, #f8fafc)' }}>{report.stimulus.noPlan ? 'Стимул — нет плана' : report.stimulus.scorePenalty ? `Стимул −${report.stimulus.scorePenalty}` : 'Стимул: порядок'}</span>
+          {planAudit && <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)' }}>SFR {planAudit.avgSfr ?? '—'}</span>}
+          {planAudit && <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.lengthenedRatio < 0.3 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: planAudit.lengthenedRatio < 0.3 ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)' }}>раст. {(planAudit.lengthenedRatio * 100).toFixed(0)}%</span>}
+          {report.score.floors.length > 0 && <span style={{ padding: '2px 8px', borderRadius: 20, background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))', color: 'var(--danger, #ff4757)' }}>порог: {report.score.floors[0]}</span>}
         </div>
-        <div style={{ fontSize: 10, color: '#fff', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px', lineHeight: 1.45 }}>
-          Выбери слабые зоны + упражнение → разбор 12 признаков + «как дать в мышцу» → изменение эффекта. Кнопка <b style={{ color: '#00e68a' }}>«Применить в ББ-авто»</b> отправит зоны + технику/темп/замену в конструктор (стимул + растянутая позиция + рисунок движения).
+        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 10, padding: '8px 10px', lineHeight: 1.45 }}>
+          Выбери слабые зоны + упражнение → разбор 12 признаков + «как дать в мышцу» → изменение эффекта. Кнопка <b style={{ color: 'var(--accent, #00e68a)' }}>«Применить в ББ-авто»</b> отправит зоны + технику/темп/замену в конструктор (стимул + растянутая позиция + рисунок движения).
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, fontSize: 10 }}>
-          <span style={{ padding: '4px 8px', borderRadius: 999, background: enteredMeasures.length >= 3 ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)', border: '1px solid rgba(255,255,255,0.06)', color: enteredMeasures.length >= 3 ? '#22c55e' : '#f59e0b' }}>1.Замеры {enteredMeasures.length >= 3 ? '✓' : '→ Пропорции'}</span>
-          <span style={{ padding: '4px 8px', borderRadius: 999, background: diarySessions.length >= 4 ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)', border: '1px solid rgba(255,255,255,0.06)', color: diarySessions.length >= 4 ? '#22c55e' : '#f59e0b' }}>2.Дневник/план {diarySessions.length >= 4 ? `✓ ${diarySessions.length}` : '→ введи тренировки'}</span>
-          <span style={{ padding: '4px 8px', borderRadius: 999, background: report.weakZonesGranular.length ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: report.weakZonesGranular.length ? '#22c55e' : 'var(--text, #fff)' }}>3.Коррекция {report.weakZonesGranular.length ? `→ ${report.weakZonesGranular.map(weakRu).join(', ')}` : '— выбери зону'}</span>
+          <span style={{ padding: '4px 8px', borderRadius: 999, background: enteredMeasures.length >= 3 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: enteredMeasures.length >= 3 ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)' }}>1.Замеры {enteredMeasures.length >= 3 ? '✓' : '→ Пропорции'}</span>
+          <span style={{ padding: '4px 8px', borderRadius: 999, background: diarySessions.length >= 4 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: diarySessions.length >= 4 ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)' }}>2.Дневник/план {diarySessions.length >= 4 ? `✓ ${diarySessions.length}` : '→ введи тренировки'}</span>
+          <span style={{ padding: '4px 8px', borderRadius: 999, background: report.weakZonesGranular.length ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: report.weakZonesGranular.length ? 'var(--accent, #00e68a)' : 'var(--text, #fff)' }}>3.Коррекция {report.weakZonesGranular.length ? `→ ${report.weakZonesGranular.map(weakRu).join(', ')}` : '— выбери зону'}</span>
         </div>
-        {toast && <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e', fontSize: 11 }}>{toast}</div>}
+        {toast && <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 8, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 11 }}>{toast}</div>}
       </div>
 
       <BbNextActionsCard
@@ -1782,11 +1781,11 @@ export const BBDiagnosticsHub: React.FC = () => {
       <div style={{ ...CARD, padding: 10, margin: 0 }} data-bb="tabs-card">
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }} data-bb="tabs-row">
           {TAB_DEFS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} data-bb="tab" data-active={tab === t.id ? '1' : '0'} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? '#00e68a' : 'rgba(255,255,255,0.12)', background: tab === t.id ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)', color: tab === t.id ? '#00e68a' : '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
+            <button key={t.id} onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} data-bb="tab" data-active={tab === t.id ? '1' : '0'} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? 'var(--accent, #00e68a)' : 'var(--border-subtle, rgba(255,255,255,0.08))', background: tab === t.id ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: tab === t.id ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
               {t.icon} {t.label}
             </button>
           ))}
-          <button onClick={applyToConstructor} data-bb="apply-top" style={{ marginLeft: 'auto', minHeight: 44, padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#06281c', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>→ В ББ-авто</button>
+          <button onClick={applyToConstructor} data-bb="apply-top" style={{ marginLeft: 'auto', minHeight: 44, padding: '10px 14px', borderRadius: 10, background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', border: '1px solid transparent', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>→ В ББ-авто</button>
         </div>
 
         {tab === 'weak' && (
@@ -1936,36 +1935,36 @@ export const BBDiagnosticsHub: React.FC = () => {
         )}
       </div>
 
-      <div style={{ ...CARD, padding: 10, margin: 0, background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.16)' }} data-bb="footer">
+      <div style={{ ...CARD, padding: 10, margin: 0, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))' }} data-bb="footer">
         <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginBottom: 6 }}>Выбрано: {weakListRu(report.weakZonesGranular) || '— баланс'} · оценка {noDataAtAll ? '—' : score} · пров. {report.score.verification > 0 ? `${Math.round(report.score.verification * 100)}%` : '—'} {report.score.floors.join(' · ')}</div>
         <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginBottom: 6 }}>{report.findings.slice(0, 3).join(' · ') || '—'}</div>
         {/* BB-D-39: тренд балла к предыдущему замеру (честно: без второго замера — «мало данных»). */}
-        <div data-bb="diag-history" style={{ fontSize: 10, color: diagTrend.delta == null ? '#9ca3af' : diagTrend.delta > 0 ? '#22c55e' : diagTrend.delta < 0 ? '#f87171' : '#9ca3af', lineHeight: 1.5, marginBottom: 6 }}>
+        <div data-bb="diag-history" style={{ fontSize: 10, color: diagTrend.delta == null ? 'var(--text-muted, rgba(248,250,252,0.58))' : diagTrend.delta > 0 ? 'var(--accent, #00e68a)' : diagTrend.delta < 0 ? 'var(--danger, #ff4757)' : 'var(--text-muted, rgba(248,250,252,0.58))', lineHeight: 1.5, marginBottom: 6 }}>
           {diagTrend.text}
         </div>
         {/* AUDIT 2026-11 (BB-D-38): ориентиры по возрасту/полу считались, но не показывались. */}
         {(teenNoteText || (femaleNotesShort && femaleNotesShort.length > 0)) && (
-          <div data-bb="sex-age-notes" style={{ fontSize: 10, color: '#a78bfa', lineHeight: 1.5, marginBottom: 6 }}>
+          <div data-bb="sex-age-notes" style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', lineHeight: 1.5, marginBottom: 6 }}>
             {teenNoteText ? `🧒 ${teenNoteText}` : ''}
             {teenNoteText && femaleNotesShort && femaleNotesShort.length ? ' · ' : ''}
             {femaleNotesShort && femaleNotesShort.length ? `♀ ${femaleNotesShort.join(' · ')}` : ''}
           </div>
         )}
-        {sLevel === 'critical' && <div style={{ fontSize: 11, color: '#ef4444', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)', borderRadius: 8, padding: '8px 10px', marginBottom: 6 }}>⚠️ Критично — урезание предельного объёма и коррекция до пика. Проверь присед-тест + объём.</div>}
+        {sLevel === 'critical' && <div style={{ fontSize: 11, color: 'var(--danger, #ff4757)', background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))', borderRadius: 8, padding: '8px 10px', marginBottom: 6 }}>⚠️ Критично — урезание предельного объёма и коррекция до пика. Проверь присед-тест + объём.</div>}
         {specBlock && (
-          <div style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.16)', fontSize: 11, lineHeight: 1.5 }} data-bb="spec-block">
+          <div style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--surface-2, #181d26)', fontSize: 11, lineHeight: 1.5 }} data-bb="spec-block">
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
               <b style={{ color: 'var(--text, #fff)' }}>Спец-блок {specBlock.lengthWeeks} нед: {report.weakZonesGranular.map(weakRu).join(', ')}</b>
               <span style={{ marginLeft: 'auto', minWidth: 150, flex: '0 1 170px' }}><BbNum label="Длина блока, нед (4–6)" value={state.specWeeks} onChange={(v) => setState(s => ({ ...s, specWeeks: v }))} placeholder="6" step={1} /></span>
-              <button onClick={() => setState(s => ({ ...s, showSpecBlock: !s.showSpecBlock }))} data-bb="spec-toggle" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{state.showSpecBlock ? 'Скрыть' : 'Недели'}</button>
+              <button onClick={() => setState(s => ({ ...s, showSpecBlock: !s.showSpecBlock }))} data-bb="spec-toggle" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'var(--border-subtle, rgba(255,255,255,0.08))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{state.showSpecBlock ? 'Скрыть' : 'Недели'}</button>
             </div>
             <div style={{ color: 'var(--text, #fff)' }}>{specBlock.rationale.join(' · ')}</div>
             {state.showSpecBlock && <div style={{ marginTop: 4, color: 'var(--text, #fff)' }}>{specBlock.weeks.slice(0, 8).map((w) => `Н${w.week}: ${Object.entries(w.targetSets).map(([k, v]) => `${MUSCLE_LABEL_RU[k] || k} ${v}`).join(', ')} ×${Object.entries(w.frequency).map(([, f]) => `${f}`).join('/')}/нед`).join(' · ')}</div>}
           </div>
         )}
         {/* ROUND-10: превью моста — что реально уедет в конструктор (паритет с ТА/стронг/арм) */}
-        <div style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.18)', fontSize: 11, lineHeight: 1.5 }} data-bb="bridge-preview">
-          <b style={{ color: '#60a5fa' }}>📦 Что уедет в конструктор</b>
+        <div style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 10, background: 'var(--info-soft, rgba(56,189,248,0.14))', border: '1px solid var(--info-soft, rgba(56,189,248,0.14))', fontSize: 11, lineHeight: 1.5 }} data-bb="bridge-preview">
+          <b style={{ color: 'var(--info, #38bdf8)' }}>📦 Что уедет в конструктор</b>
           {(() => {
             try {
               const lines: string[] = [];
@@ -1992,10 +1991,10 @@ export const BBDiagnosticsHub: React.FC = () => {
           })()}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} data-bb="export-row">
-          <button onClick={applyToConstructor} data-bb="apply-bottom" style={{ flex: '2 1 200px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#06281c', border: 'none', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>→ Применить в ББ-авто ({report.weakZonesGranular.map(weakRu).join(', ') || 'баланс'})</button>
-          <button onClick={handleExport} data-bb="export-html" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>⤓ HTML</button>
-          <button onClick={handleExportPrint} data-bb="export-print" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>🖨 Печать</button>
-          <button onClick={handleExportCsv} data-bb="export-csv" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📊 Таблица</button>
+          <button onClick={applyToConstructor} data-bb="apply-bottom" style={{ flex: '2 1 200px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', border: '1px solid transparent', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>→ Применить в ББ-авто ({report.weakZonesGranular.map(weakRu).join(', ') || 'баланс'})</button>
+          <button onClick={handleExport} data-bb="export-html" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'var(--border-subtle, rgba(255,255,255,0.08))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>⤓ HTML</button>
+          <button onClick={handleExportPrint} data-bb="export-print" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'var(--border-subtle, rgba(255,255,255,0.08))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>🖨 Печать</button>
+          <button onClick={handleExportCsv} data-bb="export-csv" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'var(--border-subtle, rgba(255,255,255,0.08))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📊 Таблица</button>
         </div>
         <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 6 }}>Объём: <b>📐 Объём-хаб</b> · Нагрузка: <b>⚡ Интеллект</b> · Суставы: <b>🦴 Суставы и ортопедия</b> · Сила: <b>🏋️ Анализ силы</b> — без дублей, только чтение.</div>
       </div>

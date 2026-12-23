@@ -154,7 +154,7 @@ const weekRowStyle: React.CSSProperties = {
   padding: '8px 10px',
   borderRadius: 12,
   background: 'var(--ss-neutral-soft, rgba(255, 255, 255, 0.04))',
-  border: '0.5px solid var(--ss-neutral-border, rgba(255, 255, 255, 0.10))',
+  border: '1px solid var(--ss-neutral-border, rgba(255, 255, 255, 0.10))',
   minWidth: 0,
 };
 
@@ -229,7 +229,7 @@ const readinessBoxStyle: React.CSSProperties = {
   padding: '8px 10px',
   borderRadius: 12,
   background: 'var(--ss-neutral-soft, rgba(255, 255, 255, 0.04))',
-  border: '0.5px solid var(--ss-neutral-border, rgba(255, 255, 255, 0.10))',
+  border: '1px solid var(--ss-neutral-border, rgba(255, 255, 255, 0.10))',
   minWidth: 0,
 };
 
@@ -269,7 +269,7 @@ const evidenceRowStyle: React.CSSProperties = {
   padding: '6px 8px',
   borderRadius: 10,
   background: 'var(--ss-neutral-soft, rgba(255, 255, 255, 0.03))',
-  border: '0.5px solid var(--ss-neutral-border, rgba(255, 255, 255, 0.08))',
+  border: '1px solid var(--ss-neutral-border, rgba(255, 255, 255, 0.08))',
   minWidth: 0,
 };
 

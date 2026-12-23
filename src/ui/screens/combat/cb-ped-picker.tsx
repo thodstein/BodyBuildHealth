@@ -91,9 +91,9 @@ export const CbPedPicker: React.FC<CbPedPickerProps> = ({
         flexDirection: 'column',
         gap: 8,
         padding: '12px 14px',
-        borderRadius: 14,
-        background: 'rgba(168,85,247,0.06)',
-        border: '1px solid rgba(168,85,247,0.18)',
+        borderRadius: 'var(--ath-radius, 14px)',
+        background: 'rgba(167,139,250,0.06)',
+        border: '1px solid rgba(167,139,250,0.18)',
         borderLeft: `4px solid ${ACCENT}`,
         fontSize: 12,
         color: TEXT_1,
@@ -108,10 +108,10 @@ export const CbPedPicker: React.FC<CbPedPickerProps> = ({
           style={{
             fontSize: 11,
             lineHeight: 1.5,
-            color: 'rgba(253,230,138,0.96)',
+            color: 'var(--warning, #ffa502)',
             background: 'rgba(245,158,11,0.10)',
             border: '1px solid rgba(245,158,11,0.26)',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: '8px 10px',
           }}
         >
@@ -126,10 +126,10 @@ export const CbPedPicker: React.FC<CbPedPickerProps> = ({
           style={{
             fontSize: 11,
             lineHeight: 1.5,
-            color: 'rgba(253,230,138,0.96)',
+            color: 'var(--warning, #ffa502)',
             background: 'rgba(245,158,11,0.10)',
             border: '1px solid rgba(245,158,11,0.26)',
-            borderRadius: 10,
+            borderRadius: 'var(--ath-radius-sm, 10px)',
             padding: '8px 10px',
           }}
         >

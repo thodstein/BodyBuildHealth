@@ -76,7 +76,7 @@ export const StrengthSportExportStep: React.FC<StrengthSportExportStepProps> = (
       {!plan && !annual && (
         <>
           <SectionCard icon="📤" title={L('Пока пусто')} subtitle={L('Соберите план — откроются файлы, печать и год')}>
-            <div style={{ fontSize: 14, color: '#fff', textAlign: 'center', lineHeight: 1.55 }}>
+            <div style={{ fontSize: 14, color: 'var(--text, #f8fafc)', textAlign: 'center', lineHeight: 1.55 }}>
               {L('Выдача строится после сборки плана на шаге «5 План».')}
             </div>
           </SectionCard>

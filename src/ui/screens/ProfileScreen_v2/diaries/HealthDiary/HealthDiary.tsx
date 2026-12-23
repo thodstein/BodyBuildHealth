@@ -8,6 +8,7 @@ import {
   btnPrimary,
   chip,
   chipActive,
+  diaryDarkTokens,
   glassSection,
   main as pageMain,
   statCard,
@@ -1714,6 +1715,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       aria-label={L('Дневник здоровья')}
       tabIndex={-1}
       style={{
+        ...diaryDarkTokens,
         position: 'fixed',
         inset: 0,
         top: 0,
@@ -1721,8 +1723,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         right: 0,
         bottom: 0,
         zIndex: 2000,
-        background:
-          'radial-gradient(1000px 560px at 14% -12%, rgba(236,72,153,0.14), transparent 64%), radial-gradient(760px 460px at 100% -6%, rgba(236,72,153,0.08), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
+        background: 'var(--surface-canvas, #090b0f)',
         color: colors.text,
         overflowY: 'auto',
         overflowX: 'hidden',

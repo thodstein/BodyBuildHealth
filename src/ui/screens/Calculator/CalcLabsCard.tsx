@@ -76,14 +76,14 @@ export const CalcLabsCard: React.FC<Props> = ({ state, onStateChange, onOpenLabs
     <div className="calc-labscard" style={{ ...GLASS, padding: 10, marginBottom: 8 }}>
       <div onClick={() => setOpen(!open)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>🧪 Анализы</span>
-        <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>
+        <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
           {filledCount}/{REQUIRED_MARKERS.length} · {open ? '▲' : '▼'}
         </span>
       </div>
 
       {open && (
         <div style={{ marginTop: 8 }}>
-          <div style={{ fontSize: 9, color: 'var(--text-dim)', marginBottom: 6, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom: 6, lineHeight: 1.4 }}>
             Для корректного расчёта нужны результаты анализов. Введите вручную или загрузите из лаборатории.
           </div>
 
@@ -98,7 +98,7 @@ export const CalcLabsCard: React.FC<Props> = ({ state, onStateChange, onOpenLabs
                     padding: '5px 3px', borderRadius: 6, fontSize: 9, fontWeight: 600, cursor: 'pointer',
                     border: has ? '1px solid rgba(0,230,138,0.2)' : '1px solid rgba(255,255,255,0.06)',
                     background: has ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.03)',
-                    color: has ? '#00e68a' : 'var(--text-dim)',
+                    color: has ? '#00e68a' : 'var(--text-dim, rgba(248,250,252,0.68))',
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, minWidth: 0,
                   }}>
                   <span style={{ fontSize: 9, opacity: 0.7 }}>{m.label}</span>
@@ -120,13 +120,13 @@ export const CalcLabsCard: React.FC<Props> = ({ state, onStateChange, onOpenLabs
           )}
 
           {labPopup && editingMarker && (
-            <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.8)' }} onClick={() => setLabPopup(false)}>
-              <div onClick={e => e.stopPropagation()} style={{ width: '80%', maxWidth: 240, borderRadius: 12, background: '#1a1a1d', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-                <div style={{ height: 2, background: 'linear-gradient(90deg,#60a5fa,#3b82f6)' }} />
+            <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(6,8,12,0.82)' }} onClick={() => setLabPopup(false)}>
+              <div onClick={e => e.stopPropagation()} style={{ width: '80%', maxWidth: 240, borderRadius: 12, background: 'var(--surface-1, #12161d)', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+                <div style={{ height: 2, background: '#60a5fa' }} />
                 <div style={{ padding: 14 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa', marginBottom: 6 }}>{editingMarker.label}</div>
                   <input type="text" autoFocus value={tempVal} onChange={e => setTempVal(e.target.value)} placeholder="значение..."
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 10, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', boxSizing: 'border-box' }} />
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 10, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', boxSizing: 'border-box' }} />
                   <button onClick={() => { setMarkerValue(editingMarker.key, tempVal); setLabPopup(false); }} style={{ width: '100%', marginTop: 6, padding: '7px', borderRadius: 8, fontSize: 9, fontWeight: 700, cursor: 'pointer', background: '#60a5fa', border: 'none', color: '#000' }}>OK</button>
                 </div>
               </div>

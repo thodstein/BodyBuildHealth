@@ -18,13 +18,13 @@ import {
 } from '../../../engines/strength-sport/strength-sport-glossary-pro';
 
 const entryStyle: React.CSSProperties = {
-  border: '0.5px solid rgba(84,84,88,0.34)',
+  border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
   borderRadius: 12,
   padding: '8px 10px',
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
-  background: 'rgba(58,58,60,0.30)',
+  background: 'var(--surface-2, #181d26)',
 };
 
 const cardStyle: React.CSSProperties = {
@@ -32,7 +32,7 @@ const cardStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   fontSize: 12,
-  color: '#fff',
+  color: 'var(--text, #f8fafc)',
   lineHeight: 1.45,
 };
 
@@ -47,8 +47,8 @@ const sourceStyle: React.CSSProperties = {
 const copyBtnStyle: React.CSSProperties = {
   ...BTN_SMALL,
   minHeight: 44,
-  background: 'rgba(255,255,255,0.06)',
-  color: '#fff',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
 };
 
 export interface StrengthGlossaryProCardProps {
@@ -177,8 +177,8 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
                     data-glossary-pro-entry-category={item.category}
                     style={entryStyle}
                   >
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{item.term}</div>
-                    <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>{item.definition}</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>{item.term}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{item.definition}</div>
                     {item.note && (
                       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{item.note}</div>
                     )}
@@ -210,7 +210,7 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
                     style={entryStyle}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>
                         {item.question}
                       </span>
                       <span
@@ -218,8 +218,8 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
                           fontSize: 10,
                           fontWeight: 700,
                           color: ACCENT,
-                          background: 'rgba(255,255,255,0.06)',
-                          border: '0.5px solid rgba(255,255,255,0.12)',
+                          background: 'var(--surface-2, #181d26)',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           borderRadius: 6,
                           padding: '1px 6px',
                         }}
@@ -227,7 +227,7 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
                         FAQ
                       </span>
                     </div>
-                    <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>{item.definition}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{item.definition}</div>
                     {item.note && (
                       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{item.note}</div>
                     )}

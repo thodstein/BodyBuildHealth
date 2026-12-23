@@ -48,7 +48,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
   return (
     <div className="calc-tzrisk" style={{ ...GLASS, padding: '10px 12px', marginTop: 6, marginBottom: 6 }}>
       {/* ── Заголовок ── */}
-      <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ width: 3, height: 14, borderRadius: 2, background: ACCENT, display: 'inline-block' }} />
         Интегральный риск
         <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontFamily: 'monospace', marginLeft: 'auto' }}>
@@ -83,7 +83,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
       {tz.riskStatus === 'no_data' ? (
         <div style={{
           textAlign: 'center', padding: '14px 10px', borderRadius: 10, marginBottom: 8,
-          background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.15)',
+          background: 'var(--surface-2, #181d26)', border: '1px dashed rgba(255,255,255,0.15)',
         }}>
           <div style={{ fontSize: 22, fontWeight: 800, color:'rgba(255,255,255,0.72)', lineHeight: 1 }}>—</div>
           <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop: 4 }}>
@@ -157,10 +157,10 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
 
       {/* ── Progress bar ── */}
       {!noData && (
-      <div style={{ height: 6, background: 'rgba(255,255,255,0.05)', borderRadius: 3, overflow: 'hidden', marginBottom: 8 }}>
+      <div style={{ height: 6, background: 'var(--surface-2, #181d26)', borderRadius: 3, overflow: 'hidden', marginBottom: 8 }}>
         <div style={{
           height: '100%', borderRadius: 3,
-          background: `linear-gradient(90deg, #22c55e, ${riskColor(after)})`,
+          background: `#22c55e`,
           width: `${Math.min(100, after)}%`,
           transition: 'width 0.6s ease',
         }} />
@@ -220,7 +220,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
             }}>
               <span style={{ fontSize: 16 }}>{organ.icon}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>{organ.name}</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{organ.name}</div>
                 <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop: 1 }}>
                   {totalMechs} мех. &middot; защищено {protectedMechs}/{totalMechs}
                   {delta > 0 && <span style={{ color: '#4ade80', marginLeft: 4 }}>&darr;{Math.round(delta)}%</span>}
@@ -270,13 +270,13 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
                           {m.name}
                         </div>
                         <div style={{ display: 'flex', gap: 4, marginTop: 2, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 9, color: '#8b5cf6', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ fontSize: 9, color: '#8b5cf6', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                             w={m.weight}
                           </span>
-                          <span style={{ fontSize: 9, color: '#f59e0b', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ fontSize: 9, color: '#f59e0b', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                             m={m.m_i}
                           </span>
-                          <span style={{ fontSize: 9, color: '#3b82f6', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ fontSize: 9, color: '#3b82f6', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                             E={m.E_i.toFixed(1)}
                           </span>
                         </div>

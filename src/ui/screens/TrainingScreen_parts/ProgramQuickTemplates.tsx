@@ -7,7 +7,7 @@
  * ПЛ-шаблоны подбирают только силовые LMS-циклы, гибрид — powerbuilder.
  */
 import React from 'react';
-import { DIM_STRONG, DIM } from './training-ui';
+import { DIM_STRONG, DIM } from './ManualUI';
 
 export interface QuickTemplate {
   id: string;
@@ -64,7 +64,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     level: 'intermediate',
     days: 4,
     weeks: 12,
-    color: '#00e68a',
+    color: 'var(--accent, #00e68a)',
     splitPattern: 'upper_lower_4',
     trainingFocus: 'hypertrophy',
     loadStrategy: 'linear',
@@ -80,7 +80,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     level: 'intermediate',
     days: 4,
     weeks: 12,
-    color: '#a78bfa',
+    color: 'var(--accent-purple, #a78bfa)',
   },
   {
     id: 'mass5',
@@ -92,7 +92,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     level: 'advanced',
     days: 5,
     weeks: 16,
-    color: '#f59e0b',
+    color: 'var(--warning, #f59e0b)',
     splitPattern: 'bro_5',
     trainingFocus: 'hypertrophy',
     loadStrategy: 'double_progression',
@@ -285,7 +285,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     level: 'beginner',
     days: 3,
     weeks: 12,
-    color: '#a78bfa',
+    color: 'var(--accent-purple, #a78bfa)',
   },
   {
     id: 'pl5',
@@ -323,7 +323,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     level: 'intermediate',
     days: 3,
     weeks: 8,
-    color: '#f59e0b',
+    color: 'var(--warning, #f59e0b)',
     note: 'ARM-каркас: стол, кисть, хват — заполните упражнения в редакторе',
   },
   // ── ББ: специализация (focusGroup) ──
@@ -470,7 +470,7 @@ export const QuickTemplatesGrid: React.FC<{
         onClick={() => onApply(tpl)}
         style={{
           padding: '10px 8px',
-          borderRadius: 10,
+          borderRadius: 'var(--ath-radius-sm, 10px)',
           cursor: 'pointer',
           textAlign: 'left',
           background: tpl.color + '08',
