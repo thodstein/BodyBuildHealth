@@ -3,11 +3,40 @@ import type { ArmPlan } from '../../../engines/arm/arm-types';
 import { ARM_READY_PROGRAMS } from '../../../engines/arm/arm-ready-programs';
 import type { ArmReadyProgram } from '../../../engines/arm/arm-ready-program.types';
 import { compileArmReadyProgram } from '../../../engines/arm/arm-ready-program.engine';
+import { attachArmExplanations } from '../../../engines/arm/arm-rationale.engine';
+import { refreshArmPlanSnapshot } from '../../../engines/arm/arm-plan-snapshot.engine';
+import { getArmFeatureFlags } from '../../../engines/arm/arm-feature-flags';
+import { recommendArmPrograms } from '../../../engines/arm/arm-compat';
 import { ArmBadge, ArmEmptyState, ArmNotice } from './arm-ui-states';
 import { ARM_DISCIPLINE_LABEL, ARM_GOAL_LABEL, ARM_TECHNIQUE_LABEL } from '../../../engines/arm/arm-types';
 
 const FAV_KEY = 'he_arm_ready_favorites_v1';
 const RECENT_KEY = 'he_arm_ready_recent_v1';
+
+const PROGRAM_TITLE_BY_ID = new Map(ARM_READY_PROGRAMS.map((p) => [p.id, p.title] as const));
+
+export interface ArmLibraryProfile {
+  goal?: string;
+  level?: string;
+  technique?: string;
+  weeks?: number;
+  discipline?: string;
+  daysPerWeek?: number;
+  equipment?: string[];
+  gymProfileId?: 'full_gym' | 'home_minimal' | 'travel';
+  injuries?: string[];
+  weakPoints?: string[];
+  sex?: 'male' | 'female';
+  ageYears?: number;
+}
+
+const DEFAULT_LIBRARY_PROFILE: ArmLibraryProfile = {
+  goal: 'strength',
+  level: 'intermediate',
+  technique: 'balanced',
+  weeks: 8,
+  discipline: 'armwrestling',
+};
 
 function readList(key: string): string[] {
   try {
@@ -44,8 +73,11 @@ export function ArmProgramLibraryV2(props: {
   onBack?: () => void;
   onPickPlan?: (plan: ArmPlan, program?: ArmReadyProgram, meta?: any) => void;
   onToast?: (msg: string) => void;
+  profile?: ArmLibraryProfile;
 }) {
+  const [flags] = useState(() => getArmFeatureFlags());
   const [q, setQ] = useState('');
+  const [sortRec, setSortRec] = useState(false);
   const [disc, setDisc] = useState<'all' | 'armwrestling' | 'armlifting' | 'hybrid'>('all');
   const [goal, setGoal] = useState<'all' | 'strength' | 'peaking' | 'hypertrophy' | 'endurance' | 'maintenance'>('all');
   const [level, setLevel] = useState<'all' | 'beginner' | 'intermediate' | 'advanced' | 'enhanced'>('all');
@@ -73,9 +105,18 @@ export function ArmProgramLibraryV2(props: {
     setError(null);
   }, [selected?.id]);
 
+  const compatById = useMemo(() => {
+    const profile = props.profile || DEFAULT_LIBRARY_PROFILE;
+    const targets = ARM_READY_PROGRAMS.map((p) => ({ ...p, level: p.levels as string[] }));
+    const rec = recommendArmPrograms(profile, targets, ARM_READY_PROGRAMS.length);
+    const out: Record<string, { score: number; reasons: string[] }> = {};
+    for (const r of rec) out[r.id] = { score: r.compatScore, reasons: r.compatReasons };
+    return out;
+  }, [props.profile]);
+
   const list = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return ARM_READY_PROGRAMS.filter((p) => {
+    const filtered = ARM_READY_PROGRAMS.filter((p) => {
       if (onlyFav && !fav.includes(p.id)) return false;
       if (disc !== 'all' && p.discipline !== disc && !(disc === 'hybrid' && p.discipline === 'hybrid')) return false;
       if (goal !== 'all' && !p.goals.includes(goal)) return false;
@@ -93,7 +134,13 @@ export function ArmProgramLibraryV2(props: {
       }
       return true;
     });
-  }, [q, disc, goal, level, weeksKey, equip, onlyFav, fav]);
+    if (!sortRec) return filtered;
+    return filtered.slice().sort((a, b) => {
+      const ca = compatById[a.id]?.score ?? 0;
+      const cb = compatById[b.id]?.score ?? 0;
+      return cb - ca || a.title.localeCompare(b.title);
+    });
+  }, [q, disc, goal, level, weeksKey, equip, onlyFav, fav, sortRec, compatById]);
 
   const toggleFav = (id: string) => {
     const next = fav.includes(id) ? fav.filter((x) => x !== id) : [...fav, id];
@@ -118,15 +165,29 @@ export function ArmProgramLibraryV2(props: {
         ...(adaptEquip ? { equipmentProfile: adaptEquip } : {}),
       };
       const res: any = compileArmReadyProgram(program, opts);
-      const plan: ArmPlan = res?.plan || res;
+      let plan: ArmPlan = res?.plan || res;
       const w: string[] = Array.isArray(res?.warnings) ? res.warnings : [];
       const d: any[] = Array.isArray(res?.diff) ? res.diff : [];
       setWarnings(w);
       setDiff(d);
       rememberRecent(program.id);
       if (plan && Array.isArray(plan.weeks)) {
+        if (flags.armExplanations) {
+          try {
+            plan = attachArmExplanations(plan, (plan as any).inputSnapshot || undefined);
+          } catch {
+            /* объяснения не должны ломать компиляцию */
+          }
+        }
+        try {
+          // Снимок считаем после attach explanations — planSnapshotId совпадает с планом.
+          const level = String((plan as any).level || (plan as any).inputSnapshot?.level || 'intermediate');
+          plan = refreshArmPlanSnapshot(plan, level) as ArmPlan;
+        } catch {
+          /* снимок не должен ломать компиляцию */
+        }
         setSelected(program);
-        props.onPickPlan?.(plan, program, { warnings: w, diff: d, mode: adaptMode });
+        props.onPickPlan?.(plan, program, { warnings: w, diff: d, mode: adaptMode, flags });
         props.onToast?.(
           `Программа «${program.title}» собрана (${adaptMode === 'faithful' ? 'точно' : 'адаптировано'}).`,
         );
@@ -141,6 +202,14 @@ export function ArmProgramLibraryV2(props: {
   const selectedWeek =
     selected?.weeksPlan?.find((w) => Number(w.week) === Number(detailWeek)) || selected?.weeksPlan?.[0];
   const compareList = ARM_READY_PROGRAMS.filter((p) => compare.includes(p.id));
+
+  if (!flags.armReadyPrograms) {
+    return (
+      <div data-arm="v2-library">
+        <ArmNotice tone="info">Готовые программы отключены флагом (armReadyPrograms).</ArmNotice>
+      </div>
+    );
+  }
 
   return (
     <div data-arm="v2-library">
@@ -367,6 +436,15 @@ export function ArmProgramLibraryV2(props: {
               <button type="button" className="av2-chip" aria-pressed={onlyFav} onClick={() => setOnlyFav((v) => !v)}>
                 ★ Избранное ({fav.length})
               </button>
+              <button
+                type="button"
+                className="av2-chip"
+                data-arm="v2-library-sort-recommended"
+                aria-pressed={sortRec}
+                onClick={() => setSortRec((v) => !v)}
+              >
+                ★ Сначала рекомендованные
+              </button>
             </div>
             <div className="av2-row" role="group" aria-label="Дисциплина">
               {(
@@ -475,7 +553,13 @@ export function ArmProgramLibraryV2(props: {
             </div>
             <p className="av2-sub" style={{ marginTop: 8 }}>
               Найдено: {list.length} из {ARM_READY_PROGRAMS.length}
-              {recent.length ? ` · недавние: ${recent.slice(-3).reverse().join(', ')}` : ''}
+              {recent.length
+                ? ` · недавние: ${recent
+                    .slice(-3)
+                    .reverse()
+                    .map((id) => PROGRAM_TITLE_BY_ID.get(id) || id)
+                    .join(', ')}`
+                : ''}
             </p>
           </div>
 
@@ -543,49 +627,62 @@ export function ArmProgramLibraryV2(props: {
               }}
             />
           ) : (
-            list.map((p) => (
-              <div key={p.id} className="av2-card" data-arm="v2-program-card">
-                <div className="av2-row av2-row-between">
-                  <div style={{ minWidth: 0 }}>
-                    <h3 className="av2-card-title" style={{ marginBottom: 4 }}>
-                      {p.title}
-                    </h3>
-                    <div className="av2-row">
-                      <ArmBadge tone="info">{ARM_DISCIPLINE_LABEL[p.discipline]}</ArmBadge>
-                      <ArmBadge>
-                        {p.weeks} нед · {p.daysPerWeek} дн
-                      </ArmBadge>
-                      <ArmBadge>{p.levels.map(levelLabel).join('/')}</ArmBadge>
-                      {p.goals.slice(0, 2).map((g) => (
-                        <ArmBadge key={g}>{ARM_GOAL_LABEL[g] || g}</ArmBadge>
-                      ))}
+            list.map((p) => {
+              const compat = compatById[p.id];
+              return (
+                <div key={p.id} className="av2-card" data-arm="v2-program-card">
+                  <div className="av2-row av2-row-between">
+                    <div style={{ minWidth: 0 }}>
+                      <h3 className="av2-card-title" style={{ marginBottom: 4 }}>
+                        {p.title}
+                      </h3>
+                      <div className="av2-row">
+                        <ArmBadge tone="info">{ARM_DISCIPLINE_LABEL[p.discipline]}</ArmBadge>
+                        <ArmBadge>
+                          {p.weeks} нед · {p.daysPerWeek} дн
+                        </ArmBadge>
+                        <ArmBadge>{p.levels.map(levelLabel).join('/')}</ArmBadge>
+                        {p.goals.slice(0, 2).map((g) => (
+                          <ArmBadge key={g}>{ARM_GOAL_LABEL[g] || g}</ArmBadge>
+                        ))}
+                        {compat ? (
+                          <span data-arm="v2-compat-badge">
+                            <ArmBadge tone="ok">★ {compat.score}</ArmBadge>
+                          </span>
+                        ) : null}
+                      </div>
+                      {compat && compat.reasons.length ? (
+                        <p className="av2-sub" data-arm="v2-compat-reasons" style={{ marginBottom: 0 }}>
+                          Совпадение: {compat.reasons.join(' · ')}
+                        </p>
+                      ) : null}
+                      <p className="av2-sub">{p.description}</p>
                     </div>
-                    <p className="av2-sub">{p.description}</p>
-                  </div>
-                  <div className="av2-actions">
-                    <button
-                      type="button"
-                      className="av2-btn av2-btn-ghost"
-                      onClick={() => toggleFav(p.id)}
-                      aria-label={`Избранное: ${p.title}`}
-                    >
-                      {fav.includes(p.id) ? '★' : '☆'}
-                    </button>
-                    <button
-                      type="button"
-                      className="av2-chip"
-                      aria-pressed={compare.includes(p.id)}
-                      onClick={() => toggleCompare(p.id)}
-                    >
-                      {compare.includes(p.id) ? 'В сравнении' : 'Сравнить'}
-                    </button>
-                    <button type="button" className="av2-btn av2-btn-primary" onClick={() => setSelected(p)}>
-                      Подробнее
-                    </button>
+                    <div className="av2-actions">
+                      <button
+                        type="button"
+                        className="av2-btn av2-btn-ghost"
+                        onClick={() => toggleFav(p.id)}
+                        aria-label={`Избранное: ${p.title}`}
+                      >
+                        {fav.includes(p.id) ? '★' : '☆'}
+                      </button>
+                      <button
+                        type="button"
+                        className="av2-chip"
+                        aria-pressed={compare.includes(p.id)}
+                        onClick={() => toggleCompare(p.id)}
+                      >
+                        {compare.includes(p.id) ? 'В сравнении' : 'Сравнить'}
+                      </button>
+                      <button type="button" className="av2-btn av2-btn-primary" onClick={() => setSelected(p)}>
+                        Подробнее
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </>
       ) : null}

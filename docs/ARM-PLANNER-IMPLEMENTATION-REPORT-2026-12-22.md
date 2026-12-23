@@ -262,6 +262,81 @@
   337 tests passed**; `verify:apk-design` OK; Prettier OK; `git diff --check` EXIT=0; build EXIT=0 (1m 5s,
   `arm-planner-entry-D9YE8hal.js` 745.45 kB / gzip 205.29 kB); e2e `arm-auto-smoke` PASS.
 
+## 7. Волна /max 23.12.2026 (вечер): закрытие реальных остатков ARM v2
+
+**Viewer (WhySheet, инструкции, варианты)**
+- `arm-plan-viewer-v2.tsx`: сессионные объяснения теперь матчатся по `explanationRefs` сессии и новому
+  `refId`-шаблону `w<week>-d<day>-<tag>-s<sessionIdx>` (исправлен баг `e.week ?? e.week`); WhySheet плана
+  показывает ВСЕ plan-scope объяснения (main/volume/safety/next-steps/sources), вкладка «Источник»
+  агрегирует sources/inputRefs/evidence по всем scoped-объяснениям; вкладка «Как делать» показывает полные
+  инструкции `armExerciseInstruction` (setup/execution/breathing/cues/mistakes/safety/alternatives/rest/tempo,
+  происхождение practice/heuristic/project_method); «Варианты» сохраняют полный снимок плана и получили
+  «Загрузить»/«Удалить» (старые сводочные варианты читаются); добавлен проп `initialTab` для PRO-экспорта.
+- `arm-planner-v2.tsx`: Path A (`compileArmReadyProgram`) и библиотека обогащают план `attachArmExplanations`
+  (плюс защита в `applyProgramPlan`), после правок/closed-loop `setActivePlanAndPersist` пересчитывает
+  `refreshArmPlanSnapshot` и переустанавливает explanations (свежая validation/blocked для экспорта);
+  `onUpdatePlan` в экспорте открывается сразу на вкладке «Экспорт»; Home «Скрыть» очищает `he_arm_last_plan`.
+- `arm-program-library-v2.tsx`: ★-совместимость через `recommendArmPrograms` (бейдж/причины/сортировка «Сначала
+  рекомендованные»), профиль передаётся из формы планировщика, недавние показываются названиями программ.
+- Флаги (`arm-feature-flags.ts`) реально подключены: `armPlannerV2` (entry → legacy/v2),
+  `armReadyPrograms` (Home/библиотека/PRO-вкладка), `armExplanations`, `armPedContext`,
+  `armModes` (переключатель режимов), `armRuntimeBridge` (кнопка «Начать неделю»), `armUnifiedMeasurements`
+  (карточка замеров в PRO).
+
+**Coach / протоколы / бэкап / годовой план**
+- `arm-v3-tools.tsx`: в коуч-воркспейсе реальное редактирование атлета (имя/возраст/пол/заметка/уровень вместо
+  константы), список привязанных планов с «Открыть» (`onOpenPlan` подключён в планировщике) и «Удалить»;
+  импорт протокола проверяет фактическую персистентность последней попытки (сбой Storage/квота → «не обновлён»,
+  лимит 52 не даёт ложного отказа), повторное сохранение отключается; облачный синк включает `he_pl_runtime`
+  для `track='arm'` (с прежним consent-гейтом health-ключей).
+- `arm-platform.engine.ts`: `savePlatformLogEntry` при ошибке записи возвращает фактически сохранённый журнал,
+  а не in-memory черновик.
+- `arm-backup.engine.ts`: `replace`-восстановление удаляет устаревший ARM `he_pl_runtime`, если его нет в
+  бэкапе (чужие треки и merge не затрагиваются).
+- `arm-annual-model.ts` + `arm-annual-timeline-v2.tsx`: экспорт годового плана — CSV (недели/даты/фазы/пики) и
+  ICS (all-day пики и старты блоков; без даты старта — честный пустой календарь с комментарием) через
+  `core/apk-share`.
+
+**Доработка по замечаниям reviewer (P1–P3)**
+- P1 `arm-backup.engine.ts`: запись `he_pl_runtime` из бэкапа не перезаписывает активный runtime чужого трека
+  (`bb`/`pl`/…): пропуск + предупреждение; тест для merge/replace.
+- P2 `arm-platform.engine.ts` + `arm-protocol-import.engine.ts`: `savePlatformLogEntryResult` и
+  `importArmProtocolToPlatformDetailed` возвращают фактический результат по каждой попытке (`savedCount`,
+  `added`, `ok`, `error`); UI различает полную/частичную запись, лимит 52 не даёт ложного `added`, повтор
+  блокируется только после фактического сохранения; тесты на сбой записи, дубликаты, лимит 52 и частичный сбой.
+- P2 `core/cloud-kv.ts`: health-ключи ARM исключаются из push/pull/локального reconcile без явного согласия
+  (`he_arm_consent_v1 === '1'`); в UI облачного синка честный счётчик пропущенных health-ключей; тест consent-гейта.
+- P2 `arm-annual-model.ts`: ICS собирается через общий `icsProperty` (`src/engines/ics-format.ts`) —
+  RFC 5545 экранирование и складывание ≤75 октетов UTF-8; CSV-ячейки защищены от формул (`= + - @ TAB/CR/LF`);
+  валидация дат старта и пиков, клэмп недель/приоритетов с предупреждениями; тесты folding/formula/дат.
+- P2 `arm-plan-viewer-v2.tsx`: WhySheet упражнения больше не подставляет чужое объяснение (`exList[0]` без
+  fallback на `scoped[0]`); сохранение/удаление вариантов возвращает ok/error, при quota-сбое показывается
+  предупреждение (а не «сохранён»); тест сбоя Storage.
+- P2 `arm-v3-tools.tsx`: file-input бэкапа сбрасывает значение до `await f.text()` (повторный выбор того же
+  файла работает, `currentTarget` не теряется); тест повторного выбора файла.
+- P2 `arm-program-library-v2.tsx` + `arm-planner-v2.tsx`: профиль совместимости расширен (`daysPerWeek`,
+  `gymProfileId`, `equipment`, `injuries`, `weakPoints`, `sex`, `ageYears`) и передаётся из формы; тесты
+  female/40+/home_minimal причин и сортировки, а также передачи профиля из планировщика.
+- P3: `planSnapshotId` считается после `attachArmExplanations` (planner + библиотека) и проверяется в тестах;
+  `armModes=false` нормализует сохранённый режим `pro` → `standard`, библиотека сама гейтится `armReadyPrograms`;
+  «Открыть» план атлета даёт отдельный тост; `editSex` снимается повторным нажатием (явная очистка поля);
+  `replace`-бэкап без согласия не удаляет health-ключи, при сбое записи откатывает и заменённые, и созданные
+  ключи; тост планировщика виден и на экране плана; `arm-v3-tools.tsx` добавлен в source-guard список
+  `arm-planner-v2-ui-2026-12.test.tsx`.
+
+**Проверки волны (после доработки по reviewer)**
+- `npm run type-check` → EXIT=0.
+- Движок ARM (180 файлов, 3 чанка): **1034 + 856 + 678 = 2568 tests passed**, EXIT=0.
+- ARM UI (81 файл `arm-*.test.*` в `src/ui`): **416 + 300 = 716 tests passed**, EXIT=0.
+- `cloud-kv` тесты (5 файлов): **102 tests passed**, EXIT=0.
+- Целевой прогон 7 файлов (новые 5 + `arm-v3-tools` + `arm-planner-v2-ui`): **64 tests passed**, EXIT=0.
+- Новые тесты: `arm-v3-path-a.test.tsx` 15, `arm-v3-viewer-residuals.test.tsx` 8,
+  `arm-v3-coach-protocol.test.tsx` 14, `arm-v3-flags-extra.test.tsx` 3, `arm-annual-v2.test.tsx` 5 — passed.
+- `npm run verify:apk-design` → OK; Prettier по изменённым файлам → OK; `git diff --check` → EXIT=0.
+- `npm run build` → EXIT=0 (1m 10s); `node e2e/arm-auto-smoke.mjs` → PASS.
+- Вне ARM: 3 падения чужих PL-guard-тестов (`pl-phase4-persistence-guard`, `pl-phase6-cleanup-guard`) на чистом
+  HEAD (файлы PLPlanView/lms-builder не наши, не тронуты) — зафиксировано как внешний шум.
+
 **Остаточные внешние границы (после волны)**
 - Серверная ролевая модель тренера/команд и отдельная таблица планов — внешний продуктовый/бэкенд-контур:
   локальный коуч-воркспейс, экспорт/импорт и облачный `cloud-kv` (per-key LWW, без медиа/слияния планов) готовы.

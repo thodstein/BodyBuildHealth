@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { buildArmAnnualTimeline, type ArmAnnualPeakInput } from '../../../engines/arm/arm-annual-model';
+import {
+  buildArmAnnualCsv,
+  buildArmAnnualIcs,
+  buildArmAnnualTimeline,
+  type ArmAnnualPeakInput,
+} from '../../../engines/arm/arm-annual-model';
+import { saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { ArmBadge, ArmNotice } from './arm-ui-states';
 
 export function ArmAnnualTimelineV2(props: {
@@ -7,9 +13,11 @@ export function ArmAnnualTimelineV2(props: {
   initialStartDate?: string;
   onApplyPeaks?: (peaks: ArmAnnualPeakInput[], weeks: number, startDate?: string) => void;
 }) {
-  const [weeks, setWeeks] = useState<number>(props.initialWeeks || 16);
+  const [weeksText, setWeeksText] = useState<string>(String(props.initialWeeks || 16));
+  const weeks = Math.max(4, Math.min(52, Math.round(Number(weeksText) || 16)));
   const [startDate, setStartDate] = useState<string>(props.initialStartDate || '');
   const [peakText, setPeakText] = useState<string>('8:A:Главный старт\n16:B:Второй старт');
+  const [exportMsg, setExportMsg] = useState<string | null>(null);
   const peaks = useMemo<ArmAnnualPeakInput[]>(() => {
     const out: ArmAnnualPeakInput[] = [];
     for (const line of peakText.split(/\r?\n/)) {
@@ -25,6 +33,32 @@ export function ArmAnnualTimelineV2(props: {
     () => buildArmAnnualTimeline({ weeks, startDate: startDate || undefined, peaks }),
     [weeks, startDate, peaks],
   );
+  const exportCsv = async () => {
+    try {
+      const out = await saveCsvApk(`arm-annual-${weeks}w.csv`, buildArmAnnualCsv(model));
+      setExportMsg(`CSV года: ${shareOutcomeLabel(out)}.`);
+    } catch (e: any) {
+      setExportMsg(`Ошибка экспорта CSV: ${String(e?.message || e)}`);
+    }
+  };
+  const exportIcs = async () => {
+    try {
+      const out = await saveTextFileApk(
+        `arm-annual-${weeks}w.ics`,
+        buildArmAnnualIcs(model),
+        'text/calendar;charset=utf-8',
+      );
+      const hasDatedEvents =
+        model.weeks.some((w) => !!w.dateIso) && (model.peaks.length > 0 || model.blocks.length > 0);
+      setExportMsg(
+        hasDatedEvents
+          ? `Календарь ICS: ${shareOutcomeLabel(out)}.`
+          : 'Календарь ICS сохранён без событий: укажите дату старта (YYYY-MM-DD), чтобы появились даты пиков/блоков.',
+      );
+    } catch (e: any) {
+      setExportMsg(`Ошибка экспорта ICS: ${String(e?.message || e)}`);
+    }
+  };
   return (
     <div data-arm="v2-annual">
       <div className="av2-card">
@@ -35,11 +69,9 @@ export function ArmAnnualTimelineV2(props: {
             <input
               className="av2-input"
               inputMode="numeric"
-              value={String(weeks)}
-              onChange={(e) => {
-                const n = Math.max(4, Math.min(52, Math.round(Number(e.target.value) || 16)));
-                setWeeks(n);
-              }}
+              value={weeksText}
+              onChange={(e) => setWeeksText(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
+              onBlur={() => setWeeksText(String(weeks))}
               aria-label="Недель в году"
             />
           </label>
@@ -120,15 +152,24 @@ export function ArmAnnualTimelineV2(props: {
           </ul>
         ) : null}
         <p className="av2-sub">{model.rationale.join(' ')}</p>
-        {props.onApplyPeaks ? (
-          <button
-            type="button"
-            className="av2-btn av2-btn-primary"
-            onClick={() => props.onApplyPeaks?.(peaks, weeks, startDate || undefined)}
-          >
-            Применить пики к плану
+        {exportMsg ? <ArmNotice>{exportMsg}</ArmNotice> : null}
+        <div className="av2-row" style={{ marginTop: 8 }}>
+          <button type="button" className="av2-btn" onClick={() => void exportCsv()}>
+            CSV года
           </button>
-        ) : null}
+          <button type="button" className="av2-btn" onClick={() => void exportIcs()}>
+            Календарь ICS
+          </button>
+          {props.onApplyPeaks ? (
+            <button
+              type="button"
+              className="av2-btn av2-btn-primary"
+              onClick={() => props.onApplyPeaks?.(peaks, weeks, startDate || undefined)}
+            >
+              Применить пики к плану
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );

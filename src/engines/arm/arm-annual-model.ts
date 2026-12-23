@@ -4,6 +4,8 @@
  */
 import type { ArmGoal } from './arm-types';
 import { ruCount, RU_PEAKS } from '../ru-plural';
+import { isIsoDate } from '../../core/local-date';
+import { icsProperty } from '../ics-format';
 
 export interface ArmAnnualPeakInput {
   week: number;
@@ -40,10 +42,15 @@ export interface ArmAnnualModel {
 }
 
 function parseIsoDate(s?: string): Date | null {
-  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  const [y, m, d] = s.split('-').map(Number);
+  const iso = String(s ?? '').trim();
+  if (!iso || !isIsoDate(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  return Number.isNaN(dt.getTime()) ? null : dt;
+  if (Number.isNaN(dt.getTime())) return null;
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== m || dt.getUTCDate() !== d) {
+    return null;
+  }
+  return dt;
 }
 
 function addWeeksIso(startIso: string, weeks: number): string | undefined {
@@ -68,14 +75,30 @@ export function buildArmAnnualTimeline(input: {
   const peaks = (Array.isArray(input.peaks) ? input.peaks : [])
     .filter((p) => p && Number.isFinite(Number(p.week)))
     .map((p) => {
-      const week = Math.max(1, Math.min(totalWeeks, Math.round(Number(p.week))));
+      const rawWeek = Math.round(Number(p.week));
+      const week = Math.max(1, Math.min(totalWeeks, rawWeek));
+      if (rawWeek !== week) {
+        warnings.push(`Пик «${p.name || rawWeek}»: неделя ${rawWeek} вне 1–${totalWeeks} — приведена к ${week}.`);
+      }
+      const rawPriority = String((p as any).priority ?? '')
+        .trim()
+        .toUpperCase();
+      const priority: 'A' | 'B' | 'C' =
+        rawPriority === 'A' || rawPriority === 'B' || rawPriority === 'C' ? rawPriority : 'B';
+      if (
+        (p as any).priority != null &&
+        String((p as any).priority).trim() !== '' &&
+        !['A', 'B', 'C'].includes(rawPriority)
+      ) {
+        warnings.push(`Пик «${p.name || week}»: приоритет «${String((p as any).priority)}» не A/B/C — принят B.`);
+      }
       // Окно тейпера: A — 3 нед, B — 2, C — 1 (как в существующем WAF-подходе, практика).
-      const lead = p.priority === 'A' ? 3 : p.priority === 'B' ? 2 : 1;
+      const lead = priority === 'A' ? 3 : priority === 'B' ? 2 : 1;
       if (week - lead + 1 < 1)
         warnings.push(`Пик «${p.name || week}»: окно тейпера (${lead} нед) выходит за старт плана — усечено.`);
       return {
         week,
-        priority: (p.priority || 'B') as 'A' | 'B' | 'C',
+        priority,
         name: p.name || `Старт (нед ${week})`,
         dateIso: input.startDate ? addWeeksIso(input.startDate, week - 1) : undefined,
         lead,
@@ -159,4 +182,105 @@ export function buildArmAnnualTimeline(input: {
     warnings,
     rationale,
   };
+}
+
+const ANNUAL_PHASE_RU: Record<ArmAnnualWeek['phase'], string> = {
+  accumulation: 'база',
+  intensification: 'интенсификация',
+  deload: 'делод/тейпер',
+  peaking: 'пик',
+  recovery: 'восстановление',
+};
+
+/** CSV-ячейка с защитой от формул Excel/Sheets (= + - @ TAB/CR/LF) и RFC-экранированием. */
+function csvCell(value: unknown): string {
+  let s = String(value ?? '');
+  if (/^[=+\-@\t\r\n]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** CSV годового таймлайна ARM: неделя, дата старта недели, фаза, пик (приоритет/название). */
+export function buildArmAnnualCsv(model: ArmAnnualModel): string {
+  const rows = [['week', 'dateIso', 'phase', 'peakPriority', 'peakName']];
+  for (const w of model.weeks || []) {
+    rows.push([String(w.week), w.dateIso || '', w.phase, w.peak?.priority || '', w.peak?.name || '']);
+  }
+  return rows.map((r) => r.map(csvCell).join(',')).join('\n');
+}
+
+function icsDate(iso?: string): string | null {
+  const dt = parseIsoDate(iso);
+  if (!dt) return null;
+  return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+function icsNextDate(iso?: string): string | null {
+  const dt = parseIsoDate(iso);
+  if (!dt) return null;
+  const n = new Date(dt.getTime() + 86400000);
+  return `${n.getUTCFullYear()}${String(n.getUTCMonth() + 1).padStart(2, '0')}${String(n.getUTCDate()).padStart(2, '0')}`;
+}
+
+/**
+ * ICS годового таймлайна ARM: all-day события пиков и начала блоков (нужен startDate).
+ * Без дат/с датами вне ISO возвращает валидный пустой календарь с комментарием.
+ */
+export function buildArmAnnualIcs(model: ArmAnnualModel): string {
+  const lines: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//BodyBuildHealth//ARM Annual//RU',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+  ];
+  let events = 0;
+  for (const p of model.peaks || []) {
+    const start = icsDate(p.dateIso);
+    const end = icsNextDate(p.dateIso);
+    if (!start || !end) continue;
+    events++;
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:arm-annual-peak-${p.week}-${p.priority}@bodybuildhealth`,
+      `DTSTAMP:${start}T000000Z`,
+      `DTSTART;VALUE=DATE:${start}`,
+      `DTEND;VALUE=DATE:${end}`,
+      icsProperty('SUMMARY', `ARM старт ${p.priority}: ${p.name}`),
+      icsProperty(
+        'DESCRIPTION',
+        `Пик недели ${p.week}, приоритет ${p.priority}. ARM годовой таймлайн (практика/эвристика).`,
+      ),
+      'END:VEVENT',
+    );
+  }
+  for (const b of model.blocks || []) {
+    const wk = (model.weeks || []).find((w) => w.week === b.weekStart);
+    const start = icsDate(wk?.dateIso);
+    const end = icsNextDate(wk?.dateIso);
+    if (!start || !end) continue;
+    events++;
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:arm-annual-block-${b.weekStart}-${b.weekEnd}@bodybuildhealth`,
+      `DTSTAMP:${start}T000000Z`,
+      `DTSTART;VALUE=DATE:${start}`,
+      `DTEND;VALUE=DATE:${end}`,
+      icsProperty(
+        'SUMMARY',
+        `ARM блок ${b.weekStart}–${b.weekEnd} нед: ${ANNUAL_PHASE_RU[b.phase as ArmAnnualWeek['phase']] || b.phase}`,
+      ),
+      icsProperty('DESCRIPTION', `${b.focus}. Фокус блока; план — практика/эвристика приложения.`),
+      'END:VEVENT',
+    );
+  }
+  if (!events) {
+    lines.push(
+      icsProperty('X-WR-CALNAME', 'ARM годовой план'),
+      icsProperty('COMMENT', 'Даты не рассчитаны — укажите дату старта (YYYY-MM-DD).'),
+    );
+  } else {
+    lines.push(icsProperty('X-WR-CALNAME', 'ARM годовой план'));
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
 }

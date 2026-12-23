@@ -5,6 +5,7 @@ import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { buildArmCoachReportMd } from '../../../engines/arm/arm-export.engine';
 import {
   addArmCoachAthlete,
+  armCoachAthletePlans,
   attachArmPlanToCoach,
   buildArmCoachWorkspaceSummary,
   exportArmCoachWorkspaceJson,
@@ -12,16 +13,16 @@ import {
   loadArmCoachWorkspace,
   mergeArmCoachWorkspaces,
   removeArmCoachAthlete,
+  removeArmCoachPlan,
   saveArmCoachWorkspace,
   setActiveArmCoachAthlete,
   updateArmCoachAthlete,
   type ArmCoachWorkspace,
 } from '../../../engines/arm/arm-coach-workspace.engine';
 import { armConsentGranted, ARM_HEALTH_STORAGE_KEYS } from '../../../engines/arm/arm-consent';
-import { loadPlatformLog } from '../../../engines/arm/arm-platform.engine';
 import {
   armProtocolPreviewLines,
-  importArmProtocolToPlatform,
+  importArmProtocolToPlatformDetailed,
   parseArmProtocolOcrText,
   parseArmProtocolText,
   type ArmProtocolImportPreview,
@@ -38,7 +39,11 @@ import { ArmNotice } from './arm-ui-states';
 type OutcomeLabel = ReturnType<typeof shareOutcomeLabel>;
 
 /** ARM-R24: локальный коуч-воркспейс (несколько атлетов, привязка планов, отчёт тренера). */
-export function ArmCoachWorkspaceCard(props: { plan?: ArmPlan | null; onToast?: (msg: string) => void }) {
+export function ArmCoachWorkspaceCard(props: {
+  plan?: ArmPlan | null;
+  onToast?: (msg: string) => void;
+  onOpenPlan?: (plan: ArmPlan) => void;
+}) {
   const [ws, setWs] = useState<ArmCoachWorkspace>(() => loadArmCoachWorkspace());
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
@@ -47,6 +52,12 @@ export function ArmCoachWorkspaceCard(props: { plan?: ArmPlan | null; onToast?: 
   const [planTitle, setPlanTitle] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [importText, setImportText] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAge, setEditAge] = useState('');
+  const [editSex, setEditSex] = useState<'male' | 'female' | ''>('');
+  const [editNote, setEditNote] = useState('');
+  const [editLevel, setEditLevel] = useState('');
   const summary = useMemo(() => buildArmCoachWorkspaceSummary(ws), [ws]);
 
   const commit = (next: ArmCoachWorkspace, message?: string) => {
@@ -99,6 +110,34 @@ export function ArmCoachWorkspaceCard(props: { plan?: ArmPlan | null; onToast?: 
     }
     setPlanTitle('');
     commit(res.workspace, `План привязан к атлету (${res.entry?.weeks} нед, ${res.entry?.totalSets} сетов).`);
+  };
+
+  const startEdit = (athlete: ArmCoachWorkspace['athletes'][number]) => {
+    setEditingId(athlete.id);
+    setEditName(athlete.name);
+    setEditNote(athlete.note || '');
+    setEditAge(athlete.ageYears != null ? String(athlete.ageYears) : '');
+    setEditSex(athlete.sex || '');
+    setEditLevel(athlete.level || '');
+  };
+
+  const saveEdit = (athleteId: string) => {
+    const trimmedName = editName.trim();
+    if (!trimmedName) {
+      setMsg('Имя атлета не может быть пустым.');
+      return;
+    }
+    const patch: Record<string, unknown> = {
+      name: trimmedName,
+      note: editNote.trim(),
+      level: editLevel.trim(),
+      ageYears: editAge.trim() ? Number(editAge) : null,
+    };
+    // Пустой выбор пола — явная очистка поля (null), а не «оставить как было».
+    (patch as any).sex = editSex || null;
+    const next = updateArmCoachAthlete(ws, athleteId, patch as any, new Date().toISOString());
+    setEditingId(null);
+    commit(next, 'Данные атлета обновлены.');
   };
 
   const exportReport = async () => {
@@ -199,6 +238,7 @@ export function ArmCoachWorkspaceCard(props: { plan?: ArmPlan | null; onToast?: 
           <div className="av2-stack">
             {summary.athletes.map((row) => {
               const active = ws.activeAthleteId === row.athlete.id;
+              const athletePlans = armCoachAthletePlans(ws, row.athlete.id);
               return (
                 <div key={row.athlete.id} className="av2-session" data-arm="v3-coach-athlete">
                   <div className="av2-row av2-row-between">
@@ -218,28 +258,140 @@ export function ArmCoachWorkspaceCard(props: { plan?: ArmPlan | null; onToast?: 
                       <button
                         type="button"
                         className="av2-btn av2-btn-ghost"
-                        onClick={() => {
-                          const nextNote = row.athlete.note ? '' : promptNoteDefault();
-                          const next = updateArmCoachAthlete(
-                            ws,
-                            row.athlete.id,
-                            { note: nextNote },
-                            new Date().toISOString(),
-                          );
-                          commit(next, nextNote ? 'Заметка обновлена.' : 'Заметка очищена.');
-                        }}
+                        onClick={() => (editingId === row.athlete.id ? setEditingId(null) : startEdit(row.athlete))}
                       >
-                        Заметка
+                        {editingId === row.athlete.id ? 'Отмена' : 'Редактировать'}
                       </button>
                       <button
                         type="button"
                         className="av2-btn av2-btn-danger"
-                        onClick={() => commit(removeArmCoachAthlete(ws, row.athlete.id), 'Атлет и его планы удалены.')}
+                        onClick={() => {
+                          if (editingId === row.athlete.id) setEditingId(null);
+                          commit(removeArmCoachAthlete(ws, row.athlete.id), 'Атлет и его планы удалены.');
+                        }}
                       >
                         Удалить
                       </button>
                     </div>
                   </div>
+                  {editingId === row.athlete.id ? (
+                    <div style={{ marginTop: 8 }} data-arm="v3-coach-athlete-edit">
+                      <div className="av2-grid3">
+                        <label className="av2-field">
+                          <span className="av2-label">Имя атлета</span>
+                          <input
+                            className="av2-input"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            aria-label="Имя атлета (редактирование)"
+                          />
+                        </label>
+                        <label className="av2-field">
+                          <span className="av2-label">Возраст (необязательно)</span>
+                          <input
+                            className="av2-input"
+                            inputMode="numeric"
+                            value={editAge}
+                            onChange={(e) => setEditAge(e.target.value.replace(/[^\d]/g, ''))}
+                            aria-label="Возраст (редактирование)"
+                          />
+                        </label>
+                        <label className="av2-field">
+                          <span className="av2-label">Пол (необязательно)</span>
+                          <div className="av2-row">
+                            <button
+                              type="button"
+                              className="av2-chip"
+                              aria-pressed={editSex === 'male'}
+                              aria-label="Пол: мужской"
+                              onClick={() => setEditSex((prev) => (prev === 'male' ? '' : 'male'))}
+                            >
+                              М
+                            </button>
+                            <button
+                              type="button"
+                              className="av2-chip"
+                              aria-pressed={editSex === 'female'}
+                              aria-label="Пол: женский"
+                              onClick={() => setEditSex((prev) => (prev === 'female' ? '' : 'female'))}
+                            >
+                              Ж
+                            </button>
+                          </div>
+                        </label>
+                      </div>
+                      <label className="av2-field" style={{ marginTop: 8 }}>
+                        <span className="av2-label">Заметка тренера</span>
+                        <input
+                          className="av2-input"
+                          value={editNote}
+                          onChange={(e) => setEditNote(e.target.value)}
+                          placeholder="Стиль, слабые места, травмы…"
+                          aria-label="Заметка тренера (редактирование)"
+                        />
+                      </label>
+                      <label className="av2-field" style={{ marginTop: 8 }}>
+                        <span className="av2-label">Уровень (необязательно)</span>
+                        <input
+                          className="av2-input"
+                          value={editLevel}
+                          onChange={(e) => setEditLevel(e.target.value)}
+                          placeholder="novice / intermediate / pro"
+                          aria-label="Уровень (редактирование)"
+                        />
+                      </label>
+                      <div className="av2-row" style={{ marginTop: 8 }}>
+                        <button
+                          type="button"
+                          className="av2-btn av2-btn-primary"
+                          onClick={() => saveEdit(row.athlete.id)}
+                        >
+                          Сохранить атлета
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {athletePlans.length > 0 ? (
+                    <div className="av2-stack" style={{ marginTop: 8 }}>
+                      {athletePlans.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="av2-row av2-row-between"
+                          data-arm="v3-coach-plan"
+                          data-plan-id={entry.id}
+                        >
+                          <div>
+                            <strong>{entry.title}</strong>{' '}
+                            <span className="av2-sub">
+                              {entry.weeks} нед · {entry.totalSets} сетов · {entry.savedAt}
+                            </span>
+                          </div>
+                          <div className="av2-actions">
+                            {props.onOpenPlan ? (
+                              <button
+                                type="button"
+                                className="av2-btn"
+                                onClick={() => props.onOpenPlan?.(JSON.parse(JSON.stringify(entry.plan)) as ArmPlan)}
+                              >
+                                Открыть
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="av2-btn av2-btn-danger"
+                              onClick={() => commit(removeArmCoachPlan(ws, entry.id), 'План удалён.')}
+                            >
+                              Удалить
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="av2-sub" style={{ marginTop: 6 }}>
+                      Планов пока нет.
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -296,10 +448,6 @@ export function ArmCoachWorkspaceCard(props: { plan?: ArmPlan | null; onToast?: 
       </div>
     </div>
   );
-}
-
-function promptNoteDefault(): string {
-  return 'Заметка тренера';
 }
 
 /** ARM-R26: импорт протокола соревнований (текст/JSON + OCR изображения/PDF через существующий пайплайн). */
@@ -375,15 +523,26 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
       return;
     }
     try {
-      const before = loadPlatformLog().length;
-      const log = importArmProtocolToPlatform(preview, sex);
-      const added = Math.max(0, log.length - before);
-      if (added === 0) {
-        setMsg('Журнал платформы не обновлён (хранилище недоступно или лимит записей).');
+      const res = importArmProtocolToPlatformDetailed(preview, sex);
+      const total = preview.result.entries.length;
+      if (res.savedCount === 0) {
+        setMsg('Журнал платформы не обновлён (хранилище недоступно или запись отклонена).');
+        return;
+      }
+      if (!res.ok) {
+        // Частичная запись: не выдаём за полный успех и блокируем повтор, чтобы не плодить дубли.
+        setSaved(true);
+        setMsg(
+          `Сохранено частично: ${res.savedCount}/${total} попыток (сбой Storage). Проверьте журнал платформы; повторная запись отключена.`,
+        );
         return;
       }
       setSaved(true);
-      setMsg(`Сохранено в журнал платформы: добавлено записей ${added}.`);
+      setMsg(
+        res.added >= total
+          ? `Сохранено в журнал платформы: добавлено записей ${res.added}.`
+          : `Сохранено в журнал платформы: попыток ${total} (лимит 52 — старые записи вытеснены).`,
+      );
       props.onToast?.('Протокол сохранён в журнал платформы.');
     } catch (e: any) {
       setMsg(`Не удалось сохранить: ${String(e?.message || e)}`);
@@ -505,9 +664,27 @@ export function ArmBackupRestoreCard() {
       }
       const healthSet = new Set<string>(ARM_HEALTH_STORAGE_KEYS as readonly string[]);
       const consent = armConsentGranted();
-      const allArmKeys = listArmBackupKeys().filter((k) => k.startsWith('he_arm_') && k !== 'he_arm_consent_v1');
-      const keys = consent ? allArmKeys : allArmKeys.filter((k) => !healthSet.has(k));
-      const skippedHealth = allArmKeys.length - keys.length;
+      // listArmBackupKeys уже включает he_pl_runtime только для track='arm' (и не отдаёт
+      // health-ключи без согласия); маркер согласия не синхронизируем.
+      const allArmKeys = listArmBackupKeys().filter(
+        (k) => (k.startsWith('he_arm_') || k === 'he_pl_runtime') && k !== 'he_arm_consent_v1',
+      );
+      const keys = consent ? allArmKeys : allArmKeys.filter((k) => k === 'he_pl_runtime' || !healthSet.has(k));
+      // listArmBackupKeys не отдаёт health-ключи без согласия, поэтому фактически
+      // пропущенные health-ключи считаем по localStorage (для честной подсказки пользователю).
+      let skippedHealth = 0;
+      if (!consent) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && healthSet.has(k)) skippedHealth++;
+            }
+          }
+        } catch {
+          skippedHealth = 0;
+        }
+      }
       kv.touchKvKeys(keys);
       const changed = await kv.syncKvNow();
       const st = kv.getKvSyncState();
@@ -624,15 +801,18 @@ export function ArmBackupRestoreCard() {
             style={{ display: 'none' }}
             aria-label="Файл бэкапа"
             onChange={async (e) => {
-              const f = e.target.files?.[0];
+              const input = e.currentTarget as HTMLInputElement;
+              const f = input.files?.[0];
               if (!f) return;
+              // Сбрасываем значение до await: после await синтетическое событие React
+              // очищает currentTarget, и повторный выбор того же файла не сработал бы.
+              input.value = '';
               try {
                 setBackupText(await f.text());
                 setMsg('Файл бэкапа загружен — проверьте и восстановите.');
               } catch (err: any) {
                 setMsg(`Не удалось прочитать файл: ${String(err?.message || err)}`);
               }
-              e.currentTarget.value = '';
             }}
           />
           <button type="button" className="av2-btn" onClick={() => fileRef.current?.click()}>

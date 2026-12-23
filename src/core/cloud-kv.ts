@@ -24,6 +24,7 @@
  */
 
 import { db, putSpaceRecords } from './db';
+import { ARM_CONSENT_KEY, ARM_HEALTH_STORAGE_KEYS } from '../engines/arm/arm-consent';
 import {
   DATA_SPACE_KEY,
   HOME_SPACE_ID,
@@ -706,12 +707,23 @@ export function _resetKvForTests(): void {
 /* Чистые хелперы (покрыты тестами)                                    */
 /* ------------------------------------------------------------------ */
 
+const ARM_HEALTH_KEY_SET = new Set<string>(ARM_HEALTH_STORAGE_KEYS as readonly string[]);
+
 export function isKvExcludedKey(k: string): boolean {
   // Ключ может прийти физическим (из облака): исключения заданы логическими именами.
   const key = toLogicalKey(k);
   if (EXCLUDED_KEYS.has(key)) return true;
   for (const p of EXCLUDED_PREFIXES) {
     if (key.startsWith(p)) return true;
+  }
+  // ARM health-ключи не уезжают в облако и не подтягиваются из него без явного
+  // согласия ARM на этом устройстве (локальный маркер he_arm_consent_v1 === '1').
+  if (ARM_HEALTH_KEY_SET.has(key)) {
+    try {
+      if (typeof localStorage === 'undefined' || localStorage.getItem(ARM_CONSENT_KEY) !== '1') return true;
+    } catch {
+      return true;
+    }
   }
   return false;
 }

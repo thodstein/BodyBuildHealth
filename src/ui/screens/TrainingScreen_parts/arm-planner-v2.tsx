@@ -5,10 +5,11 @@ import type { ArmBuilderInput, ArmPlan } from '../../../engines/arm/arm-types';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { buildArmPlan } from '../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../engines/arm/arm-finalize.engine';
-import { refreshArmPlanSnapshot } from '../../../engines/arm/arm-plan-snapshot.engine';
+import { armPlanSnapshotId, refreshArmPlanSnapshot } from '../../../engines/arm/arm-plan-snapshot.engine';
 import { attachArmExplanations } from '../../../engines/arm/arm-rationale.engine';
 import { ARM_GLOSSARY } from '../../../engines/arm/arm-glossary';
 import { buildArmQuickStartInput } from '../../../engines/arm/arm-compat';
+import { getArmFeatureFlags } from '../../../engines/arm/arm-feature-flags';
 import { migrateArmStorage } from '../../../engines/arm/arm-storage-migrations';
 import { ArmAnnualTimelineV2 } from './arm-annual-timeline-v2';
 import { ArmPedCard, ArmPedConsole, type ArmPedUiPatch } from './arm-ped-ui';
@@ -53,9 +54,18 @@ function readMode(): Mode {
   }
 }
 
-function persistPlan(plan: ArmPlan) {
+function persistPlan(plan: ArmPlan): boolean {
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(LAST_PLAN_KEY, JSON.stringify(plan));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearLastPlan() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(LAST_PLAN_KEY);
   } catch {
     /* ignore */
   }
@@ -162,15 +172,17 @@ function defaultForm(): Partial<ArmBuilderInput> {
   };
 }
 
-function buildFinalPlan(input: ArmBuilderInput): ArmPlan {
+function buildFinalPlan(input: ArmBuilderInput, withExplanations = true): ArmPlan {
   const built = buildArmPlan(input);
   const finalized = finalizeArmPlan(built, { level: String(input.level || 'intermediate') });
-  const refreshed = refreshArmPlanSnapshot(finalized, String(input.level || 'intermediate'));
-  return attachArmExplanations(refreshed, input);
+  const withExp = withExplanations ? attachArmExplanations(finalized, input) : finalized;
+  // Снимок считаем ПОСЛЕ attach объяснений: planSnapshotId должен совпадать с финальным планом.
+  return refreshArmPlanSnapshot(withExp, String(input.level || 'intermediate')) as ArmPlan;
 }
 
 export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => void }) {
-  const [mode, setModeState] = useState<Mode>(() => readMode());
+  const [flags] = useState(() => getArmFeatureFlags());
+  const [mode, setModeState] = useState<Mode>(() => (flags.armModes ? readMode() : 'standard'));
   const [screen, setScreen] = useState<Screen>('home');
   const [form, setForm] = useState<Partial<ArmBuilderInput>>(() => defaultForm());
   const [plan, setPlan] = useState<ArmPlan | null>(() => readLastPlan());
@@ -203,7 +215,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
     }
   }, [mode]);
 
-  const setMode = useCallback((m: Mode) => setModeState(m), []);
+  const setMode = useCallback((m: Mode) => setModeState(flags.armModes ? m : 'standard'), [flags.armModes]);
   const patch = useCallback((p: Partial<ArmBuilderInput>) => setForm((prev) => ({ ...prev, ...p })), []);
   const flash = useCallback((msg: string) => {
     setToast(msg);
@@ -246,12 +258,14 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
       setError(null);
       setTimeout(() => {
         try {
-          const next = buildFinalPlan({ ...baseInput, mode, inputVersion: 2 });
-          persistPlan(next);
+          const next = buildFinalPlan({ ...baseInput, mode, inputVersion: 2 }, flags.armExplanations);
+          const persisted = persistPlan(next);
           setPlan(next);
           setScreen('plan');
           flash(
-            `План собран: ${next.weeks.length} нед, ${next.weeks.reduce((a, w) => a + w.sessions.length, 0)} сессий.`,
+            `План собран: ${next.weeks.length} нед, ${next.weeks.reduce((a, w) => a + w.sessions.length, 0)} сессий.${
+              persisted ? '' : ' Внимание: не удалось сохранить план в Storage.'
+            }`,
           );
         } catch (e: any) {
           setError(String(e?.message || e));
@@ -260,18 +274,57 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         }
       }, 0);
     },
-    [form, mode, flash],
+    [form, mode, flash, flags],
   );
 
-  const applyProgramPlan = useCallback(
-    (p: ArmPlan) => {
-      persistPlan(p);
-      setPlan(p);
+  const applyPlanCore = useCallback(
+    (p: ArmPlan, message: string) => {
+      let next = p;
+      let enriched = false;
+      if (flags.armExplanations) {
+        const hasExplanations = Array.isArray((next as any).explanations) && (next as any).explanations.length > 0;
+        let firstExercise: any = null;
+        for (const wk of next.weeks || []) {
+          for (const sess of wk.sessions || []) {
+            if (Array.isArray(sess.exercises) && sess.exercises.length) {
+              firstExercise = sess.exercises[0];
+              break;
+            }
+          }
+          if (firstExercise) break;
+        }
+        const hasRationaleRefs =
+          !firstExercise || (Array.isArray(firstExercise.rationaleRefs) && firstExercise.rationaleRefs.length > 0);
+        if (!hasExplanations || !hasRationaleRefs) {
+          try {
+            next = attachArmExplanations(next, (next as any).inputSnapshot || undefined);
+            enriched = true;
+          } catch {
+            /* объяснения не должны блокировать применение программы */
+          }
+        }
+      }
+      const needsRefresh =
+        enriched ||
+        !(next as any).validation ||
+        !(next as any).planSnapshotId ||
+        (next as any).planSnapshotId !== armPlanSnapshotId(next);
+      if (needsRefresh) {
+        try {
+          const level = String((next as any).level || (next as any).inputSnapshot?.level || 'intermediate');
+          next = refreshArmPlanSnapshot(next, level) as ArmPlan;
+        } catch {
+          /* валидация опциональна */
+        }
+      }
+      const persisted = persistPlan(next);
+      setPlan(next);
       setScreen('plan');
-      flash('Готовая программа собрана.');
+      flash(persisted ? message : `${message} Внимание: не удалось сохранить план в Storage.`);
     },
-    [flash],
+    [flash, flags],
   );
+  const applyProgramPlan = useCallback((p: ArmPlan) => applyPlanCore(p, 'Готовая программа собрана.'), [applyPlanCore]);
 
   const applyPedPatch = useCallback((p: ArmPedUiPatch) => {
     setForm((prev) => ({
@@ -284,6 +337,31 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
   }, []);
 
   const activePlan = plan;
+  const libraryProfile = {
+    goal: form.goal ? String(form.goal) : undefined,
+    level: form.level ? String(form.level) : undefined,
+    technique: form.technique ? String(form.technique) : undefined,
+    weeks: Number(form.weeks) || undefined,
+    discipline: form.discipline ? String(form.discipline) : undefined,
+    daysPerWeek: Number(form.daysPerWeek) || undefined,
+    equipment: Array.isArray((form as any).equipment)
+      ? ((form as any).equipment as unknown[]).map((x) => String(x)).filter(Boolean)
+      : undefined,
+    gymProfileId:
+      form.gymProfileId === 'full_gym' || form.gymProfileId === 'home_minimal' || form.gymProfileId === 'travel'
+        ? form.gymProfileId
+        : undefined,
+    injuries: Array.isArray(form.injuries)
+      ? (form.injuries as unknown[])
+          .map((x: any) => (typeof x === 'string' ? x : String(x?.type || x?.id || '')))
+          .filter(Boolean)
+      : undefined,
+    weakPoints: Array.isArray(form.weakPoints)
+      ? (form.weakPoints as unknown[]).map((x) => String(x)).filter(Boolean)
+      : undefined,
+    sex: form.sex === 'female' ? ('female' as const) : form.sex === 'male' ? ('male' as const) : undefined,
+    ageYears: Number(form.ageYears) || undefined,
+  };
   const proInput = (): ArmBuilderInput => {
     const wm = parseJsonSafe<Record<string, number>>(proWorkMaxText, {});
     const bench = parseJsonSafe<Record<string, number>>(proBenchText, {});
@@ -312,20 +390,22 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           </div>
           <div className="av2-actions">
             <ArmOfflinePill />
-            <ArmModeSwitch value={mode} onChange={setMode} />
+            {flags.armModes ? <ArmModeSwitch value={mode} onChange={setMode} /> : null}
           </div>
         </div>
       </div>
       {toast ? <ArmNotice tone="ok">{toast}</ArmNotice> : null}
       <div className="av2-grid2">
-        <button type="button" className="av2-path-card" data-arm="v2-path-ready" onClick={() => setScreen('library')}>
-          <span className="av2-path-title">📚 Готовые программы</span>
-          <span className="av2-sub">
-            64 полные программы: армрестлинг, армлифтинг, гибрид, special. Фильтры, сравнение, «точно» или
-            «адаптировать».
-          </span>
-          <span className="av2-badge av2-badge-info">Путь A · библиотека</span>
-        </button>
+        {flags.armReadyPrograms ? (
+          <button type="button" className="av2-path-card" data-arm="v2-path-ready" onClick={() => setScreen('library')}>
+            <span className="av2-path-title">📚 Готовые программы</span>
+            <span className="av2-sub">
+              64 полные программы: армрестлинг, армлифтинг, гибрид, special. Фильтры, сравнение, «точно» или
+              «адаптировать».
+            </span>
+            <span className="av2-badge av2-badge-info">Путь A · библиотека</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className="av2-path-card"
@@ -355,7 +435,14 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
               <button type="button" className="av2-btn" onClick={() => setScreen('plan')}>
                 Открыть план
               </button>
-              <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setPlan(null)}>
+              <button
+                type="button"
+                className="av2-btn av2-btn-ghost"
+                onClick={() => {
+                  clearLastPlan();
+                  setPlan(null);
+                }}
+              >
                 Скрыть
               </button>
             </div>
@@ -758,7 +845,13 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           </div>
         ) : null}
 
-        {step === 3 ? <ArmPedCard ageYears={form.ageYears} sex={form.sex} onChange={applyPedPatch} /> : null}
+        {step === 3 ? (
+          flags.armPedContext ? (
+            <ArmPedCard ageYears={form.ageYears} sex={form.sex} onChange={applyPedPatch} />
+          ) : (
+            <ArmNotice tone="info">ПЭД-контекст отключён в настройках.</ArmNotice>
+          )
+        ) : null}
 
         {step === 4 ? (
           <div className="av2-card">
@@ -892,18 +985,20 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             ['import', 'Протокол'],
             ['backup', 'Бэкап'],
           ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={proTab === id}
-            className="av2-tab"
-            onClick={() => setProTab(id)}
-          >
-            {label}
-          </button>
-        ))}
+        )
+          .filter(([id]) => (id === 'ped' ? flags.armPedContext : id === 'library' ? flags.armReadyPrograms : true))
+          .map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={proTab === id}
+              className="av2-tab"
+              onClick={() => setProTab(id)}
+            >
+              {label}
+            </button>
+          ))}
         <button
           type="button"
           role="tab"
@@ -1188,13 +1283,17 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             </button>
           </div>
           <div style={{ marginTop: 12 }}>
-            <ArmMeasurementsCard
-              onApplyBench={(bench) => {
-                setProBenchText(JSON.stringify(bench));
-                patch({ bench: bench as any });
-                flash('Бенчмарки из единого профиля замеров применены.');
-              }}
-            />
+            {flags.armUnifiedMeasurements ? (
+              <ArmMeasurementsCard
+                onApplyBench={(bench) => {
+                  setProBenchText(JSON.stringify(bench));
+                  patch({ bench: bench as any });
+                  flash('Бенчмарки из единого профиля замеров применены.');
+                }}
+              />
+            ) : (
+              <ArmNotice tone="info">Единый профиль замеров отключён флагом (armUnifiedMeasurements).</ArmNotice>
+            )}
           </div>
         </div>
       ) : null}
@@ -1270,11 +1369,21 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           </div>
         </div>
       ) : null}
-      {proTab === 'ped' ? <ArmPedConsole ageYears={form.ageYears} sex={form.sex} onChange={applyPedPatch} /> : null}
-      {proTab === 'coach' ? <ArmCoachWorkspaceCard plan={activePlan} onToast={flash} /> : null}
+      {flags.armPedContext && proTab === 'ped' ? (
+        <ArmPedConsole ageYears={form.ageYears} sex={form.sex} onChange={applyPedPatch} />
+      ) : null}
+      {proTab === 'coach' ? (
+        <ArmCoachWorkspaceCard
+          plan={activePlan}
+          onToast={flash}
+          onOpenPlan={(p) => applyPlanCore(p, 'План атлета открыт.')}
+        />
+      ) : null}
       {proTab === 'import' ? <ArmProtocolImportCard onToast={flash} /> : null}
       {proTab === 'backup' ? <ArmBackupRestoreCard /> : null}
-      {proTab === 'library' ? <ArmProgramLibraryV2 onPickPlan={applyProgramPlan} onToast={flash} /> : null}
+      {flags.armReadyPrograms && proTab === 'library' ? (
+        <ArmProgramLibraryV2 profile={libraryProfile} onPickPlan={applyProgramPlan} onToast={flash} />
+      ) : null}
       {proTab === 'year' ? (
         <ArmAnnualTimelineV2
           initialWeeks={Number(form.weeks) || 16}
@@ -1293,6 +1402,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             onBack={() => setProTab('data')}
             onUpdatePlan={(p) => setActivePlanAndPersist(p, setPlan, persistPlan)}
             onToast={flash}
+            runtimeEnabled={flags.armRuntimeBridge}
           />
         ) : (
           <ArmNotice tone="info">План ещё не собран. Нажмите «Собрать план» или откройте библиотеку.</ArmNotice>
@@ -1302,8 +1412,10 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         activePlan ? (
           <ArmPlanViewerV2
             plan={activePlan}
+            initialTab="export"
             onUpdatePlan={(p) => setActivePlanAndPersist(p, setPlan, persistPlan)}
             onToast={flash}
+            runtimeEnabled={flags.armRuntimeBridge}
           />
         ) : (
           <ArmNotice tone="info">Сначала соберите план — затем доступен экспорт.</ArmNotice>
@@ -1336,20 +1448,29 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
     <ArmErrorBoundary>
       <div className="arm-v2 train-arm" data-arm="v2-app">
         {screen === 'home' ? renderHome() : null}
-        {screen === 'library' ? (
-          <ArmProgramLibraryV2 onBack={() => setScreen('home')} onPickPlan={applyProgramPlan} onToast={flash} />
+        {screen === 'library' && flags.armReadyPrograms ? (
+          <ArmProgramLibraryV2
+            profile={libraryProfile}
+            onBack={() => setScreen('home')}
+            onPickPlan={applyProgramPlan}
+            onToast={flash}
+          />
         ) : null}
         {screen === 'fast' ? renderFast() : null}
         {screen === 'standard' ? renderStandard() : null}
         {screen === 'pro' ? renderPro() : null}
         {screen === 'year' ? renderYear() : null}
         {screen === 'plan' && activePlan ? (
-          <ArmPlanViewerV2
-            plan={activePlan}
-            onBack={() => setScreen(mode === 'pro' ? 'pro' : mode === 'fast' ? 'fast' : 'standard')}
-            onUpdatePlan={(p) => setActivePlanAndPersist(p, setPlan, persistPlan)}
-            onToast={flash}
-          />
+          <>
+            {toast ? <ArmNotice tone="ok">{toast}</ArmNotice> : null}
+            <ArmPlanViewerV2
+              plan={activePlan}
+              onBack={() => setScreen(mode === 'pro' ? 'pro' : mode === 'fast' ? 'fast' : 'standard')}
+              onUpdatePlan={(p) => setActivePlanAndPersist(p, setPlan, persistPlan)}
+              onToast={flash}
+              runtimeEnabled={flags.armRuntimeBridge}
+            />
+          </>
         ) : null}
         {screen === 'plan' && !activePlan ? (
           <ArmNotice tone="warn">План не найден — вернитесь на главную и соберите его.</ArmNotice>
@@ -1372,9 +1493,26 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
   );
 }
 
-function setActivePlanAndPersist(plan: ArmPlan, setPlan: (p: ArmPlan) => void, persist: (p: ArmPlan) => void) {
-  setPlan(plan);
-  persist(plan);
+export function setActivePlanAndPersist(plan: ArmPlan, setPlan: (p: ArmPlan) => void, persist: (p: ArmPlan) => void) {
+  let next = plan;
+  try {
+    const level = String((plan as any)?.level || (plan as any)?.inputSnapshot?.level || 'intermediate');
+    const hadExplanations = Array.isArray((plan as any)?.explanations) && (plan as any).explanations.length > 0;
+    // Сначала explanations, затем snapshot: planSnapshotId хеширует explanations/refs.
+    let prepared: ArmPlan = plan;
+    if (hadExplanations) {
+      try {
+        prepared = attachArmExplanations(plan, (plan as any)?.inputSnapshot || undefined);
+      } catch {
+        prepared = plan;
+      }
+    }
+    next = refreshArmPlanSnapshot(prepared, level) as ArmPlan;
+  } catch {
+    next = plan;
+  }
+  setPlan(next);
+  persist(next);
 }
 
 export default ArmPlannerV2;

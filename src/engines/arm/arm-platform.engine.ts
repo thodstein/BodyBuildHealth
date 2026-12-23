@@ -311,16 +311,16 @@ export function loadPlatformLog(): PlatformLogEntry[] {
   }
 }
 
-export function savePlatformLogEntry(input: {
+export function savePlatformLogEntryResult(input: {
   implement?: string;
   sex?: string;
   weightKg: number;
   success: boolean;
   dateIso?: string;
-}): PlatformLogEntry[] {
-  if (!armConsentGranted()) return [];
+}): { log: PlatformLogEntry[]; saved: boolean } {
+  if (!armConsentGranted()) return { log: [], saved: false };
   const w = Number(input.weightKg);
-  if (!Number.isFinite(w) || w <= 0) return loadPlatformLog();
+  if (!Number.isFinite(w) || w <= 0) return { log: loadPlatformLog(), saved: false };
   const implement = input.implement || 'rolling_thunder';
   const wr = platformWrFor(implement, input.sex || 'male');
   const entry: PlatformLogEntry = {
@@ -334,7 +334,19 @@ export function savePlatformLogEntry(input: {
   try {
     localStorage.setItem(PLATFORM_LOG_KEY, JSON.stringify(next));
   } catch {
-    /* noop */
+    // Запись не удалась (квота/приватный режим): возвращаем фактически сохранённый
+    // журнал и saved:false — вызывающий видит, что запись не persistнулась.
+    return { log: loadPlatformLog(), saved: false };
   }
-  return next;
+  return { log: next, saved: true };
+}
+
+export function savePlatformLogEntry(input: {
+  implement?: string;
+  sex?: string;
+  weightKg: number;
+  success: boolean;
+  dateIso?: string;
+}): PlatformLogEntry[] {
+  return savePlatformLogEntryResult(input).log;
 }

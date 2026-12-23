@@ -276,13 +276,30 @@ export function restoreArmBackup(
   }
   let restored = 0;
   let snapshot: Array<[string, string]> | null = null;
+  let snapshotNewKeys: string[] | null = null;
   try {
     if (!dryRun && opts.mode === 'replace') {
       const toRemove: string[] = [];
       for (let i = 0; i < s.length; i++) {
         const k = s.key(i);
-        if (!k || !isArmBackupKey(k)) continue;
+        if (!k) continue;
+        // he_pl_runtime: чужой трек не трогаем; ARM-runtime при replace удаляем,
+        // если бэкап его не содержит (иначе осталась бы устаревшая ARM-неделя).
+        if (k === 'he_pl_runtime') {
+          try {
+            const raw = s.getItem(k);
+            const rt = raw ? JSON.parse(raw) : null;
+            if (rt && String(rt.track || '').toLowerCase() === 'arm') toRemove.push(k);
+          } catch {
+            /* битый runtime — не трогаем */
+          }
+          continue;
+        }
+        if (!isArmBackupKey(k)) continue;
         if (k === ARM_CONSENT_KEY || k === 'he_arm_feature_flags_v1') continue;
+        // Без согласия health-ключи не удаляем (их и не восстанавливаем) — иначе replace
+        // молча уничтожал бы health-данные, исключённые из восстановления.
+        if (!consent && HEALTH_KEYS.has(k)) continue;
         toRemove.push(k);
       }
       snapshot = [];
@@ -292,16 +309,41 @@ export function restoreArmBackup(
       }
       for (const k of toRemove) s.removeItem(k);
     }
+    const newKeys: string[] = [];
+    const snapshotKeys = new Set((snapshot || []).map(([k]) => k));
     for (const [k, v] of toWrite) {
-      if (!dryRun) s.setItem(k, v);
+      if (k === 'he_pl_runtime') {
+        // Не перезаписываем активный runtime чужого трека (bb/pl/…): читаем текущее значение.
+        try {
+          const cur = s.getItem(k);
+          if (cur) {
+            const parsed = JSON.parse(cur);
+            const track = String(parsed?.track || '').toLowerCase();
+            if (track && track !== 'arm') {
+              warnings.push('he_pl_runtime активного другого трека не перезаписан.');
+              continue;
+            }
+          }
+        } catch {
+          /* битый/пустой runtime можно заменить ARM-значением */
+        }
+      }
+      if (!dryRun) {
+        if (!snapshotKeys.has(k) && typeof s.getItem(k) !== 'string') newKeys.push(k);
+        s.setItem(k, v);
+      }
       restored++;
     }
+    if (!dryRun && newKeys.length) snapshotNewKeys = newKeys;
   } catch (e: any) {
     errors.push(`Ошибка записи: ${String(e?.message || e)}`);
-    if (!dryRun && snapshot && snapshot.length > 0) {
+    if (!dryRun) {
       try {
-        for (const [k, v] of snapshot) s.setItem(k, v);
-        warnings.push('Выполнен откат к состоянию до восстановления.');
+        for (const k of snapshotNewKeys || []) s.removeItem(k);
+        for (const [k, v] of snapshot || []) s.setItem(k, v);
+        if ((snapshot && snapshot.length > 0) || (snapshotNewKeys && snapshotNewKeys.length > 0)) {
+          warnings.push('Выполнен откат к состоянию до восстановления.');
+        }
       } catch {
         warnings.push('Не удалось выполнить откат после ошибки записи.');
       }

@@ -3,6 +3,7 @@ import type { ArmPlan, ArmWeek, ArmExercise } from '../../../engines/arm/arm-typ
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { armExerciseWhy, armExerciseWhyText } from '../../../engines/arm/arm-exercise-why';
 import { armExerciseQuality } from '../../../engines/arm/arm-exercise-quality';
+import { armExerciseInstruction } from '../../../engines/arm/arm-exercise-instructions';
 import {
   armCoachReportFileName,
   armPlanExportBlockReasons,
@@ -32,6 +33,45 @@ import { ArmVideoTracker } from './arm-video-tracker';
 import { ArmBadge, ArmNotice, ArmSheet } from './arm-ui-states';
 
 const VARIANT_KEY = 'he_arm_plan_variants_v2';
+
+const INST_EVIDENCE_RU: Record<string, string> = {
+  practice: 'практика (с PMID/DOI)',
+  heuristic: 'эвристика',
+  project_method: 'методика проекта',
+};
+
+type ArmPlanVariantV2 = {
+  id: string;
+  name: string;
+  sets: number;
+  week: number;
+  savedAtIso?: string;
+  plan?: ArmPlan;
+};
+
+function normalizeArmVariants(raw: unknown): ArmPlanVariantV2[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ArmPlanVariantV2[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const v = item as any;
+    if (typeof v.id !== 'string' || !v.id) continue;
+    const next: ArmPlanVariantV2 = {
+      id: v.id,
+      name: typeof v.name === 'string' && v.name ? v.name : 'Вариант',
+      sets: Number.isFinite(Number(v.sets)) ? Number(v.sets) : 0,
+      week: Number.isFinite(Number(v.week)) && Number(v.week) > 0 ? Number(v.week) : 1,
+    };
+    if (typeof v.savedAtIso === 'string' && v.savedAtIso) next.savedAtIso = v.savedAtIso;
+    if (v.plan && typeof v.plan === 'object' && Array.isArray(v.plan.weeks)) next.plan = v.plan as ArmPlan;
+    out.push(next);
+  }
+  return out.slice(-10);
+}
+
+function sourceRefKey(s: any): string {
+  return [s?.label || s?.title || '', s?.url || '', s?.pmid || '', s?.doi || ''].join('|');
+}
 
 function allWeekSets(plan: ArmPlan, week: number): number {
   const wk = plan.weeks?.find((w) => Number(w.week) === week);
@@ -91,6 +131,7 @@ export function ArmWhySheet(props: {
     scope: 'plan' | 'week' | 'session' | 'exercise';
     week?: number;
     sessionIdx?: number;
+    sessionRefs?: string[];
     ex?: ArmExercise;
     title?: string;
   } | null;
@@ -99,24 +140,77 @@ export function ArmWhySheet(props: {
   const [tab, setTab] = useState<'why' | 'how' | 'load' | 'subs' | 'src'>('why');
   const { plan, target } = props;
   if (!target) return null;
+  const sessionRefs = Array.isArray(target.sessionRefs) ? target.sessionRefs : [];
+  const sessionRefPattern = new RegExp(`^w${target.week}-d\\d+-.*-s${target.sessionIdx}$`);
   const scoped = (Array.isArray(plan.explanations) ? plan.explanations : []).filter((e: any) => {
     if (!e) return false;
     if (target.scope === 'plan') return e.scope === 'plan';
     if (target.scope === 'week') return e.scope === 'week' && Number(e.week ?? e.refId) === Number(target.week);
-    if (target.scope === 'session')
+    if (target.scope === 'session') {
+      if (e.scope !== 'session') return false;
+      if (sessionRefs.includes(e.id)) return true;
+      const ref = typeof e.refId === 'string' ? e.refId : '';
       return (
-        e.scope === 'session' &&
-        Number(e.week ?? e.week) === Number(target.week) &&
-        (e.sessionIndex === target.sessionIdx || e.refId === `w${target.week}-s${target.sessionIdx}`)
+        sessionRefPattern.test(ref) ||
+        ref === `w${target.week}-s${target.sessionIdx}` ||
+        (e.sessionIndex === target.sessionIdx && Number(e.week) === Number(target.week))
       );
+    }
     return e.scope === 'exercise';
   });
   const ex = target.ex;
   const exList = ex ? exerciseExplanations(plan, ex) : [];
-  const exp = target.scope === 'exercise' ? exList[0] || scoped[0] : scoped[0];
+  const exp = target.scope === 'exercise' ? exList[0] : scoped[0];
   const why = ex ? armExerciseWhy(ex.exerciseId || '') : null;
   const qual = ex ? armExerciseQuality(ex.exerciseId || '') : null;
+  const inst = ex ? armExerciseInstruction(ex.exerciseId || '') : null;
   const planWhyLines = Array.isArray(plan.rationale) ? plan.rationale : [];
+  const howCues: string[] = inst
+    ? Array.from(
+        new Set(
+          [...inst.cues, ...(Array.isArray(exp?.cues) ? exp.cues : []), ...(Array.isArray(why?.cues) ? why.cues : [])]
+            .map((c) => String(c ?? '').trim())
+            .filter(Boolean),
+        ),
+      )
+    : Array.isArray(exp?.cues) && exp.cues.length
+      ? exp.cues
+      : why?.cues?.length
+        ? why.cues
+        : [];
+  const howMistakes: string[] = inst
+    ? Array.from(
+        new Set(
+          [...(Array.isArray(exp?.mistakes) ? exp.mistakes : []), ...inst.mistakes]
+            .map((c) => String(c ?? '').trim())
+            .filter(Boolean),
+        ),
+      )
+    : Array.isArray(exp?.mistakes) && exp.mistakes.length
+      ? exp.mistakes
+      : [];
+  const srcExps: any[] = target.scope === 'exercise' ? (exList.length ? exList : exp ? [exp] : []) : scoped;
+  const sources: any[] = [];
+  const seenSourceKeys = new Set<string>();
+  const inputRefs: string[] = [];
+  const evidenceLevels: string[] = [];
+  for (const e of srcExps) {
+    for (const s of Array.isArray(e?.sources) ? e.sources : []) {
+      if (!s) continue;
+      const key = sourceRefKey(s);
+      if (seenSourceKeys.has(key)) continue;
+      seenSourceKeys.add(key);
+      sources.push(s);
+    }
+    for (const r of Array.isArray(e?.inputRefs) ? e.inputRefs : []) {
+      const v = String(r || '');
+      if (v && !inputRefs.includes(v)) inputRefs.push(v);
+    }
+    if (e?.evidence) {
+      const ev = String(e.evidence);
+      if (!evidenceLevels.includes(ev)) evidenceLevels.push(ev);
+    }
+  }
   const tabs: Array<{ id: typeof tab; label: string }> = [
     { id: 'why', label: 'Почему' },
     { id: 'how', label: 'Как делать' },
@@ -157,24 +251,65 @@ export function ArmWhySheet(props: {
     >
       {tab === 'why' ? (
         <div className="av2-stack">
-          {exp?.summary || exp?.title ? (
-            <p>
-              <strong>{exp.title}</strong>
-              {exp.summary ? ` — ${exp.summary}` : ''}
-            </p>
-          ) : null}
-          {Array.isArray(exp?.whyHere) && exp.whyHere.length ? (
-            <ul>
-              {exp.whyHere.map((l: string, i: number) => (
-                <li key={i}>{l}</li>
-              ))}
-            </ul>
-          ) : ex ? (
-            <p>
-              {why
-                ? armExerciseWhyText(ex.exerciseId || '')
-                : ex.rationale || ex.comment || 'Упражнение выбрано правилами движка для этой мышцы/дня.'}
-            </p>
+          {target.scope === 'exercise' && ex ? (
+            <>
+              {exp?.summary || exp?.title ? (
+                <p>
+                  <strong>{exp.title}</strong>
+                  {exp.summary ? ` — ${exp.summary}` : ''}
+                </p>
+              ) : null}
+              {Array.isArray(exp?.whyHere) && exp.whyHere.length ? (
+                <ul>
+                  {exp.whyHere.map((l: string, i: number) => (
+                    <li key={i}>{l}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>
+                  {why
+                    ? armExerciseWhyText(ex.exerciseId || '')
+                    : ex.rationale || ex.comment || 'Упражнение выбрано правилами движка для этой мышцы/дня.'}
+                </p>
+              )}
+              <p className="av2-sub">
+                Роль: {ex.role === 'primary' ? 'основное' : 'аксессуар'} · мышца:{' '}
+                {ARM_MUSCLE_RU[String(ex.muscle)] || ex.muscle}
+                {ex.workingAngle
+                  ? ` · угол: локоть ${ex.workingAngle.elbowDeg}°, ${ex.workingAngle.forearm}/${ex.workingAngle.wrist}`
+                  : ''}
+              </p>
+              {Array.isArray(exp?.bullets) && exp.bullets.length ? (
+                <ul>
+                  {exp.bullets.map((l: string, i: number) => (
+                    <li key={i}>{l}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          ) : scoped.length ? (
+            scoped.map((e: any, i: number) => (
+              <div key={e.id || i} data-arm="v2-why-item">
+                <p>
+                  <strong>{e.title}</strong>
+                  {e.summary ? ` — ${e.summary}` : ''}
+                </p>
+                {Array.isArray(e.whyHere) && e.whyHere.length ? (
+                  <ul>
+                    {e.whyHere.map((l: string, j: number) => (
+                      <li key={j}>{l}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {Array.isArray(e.bullets) && e.bullets.length ? (
+                  <ul>
+                    {e.bullets.map((l: string, j: number) => (
+                      <li key={j}>{l}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ))
           ) : (
             <ul>
               {planWhyLines.slice(0, 12).map((l, i) => (
@@ -182,22 +317,6 @@ export function ArmWhySheet(props: {
               ))}
             </ul>
           )}
-          {ex ? (
-            <p className="av2-sub">
-              Роль: {ex.role === 'primary' ? 'основное' : 'аксессуар'} · мышца:{' '}
-              {ARM_MUSCLE_RU[String(ex.muscle)] || ex.muscle}
-              {ex.workingAngle
-                ? ` · угол: локоть ${ex.workingAngle.elbowDeg}°, ${ex.workingAngle.forearm}/${ex.workingAngle.wrist}`
-                : ''}
-            </p>
-          ) : null}
-          {Array.isArray(exp?.bullets) && exp.bullets.length ? (
-            <ul>
-              {exp.bullets.map((l: string, i: number) => (
-                <li key={i}>{l}</li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       ) : null}
       {tab === 'how' ? (
@@ -205,25 +324,35 @@ export function ArmWhySheet(props: {
           {ex ? (
             <>
               <p>{why?.what || ex.name}</p>
-              {Array.isArray(exp?.cues) && exp.cues.length ? (
-                <ul>
-                  {exp.cues.map((c: string, i: number) => (
-                    <li key={i}>{c}</li>
-                  ))}
-                </ul>
-              ) : why?.cues?.length ? (
-                <ul>
-                  {why.cues.map((c, i) => (
-                    <li key={i}>{c}</li>
-                  ))}
-                </ul>
+              {inst ? (
+                <>
+                  <p>
+                    <strong>Исходное положение:</strong> {inst.setup}
+                  </p>
+                  <p>
+                    <strong>Как выполнять:</strong> {inst.execution}
+                  </p>
+                  <p>
+                    <strong>Дыхание:</strong> {inst.breathing}
+                  </p>
+                </>
               ) : null}
-              {why?.mistakes || exp?.mistakes?.length ? (
+              {howCues.length ? (
+                <div>
+                  <strong>Подсказки</strong>
+                  <ul>
+                    {howCues.map((c, i) => (
+                      <li key={i}>{c}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {howMistakes.length || why?.mistakes ? (
                 <div>
                   <strong>Типичные ошибки</strong>
-                  {exp?.mistakes?.length ? (
+                  {howMistakes.length ? (
                     <ul>
-                      {exp.mistakes.map((c: string, i: number) => (
+                      {howMistakes.map((c, i) => (
                         <li key={i}>{c}</li>
                       ))}
                     </ul>
@@ -232,7 +361,36 @@ export function ArmWhySheet(props: {
                   )}
                 </div>
               ) : null}
-              {why?.tempo ? <p className="av2-sub">Темп: {why.tempo}</p> : null}
+              {inst ? (
+                <>
+                  <div>
+                    <strong>Безопасность</strong>
+                    <ul>
+                      {inst.safety.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <strong>Альтернативы</strong>
+                    <ul>
+                      {inst.alternatives.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <p className="av2-sub">Отдых: {inst.rest}</p>
+                  <p className="av2-sub">Темп и акценты: {inst.tempo}</p>
+                </>
+              ) : why?.tempo ? (
+                <p className="av2-sub">Темп: {why.tempo}</p>
+              ) : null}
+              {inst ? (
+                <p className="av2-sub">
+                  Опора: {INST_EVIDENCE_RU[inst.evidence] || inst.evidence} ({inst.evidence})
+                  {inst.source ? ` · источник: ${inst.source}` : ''}
+                </p>
+              ) : null}
             </>
           ) : (
             <p>Выберите упражнение в плане, чтобы увидеть технику и подсказки.</p>
@@ -312,9 +470,9 @@ export function ArmWhySheet(props: {
       ) : null}
       {tab === 'src' ? (
         <div className="av2-stack">
-          {Array.isArray(exp?.sources) && exp.sources.length ? (
+          {sources.length ? (
             <ul>
-              {exp.sources.map((s: any, i: number) => (
+              {sources.map((s: any, i: number) => (
                 <li key={i}>
                   {s.label || s.title || 'Источник'}
                   {s.pmid ? ` · PMID ${s.pmid}` : ''}
@@ -327,10 +485,12 @@ export function ArmWhySheet(props: {
           ) : (
             <p className="av2-sub">Уровень доказательности: практика/эвристика проекта, если не указан PMID/DOI.</p>
           )}
-          {exp?.evidence ? <p className="av2-sub">Уровень: {String(exp.evidence)}</p> : null}
-          {Array.isArray(exp?.inputRefs) && exp.inputRefs.length ? (
-            <p className="av2-sub">Учитывались входы: {exp.inputRefs.join(', ')}</p>
+          {evidenceLevels.length ? (
+            <p className="av2-sub">Уровни доказательности: {evidenceLevels.join(', ')}</p>
+          ) : exp?.evidence ? (
+            <p className="av2-sub">Уровень: {String(exp.evidence)}</p>
           ) : null}
+          {inputRefs.length ? <p className="av2-sub">Учитывались входы: {inputRefs.join(', ')}</p> : null}
         </div>
       ) : null}
     </ArmSheet>
@@ -342,14 +502,18 @@ export function ArmPlanViewerV2(props: {
   onBack?: () => void;
   onUpdatePlan?: (next: ArmPlan) => void;
   onToast?: (msg: string) => void;
+  initialTab?: 'plan' | 'analysis' | 'edit' | 'notes' | 'export';
+  /** ARM-R22 флаг armRuntimeBridge: скрыть запуск недели в календарь/плеер. */
+  runtimeEnabled?: boolean;
 }) {
   const { plan } = props;
   const weeks = plan.weeks || [];
   const [week, setWeek] = useState<number>(() => Number(weeks[0]?.week) || 1);
-  const [tab, setTab] = useState<'plan' | 'analysis' | 'edit' | 'export' | 'notes'>('plan');
+  const [tab, setTab] = useState<'plan' | 'analysis' | 'edit' | 'export' | 'notes'>(props.initialTab || 'plan');
   const [whyTarget, setWhyTarget] = useState<any>(null);
   const [exportKind, setExportKind] = useState<'md' | 'csv' | 'json'>('md');
   const [exportMsg, setExportMsg] = useState<string | null>(null);
+  const [variantMsg, setVariantMsg] = useState<string | null>(null);
   const [runtimeMsg, setRuntimeMsg] = useState<string | null>(null);
   const [closedMsg, setClosedMsg] = useState<string | null>(null);
   const [annotations, setAnnotations] = useState<ArmAnnotation[]>(() => {
@@ -360,10 +524,10 @@ export function ArmPlanViewerV2(props: {
     }
   });
 
-  const [variants, setVariants] = useState<Array<{ id: string; name: string; sets: number; week: number }>>(() => {
+  const [variants, setVariants] = useState<ArmPlanVariantV2[]>(() => {
     try {
       const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(VARIANT_KEY) : null;
-      return raw ? JSON.parse(raw) : [];
+      return raw ? normalizeArmVariants(JSON.parse(raw)) : [];
     } catch {
       return [];
     }
@@ -509,21 +673,51 @@ export function ArmPlanViewerV2(props: {
     props.onToast?.(msg);
   };
 
-  const saveVariant = () => {
-    const item = {
-      id: `v-${Date.now()}`,
-      name: `Вариант · нед ${wk?.week || 1}`,
-      sets: allWeekSets(plan, Number(wk?.week) || 1),
-      week: Number(wk?.week) || 1,
-    };
-    const next = [...variants, item].slice(-10);
+  const persistVariants = (next: ArmPlanVariantV2[]): boolean => {
     setVariants(next);
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(VARIANT_KEY, JSON.stringify(next));
+      return true;
     } catch {
-      /* ignore */
+      return false;
     }
-    props.onToast?.('Вариант сохранён (сводка).');
+  };
+
+  const saveVariant = () => {
+    const item: ArmPlanVariantV2 = {
+      id: `v-${Date.now()}-${variants.length}`,
+      name: `Вариант · нед ${wk?.week || 1}`,
+      sets: allWeekSets(plan, Number(wk?.week) || 1),
+      week: Number(wk?.week) || 1,
+      savedAtIso: localIsoDate(),
+      plan: clonePlan(plan),
+    };
+    const next = [...variants, item].slice(-10);
+    const saved = persistVariants(next);
+    setVariantMsg(
+      saved
+        ? 'Вариант сохранён (с план-снимком).'
+        : 'Не удалось сохранить вариант: Storage переполнен/недоступен — после перезагрузки снимок пропадёт.',
+    );
+    props.onToast?.(
+      saved
+        ? 'Вариант сохранён (с план-снимком).'
+        : 'Не удалось сохранить вариант (Storage); снимок остался только в памяти.',
+    );
+  };
+
+  const loadVariant = (v: ArmPlanVariantV2) => {
+    if (!v.plan) return;
+    const restored = clonePlan(v.plan);
+    props.onUpdatePlan?.(restored);
+    if (restored.weeks?.some((w) => Number(w.week) === Number(v.week))) setWeek(Number(v.week));
+    props.onToast?.(`Вариант загружен: ${v.name}`);
+  };
+
+  const removeVariant = (id: string) => {
+    const saved = persistVariants(variants.filter((v) => v.id !== id));
+    setVariantMsg(saved ? 'Вариант удалён.' : 'Вариант удалён из памяти, но не сохранён в Storage.');
+    props.onToast?.(saved ? 'Вариант удалён.' : 'Вариант удалён из памяти, но не сохранён в Storage.');
   };
 
   return (
@@ -551,9 +745,11 @@ export function ArmPlanViewerV2(props: {
           >
             Почему такой план?
           </button>
-          <button type="button" className="av2-btn av2-btn-primary" onClick={handleRuntime}>
-            Начать неделю
-          </button>
+          {props.runtimeEnabled !== false ? (
+            <button type="button" className="av2-btn av2-btn-primary" onClick={handleRuntime}>
+              Начать неделю
+            </button>
+          ) : null}
         </div>
       </div>
       {runtimeMsg ? <ArmNotice tone="ok">{runtimeMsg}</ArmNotice> : null}
@@ -634,6 +830,7 @@ export function ArmPlanViewerV2(props: {
                       scope: 'session',
                       week: Number(wk.week),
                       sessionIdx: sIdx,
+                      sessionRefs: (sess as any).explanationRefs,
                       title: 'Почему эта сессия',
                     })
                   }
@@ -863,16 +1060,44 @@ export function ArmPlanViewerV2(props: {
                 Сохранить вариант
               </button>
             </div>
+            {variantMsg ? (
+              <ArmNotice tone={/Не удалось/i.test(variantMsg) ? 'warn' : 'ok'}>{variantMsg}</ArmNotice>
+            ) : null}
             {variants.length ? (
               <ul>
                 {variants
                   .slice(-5)
                   .reverse()
                   .map((v) => (
-                    <li key={v.id}>
-                      {v.name}: {v.sets} сетов (нед {v.week}) · разница с текущей:{' '}
-                      {v.sets - allWeekSets(plan, Number(wk?.week) || 1) >= 0 ? '+' : ''}
-                      {v.sets - allWeekSets(plan, Number(wk?.week) || 1)}
+                    <li key={v.id} data-arm="v2-variant">
+                      <div className="av2-row av2-row-between">
+                        <span>
+                          {v.name}: {v.sets} сетов (нед {v.week}) · разница с текущей:{' '}
+                          {v.sets - allWeekSets(plan, Number(wk?.week) || 1) >= 0 ? '+' : ''}
+                          {v.sets - allWeekSets(plan, Number(wk?.week) || 1)}
+                          {v.savedAtIso ? ` · ${v.savedAtIso}` : ''}
+                        </span>
+                        <span className="av2-row">
+                          {v.plan ? (
+                            <button
+                              type="button"
+                              className="av2-btn"
+                              onClick={() => loadVariant(v)}
+                              aria-label={`Загрузить вариант: ${v.name}`}
+                            >
+                              Загрузить
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="av2-btn av2-btn-ghost"
+                            onClick={() => removeVariant(v.id)}
+                            aria-label={`Удалить вариант: ${v.name}`}
+                          >
+                            Удалить
+                          </button>
+                        </span>
+                      </div>
                     </li>
                   ))}
               </ul>

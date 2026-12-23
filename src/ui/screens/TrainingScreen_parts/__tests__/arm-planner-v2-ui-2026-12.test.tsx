@@ -20,6 +20,7 @@ const NEW_FILES = [
   'arm-annual-timeline-v2.tsx',
   'arm-ui-states.tsx',
   'arm-planner-entry.tsx',
+  'arm-v3-tools.tsx',
 ];
 const NEW_CSS = ['arm-design-v2.css'];
 

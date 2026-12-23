@@ -12,10 +12,9 @@ import {
   parseArmResultCsv,
   parseArmResultJson,
   normalizeArmImplement,
-  applyArmResultImport,
   type ArmResultImportResult,
 } from './arm-result-import.engine';
-import type { PlatformLogEntry } from './arm-platform.engine';
+import { loadPlatformLog, savePlatformLogEntryResult, type PlatformLogEntry } from './arm-platform.engine';
 import { isIsoDate, localIsoDate } from '../../core/local-date';
 
 export interface ArmProtocolImportPreview {
@@ -315,12 +314,64 @@ export function parseArmProtocolText(
   };
 }
 
+export interface ArmProtocolPlatformImportResult {
+  ok: boolean;
+  savedCount: number;
+  added: number;
+  log: PlatformLogEntry[];
+  error?: string;
+}
+
+/**
+ * Сохранение протокола в журнал платформы с честным результатом по каждой попытке:
+ * учитывает квоту/сбой Storage, лимит 52 (вытеснение старых) и дубликаты.
+ */
+export function importArmProtocolToPlatformDetailed(
+  preview: ArmProtocolImportPreview,
+  sex = 'male',
+): ArmProtocolPlatformImportResult {
+  const log0 = loadPlatformLog();
+  if (!preview || preview.result.errors.length > 0 || preview.result.entries.length === 0) {
+    return { ok: false, savedCount: 0, added: 0, log: log0, error: 'Нет валидных попыток для сохранения.' };
+  }
+  if (!preview.result.implement) {
+    return { ok: false, savedCount: 0, added: 0, log: log0, error: 'Не указан снаряд.' };
+  }
+  let log = log0;
+  let savedCount = 0;
+  let added = 0;
+  for (const entry of preview.result.entries) {
+    const res = savePlatformLogEntryResult({
+      implement: preview.result.implement,
+      sex,
+      weightKg: entry.weightKg,
+      success: entry.success,
+      dateIso: preview.result.dateIso,
+    });
+    if (res.saved) {
+      savedCount++;
+      added += Math.max(0, res.log.length - log.length);
+    }
+    log = res.log;
+  }
+  const ok = savedCount === preview.result.entries.length;
+  return {
+    ok,
+    savedCount,
+    added,
+    log,
+    ...(ok
+      ? {}
+      : { error: savedCount === 0 ? 'Журнал не обновлён (Storage/согласие).' : 'Сохранено частично (сбой Storage).' }),
+  };
+}
+
 /** Сохранение разобранного протокола в платформенный журнал (пользователь подтвердил). */
 export function importArmProtocolToPlatform(preview: ArmProtocolImportPreview, sex = 'male'): PlatformLogEntry[] {
   if (!preview || preview.result.errors.length > 0 || preview.result.entries.length === 0) {
     return [];
   }
-  return applyArmResultImport(preview.result, sex);
+  return importArmProtocolToPlatformDetailed(preview, sex).log;
 }
 
 /**

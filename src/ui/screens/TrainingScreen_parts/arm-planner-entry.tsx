@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArmPlannerV2 } from './arm-planner-v2';
 import { ArmAutoConstructor } from './ArmAutoConstructor';
+import { isArmFeatureEnabled } from '../../../engines/arm/arm-feature-flags';
 
 /**
  * ARM-R09: точка входа ARM-планировщика в TrainingScreen.
@@ -8,7 +9,7 @@ import { ArmAutoConstructor } from './ArmAutoConstructor';
  * классический конструктор остаётся доступен кнопкой (все прежние PRO-инструменты).
  */
 export function ArmPlannerEntry(props: { onExit?: () => void }) {
-  const [legacy, setLegacy] = useState(false);
+  const [legacy, setLegacy] = useState(() => !isArmFeatureEnabled('armPlannerV2'));
   if (legacy) {
     return (
       <div data-arm="legacy-constructor">

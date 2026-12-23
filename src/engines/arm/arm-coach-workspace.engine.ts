@@ -185,6 +185,8 @@ export function updateArmCoachAthlete(
     const rawAge: any = (patch as any).ageYears;
     const ageCleared = rawAge === null || rawAge === '';
     const ageValid = !ageCleared && rawAge !== undefined && Number.isFinite(Number(rawAge));
+    const rawSex: any = (patch as any).sex;
+    const sexCleared = rawSex === null || rawSex === '';
     const next: ArmCoachAthlete = {
       ...a,
       ...(name ? { name } : {}),
@@ -195,6 +197,7 @@ export function updateArmCoachAthlete(
       updatedAt: safeStr(nowIso, 40) || a.updatedAt,
     };
     if (ageCleared) delete (next as any).ageYears;
+    if (sexCleared) delete (next as any).sex;
     return next;
   });
   return { ...base, athletes };
