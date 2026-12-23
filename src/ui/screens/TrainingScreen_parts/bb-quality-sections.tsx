@@ -715,7 +715,8 @@ export const BbQualitySafetySection: React.FC<BbQualitySafetySectionProps> = ({
                     </button>
                     <div style={{ display: safetyDistributionOpen ? 'block' : 'none', padding:'8px 10px' }}>
                      <div style={{ fontSize:10, fontWeight:800, color:'var(--info, #60a5fa)', letterSpacing:0.3, textTransform:'uppercase', marginBottom:6 }}>4 · Недельное распределение — восстановление суставов</div>
-                    <div style={{ display:'grid', gridTemplateColumns:'repeat(7,1fr)', gap:4, marginBottom:8 }}>
+                    <div style={{ overflowX: 'auto', marginBottom: 8 }}>
+                    <div style={{ display:'grid', gridTemplateColumns:'repeat(7, minmax(60px, 1fr))', gap:4, minWidth: 444 }}>
                       {ld.weekPlan.map((d:any)=> (
                         <div key={d.day} style={{ padding:'6px 4px', borderRadius:8, textAlign:'center', background: d.difficulty==='hard'?'rgba(239,68,68,0.10)': d.difficulty==='medium'?'rgba(245,158,11,0.10)': d.difficulty==='light'?'rgba(96,165,250,0.10)': d.difficulty==='rehab'?'rgba(168,85,247,0.10)':'rgba(255,255,255,0.04)', border:`1px solid ${d.difficulty==='hard'?'rgba(239,68,68,0.16)': d.difficulty==='medium'?'rgba(245,158,11,0.14)': d.difficulty==='light'?'rgba(96,165,250,0.12)':'rgba(255,255,255,0.06)'}` }}>
                           <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity:0.6 }}>Дн {d.day}</div>
@@ -723,6 +724,7 @@ export const BbQualitySafetySection: React.FC<BbQualitySafetySectionProps> = ({
                           {d.difficulty!=='off' && <><div style={{ fontSize: 10, color: 'var(--text, #fff)' }}>V{d.volumeTarget}</div><div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity:0.7 }}>I{d.intensityTarget}</div></>}
                         </div>
                       ))}
+                    </div>
                     </div>
                     <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:6, marginBottom:6 }}>
                       <div style={{ padding:'6px 8px', borderRadius:8, background:'rgba(255,255,255,0.04)', textAlign:'center' }}><div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity:0.6 }}>Объём</div><div style={{ fontSize:12, fontWeight:800, color: 'var(--text, #fff)' }}>{ld.totalVolume}</div></div>

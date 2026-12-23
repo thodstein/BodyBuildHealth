@@ -28,6 +28,7 @@ import type { MacrocycleDesign } from '../../../engines/periodization-designer.e
 import type { Macrocycle } from '../../../engines/lms/macrocycle.engine';
 import { DESIGNER_PHASE_VISUAL } from './phase-visual-tokens';
 import { clampRir } from '../../../engines/bb/bb-utils';
+import { copyOrShareText } from '../../../core/apk-share';
 import { diagnoseWeakPoint, type Lift, type WeakPoint } from '../../../engines/lms/weakpoint-pl';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import { importProgramIntoAnnualBlock } from '../../../engines/annual-training/block-builders.engine';
@@ -1299,12 +1300,12 @@ const bbNutritionHandler: Handler = (payload, { showToast }) => {
     /* ignore */
   }
   try {
-    navigator.clipboard?.writeText(text);
+    void copyOrShareText(text, 'ББ-план → питание');
   } catch {
     /* ignore */
   }
   showToast(
-    `🍽 ББ-план передан в питание: ${kcalLabel ? '~' + kcal + ' ккал · ' : ''}${proteinG ? proteinG + ' г белка · ' : ''}${trainDays.length ? trainDays.length + ' трен-дня/нед' : 'сплит'} (в буфер)`,
+    `🍽 ББ-план передан в питание: ${kcalLabel ? '~' + kcal + ' ккал · ' : ''}${proteinG ? proteinG + ' г белка · ' : ''}${trainDays.length ? trainDays.length + ' трен-дня/нед' : 'сплит'}`,
   );
 };
 
@@ -1326,12 +1327,12 @@ const cardioHandler: Handler = (payload, { showToast }) => {
     // которую читает питание. Раньше писались только два числа, и ключ был мёртв.
     const contract = publishCardioKcalContract(cycle);
     try {
-      navigator.clipboard?.writeText(contract.text);
+      void copyOrShareText(contract.text, 'Расход кардио → питание');
     } catch {
       /* ignore */
     }
     showToast(
-      `🍽 Расход кардио передан в питание: ~${p.avgKcalPerWeek} ккал/нед · сегодня ${p.todayMinutes} мин${p.todayKcal > 0 ? ' · ' + p.todayKcal + ' ккал' : ''} · уверенность ${Math.round(contract.confidence * 100)}% (в буфер)`,
+      `🍽 Расход кардио передан в питание: ~${p.avgKcalPerWeek} ккал/нед · сегодня ${p.todayMinutes} мин${p.todayKcal > 0 ? ' · ' + p.todayKcal + ' ккал' : ''} · уверенность ${Math.round(contract.confidence * 100)}%`,
     );
   } catch (e) {
     showToast('⚠ Ошибка передачи в питание: ' + (e as Error)?.message);

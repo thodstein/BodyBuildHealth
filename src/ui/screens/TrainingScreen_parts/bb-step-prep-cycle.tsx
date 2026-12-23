@@ -227,20 +227,19 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
 
       {/* Шаги */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 10, flexWrap: 'wrap' }}>
-        {steps.map((s, i) => (
+        {steps.map((s) => (
           <button
+            type="button"
             key={s.id}
-            onClick={() => {
-              if (i < stepIdx) setPrepStep(s.id);
-            }}
+            onClick={() => setPrepStep(s.id)}
             style={{
               padding: '6px 10px',
               borderRadius: 999,
               border: 'none',
-              cursor: i < stepIdx ? 'pointer' : 'default',
+              cursor: 'pointer',
               fontSize: 10,
               fontWeight: 800,
-              minHeight: 32,
+              minHeight: 44,
               background:
                 prepStep === s.id
                   ? 'linear-gradient(135deg,var(--accent-pink, #ec4899),var(--bb-tint-be185d, #be185d))'
@@ -1162,7 +1161,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                           style={{
                             padding: '2px 6px',
                             borderRadius: 6,
-                            fontSize: 8,
+                            fontSize: 10,
                             background: `${color}22`,
                             border: `1px solid ${color}55`,
                             color,
@@ -1248,7 +1247,7 @@ export const BbPrepCycleStep: React.FC<BbPrepCycleStepProps> = ({
                         style={{
                           padding: '3px 7px',
                           borderRadius: 7,
-                          fontSize: 8.5,
+                          fontSize: 10,
                           fontWeight: 700,
                           background:
                             w.phase === 'peak_week'

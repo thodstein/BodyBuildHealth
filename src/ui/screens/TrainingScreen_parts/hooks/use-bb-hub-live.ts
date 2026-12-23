@@ -42,14 +42,16 @@ export function useBbHubLive(planNonce: number): BbHubLive {
   useEffect(() => {
     const bump = () => setDiaryNonce(n => n + 1);
     const onStorage = (e: StorageEvent) => {
-      if (!e.key || /he_workout_log|he_bb_diagnostics_hub/.test(e.key)) bump();
+      if (!e.key || /he_workout_log|he_bb_diagnostics_hub|he_bb_plan_saved|he_bb_plans/.test(e.key)) bump();
     };
     const onVisible = () => { if (document.visibilityState === 'visible') bump(); };
     window.addEventListener('storage', onStorage);
+    window.addEventListener('he-bb-plan-saved', bump);
     window.addEventListener('focus', bump);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('he-bb-plan-saved', bump);
       window.removeEventListener('focus', bump);
       document.removeEventListener('visibilitychange', onVisible);
     };

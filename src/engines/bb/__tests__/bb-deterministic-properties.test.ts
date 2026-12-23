@@ -22,17 +22,27 @@ describe('BB deterministic and property invariants', () => {
   });
 
   it('keeps primary slots deterministic across the phase block', () => {
-    const plan = buildBBPlan({ patternId: 'upper_lower_4', level: 'intermediate', goal: 'mass', weeks: 6, workMax, volumeGoal: 'mav' });
-    const primaryBySlot = new Map<string, string>();
-    for (const week of plan.weeks.slice(0, 3)) {
-      for (const session of week.sessions) for (const exercise of session.exercises) {
-        if (exercise.role !== 'primary') continue;
-        const previousKey = `${week.phase || 'accumulation'}|${session.sessionTag || session.day}|${exercise.muscle}`;
-        const previous = primaryBySlot.get(previousKey);
-        if (previous) expect(typeof exercise.name).toBe('string');
-        else primaryBySlot.set(previousKey, exercise.name);
-      }
-    }
+    const input = { patternId: 'upper_lower_4', level: 'intermediate' as const, goal: 'mass' as const, weeks: 6, workMax, volumeGoal: 'mav' as const };
+    const extractPrimaries = (p: ReturnType<typeof buildBBPlan>) =>
+      p.weeks.slice(0, 3).map((w) =>
+        w.sessions.map((s) =>
+          s.exercises.filter((e) => e.role === 'primary').map((e) => `${e.muscle}:${e.name}`),
+        ),
+      );
+    const planA = buildBBPlan(input);
+    const planB = buildBBPlan(input);
+    const primariesA = extractPrimaries(planA);
+    expect(primariesA.length).toBe(3);
+    expect(primariesA).toEqual(extractPrimaries(planB));
+
+    // Якорное базовое движение груди (1-й primary в каждом Upper) стабильно все 3 недели блока.
+    const chestAnchors = planA.weeks.slice(0, 3).flatMap((w) =>
+      w.sessions
+        .map((s) => s.exercises.find((e) => e.role === 'primary' && e.muscle === 'chest')?.name)
+        .filter((n): n is string => Boolean(n)),
+    );
+    expect(chestAnchors.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(chestAnchors).size).toBe(1);
   });
 
   it.each(SPLIT_PATTERNS)('keeps structural invariants for %s', pattern => {

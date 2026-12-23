@@ -731,7 +731,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
               <b>{p.name}</b>{' '}
               <span
                 style={{
-                  fontSize: 8,
+                  fontSize: 10,
                   fontWeight: 800,
                   color: 'var(--warning, #fbbf24)',
                   border: '1px solid rgba(251,191,36,0.4)',
@@ -1132,7 +1132,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                       <span
                         style={{
                           display: 'block',
-                          fontSize: 8,
+                          fontSize: 10,
                           fontWeight: 400,
                           color: 'var(--text, #fff)',
                           marginTop: 2,

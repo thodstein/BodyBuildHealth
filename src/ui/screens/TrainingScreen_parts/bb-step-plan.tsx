@@ -2621,7 +2621,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
         {/* Summary */}
         <div style={{ display: 'flex', gap: 12, marginTop: 10 }}>
           <button
-            style={{ ...BTN, flex: 1 }}
+            type="button"
+            style={{ ...BTN, flex: 1, minHeight: 44 }}
             onClick={() => {
               const fresh = collectPlanExercises(builtPlan);
               // Не сбрасываем уже введённые пользователем веса при возврате в шаг 5.
@@ -2639,7 +2640,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
           >
             Далее: реальные веса →
           </button>
-          <button style={BTN_GHOST} onClick={() => setBbWeekSel(1)}>
+          <button type="button" style={{ ...BTN_GHOST, minHeight: 44 }} onClick={() => setBbWeekSel(1)}>
             На первую нед
           </button>
         </div>

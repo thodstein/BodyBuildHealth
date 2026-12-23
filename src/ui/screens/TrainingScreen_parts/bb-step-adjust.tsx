@@ -981,9 +981,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 🏁 Contest prep
               </button>
               <button
-                style={{ ...BTN_GHOST, borderColor: 'var(--info, #38bdf8)', color: 'var(--info, #38bdf8)' }}
+                type="button"
+                style={{ ...BTN_GHOST, borderColor: 'var(--info, #38bdf8)', color: 'var(--info, #38bdf8)', minHeight: 44 }}
                 aria-label="Открыть ББ-диагностику"
                 onClick={() => {
+                  try {
+                    if (typeof handleSavePlan === 'function') handleSavePlan();
+                  } catch { /* ignore */ }
                   try {
                     window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'bb_diagnostics_hub' }));
                   } catch {}
@@ -1470,16 +1474,75 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
           }}
           badge={`${wk.sessions.length} дн · ${W.length} нед`}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          {/* Живой объём недели vs MRV (пересчитывается при каждой правке сетов) */}
+          {(() => {
+            const mrvMap = ((builtPlan as any).mrvByMuscle || {}) as Record<string, number>;
+            const volMap = new Map<string, number>();
+            for (const sess of wk.sessions || []) {
+              (sess.exercises || []).forEach((ex: any, eIdx: number) => {
+                const sIdx = (wk.sessions || []).indexOf(sess);
+                const ek = `${safeWeekSel}-${sIdx}-${eIdx}`;
+                const ed = exerciseEdits[ek];
+                const m = String(ex?.muscle || '').trim();
+                if (!m) return;
+                const st = typeof ed?.sets === 'number' && ed.sets > 0 ? ed.sets : Number(ex?.sets) || 0;
+                volMap.set(m, (volMap.get(m) || 0) + st);
+              });
+            }
+            const items = [...volMap.entries()].sort((a, b) => b[1] - a[1]);
+            if (items.length === 0) return null;
+            return (
+              <div
+                data-bb="adjust-live-volume"
+                style={{
+                  marginBottom: 8,
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(24,24,27,0.55)',
+                  border: '1px solid rgba(56,189,248,0.22)',
+                }}
+              >
+                <div style={{ fontSize: 10, fontWeight: 800, color: '#7dd3fc', marginBottom: 4 }}>
+                  📊 Живой объём недели {safeWeekSel} (сеты / MRV)
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                  {items.map(([m, sets]) => {
+                    const mrv = Number(mrvMap[m]) || 20;
+                    const ratio = mrv > 0 ? sets / mrv : 0;
+                    const col = ratio > 1.0 ? '#fda4af' : ratio >= 0.8 ? '#7dd3fc' : ratio >= 0.45 ? '#4ade80' : '#fcd34d';
+                    return (
+                      <span
+                        key={m}
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '3px 7px',
+                          borderRadius: 8,
+                          background: 'rgba(255,255,255,0.04)',
+                          border: `1px solid ${col}55`,
+                          color: col,
+                        }}
+                      >
+                        {m}: {sets}/{mrv}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--text, #fff)', opacity: 0.7 }}>
               Выберите неделю для правки упражнений
             </span>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
               {editsHistory.length > 0 && (
                 <button
+                  type="button"
                   onClick={undoEdits}
                   style={{
-                    padding: '3px 8px',
+                    minHeight: 44,
+                    padding: '6px 10px',
                     borderRadius: 8,
                     fontSize: 11,
                     cursor: 'pointer',
@@ -1494,9 +1557,11 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
               )}
               {redosHistory.length > 0 && (
                 <button
+                  type="button"
                   onClick={redoEdits}
                   style={{
-                    padding: '3px 8px',
+                    minHeight: 44,
+                    padding: '6px 10px',
                     borderRadius: 8,
                     fontSize: 11,
                     cursor: 'pointer',
@@ -1510,9 +1575,11 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => setBulkModal(true)}
                 style={{
-                  padding: '3px 8px',
+                  minHeight: 44,
+                  padding: '6px 10px',
                   borderRadius: 8,
                   fontSize: 11,
                   cursor: 'pointer',
@@ -1529,10 +1596,12 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   ((w as any).deload ? 'deload' : phaseForWeek(w.week, bbWeeks))) as BBPhase;
                 return (
                   <button
+                    type="button"
                     key={w.week}
                     onClick={() => setBbWeekSel(w.week)}
                     style={{
-                      padding: '3px 8px',
+                      minHeight: 44,
+                      padding: '6px 10px',
                       borderRadius: 8,
                       fontSize: 11,
                       cursor: 'pointer',
@@ -1980,6 +2049,54 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                           >
                             ⚙️ Фичи и методики
                           </span>
+                          {/* Быстрые чипы в 1 клик (Дроп / Мио / Отд-пауза / Суперсет ↓) */}
+                          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', width: '100%' }} data-bb="adjust-quick-tech-pills">
+                            {([
+                              ['drop_set', '💥 Дроп'],
+                              ['myo_reps', '🧬 Мио'],
+                              ['rest_pause', '⏱ Отд-пауза'],
+                            ] as const).map(([tid, lbl]) => {
+                              const curTech = edit.technique ?? (canonTechniqueId(((e as any).workSets || [])[(e as any).workSets?.length - 1]?.technique) || canonTechniqueId((e as any).technique) || 'none');
+                              const on = curTech === tid;
+                              return (
+                                <button
+                                  key={tid}
+                                  type="button"
+                                  aria-pressed={on}
+                                  onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, technique: on ? 'none' : tid } })}
+                                  style={{
+                                    minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700,
+                                    border: on ? '1px solid #c084fc' : '1px solid rgba(255,255,255,0.12)',
+                                    background: on ? 'rgba(192,132,252,0.22)' : 'rgba(255,255,255,0.04)',
+                                    color: on ? '#f3e8ff' : '#fff',
+                                  }}
+                                >
+                                  {lbl}
+                                </button>
+                              );
+                            })}
+                            {ei + 1 < (s.exercises || []).length && (() => {
+                              const nextEx = s.exercises[ei + 1];
+                              const nextName = nextEx?.exerciseName || nextEx?.name || '';
+                              const curSup = edit.supersetWith ?? ((e as any).supersetWith || 'none');
+                              const on = Boolean(nextName && curSup === nextName);
+                              return nextName ? (
+                                <button
+                                  type="button"
+                                  aria-pressed={on}
+                                  onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, supersetWith: on ? 'none' : nextName } })}
+                                  style={{
+                                    minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700,
+                                    border: on ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.12)',
+                                    background: on ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.04)',
+                                    color: on ? '#00e68a' : '#fff',
+                                  }}
+                                >
+                                  🔗 Суперсет ↓
+                                </button>
+                              ) : null;
+                            })()}
+                          </div>
                           <PopupSelect
                             label="Интенсив-техника"
                             value={
@@ -2071,8 +2188,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                           </div>
                           {(edit.technique && edit.technique !== 'none') ||
                           (edit.supersetWith && edit.supersetWith !== 'none') ? (
-                            <span style={{ fontSize: 10, color: 'var(--warning, #f59e0b)' }}>
-                              ⚠ применяется при «💾 Сохранить план» / экспорте
+                            <span style={{ fontSize: 10, color: 'var(--accent, #00e68a)' }}>
+                              ✓ применено в живом плане
                             </span>
                           ) : null}
                         </div>

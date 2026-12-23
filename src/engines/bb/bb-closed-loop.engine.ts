@@ -12,6 +12,10 @@ import { readWearableDaily, wearableRecoveryFactor, type WearableDaily } from '.
 import { calibrateFromCompletedMesocycles } from './bb-mev-calibration.engine';
 import { anchorForWrite, notifyPlRuntimeSaved, PL_RUNTIME_KEY, readPlRuntime } from '../../core/pl-runtime-events';
 import { isIsoDate } from '../../core/local-date';
+import { loadPersonalSfrStore, normalizeSfrExerciseKey } from './bb-personal-sfr.engine';
+import { sfrOf } from './bb-sfr-db';
+import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
+import { trueMuscleOf } from '../movement-pattern';
 
 export type ClosedLoopActionKind = 'weight_up' | 'volume_down' | 'deload_trigger' | 'sfr_swap' | 'mev_recalibrate';
 
@@ -141,6 +145,37 @@ export function evaluateClosedLoopAdaptation(opts?: {
     });
   }
 
+  // Персональный SFR-контур: замена упражнений с высоким дискомфортом суставов или низким личным SFR.
+  try {
+    const sfrStore = loadPersonalSfrStore();
+    const rtDays = Array.isArray(opts?.runtime?.days) ? opts!.runtime.days : [];
+    const activeNames = new Set<string>();
+    for (const d of rtDays) {
+      for (const ex of d?.exercises || []) {
+        const nm = String(ex?.name || ex?.exerciseName || '').trim();
+        if (nm) activeNames.add(nm);
+      }
+    }
+    const swapTargets: string[] = [];
+    for (const nm of activeNames) {
+      const key = normalizeSfrExerciseKey(nm);
+      const summary = sfrStore[key];
+      if (summary && summary.samples >= 2 && (summary.avgJointDiscomfort >= 2 || summary.personalSfr <= 2)) {
+        swapTargets.push(nm);
+      }
+    }
+    if (swapTargets.length > 0) {
+      recommendations.push({
+        id: 'cl-sfr-swap',
+        kind: 'sfr_swap',
+        priority: 'high',
+        title: `Заменить ${swapTargets.length} упр. по SFR / дискомфорту суставов`,
+        rationale: `По отзывам (≥2 наблюдений) отмечен дискомфорт в суставе (≥2/3) или низкий личный SFR (≤2): ${swapTargets.slice(0, 3).join(', ')}.`,
+        targetExercises: swapTargets.slice(0, 4),
+      });
+    }
+  } catch { /* personal SFR store unavailable */ }
+
   if (allSessions.length >= 8) {
     const mesoCal = calibrateFromCompletedMesocycles(allSessions as any, level, { persist: false });
     if (mesoCal.mesocyclesAnalyzed >= 2) {
@@ -191,6 +226,27 @@ export function applyClosedLoopToRuntime<T extends { days?: any[] }>(
       .flatMap((r) => r.targetExercises || [])
       .map((s) => s.toLowerCase()),
   );
+  const sfrSwapTargets = new Set(
+    recommendations
+      .filter((r) => r.kind === 'sfr_swap')
+      .flatMap((r) => r.targetExercises || [])
+      .map((s) => s.toLowerCase()),
+  );
+
+  const pickBestSfrReplacement = (muscleRaw: string, currentName: string): { id: string; name: string } | null => {
+    const mLow = muscleRaw.trim().toLowerCase();
+    const curLow = currentName.trim().toLowerCase();
+    const cands = (EXERCISE_CATALOG as any[]).filter((c) => {
+      if (!c || !c.name) return false;
+      if (String(c.name).trim().toLowerCase() === curLow) return false;
+      const tm = String(trueMuscleOf(c) || c.group || '').trim().toLowerCase();
+      if (!tm || (tm !== mLow && c.group?.toLowerCase() !== mLow)) return false;
+      return String(c.jointStress || '') !== 'high';
+    });
+    if (cands.length === 0) return null;
+    cands.sort((a, b) => (sfrOf(b) ?? 0) - (sfrOf(a) ?? 0));
+    return { id: String(cands[0].id || ''), name: String(cands[0].name) };
+  };
 
   const clone = JSON.parse(JSON.stringify(runtime)) as T & { days: any[]; closedLoopAppliedAt?: string };
   for (const day of clone.days) {
@@ -198,6 +254,16 @@ export function applyClosedLoopToRuntime<T extends { days?: any[] }>(
     for (const ex of day.exercises) {
       const exName = String(ex?.name || ex?.exerciseName || '').toLowerCase();
       const exMuscle = String(ex?.muscle || ex?.muscleGroup || '').trim().toLowerCase();
+      if (sfrSwapTargets.size > 0 && sfrSwapTargets.has(exName) && exMuscle) {
+        const rep = pickBestSfrReplacement(exMuscle, String(ex?.name || ex?.exerciseName || ''));
+        if (rep) {
+          ex.previousName = ex.name || ex.exerciseName;
+          ex.name = rep.name;
+          ex.exerciseName = rep.name;
+          if (rep.id) ex.exerciseId = rep.id;
+          ex.sfrSwapped = true;
+        }
+      }
       if (hasDeload) {
         if (typeof ex.sets === 'number' && ex.sets > 1) {
           ex.sets = Math.max(1, Math.round(ex.sets * 0.65));

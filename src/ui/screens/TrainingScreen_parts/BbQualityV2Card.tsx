@@ -51,7 +51,7 @@ export const BbQualityV2Card: React.FC<{ v2: QualityScoreV2 | null; todayBadge?:
       </div>
       {/* Контекст пользователя: оценка читается «под него», а не абстрактно. */}
       {context && (context.level || context.goal || context.focus || accentText || context.peds?.length) && (
-        <div style={{ fontSize: 9, color: '#fff', opacity: 0.85, marginBottom: 6, lineHeight: 1.45 }}>
+        <div style={{ fontSize: 10, color: '#fff', opacity: 0.85, marginBottom: 6, lineHeight: 1.45 }}>
           Учтено: уровень {LEVEL_RU[context.level || ''] || context.level} · цель {GOAL_RU[context.goal || ''] || context.goal} · фокус {FOCUS_RU[context.focus || ''] || context.focus}
           {context.peds && context.peds.length > 0 ? ` · PED: ${context.peds.join(', ')}` : ''}
           {accentText ? ` · акцент: ${accentText} (не-целевые на поддержании — их «недогруз» не штрафуется)` : ''}
@@ -61,7 +61,7 @@ export const BbQualityV2Card: React.FC<{ v2: QualityScoreV2 | null; todayBadge?:
         {bars.map(([label, got, max]) => {
           const pct = Math.round((got / max) * 100);
           return (
-            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 9, color: '#fff' }}>
+            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: '#fff' }}>
               <span style={{ minWidth: 56, fontWeight: 700 }}>{label}</span>
               <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
                 <div style={{ height: '100%', width: `${pct}%`, background: pct >= 80 ? '#00e68a' : pct >= 50 ? '#fbbf24' : '#f87171', borderRadius: 3 }} />
@@ -72,7 +72,7 @@ export const BbQualityV2Card: React.FC<{ v2: QualityScoreV2 | null; todayBadge?:
         })}
       </div>
       {!v2.meta.hasDiary && (
-        <div style={{ fontSize: 9, color: '#fff', opacity: 0.75, marginBottom: 4 }}>
+        <div style={{ fontSize: 10, color: '#fff', opacity: 0.75, marginBottom: 4 }}>
           Нагрузка: нет дневника sRPE — слой ACWR не штрафует (запишите тренировки для точности).
         </div>
       )}
@@ -84,14 +84,14 @@ export const BbQualityV2Card: React.FC<{ v2: QualityScoreV2 | null; todayBadge?:
       {only.length > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           {only.slice(0, 6).map(i => (
-            <div key={i.id} style={{ fontSize: 9, padding: '4px 6px', borderRadius: 6, background: i.severity === 'critical' ? 'rgba(248,113,113,0.10)' : 'rgba(251,191,36,0.08)', color: i.severity === 'critical' ? '#fca5a5' : '#fcd34d', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div key={i.id} style={{ fontSize: 10, padding: '4px 6px', borderRadius: 6, background: i.severity === 'critical' ? 'rgba(248,113,113,0.10)' : 'rgba(251,191,36,0.08)', color: i.severity === 'critical' ? '#fca5a5' : '#fcd34d', border: '1px solid rgba(255,255,255,0.08)' }}>
               • {localizeV2Issue(i.message)}
             </div>
           ))}
-          {only.length > 6 && <div style={{ fontSize: 9, color: '#fff', opacity: 0.7 }}>…и ещё {only.length - 6} (полный список — в хабе «Качество»)</div>}
+          {only.length > 6 && <div style={{ fontSize: 10, color: '#fff', opacity: 0.7 }}>…и ещё {only.length - 6} (полный список — в хабе «Качество»)</div>}
         </div>
       ) : (
-        <div style={{ fontSize: 9, color: '#6ee7b7' }}>✓ Новых V2-замечаний нет — частота/RIR/делод/плечо/длина в норме для ваших настроек.</div>
+        <div style={{ fontSize: 10, color: '#6ee7b7' }}>✓ Новых V2-замечаний нет — частота/RIR/делод/плечо/длина в норме для ваших настроек.</div>
       )}
     </div>
   );

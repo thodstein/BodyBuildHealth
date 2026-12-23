@@ -13,6 +13,7 @@ import {
   type ClosedLoopReport,
 } from '../../../engines/bb/bb-closed-loop.engine';
 import { readPlRuntime } from '../../../core/pl-runtime-events';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 
 export interface BbClosedLoopBannerProps {
   compact?: boolean;
@@ -46,6 +47,46 @@ export const BbClosedLoopBanner: React.FC<BbClosedLoopBannerProps> = ({
     if (!rt) return;
     const next = applyClosedLoopToRuntime(rt, report.recommendations);
     if (next && persistClosedLoopRuntime(next)) {
+      // Синхронизируем адаптацию в сохранённый ББ-план, чтобы открытие конструктора не откатывало изменения.
+      try {
+        const raw = localStorage.getItem('he_bb_plan_saved');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const plan = parsed?.plan;
+          if (plan && Array.isArray(plan.weeks) && Array.isArray(next.days)) {
+            const byName = new Map<string, any>();
+            for (const d of next.days) {
+              for (const ex of d?.exercises || []) {
+                const key = String(ex?.name || ex?.exerciseName || '').trim().toLowerCase();
+                if (key) byName.set(key, ex);
+              }
+            }
+            for (const wk of plan.weeks) {
+              for (const sess of wk?.sessions || []) {
+                for (const ex of sess?.exercises || []) {
+                  const key = String(ex?.name || ex?.exerciseName || '').trim().toLowerCase();
+                  const hit = byName.get(key);
+                  if (!hit) continue;
+                  if (typeof hit.sets === 'number' && hit.sets > 0) ex.sets = hit.sets;
+                  if (typeof hit.rir === 'number') ex.rir = hit.rir;
+                  if (typeof hit.weight === 'number' && hit.weight > 0 && Array.isArray(ex.workSets)) {
+                    for (const ws of ex.workSets) {
+                      if (typeof ws?.weight === 'number' && ws.weight > 0) ws.weight = hit.weight;
+                      if (typeof hit.rir === 'number') ws.rir = hit.rir;
+                    }
+                  }
+                }
+              }
+            }
+            localStorage.setItem(
+              'he_bb_plan_saved',
+              JSON.stringify({ ...parsed, plan, closedLoopAppliedAt: new Date().toISOString() }),
+            );
+            window.dispatchEvent(new CustomEvent('he-bb-plan-saved', { detail: { source: 'closed-loop' } }));
+          }
+        }
+        notifyIntelUpdated();
+      } catch { /* ignore sync errors */ }
       setAppliedMsg('Адаптация применена к активному плану.');
       onApplied?.();
     }

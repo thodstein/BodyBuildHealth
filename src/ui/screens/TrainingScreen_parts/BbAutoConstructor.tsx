@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { createPortal } from 'react-dom';
 import { useDataLink } from '../../../core/data-link';
 import { printHtmlApk, saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import { saveNativeJsonBackup, loadNativeJsonBackup } from '../../../core/native-bridge';
 import { EXERCISE_CATALOG, getExerciseById } from '../../../core/exercise-catalog';
 import { isAxialLoadExercise } from '../../../engines/exercise-selector.engine';
@@ -1189,6 +1190,7 @@ export const BbAutoConstructor: React.FC = () => {
             JSON.stringify({ ...rt, source: rt.source || 'bb_auto', startDate: startDateInput }),
           );
           notifyPlRuntimeSaved();
+      notifyIntelUpdated();
         }
       }
     } catch {
@@ -2246,6 +2248,8 @@ export const BbAutoConstructor: React.FC = () => {
             // «Параметры» и через кадр сам перескакивал на «План».
             step,
             bbWeekSel,
+            exerciseEdits,
+            weightEntries,
           }),
         );
         // BUG-FIX (выбор сплита): НЕ пишем he_bb_plan_saved отсюда — эффект срабатывает
@@ -2455,6 +2459,7 @@ export const BbAutoConstructor: React.FC = () => {
     setIntensityTech(v as IntensityTechnique);
   };
 
+  const bridgeAppliedFieldsRef = useRef<Set<string>>(new Set());
   // Подписка на planner-bridge: приём программ + слабые группы/ПМ для ББ-авто (маршрутизация по источнику)
   useEffect(() => {
     const routeApply = (payload: PlannerApply | null) => {
@@ -2552,6 +2557,7 @@ export const BbAutoConstructor: React.FC = () => {
           screenPriority: bbDiag.screenPriority,
           // PRO-CORR: детали коррекций библиотеки → бит «коррекция:» + персист movementExtra
           correctiveDetail: bbDiag.correctiveDetail,
+          diagStatus: (bbDiag as any).diagStatus,
         });
         // G5: структурированный вердикт боли → состояние сборки + стор.
         // Раньше в движок уходила только строка painMon (текст для отчёта).
@@ -2572,7 +2578,18 @@ export const BbAutoConstructor: React.FC = () => {
                   : `🔗 Боль из хаба: ${lvl}${loc ? ` (${loc})` : ''}${sore != null ? ` · крепатура ${sore}/10` : ''}`,
               5000,
             );
+          } else if (lvl === null) {
+            setBbPain({ level: null, location: null, soreness010: null });
+            try {
+              localStorage.removeItem('he_bb_last_pain');
+            } catch {}
           }
+        }
+        // Сохраняем детали коррекций для точной вставки сетов/повторов/RIR/темпа/отдыха
+        if (Array.isArray(bbDiag.correctiveDetail) && bbDiag.correctiveDetail.length) {
+          try {
+            localStorage.setItem('he_bb_corrective_detail', JSON.stringify(bbDiag.correctiveDetail));
+          } catch {}
         }
         // 3.9: гранулярные зоны приоритетны, но канонические/общие группы — честный fallback.
         // AUDIT 2026-11: payload может не нести групп вообще (орто/боль/скрининг) — раньше
@@ -2584,6 +2601,7 @@ export const BbAutoConstructor: React.FC = () => {
           []) as string[];
         const normalized = normalizeSpecializationTargets((Array.isArray(groups) ? groups : []).slice(0, 2));
         if (normalized.length > 0) {
+          bridgeAppliedFieldsRef.current.add('specBlocks');
           setSpecBlocks([
             { id: 'spec-block-1', weeks: 5, targets: normalized, tradeoffMode: 'none' as const, donors: [] },
           ]);
@@ -2749,6 +2767,7 @@ export const BbAutoConstructor: React.FC = () => {
         );
         if (dec.active) {
           if (dec.mobAdd.length) {
+            bridgeAppliedFieldsRef.current.add('mobilityRestrictions');
             setMobilityRestrictions((prev) => Array.from(new Set([...prev, ...dec.mobAdd])));
             try {
               localStorage.setItem('he_bb_ortho_mobility', JSON.stringify(dec.mobAdd));
@@ -3448,7 +3467,8 @@ export const BbAutoConstructor: React.FC = () => {
           if (typeof state.loadStrategy === 'string') setLoadStrategy(state.loadStrategy as any);
           if (typeof state.autoDeload === 'boolean') setAutoDeload(state.autoDeload);
           if (typeof state.deloadType === 'string') setDeloadType(state.deloadType as any);
-          if (Array.isArray(state.specBlocks)) setSpecBlocks(state.specBlocks as any);
+          if (Array.isArray(state.specBlocks) && !bridgeAppliedFieldsRef.current.has('specBlocks'))
+            setSpecBlocks(state.specBlocks as any);
           if (typeof state.pedPhaseOverride === 'string') setPedPhaseOverride(state.pedPhaseOverride as any);
           if (typeof state.dcMode === 'boolean') setDcMode(state.dcMode);
           // 26.09.2026 (аудит): volumeScheme записывался в he_bb_auto_state_v1, но не
@@ -3499,8 +3519,14 @@ export const BbAutoConstructor: React.FC = () => {
             setRomProfile(state.romProfile);
           }
           if (Array.isArray(state.injuries)) setInjuries(state.injuries as any);
-          if (Array.isArray(state.mobilityRestrictions))
+          if (Array.isArray(state.mobilityRestrictions) && !bridgeAppliedFieldsRef.current.has('mobilityRestrictions'))
             setMobilityRestrictions(state.mobilityRestrictions.map((x: any) => String(x)));
+          if (state.exerciseEdits && typeof state.exerciseEdits === 'object') {
+            setExerciseEdits(state.exerciseEdits as Record<string, BBInlineEdit>);
+          }
+          if (Array.isArray(state.weightEntries) && state.weightEntries.length > 0) {
+            setWeightEntries(state.weightEntries as PlanWeightEntry[]);
+          }
           if (typeof state.tempoProfile === 'string') setTempoProfile(state.tempoProfile as TempoProfile);
           if (typeof state.mesoTemplate === 'string') setMesoTemplate(state.mesoTemplate as any);
           if (Number.isFinite(state.maxSessionMinutes))
@@ -3594,23 +3620,25 @@ export const BbAutoConstructor: React.FC = () => {
         // AUDIT 2026-11: диагностика вставляет коррекции в СОХРАНЁННЫЙ план. Если в
         // конструкторе есть несохранённая сборка, прежний код молча затирал её и
         // переключал на план из хранилища. Теперь — предупреждение и никакой подмены.
-        if (fromDiag && builtPlanRef.current) {
-          const cur = JSON.stringify(builtPlanRef.current);
-          let prevPlan = '';
-          try {
-            const p = JSON.parse(localStorage.getItem('he_bb_plan_saved_prev') || 'null');
-            prevPlan = p?.plan ? JSON.stringify(p.plan) : '';
-          } catch {
-            /* noop */
+          if (fromDiag && builtPlanRef.current) {
+            const cur = JSON.stringify(builtPlanRef.current);
+            let prevPlan = '';
+            let diagNone = false;
+            try {
+              const p = JSON.parse(localStorage.getItem('he_bb_plan_saved_prev') || 'null');
+              diagNone = Boolean(p?.__bbDiagNone);
+              prevPlan = p?.plan ? JSON.stringify(p.plan) : '';
+            } catch {
+              /* noop */
+            }
+            if (diagNone || (prevPlan && cur !== prevPlan)) {
+              flash(
+                '⚠ Диагностика вставила коррекции в сохранённый план; несохранённая сборка в конструкторе не тронута. Сохрани/пересобери — и посмотри план из хранилища.',
+                7000,
+              );
+              return;
+            }
           }
-          if (prevPlan && cur !== prevPlan) {
-            flash(
-              '⚠ Диагностика вставила коррекции в сохранённый план; несохранённая сборка в конструкторе не тронута. Сохрани/пересобери — и посмотри план из хранилища.',
-              7000,
-            );
-            return;
-          }
-        }
         if (parsed.plan) {
           setBuiltPlan(revalidateEditedPlanRef.current(parsed.plan as BBPlan));
           // Новая структура плана: правки/веса прежней к ней не относятся.
@@ -4438,18 +4466,33 @@ export const BbAutoConstructor: React.FC = () => {
           if (!targetSession || !Array.isArray(targetSession.exercises)) continue;
           // Аудит 2026-11: push без workSets → пустые подходы в плеере и TypeError
           // в авто-регуляции/замене. muscle — канон (arms/legs/shoulders не годятся).
+          // Если хаб диагностики передал correctiveDetail — применяем его реальную прескрипцию.
+          let corrMatch: any = null;
+          try {
+            const rawCorr = JSON.parse(localStorage.getItem('he_bb_corrective_detail') || '[]');
+            if (Array.isArray(rawCorr)) {
+              const cid = String(cat.id || '').toLowerCase();
+              corrMatch = rawCorr.find((x: any) => String(x?.exerciseId || x?.id || '').toLowerCase() === cid) || null;
+            }
+          } catch { /* ignore */ }
+          const corrSets = Math.max(1, Math.min(6, Number(corrMatch?.sets) || 3));
+          const corrRepLo = Math.max(4, Math.min(30, Number(corrMatch?.reps) || 10));
+          const corrRepHi = Math.max(corrRepLo, Math.min(35, Number(corrMatch?.repsMax) || Math.max(corrRepLo, 12)));
+          const corrRir = Number.isFinite(Number(corrMatch?.rir)) ? Math.max(0, Math.min(5, Number(corrMatch.rir))) : 2;
+          const corrTempo = typeof corrMatch?.tempo === 'string' && corrMatch.tempo.trim() ? corrMatch.tempo.trim() : '3-1-1-0';
+          const corrRest = Number.isFinite(Number(corrMatch?.restSec)) && Number(corrMatch.restSec) >= 20 ? Number(corrMatch.restSec) : 90;
           const injected: any = {
             muscle: targetMuscle,
             name: cat.name,
             exerciseName: exerciseKeyOf(cat),
             role: 'accessory' as const,
-            sets: 3,
-            repsRange: [10, 12] as any,
-            rir: 2,
-            tempo: '3-1-1-0',
-            restSeconds: 90,
+            sets: corrSets,
+            repsRange: [corrRepLo, corrRepHi] as any,
+            rir: corrRir,
+            tempo: corrTempo,
+            restSeconds: corrRest,
             warmupSets: [],
-            workSets: makeWorkSets(3, { reps: 10, rir: 2, weight, tempo: '3-1-1-0', restSeconds: 90 }),
+            workSets: makeWorkSets(corrSets, { reps: corrRepLo, rir: corrRir, weight, tempo: corrTempo, restSeconds: corrRest }),
           };
           // заменим последний accessory чтобы не ломать объём, или добавим если ≤ лимита
           const canAdd = targetSession.exercises.length < maxExForInsert;
@@ -4814,6 +4857,7 @@ export const BbAutoConstructor: React.FC = () => {
             }),
           );
           notifyPlRuntimeSaved();
+      notifyIntelUpdated();
         }
       } catch {
         /* runtime — не критично для отображения плана */
@@ -5132,6 +5176,7 @@ export const BbAutoConstructor: React.FC = () => {
           }),
         );
         notifyPlRuntimeSaved();
+      notifyIntelUpdated();
       }
     } catch {
       /* ignore */
@@ -5337,6 +5382,27 @@ export const BbAutoConstructor: React.FC = () => {
       try {
         localStorage.removeItem('he_bb_plan_saved_prev');
         localStorage.removeItem('he_bb_plan_history');
+        if (savedOk) {
+          const wk0 = planToSave.weeks?.[0];
+          const volMap = new Map<string, number>();
+          for (const s of wk0?.sessions || []) {
+            for (const ex of s?.exercises || []) {
+              const m = String(ex?.muscle || '').trim();
+              if (!m) continue;
+              volMap.set(m, (volMap.get(m) || 0) + (Number(ex?.sets) || 0));
+            }
+          }
+          if (volMap.size > 0) {
+            const rows = [...volMap.entries()].map(([muscle, sets]) => ({
+              muscle,
+              sets,
+              mrv: Number((planToSave as any).mrvByMuscle?.[muscle]) || undefined,
+              source: 'bb-auto',
+            }));
+            localStorage.setItem('he_volume_hub_rows_v1', JSON.stringify(rows));
+          }
+          notifyIntelUpdated();
+        }
       } catch {
         /* ignore */
       }
@@ -6028,6 +6094,7 @@ export const BbAutoConstructor: React.FC = () => {
         }),
       );
       notifyPlRuntimeSaved();
+      notifyIntelUpdated();
       // План, ушедший в плеер, должен пережить закрытие/ремаунт конструктора:
       // раньше этот путь НЕ писал he_bb_plan_saved (в отличие от «Сохранить»), и
       // при следующем открытии восстанавливался прежний план из хранилища.
@@ -6248,11 +6315,12 @@ export const BbAutoConstructor: React.FC = () => {
       } catch {
         /* ignore */
       }
-      applyToPlanner({
-        kind: 'bb_nutrition',
-        label: `ББ-план → питание (${trainDays.length} трен-дня, ~${ruCount(weeklySets, RU_SETS)}/нед в среднем)`,
-        data: nutritionPayload,
-      });
+      // Не кладём неиспользуемый bb_nutrition в he_planner_apply (иначе он всплывает при открытии ручного редактора).
+      try {
+        window.dispatchEvent(new CustomEvent('he-bb-nutrition-updated', { detail: nutritionPayload }));
+      } catch {
+        /* ignore */
+      }
       flash(`🍽 Питание передано: ~${kcal} ккал · ${proteinG} г белка · ${trainDays.length} трен-дн`);
     } catch (e) {
       flash('⚠ Ошибка передачи в питание: ' + ((e as Error)?.message || e));
@@ -6924,6 +6992,7 @@ export const BbAutoConstructor: React.FC = () => {
         }),
       );
       notifyPlRuntimeSaved();
+      notifyIntelUpdated();
       flash('⚡ Разовая тренировка собрана и отправлена в плеер (мезоцикл не изменён)');
       window.dispatchEvent(new CustomEvent('training-exit-constructor', { detail: { tab: 'runtime' } }));
     } catch {

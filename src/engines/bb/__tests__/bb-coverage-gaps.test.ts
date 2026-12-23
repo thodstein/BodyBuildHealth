@@ -87,10 +87,10 @@ describe('BB coverage gaps: bodyweightCapability', () => {
       bodyweightCapability: { pullUpsStrict: 0, chinUpsStrict: 0, dipsStrict: 10, pushUpsStrict: 20 },
       workMax: baseWorkMax(),
     } as any);
-    const hasPullup = planNoPull.weeks.some(w => w.sessions.some(s => s.exercises.some(e => /подтягивания|pull.?up/i.test(e.name))));
-    // При 0 строгих подтягиваний, primary pullup не должен быть primary (должен быть pulldown)
-    // Допускаем, что подтягивания могут быть, но не как primary heavy
-    expect(typeof hasPullup).toBe('boolean');
+    const hasPrimaryPullup = planNoPull.weeks.some(w =>
+      w.sessions.some(s => s.exercises.some(e => e.role === 'primary' && /подтягивания|pull.?up/i.test(e.name))),
+    );
+    expect(hasPrimaryPullup).toBe(false);
   });
 
   it('pullUpsStrict=10 → подтягивания доступны', () => {

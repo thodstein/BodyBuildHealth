@@ -14,6 +14,7 @@ import { isMobilityRestricted } from '../../../engines/bb/bb-mobility.engine';
 import { isPoolAllowed } from '../../../engines/bb/bb-exercise-levels.engine';
 import { normalizeEquipmentIds } from '../../../engines/bb/bb-equipment';
 import { trueMuscleOf } from '../../../engines/movement-pattern';
+import { sfrOf } from '../../../engines/bb/bb-sfr-db';
 
 export interface BbExSwapModalProps {
   builtPlan: BBPlan | null;
@@ -41,8 +42,12 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
   onReplace, onClose,
 }) => {
   const [showAllMuscle, setShowAllMuscle] = useState(false);
+  const [eqFilter, setEqFilter] = useState<'all' | 'barbell' | 'dumbbell' | 'machine' | 'cable'>('all');
+  const [visibleLimit, setVisibleLimit] = useState(30);
   useEffect(() => {
     setShowAllMuscle(false);
+    setEqFilter('all');
+    setVisibleLimit(30);
   }, [exSwapModal?.si, exSwapModal?.ei, exSwapModal?.currentName]);
   if (!exSwapModal || !builtPlan) return null;
   // §4.2: жёсткая группа движка (STRICT_EXERCISE_GROUPS) — однотипные движения меняются
@@ -83,7 +88,17 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
   const q = exSwapSearch.toLowerCase();
   const filtered = basePool
     .filter(e => e.name === exSwapModal.currentName || isSafeCandidate(e))
-    .filter(e => e.name.toLowerCase().includes(q));
+    .filter(e => e.name.toLowerCase().includes(q))
+    .filter(e => {
+      if (eqFilter === 'all' || e.name === exSwapModal.currentName) return true;
+      const eqRaw = Array.isArray(e.equipment) ? e.equipment : [String(e.equipment || '')];
+      const norm = normalizeEquipmentIds(eqRaw);
+      if (eqFilter === 'dumbbell') return norm.includes('dumbbell') || norm.includes('dumbbells');
+      if (eqFilter === 'cable') return norm.includes('cable') || norm.includes('cables');
+      if (eqFilter === 'machine') return norm.includes('machine') || norm.includes('machines') || norm.includes('smith');
+      return norm.includes(eqFilter);
+    });
+  const remainingCount = Math.max(0, filtered.length - visibleLimit);
 
   const swapNormMuscle = exSwapModal.muscle.toLowerCase().startsWith('delt_') ? 'shoulders' : exSwapModal.muscle.toLowerCase();
   const EX_TYPE_RU: Record<string, string> = {
@@ -144,27 +159,78 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
           )}
           <input type="text" placeholder="Поиск упражнений..." value={exSwapSearch} autoFocus
             onChange={e => setExSwapSearch(e.target.value)}
-            style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1px solid var(--border, rgba(255,255,255,0.1))', background:'var(--input-bg, rgba(0,0,0,0.3))', color:'var(--text, #fff)', fontSize:13, boxSizing:'border-box', marginBottom:10 }} />
+            style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1px solid var(--border, rgba(255,255,255,0.1))', background:'var(--input-bg, rgba(0,0,0,0.3))', color:'var(--text, #fff)', fontSize:13, boxSizing:'border-box', marginBottom:8 }} />
+          <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginBottom:8 }} data-bb="swap-eq-filters">
+            {([
+              ['all', 'Все'],
+              ['barbell', 'Штанга'],
+              ['dumbbell', 'Гантели'],
+              ['machine', 'Тренажёр'],
+              ['cable', 'Блок'],
+            ] as const).map(([id, label]) => {
+              const on = eqFilter === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => { setEqFilter(id); setVisibleLimit(30); }}
+                  style={{
+                    minHeight:44, padding:'6px 10px', borderRadius:8, cursor:'pointer', fontSize:10, fontWeight:700,
+                    border: on ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border, rgba(255,255,255,0.12))',
+                    background: on ? 'rgba(0,230,138,0.15)' : 'var(--surface-subtle, rgba(255,255,255,0.03))',
+                    color: on ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
           <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
-            {filtered.slice(0, 30).map(ex => {
+            {filtered.slice(0, visibleLimit).map(ex => {
               const isCurrent = ex.name === exSwapModal.currentName;
               const outOfStrict = showAllMuscle && strictIds.size > 0 && !strictIds.has(ex.id);
-              return <button key={ex.id} disabled={isCurrent} onClick={() => { onReplace(exSwapModal.si, exSwapModal.ei, ex.name); onClose(); }}
+              const exSfr = sfrOf(ex as any);
+              const jointStress = String((ex as any).jointStress || '');
+              return <button type="button" key={ex.id} disabled={isCurrent} onClick={() => { onReplace(exSwapModal.si, exSwapModal.ei, ex.name); onClose(); }}
                 style={{ display:'block', width:'100%', padding:'8px 10px', borderRadius:10, minHeight:44, cursor:isCurrent?'default':'pointer', textAlign:'left', fontSize:11, fontWeight:isCurrent?400:500, background:'var(--surface-subtle, rgba(255,255,255,0.03))', border:'1px solid var(--border, rgba(255,255,255,0.08))', color:'var(--text, #fff)', opacity:isCurrent?0.5:1 }}>
-                <div style={{ display:'flex', justifyContent:'space-between', gap:6 }}>
+                <div style={{ display:'flex', justifyContent:'space-between', gap:6, alignItems:'center' }}>
                   <span>{ex.name}{outOfStrict ? ' ⚠' : ''}</span>
-                  <span style={{ fontSize:10.5, color:'var(--text-dim, rgba(255,255,255,0.75))', flexShrink:0 }}>{EX_TYPE_RU[String(ex.type || '').toLowerCase()] || ex.type} · {fmtEq(ex.equipment)}</span>
+                  <span style={{ fontSize:10, color:'var(--text-dim, rgba(255,255,255,0.75))', flexShrink:0 }}>{EX_TYPE_RU[String(ex.type || '').toLowerCase()] || ex.type} · {fmtEq(ex.equipment)}</span>
                 </div>
-                {isCurrent && <div style={{ fontSize:10.5, color:'var(--accent, #00e68a)', marginTop:2 }}>✓ текущее</div>}
+                <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:3, fontSize:10 }}>
+                  {exSfr != null && (
+                    <span style={{ color: exSfr >= 4 ? '#4ade80' : exSfr >= 2.5 ? '#38bdf8' : '#fbbf24', fontWeight:700 }}>
+                      SFR {exSfr.toFixed(1)}
+                    </span>
+                  )}
+                  {jointStress && (
+                    <span style={{ color: jointStress === 'high' ? '#fda4af' : jointStress === 'low' ? '#4ade80' : '#fcd34d' }}>
+                      {jointStress === 'high' ? '⚠ высокий риск' : jointStress === 'low' ? '✓ мягко для суставов' : 'средняя нагрузка'}
+                    </span>
+                  )}
+                  {isCurrent && <span style={{ color:'var(--accent, #00e68a)', fontWeight:700 }}>✓ текущее</span>}
+                </div>
               </button>;
             })}
+            {remainingCount > 0 && (
+              <button
+                type="button"
+                data-bb="swap-show-more"
+                onClick={() => setVisibleLimit(v => v + 30)}
+                style={{ width:'100%', minHeight:44, padding:'8px 10px', borderRadius:10, cursor:'pointer', fontSize:11, fontWeight:700, border:'1px solid rgba(56,189,248,0.35)', background:'rgba(56,189,248,0.1)', color:'#7dd3fc' }}
+              >
+                Показать ещё (+{Math.min(30, remainingCount)} из {remainingCount})
+              </button>
+            )}
             {(filtered.length === 0 || filtered.every(ex => ex.name === exSwapModal.currentName)) && (
               <div style={{ padding:12, textAlign:'center', fontSize:11, color:'var(--text-dim, rgba(255,255,255,0.7))' }}>
                 {filtered.length === 0 ? 'Ничего не найдено' : 'Других безопасных альтернатив не найдено'}
               </div>
             )}
           </div>
-          <button onClick={onClose} style={{ width:'100%', marginTop:10, padding:'10px', minHeight:44, borderRadius:10, border:'1px solid var(--border, rgba(255,255,255,0.1))', background:'transparent', color:'var(--text, #fff)', fontWeight:700, fontSize:12, cursor:'pointer' }}>Закрыть</button>
+          <button type="button" onClick={onClose} style={{ width:'100%', marginTop:10, padding:'10px', minHeight:44, borderRadius:10, border:'1px solid var(--border, rgba(255,255,255,0.1))', background:'transparent', color:'var(--text, #fff)', fontWeight:700, fontSize:12, cursor:'pointer' }}>Закрыть</button>
         </div>
       </div>
     </div>

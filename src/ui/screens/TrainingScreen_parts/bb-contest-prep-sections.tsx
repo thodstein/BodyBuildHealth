@@ -1160,7 +1160,7 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                       border: c.week === todayWeek ? '2px solid var(--text, #fff)' : '1px solid rgba(255,255,255,0.08)',
                     }}
                   />
-                  <div style={{ fontSize: 8, color: 'var(--text, #fff)', marginTop: 2 }}>{c.week}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginTop: 2 }}>{c.week}</div>
                 </div>
               ))}
             </div>
@@ -1276,7 +1276,7 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                               data-bb="no-heavy"
                               style={{
                                 marginLeft: 6,
-                                fontSize: 8,
+                                fontSize: 10,
                                 fontWeight: 800,
                                 color: 'var(--info, #60a5fa)',
                                 border: '1px solid rgba(96,165,250,0.4)',

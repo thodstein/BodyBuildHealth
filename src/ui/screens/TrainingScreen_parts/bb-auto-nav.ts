@@ -21,9 +21,9 @@ export const BB_AUTO_STEPS: readonly Step[] = [
 /** Шаги, которые бессмысленны без собранного плана (зеркало `stepLockReason`). */
 const NEEDS_PLAN: ReadonlySet<Step> = new Set<Step>(['plan', 'weights', 'quality', 'adjust', 'contest']);
 
-/** Шаги, состояние которых живёт только в памяти: восстанавливать их после
- *  перезагрузки нельзя (введённые веса пропали — форма выглядела бы пустой). */
-const TRANSIENT: ReadonlySet<Step> = new Set<Step>(['weights']);
+/** Шаги, состояние которых живёт только в памяти (пусто: `weights` теперь
+ *  персистится в `he_bb_auto_state_v1`). */
+const TRANSIENT: ReadonlySet<Step> = new Set<Step>();
 
 /**
  * Шаги, на которых пользователь что-то вводит/настраивает. Внешний план

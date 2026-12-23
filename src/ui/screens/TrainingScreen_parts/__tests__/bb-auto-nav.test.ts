@@ -58,8 +58,8 @@ describe('resolveBbAutoOpenStep — вход в конструктор не пр
     }
   });
 
-  it('«Реальные веса» — транзиентный шаг: после перезагрузки → «План»', () => {
-    expect(resolveBbAutoOpenStep('weights', { hasPlan: true })).toBe('plan');
+  it('«Реальные веса» восстанавливается после перезагрузки, если план собран (weightEntries сохраняются)', () => {
+    expect(resolveBbAutoOpenStep('weights', { hasPlan: true })).toBe('weights');
     expect(resolveBbAutoOpenStep('weights', { hasPlan: false })).toBe('params');
   });
 

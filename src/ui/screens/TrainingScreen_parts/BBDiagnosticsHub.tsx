@@ -452,6 +452,19 @@ export const BBDiagnosticsHub: React.FC = () => {
         // Симметрия L/R — движения, с флип-гейтом (сторона плавает — без добивки); направление — из истории
         lrVerdicts,
         lrDirection,
+        lrTopUp: (() => {
+          const out: Record<string, { side: 'left' | 'right'; sets: number }> = {};
+          try {
+            if (Array.isArray(lrVerdicts)) {
+              for (const v of lrVerdicts as any[]) {
+                if (v && v.verdict === 'topup' && v.group && v.weakSide && v.topUpSets > 0) {
+                  out[v.group] = { side: v.weakSide, sets: Math.max(1, Math.min(3, v.topUpSets)) };
+                }
+              }
+            }
+          } catch { /* noop */ }
+          return Object.keys(out).length ? out : undefined;
+        })(),
         // D1–D5: плечо/шарнир/YBT/лопатка/видео + замены драйвера (всё опционально, приёмник только сохраняет/показывает)
         shoulder: (() => { try { return { pass: (shoulderV as any).pass, locus: (shoulderV as any).locus, text: (shoulderV as any).text }; } catch { return null; } })(),
         hinge: (() => { try { return { pass: (hingeV as any).pass, locus: (hingeV as any).locus, text: (hingeV as any).text, loaded: (loadedV as any).text }; } catch { return null; } })(),
