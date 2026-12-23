@@ -16,6 +16,7 @@ import {
 } from '../../../engines/strength-sport/strength-sport-plan-library.engine';
 import { loadStrengthSportPlans } from '../../../engines/strength-sport/strength-sport-storage';
 import { ACCENT, ACCENT_BORDER, ACCENT_SOFT, Badge, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthPlansLibraryCardProps {
   /** true/void — план загружен; false — загружен, но не сохранён (квота/хранилище). */
@@ -57,6 +58,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
   onDeleted,
   defaultOpen = false,
 }) => {
+  const { L } = useSsT();
   const [items, setItems] = React.useState<SavedSSPlanView[]>(() => listSavedSSPlans());
   const [plans, setPlans] = React.useState<StrengthSportPlan[]>(() => loadStrengthSportPlans());
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -92,15 +94,19 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
     try {
       const plan = loadStrengthSportPlans().find((p) => p && p.id === item.id);
       if (!plan) {
-        setStatus('План не найден в хранилище');
+        setStatus(L('План не найден в хранилище', 'Plan not found in storage'));
       } else if (onLoad) {
         const res = onLoad(plan);
-        setStatus(res === false ? 'План загружен, но не сохранён (квота)' : 'План загружен');
+        setStatus(
+          res === false
+            ? L('План загружен, но не сохранён (квота)', 'Plan loaded but not saved (quota)')
+            : L('План загружен', 'Plan loaded'),
+        );
       } else {
-        setStatus('Загрузка плана доступна из конструктора');
+        setStatus(L('Загрузка плана доступна из конструктора', 'Loading a plan is available from the builder'));
       }
     } catch {
-      setStatus('Не удалось загрузить план');
+      setStatus(L('Не удалось загрузить план', 'Failed to load the plan'));
     }
     refresh();
   };
@@ -123,9 +129,11 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
     refresh();
     if (ok) {
       setEditingId(null);
-      setStatus('Имя сохранено');
+      setStatus(L('Имя сохранено', 'Name saved'));
     } else {
-      setStatus('Имя не сохранено (пустое или хранилище недоступно)');
+      setStatus(
+        L('Имя не сохранено (пустое или хранилище недоступно)', 'Name not saved (empty or storage unavailable)'),
+      );
     }
   };
 
@@ -135,9 +143,9 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
     const stillThere = listSavedSSPlans().some((v) => v.id === item.id);
     const deletedOk = ok && !stillThere;
     refresh();
-    if (!deletedOk) setStatus('Не удалось удалить план');
-    else if (item.isCurrent) setStatus('Текущий план удалён из списка');
-    else setStatus('План удалён');
+    if (!deletedOk) setStatus(L('Не удалось удалить план', 'Failed to delete the plan'));
+    else if (item.isCurrent) setStatus(L('Текущий план удалён из списка', 'Current plan removed from the list'));
+    else setStatus(L('План удалён', 'Plan deleted'));
     if (editingId === item.id) setEditingId(null);
     if (pickedIds.includes(item.id)) {
       setPickedIds(pickedIds.filter((x) => x !== item.id));
@@ -162,7 +170,12 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
     if (pickedIds.length >= 2) {
       const dropped = items.find((it) => it.id === pickedIds[0]);
       setPickedIds([pickedIds[1], id]);
-      setCompareMsg(`В сравнении не больше 2 планов — «${dropped?.name || pickedIds[0]}» заменён на «${item.name}»`);
+      setCompareMsg(
+        L(
+          `В сравнении не больше 2 планов — «${dropped?.name || pickedIds[0]}» заменён на «${item.name}»`,
+          `No more than 2 plans can be compared — “${dropped?.name || pickedIds[0]}” was replaced by “${item.name}”`,
+        ),
+      );
       return;
     }
     setPickedIds([...pickedIds, id]);
@@ -188,53 +201,65 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
       compareMissing = true;
     }
   }
-  const compareStatusText = compareMissing ? 'План не найден в хранилище' : compareMsg;
+  const compareStatusText = compareMissing ? L('План не найден в хранилище', 'Plan not found in storage') : compareMsg;
   const compareRows: Array<{ metric: string; label: string; a: string; b: string; d: string }> = [];
   if (compareView) {
     const { a, b, delta } = compareView;
     const pm = (side: typeof a, key: 'snatch' | 'cleanJerk' | 'backSquat' | 'deadlift') =>
       side.keyPm[key] != null ? fmtNum(side.keyPm[key] as number) : '—';
     compareRows.push(
-      { metric: 'weeks', label: 'Недели', a: fmtNum(a.weeks), b: fmtNum(b.weeks), d: fmtDelta(delta.weeks) },
-      { metric: 'sets', label: 'Сеты', a: fmtNum(a.totalSets), b: fmtNum(b.totalSets), d: fmtDelta(delta.totalSets) },
+      {
+        metric: 'weeks',
+        label: L('Недели', 'Weeks'),
+        a: fmtNum(a.weeks),
+        b: fmtNum(b.weeks),
+        d: fmtDelta(delta.weeks),
+      },
+      {
+        metric: 'sets',
+        label: L('Сеты', 'Sets'),
+        a: fmtNum(a.totalSets),
+        b: fmtNum(b.totalSets),
+        d: fmtDelta(delta.totalSets),
+      },
       {
         metric: 'tonnage',
-        label: 'Тоннаж, кг',
+        label: L('Тоннаж, кг', 'Tonnage, kg'),
         a: fmtNum(a.totalTonnageKg),
         b: fmtNum(b.totalTonnageKg),
         d: fmtDelta(delta.totalTonnageKg),
       },
       {
         metric: 'top',
-        label: 'Топ вес, кг',
+        label: L('Топ вес, кг', 'Top weight, kg'),
         a: fmtNum(a.topWeightKg),
         b: fmtNum(b.topWeightKg),
         d: fmtDelta(delta.topWeightKg),
       },
       {
         metric: 'snatch',
-        label: 'ПМ · рывок',
+        label: L('ПМ · рывок', '1RM · snatch'),
         a: pm(a, 'snatch'),
         b: pm(b, 'snatch'),
         d: delta.snatch != null ? fmtDelta(delta.snatch) : '—',
       },
       {
         metric: 'cleanJerk',
-        label: 'ПМ · толчок',
+        label: L('ПМ · толчок', '1RM · clean & jerk'),
         a: pm(a, 'cleanJerk'),
         b: pm(b, 'cleanJerk'),
         d: delta.cleanJerk != null ? fmtDelta(delta.cleanJerk) : '—',
       },
       {
         metric: 'backSquat',
-        label: 'ПМ · присед',
+        label: L('ПМ · присед', '1RM · squat'),
         a: pm(a, 'backSquat'),
         b: pm(b, 'backSquat'),
         d: delta.backSquat != null ? fmtDelta(delta.backSquat) : '—',
       },
       {
         metric: 'deadlift',
-        label: 'ПМ · тяга',
+        label: L('ПМ · тяга', '1RM · deadlift'),
         a: pm(a, 'deadlift'),
         b: pm(b, 'deadlift'),
         d: delta.deadlift != null ? fmtDelta(delta.deadlift) : '—',
@@ -246,12 +271,12 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
     <div data-ss="plans-library">
       <SectionCard
         icon="📋"
-        title="Сохранённые планы"
-        subtitle="список / загрузка / переименование / удаление"
+        title={L('Сохранённые планы', 'Saved plans')}
+        subtitle={L('список / загрузка / переименование / удаление', 'list / load / rename / delete')}
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
-        summary={`${items.length} сохранённых`}
+        summary={L(`${items.length} сохранённых`, `${items.length} saved`)}
       >
         {status && (
           <div
@@ -265,7 +290,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
         )}
         {items.length === 0 && (
           <div data-ss="library-empty" style={{ fontSize: 13, color: TEXT_3, lineHeight: 1.45 }}>
-            Сохранённых планов нет — соберите план в конструкторе
+            {L('Сохранённых планов нет — соберите план в конструкторе', 'No saved plans — build a plan in the builder')}
           </div>
         )}
         {items.map((item) => {
@@ -302,13 +327,17 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                 </Badge>
                 {item.isCurrent && (
                   <Badge color={ACCENT} bg={ACCENT_SOFT} border={ACCENT_BORDER}>
-                    Текущий
+                    {L('Текущий', 'Current')}
                   </Badge>
                 )}
               </div>
               <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.4 }}>{item.autoName}</div>
               {summary && <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.4 }}>{summary}</div>}
-              {dateText && <div style={{ fontSize: 11, color: TEXT_3 }}>Сохранён: {dateText}</div>}
+              {dateText && (
+                <div style={{ fontSize: 11, color: TEXT_3 }}>
+                  {L('Сохранён:', 'Saved:')} {dateText}
+                </div>
+              )}
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button
                   type="button"
@@ -323,7 +352,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                       : { background: 'rgba(255,255,255,0.06)' }),
                   }}
                 >
-                  {picked ? 'Убрать из сравнения' : 'В сравнение'}
+                  {picked ? L('Убрать из сравнения', 'Remove from comparison') : L('В сравнение', 'Compare')}
                 </button>
               </div>
               {editing ? (
@@ -332,7 +361,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     type="text"
                     value={editName}
                     maxLength={80}
-                    aria-label="Название плана"
+                    aria-label={L('Название плана', 'Plan name')}
                     onChange={(e) => setEditName(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
@@ -358,7 +387,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     onClick={() => saveRename(item)}
                     style={BTN_SMALL}
                   >
-                    Сохранить имя
+                    {L('Сохранить имя', 'Save name')}
                   </button>
                   <button
                     type="button"
@@ -366,20 +395,20 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     onClick={cancelRename}
                     style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
                   >
-                    Отмена
+                    {L('Отмена', 'Cancel')}
                   </button>
                 </div>
               ) : (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                   <button type="button" onClick={() => handleLoad(item)} style={BTN_SMALL}>
-                    Загрузить
+                    {L('Загрузить', 'Load')}
                   </button>
                   <button
                     type="button"
                     onClick={() => startRename(item)}
                     style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
                   >
-                    Переименовать
+                    {L('Переименовать', 'Rename')}
                   </button>
                   <button
                     type="button"
@@ -388,7 +417,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     onClick={() => setConfirmId(confirmId === item.id ? null : item.id)}
                     style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
                   >
-                    Удалить
+                    {L('Удалить', 'Delete')}
                   </button>
                 </div>
               )}
@@ -398,7 +427,10 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                   style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
                 >
                   <span style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
-                    Удалить план «{item.name}» без возможности отмены?
+                    {L(
+                      `Удалить план «${item.name}» без возможности отмены?`,
+                      `Delete the plan “${item.name}” without undo?`,
+                    )}
                   </span>
                   <button
                     type="button"
@@ -406,7 +438,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     onClick={() => handleDelete(item)}
                     style={{ ...BTN_SMALL, border: '0.5px solid rgba(255,59,48,0.45)', color: '#FF3B30' }}
                   >
-                    Подтвердить
+                    {L('Подтвердить', 'Confirm')}
                   </button>
                   <button
                     type="button"
@@ -414,7 +446,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     onClick={() => setConfirmId(null)}
                     style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
                   >
-                    Отмена
+                    {L('Отмена', 'Cancel')}
                   </button>
                 </div>
               )}
@@ -445,21 +477,27 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.4 }}>
-                Сравнение планов: выбрано {pickedIds.length}/2
+                {L(
+                  `Сравнение планов: выбрано ${pickedIds.length}/2`,
+                  `Plan comparison: ${pickedIds.length}/2 selected`,
+                )}
               </div>
               <button
                 type="button"
                 data-ss="library-compare-clear"
-                aria-label="Очистить выбор планов для сравнения"
+                aria-label={L('Очистить выбор планов для сравнения', 'Clear the selected plans for comparison')}
                 onClick={clearPicked}
                 style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
               >
-                Очистить выбор
+                {L('Очистить выбор', 'Clear selection')}
               </button>
             </div>
             {pickedIds.length < 2 && (
               <div style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-                Выберите второй план, чтобы сравнить недели, сеты, тоннаж, топ-вес и ПМ.
+                {L(
+                  'Выберите второй план, чтобы сравнить недели, сеты, тоннаж, топ-вес и ПМ.',
+                  'Select a second plan to compare weeks, sets, tonnage, top weight and 1RMs.',
+                )}
               </div>
             )}
             {compareStatusText && (
@@ -478,7 +516,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                   A: {compareView.a.name} · B: {compareView.b.name}
                 </div>
                 <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
-                  Сравнение параметров, не рекомендация
+                  {L('Сравнение параметров, не рекомендация', 'Parameter comparison, not a recommendation')}
                 </div>
                 <div
                   style={{
@@ -490,7 +528,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     lineHeight: 1.4,
                   }}
                 >
-                  <span>Показатель</span>
+                  <span>{L('Показатель', 'Metric')}</span>
                   <span>A</span>
                   <span>B</span>
                   <span>Δ (B−A)</span>

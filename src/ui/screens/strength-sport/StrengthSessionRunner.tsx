@@ -79,6 +79,34 @@ import {
   TEXT_3,
 } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
+
+const PHASE_EN: Record<string, string> = {
+  accumulation: 'Accumulation',
+  intensification: 'Intensification',
+  peaking: 'Peak',
+  deload: 'Deload',
+  transition: 'Transition',
+  taper: 'Taper',
+  integration: 'Integration',
+};
+
+const SESSION_TAG_EN: Record<string, string> = {
+  snatch_day: 'Snatch',
+  clean_day: 'Clean & Jerk',
+  strength_day: 'Strength',
+  technique_day: 'Technique',
+  pull_day: 'Pulls',
+  accessory_day: 'Accessory',
+  overhead_day: 'Press',
+  deadlift_day: 'Deadlift',
+  event_day: 'Events',
+  squat_day: 'Squat',
+  oly_day: 'Olympic',
+  cond_day: 'Conditioning',
+  mock_meet: 'Mock meet',
+  jerk_day: 'Clean & Jerk',
+};
 
 export interface StrengthSessionRunnerProps {
   plan: StrengthSportPlan;
@@ -205,6 +233,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   onLogChange,
   autoFocusClose,
 }) => {
+  const { L } = useSsT();
   const weeks = Array.isArray(plan?.weeksData) ? plan.weeksData : [];
   const findInitialWeek = (): StrengthSportWeek | undefined =>
     (initialWeek != null ? weeks.find((w) => w.week === initialWeek) : undefined) ?? weeks[0];
@@ -246,6 +275,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   const closeBtnRef = React.useRef<HTMLButtonElement>(null);
 
   const planId = plan?.id;
+  const phaseText = (phase: string): string => L(PHASE_RU[phase] ?? phase, PHASE_EN[phase] ?? phase);
+  const tagText = (tag: string): string => L(SESSION_TAG_RU[tag] ?? tag, SESSION_TAG_EN[tag] ?? tag);
 
   // Смена плана — перечитать локальный журнал, сбросить pending/черновики/выбор
   // недели-сессии старого плана, иначе они «воскреснут» или покажут чужой план.
@@ -421,7 +452,14 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       return next;
     });
     const ok = saveSessionNote(sessionNoteRef, clipped);
-    setSessionNoteError(ok ? null : '⚠ Не удалось сохранить заметку сессии (квота/приватный режим)');
+    setSessionNoteError(
+      ok
+        ? null
+        : L(
+            '⚠ Не удалось сохранить заметку сессии (квота/приватный режим)',
+            '⚠ Failed to save session note (quota/private mode)',
+          ),
+    );
   };
 
   // F-3: заметка упражнения — локальный черновик полей (сброс при смене плана/сессии);
@@ -463,9 +501,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       const removedPending = pending[pendingIdx];
       pendingRef.current = [...pending.slice(0, pendingIdx), ...pending.slice(pendingIdx + 1)];
       setSaveError(pendingRef.current.some((p) => p && p.planId === plan.id));
-      const name = removedPending.exerciseName || removedPending.exerciseId || 'сет';
+      const name = removedPending.exerciseName || removedPending.exerciseId || L('сет', 'set');
       setUndoMsg(
-        `Сет отменён: ${name} · нед. ${removedPending.week}, день ${removedPending.day}, сет ${Number(removedPending.setIndex) + 1}`,
+        L(
+          `Сет отменён: ${name} · нед. ${removedPending.week}, день ${removedPending.day}, сет ${Number(removedPending.setIndex) + 1}`,
+          `Set undone: ${name} · wk ${removedPending.week}, day ${removedPending.day}, set ${Number(removedPending.setIndex) + 1}`,
+        ),
       );
       onLogChange?.('undone');
       return;
@@ -478,15 +519,25 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       // recordSet перечитает старый лог и «воскресит» сет. Это отдельное состояние
       // (undoError), а не «сет в памяти» (saveError) — тексты не смешиваются.
       setUndoMsg(null);
-      setUndoError('⚠ Не удалось отменить сет: журнал не перезаписан (квота)');
+      setUndoError(
+        L(
+          '⚠ Не удалось отменить сет: журнал не перезаписан (квота)',
+          '⚠ Failed to undo set: log was not rewritten (quota)',
+        ),
+      );
       return;
     }
     pendingRef.current = [];
     setLogs(nextLog);
     setSaveError(false);
     setUndoError(null);
-    const name = removed.exerciseName || removed.exerciseId || 'сет';
-    setUndoMsg(`Сет отменён: ${name} · нед. ${removed.week}, день ${removed.day}, сет ${Number(removed.setIndex) + 1}`);
+    const name = removed.exerciseName || removed.exerciseId || L('сет', 'set');
+    setUndoMsg(
+      L(
+        `Сет отменён: ${name} · нед. ${removed.week}, день ${removed.day}, сет ${Number(removed.setIndex) + 1}`,
+        `Set undone: ${name} · wk ${removed.week}, day ${removed.day}, set ${Number(removed.setIndex) + 1}`,
+      ),
+    );
     onLogChange?.('undone');
   };
 
@@ -622,7 +673,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   const fillPreviousActual = (exId: string, exIdx: number, setIdx: number, actual: SlotActualHistory) => {
     const key = `${effWeek}:${effDay}:${exIdx}:${exId}:${setIdx}`;
     if (isDraftOccupied(drafts[key])) {
-      setHistoryStatus('Слот уже заполнен — прошлое значение не перезаписано');
+      setHistoryStatus(
+        L(
+          'Слот уже заполнен — прошлое значение не перезаписано',
+          'Slot is already filled — previous value not overwritten',
+        ),
+      );
       return;
     }
     const patch = draftPatchFromActual(actual);
@@ -632,7 +688,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       if (patch.rpe != null && (cur.rpe === undefined || cur.rpe === '')) next.rpe = patch.rpe;
       return { ...p, [key]: next };
     });
-    setHistoryStatus(`Подставлено из нед ${actual.week} · дн ${actual.day}: ${fmtKg(actual.weightKg)}×${actual.reps}`);
+    setHistoryStatus(
+      L(
+        `Подставлено из нед ${actual.week} · дн ${actual.day}: ${fmtKg(actual.weightKg)}×${actual.reps}`,
+        `Substituted from wk ${actual.week} · d ${actual.day}: ${fmtKg(actual.weightKg)}×${actual.reps}`,
+      ),
+    );
   };
 
   // «↺ Прошлые значения» (и B-18 «↺ Перезаписать из прошлого»): заполняет черновики слотов
@@ -653,7 +714,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       occurrence: occurrenceByExIdx.get(exIdx) ?? 0,
     });
     if (!prev.source) {
-      setHistoryStatus('Нет прошлых записей по этому упражнению');
+      setHistoryStatus(L('Нет прошлых записей по этому упражнению', 'No previous entries for this exercise'));
       return;
     }
     const patch: Record<string, DraftFields> = {};
@@ -681,20 +742,31 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     }
     if (Object.keys(patch).length === 0) {
       setHistoryStatus(
-        overwrite ? 'Нет прошлых записей для перезаписи' : 'Слоты уже заполнены — прошлые значения не перезаписаны',
+        overwrite
+          ? L('Нет прошлых записей для перезаписи', 'No previous entries to overwrite')
+          : L(
+              'Слоты уже заполнены — прошлые значения не перезаписаны',
+              'Slots are already filled — previous values not overwritten',
+            ),
       );
       return;
     }
     setDrafts((p) => ({ ...p, ...patch }));
-    const parts = Array.from(groups.values()).map((g) => `нед ${g.week} · дн ${g.day}: ${g.values.join(', ')}`);
+    const parts = Array.from(groups.values()).map((g) =>
+      L(`нед ${g.week} · дн ${g.day}: ${g.values.join(', ')}`, `wk ${g.week} · d ${g.day}: ${g.values.join(', ')}`),
+    );
     if (overwrite) {
       setHistoryStatus(
-        `Перезаписано из ${parts.join('; ')} · перезаписано: ${overwritten}, заполнено пустых: ${filled}`,
+        L(
+          `Перезаписано из ${parts.join('; ')} · перезаписано: ${overwritten}, заполнено пустых: ${filled}`,
+          `Overwritten from ${parts.join('; ')} · overwritten: ${overwritten}, empty filled: ${filled}`,
+        ),
       );
       return;
     }
-    const tail = skipped > 0 ? ` · занятые слоты не тронуты: ${skipped}` : '';
-    setHistoryStatus(`Подставлено из ${parts.join('; ')}${tail}`);
+    const tail =
+      skipped > 0 ? L(` · занятые слоты не тронуты: ${skipped}`, ` · occupied slots left untouched: ${skipped}`) : '';
+    setHistoryStatus(L(`Подставлено из ${parts.join('; ')}${tail}`, `Substituted from ${parts.join('; ')}${tail}`));
   };
 
   // F-2 «↺ Все прошлые значения»: для каждого упражнения/сета заполняет ТОЛЬКО пустые
@@ -726,7 +798,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     });
     if (filled === 0) {
       setHistoryStatus(
-        available === 0 ? 'Нет прошлых успешных записей' : 'Слоты уже заполнены — прошлые значения не перезаписаны',
+        available === 0
+          ? L('Нет прошлых успешных записей', 'No previous successful entries')
+          : L(
+              'Слоты уже заполнены — прошлые значения не перезаписаны',
+              'Slots are already filled — previous values not overwritten',
+            ),
       );
       return;
     }
@@ -734,10 +811,21 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     const srcList = Array.from(sources.values());
     const sourceLabel =
       srcList.length <= 1
-        ? `нед ${srcList[0].week} · дн ${srcList[0].day}`
-        : `из разных сессий: нед ${srcList[0].week} · дн ${srcList[0].day} и др.`;
-    const tail = occupied > 0 ? ` · занятые слоты не тронуты: ${occupied}` : '';
-    setHistoryStatus(`Подставлено из прошлых записей: ${filled} слотов (${sourceLabel})${tail}`);
+        ? L(`нед ${srcList[0].week} · дн ${srcList[0].day}`, `wk ${srcList[0].week} · d ${srcList[0].day}`)
+        : L(
+            `из разных сессий: нед ${srcList[0].week} · дн ${srcList[0].day} и др.`,
+            `from different sessions: wk ${srcList[0].week} · d ${srcList[0].day} etc.`,
+          );
+    const tail =
+      occupied > 0
+        ? L(` · занятые слоты не тронуты: ${occupied}`, ` · occupied slots left untouched: ${occupied}`)
+        : '';
+    setHistoryStatus(
+      L(
+        `Подставлено из прошлых записей: ${filled} слотов (${sourceLabel})${tail}`,
+        `Substituted from previous entries: ${filled} slots (${sourceLabel})${tail}`,
+      ),
+    );
   };
 
   // F-6 «⟳ Повторить тренировку»: берёт ОДНУ последнюю по времени (max ts) завершённую
@@ -779,7 +867,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       }
     }
     if (!best) {
-      setHistoryStatus('Нет предыдущей тренировки для повтора');
+      setHistoryStatus(L('Нет предыдущей тренировки для повтора', 'No previous workout to repeat'));
       return;
     }
     const chosen = best;
@@ -795,7 +883,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       bySlot.set(`${exId}|${occ}|${Math.trunc(setIdx)}`, l);
     }
     if (bySlot.size === 0) {
-      setHistoryStatus('Нет предыдущей тренировки для повтора');
+      setHistoryStatus(L('Нет предыдущей тренировки для повтора', 'No previous workout to repeat'));
       return;
     }
     const patch: Record<string, DraftFields> = {};
@@ -825,14 +913,28 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     if (filled === 0) {
       setHistoryStatus(
         occupied > 0
-          ? `Повторено из нед ${chosen.week} · дн ${chosen.day}: 0 слотов — занятые слоты не тронуты: ${occupied}`
-          : `В прошлой тренировке (нед ${chosen.week} · дн ${chosen.day}) нет подходящих слотов для повтора`,
+          ? L(
+              `Повторено из нед ${chosen.week} · дн ${chosen.day}: 0 слотов — занятые слоты не тронуты: ${occupied}`,
+              `Repeated from wk ${chosen.week} · d ${chosen.day}: 0 slots — occupied slots left untouched: ${occupied}`,
+            )
+          : L(
+              `В прошлой тренировке (нед ${chosen.week} · дн ${chosen.day}) нет подходящих слотов для повтора`,
+              `The previous workout (wk ${chosen.week} · d ${chosen.day}) has no matching slots to repeat`,
+            ),
       );
       return;
     }
     setDrafts((p) => ({ ...p, ...patch }));
-    const tail = occupied > 0 ? ` · занятые слоты не тронуты: ${occupied}` : '';
-    setHistoryStatus(`Повторено из нед ${chosen.week} · дн ${chosen.day}: ${filled} слотов${tail}`);
+    const tail =
+      occupied > 0
+        ? L(` · занятые слоты не тронуты: ${occupied}`, ` · occupied slots left untouched: ${occupied}`)
+        : '';
+    setHistoryStatus(
+      L(
+        `Повторено из нед ${chosen.week} · дн ${chosen.day}: ${filled} слотов${tail}`,
+        `Repeated from wk ${chosen.week} · d ${chosen.day}: ${filled} slots${tail}`,
+      ),
+    );
   };
 
   // «↺ Прошлое» в строке неотмеченного сета: тот же принцип «только пустой черновик».
@@ -894,10 +996,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       const text = buildSessionReportText(plan, logs, { sessionNotes: sessionNotesMap });
       const ok = await copyText(text);
       setCopyStatus(ok ? 'ok' : 'fail');
-      setCopyMsg(ok ? 'Скопировано' : 'Не удалось скопировать');
+      setCopyMsg(ok ? L('Скопировано', 'Copied') : L('Не удалось скопировать', 'Copy failed'));
     } catch {
       setCopyStatus('fail');
-      setCopyMsg('Не удалось скопировать');
+      setCopyMsg(L('Не удалось скопировать', 'Copy failed'));
     }
   };
 
@@ -918,14 +1020,19 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       {saveError && (
         <InfoBanner tone="warn">
           <span data-runner-save-error>
-            ⚠ Не сохранено локально (квота/приватный режим) — сет в памяти: повторите «Сделано/Промах» или отмените до
-            закрытия тренировки, после закрытия запись не сохранится.
+            {L(
+              '⚠ Не сохранено локально (квота/приватный режим) — сет в памяти: повторите «Сделано/Промах» или отмените до закрытия тренировки, после закрытия запись не сохранится.',
+              '⚠ Not saved locally (quota/private mode) — the set is in memory: repeat “Made/Miss” or undo before closing the workout, after closing the entry will not be saved.',
+            )}
           </span>
         </InfoBanner>
       )}
       <SectionCard
-        title="Тренажёр сессии"
-        subtitle="Сет-за-сетом: вес, повторы, make/miss, отдых, блины и разминка"
+        title={L('Тренажёр сессии', 'Session runner')}
+        subtitle={L(
+          'Сет-за-сетом: вес, повторы, make/miss, отдых, блины и разминка',
+          'Set by set: weight, reps, make/miss, rest, plates and warm-up',
+        )}
         icon="🏋️"
         accent
         right={
@@ -934,32 +1041,32 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
               ref={closeBtnRef}
               type="button"
               data-ss="close-runner-header"
-              aria-label="Закрыть тренажёр"
+              aria-label={L('Закрыть тренажёр', 'Close session runner')}
               onClick={onClose}
               style={{ ...BTN_SMALL, minHeight: 44, flexShrink: 0 }}
             >
-              Закрыть
+              {L('Закрыть', 'Close')}
             </button>
           ) : undefined
         }
       >
         {weeks.length === 0 ? (
           <InfoBanner tone="warn" live={false}>
-            В плане нет недель — тренировать нечего.
+            {L('В плане нет недель — тренировать нечего.', 'The plan has no weeks — nothing to train.')}
           </InfoBanner>
         ) : (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={LABEL}>Неделя</span>
+              <span style={LABEL}>{L('Неделя', 'Week')}</span>
               <div style={{ ...ROW, gap: 6 }}>
                 {weeks.map((w) => (
                   <span key={w.week} data-ss="week-chip" data-week={w.week}>
                     <ChipToggle
                       active={weekObj?.week === w.week}
                       onClick={() => selectWeek(w)}
-                      ariaLabel={`Неделя ${w.week}`}
+                      ariaLabel={L(`Неделя ${w.week}`, `Week ${w.week}`)}
                     >
-                      Нед. {w.week}
+                      {L('Нед.', 'Wk')} {w.week}
                     </ChipToggle>
                   </span>
                 ))}
@@ -967,10 +1074,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={LABEL}>Сессия</span>
+              <span style={LABEL}>{L('Сессия', 'Session')}</span>
               {sessions.length === 0 ? (
                 <InfoBanner tone="warn" live={false}>
-                  В выбранной неделе нет сессий.
+                  {L('В выбранной неделе нет сессий.', 'There are no sessions in the selected week.')}
                 </InfoBanner>
               ) : (
                 <div style={{ ...ROW, gap: 6 }}>
@@ -979,9 +1086,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       <ChipToggle
                         active={sessionObj?.day === s.day}
                         onClick={() => setDayNo(s.day)}
-                        ariaLabel={`${SESSION_TAG_RU[s.sessionTag] || s.sessionTag} · день ${s.day}`}
+                        ariaLabel={L(
+                          `${SESSION_TAG_RU[s.sessionTag] || s.sessionTag} · день ${s.day}`,
+                          `${SESSION_TAG_EN[s.sessionTag] || s.sessionTag} · day ${s.day}`,
+                        )}
                       >
-                        {SESSION_TAG_RU[s.sessionTag] || s.sessionTag} · д{s.day}
+                        {tagText(s.sessionTag)} · {L(`д${s.day}`, `d${s.day}`)}
                       </ChipToggle>
                     </span>
                   ))}
@@ -993,51 +1103,64 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
               <>
                 <div data-ss="session-title" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <div style={{ fontSize: 17, fontWeight: 800, color: TEXT_1, lineHeight: 1.2 }}>
-                    {SESSION_TAG_RU[sessionObj.sessionTag] || sessionObj.sessionTag} · день {sessionObj.day}
+                    {tagText(sessionObj.sessionTag)} · {L('день', 'day')} {sessionObj.day}
                   </div>
                   <div style={HINT_SM}>
-                    Нед. {effWeek}
-                    {weekObj?.phase ? ` · ${PHASE_RU[weekObj.phase] || weekObj.phase}` : ''}
-                    {sessionObj.character ? ` · ${sessionObj.character}` : ''} · упражнений: {exerciseList.length}
+                    {L(
+                      `Нед. ${effWeek}${weekObj?.phase ? ` · ${phaseText(weekObj.phase)}` : ''}${
+                        sessionObj.character ? ` · ${sessionObj.character}` : ''
+                      } · упражнений: ${exerciseList.length}`,
+                      `Wk ${effWeek}${weekObj?.phase ? ` · ${phaseText(weekObj.phase)}` : ''}${
+                        sessionObj.character ? ` · ${sessionObj.character}` : ''
+                      } · exercises: ${exerciseList.length}`,
+                    )}
                   </div>
                 </div>
 
                 <div data-ss="runner-ped-note" style={{ ...HINT_SM, fontSize: 12.5, color: TEXT_3, lineHeight: 1.5 }}>
-                  ПЭД-контекст: объём не меняется (mrvMult = 1.00); дозы не назначаются. Симптомы-предупреждения — в
-                  карточке ПЭД на шаге «Качество»/«План».
+                  {L(
+                    'ПЭД-контекст: объём не меняется (mrvMult = 1.00); дозы не назначаются. Симптомы-предупреждения — в карточке ПЭД на шаге «Качество»/«План».',
+                    'PED context: volume is unchanged (mrvMult = 1.00); doses are not prescribed. Warning symptoms are in the PED card on the “Quality”/“Plan” step.',
+                  )}
                 </div>
 
                 <div data-ss="session-actions" style={{ ...ROW, gap: 6 }}>
                   <button
                     type="button"
                     data-ss="fill-previous-session"
-                    aria-label="Все прошлые значения"
-                    title="Заполнить пустые черновики прошлыми успешными значениями по всем упражнениям"
+                    aria-label={L('Все прошлые значения', 'All previous values')}
+                    title={L(
+                      'Заполнить пустые черновики прошлыми успешными значениями по всем упражнениям',
+                      'Fill empty drafts with previous successful values across all exercises',
+                    )}
                     onClick={fillPreviousForSession}
                     style={{ ...BTN_SMALL, minHeight: 44 }}
                   >
-                    ↺ Все прошлые значения
+                    {L('↺ Все прошлые значения', '↺ All previous values')}
                   </button>
                   <button
                     type="button"
                     data-ss="repeat-workout"
-                    aria-label="Повторить тренировку"
-                    title="Повторить последнюю завершённую тренировку этого плана"
+                    aria-label={L('Повторить тренировку', 'Repeat workout')}
+                    title={L(
+                      'Повторить последнюю завершённую тренировку этого плана',
+                      'Repeat the last completed workout of this plan',
+                    )}
                     onClick={repeatWorkout}
                     style={{ ...BTN_SMALL, minHeight: 44 }}
                   >
-                    ⟳ Повторить тренировку
+                    {L('⟳ Повторить тренировку', '⟳ Repeat workout')}
                   </button>
                 </div>
 
                 <div data-ss="session-note-block" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={LABEL}>Заметка к сессии</span>
+                  <span style={LABEL}>{L('Заметка к сессии', 'Session note')}</span>
                   <textarea
                     data-ss="session-note"
-                    aria-label="Заметка к сессии"
+                    aria-label={L('Заметка к сессии', 'Session note')}
                     maxLength={SESSION_NOTE_MAX_LEN}
                     rows={2}
-                    placeholder="Заметка к сессии…"
+                    placeholder={L('Заметка к сессии…', 'Session note…')}
                     value={sessionNoteValue}
                     onChange={(e) => changeSessionNote(e.target.value)}
                     style={{
@@ -1084,8 +1207,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      В журнале отмечено {missingInfo.logged} из {missingInfo.total} плановых сетов · не отмечено{' '}
-                      {missingInfo.missing.length}
+                      {L(
+                        `В журнале отмечено ${missingInfo.logged} из ${missingInfo.total} плановых сетов · не отмечено ${missingInfo.missing.length}`,
+                        `Logged ${missingInfo.logged} of ${missingInfo.total} planned sets · not marked ${missingInfo.missing.length}`,
+                      )}
                     </div>
                     {missingInfo.warnings.map((w, i) => (
                       <div
@@ -1099,7 +1224,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {missingInfo.missing.map((row) => {
                         const rowKey = `${row.exIdx}:${row.exerciseId}:${row.setIndex}`;
-                        const setLabel = `${row.exerciseName} сет ${row.setIndex + 1}`;
+                        const setLabel = L(
+                          `${row.exerciseName} сет ${row.setIndex + 1}`,
+                          `${row.exerciseName} set ${row.setIndex + 1}`,
+                        );
                         return (
                           <div
                             key={rowKey}
@@ -1115,41 +1243,49 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                             }}
                           >
                             <span style={{ ...HINT_SM, color: TEXT_1, fontSize: 12, flex: '1 1 150px' }}>
-                              {row.exerciseName} · сет {row.setIndex + 1} · план {fmtKg(row.plannedWeightKg)} кг ×{' '}
-                              {row.plannedReps}
+                              {L(
+                                `${row.exerciseName} · сет ${row.setIndex + 1} · план ${fmtKg(row.plannedWeightKg)} кг × ${row.plannedReps}`,
+                                `${row.exerciseName} · set ${row.setIndex + 1} · plan ${fmtKg(row.plannedWeightKg)} kg × ${row.plannedReps}`,
+                              )}
                             </span>
                             <button
                               type="button"
                               data-ss="fill-previous-set"
-                              aria-label={`Прошлое: ${setLabel}`}
+                              aria-label={L(`Прошлое: ${setLabel}`, `Previous: ${setLabel}`)}
                               disabled={!row.previous}
                               title={
                                 row.previous
-                                  ? `Подставить прошлое: нед ${row.previous.week} · дн ${row.previous.day}`
-                                  : 'Нет прошлой успешной записи этого сета'
+                                  ? L(
+                                      `Подставить прошлое: нед ${row.previous.week} · дн ${row.previous.day}`,
+                                      `Substitute previous: wk ${row.previous.week} · d ${row.previous.day}`,
+                                    )
+                                  : L(
+                                      'Нет прошлой успешной записи этого сета',
+                                      'No previous successful entry for this set',
+                                    )
                               }
                               onClick={() => fillPreviousSlot(row)}
                               style={{ ...BTN_SMALL, minHeight: 44, opacity: row.previous ? 1 : 0.45 }}
                             >
-                              ↺ Прошлое
+                              {L('↺ Прошлое', '↺ Previous')}
                             </button>
                             <button
                               type="button"
                               data-ss="mark-missed-set"
-                              aria-label={`Отметить промах: ${setLabel}`}
+                              aria-label={L(`Отметить промах: ${setLabel}`, `Mark miss: ${setLabel}`)}
                               onClick={() => markMissedSlot(row)}
                               style={{ ...MISS_BTN_STYLE, flex: '0 1 auto' }}
                             >
-                              ✕ Промах
+                              {L('✕ Промах', '✕ Miss')}
                             </button>
                             <button
                               type="button"
                               data-ss="skip-missed-set"
-                              aria-label={`Пропустить: ${setLabel}`}
+                              aria-label={L(`Пропустить: ${setLabel}`, `Skip: ${setLabel}`)}
                               onClick={() => skipMissedSlot(row)}
                               style={{ ...SKIP_BTN_STYLE, flex: '0 1 auto' }}
                             >
-                              ⏭ Пропустить
+                              {L('⏭ Пропустить', '⏭ Skip')}
                             </button>
                           </div>
                         );
@@ -1180,7 +1316,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                     border: `0.5px solid ${SEPARATOR}`,
                   }}
                 >
-                  <span style={LABEL}>Отдых</span>
+                  <span style={LABEL}>{L('Отдых', 'Rest')}</span>
                   <span
                     data-rest-timer
                     data-running={restRunning ? 'true' : 'false'}
@@ -1195,7 +1331,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                   >
                     {fmtClock(restLeft)}
                   </span>
-                  <span style={HINT_SM}>длительность {restDuration} с</span>
+                  <span style={HINT_SM}>{L(`длительность ${restDuration} с`, `duration ${restDuration} s`)}</span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
                     <button
                       type="button"
@@ -1203,7 +1339,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       onClick={startRest}
                       style={{ ...BTN_SMALL, minHeight: 44 }}
                     >
-                      Старт
+                      {L('Старт', 'Start')}
                     </button>
                     <button
                       type="button"
@@ -1211,7 +1347,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       onClick={pauseRest}
                       style={{ ...BTN_SMALL, minHeight: 44 }}
                     >
-                      Пауза
+                      {L('Пауза', 'Pause')}
                     </button>
                     <button
                       type="button"
@@ -1219,7 +1355,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       onClick={resetRest}
                       style={{ ...BTN_SMALL, minHeight: 44 }}
                     >
-                      Сброс
+                      {L('Сброс', 'Reset')}
                     </button>
                   </div>
                 </div>
@@ -1238,7 +1374,9 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       border: `0.5px solid ${ACCENT_BORDER}`,
                     }}
                   >
-                    <span style={{ ...HINT_SM, fontWeight: 700, color: TEXT_1 }}>Разминка ({firstEx?.name}):</span>
+                    <span style={{ ...HINT_SM, fontWeight: 700, color: TEXT_1 }}>
+                      {L('Разминка', 'Warm-up')} ({firstEx?.name}):
+                    </span>
                     {warmup.map((w, i) => (
                       <Highlight key={i} color={ACCENT}>
                         {fmtKg(w.weight)}×{w.reps}
@@ -1249,7 +1387,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
 
                 {exerciseList.length === 0 ? (
                   <InfoBanner tone="info" live={false}>
-                    В этой сессии нет упражнений.
+                    {L('В этой сессии нет упражнений.', 'There are no exercises in this session.')}
                   </InfoBanner>
                 ) : (
                   exerciseList.map((ex, exIdx) => {
@@ -1324,7 +1462,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                             {exSupersetGroup && (
                               <span
                                 data-ss="superset-badge"
-                                aria-label={`Упражнение в суперсете ${exSupersetLabel}`}
+                                aria-label={L(
+                                  `Упражнение в суперсете ${exSupersetLabel}`,
+                                  `Exercise in superset ${exSupersetLabel}`,
+                                )}
                                 style={{
                                   fontSize: 10,
                                   fontWeight: 800,
@@ -1336,7 +1477,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                   whiteSpace: 'nowrap',
                                 }}
                               >
-                                ⛓ Суперсет {exSupersetLabel}
+                                {L('⛓ Суперсет', '⛓ Superset')} {exSupersetLabel}
                               </span>
                             )}
                           </div>
@@ -1348,35 +1489,47 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                             {nextWeightKg != null && (
                               <span data-ss="next-weight">
                                 <Badge color={ACCENT} bg="rgba(0,230,138,0.10)" border="rgba(0,230,138,0.24)">
-                                  след. вес: {fmtKg(nextWeightKg)} кг
+                                  {L(`след. вес: ${fmtKg(nextWeightKg)} кг`, `next weight: ${fmtKg(nextWeightKg)} kg`)}
                                 </Badge>
                               </span>
                             )}
                             <button
                               type="button"
                               data-ss="fill-previous-ex"
-                              aria-label={`Прошлые значения: ${ex.name}`}
+                              aria-label={L(`Прошлые значения: ${ex.name}`, `Previous values: ${ex.name}`)}
                               disabled={!canFillPrevious}
                               title={
                                 prevSource
-                                  ? `Подставить прошлые успешные значения (нед ${prevSource.week} · дн ${prevSource.day})`
-                                  : 'Нет прошлых записей по этому упражнению'
+                                  ? L(
+                                      `Подставить прошлые успешные значения (нед ${prevSource.week} · дн ${prevSource.day})`,
+                                      `Substitute previous successful values (wk ${prevSource.week} · d ${prevSource.day})`,
+                                    )
+                                  : L(
+                                      'Нет прошлых записей по этому упражнению',
+                                      'No previous entries for this exercise',
+                                    )
                               }
                               onClick={() => fillPreviousForExercise(ex, exIdx, sets)}
                               style={{ ...BTN_SMALL, minHeight: 44, opacity: canFillPrevious ? 1 : 0.45 }}
                             >
-                              ↺ Прошлые значения
+                              {L('↺ Прошлые значения', '↺ Previous values')}
                             </button>
                             {prevSource && hasOccupiedDraft && (
                               <button
                                 type="button"
                                 data-ss="fill-previous-ex-overwrite"
-                                aria-label={`Перезаписать из прошлого: ${ex.name}`}
-                                title={`Перезаписать черновики прошлыми успешными значениями (нед ${prevSource.week} · дн ${prevSource.day})`}
+                                aria-label={L(
+                                  `Перезаписать из прошлого: ${ex.name}`,
+                                  `Overwrite from previous: ${ex.name}`,
+                                )}
+                                title={L(
+                                  `Перезаписать черновики прошлыми успешными значениями (нед ${prevSource.week} · дн ${prevSource.day})`,
+                                  `Overwrite drafts with previous successful values (wk ${prevSource.week} · d ${prevSource.day})`,
+                                )}
                                 onClick={() => fillPreviousForExercise(ex, exIdx, sets, true)}
                                 style={{ ...BTN_SMALL, minHeight: 44 }}
                               >
-                                ↺ Перезаписать из прошлого
+                                {L('↺ Перезаписать из прошлого', '↺ Overwrite from previous')}
                               </button>
                             )}
                             <button
@@ -1384,7 +1537,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                               data-ss="runner-why"
                               aria-expanded={whyOpenHere}
                               aria-controls={whyBodyId}
-                              aria-label={`Почему: ${ex.name}`}
+                              aria-label={L(`Почему: ${ex.name}`, `Why: ${ex.name}`)}
                               onClick={() => setWhyOpen((p) => ({ ...p, [whyKey]: !p[whyKey] }))}
                               style={{
                                 ...BTN_SMALL,
@@ -1396,7 +1549,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                 gap: 4,
                               }}
                             >
-                              <SsIcon name="info" size={15} /> Почему?
+                              <SsIcon name="info" size={15} /> {L('Почему?', 'Why?')}
                             </button>
                           </div>
                         </div>
@@ -1442,36 +1595,45 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                       gap: 2,
                                     }}
                                   >
-                                    <div style={{ fontWeight: 700 }}>Следующий вес / L4</div>
+                                    <div style={{ fontWeight: 700 }}>{L('Следующий вес / L4', 'Next weight / L4')}</div>
                                     <div>{setNode.summary}</div>
                                     {setNode.handEdited && (
-                                      <div style={{ color: 'var(--ss-warn)', fontWeight: 700 }}>изменено вручную</div>
+                                      <div style={{ color: 'var(--ss-warn)', fontWeight: 700 }}>
+                                        {L('изменено вручную', 'manually edited')}
+                                      </div>
                                     )}
                                     {setNode.dataGaps && setNode.dataGaps.length > 0 && (
-                                      <div style={{ color: 'var(--ss-warn)' }}>Пробел: {setNode.dataGaps[0]}</div>
+                                      <div style={{ color: 'var(--ss-warn)' }}>
+                                        {L('Пробел:', 'Gap:')} {setNode.dataGaps[0]}
+                                      </div>
                                     )}
                                   </div>
                                 )}
                                 <div data-ss="runner-why-source" style={{ color: TEXT_3 }}>
-                                  Источник: {whySources || 'источник не указан'}
-                                  {exNode.evidence?.level ? ` · уровень: ${exNode.evidence.level}` : ''}
+                                  {L('Источник:', 'Source:')}{' '}
+                                  {whySources || L('источник не указан', 'source not specified')}
+                                  {exNode.evidence?.level
+                                    ? L(` · уровень: ${exNode.evidence.level}`, ` · level: ${exNode.evidence.level}`)
+                                    : ''}
                                 </div>
                               </div>
                             );
                           })()}
                         {isDupExerciseId && (
                           <div data-ss="runner-dup-warning" style={{ ...HINT_SM, lineHeight: 1.45 }}>
-                            ID упражнения «{ex.id}» повторяется в сессии — у каждой карточки свой слот журнала и своя
-                            история (по порядку вхождения).
+                            {L(
+                              `ID упражнения «${ex.id}» повторяется в сессии — у каждой карточки свой слот журнала и своя история (по порядку вхождения).`,
+                              `Exercise ID “${ex.id}” repeats in the session — each card has its own log slot and its own history (by occurrence order).`,
+                            )}
                           </div>
                         )}
                         {ex.comment && <div style={HINT_SM}>{ex.comment}</div>}
                         <input
                           type="text"
                           data-ss="exercise-note"
-                          aria-label={`Заметка к упражнению: ${ex.name}`}
+                          aria-label={L(`Заметка к упражнению: ${ex.name}`, `Exercise note: ${ex.name}`)}
                           autoComplete="off"
-                          placeholder="Заметка к упражнению…"
+                          placeholder={L('Заметка к упражнению…', 'Exercise note…')}
                           maxLength={200}
                           value={exNoteValue}
                           onChange={(e) => {
@@ -1488,7 +1650,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                         />
                         {sets.length === 0 && (
                           <div data-ss="exercise-no-sets" style={HINT_SM}>
-                            В плане нет рабочих сетов для этого упражнения.
+                            {L(
+                              'В плане нет рабочих сетов для этого упражнения.',
+                              'There are no work sets for this exercise in the plan.',
+                            )}
                           </div>
                         )}
                         {sets.map((ws, i) => {
@@ -1512,8 +1677,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                           const lastDistRaw = Number(last?.actualDistanceM);
                           const lastTimeRaw = Number(last?.actualTimeSec);
                           const lastEventFact = [
-                            Number.isFinite(lastDistRaw) && lastDistRaw > 0 ? `${fmtEventNum(lastDistRaw)} м` : '',
-                            Number.isFinite(lastTimeRaw) && lastTimeRaw > 0 ? `${fmtEventNum(lastTimeRaw)} с` : '',
+                            Number.isFinite(lastDistRaw) && lastDistRaw > 0
+                              ? L(`${fmtEventNum(lastDistRaw)} м`, `${fmtEventNum(lastDistRaw)} m`)
+                              : '',
+                            Number.isFinite(lastTimeRaw) && lastTimeRaw > 0
+                              ? L(`${fmtEventNum(lastTimeRaw)} с`, `${fmtEventNum(lastTimeRaw)} s`)
+                              : '',
                           ]
                             .filter(Boolean)
                             .join(' · ');
@@ -1536,15 +1705,18 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                             >
                               <div style={{ ...ROW, gap: 8 }}>
                                 <span style={{ fontSize: 12, fontWeight: 700, color: TEXT_1, minWidth: 44 }}>
-                                  Сет {i + 1}
+                                  {L(`Сет ${i + 1}`, `Set ${i + 1}`)}
                                 </span>
                                 <span
                                   data-ss="set-target"
                                   style={{ fontSize: 12, color: TEXT_3, fontVariantNumeric: 'tabular-nums' }}
                                 >
-                                  цель{' '}
+                                  {L('цель', 'target')}{' '}
                                   <Highlight color={ACCENT}>
-                                    {fmtKg(targetWeight)} кг × {targetReps}
+                                    {L(
+                                      `${fmtKg(targetWeight)} кг × ${targetReps}`,
+                                      `${fmtKg(targetWeight)} kg × ${targetReps}`,
+                                    )}
                                   </Highlight>
                                 </span>
                                 {(ev.plannedDistanceM != null || ev.plannedTimeCapS != null) && (
@@ -1553,10 +1725,18 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                     style={{ fontSize: 12, color: TEXT_3, fontVariantNumeric: 'tabular-nums' }}
                                   >
                                     {ev.plannedDistanceM != null
-                                      ? `дистанция ${fmtEventNum(ev.plannedDistanceM)} м`
+                                      ? L(
+                                          `дистанция ${fmtEventNum(ev.plannedDistanceM)} м`,
+                                          `distance ${fmtEventNum(ev.plannedDistanceM)} m`,
+                                        )
                                       : ''}
                                     {ev.plannedDistanceM != null && ev.plannedTimeCapS != null ? ' · ' : ''}
-                                    {ev.plannedTimeCapS != null ? `лимит ${fmtEventNum(ev.plannedTimeCapS)} с` : ''}
+                                    {ev.plannedTimeCapS != null
+                                      ? L(
+                                          `лимит ${fmtEventNum(ev.plannedTimeCapS)} с`,
+                                          `limit ${fmtEventNum(ev.plannedTimeCapS)} s`,
+                                        )
+                                      : ''}
                                   </span>
                                 )}
                                 {last && (
@@ -1571,17 +1751,29 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                         bg="rgba(142,142,147,0.14)"
                                         border="rgba(142,142,147,0.32)"
                                       >
-                                        пропущено
+                                        {L('пропущено', 'skipped')}
                                       </Badge>
                                     ) : last.made ? (
                                       <Badge color="#30D158" bg="rgba(48,209,88,0.12)" border="rgba(48,209,88,0.30)">
-                                        сделано {fmtKg(last.actualWeightKg)}×{last.actualReps}
-                                        {lastEventFact ? ` · ${lastEventFact}` : ''}
+                                        {L(
+                                          `сделано ${fmtKg(last.actualWeightKg)}×${last.actualReps}${
+                                            lastEventFact ? ` · ${lastEventFact}` : ''
+                                          }`,
+                                          `made ${fmtKg(last.actualWeightKg)}×${last.actualReps}${
+                                            lastEventFact ? ` · ${lastEventFact}` : ''
+                                          }`,
+                                        )}
                                       </Badge>
                                     ) : (
                                       <Badge color="#FF9F0A" bg="rgba(255,159,10,0.12)" border="rgba(255,159,10,0.30)">
-                                        промах: −{Math.max(0, Number(last.missedReps) || 0)} повт.
-                                        {lastEventFact ? ` · ${lastEventFact}` : ''}
+                                        {L(
+                                          `промах: −${Math.max(0, Number(last.missedReps) || 0)} повт.${
+                                            lastEventFact ? ` · ${lastEventFact}` : ''
+                                          }`,
+                                          `miss: −${Math.max(0, Number(last.missedReps) || 0)} reps${
+                                            lastEventFact ? ` · ${lastEventFact}` : ''
+                                          }`,
+                                        )}
                                       </Badge>
                                     )}
                                   </span>
@@ -1592,32 +1784,41 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                     data-ss="set-prev-value"
                                     data-prev-week={prevActual.week}
                                     data-prev-day={prevActual.day}
-                                    aria-label={`Прошлое значение: ${ex.name} сет ${i + 1}: нед ${prevActual.week} · дн ${prevActual.day} ${fmtKg(prevActual.weightKg)}×${prevActual.reps}`}
-                                    title={`Подставить прошлое: нед ${prevActual.week} · дн ${prevActual.day}`}
+                                    aria-label={L(
+                                      `Прошлое значение: ${ex.name} сет ${i + 1}: нед ${prevActual.week} · дн ${prevActual.day} ${fmtKg(prevActual.weightKg)}×${prevActual.reps}`,
+                                      `Previous value: ${ex.name} set ${i + 1}: wk ${prevActual.week} · d ${prevActual.day} ${fmtKg(prevActual.weightKg)}×${prevActual.reps}`,
+                                    )}
+                                    title={L(
+                                      `Подставить прошлое: нед ${prevActual.week} · дн ${prevActual.day}`,
+                                      `Substitute previous: wk ${prevActual.week} · d ${prevActual.day}`,
+                                    )}
                                     onClick={() => fillPreviousActual(ex.id, exIdx, i, prevActual)}
                                     style={{ ...BTN_SMALL, minHeight: 44, padding: '6px 10px', fontSize: 11 }}
                                   >
-                                    нед {prevActual.week} · {fmtKg(prevActual.weightKg)}×{prevActual.reps}
+                                    {L(
+                                      `нед ${prevActual.week} · ${fmtKg(prevActual.weightKg)}×${prevActual.reps}`,
+                                      `wk ${prevActual.week} · ${fmtKg(prevActual.weightKg)}×${prevActual.reps}`,
+                                    )}
                                   </button>
                                 )}
                               </div>
 
                               <div style={{ ...ROW, gap: 8, alignItems: 'flex-end' }}>
                                 <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                  <span style={{ ...HINT_SM, fontSize: 10 }}>Вес, кг</span>
+                                  <span style={{ ...HINT_SM, fontSize: 10 }}>{L('Вес, кг', 'Weight, kg')}</span>
                                   <input
                                     type="number"
                                     inputMode="decimal"
                                     min={0}
                                     step={0.5}
                                     value={weightVal}
-                                    aria-label={`Вес: ${ex.name} сет ${i + 1}`}
+                                    aria-label={L(`Вес: ${ex.name} сет ${i + 1}`, `Weight: ${ex.name} set ${i + 1}`)}
                                     onChange={(e) => updateDraft(draftKey, { weight: e.target.value })}
                                     style={{ ...NUMBER_INPUT, width: 92 }}
                                   />
                                 </label>
                                 <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                  <span style={{ ...HINT_SM, fontSize: 10 }}>Повторы</span>
+                                  <span style={{ ...HINT_SM, fontSize: 10 }}>{L('Повторы', 'Reps')}</span>
                                   <input
                                     type="number"
                                     inputMode="numeric"
@@ -1625,7 +1826,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                     max={Math.min(200, targetReps + 10)}
                                     step={1}
                                     value={repsVal}
-                                    aria-label={`Повторы: ${ex.name} сет ${i + 1}`}
+                                    aria-label={L(`Повторы: ${ex.name} сет ${i + 1}`, `Reps: ${ex.name} set ${i + 1}`)}
                                     onChange={(e) => updateDraft(draftKey, { reps: e.target.value })}
                                     style={{ ...NUMBER_INPUT, width: 78 }}
                                   />
@@ -1640,7 +1841,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                     step={0.5}
                                     value={rpeVal}
                                     placeholder="—"
-                                    aria-label={`RPE: ${ex.name} сет ${i + 1}`}
+                                    aria-label={L(`RPE: ${ex.name} сет ${i + 1}`, `RPE: ${ex.name} set ${i + 1}`)}
                                     onChange={(e) => updateDraft(draftKey, { rpe: e.target.value })}
                                     style={{ ...NUMBER_INPUT, width: 68 }}
                                   />
@@ -1654,7 +1855,9 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                 >
                                   {ev.showDistanceInput && (
                                     <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                      <span style={{ ...HINT_SM, fontSize: 10 }}>Дистанция, м</span>
+                                      <span style={{ ...HINT_SM, fontSize: 10 }}>
+                                        {L('Дистанция, м', 'Distance, m')}
+                                      </span>
                                       <input
                                         type="text"
                                         inputMode="decimal"
@@ -1664,7 +1867,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                           ev.plannedDistanceM != null ? fmtEventNum(ev.plannedDistanceM) : '—'
                                         }
                                         value={distVal}
-                                        aria-label={`Дистанция, м: ${ex.name} · сет ${i + 1}`}
+                                        aria-label={L(
+                                          `Дистанция, м: ${ex.name} · сет ${i + 1}`,
+                                          `Distance, m: ${ex.name} · set ${i + 1}`,
+                                        )}
                                         onChange={(e) => updateDraft(draftKey, { dist: e.target.value })}
                                         style={{ ...NUMBER_INPUT, width: 96 }}
                                       />
@@ -1672,7 +1878,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                   )}
                                   {ev.showTimeInput && (
                                     <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                      <span style={{ ...HINT_SM, fontSize: 10 }}>Время, с</span>
+                                      <span style={{ ...HINT_SM, fontSize: 10 }}>{L('Время, с', 'Time, s')}</span>
                                       <input
                                         type="text"
                                         inputMode="decimal"
@@ -1680,7 +1886,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                         autoComplete="off"
                                         placeholder={ev.plannedTimeCapS != null ? fmtEventNum(ev.plannedTimeCapS) : '—'}
                                         value={timeVal}
-                                        aria-label={`Время, с: ${ex.name} · сет ${i + 1}`}
+                                        aria-label={L(
+                                          `Время, с: ${ex.name} · сет ${i + 1}`,
+                                          `Time, s: ${ex.name} · set ${i + 1}`,
+                                        )}
                                         onChange={(e) => updateDraft(draftKey, { time: e.target.value })}
                                         style={{ ...NUMBER_INPUT, width: 96 }}
                                       />
@@ -1693,27 +1902,34 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                 <button
                                   type="button"
                                   data-ss="made-btn"
-                                  aria-label={`Сделано: ${ex.name} сет ${i + 1}`}
+                                  aria-label={L(`Сделано: ${ex.name} сет ${i + 1}`, `Made: ${ex.name} set ${i + 1}`)}
                                   onClick={() => recordSet(ex, exIdx, i, ws, 'made')}
                                   style={MADE_BTN_STYLE}
                                 >
-                                  ✓ Сделано
+                                  {L('✓ Сделано', '✓ Made')}
                                 </button>
                                 <button
                                   type="button"
                                   data-ss="miss-btn"
-                                  aria-label={`Промах: ${ex.name} сет ${i + 1}`}
+                                  aria-label={L(`Промах: ${ex.name} сет ${i + 1}`, `Miss: ${ex.name} set ${i + 1}`)}
                                   onClick={() => recordSet(ex, exIdx, i, ws, 'miss')}
                                   style={MISS_BTN_STYLE}
                                 >
-                                  ✗ Промах
+                                  {L('✗ Промах', '✗ Miss')}
                                 </button>
                               </div>
 
                               <div data-ss="plates" style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.4 }}>
-                                блины на сторону (гриф {plates.barKg} кг):{' '}
+                                {L(
+                                  `блины на сторону (гриф ${plates.barKg} кг):`,
+                                  `plates per side (bar ${plates.barKg} kg):`,
+                                )}{' '}
                                 <Highlight color={ACCENT}>{platesLabel(plates)}</Highlight>
-                                {plates.remainderKg ? <span> · остаток {plates.remainderKg} кг</span> : null}
+                                {plates.remainderKg ? (
+                                  <span>
+                                    {L(` · остаток ${plates.remainderKg} кг`, ` · remainder ${plates.remainderKg} kg`)}
+                                  </span>
+                                ) : null}
                               </div>
                             </div>
                           );
@@ -1725,7 +1941,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
               </>
             ) : (
               <InfoBanner tone="warn" live={false}>
-                В выбранной неделе нет сессий для тренировки.
+                {L(
+                  'В выбранной неделе нет сессий для тренировки.',
+                  'There are no sessions to train in the selected week.',
+                )}
               </InfoBanner>
             )}
           </>
@@ -1733,35 +1952,44 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       </SectionCard>
 
       <SectionCard
-        title="Итоги сессии"
+        title={L('Итоги сессии', 'Session summary')}
         subtitle={
           sessionObj
-            ? `Нед. ${effWeek} · день ${effDay} · ${SESSION_TAG_RU[sessionObj.sessionTag] || sessionObj.sessionTag}`
-            : 'нет выбранной сессии'
+            ? L(
+                `Нед. ${effWeek} · день ${effDay} · ${SESSION_TAG_RU[sessionObj.sessionTag] || sessionObj.sessionTag}`,
+                `Wk ${effWeek} · day ${effDay} · ${SESSION_TAG_EN[sessionObj.sessionTag] || sessionObj.sessionTag}`,
+              )
+            : L('нет выбранной сессии', 'no session selected')
         }
         icon="📈"
       >
         <div data-ss="session-summary" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <StatTile
-              label="Сделано"
+              label={L('Сделано', 'Made')}
               value={`${summary.madeSets}/${summary.loggedSets}`}
-              sub={`план ${summary.plannedSets} сетов${
-                summary.skippedSets > 0 ? ` · пропущено ${summary.skippedSets}` : ''
-              }`}
+              sub={L(
+                `план ${summary.plannedSets} сетов${
+                  summary.skippedSets > 0 ? ` · пропущено ${summary.skippedSets}` : ''
+                }`,
+                `plan ${summary.plannedSets} sets${summary.skippedSets > 0 ? ` · skipped ${summary.skippedSets}` : ''}`,
+              )}
               icon="✓"
             />
             <StatTile
-              label="Объём"
-              value={`${summary.volumeKg} кг`}
-              sub={`промахи ${summary.missedReps} повт.`}
+              label={L('Объём', 'Volume')}
+              value={L(`${summary.volumeKg} кг`, `${summary.volumeKg} kg`)}
+              sub={L(`промахи ${summary.missedReps} повт.`, `misses ${summary.missedReps} reps`)}
               icon="🏋️"
               color={ACCENT}
             />
             <StatTile
-              label="Выполнение"
+              label={L('Выполнение', 'Completion')}
               value={`${summary.completionPct}%`}
-              sub={`залогировано ${summary.loggedSets} из ${summary.plannedSets}`}
+              sub={L(
+                `залогировано ${summary.loggedSets} из ${summary.plannedSets}`,
+                `logged ${summary.loggedSets} of ${summary.plannedSets}`,
+              )}
               icon="%"
             />
           </div>
@@ -1771,11 +1999,17 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
               {e1rmList.map((x) => (
                 <div key={x.exerciseId} style={{ ...ROW, gap: 8, fontSize: 12, color: TEXT_1 }}>
                   <span>
-                    {x.exerciseName}: e1RM <strong>{round1(x.e1rmKg)} кг</strong>
+                    {x.exerciseName}: e1RM <strong>{L(`${round1(x.e1rmKg)} кг`, `${round1(x.e1rmKg)} kg`)}</strong>
                   </span>
                   <span style={HINT_SM}>
-                    лучший вес {fmtKg(x.bestWeightKg)} кг
-                    {x.prevBestKg != null ? ` · было ${round1(x.prevBestKg)} кг` : ''}
+                    {L(
+                      `лучший вес ${fmtKg(x.bestWeightKg)} кг${
+                        x.prevBestKg != null ? ` · было ${round1(x.prevBestKg)} кг` : ''
+                      }`,
+                      `best weight ${fmtKg(x.bestWeightKg)} kg${
+                        x.prevBestKg != null ? ` · was ${round1(x.prevBestKg)} kg` : ''
+                      }`,
+                    )}
                   </span>
                   {x.isPr && (
                     <span data-ss="pr-badge">
@@ -1789,14 +2023,19 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
             </div>
           ) : (
             <div data-ss="summary-empty" style={HINT_SM}>
-              Пока нет залогированных сетов этой сессии.
+              {L('Пока нет залогированных сетов этой сессии.', 'No logged sets for this session yet.')}
             </div>
           )}
 
           <div data-ss="summary-prs" style={HINT_SM}>
-            PR: {summary.prs.length ? summary.prs.map((p) => p.exerciseName).join(', ') : 'пока нет'}
+            PR: {summary.prs.length ? summary.prs.map((p) => p.exerciseName).join(', ') : L('пока нет', 'none yet')}
           </div>
-          <div style={HINT_SM}>e1RM — оценка (формула Эпли), ориентир, не результат.</div>
+          <div style={HINT_SM}>
+            {L(
+              'e1RM — оценка (формула Эпли), ориентир, не результат.',
+              'e1RM is an estimate (Epley formula), guidance, not a result.',
+            )}
+          </div>
         </div>
 
         <div
@@ -1811,10 +2050,10 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
             border: `0.5px solid ${SEPARATOR}`,
           }}
         >
-          <span style={LABEL}>Аналитика make/miss и объёма</span>
+          <span style={LABEL}>{L('Аналитика make/miss и объёма', 'Make/miss and volume analytics')}</span>
           {analytics.totalSets === 0 && analytics.skippedSets === 0 ? (
             <div data-runner-analytics-empty style={HINT_SM}>
-              Аналитика появится после первых сетов
+              {L('Аналитика появится после первых сетов', 'Analytics will appear after the first sets')}
             </div>
           ) : (
             <>
@@ -1822,9 +2061,14 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                 data-runner-analytics-total
                 style={{ fontSize: 12, fontWeight: 700, color: TEXT_1, fontVariantNumeric: 'tabular-nums' }}
               >
-                Сделано {analytics.madeSets}/{analytics.totalSets} · make{' '}
-                {analytics.makePct == null ? '—' : `${analytics.makePct}%`}
-                {analytics.skippedSets > 0 ? ` · пропущено ${analytics.skippedSets}` : ''}
+                {L(
+                  `Сделано ${analytics.madeSets}/${analytics.totalSets} · make ${
+                    analytics.makePct == null ? '—' : `${analytics.makePct}%`
+                  }${analytics.skippedSets > 0 ? ` · пропущено ${analytics.skippedSets}` : ''}`,
+                  `Made ${analytics.madeSets}/${analytics.totalSets} · make ${
+                    analytics.makePct == null ? '—' : `${analytics.makePct}%`
+                  }${analytics.skippedSets > 0 ? ` · skipped ${analytics.skippedSets}` : ''}`,
+                )}
               </div>
               <div data-runner-analytics-exercises style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {analytics.byExercise.map((ex) => (
@@ -1846,19 +2090,31 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       data-runner-analytics-band={b.band}
                       style={{ fontSize: 12, color: TEXT_1, fontVariantNumeric: 'tabular-nums' }}
                     >
-                      Зона {b.band}: {b.made}/{b.attempts} · {b.makePct == null ? '—' : `${b.makePct}%`}
+                      {L('Зона', 'Zone')} {b.band}: {b.made}/{b.attempts} · {b.makePct == null ? '—' : `${b.makePct}%`}
                     </div>
                   ))}
               </div>
               <div data-runner-analytics-volume style={HINT_SM}>
-                Объём 7 д:{' '}
-                {analytics.recent7dVolumeKg === 0 && analytics.prev7dVolumeKg === 0
-                  ? 'нет данных'
-                  : `${analytics.recent7dVolumeKg} кг${
-                      analytics.volumeDeltaPct != null
-                        ? ` (Δ ${analytics.volumeDeltaPct > 0 ? '+' : ''}${analytics.volumeDeltaPct}% к прошлой неделе)`
-                        : ''
-                    }`}
+                {L(
+                  `Объём 7 д: ${
+                    analytics.recent7dVolumeKg === 0 && analytics.prev7dVolumeKg === 0
+                      ? 'нет данных'
+                      : `${analytics.recent7dVolumeKg} кг${
+                          analytics.volumeDeltaPct != null
+                            ? ` (Δ ${analytics.volumeDeltaPct > 0 ? '+' : ''}${analytics.volumeDeltaPct}% к прошлой неделе)`
+                            : ''
+                        }`
+                  }`,
+                  `7d volume: ${
+                    analytics.recent7dVolumeKg === 0 && analytics.prev7dVolumeKg === 0
+                      ? 'no data'
+                      : `${analytics.recent7dVolumeKg} kg${
+                          analytics.volumeDeltaPct != null
+                            ? ` (Δ ${analytics.volumeDeltaPct > 0 ? '+' : ''}${analytics.volumeDeltaPct}% vs previous week)`
+                            : ''
+                        }`
+                  }`,
+                )}
               </div>
               {analytics.advisories.map((a) => (
                 <div
@@ -1878,12 +2134,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
           <button
             type="button"
             data-runner-undo
-            aria-label="Отменить последний сет"
+            aria-label={L('Отменить последний сет', 'Undo last set')}
             disabled={!hasPlanLogs}
             onClick={undoLastSet}
             style={{ ...BTN_SMALL, minHeight: 44, opacity: hasPlanLogs ? 1 : 0.45 }}
           >
-            ↶ Отменить последний сет
+            {L('↶ Отменить последний сет', '↶ Undo last set')}
           </button>
           {undoMsg && (
             <span data-runner-undo-msg role="status" style={HINT_SM}>
@@ -1904,13 +2160,21 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       </SectionCard>
 
       <SectionCard
-        title="Отчёт цикла"
-        subtitle={`${plan.weeks} нед · объём, make%, промахи и PR по неделям`}
+        title={L('Отчёт цикла', 'Cycle report')}
+        subtitle={L(
+          `${plan.weeks} нед · объём, make%, промахи и PR по неделям`,
+          `${plan.weeks} wk · volume, make%, misses and PRs by week`,
+        )}
         icon="📊"
         collapsible
         defaultOpen={false}
         summary={
-          report.loggedSets > 0 ? `сделано ${report.loggedSets} · объём ${report.volumeKg} кг` : 'пока нет записей'
+          report.loggedSets > 0
+            ? L(
+                `сделано ${report.loggedSets} · объём ${report.volumeKg} кг`,
+                `made ${report.loggedSets} · volume ${report.volumeKg} kg`,
+              )
+            : L('пока нет записей', 'no entries yet')
         }
       >
         <div data-ss="cycle-report" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1933,14 +2197,26 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <strong>Неделя {w.week}</strong>
-              <span style={HINT_SM}>{PHASE_RU[w.phase] || w.phase || '—'}</span>
-              <span>план {w.plannedSets}</span>
-              <span>сделано {w.loggedSets}</span>
-              {w.skippedSets > 0 && <span>пропущено {w.skippedSets}</span>}
-              <span>объём {w.volumeKg} кг</span>
+              <strong>{L(`Неделя ${w.week}`, `Week ${w.week}`)}</strong>
+              <span style={HINT_SM}>{w.phase ? phaseText(w.phase) : '—'}</span>
+              <span>
+                {L('план', 'plan')} {w.plannedSets}
+              </span>
+              <span>
+                {L('сделано', 'made')} {w.loggedSets}
+              </span>
+              {w.skippedSets > 0 && (
+                <span>
+                  {L('пропущено', 'skipped')} {w.skippedSets}
+                </span>
+              )}
+              <span>
+                {L('объём', 'volume')} {L(`${w.volumeKg} кг`, `${w.volumeKg} kg`)}
+              </span>
               <span>make {w.madePct == null ? '—' : `${w.madePct}%`}</span>
-              <span>промахи {w.missedReps} повт.</span>
+              <span>
+                {L('промахи', 'misses')} {w.missedReps} {L('повт.', 'reps')}
+              </span>
               <span>PR {w.prs}</span>
             </div>
           ))}
@@ -1956,21 +2232,33 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            <span>Итог:</span>
-            <span>план {report.plannedSets}</span>
-            <span>сделано {report.loggedSets}</span>
-            {report.skippedSets > 0 && <span>пропущено {report.skippedSets}</span>}
-            <span>объём {report.volumeKg} кг</span>
+            <span>{L('Итог:', 'Total:')}</span>
+            <span>
+              {L('план', 'plan')} {report.plannedSets}
+            </span>
+            <span>
+              {L('сделано', 'made')} {report.loggedSets}
+            </span>
+            {report.skippedSets > 0 && (
+              <span>
+                {L('пропущено', 'skipped')} {report.skippedSets}
+              </span>
+            )}
+            <span>
+              {L('объём', 'volume')} {L(`${report.volumeKg} кг`, `${report.volumeKg} kg`)}
+            </span>
             <span>make {report.madePct == null ? '—' : `${report.madePct}%`}</span>
-            <span>промахи {report.missedReps} повт.</span>
+            <span>
+              {L('промахи', 'misses')} {report.missedReps} {L('повт.', 'reps')}
+            </span>
           </div>
           <div style={{ ...ROW, gap: 8 }}>
             <button type="button" data-ss="copy-report" onClick={copyReport} style={{ ...BTN_SMALL, minHeight: 44 }}>
-              Копировать отчёт
+              {L('Копировать отчёт', 'Copy report')}
             </button>
             {onClose && (
               <button type="button" data-ss="close-runner" onClick={onClose} style={{ ...BTN_SMALL, minHeight: 44 }}>
-                Закрыть
+                {L('Закрыть', 'Close')}
               </button>
             )}
           </div>

@@ -1,4 +1,4 @@
-# Силовой планировщик ТА/стронгмена — итоговый план доработок (2026-12-21)
+﻿# Силовой планировщик ТА/стронгмена — итоговый план доработок (2026-12-21)
 
 > Верхнеуровневый план цикла глубокого анализа. Основан на: `TA-PLANNER-DEEP-ANALYSIS-2026-12-21.md` (аудит, ID `P0-…`/`P1-…`/`P2-…`/`P3-…`),
 > `TA-PLANNER-BB-AUTO-PARITY-AUDIT-2026-12-21.md` (`PAR-1…PAR-8`), `TA-PLANNER-TWO-PATHS-2026-12-21.md` (`TP-A-*`, `TP-B-*`, `TP-C-*`),
@@ -575,3 +575,16 @@ T-3/F-9/F-15/PAR-7, CV/LLM/wearable.
   тест-гард расширен на `PHARMA_DETAILS` (AAS/ПКТ) — 35 тестов.
 - **PAR-7** — исправлен `movementPattern` у 6 новых id (валидные значения `MovementPattern`), каталог снова в
   компактном однострочном формате (+21 строка).
+
+**`/max`-проход (23.12.2026, 09:00):**
+- **F-15** — RU/EN расширен на 50 из 65 не-тестовых UI-файлов (2564 вызова `L()`, словарь 243 ключа): 5 вынесенных
+  компонентов, реактивный `SsWhyNodeView`, `Constructor`/`PlanView`/`season-controller`/planview-хуки/wizard,
+  22 карточки, `SessionRunner`/`LogProgressCard`/`TaAuditCards`/`PedContextCard`/`PainAdvisoryCard`/
+  `TechniqueCard`/`MeetDay`/`ProgramCatalogScreen`. Справочно-данные слои (`params-schema`, `wizard-nav`,
+  `StrengthUI` label-maps, `StrengthGlossaryCard`/`CyclesGuideCard`, helpers/engine-строки) — RU (честная граница,
+  data/oracle-контракты не менялись).
+- **PED-12** — `RECOMMENDATIONS_DB`: 46/86 текстов переписаны без препаратов/доз/интервалов/порогов; 37 тестов
+  `pharma-layer-ped12`; `src/data` 40/486.
+- **Гейты** — type-check EXIT 0; `test:ta` 333 файла/4232 теста EXIT 0 (после правок ревью); e2e smoke EXIT 0;
+  визуальный QA ok (6 скриншотов, overflow 0); verify:apk-design/ci OK; reviewer/verifier PASS; commit+push (см.
+  отчёт §9).

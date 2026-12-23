@@ -223,7 +223,7 @@ describe('конструктор: волна объёма и снаряды', ()
   it('по-блочные цели сезона: переключатель и поля есть (source-guard)', () => {
     const card = readFileSync('src/ui/screens/strength-sport/StrengthSportSeasonCard.tsx', 'utf8');
     const ctrl = readFileSync('src/ui/screens/strength-sport/strength-sport-season-controller.ts', 'utf8');
-    expect(card).toContain('ariaLabel="Цели по блокам"');
+    expect(card).toMatch(/ariaLabel=(?:"Цели по блокам"|\{L\('Цели по блокам'\)\})/);
     expect(card).toContain('Блок ${ph.label}, нед');
     expect(ctrl).toContain('blockWeeks');
   });

@@ -22,7 +22,18 @@ import {
 } from '../../../engines/strength-sport/strength-sport-session-runner.engine';
 import { planLogsFactSig, savedPainSafetySS } from './strength-sport-planview-helpers';
 import { PHASE_RU, ruLabel } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 import type { SsReplanInfo } from './useStrengthSportPlanHistory';
+
+const PHASE_EN: Record<string, string> = {
+  accumulation: 'Accumulation',
+  intensification: 'Intensification',
+  peaking: 'Peak',
+  deload: 'Deload',
+  transition: 'Transition',
+  taper: 'Taper',
+  integration: 'Integration',
+};
 
 export type SsUpdateExProp = (
   wkIdx: number,
@@ -67,6 +78,7 @@ export function useStrengthSportPlanLive({
   rememberBeforeEdit,
   clearReplanInfo,
 }: UseStrengthSportPlanLiveArgs) {
+  const { L } = useSsT();
   const onUpdateEx: SsUpdateExProp = (wkIdx, day, exId, patch, occurrence) => {
     rememberBeforeEdit();
     clearReplanInfo();
@@ -211,10 +223,10 @@ export function useStrengthSportPlanLive({
     () =>
       plan.weeksData.map((w) => ({
         id: String(w.week),
-        label: `Неделя ${w.week}`,
-        desc: `${ruLabel(PHASE_RU, w.phase)}${w.deload ? ' · разгрузка' : ''}${(w as any).taper ? ' · тапер' : ''}`,
+        label: L(`Неделя ${w.week}`, `Week ${w.week}`),
+        desc: `${L(ruLabel(PHASE_RU, w.phase), PHASE_EN[w.phase] ?? w.phase ?? '')}${w.deload ? L(' · разгрузка', ' · deload') : ''}${(w as any).taper ? L(' · тапер', ' · taper') : ''}`,
       })),
-    [plan.weeksData],
+    [plan.weeksData, L],
   );
   const [cmpWeekA, setCmpWeekA] = React.useState<string | null>(null);
   const [cmpWeekB, setCmpWeekB] = React.useState<string | null>(null);

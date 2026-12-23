@@ -11,17 +11,19 @@ import {
 } from '../../../engines/strength-sport/strength-sport-trends.engine';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, BTN_SMALL } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthTrendsCardProps {
   plan?: StrengthSportPlan | null;
 }
 
 export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) => {
+  const { L } = useSsT();
   const [tick, setTick] = React.useState(0);
   const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
   const report = React.useMemo(() => buildRecoveryTrendsFromStorage(), [tick]);
   const vol = React.useMemo(() => weeklyLoadVolatility(plan?.weeksData), [plan]);
-  const fmt = (v: number | null, suffix = ''): string => (v == null ? 'нет данных' : `${v}${suffix}`);
+  const fmt = (v: number | null, suffix = ''): string => (v == null ? L('нет данных', 'no data') : `${v}${suffix}`);
   const sign = (v: number | null): string => (v == null ? '' : ` (${v > 0 ? '+' : ''}${v})`);
   const copyTrends = async () => {
     const ok = await copyText(buildTrendsText(report));
@@ -32,23 +34,31 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
     <div data-ss="trends-card">
       <SectionCard
         icon="📈"
-        title="Тренды восстановления"
-        subtitle="сон · чек-ин · HRV · sRPE · advisory, не автоправка веса"
+        title={L('Тренды восстановления', 'Recovery trends')}
+        subtitle={L(
+          'сон · чек-ин · HRV · sRPE · advisory, не автоправка веса',
+          'sleep · check-in · HRV · sRPE · advisory, no automatic weight changes',
+        )}
         collapsible
         lazyBody
         defaultOpen={false}
-        summary={`сон ${fmt(report.sleep.avgHours, ' ч')} · чек-ин ${fmt(report.checkins.avgScore)} · HRV ${fmt(report.hrv.mean, ' мс')}`}
+        summary={L(
+          `сон ${fmt(report.sleep.avgHours, ' ч')} · чек-ин ${fmt(report.checkins.avgScore)} · HRV ${fmt(report.hrv.mean, ' мс')}`,
+          `sleep ${fmt(report.sleep.avgHours, ' h')} · check-in ${fmt(report.checkins.avgScore)} · HRV ${fmt(report.hrv.mean, ' ms')}`,
+        )}
       >
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Badge>
-            сон{' '}
+            {L('сон', 'sleep')}{' '}
             <Highlight>
-              <span data-trends-sleep>{fmt(report.sleep.avgHours, ' ч')}</span>
+              <span data-trends-sleep>{fmt(report.sleep.avgHours, L(' ч', ' h'))}</span>
             </Highlight>
-            {report.sleep.deltaHours != null ? ` ${sign(report.sleep.deltaHours)} ч` : ''}
+            {report.sleep.deltaHours != null
+              ? L(` ${sign(report.sleep.deltaHours)} ч`, ` ${sign(report.sleep.deltaHours)} h`)
+              : ''}
           </Badge>
           <Badge>
-            чек-ин{' '}
+            {L('чек-ин', 'check-in')}{' '}
             <Highlight>
               <span data-trends-checkin>{fmt(report.checkins.avgScore)}</span>
             </Highlight>
@@ -58,7 +68,9 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
             HRV{' '}
             <Highlight>
               <span data-trends-hrv>
-                {report.hrv.mean != null ? `${report.hrv.mean} мс · ${report.hrv.zone}` : 'нет данных'}
+                {report.hrv.mean != null
+                  ? L(`${report.hrv.mean} мс · ${report.hrv.zone}`, `${report.hrv.mean} ms · ${report.hrv.zone}`)
+                  : L('нет данных', 'no data')}
               </span>
             </Highlight>
           </Badge>
@@ -66,7 +78,9 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
             sRPE ACWR{' '}
             <Highlight>
               <span data-trends-srpe>
-                {report.srpe.acwr ? `${report.srpe.acwr.ratio} · ${report.srpe.acwr.zone}` : 'недостаточно данных'}
+                {report.srpe.acwr
+                  ? `${report.srpe.acwr.ratio} · ${report.srpe.acwr.zone}`
+                  : L('недостаточно данных', 'insufficient data')}
               </span>
             </Highlight>
           </Badge>
@@ -90,14 +104,14 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" onClick={() => setTick((t) => t + 1)} style={BTN_SMALL}>
-            Обновить из дневников
+            {L('Обновить из дневников', 'Refresh from diaries')}
           </button>
           <button
             type="button"
             onClick={() => void copyTrends()}
             style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
           >
-            Копировать тренды
+            {L('Копировать тренды', 'Copy trends')}
           </button>
         </div>
         {copyStatus && (
@@ -107,7 +121,7 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
             aria-live="polite"
             style={{ fontSize: 11, color: copyStatus === 'ok' ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
           >
-            {copyStatus === 'ok' ? 'Скопировано' : 'Не удалось скопировать'}
+            {copyStatus === 'ok' ? L('Скопировано', 'Copied') : L('Не удалось скопировать', 'Copy failed')}
           </div>
         )}
 

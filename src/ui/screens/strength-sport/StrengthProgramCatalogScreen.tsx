@@ -38,6 +38,7 @@ import {
   TEXT_2,
   TEXT_3,
 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthProgramCatalogScreenProps {
   items?: StrengthSportProgramCatalogItem[];
@@ -105,6 +106,31 @@ const EQUIPMENT_OPTIONS: FilterChipOption[] = [
   { id: 'other', label: 'Прочее/спец' },
 ];
 
+const FILTER_OPTION_EN: Record<string, string> = {
+  Все: 'All',
+  ТА: 'Weightlifting',
+  Пауэрлифтинг: 'Powerlifting',
+  Стронг: 'Strongman',
+  Бодибилдинг: 'Bodybuilding',
+  Гибрид: 'Hybrid',
+  '≤6 нед': '≤6 wk',
+  '≤8 нед': '≤8 wk',
+  '≤12 нед': '≤12 wk',
+  Штанга: 'Barbell',
+  Гантели: 'Dumbbells',
+  Тренажёр: 'Machine',
+  Блоки: 'Cables',
+  'Прочее/спец': 'Other/specialty',
+  Новичок: 'Beginner',
+  Средний: 'Intermediate',
+  Продвинутый: 'Advanced',
+  'На курсе': 'Enhanced',
+  База: 'Base',
+  Напор: 'Build',
+  Пик: 'Peak',
+  Смешанный: 'Mixed',
+};
+
 function initialWeeksBucket(filters?: Partial<StrengthSportCatalogFilter>): WeeksBucket {
   const max = filters?.weeksMax;
   if (typeof max === 'number' && Number.isFinite(max)) {
@@ -131,33 +157,37 @@ interface FilterChipGroupProps {
   onToggle: (id: string) => void;
 }
 
-const FilterChipGroup: React.FC<FilterChipGroupProps> = ({ label, marker, options, isActive, onToggle }) => (
-  <div
-    role="group"
-    aria-label={label}
-    style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', minWidth: 0 }}
-  >
-    <span style={{ fontSize: 12, fontWeight: 700, color: TEXT_2, lineHeight: 1.3 }}>{label}</span>
-    {options.map((opt) => {
-      const active = isActive(opt.id);
-      return (
-        <button
-          key={opt.id}
-          type="button"
-          className="kit-chiptoggle"
-          data-active={active}
-          data-ss={`${marker}-${opt.id}`}
-          aria-pressed={active}
-          aria-label={`${label}: ${opt.label}`}
-          onClick={() => onToggle(opt.id)}
-          style={{ ...(active ? CHIP_ACTIVE : CHIP), minHeight: 44, padding: '10px 14px', fontSize: 13 }}
-        >
-          {opt.label}
-        </button>
-      );
-    })}
-  </div>
-);
+const FilterChipGroup: React.FC<FilterChipGroupProps> = ({ label, marker, options, isActive, onToggle }) => {
+  const { L } = useSsT();
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', minWidth: 0 }}
+    >
+      <span style={{ fontSize: 12, fontWeight: 700, color: TEXT_2, lineHeight: 1.3 }}>{label}</span>
+      {options.map((opt) => {
+        const active = isActive(opt.id);
+        const optLabel = L(opt.label, FILTER_OPTION_EN[opt.label] ?? opt.label);
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            className="kit-chiptoggle"
+            data-active={active}
+            data-ss={`${marker}-${opt.id}`}
+            aria-pressed={active}
+            aria-label={`${label}: ${optLabel}`}
+            onClick={() => onToggle(opt.id)}
+            style={{ ...(active ? CHIP_ACTIVE : CHIP), minHeight: 44, padding: '10px 14px', fontSize: 13 }}
+          >
+            {optLabel}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 const groupTitleStyle: React.CSSProperties = {
   margin: 0,
@@ -194,6 +224,7 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
   onOpenSaved,
   initialFilters,
 }) => {
+  const { L } = useSsT();
   const catalog = React.useMemo(
     () => (Array.isArray(items) && items.length > 0 ? items : buildStrengthSportProgramCatalog()),
     [items],
@@ -302,7 +333,7 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
         onCompareToggle={togglePick}
         onAdapt={(next) => onPickForAdapt?.(next)}
         compareDisabled={picks.length >= 2 && !selected}
-        compareDisabledHint="Можно сравнить только 2"
+        compareDisabledHint={L('Можно сравнить только 2', 'Only 2 can be compared')}
       />
     );
   };
@@ -326,22 +357,22 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
           <button
             type="button"
             data-ss="catalog-back"
-            aria-label="Назад к выбору пути"
+            aria-label={L('Назад к выбору пути', 'Back to path selection')}
             onClick={onBack}
             style={{ ...BTN_SMALL, minHeight: 44 }}
           >
-            Назад к выбору пути
+            {L('Назад к выбору пути', 'Back to path selection')}
           </button>
         ) : null}
         {onOpenSaved ? (
           <button
             type="button"
             data-ss="catalog-saved"
-            aria-label="Открыть мои планы"
+            aria-label={L('Открыть мои планы', 'Open my plans')}
             onClick={onOpenSaved}
             style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
           >
-            Мои планы
+            {L('Мои планы', 'My plans')}
           </button>
         ) : null}
       </div>
@@ -359,17 +390,21 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
             wordBreak: 'break-word',
           }}
         >
-          Готовые программы
+          {L('Готовые программы', 'Ready-made programs')}
         </h1>
         <p style={noteStyle}>
-          В каталоге {summary.total} программ: {summary.ssCycles} шаблонов ТА/стронг/гибрид и {summary.external} внешних
-          шаблонов LMS (только чтение). Источник указан у {summary.explicitSources}, не указан у{' '}
-          {summary.notStatedSources}.
+          {L(
+            `В каталоге ${summary.total} программ: ${summary.ssCycles} шаблонов ТА/стронг/гибрид и ${summary.external} внешних шаблонов LMS (только чтение). Источник указан у ${summary.explicitSources}, не указан у ${summary.notStatedSources}.`,
+            `Catalog: ${summary.total} programs: ${summary.ssCycles} WL/strongman/hybrid templates and ${summary.external} external LMS templates (read-only). Source specified for ${summary.explicitSources}, not stated for ${summary.notStatedSources}.`,
+          )}
         </p>
         <p style={noteStyle}>{CYCLES_GUIDE_DISCLAIMER}</p>
         {profile ? (
           <p data-ss="catalog-profile-note" style={noteStyle}>
-            Совместимость оценена по профилю: требующие адаптации и недоступные программы помечены, но не скрыты.
+            {L(
+              'Совместимость оценена по профилю: требующие адаптации и недоступные программы помечены, но не скрыты.',
+              'Compatibility is estimated from the profile: programs requiring adaptation or unavailable are marked but not hidden.',
+            )}
           </p>
         ) : null}
       </div>
@@ -380,8 +415,8 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
           data-ss="catalog-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Поиск программ"
-          placeholder="Поиск: название, тег, источник…"
+          aria-label={L('Поиск программ', 'Search programs')}
+          placeholder={L('Поиск: название, тег, источник…', 'Search: title, tag, source…')}
           style={{
             ...INPUT,
             minHeight: 44,
@@ -395,11 +430,11 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
         <button
           type="button"
           data-ss="catalog-search-clear"
-          aria-label="Очистить поиск"
+          aria-label={L('Очистить поиск', 'Clear search')}
           onClick={() => setQuery('')}
           style={{ ...BTN_SMALL, minHeight: 44 }}
         >
-          Очистить
+          {L('Очистить', 'Clear')}
         </button>
       </div>
 
@@ -417,42 +452,42 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
         }}
       >
         <FilterChipGroup
-          label="Вид спорта"
+          label={L('Вид спорта', 'Sport')}
           marker="catalog-filter-sport"
           options={SPORT_OPTIONS}
           isActive={(id) => sport === id}
           onToggle={(id) => setSport(id as StrengthSportCatalogSport | 'all')}
         />
         <FilterChipGroup
-          label="Уровень"
+          label={L('Уровень', 'Level')}
           marker="catalog-filter-level"
           options={LEVEL_OPTIONS}
           isActive={(id) => level === id}
           onToggle={(id) => setLevel(id)}
         />
         <FilterChipGroup
-          label="Период"
+          label={L('Период', 'Period')}
           marker="catalog-filter-period"
           options={PERIOD_OPTIONS}
           isActive={(id) => period === id}
           onToggle={(id) => setPeriod(id)}
         />
         <FilterChipGroup
-          label="Недели"
+          label={L('Недели', 'Weeks')}
           marker="catalog-filter-weeks"
           options={WEEKS_OPTIONS}
           isActive={(id) => weeksBucket === id}
           onToggle={(id) => setWeeksBucket(id as WeeksBucket)}
         />
         <FilterChipGroup
-          label="Дней в неделю"
+          label={L('Дней в неделю', 'Days per week')}
           marker="catalog-filter-days"
           options={DAYS_OPTIONS}
           isActive={(id) => days === id}
           onToggle={(id) => setDays(id as DaysBucket)}
         />
         <FilterChipGroup
-          label="Доступное оборудование"
+          label={L('Доступное оборудование', 'Available equipment')}
           marker="catalog-filter-equipment"
           options={EQUIPMENT_OPTIONS}
           isActive={(id) => (id === 'all' ? equipment.length === 0 : equipment.includes(id))}
@@ -474,16 +509,19 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
             aria-live="polite"
             style={{ fontSize: 13, fontWeight: 600, color: TEXT_1, lineHeight: 1.45 }}
           >
-            Показано {filteredMatches.length} из {catalog.length} программ
+            {L(
+              `Показано ${filteredMatches.length} из ${catalog.length} программ`,
+              `Showing ${filteredMatches.length} of ${catalog.length} programs`,
+            )}
           </div>
           <button
             type="button"
             data-ss="catalog-reset"
-            aria-label="Сбросить фильтры"
+            aria-label={L('Сбросить фильтры', 'Reset filters')}
             onClick={resetFilters}
             style={{ ...BTN_SMALL, minHeight: 44 }}
           >
-            Сбросить фильтры
+            {L('Сбросить фильтры', 'Reset filters')}
           </button>
         </div>
       </div>
@@ -510,28 +548,31 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
             style={{ flex: '1 1 180px', minWidth: 0, fontSize: 13, color: TEXT_1, lineHeight: 1.45 }}
           >
             {picks.length === 1
-              ? 'Выбрано 1 из 2 — выберите ещё одну программу'
-              : 'Выбрано 2 из 2 — можно сравнить; больше двух нельзя'}
+              ? L('Выбрано 1 из 2 — выберите ещё одну программу', 'Selected 1 of 2 — choose one more program')
+              : L(
+                  'Выбрано 2 из 2 — можно сравнить; больше двух нельзя',
+                  'Selected 2 of 2 — ready to compare; no more than two',
+                )}
           </div>
           <button
             type="button"
             data-ss="catalog-compare-open"
-            aria-label="Сравнить выбранные программы"
+            aria-label={L('Сравнить выбранные программы', 'Compare selected programs')}
             disabled={picks.length < 2}
-            title={picks.length < 2 ? 'Нужно выбрать две программы' : undefined}
+            title={picks.length < 2 ? L('Нужно выбрать две программы', 'Select two programs') : undefined}
             onClick={() => setCompareOpen(true)}
             style={{ ...BTN_SMALL, minHeight: 44, opacity: picks.length < 2 ? 0.5 : 1 }}
           >
-            Сравнить
+            {L('Сравнить', 'Compare')}
           </button>
           <button
             type="button"
             data-ss="catalog-compare-clear"
-            aria-label="Очистить выбор для сравнения"
+            aria-label={L('Очистить выбор для сравнения', 'Clear comparison selection')}
             onClick={clearPicks}
             style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
           >
-            Очистить
+            {L('Очистить', 'Clear')}
           </button>
         </div>
       ) : null}
@@ -555,19 +596,22 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
             minWidth: 0,
           }}
         >
-          <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_1 }}>Ничего не найдено</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_1 }}>{L('Ничего не найдено', 'Nothing found')}</div>
           <div style={{ fontSize: 13, color: TEXT_2, lineHeight: 1.5 }}>
-            Ничего не найдено — измените фильтры или сбросьте их. Активных фильтров: {activeFilterCount}.
+            {L(
+              `Ничего не найдено — измените фильтры или сбросьте их. Активных фильтров: ${activeFilterCount}.`,
+              `Nothing found — change or reset the filters. Active filters: ${activeFilterCount}.`,
+            )}
           </div>
           <div>
             <button
               type="button"
               data-ss="catalog-empty-reset"
-              aria-label="Сбросить фильтры и поиск"
+              aria-label={L('Сбросить фильтры и поиск', 'Reset filters and search')}
               onClick={resetFilters}
               style={{ ...BTN_SMALL, minHeight: 44 }}
             >
-              Сбросить фильтры
+              {L('Сбросить фильтры', 'Reset filters')}
             </button>
           </div>
         </div>
@@ -579,7 +623,7 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
               style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
             >
               <h2 id={ssGroupId} style={groupTitleStyle}>
-                Готовые программы ТА / стронг / гибрид
+                {L('Готовые программы ТА / стронг / гибрид', 'Ready-made WL / strongman / hybrid programs')}
               </h2>
               <div style={cardsGridStyle}>{ssMatches.map(renderMatch)}</div>
             </section>
@@ -590,11 +634,13 @@ export const StrengthProgramCatalogScreen: React.FC<StrengthProgramCatalogScreen
               style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
             >
               <h2 id={extGroupId} style={groupTitleStyle}>
-                Внешние шаблоны LMS (только чтение)
+                {L('Внешние шаблоны LMS (только чтение)', 'External LMS templates (read-only)')}
               </h2>
               <p style={noteStyle}>
-                Только просмотр: внешние шаблоны общего реестра LMS не адаптированы под SS-движок и не собираются этим
-                планировщиком.
+                {L(
+                  'Только просмотр: внешние шаблоны общего реестра LMS не адаптированы под SS-движок и не собираются этим планировщиком.',
+                  'View only: external templates from the shared LMS registry are not adapted to the SS engine and are not built by this planner.',
+                )}
               </p>
               <div style={cardsGridStyle}>{externalMatches.map(renderMatch)}</div>
             </section>

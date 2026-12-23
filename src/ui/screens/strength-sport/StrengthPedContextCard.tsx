@@ -21,6 +21,7 @@ import {
   type StrengthSportPedSubstanceClass,
 } from '../../../engines/strength-sport/strength-sport-ped-context.engine';
 import { SectionCard, Badge, InfoBanner, BTN_SMALL, CHIP, CHIP_ACTIVE, TEXT_1, TEXT_2 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthPedContextCardProps {
   /** Только названия из профиля (read-only, без полей ввода/доз). */
@@ -35,12 +36,12 @@ export interface StrengthPedContextCardProps {
   compact?: boolean;
 }
 
-const PHASE_OPTIONS: Array<{ id: StrengthSportPedPhase; label: string }> = [
-  { id: 'none', label: 'Не принимаю' },
-  { id: 'on_cycle', label: 'На курсе' },
-  { id: 'pct', label: 'ПКТ' },
-  { id: 'trt', label: 'ТЗТ (назначена врачом)' },
-  { id: 'unknown', label: 'Не указывать' },
+const PHASE_OPTIONS: Array<{ id: StrengthSportPedPhase; label: string; labelEn: string }> = [
+  { id: 'none', label: 'Не принимаю', labelEn: 'Not taking' },
+  { id: 'on_cycle', label: 'На курсе', labelEn: 'On cycle' },
+  { id: 'pct', label: 'ПКТ', labelEn: 'PCT' },
+  { id: 'trt', label: 'ТЗТ (назначена врачом)', labelEn: 'TRT (prescribed by a doctor)' },
+  { id: 'unknown', label: 'Не указывать', labelEn: 'Prefer not to say' },
 ];
 
 const VALID_PHASES: StrengthSportPedPhase[] = ['none', 'on_cycle', 'pct', 'trt', 'unknown'];
@@ -66,6 +67,17 @@ function levelRu(level: StrengthSportPedEvidenceRef['level'] | string): string {
   return LEVEL_RU[level] ?? 'нет данных';
 }
 
+const LEVEL_EN: Record<string, string> = {
+  high: 'high',
+  moderate: 'moderate',
+  low: 'low',
+  very_low: 'very low',
+  none: 'no data',
+  norm: 'expert/rules',
+  expert: 'expert',
+  heuristic: 'heuristic',
+};
+
 const CLASS_RU: Record<StrengthSportPedSubstanceClass, string> = {
   aas: 'ААС',
   sarm: 'SARMs',
@@ -79,11 +91,31 @@ const CLASS_RU: Record<StrengthSportPedSubstanceClass, string> = {
   unknown: 'нет данных',
 };
 
+const CLASS_EN: Record<StrengthSportPedSubstanceClass, string> = {
+  aas: 'AAS',
+  sarm: 'SARMs',
+  peptide_gh: 'GH/peptides',
+  insulin: 'insulin',
+  pct_serum: 'SERM',
+  pct_ai: 'AI',
+  pct_hcg: 'hCG',
+  pct_dopamine: 'dopamine agonist',
+  supplement: 'supplement',
+  unknown: 'no data',
+};
+
 const NOTICE_KIND_RU: Record<StrengthSportPedNotice['kind'], string> = {
   info: 'информация',
   caution: 'внимание',
   red_flag: 'красный флаг',
   antidoping: 'антидопинг',
+};
+
+const NOTICE_KIND_EN: Record<StrengthSportPedNotice['kind'], string> = {
+  info: 'info',
+  caution: 'caution',
+  red_flag: 'red flag',
+  antidoping: 'antidoping',
 };
 
 const NOTICE_TONE: Record<StrengthSportPedNotice['kind'], string> = {
@@ -97,6 +129,12 @@ const ACTION_RU: Record<StrengthSportPedRedFlag['action'], string> = {
   emergency: 'Немедленно',
   urgent: 'Срочно',
   planned: 'Планово, но не откладывать',
+};
+
+const ACTION_EN: Record<StrengthSportPedRedFlag['action'], string> = {
+  emergency: 'Immediately',
+  urgent: 'Urgent',
+  planned: 'Planned, but do not delay',
 };
 
 const ACTION_TONE: Record<StrengthSportPedRedFlag['action'], string> = {
@@ -151,6 +189,7 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
   defaultOpen = true,
   compact = false,
 }) => {
+  const { L } = useSsT();
   const [localPhase, setLocalPhase] = React.useState<StrengthSportPedPhase>(() => normalizePhase(phase));
   const [localContested, setLocalContested] = React.useState<boolean>(contested === true);
   const [flagsOpen, setFlagsOpen] = React.useState(false);
@@ -177,7 +216,12 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
   );
   const visibleNotices = React.useMemo(() => ctx.notices.filter((n) => n.id !== 'PED-R17'), [ctx]);
   const compactMode = compact === true || workMode === 'quick';
-  const statusText = `ПЭД-контекст: объём не изменён (mrvMult = 1.00); дозы не назначаются; предупреждения: ${visibleNotices.length}; WADA ${ctx.wadaVersion}`;
+  const levelText = (level: StrengthSportPedEvidenceRef['level'] | string): string =>
+    L(levelRu(level), LEVEL_EN[String(level)] ?? 'no data');
+  const statusText = L(
+    `ПЭД-контекст: объём не изменён (mrvMult = 1.00); дозы не назначаются; предупреждения: ${visibleNotices.length}; WADA ${ctx.wadaVersion}`,
+    `PED context: volume unchanged (mrvMult = 1.00); doses are not prescribed; warnings: ${visibleNotices.length}; WADA ${ctx.wadaVersion}`,
+  );
 
   const pickPhase = (next: StrengthSportPedPhase) => {
     setLocalPhase(next);
@@ -197,8 +241,11 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
       style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
     >
       <SectionCard
-        title="ПЭД-контекст"
-        subtitle="предупреждения и безопасность · дозы не назначаются"
+        title={L('ПЭД-контекст', 'PED context')}
+        subtitle={L(
+          'предупреждения и безопасность · дозы не назначаются',
+          'warnings and safety · doses are not prescribed',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
@@ -221,8 +268,12 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
           </div>
 
           <div style={boxStyle}>
-            <h3 style={headingStyle}>Фаза ПЭД-контекста</h3>
-            <div role="group" aria-label="Фаза ПЭД-контекста" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <h3 style={headingStyle}>{L('Фаза ПЭД-контекста', 'PED context phase')}</h3>
+            <div
+              role="group"
+              aria-label={L('Фаза ПЭД-контекста', 'PED context phase')}
+              style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
+            >
               {PHASE_OPTIONS.map((opt) => {
                 const active = localPhase === opt.id;
                 return (
@@ -235,28 +286,43 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
                     onClick={() => pickPhase(opt.id)}
                     style={{ ...(active ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
                   >
-                    {opt.label}
+                    {L(opt.label, opt.labelEn)}
                   </button>
                 );
               })}
             </div>
-            <div style={metaStyle}>Фаза — самооценка; она не меняет объём и не запрашивает дозировки.</div>
+            <div style={metaStyle}>
+              {L(
+                'Фаза — самооценка; она не меняет объём и не запрашивает дозировки.',
+                'The phase is self-reported; it does not change volume and does not request doses.',
+              )}
+            </div>
           </div>
 
           <div data-ss="ped-substances" style={boxStyle}>
-            <h3 style={headingStyle}>Вещества из профиля</h3>
+            <h3 style={headingStyle}>{L('Вещества из профиля', 'Substances from profile')}</h3>
             {ctx.classifiedSubstances.length > 0 ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {ctx.classifiedSubstances.map((s) => (
                   <Badge key={s.name} style={{ fontSize: 13, padding: '6px 12px' }}>
-                    {s.name} · {CLASS_RU[s.cls]}
+                    {s.name} · {L(CLASS_RU[s.cls], CLASS_EN[s.cls])}
                   </Badge>
                 ))}
               </div>
             ) : (
-              <div style={metaStyle}>Вещества из профиля не указаны — показаны общие предупреждения.</div>
+              <div style={metaStyle}>
+                {L(
+                  'Вещества из профиля не указаны — показаны общие предупреждения.',
+                  'No substances specified in the profile — general warnings are shown.',
+                )}
+              </div>
             )}
-            <div style={metaStyle}>из профиля; изменить — в профиле; дозировки не запрашиваются и не показываются</div>
+            <div style={metaStyle}>
+              {L(
+                'из профиля; изменить — в профиле; дозировки не запрашиваются и не показываются',
+                'from the profile; edit in the profile; doses are neither requested nor shown',
+              )}
+            </div>
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -264,17 +330,24 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
               type="button"
               data-ss="ped-contested"
               aria-pressed={localContested}
-              aria-label="Соревнуюсь под антидопинговым контролем"
+              aria-label={L('Соревнуюсь под антидопинговым контролем', 'I compete under antidoping control')}
               onClick={toggleContested}
               style={{ ...(localContested ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
             >
-              Соревнуюсь под антидопинговым контролем
+              {L('Соревнуюсь под антидопинговым контролем', 'I compete under antidoping control')}
             </button>
-            <span style={metaStyle}>WADA {WADA_LIST_VERSION} · TUE/ADAMS — для соревнующихся</span>
+            <span style={metaStyle}>
+              {L(
+                `WADA ${WADA_LIST_VERSION} · TUE/ADAMS — для соревнующихся`,
+                `WADA ${WADA_LIST_VERSION} · TUE/ADAMS — for competing athletes`,
+              )}
+            </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <h3 style={headingStyle}>Предупреждения ({visibleNotices.length})</h3>
+            <h3 style={headingStyle}>
+              {L(`Предупреждения (${visibleNotices.length})`, `Warnings (${visibleNotices.length})`)}
+            </h3>
             {visibleNotices.map((n) => (
               <div
                 key={n.id}
@@ -285,30 +358,41 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                   <span style={{ fontWeight: 700, fontSize: 14, color: TEXT_1 }}>{n.title}</span>
                   <Badge style={{ fontSize: 12, padding: '3px 8px', color: NOTICE_TONE[n.kind] }}>
-                    {NOTICE_KIND_RU[n.kind]}
+                    {L(NOTICE_KIND_RU[n.kind], NOTICE_KIND_EN[n.kind])}
                   </Badge>
-                  <Badge style={{ fontSize: 12, padding: '3px 8px' }}>уровень: {levelRu(n.evidence.level)}</Badge>
+                  <Badge style={{ fontSize: 12, padding: '3px 8px' }}>
+                    {L('уровень:', 'level:')} {levelText(n.evidence.level)}
+                  </Badge>
                 </div>
                 <div style={{ fontSize: 13, lineHeight: 1.5, color: TEXT_2 }}>{n.body}</div>
-                <div style={metaStyle}>Источник: {n.evidence.source}</div>
+                <div style={metaStyle}>
+                  {L('Источник:', 'Source:')} {n.evidence.source}
+                </div>
               </div>
             ))}
           </div>
 
           <div style={boxStyle}>
-            <h3 style={headingStyle}>Красные флаги</h3>
+            <h3 style={headingStyle}>{L('Красные флаги', 'Red flags')}</h3>
             <button
               type="button"
               data-ss="ped-redflags"
               aria-expanded={flagsOpen}
               aria-controls={redFlagsListId}
-              aria-label={flagsOpen ? 'Красные флаги: скрыть список' : 'Красные флаги: показать список'}
+              aria-label={
+                flagsOpen
+                  ? L('Красные флаги: скрыть список', 'Red flags: hide list')
+                  : L('Красные флаги: показать список', 'Red flags: show list')
+              }
               onClick={() => setFlagsOpen((o) => !o)}
               style={{ ...BTN_SMALL, minHeight: 44, alignSelf: 'flex-start' }}
             >
               {flagsOpen
-                ? 'Скрыть красные флаги'
-                : `Показать красные флаги${ctx.redFlags.length > 0 ? ` (${ctx.redFlags.length})` : ''}`}
+                ? L('Скрыть красные флаги', 'Hide red flags')
+                : L(
+                    `Показать красные флаги${ctx.redFlags.length > 0 ? ` (${ctx.redFlags.length})` : ''}`,
+                    `Show red flags${ctx.redFlags.length > 0 ? ` (${ctx.redFlags.length})` : ''}`,
+                  )}
             </button>
             {flagsOpen && (
               <div
@@ -317,8 +401,10 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
                 style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
               >
                 <div style={metaStyle}>
-                  Это не диагностика; обратитесь к врачу или за экстренной помощью; не корректируйте тренировку и
-                  препараты самостоятельно.
+                  {L(
+                    'Это не диагностика; обратитесь к врачу или за экстренной помощью; не корректируйте тренировку и препараты самостоятельно.',
+                    'This is not a diagnosis; consult a doctor or seek emergency care; do not adjust training or medications on your own.',
+                  )}
                 </div>
                 {ctx.redFlags.length > 0 ? (
                   ctx.redFlags.map((rf) => (
@@ -336,17 +422,21 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
                     >
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                         <Badge style={{ fontSize: 12, padding: '3px 8px', color: ACTION_TONE[rf.action] }}>
-                          {ACTION_RU[rf.action]}
+                          {L(ACTION_RU[rf.action], ACTION_EN[rf.action])}
                         </Badge>
                       </div>
                       <div style={{ fontSize: 13, lineHeight: 1.5, color: TEXT_2 }}>{rf.symptoms}</div>
-                      <div style={metaStyle}>Источник: {rf.source}</div>
+                      <div style={metaStyle}>
+                        {L('Источник:', 'Source:')} {rf.source}
+                      </div>
                     </div>
                   ))
                 ) : (
                   <div style={metaStyle}>
-                    Для текущего контекста специфические ПЭД-красные флаги не показаны; общие признаки — в
-                    предупреждении PED-R16.
+                    {L(
+                      'Для текущего контекста специфические ПЭД-красные флаги не показаны; общие признаки — в предупреждении PED-R16.',
+                      'No specific PED red flags are shown for the current context; general signs are in warning PED-R16.',
+                    )}
                   </div>
                 )}
               </div>
@@ -354,47 +444,64 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
           </div>
 
           <div data-ss="ped-antidoping" style={boxStyle}>
-            <h3 style={headingStyle}>Антидопинг · WADA {WADA_LIST_VERSION}</h3>
+            <h3 style={headingStyle}>
+              {L(`Антидопинг · WADA ${WADA_LIST_VERSION}`, `Antidoping · WADA ${WADA_LIST_VERSION}`)}
+            </h3>
             {localContested ? (
               <>
                 <InfoBanner tone="info" live={false}>
-                  Соревнуетесь под антидопинговым контролем: проверьте статус каждого вещества и добавки по Запрещённому
-                  списку WADA 2026 и в своей антидопинговой организации (ADO). При медицинской необходимости
-                  запрещённого препарата требуется TUE; WADA не принимает заявки от атлетов — её подаёт врач через
-                  ADO/ADAMS.
+                  {L(
+                    'Соревнуетесь под антидопинговым контролем: проверьте статус каждого вещества и добавки по Запрещённому списку WADA 2026 и в своей антидопинговой организации (ADO). При медицинской необходимости запрещённого препарата требуется TUE; WADA не принимает заявки от атлетов — её подаёт врач через ADO/ADAMS.',
+                    'You compete under antidoping control: check the status of each substance and supplement against the WADA 2026 Prohibited List and with your anti-doping organization (ADO). A TUE is required if a prohibited medication is medically necessary; WADA does not accept applications from athletes — a doctor submits it via ADO/ADAMS.',
+                  )}
                 </InfoBanner>
                 <div style={metaStyle}>
-                  Запрещённый список WADA {WADA_LIST_VERSION} · проверено {WADA_CHECKED_DATE_RU} · проверяйте актуальную
-                  версию и свою ADO.
+                  {L(
+                    `Запрещённый список WADA ${WADA_LIST_VERSION} · проверено ${WADA_CHECKED_DATE_RU} · проверяйте актуальную версию и свою ADO.`,
+                    `WADA ${WADA_LIST_VERSION} Prohibited List · checked ${WADA_CHECKED_DATE_RU} · verify the current version and your ADO.`,
+                  )}
                 </div>
                 <div style={metaStyle}>
-                  Классы WADA 2026: S1.1 (ААС), S1.2 (SARMs), S2.2.1 (ХГЧ), S2.2.4 (секретагоги GH), S2.3 (факторы
-                  роста), S4.1 (ИА), S4.2 (SERM), S4.4 (инсулины), M1 (манипуляции с кровью), S6 (стимуляторы в
-                  соревновательный период), P1 (бета-блокаторы в отдельных видах).
+                  {L(
+                    'Классы WADA 2026: S1.1 (ААС), S1.2 (SARMs), S2.2.1 (ХГЧ), S2.2.4 (секретагоги GH), S2.3 (факторы роста), S4.1 (ИА), S4.2 (SERM), S4.4 (инсулины), M1 (манипуляции с кровью), S6 (стимуляторы в соревновательный период), P1 (бета-блокаторы в отдельных видах).',
+                    'WADA 2026 classes: S1.1 (AAS), S1.2 (SARMs), S2.2.1 (hCG), S2.2.4 (GH secretagogues), S2.3 (growth factors), S4.1 (AI), S4.2 (SERM), S4.4 (insulins), M1 (blood manipulation), S6 (stimulants in competition), P1 (beta-blockers in some sports).',
+                  )}
                 </div>
               </>
             ) : (
               <div style={metaStyle}>
-                Соревнуетесь под антидопинговым контролем? Отметьте переключатель выше — покажем WADA 2026, TUE и ADAMS.
+                {L(
+                  'Соревнуетесь под антидопинговым контролем? Отметьте переключатель выше — покажем WADA 2026, TUE и ADAMS.',
+                  'Compete under antidoping control? Toggle the switch above — we will show WADA 2026, TUE and ADAMS.',
+                )}
               </div>
             )}
           </div>
 
           {!compactMode && (
             <div data-ss="ped-supplements-block" style={boxStyle}>
-              <h3 style={headingStyle}>Добавки: образовательный справочник</h3>
+              <h3 style={headingStyle}>
+                {L('Добавки: образовательный справочник', 'Supplements: educational reference')}
+              </h3>
               <button
                 type="button"
                 data-ss="ped-supplements"
                 aria-expanded={supplementsOpen}
                 aria-controls={supplementsListId}
-                aria-label={supplementsOpen ? 'Добавки: скрыть справочник' : 'Добавки: показать справочник'}
+                aria-label={
+                  supplementsOpen
+                    ? L('Добавки: скрыть справочник', 'Supplements: hide reference')
+                    : L('Добавки: показать справочник', 'Supplements: show reference')
+                }
                 onClick={() => setSupplementsOpen((o) => !o)}
                 style={{ ...BTN_SMALL, minHeight: 44, alignSelf: 'flex-start' }}
               >
                 {supplementsOpen
-                  ? 'Скрыть справочник добавок'
-                  : `Показать справочник добавок (${ctx.supplements.length})`}
+                  ? L('Скрыть справочник добавок', 'Hide supplement reference')
+                  : L(
+                      `Показать справочник добавок (${ctx.supplements.length})`,
+                      `Show supplement reference (${ctx.supplements.length})`,
+                    )}
               </button>
               {supplementsOpen && (
                 <div
@@ -403,8 +510,10 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
                   <div style={metaStyle}>
-                    Дозы — из источников; не персональная рекомендация. Железо и витамин D — только при подтверждённом
-                    дефиците и через врача.
+                    {L(
+                      'Дозы — из источников; не персональная рекомендация. Железо и витамин D — только при подтверждённом дефиците и через врача.',
+                      'Doses are from sources; not a personal recommendation. Iron and vitamin D — only with a confirmed deficiency and via a doctor.',
+                    )}
                   </div>
                   {ctx.supplements.map((s) => (
                     <div
@@ -421,15 +530,21 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
                     >
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                         <span style={{ fontWeight: 700, fontSize: 13, color: TEXT_1 }}>{s.name}</span>
-                        <Badge style={{ fontSize: 12, padding: '3px 8px' }}>уровень: {levelRu(s.level)}</Badge>
+                        <Badge style={{ fontSize: 12, padding: '3px 8px' }}>
+                          {L('уровень:', 'level:')} {levelText(s.level)}
+                        </Badge>
                       </div>
                       <div style={{ fontSize: 13, lineHeight: 1.5, color: TEXT_2 }}>{s.effect}</div>
                       {s.doseFromSource && (
                         <div style={{ fontSize: 12, lineHeight: 1.45, color: TEXT_2 }}>{s.doseFromSource}</div>
                       )}
-                      <div style={metaStyle}>Ограничения: {s.limits}</div>
+                      <div style={metaStyle}>
+                        {L('Ограничения:', 'Limits:')} {s.limits}
+                      </div>
                       <div style={metaStyle}>WADA: {s.wada}</div>
-                      <div style={metaStyle}>Источник: {s.source}</div>
+                      <div style={metaStyle}>
+                        {L('Источник:', 'Source:')} {s.source}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -438,7 +553,7 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
           )}
 
           <div data-ss="ped-disclaimer" style={{ ...boxStyle, fontSize: 13, lineHeight: 1.5, color: TEXT_2 }}>
-            <div style={{ fontWeight: 700, fontSize: 13, color: TEXT_1 }}>Дисклеймер</div>
+            <div style={{ fontWeight: 700, fontSize: 13, color: TEXT_1 }}>{L('Дисклеймер', 'Disclaimer')}</div>
             <div>{ctx.disclaimer.full}</div>
           </div>
 
@@ -447,11 +562,11 @@ export const StrengthPedContextCard: React.FC<StrengthPedContextCardProps> = ({
               <button
                 type="button"
                 data-ss="ped-open-pharma"
-                aria-label="Открыть раздел Фарма"
+                aria-label={L('Открыть раздел Фарма', 'Open Pharma section')}
                 onClick={onOpenPharma}
                 style={{ ...BTN_SMALL, minHeight: 44 }}
               >
-                Открыть раздел Фарма
+                {L('Открыть раздел Фарма', 'Open Pharma section')}
               </button>
             </div>
           )}

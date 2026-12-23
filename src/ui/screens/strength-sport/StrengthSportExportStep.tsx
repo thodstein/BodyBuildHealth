@@ -75,9 +75,9 @@ export const StrengthSportExportStep: React.FC<StrengthSportExportStepProps> = (
       <StrengthPlansLibraryCard onLoad={handleLibraryLoad} onDeleted={handleLibraryDeleted} />
       {!plan && !annual && (
         <>
-          <SectionCard icon="📤" title="Пока пусто" subtitle="Соберите план — откроются файлы, печать и год">
+          <SectionCard icon="📤" title={L('Пока пусто')} subtitle={L('Соберите план — откроются файлы, печать и год')}>
             <div style={{ fontSize: 14, color: '#fff', textAlign: 'center', lineHeight: 1.55 }}>
-              Выдача строится после сборки плана на шаге «5 План».
+              {L('Выдача строится после сборки плана на шаге «5 План».')}
             </div>
           </SectionCard>
           {navEmpty}
@@ -88,8 +88,12 @@ export const StrengthSportExportStep: React.FC<StrengthSportExportStepProps> = (
           <SectionCard
             icon="📤"
             title={L('Экспорт и шаринг')}
-            subtitle={plan ? `${plan.weeks}нед · ${plan.patternId}` : `${(annual as any)?.totalWeeks ?? 0}нед год`}
-            summary={plan ? 'CSV · XLSX · ICS · печать' : 'Год · сезон · ICS'}
+            subtitle={
+              plan
+                ? L(`${plan.weeks}нед · ${plan.patternId}`, `${plan.weeks}wks · ${plan.patternId}`)
+                : L(`${(annual as any)?.totalWeeks ?? 0}нед год`, `${(annual as any)?.totalWeeks ?? 0}wks year`)
+            }
+            summary={plan ? L('CSV · XLSX · ICS · печать') : L('Год · сезон · ICS')}
           >
             {plan && (
               <>
@@ -104,7 +108,7 @@ export const StrengthSportExportStep: React.FC<StrengthSportExportStepProps> = (
                   clearMsgLater={clearMsgLater}
                   demoBlocked={demoBlocked}
                   onDemoBlocked={() => {
-                    setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
+                    setMsg(L('⚠ Подтвердите демо-веса — план на placeholder-базе'));
                     clearMsgLater(2400);
                   }}
                 />
@@ -122,39 +126,39 @@ export const StrengthSportExportStep: React.FC<StrengthSportExportStepProps> = (
                       try {
                         const r = await syncStrengthSportToCloud();
                         if (r.status === 'queued') {
-                          setMsg('☁ Поставлено в очередь синхронизации');
+                          setMsg(L('☁ Поставлено в очередь синхронизации'));
                           clearMsgLater(2400);
                         } else if (r.reason === 'not-configured') {
-                          setMsg('☁ Облако не настроено в этой сборке');
+                          setMsg(L('☁ Облако не настроено в этой сборке'));
                           clearMsgLater(2600);
                         } else if (r.reason === 'error') {
-                          setMsg('⚠ Ошибка синхронизации — попробуйте позже');
+                          setMsg(L('⚠ Ошибка синхронизации — попробуйте позже'));
                           clearMsgLater(3200);
                         } else {
-                          setMsg('☁ Облако недоступно: войдите через Telegram или привяжите аккаунт');
+                          setMsg(L('☁ Облако недоступно: войдите через Telegram или привяжите аккаунт'));
                           clearMsgLater(3000);
                         }
                       } catch {
-                        setMsg('⚠ Ошибка синхронизации — попробуйте позже');
+                        setMsg(L('⚠ Ошибка синхронизации — попробуйте позже'));
                         clearMsgLater(3200);
                       }
                     }}
                     style={BTN}
                   >
-                    ☁ В облако
+                    {L('☁ В облако')}
                   </button>
                   <button
                     type="button"
                     onClick={exportToUserProgram}
                     disabled={demoBlocked}
-                    title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+                    title={demoBlocked ? L('Подтвердите демо-веса') : undefined}
                     style={{
                       ...BTN_PRIMARY,
                       opacity: demoBlocked ? 0.45 : 1,
                       cursor: demoBlocked ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    ✦ В программу
+                    {L('✦ В программу')}
                   </button>
                 </div>
                 <div
@@ -173,14 +177,14 @@ export const StrengthSportExportStep: React.FC<StrengthSportExportStepProps> = (
                     data-ss="export-coach"
                     onClick={handleCoachPackage}
                     disabled={demoBlocked}
-                    title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+                    title={demoBlocked ? L('Подтвердите демо-веса') : undefined}
                     style={{
                       ...BTN,
                       opacity: demoBlocked ? 0.45 : 1,
                       cursor: demoBlocked ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    🧑‍🏫 Пакет тренеру
+                    {L('🧑‍🏫 Пакет тренеру')}
                   </button>
                   <button
                     type="button"
@@ -192,14 +196,14 @@ export const StrengthSportExportStep: React.FC<StrengthSportExportStepProps> = (
                     }}
                     style={BTN}
                   >
-                    📥 Импорт плана
+                    {L('📥 Импорт плана')}
                   </button>
                   <input
                     ref={importPlanInputRef}
                     type="file"
                     accept=".json,.csv,text/csv,application/json"
                     data-import-plan
-                    aria-label="Импорт плана JSON/CSV"
+                    aria-label={L('Импорт плана JSON/CSV')}
                     style={{ display: 'none' }}
                     onChange={handleImportPlanFile}
                   />

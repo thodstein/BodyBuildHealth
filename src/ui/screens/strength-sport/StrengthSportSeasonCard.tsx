@@ -27,6 +27,7 @@ import {
   StrengthPopupSelect,
 } from './StrengthUI';
 import type { StrengthSportSeasonController } from './strength-sport-season-controller';
+import { useSsT } from './strength-sport-i18n';
 
 export type StrengthSportSeasonCardProps = {
   season: StrengthSportSeasonController;
@@ -57,6 +58,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
   setMsg,
   clearMsgLater,
 }) => {
+  const { locale, L } = useSsT();
   const {
     seasonPresetId,
     setSeasonPresetId,
@@ -93,7 +95,10 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
             border: 'none',
           }}
         >
-          📚 Год из циклов ({annualCycleSel?.length || 3})
+          {L(
+            `📚 Год из циклов (${annualCycleSel?.length || 3})`,
+            `📚 Year from cycles (${annualCycleSel?.length || 3})`,
+          )}
         </button>
         {(plan?.mode ?? mode) === 'strongman' ? (
           <button
@@ -106,45 +111,48 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
               border: 'none',
             }}
           >
-            ✦ Сезон 2 пика
+            {L('✦ Сезон 2 пика')}
           </button>
         ) : (
           <span
             data-ss="season-hint"
             style={{ fontSize: 11, color: '#fff', opacity: 0.75, alignSelf: 'center', lineHeight: 1.4 }}
           >
-            Два пика: «Год из циклов» или «Профессиональный сезон»
+            {L('Два пика: «Год из циклов» или «Профессиональный сезон»')}
           </span>
         )}
       </div>
       <div data-ss="season-hint-flow" style={{ fontSize: 11, color: '#fff', opacity: 0.75, lineHeight: 1.4 }}>
-        {
-          'Сезон — один поток: «Год из циклов» / «Профессиональный сезон» / «Сезон из 2–3 стартов»; «Сезон 2 пика» — быстрый стронг-вариант.'
-        }
+        {L(
+          'Сезон — один поток: «Год из циклов» / «Профессиональный сезон» / «Сезон из 2–3 стартов»; «Сезон 2 пика» — быстрый стронг-вариант.',
+        )}
       </div>
       {annual && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
-            Год: {annual.totalWeeks}нед · {annual.blocks.length} блоков
+            {L(
+              `Год: ${annual.totalWeeks}нед · ${annual.blocks.length} блоков`,
+              `Year: ${annual.totalWeeks} wks · ${annual.blocks.length} blocks`,
+            )}
           </span>
         </div>
       )}
       <div data-ss="multi-meet" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>Мультистарт: 2–3 старта</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{L('Мультистарт: 2–3 старта')}</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <Field label="Дата 2-го старта">
+          <Field label={L('Дата 2-го старта')}>
             <input
               type="date"
-              aria-label="Дата 2-го старта"
+              aria-label={L('Дата 2-го старта')}
               value={meet2Date}
               onChange={(e) => setMeet2Date(e.target.value)}
               style={{ ...INPUT, minHeight: 44 }}
             />
           </Field>
-          <Field label="Дата 3-го старта">
+          <Field label={L('Дата 3-го старта')}>
             <input
               type="date"
-              aria-label="Дата 3-го старта"
+              aria-label={L('Дата 3-го старта')}
               value={meet3Date}
               onChange={(e) => setMeet3Date(e.target.value)}
               style={{ ...INPUT, minHeight: 44 }}
@@ -164,27 +172,27 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
             opacity: plan ? 1 : 0.5,
           }}
         >
-          🗓 Собрать сезон из 2–3 стартов
+          {L('🗓 Собрать сезон из 2–3 стартов')}
         </button>
       </div>
       <SectionCard
         id="ss-season-pro"
         icon="🧭"
-        title="Профессиональный сезон ТА/стронг"
-        subtitle="Фазы → циклы: GPP → база → наращивание → пик → тейпер → переход"
+        title={L('Профессиональный сезон ТА/стронг')}
+        subtitle={L('Фазы → циклы: GPP → база → наращивание → пик → тейпер → переход')}
         accent={!!seasonPlan}
         collapsible
         defaultOpen={false}
         status={seasonPlan ? (validateSeasonPeriodization(seasonPlan).warnings.length ? 'warn' : 'ok') : undefined}
         summary={
           seasonPlan
-            ? `${ruCount(seasonPlan.blocks.length, RU_BLOCKS)} · ${seasonPlan.totalWeeks} нед · ${seasonPlan.presetLabel}`
-            : 'подбор блоков под цель, уровень и дату старта'
+            ? `${locale === 'en' ? `${seasonPlan.blocks.length} blocks` : ruCount(seasonPlan.blocks.length, RU_BLOCKS)} · ${L(`${seasonPlan.totalWeeks} нед`, `${seasonPlan.totalWeeks} wks`)} · ${seasonPlan.presetLabel}`
+            : L('подбор блоков под цель, уровень и дату старта')
         }
       >
         <div data-ss="season-pro">
           <StrengthPopupSelect
-            label="Пресет сезона"
+            label={L('Пресет сезона')}
             value={seasonPresetId}
             onChange={(v) => {
               setSeasonPresetId(v);
@@ -197,17 +205,17 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
             }}
             strong={mode === 'strongman'}
             options={[
-              { id: '', label: 'Авто (по цели и старту)', desc: 'планировщик выберет сам' },
+              { id: '', label: L('Авто (по цели и старту)'), desc: L('планировщик выберет сам') },
               ...seasonPresetsFor(mode).map((p) => ({ id: p.id, label: p.label, desc: p.desc })),
             ]}
           />
-          <Field label="Горизонт сезона, нед">
+          <Field label={L('Горизонт сезона, нед')}>
             <input
               type="number"
               min={4}
               max={52}
               step={1}
-              aria-label="Горизонт сезона, недель"
+              aria-label={L('Горизонт сезона, недель')}
               value={seasonHorizon ?? weeks}
               onChange={(e) => {
                 const v = Number(e.target.value);
@@ -216,7 +224,10 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
               style={INPUT}
             />
             <div style={{ fontSize: 10, color: '#fff', opacity: 0.6, marginTop: 4 }}>
-              Авто = слайдер мезоцикла ({weeks} нед); 4-52 - вручную
+              {L(
+                `Авто = слайдер мезоцикла (${weeks} нед); 4-52 - вручную`,
+                `Auto = mesocycle slider (${weeks} wks); 4-52 manual`,
+              )}
             </div>
           </Field>
           {(() => {
@@ -232,9 +243,9 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                   }
                   icon="📐"
                   accent="#30d158"
-                  ariaLabel="Цели по блокам"
-                  title="Цели по блокам"
-                  desc="свои недели на каждую фазу"
+                  ariaLabel={L('Цели по блокам')}
+                  title={L('Цели по блокам')}
+                  desc={L('свои недели на каждую фазу')}
                 />
                 {seasonBlockWeeks && (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
@@ -245,7 +256,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                           min={1}
                           max={12}
                           step={1}
-                          aria-label={`Блок ${ph.label}, нед`}
+                          aria-label={L(`Блок ${ph.label}, нед`, `Block ${ph.label}, wks`)}
                           value={seasonBlockWeeks[i] ?? ph.weight}
                           onChange={(e) => {
                             const v = Number(e.target.value);
@@ -262,7 +273,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                       </Field>
                     ))}
                     <div style={{ gridColumn: '1 / -1', fontSize: 10, color: '#fff', opacity: 0.6 }}>
-                      Сумма задаёт горизонт; тейпер ограничен 2 нед; при датах старта цели игнорируются.
+                      {L('Сумма задаёт горизонт; тейпер ограничен 2 нед; при датах старта цели игнорируются.')}
                     </div>
                   </div>
                 )}
@@ -276,16 +287,16 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
               onClick={handleRecommendSeason}
               style={{ ...BTN, flex: 1, minWidth: 150 }}
             >
-              🧭 Рассчитать сезон
+              {L('🧭 Рассчитать сезон')}
             </button>
             <button
               type="button"
               data-ss="season-build"
               onClick={handleBuildSeasonPro}
               disabled={seasonStale}
-              title={seasonStale ? 'Параметры изменились — нажмите «Рассчитать»' : undefined}
+              title={seasonStale ? L('Параметры изменились — нажмите «Рассчитать»') : undefined}
               aria-label={
-                seasonStale ? 'Собрать сезон недоступно: параметры изменились — нажмите «Рассчитать»' : undefined
+                seasonStale ? L('Собрать сезон недоступно: параметры изменились — нажмите «Рассчитать»') : undefined
               }
               style={{
                 ...(mode === 'strongman' ? BTN_STRONG : BTN_PRIMARY),
@@ -295,7 +306,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                 cursor: seasonStale ? 'not-allowed' : 'pointer',
               }}
             >
-              ✦ Собрать сезон
+              {L('✦ Собрать сезон')}
             </button>
             {seasonExtendTo != null && (
               <button
@@ -304,7 +315,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                 onClick={handleExtendSeason}
                 style={{ ...BTN_SMALL, flex: 1, minWidth: 150 }}
               >
-                Расширить горизонт до {seasonExtendTo} нед
+                {L(`Расширить горизонт до ${seasonExtendTo} нед`, `Extend horizon to ${seasonExtendTo} wks`)}
               </button>
             )}
           </div>
@@ -324,8 +335,9 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                 lineHeight: 1.45,
               }}
             >
-              🔁 Параметры изменились — нажмите «Рассчитать», чтобы обновить сезон (сборка устаревшего сезона
-              недоступна).
+              {L(
+                '🔁 Параметры изменились — нажмите «Рассчитать», чтобы обновить сезон (сборка устаревшего сезона недоступна).',
+              )}
             </div>
           )}
           {seasonPlan && (
@@ -349,7 +361,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      {ph.short}·{b.weeks}н
+                      {L(`${ph.short}·${b.weeks}н`, `${ph.short}·${b.weeks}w`)}
                     </span>
                   );
                 })}
@@ -390,7 +402,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                             flex: 'none',
                           }}
                         >
-                          📥 Открыть
+                          {L('📥 Открыть')}
                         </button>
                       )}
                     </div>
@@ -404,7 +416,10 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                     key={c.week}
                     data-ss="season-week"
                     data-phase={c.phase}
-                    title={`Нед ${c.week} · ${c.phaseLabel} — ${c.title}`}
+                    title={L(
+                      `Нед ${c.week} · ${c.phaseLabel} — ${c.title}`,
+                      `Wk ${c.week} · ${c.phaseLabel} — ${c.title}`,
+                    )}
                     style={{
                       fontSize: 9,
                       width: 24,
@@ -431,7 +446,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                   onClick={handleCopySeason}
                   style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
                 >
-                  ⎙ Копировать
+                  {L('⎙ Копировать')}
                 </button>
                 <button
                   type="button"
@@ -439,7 +454,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                   onClick={handlePrintSeason}
                   style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
                 >
-                  🖨 Печать
+                  {L('🖨 Печать')}
                 </button>
                 <button
                   type="button"
@@ -460,12 +475,12 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
                     } catch {
                       /* noop */
                     }
-                    setMsg('Сезон сброшен');
+                    setMsg(L('Сезон сброшен'));
                     clearMsgLater(1600);
                   }}
                   style={{ ...BTN_SMALL, flex: 0.7, minWidth: 90 }}
                 >
-                  ✕ Сброс
+                  {L('✕ Сброс')}
                 </button>
               </div>
               {seasonPlan.rationale.length > 0 && (
@@ -486,7 +501,7 @@ export const StrengthSportSeasonCard: React.FC<StrengthSportSeasonCardProps> = (
               {seasonPlan.warnings.length > 0 && <InfoBanner tone="warn">{seasonPlan.warnings.join(' · ')}</InfoBanner>}
               {validateSeasonPeriodization(seasonPlan).warnings.length > 0 && (
                 <InfoBanner tone="info">
-                  🧪 Методика: {validateSeasonPeriodization(seasonPlan).warnings.join(' · ')}
+                  {L('🧪 Методика:')} {validateSeasonPeriodization(seasonPlan).warnings.join(' · ')}
                 </InfoBanner>
               )}
             </div>

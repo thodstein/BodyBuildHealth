@@ -7,6 +7,7 @@
 import React from 'react';
 import { ACCENT, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 import {
   GLOSSARY_PRO_CATEGORIES,
   GLOSSARY_PRO_FAQ,
@@ -56,6 +57,7 @@ export interface StrengthGlossaryProCardProps {
 }
 
 export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = ({ defaultOpen = true }) => {
+  const { L } = useSsT();
   const [query, setQuery] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
   const copySeqRef = React.useRef(0);
@@ -79,12 +81,21 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
     <div data-ss="glossary-pro">
       <SectionCard
         icon="📖"
-        title="Глоссарий PRO: правила, стронг, атлеты, доказательность"
-        subtitle="IWF · форматы/ивенты стронга · женщины/Masters/youth · уровни доказательности"
+        title={L(
+          'Глоссарий PRO: правила, стронг, атлеты, доказательность',
+          'PRO glossary: rules, strongman, athletes, evidence',
+        )}
+        subtitle={L(
+          'IWF · форматы/ивенты стронга · женщины/Masters/youth · уровни доказательности',
+          'IWF · strongman formats/events · women/Masters/youth · evidence levels',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
-        summary={`${GLOSSARY_PRO_TERMS.length} терминов · ${GLOSSARY_PRO_FAQ.length} вопросов FAQ`}
+        summary={L(
+          `${GLOSSARY_PRO_TERMS.length} терминов · ${GLOSSARY_PRO_FAQ.length} вопросов FAQ`,
+          `${GLOSSARY_PRO_TERMS.length} terms · ${GLOSSARY_PRO_FAQ.length} FAQ questions`,
+        )}
       >
         <div style={cardStyle}>
           {copyStatus && (
@@ -95,18 +106,23 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
               aria-live="polite"
               style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
             >
-              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+              {copyStatus.ok
+                ? L(`Скопировано: ${copyStatus.label}`, `Copied: ${copyStatus.label}`)
+                : L('Не удалось скопировать — буфер недоступен', 'Copy failed — clipboard unavailable')}
             </span>
           )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
-            Поиск по глоссарию PRO
+            {L('Поиск по глоссарию PRO', 'Search the PRO glossary')}
             <input
               type="search"
               data-ss="glossary-pro-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Поиск по правилам, стронгу, атлетам, доказательности…"
-              aria-label="Поиск по глоссарию PRO"
+              placeholder={L(
+                'Поиск по правилам, стронгу, атлетам, доказательности…',
+                'Search rules, strongman, athletes, evidence…',
+              )}
+              aria-label={L('Поиск по глоссарию PRO', 'Search the PRO glossary')}
               style={{ ...INPUT, minHeight: 44, padding: '10px 12px', fontSize: 16 }}
             />
           </label>
@@ -117,13 +133,18 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
             aria-live="polite"
             style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
           >
-            Показано {result.terms.length} из {result.totalTerms} терминов и {result.faq.length} из {result.totalFaq}{' '}
-            вопросов FAQ
+            {L(
+              `Показано ${result.terms.length} из ${result.totalTerms} терминов и ${result.faq.length} из ${result.totalFaq} вопросов FAQ`,
+              `Showing ${result.terms.length} of ${result.totalTerms} terms and ${result.faq.length} of ${result.totalFaq} FAQ questions`,
+            )}
           </div>
 
           {result.isEmpty && (
             <div data-ss="glossary-pro-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-              Ничего не найдено — попробуйте другое слово или откройте FAQ.
+              {L(
+                'Ничего не найдено — попробуйте другое слово или откройте FAQ.',
+                'Nothing found — try another word or open the FAQ.',
+              )}
             </div>
           )}
 
@@ -161,17 +182,21 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
                     {item.note && (
                       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{item.note}</div>
                     )}
-                    {item.source && <div style={sourceStyle}>Источник: {item.source}</div>}
+                    {item.source && (
+                      <div style={sourceStyle}>
+                        {L('Источник:', 'Source:')} {item.source}
+                      </div>
+                    )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         data-ss="glossary-pro-copy"
                         data-copy-id={item.id}
-                        aria-label={`Скопировать: ${item.term}`}
+                        aria-label={L(`Скопировать: ${item.term}`, `Copy: ${item.term}`)}
                         onClick={() => void handleCopy(item.id, item.term, glossaryProTermAsText(item))}
                         style={copyBtnStyle}
                       >
-                        📋 Копировать
+                        {L('📋 Копировать', '📋 Copy')}
                       </button>
                     </div>
                   </div>
@@ -206,17 +231,21 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
                     {item.note && (
                       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{item.note}</div>
                     )}
-                    {item.source && <div style={sourceStyle}>Источник: {item.source}</div>}
+                    {item.source && (
+                      <div style={sourceStyle}>
+                        {L('Источник:', 'Source:')} {item.source}
+                      </div>
+                    )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         data-ss="glossary-pro-copy"
                         data-copy-id={item.id}
-                        aria-label={`Скопировать: ${item.question}`}
+                        aria-label={L(`Скопировать: ${item.question}`, `Copy: ${item.question}`)}
                         onClick={() => void handleCopy(item.id, item.question, glossaryProFaqAsText(item))}
                         style={copyBtnStyle}
                       >
-                        📋 Копировать
+                        {L('📋 Копировать', '📋 Copy')}
                       </button>
                     </div>
                   </div>
@@ -228,9 +257,10 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
             data-ss="glossary-pro-disclaimer"
             style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}
           >
-            {
-              'Образовательный словарь приложения, не официальный документ федерации и не медицинская рекомендация; регламент конкретных соревнований задаёт организатор; при боли/травме — к специалисту.'
-            }
+            {L(
+              'Образовательный словарь приложения, не официальный документ федерации и не медицинская рекомендация; регламент конкретных соревнований задаёт организатор; при боли/травме — к специалисту.',
+              'An educational glossary of the app, not an official federation document and not medical advice; the organizer sets the rules of a specific competition; for pain/injury consult a specialist.',
+            )}
           </div>
         </div>
       </SectionCard>

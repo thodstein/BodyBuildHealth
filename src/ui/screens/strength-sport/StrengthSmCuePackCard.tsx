@@ -23,6 +23,7 @@ import {
 import { SM_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-sm-biomechanics.engine';
 import { Badge, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 
 const cardStyle: React.CSSProperties = {
   display: 'flex',
@@ -76,6 +77,7 @@ export interface StrengthSmCuePackCardProps {
 }
 
 export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ defaultOpen = true }) => {
+  const { L } = useSsT();
   const [query, setQuery] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState<{
     id: string;
@@ -116,23 +118,32 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
     <div data-ss="sm-cue-pack">
       <SectionCard
         icon="🧭"
-        title="Cue-пак стронга: ошибка → причина → cue → дрилл"
-        subtitle="18 тегов ошибок · 16 фазовых гайдов · кондиция"
+        title={L(
+          'Cue-пак стронга: ошибка → причина → cue → дрилл',
+          'Strongman cue pack: mistake → cause → cue → drill',
+        )}
+        subtitle={L(
+          '18 тегов ошибок · 16 фазовых гайдов · кондиция',
+          '18 mistake tags · 16 phase guides · conditioning',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
-        summary={`${SM_CUE_PACK.length} тегов · ${SM_CUE_PACK_EVENT_GUIDES.length} фазовых гайдов`}
+        summary={L(
+          `${SM_CUE_PACK.length} тегов · ${SM_CUE_PACK_EVENT_GUIDES.length} фазовых гайдов`,
+          `${SM_CUE_PACK.length} tags · ${SM_CUE_PACK_EVENT_GUIDES.length} phase guides`,
+        )}
       >
         <div style={cardStyle}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
-            Поиск по ошибкам и cue
+            {L('Поиск по ошибкам и cue', 'Search mistakes and cues')}
             <input
               type="search"
               data-ss="sm-cue-pack-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="напр. «йок», «камень» или «brace»"
-              aria-label="Поиск по ошибкам и cue стронга"
+              placeholder={L('напр. «йок», «камень» или «brace»', 'e.g. “yoke”, “stone” or “brace”')}
+              aria-label={L('Поиск по ошибкам и cue стронга', 'Search strongman mistakes and cues')}
               style={{ ...INPUT, minHeight: 44, padding: '10px 12px', fontSize: 16 }}
             />
           </label>
@@ -143,7 +154,10 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
             aria-live="polite"
             style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
           >
-            Показано {entries.length} из {SM_CUE_PACK.length} записей
+            {L(
+              `Показано ${entries.length} из ${SM_CUE_PACK.length} записей`,
+              `Showing ${entries.length} of ${SM_CUE_PACK.length} entries`,
+            )}
           </div>
 
           <div
@@ -152,24 +166,27 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
             aria-live="polite"
             style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
           >
-            Гайдов: {guides.length} из {SM_CUE_PACK_EVENT_GUIDES.length}
+            {L(
+              `Гайдов: ${guides.length} из ${SM_CUE_PACK_EVENT_GUIDES.length}`,
+              `Guides: ${guides.length} of ${SM_CUE_PACK_EVENT_GUIDES.length}`,
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button
               type="button"
               data-ss="sm-cue-pack-copy-conditioning"
-              aria-label="Скопировать кондицию целиком"
+              aria-label={L('Скопировать кондицию целиком', 'Copy all conditioning')}
               onClick={() =>
                 void handleCopy(
                   'conditioning-all',
-                  'кондиция целиком',
+                  L('кондиция целиком', 'all conditioning'),
                   condPack ? smCuePackConditioningAsText(condPack) : '',
                 )
               }
               style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
             >
-              📋 Копировать кондицию
+              {L('📋 Копировать кондицию', '📋 Copy conditioning')}
             </button>
           </div>
 
@@ -182,21 +199,27 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
               style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
             >
               {copyStatus.ok
-                ? `Скопировано: ${copyStatus.label}`
+                ? L(`Скопировано: ${copyStatus.label}`, `Copied: ${copyStatus.label}`)
                 : copyStatus.reason === 'empty'
-                  ? 'Кондиция недоступна по текущему запросу поиска'
-                  : 'Не удалось скопировать — буфер недоступен'}
+                  ? L(
+                      'Кондиция недоступна по текущему запросу поиска',
+                      'Conditioning unavailable for the current search query',
+                    )
+                  : L('Не удалось скопировать — буфер недоступен', 'Copy failed — clipboard unavailable')}
             </span>
           )}
 
           {isEmpty && (
             <div data-ss="sm-cue-pack-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-              Ничего не найдено — измените запрос или очистите поиск.
+              {L(
+                'Ничего не найдено — измените запрос или очистите поиск.',
+                'Nothing found — change the query or clear the search.',
+              )}
             </div>
           )}
 
           <div data-ss="sm-cue-pack-tags" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={subHeadingStyle}>Теги ошибок</div>
+            <div style={subHeadingStyle}>{L('Теги ошибок', 'Mistake tags')}</div>
             {entries.map((entry) => (
               <div key={entry.id} data-sm-cue-tag={entry.tag} data-sm-cue-evidence={entry.evidence} style={entryStyle}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -216,7 +239,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </div>
 
                 <div style={lineStyle}>
-                  <b>Причина:</b> {entry.cause}
+                  <b>{L('Причина:', 'Cause:')}</b> {entry.cause}
                 </div>
 
                 <div style={lineStyle}>
@@ -224,7 +247,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </div>
 
                 <div style={lineStyle}>
-                  <b>Дриллы:</b>
+                  <b>{L('Дриллы:', 'Drills:')}</b>
                   <ul style={listStyle}>
                     {entry.drills.map((drill, i) => (
                       <li key={i}>{drill}</li>
@@ -233,7 +256,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </div>
 
                 <div data-sm-cue-correctives style={lineStyle}>
-                  <b>Коррекции:</b>
+                  <b>{L('Коррекции:', 'Corrections:')}</b>
                   <ul style={listStyle}>
                     {entry.correctiveIds.map((id) => (
                       <li key={id}>{id}</li>
@@ -242,7 +265,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </div>
 
                 <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
-                  <b>Источник:</b> {entry.source} · <b>Уровень:</b>{' '}
+                  <b>{L('Источник:', 'Source:')}</b> {entry.source} · <b>{L('Уровень:', 'Level:')}</b>{' '}
                   {SM_CUE_PACK_EVIDENCE_RU[entry.evidence] ?? entry.evidence}
                 </div>
 
@@ -251,11 +274,11 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                     type="button"
                     data-ss="sm-cue-pack-copy"
                     data-copy-id={entry.tag}
-                    aria-label={`Скопировать: ${entry.label}`}
+                    aria-label={L(`Скопировать: ${entry.label}`, `Copy: ${entry.label}`)}
                     onClick={() => void handleCopy(entry.tag, entry.label, smCuePackAsText(entry))}
                     style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
                   >
-                    📋 Копировать
+                    {L('📋 Копировать', '📋 Copy')}
                   </button>
                 </div>
               </div>
@@ -263,7 +286,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
           </div>
 
           <div data-ss="sm-cue-pack-event-guides" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={subHeadingStyle}>Фазовые гайды ивентов</div>
+            <div style={subHeadingStyle}>{L('Фазовые гайды ивентов', 'Event phase guides')}</div>
             {guides.map((guide) => (
               <div
                 key={guide.id}
@@ -277,7 +300,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </div>
 
                 <div style={lineStyle}>
-                  <b>Биомеханика:</b> {guide.why}
+                  <b>{L('Биомеханика:', 'Biomechanics:')}</b> {guide.why}
                 </div>
 
                 <div style={lineStyle}>
@@ -290,7 +313,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </div>
 
                 <div style={lineStyle}>
-                  <b>Ошибки:</b>
+                  <b>{L('Ошибки:', 'Mistakes:')}</b>
                   <ul style={listStyle}>
                     {guide.mistakes.map((mistake, i) => (
                       <li key={i}>{mistake}</li>
@@ -299,7 +322,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </div>
 
                 <div style={lineStyle}>
-                  <b>Дриллы:</b>
+                  <b>{L('Дриллы:', 'Drills:')}</b>
                   <ul style={listStyle}>
                     {guide.drills.map((drill, i) => (
                       <li key={i}>{drill}</li>
@@ -308,7 +331,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </div>
 
                 <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
-                  <b>Источник:</b> {guide.source}
+                  <b>{L('Источник:', 'Source:')}</b> {guide.source}
                 </div>
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -316,11 +339,11 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                     type="button"
                     data-ss="sm-cue-pack-copy"
                     data-copy-id={guide.id}
-                    aria-label={`Скопировать: ${guide.title}`}
+                    aria-label={L(`Скопировать: ${guide.title}`, `Copy: ${guide.title}`)}
                     onClick={() => void handleCopy(guide.id, guide.title, smCuePackEventGuideAsText(guide))}
                     style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
                   >
-                    📋 Копировать
+                    {L('📋 Копировать', '📋 Copy')}
                   </button>
                 </div>
               </div>
@@ -335,10 +358,10 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                   <div key={g.id} data-sm-cue-cond={g.id} style={entryStyle}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{g.label}</div>
                     <div style={lineStyle}>
-                      <b>Модальность:</b> {g.modality}
+                      <b>{L('Модальность:', 'Modality:')}</b> {g.modality}
                     </div>
                     <div style={lineStyle}>
-                      <b>Протокол:</b> {g.protocol} · <b>Зона:</b> {g.hrZone}
+                      <b>{L('Протокол:', 'Protocol:')}</b> {g.protocol} · <b>{L('Зона:', 'Zone:')}</b> {g.hrZone}
                     </div>
                     <div style={lineStyle}>{g.note}</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -346,11 +369,11 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                         type="button"
                         data-ss="sm-cue-pack-copy"
                         data-copy-id={g.id}
-                        aria-label={`Скопировать: ${g.label}`}
+                        aria-label={L(`Скопировать: ${g.label}`, `Copy: ${g.label}`)}
                         onClick={() => void handleCopy(g.id, g.label, smCuePackConditioningGoalAsText(condPack, g.id))}
                         style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
                       >
-                        📋 Копировать
+                        {L('📋 Копировать', '📋 Copy')}
                       </button>
                     </div>
                   </div>
@@ -365,7 +388,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </ul>
               </div>
               <div style={lineStyle}>
-                <b>Ошибки:</b>
+                <b>{L('Ошибки:', 'Mistakes:')}</b>
                 <ul style={listStyle}>
                   {condPack.mistakes.map((mistake, i) => (
                     <li key={i}>{mistake}</li>
@@ -373,7 +396,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </ul>
               </div>
               <div style={lineStyle}>
-                <b>Дриллы:</b>
+                <b>{L('Дриллы:', 'Drills:')}</b>
                 <ul style={listStyle}>
                   {condPack.drills.map((drill, i) => (
                     <li key={i}>{drill}</li>
@@ -381,7 +404,7 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 </ul>
               </div>
               <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
-                <b>Источник:</b> {condPack.source}
+                <b>{L('Источник:', 'Source:')}</b> {condPack.source}
               </div>
             </div>
           )}

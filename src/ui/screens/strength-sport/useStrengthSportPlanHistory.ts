@@ -21,6 +21,7 @@ import {
   type StrengthSportExplanationNode,
 } from '../../../engines/strength-sport/strength-sport-plan-explanations.engine';
 import { planWeeksSignature } from './strength-sport-planview-helpers';
+import { useSsT } from './strength-sport-i18n';
 import { safeExplainNode } from './SsWhyNodeView';
 
 export type SsReplanInfo = {
@@ -44,6 +45,7 @@ export function useStrengthSportPlanHistory({
   onUpdatePlan,
   setMsg,
 }: UseStrengthSportPlanHistoryArgs) {
+  const { L } = useSsT();
   // Тост-таймер: один активный, чистим при unmount (иначе колбэк после teardown
   // среды/закрытия экрана дёргает setMsg у размонтированного родителя).
   const msgTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -91,26 +93,26 @@ export function useStrengthSportPlanHistory({
   } | null>(null);
   const openWhyPlan = () =>
     setWhySheet({
-      title: 'Почему такой план?',
-      level: 'L0 · план',
+      title: L('Почему такой план?', 'Why this plan?'),
+      level: L('L0 · план', 'L0 · plan'),
       nodes: [safeExplainNode(() => explainPlan(plan, plan.inputSnapshot), 'Почему такой план?')],
     });
   const openWhyWeek = (weekNo: number) =>
     setWhySheet({
-      title: `Почему неделя ${weekNo}?`,
-      level: 'L1 · неделя',
+      title: L(`Почему неделя ${weekNo}?`, `Why week ${weekNo}?`),
+      level: L('L1 · неделя', 'L1 · week'),
       nodes: [safeExplainNode(() => explainWeek(plan, weekNo, plan.inputSnapshot), `Неделя ${weekNo}`)],
     });
   const openWhyDay = (weekNo: number, dayNo: number) =>
     setWhySheet({
-      title: `Почему день ${dayNo}?`,
-      level: 'L2 · день',
+      title: L(`Почему день ${dayNo}?`, `Why day ${dayNo}?`),
+      level: L('L2 · день', 'L2 · day'),
       nodes: [safeExplainNode(() => explainDay(plan, weekNo, dayNo, plan.inputSnapshot), `День ${dayNo}`)],
     });
   const openWhyExercise = (weekNo: number, dayNo: number, exIdx: number, exName: string) =>
     setWhySheet({
-      title: `Почему: ${exName}`,
-      level: 'L3 · упражнение',
+      title: L(`Почему: ${exName}`, `Why: ${exName}`),
+      level: L('L3 · упражнение', 'L3 · exercise'),
       nodes: [
         safeExplainNode(() => explainExercise(plan, weekNo, dayNo, exIdx, plan.inputSnapshot), exName || 'Упражнение'),
       ],
@@ -123,7 +125,11 @@ export function useStrengthSportPlanHistory({
         `Сет ${si + 1} · ${exName || 'упражнение'}`,
       ),
     );
-    setWhySheet({ title: `Как получился вес: ${exName}`, level: 'L4 · сет/вес', nodes });
+    setWhySheet({
+      title: L(`Как получился вес: ${exName}`, `How the weight was calculated: ${exName}`),
+      level: L('L4 · сет/вес', 'L4 · set/weight'),
+      nodes,
+    });
   };
   /** Волна 16 (P2-1/P2-3): своё применение калибровки не должно гаситься эффектом [plan]
    *  как «внешняя правка»; храним workMax-сигнатуру ожидаемого плана. */
@@ -207,13 +213,13 @@ export function useStrengthSportPlanHistory({
     setPmAppliedNote(null);
     const ok = commitWholePlan(res.plan);
     if (!ok) {
-      doMsg('⚠ Правка не сохранена', 2400);
-      setHistoryMsg('⚠ Правка не сохранена');
+      doMsg(L('⚠ Правка не сохранена', '⚠ Edit not saved'), 2400);
+      setHistoryMsg(L('⚠ Правка не сохранена', '⚠ Edit not saved'));
       return;
     }
     setHistory(res.state);
-    doMsg('↶ Правка отменена', 1800);
-    setHistoryMsg('↶ Правка отменена');
+    doMsg(L('↶ Правка отменена', '↶ Edit undone'), 1800);
+    setHistoryMsg(L('↶ Правка отменена', '↶ Edit undone'));
   };
 
   const handleRedo = () => {
@@ -224,13 +230,13 @@ export function useStrengthSportPlanHistory({
     setPmAppliedNote(null);
     const ok = commitWholePlan(res.plan);
     if (!ok) {
-      doMsg('⚠ Правка не сохранена', 2400);
-      setHistoryMsg('⚠ Правка не сохранена');
+      doMsg(L('⚠ Правка не сохранена', '⚠ Edit not saved'), 2400);
+      setHistoryMsg(L('⚠ Правка не сохранена', '⚠ Edit not saved'));
       return;
     }
     setHistory(res.state);
-    doMsg('↷ Правка повторена', 1800);
-    setHistoryMsg('↷ Правка повторена');
+    doMsg(L('↷ Правка повторена', '↷ Edit redone'), 1800);
+    setHistoryMsg(L('↷ Правка повторена', '↷ Edit redone'));
   };
 
   return {

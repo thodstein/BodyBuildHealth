@@ -33,23 +33,24 @@ import {
   CHIP_ACTIVE,
   TEXT_3,
 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
-const LOCATION_OPTIONS: { id: PainLocationSS | ''; label: string }[] = [
-  { id: '', label: 'Не выбрано' },
-  { id: 'patellar', label: 'Колено' },
-  { id: 'achilles', label: 'Ахилл' },
-  { id: 'elbow', label: 'Локоть' },
-  { id: 'shoulder', label: 'Плечо' },
-  { id: 'lower_back', label: 'Поясница' },
-  { id: 'other', label: 'Другое' },
+const LOCATION_OPTIONS: { id: PainLocationSS | ''; label: string; labelEn: string }[] = [
+  { id: '', label: 'Не выбрано', labelEn: 'Not selected' },
+  { id: 'patellar', label: 'Колено', labelEn: 'Knee' },
+  { id: 'achilles', label: 'Ахилл', labelEn: 'Achilles' },
+  { id: 'elbow', label: 'Локоть', labelEn: 'Elbow' },
+  { id: 'shoulder', label: 'Плечо', labelEn: 'Shoulder' },
+  { id: 'lower_back', label: 'Поясница', labelEn: 'Lower back' },
+  { id: 'other', label: 'Другое', labelEn: 'Other' },
 ];
 
 type StiffnessSS = 'better' | 'same' | 'worse';
 
-const STIFFNESS_OPTIONS: { id: StiffnessSS; label: string }[] = [
-  { id: 'better', label: 'Лучше' },
-  { id: 'same', label: 'Так же' },
-  { id: 'worse', label: 'Хуже' },
+const STIFFNESS_OPTIONS: { id: StiffnessSS; label: string; labelEn: string }[] = [
+  { id: 'better', label: 'Лучше', labelEn: 'Better' },
+  { id: 'same', label: 'Так же', labelEn: 'Same' },
+  { id: 'worse', label: 'Хуже', labelEn: 'Worse' },
 ];
 
 const EMPTY_FLAGS: RedFlagsSS = { acutePain: false, swelling: false, numbness: false, jointClickPain: false };
@@ -131,6 +132,12 @@ const criterionStateRu: Record<'met' | 'not_met' | 'no_data', string> = {
   no_data: 'нет данных',
 };
 
+const criterionStateEn: Record<'met' | 'not_met' | 'no_data', string> = {
+  met: 'met',
+  not_met: 'not met',
+  no_data: 'no data',
+};
+
 const criterionTone = (state: 'met' | 'not_met' | 'no_data'): string =>
   state === 'met' ? '#30D158' : state === 'not_met' ? '#FF9F0A' : TEXT_3;
 
@@ -144,6 +151,7 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
   defaultOpen = false,
   forceOpen = false,
 }) => {
+  const { L } = useSsT();
   const [state, setState] = React.useState<PainLogState>(() => readSavedPainLog() || emptyPainLog());
   const [saveStatus, setSaveStatus] = React.useState('');
   // Любое изменение формы после сохранения делает статус «Отметка сохранена»
@@ -181,9 +189,9 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
   const stopReason = flagsResult.active
     ? flagsResult.items.join(', ')
     : painVerdict.level === 'red'
-      ? 'красный уровень боли'
+      ? L('красный уровень боли', 'red pain level')
       : criteriaResult.blocked
-        ? 'критерии возврата'
+        ? L('критерии возврата', 'return criteria')
         : '';
   const returnBlock = showReturnBlock ? buildReturnToPlanSS(stopReason) : null;
   const gate = scaleUpGateSS({ pain: painInput, flags: state.flags, returnCriteria: criteriaInput });
@@ -208,10 +216,12 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
   const saveMark = () => {
     try {
       localStorage.setItem(SS_PAIN_LOG_KEY, JSON.stringify(state));
-      setSaveStatus('Отметка сохранена');
+      setSaveStatus(L('Отметка сохранена', 'Check-in saved'));
       notifyPainUpdated();
     } catch {
-      setSaveStatus('Не удалось сохранить отметку (хранилище недоступно)');
+      setSaveStatus(
+        L('Не удалось сохранить отметку (хранилище недоступно)', 'Failed to save check-in (storage unavailable)'),
+      );
     }
   };
 
@@ -256,19 +266,28 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
   };
   const noteStyle: React.CSSProperties = { fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 };
 
+  const verdictHead = painVerdict.text.split(':')[0] || '';
   const summary =
     painVerdict.level === 'red' || flagsResult.blocked
-      ? 'красный уровень — стоп-нагрузка'
+      ? L('красный уровень — стоп-нагрузка', 'red level — stop loading')
       : painVerdict.level === 'not_tested' && !flagsResult.active
-        ? 'не заполнено — скрининг'
-        : `${painVerdict.text.split(':')[0] || 'оценка'} · ${flagsResult.blocked ? 'стоп' : flagsResult.active ? 'флаги' : 'без флагов'}`;
+        ? L('не заполнено — скрининг', 'not filled — screening')
+        : L(
+            `${verdictHead || 'оценка'} · ${flagsResult.blocked ? 'стоп' : flagsResult.active ? 'флаги' : 'без флагов'}`,
+            `${verdictHead || 'assessment'} · ${
+              flagsResult.blocked ? 'stop' : flagsResult.active ? 'flags' : 'no flags'
+            }`,
+          );
 
   return (
     <div data-ss="pain-advisory">
       <SectionCard
         icon="🩹"
-        title="Боль / красные флаги / возврат"
-        subtitle="скрининг нагрузки · Silbernagel · не диагноз и не лечение"
+        title={L('Боль / красные флаги / возврат', 'Pain / red flags / return')}
+        subtitle={L(
+          'скрининг нагрузки · Silbernagel · не диагноз и не лечение',
+          'load screening · Silbernagel · not a diagnosis or treatment',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen || forceOpen}
@@ -278,21 +297,24 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
         <div style={cardBody}>
           <div data-ss="pain-inputs" style={box}>
             <StrengthPopupSelect
-              label="Локация боли"
+              label={L('Локация боли', 'Pain location')}
               value={state.location}
               onChange={(v) => patch({ location: isPainLocation(v) ? v : '' })}
-              options={LOCATION_OPTIONS.map((o) => ({ id: o.id, label: o.label }))}
-              hint="Пусто = не выбрано; выбор локации уточняет текст правила, пороги — из движка."
+              options={LOCATION_OPTIONS.map((o) => ({ id: o.id, label: L(o.label, o.labelEn) }))}
+              hint={L(
+                'Пусто = не выбрано; выбор локации уточняет текст правила, пороги — из движка.',
+                'Empty = not selected; location refines the rule text, thresholds come from the engine.',
+              )}
             />
             <Field
-              label="Боль во время нагрузки"
-              hint={state.during010 == null ? 'не заполнено (0–10)' : `${state.during010}/10`}
+              label={L('Боль во время нагрузки', 'Pain during training')}
+              hint={state.during010 == null ? L('не заполнено (0–10)', 'not filled (0–10)') : `${state.during010}/10`}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="range"
                   data-ss="pain-during"
-                  aria-label="Боль во время нагрузки, 0–10"
+                  aria-label={L('Боль во время нагрузки, 0–10', 'Pain during training, 0–10')}
                   min={0}
                   max={10}
                   step={1}
@@ -308,33 +330,37 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                 <button
                   type="button"
                   data-ss="pain-during-zero"
-                  aria-label="Боль во время нагрузки: 0 — боли нет"
+                  aria-label={L('Боль во время нагрузки: 0 — боли нет', 'Pain during training: 0 — no pain')}
                   aria-pressed={state.during010 === 0}
                   onClick={() => patch({ during010: 0 })}
                   style={{ ...(state.during010 === 0 ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
                 >
-                  0 — боли нет
+                  {L('0 — боли нет', '0 — no pain')}
                 </button>
                 <button
                   type="button"
                   data-ss="pain-during-reset"
                   onClick={() => patch({ during010: null })}
                   style={{ ...BTN_SMALL, minHeight: 44 }}
-                  aria-label="Сбросить замер боли во время нагрузки"
+                  aria-label={L('Сбросить замер боли во время нагрузки', 'Reset pain-during-training measurement')}
                 >
-                  Сбросить замер
+                  {L('Сбросить замер', 'Reset measurement')}
                 </button>
               </div>
             </Field>
             <Field
-              label="Боль на следующее утро"
-              hint={state.nextMorning010 == null ? 'не заполнено (0–10)' : `${state.nextMorning010}/10`}
+              label={L('Боль на следующее утро', 'Pain the next morning')}
+              hint={
+                state.nextMorning010 == null
+                  ? L('не заполнено (0–10)', 'not filled (0–10)')
+                  : `${state.nextMorning010}/10`
+              }
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="range"
                   data-ss="pain-morning"
-                  aria-label="Боль на следующее утро, 0–10"
+                  aria-label={L('Боль на следующее утро, 0–10', 'Pain the next morning, 0–10')}
                   min={0}
                   max={10}
                   step={1}
@@ -354,44 +380,51 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                 <button
                   type="button"
                   data-ss="pain-morning-zero"
-                  aria-label="Боль на следующее утро: 0 — боли нет"
+                  aria-label={L('Боль на следующее утро: 0 — боли нет', 'Pain the next morning: 0 — no pain')}
                   aria-pressed={state.nextMorning010 === 0}
                   onClick={() => patch({ nextMorning010: 0 })}
                   style={{ ...(state.nextMorning010 === 0 ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
                 >
-                  0 — боли нет
+                  {L('0 — боли нет', '0 — no pain')}
                 </button>
                 <button
                   type="button"
                   data-ss="pain-morning-reset"
                   onClick={() => patch({ nextMorning010: null })}
                   style={{ ...BTN_SMALL, minHeight: 44 }}
-                  aria-label="Сбросить замер боли на следующее утро"
+                  aria-label={L('Сбросить замер боли на следующее утро', 'Reset next-morning pain measurement')}
                 >
-                  Сбросить замер
+                  {L('Сбросить замер', 'Reset measurement')}
                 </button>
               </div>
             </Field>
             <div data-ss="pain-reset-note" style={noteStyle}>
-              Сброс применится к сохранённой отметке после «Сохранить отметку».
+              {L(
+                'Сброс применится к сохранённой отметке после «Сохранить отметку».',
+                'The reset will apply to the saved check-in after pressing “Save check-in”.',
+              )}
             </div>
             <div style={chipRow}>
               <ChipToggle
                 active={state.nightPain}
                 onClick={() => patch({ nightPain: !state.nightPain })}
-                ariaLabel="Ночная боль"
+                ariaLabel={L('Ночная боль', 'Night pain')}
               >
-                Ночная боль
+                {L('Ночная боль', 'Night pain')}
               </ChipToggle>
-              <ChipToggle active={state.sharp} onClick={() => patch({ sharp: !state.sharp })} ariaLabel="Резкая боль">
-                Резкая боль
+              <ChipToggle
+                active={state.sharp}
+                onClick={() => patch({ sharp: !state.sharp })}
+                ariaLabel={L('Резкая боль', 'Sharp pain')}
+              >
+                {L('Резкая боль', 'Sharp pain')}
               </ChipToggle>
               <ChipToggle
                 active={state.weeksRising}
                 onClick={() => patch({ weeksRising: !state.weeksRising })}
-                ariaLabel="Боль растёт по неделям"
+                ariaLabel={L('Боль растёт по неделям', 'Pain rising week over week')}
               >
-                Боль растёт по неделям
+                {L('Боль растёт по неделям', 'Pain rising week over week')}
               </ChipToggle>
             </div>
             <InfoBanner tone={painTone} live={false}>
@@ -405,28 +438,40 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
           </div>
 
           <Divider />
-          <GroupHeading icon="🚩" text="Красные флаги" desc="отметьте, если есть — скрининг, не диагноз" />
+          <GroupHeading
+            icon="🚩"
+            text={L('Красные флаги', 'Red flags')}
+            desc={L('отметьте, если есть — скрининг, не диагноз', 'tick if present — screening, not a diagnosis')}
+          />
           <div data-ss="pain-flags" style={box}>
             <div style={chipRow}>
-              <ChipToggle active={state.flags.acutePain} onClick={() => patchFlag('acutePain')} ariaLabel="Острая боль">
-                Острая боль
+              <ChipToggle
+                active={state.flags.acutePain}
+                onClick={() => patchFlag('acutePain')}
+                ariaLabel={L('Острая боль', 'Acute pain')}
+              >
+                {L('Острая боль', 'Acute pain')}
               </ChipToggle>
-              <ChipToggle active={state.flags.swelling} onClick={() => patchFlag('swelling')} ariaLabel="Отёк">
-                Отёк
+              <ChipToggle
+                active={state.flags.swelling}
+                onClick={() => patchFlag('swelling')}
+                ariaLabel={L('Отёк', 'Swelling')}
+              >
+                {L('Отёк', 'Swelling')}
               </ChipToggle>
               <ChipToggle
                 active={state.flags.numbness}
                 onClick={() => patchFlag('numbness')}
-                ariaLabel="Онемение или покалывание"
+                ariaLabel={L('Онемение или покалывание', 'Numbness or tingling')}
               >
-                Онемение/покалывание
+                {L('Онемение/покалывание', 'Numbness/tingling')}
               </ChipToggle>
               <ChipToggle
                 active={state.flags.jointClickPain}
                 onClick={() => patchFlag('jointClickPain')}
-                ariaLabel="Щелчки с болью"
+                ariaLabel={L('Щелчки с болью', 'Clicking with pain')}
               >
-                Щелчки с болью
+                {L('Щелчки с болью', 'Clicking with pain')}
               </ChipToggle>
             </div>
             <InfoBanner tone={flagsTone} live={false}>
@@ -435,34 +480,41 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
           </div>
 
           <Divider />
-          <GroupHeading icon="↩️" text="Критерии возврата" desc="пустые поля — «нет данных», не «всё хорошо»" />
+          <GroupHeading
+            icon="↩️"
+            text={L('Критерии возврата', 'Return criteria')}
+            desc={L('пустые поля — «нет данных», не «всё хорошо»', 'empty fields — “no data”, not “all good”')}
+          />
           <div data-ss="pain-return-criteria" style={box}>
             <div style={chipRow}>
-              {STIFFNESS_OPTIONS.map((opt) => (
-                <ChipToggle
-                  key={opt.id}
-                  active={state.morningStiffness === opt.id}
-                  onClick={() => patch({ morningStiffness: state.morningStiffness === opt.id ? null : opt.id })}
-                  ariaLabel={`Утренняя скованность: ${opt.label.toLowerCase()}`}
-                >
-                  Скованность: {opt.label.toLowerCase()}
-                </ChipToggle>
-              ))}
+              {STIFFNESS_OPTIONS.map((opt) => {
+                const optText = L(opt.label.toLowerCase(), opt.labelEn.toLowerCase());
+                return (
+                  <ChipToggle
+                    key={opt.id}
+                    active={state.morningStiffness === opt.id}
+                    onClick={() => patch({ morningStiffness: state.morningStiffness === opt.id ? null : opt.id })}
+                    ariaLabel={L(`Утренняя скованность: ${optText}`, `Morning stiffness: ${optText}`)}
+                  >
+                    {L(`Скованность: ${optText}`, `Stiffness: ${optText}`)}
+                  </ChipToggle>
+                );
+              })}
             </div>
             <div style={chipRow}>
               <ChipToggle
                 active={state.plyoTolerated === true}
                 onClick={() => patch({ plyoTolerated: state.plyoTolerated === true ? null : true })}
-                ariaLabel="Плиометрика терпится: да"
+                ariaLabel={L('Плиометрика терпится: да', 'Plyometrics tolerated: yes')}
               >
-                Плиометрика терпится: да
+                {L('Плиометрика терпится: да', 'Plyometrics tolerated: yes')}
               </ChipToggle>
               <ChipToggle
                 active={state.plyoTolerated === false}
                 onClick={() => patch({ plyoTolerated: state.plyoTolerated === false ? null : false })}
-                ariaLabel="Плиометрика терпится: нет"
+                ariaLabel={L('Плиометрика терпится: нет', 'Plyometrics tolerated: no')}
               >
-                Плиометрика терпится: нет
+                {L('Плиометрика терпится: нет', 'Plyometrics tolerated: no')}
               </ChipToggle>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -489,11 +541,13 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                         color: criterionTone(c.state),
                       }}
                     >
-                      {criterionStateRu[c.state]}
+                      {L(criterionStateRu[c.state], criterionStateEn[c.state])}
                     </Badge>
                   </div>
                   <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>{c.rule}</div>
-                  <div style={noteStyle}>Источник: {c.source}</div>
+                  <div style={noteStyle}>
+                    {L('Источник:', 'Source:')} {c.source}
+                  </div>
                 </div>
               ))}
             </div>
@@ -506,14 +560,18 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
           </div>
 
           <InfoBanner tone={gateTone} live={false}>
-            {gate.allowed ? '' : 'Повышение нагрузки заблокировано. '}
+            {gate.allowed ? '' : L('Повышение нагрузки заблокировано. ', 'Load increase is blocked. ')}
             {gate.reason}
           </InfoBanner>
 
           <Divider />
           {returnBlock ? (
             <>
-              <GroupHeading icon="📉" text="Возврат после флагов" desc="ступени — переход только вручную" />
+              <GroupHeading
+                icon="📉"
+                text={L('Возврат после флагов', 'Return after flags')}
+                desc={L('ступени — переход только вручную', 'stages — manual progression only')}
+              />
               <div data-ss="pain-return" style={box}>
                 <InfoBanner tone={returnTone} live={false}>
                   {returnBlock.text}
@@ -546,13 +604,16 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                   {returnBlock.disclaimer}
                 </div>
                 <div data-ss="pain-source" style={noteStyle}>
-                  <b>Источник:</b> {painVerdict.source} · {painVerdict.disclaimer}
+                  <b>{L('Источник:', 'Source:')}</b> {painVerdict.source} · {painVerdict.disclaimer}
                 </div>
               </div>
             </>
           ) : (
             <div data-ss="pain-return-idle" style={noteStyle}>
-              Активных флагов и стоп-критериев нет — ступени возврата не показаны.
+              {L(
+                'Активных флагов и стоп-критериев нет — ступени возврата не показаны.',
+                'No active flags or stop criteria — return stages are not shown.',
+              )}
             </div>
           )}
 
@@ -562,9 +623,9 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
               data-ss="pain-save"
               onClick={saveMark}
               style={{ ...BTN_SMALL, minHeight: 44 }}
-              aria-label="Сохранить отметку боли"
+              aria-label={L('Сохранить отметку боли', 'Save pain check-in')}
             >
-              💾 Сохранить отметку
+              {L('💾 Сохранить отметку', '💾 Save check-in')}
             </button>
             {saveStatus && (
               <span

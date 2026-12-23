@@ -17,6 +17,7 @@ import { StrengthGlossaryProCard } from './StrengthGlossaryProCard';
 import { StrengthMethodologyGuideCard } from './StrengthMethodologyGuideCard';
 import { StrengthCyclesGuideCard } from './StrengthCyclesGuideCard';
 import { BTN_SMALL, ChipToggle, Highlight, InfoBanner, SectionCard, ZONE_RU, ruLabel } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export type StrengthSportQualityStepProps = {
   plan: StrengthSportPlan | null;
@@ -115,13 +116,18 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
   openTrainingTab,
   navRow,
 }) => {
+  const { L } = useSsT();
   return (
     <div className="ss-pane" data-pane="quality" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <SectionCard
         icon="🎯"
-        title="Слабые точки"
-        subtitle="Объём ×1.15 на выбранные зоны"
-        summary={weakPoints.length ? `Выбрано: ${weakPoints.length}/2` : 'не выбраны — план сбалансирован'}
+        title={L('Слабые точки')}
+        subtitle={L('Объём ×1.15 на выбранные зоны')}
+        summary={
+          weakPoints.length
+            ? L(`Выбрано: ${weakPoints.length}/2`, `Selected: ${weakPoints.length}/2`)
+            : L('не выбраны — план сбалансирован')
+        }
         status={weakPoints.length ? 'ok' : undefined}
       >
         <div data-ss="wl-weakpoints" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -133,7 +139,7 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
                 setWeakPoints((s) => (s.includes(k) ? s.filter((x) => x !== k) : s.length >= 2 ? s : [...s, k]))
               }
             >
-              {label}
+              {L(label)}
             </ChipToggle>
           ))}
         </div>
@@ -147,19 +153,19 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
                   setWeakPoints((s) => (s.includes(k) ? s.filter((x) => x !== k) : s.length >= 2 ? s : [...s, k]))
                 }
               >
-                {label}
+                {L(label)}
               </ChipToggle>
             ))}
           </div>
         )}
         {diagnosticLevel ? (
           <InfoBanner tone={diagnosticLevel === 'critical' ? 'warn' : 'info'}>
-            Уровень диагностики из хаба: <Highlight>{diagnosticLevel}</Highlight>
-            {diagnosticLevel === 'critical' ? ' — объём ×0.85, RIR+1 на сборке' : ''}
+            {L('Уровень диагностики из хаба:')} <Highlight>{diagnosticLevel}</Highlight>
+            {diagnosticLevel === 'critical' ? L(' — объём ×0.85, RIR+1 на сборке') : ''}
           </InfoBanner>
         ) : (
           <InfoBanner tone="info">
-            Диагностика не подключена — инъекции коррекций выключены, план параметрический.
+            {L('Диагностика не подключена — инъекции коррекций выключены, план параметрический.')}
           </InfoBanner>
         )}
         {acwr && (
@@ -167,7 +173,7 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
             <Highlight color={acwr.zone === 'dangerous' ? '#ff3b30' : acwr.zone === 'caution' ? '#ff9f0a' : '#30d158'}>
               ACWR {acwr.ratio}
             </Highlight>{' '}
-            · {ruLabel(ZONE_RU, acwr.zone)}
+            · {L(ruLabel(ZONE_RU, acwr.zone))}
           </InfoBanner>
         )}
         {contestSim && mode === 'strongman' && (
@@ -184,16 +190,22 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
           >
             {contestSim.hasEstimate ? (
               <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
-                🏆 Симулятор: {contestSim.totalPoints} pts → прогноз {contestSim.predictedPlace} место из 10
+                {L(
+                  `🏆 Симулятор: ${contestSim.totalPoints} pts → прогноз ${contestSim.predictedPlace} место из 10`,
+                  `🏆 Simulator: ${contestSim.totalPoints} pts → predicted ${contestSim.predictedPlace} of 10`,
+                )}
               </div>
             ) : (
               <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
-                🏆 Симулятор: прогноза нет — не хватает данных по ивентам
+                {L('🏆 Симулятор: прогноза нет — не хватает данных по ивентам')}
               </div>
             )}
             {contestSim.weakEvents.length > 0 && (
               <div style={{ fontSize: 10, color: '#f59e0b' }}>
-                Слабые: {contestSim.weakEvents.join(', ')} — объём ×1.15 на них
+                {L(
+                  `Слабые: ${contestSim.weakEvents.join(', ')} — объём ×1.15 на них`,
+                  `Weak: ${contestSim.weakEvents.join(', ')} — volume ×1.15 on them`,
+                )}
               </div>
             )}
             {!contestSim.hasEstimate && contestSim.noDataNote && (
@@ -201,11 +213,17 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
             )}
             {contestSim.noData.length > 0 && (
               <div style={{ fontSize: 10, color: '#f59e0b' }}>
-                ⚠ Без честной базы (очки не начислены): {contestSim.noData.join(', ')} — задайте свой ПМ по этим ивентам
+                {L(
+                  `⚠ Без честной базы (очки не начислены): ${contestSim.noData.join(', ')} — задайте свой ПМ по этим ивентам`,
+                  `⚠ No honest baseline (points not awarded): ${contestSim.noData.join(', ')} — set your own 1RM for these events`,
+                )}
               </div>
             )}
             <div style={{ fontSize: 10, color: '#f59e0b' }}>
-              Оценено ивентов: {contestSim.events.filter((e: any) => e.hasData).length} из {contestSim.events.length}
+              {L(
+                `Оценено ивентов: ${contestSim.events.filter((e: any) => e.hasData).length} из ${contestSim.events.length}`,
+                `Events assessed: ${contestSim.events.filter((e: any) => e.hasData).length} of ${contestSim.events.length}`,
+              )}
             </div>
             <div data-ss="sim-heuristic" style={{ fontSize: 10, color: '#f59e0b', lineHeight: 1.45 }}>
               {SM_SIMULATOR_NOTE}
@@ -213,9 +231,9 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
           </div>
         )}
         <div data-ss="ped-honesty-note" style={{ fontSize: 12, color: '#fff', opacity: 0.86, lineHeight: 1.45 }}>
-          {
-            'ПЭД-контекст не меняет объём: специфических исследований по нагрузке у пользователей ААС нет (mrvMult = 1.00). Дозы не назначаются и не запрашиваются; профиль — только для предупреждений и дисклеймера.'
-          }
+          {L(
+            'ПЭД-контекст не меняет объём: специфических исследований по нагрузке у пользователей ААС нет (mrvMult = 1.00). Дозы не назначаются и не запрашиваются; профиль — только для предупреждений и дисклеймера.',
+          )}
         </div>
       </SectionCard>
 
@@ -275,40 +293,40 @@ export const StrengthSportQualityStep: React.FC<StrengthSportQualityStepProps> =
       <div data-ss="tools-card">
         <SectionCard
           icon="🧰"
-          title="Диагностика и инструменты"
-          subtitle="Переходы в профильные хабы тренировки (training-open-tab)"
+          title={L('Диагностика и инструменты')}
+          subtitle={L('Переходы в профильные хабы тренировки (training-open-tab)')}
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {mode !== 'strongman' && (
               <button
                 type="button"
                 data-ss="tool-wl-diagnostics"
-                aria-label="Диагностика ТА"
+                aria-label={L('Диагностика ТА')}
                 onClick={() => openTrainingTab('wl_diagnostics_hub')}
                 style={{ ...BTN_SMALL, minHeight: 44 }}
               >
-                🩻 Диагностика ТА
+                {L('🩻 Диагностика ТА')}
               </button>
             )}
             {(mode === 'strongman' || mode === 'hybrid') && (
               <button
                 type="button"
                 data-ss="tool-sm-diagnostics"
-                aria-label="Диагностика стронга"
+                aria-label={L('Диагностика стронга')}
                 onClick={() => openTrainingTab('strongman_diagnostics_hub')}
                 style={{ ...BTN_SMALL, minHeight: 44 }}
               >
-                🪨 Диагностика стронга
+                {L('🪨 Диагностика стронга')}
               </button>
             )}
             <button
               type="button"
               data-ss="tool-strength-analysis"
-              aria-label="Анализ силы"
+              aria-label={L('Анализ силы')}
               onClick={() => openTrainingTab('strength_analysis')}
               style={{ ...BTN_SMALL, minHeight: 44 }}
             >
-              📊 Анализ силы
+              {L('📊 Анализ силы')}
             </button>
             <button
               type="button"

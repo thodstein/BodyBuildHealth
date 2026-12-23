@@ -22,6 +22,7 @@ import {
   TEXT_2,
   TEXT_3,
 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export const TWO_PATHS_HOME_DISCLAIMER = 'Параметры — не персональная медицинская рекомендация; ПЭД не дозируется.';
 
@@ -90,149 +91,166 @@ export const StrengthTwoPathsHome: React.FC<StrengthTwoPathsHomeProps> = ({
   onOpenSaved,
   workModeSlot,
   disclaimer,
-}) => (
-  <section
-    data-ss="two-paths-home"
-    style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 12,
-      width: '100%',
-      maxWidth: 1200,
-      margin: '0 auto',
-      minWidth: 0,
-      boxSizing: 'border-box',
-    }}
-  >
-    <header
+}) => {
+  const { L } = useSsT();
+  return (
+    <section
+      data-ss="two-paths-home"
       style={{
         display: 'flex',
-        flexWrap: 'wrap',
+        flexDirection: 'column',
         gap: 12,
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
+        width: '100%',
+        maxWidth: 1200,
+        margin: '0 auto',
         minWidth: 0,
+        boxSizing: 'border-box',
       }}
     >
-      <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-        <h2
-          style={{
-            margin: 0,
-            fontSize: 22,
-            fontWeight: 800,
-            lineHeight: 1.2,
-            color: TEXT_1,
-            letterSpacing: -0.02 * 22,
-          }}
-        >
-          Что делаем?
-        </h2>
-        <p style={{ ...bodyTextStyle, marginTop: 6, color: TEXT_2 }}>
-          Возьмите готовую программу и адаптируйте под себя или соберите план по своим данным.
-        </p>
-      </div>
-      {workModeSlot ? (
-        <div data-ss="two-paths-home-mode" style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '100%' }}>
-          {workModeSlot}
-        </div>
-      ) : null}
-    </header>
-
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'stretch', minWidth: 0 }}>
-      <section aria-labelledby="ss-two-paths-catalog-title" style={pathCardStyle(ACCENT)}>
-        <span style={eyebrowStyle(ACCENT)}>Путь A</span>
-        <h3 id="ss-two-paths-catalog-title" style={cardTitleStyle}>
-          Готовая программа
-        </h3>
-        <p style={bodyTextStyle}>
-          {SS_CYCLES.length} шаблонов ТА, стронга и гибрида + внешние шаблоны LMS только для чтения: фильтры, превью,
-          сравнение и адаптация под себя.
-        </p>
-        <p style={metaTextStyle}>Каталог · происхождение · сравнение · адаптация</p>
-        <button
-          type="button"
-          data-ss="path-catalog"
-          aria-label="Открыть каталог готовых программ"
-          onClick={onPickCatalog}
-          style={{ ...BTN_PRIMARY, minHeight: 52, width: '100%', marginTop: 'auto' }}
-        >
-          Открыть каталог
-        </button>
-      </section>
-
-      <section aria-labelledby="ss-two-paths-builder-title" style={pathCardStyle(ACCENT_STRONG)}>
-        <span style={eyebrowStyle(ACCENT_STRONG)}>Путь B</span>
-        <h3 id="ss-two-paths-builder-title" style={cardTitleStyle}>
-          Собрать по данным
-        </h3>
-        <p style={bodyTextStyle}>
-          Мастер по вашим данным: вид спорта, цель, даты, инвентарь, травмы и ограничения. Безопасность и пояснения
-          «почему» на каждом шаге.
-        </p>
-        <p style={metaTextStyle}>Все параметры · гейты безопасности · пояснения</p>
-        <button
-          type="button"
-          data-ss="path-builder"
-          aria-label="Собрать по данным — открыть мастер"
-          onClick={onPickBuilder}
-          style={{ ...BTN, minHeight: 52, width: '100%', marginTop: 'auto' }}
-        >
-          Собрать по данным
-        </button>
-      </section>
-    </div>
-
-    {onOpenSaved ? (
-      <section
-        aria-labelledby="ss-two-paths-saved-title"
+      <header
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: 8,
-          alignItems: 'center',
+          gap: 12,
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
-          padding: '10px 12px',
-          borderRadius: RADIUS_LG,
-          border: `0.5px solid ${SEPARATOR}`,
-          background: 'rgba(58,58,60,0.30)',
           minWidth: 0,
         }}
       >
-        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <h3 id="ss-two-paths-saved-title" style={{ ...cardTitleStyle, fontSize: 15.5 }}>
-            Мои планы
-          </h3>
-          <p style={{ ...metaTextStyle, marginTop: 2 }}>
-            Сохранённые вами планы: открыть, сравнить, переименовать. Это не каталог готовых программ.
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <h2
+            style={{
+              margin: 0,
+              fontSize: 22,
+              fontWeight: 800,
+              lineHeight: 1.2,
+              color: TEXT_1,
+              letterSpacing: -0.02 * 22,
+            }}
+          >
+            {L('Что делаем?', 'What are we doing?')}
+          </h2>
+          <p style={{ ...bodyTextStyle, marginTop: 6, color: TEXT_2 }}>
+            {L(
+              'Возьмите готовую программу и адаптируйте под себя или соберите план по своим данным.',
+              'Take a ready-made program and adapt it, or build a plan from your own data.',
+            )}
           </p>
         </div>
-        <button
-          type="button"
-          data-ss="path-saved"
-          aria-label="Открыть мои планы"
-          onClick={onOpenSaved}
-          style={{ ...BTN_SMALL, minHeight: 44 }}
-        >
-          Мои планы
-        </button>
-      </section>
-    ) : null}
+        {workModeSlot ? (
+          <div data-ss="two-paths-home-mode" style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '100%' }}>
+            {workModeSlot}
+          </div>
+        ) : null}
+      </header>
 
-    <p
-      data-ss="two-paths-home-disclaimer"
-      style={{
-        margin: 0,
-        padding: '8px 10px',
-        borderRadius: 10,
-        borderLeft: `3px solid ${ACCENT_HAIRLINE}`,
-        fontSize: 13,
-        lineHeight: 1.5,
-        color: TEXT_2,
-        overflowWrap: 'anywhere',
-        wordBreak: 'break-word',
-      }}
-    >
-      {disclaimer ?? TWO_PATHS_HOME_DISCLAIMER}
-    </p>
-  </section>
-);
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'stretch', minWidth: 0 }}>
+        <section aria-labelledby="ss-two-paths-catalog-title" style={pathCardStyle(ACCENT)}>
+          <span style={eyebrowStyle(ACCENT)}>{L('Путь A', 'Path A')}</span>
+          <h3 id="ss-two-paths-catalog-title" style={cardTitleStyle}>
+            {L('Готовая программа', 'Ready-made program')}
+          </h3>
+          <p style={bodyTextStyle}>
+            {L(
+              `${SS_CYCLES.length} шаблонов ТА, стронга и гибрида + внешние шаблоны LMS только для чтения: фильтры, превью, сравнение и адаптация под себя.`,
+              `${SS_CYCLES.length} weightlifting, strongman and hybrid templates + read-only external LMS templates: filters, preview, comparison and self-adaptation.`,
+            )}
+          </p>
+          <p style={metaTextStyle}>
+            {L('Каталог · происхождение · сравнение · адаптация', 'Catalog · provenance · comparison · adaptation')}
+          </p>
+          <button
+            type="button"
+            data-ss="path-catalog"
+            aria-label={L('Открыть каталог готовых программ', 'Open the ready-made program catalog')}
+            onClick={onPickCatalog}
+            style={{ ...BTN_PRIMARY, minHeight: 52, width: '100%', marginTop: 'auto' }}
+          >
+            {L('Открыть каталог', 'Open catalog')}
+          </button>
+        </section>
+
+        <section aria-labelledby="ss-two-paths-builder-title" style={pathCardStyle(ACCENT_STRONG)}>
+          <span style={eyebrowStyle(ACCENT_STRONG)}>{L('Путь B', 'Path B')}</span>
+          <h3 id="ss-two-paths-builder-title" style={cardTitleStyle}>
+            {L('Собрать по данным', 'Build from your data')}
+          </h3>
+          <p style={bodyTextStyle}>
+            {L(
+              'Мастер по вашим данным: вид спорта, цель, даты, инвентарь, травмы и ограничения. Безопасность и пояснения «почему» на каждом шаге.',
+              'A wizard based on your data: sport, goal, dates, equipment, injuries and limitations. Safety and “why” explanations at every step.',
+            )}
+          </p>
+          <p style={metaTextStyle}>
+            {L('Все параметры · гейты безопасности · пояснения', 'All parameters · safety gates · explanations')}
+          </p>
+          <button
+            type="button"
+            data-ss="path-builder"
+            aria-label={L('Собрать по данным — открыть мастер', 'Build from your data — open the wizard')}
+            onClick={onPickBuilder}
+            style={{ ...BTN, minHeight: 52, width: '100%', marginTop: 'auto' }}
+          >
+            {L('Собрать по данным', 'Build from your data')}
+          </button>
+        </section>
+      </div>
+
+      {onOpenSaved ? (
+        <section
+          aria-labelledby="ss-two-paths-saved-title"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 12px',
+            borderRadius: RADIUS_LG,
+            border: `0.5px solid ${SEPARATOR}`,
+            background: 'rgba(58,58,60,0.30)',
+            minWidth: 0,
+          }}
+        >
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <h3 id="ss-two-paths-saved-title" style={{ ...cardTitleStyle, fontSize: 15.5 }}>
+              {L('Мои планы', 'My plans')}
+            </h3>
+            <p style={{ ...metaTextStyle, marginTop: 2 }}>
+              {L(
+                'Сохранённые вами планы: открыть, сравнить, переименовать. Это не каталог готовых программ.',
+                'Your saved plans: open, compare, rename. This is not the ready-made program catalog.',
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-ss="path-saved"
+            aria-label={L('Открыть мои планы', 'Open my plans')}
+            onClick={onOpenSaved}
+            style={{ ...BTN_SMALL, minHeight: 44 }}
+          >
+            {L('Мои планы', 'My plans')}
+          </button>
+        </section>
+      ) : null}
+
+      <p
+        data-ss="two-paths-home-disclaimer"
+        style={{
+          margin: 0,
+          padding: '8px 10px',
+          borderRadius: 10,
+          borderLeft: `3px solid ${ACCENT_HAIRLINE}`,
+          fontSize: 13,
+          lineHeight: 1.5,
+          color: TEXT_2,
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
+        }}
+      >
+        {disclaimer ?? L(TWO_PATHS_HOME_DISCLAIMER, 'Parameters are not personal medical advice; PEDs are not dosed.')}
+      </p>
+    </section>
+  );
+};

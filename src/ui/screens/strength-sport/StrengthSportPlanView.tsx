@@ -113,6 +113,29 @@ const weekActionBtnStyle: React.CSSProperties = {
   border: '0.5px solid rgba(255,255,255,0.08)',
 };
 
+const MODE_EN: Record<string, string> = {
+  weightlifting: 'Olympic Weightlifting',
+  strongman: 'Strongman',
+  hybrid: 'Hybrid',
+};
+
+const LEVEL_EN: Record<string, string> = {
+  beginner: 'Beginner',
+  intermediate: 'Intermediate',
+  advanced: 'Advanced',
+  enhanced: 'Enhanced',
+};
+
+const PHASE_EN: Record<string, string> = {
+  accumulation: 'Accumulation',
+  intensification: 'Intensification',
+  peaking: 'Peak',
+  deload: 'Deload',
+  transition: 'Transition',
+  taper: 'Taper',
+  integration: 'Integration',
+};
+
 type Props = {
   plan: StrengthSportPlan;
   mode: 'weightlifting' | 'strongman' | 'hybrid';
@@ -216,6 +239,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   const mode = plan.mode ?? modeProp;
   const modeColor = MODE_COLOR[mode] ?? modeColorProp;
   const { L } = useSsT();
+  const modeText = (m: string | undefined | null): string => L(ruLabel(MODE_RU, m), m ? (MODE_EN[m] ?? String(m)) : '');
+  const phaseText = (p: string | undefined | null): string =>
+    L(ruLabel(PHASE_RU, p), p ? (PHASE_EN[p] ?? String(p)) : '');
+  const levelText = (lv: string | undefined | null): string =>
+    L(ruLabel(LEVEL_RU, lv), lv ? (LEVEL_EN[lv] ?? String(lv)) : '');
   /** Волна 19 (B-11/B-20): фактическое число недель плана — weeksData приоритетнее устаревшего plan.weeks. */
   const weeksCount = Array.isArray(plan.weeksData) ? plan.weeksData.length : Number(plan.weeks) || 0;
   const {
@@ -475,30 +503,40 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           }}
         >
           <span style={{ color: seasonNow.color, fontVariantNumeric: 'tabular-nums' }}>
-            📅 Сезон: нед {seasonNow.week} из {seasonNow.totalWeeks}
+            {L(
+              `📅 Сезон: нед ${seasonNow.week} из ${seasonNow.totalWeeks}`,
+              `📅 Season: wk ${seasonNow.week} of ${seasonNow.totalWeeks}`,
+            )}
           </span>
           <span>
-            · блок {seasonNow.blockIndex + 1}/{annual.blocks.length}: {seasonNow.phaseLabel}
+            {L(
+              `· блок ${seasonNow.blockIndex + 1}/${annual.blocks.length}: ${seasonNow.phaseLabel}`,
+              `· block ${seasonNow.blockIndex + 1}/${annual.blocks.length}: ${seasonNow.phaseLabel}`,
+            )}
           </span>
           <span style={{ fontWeight: 600 }}>· {seasonNow.title}</span>
-          {seasonNow.isDeloadWeek && <span>💤 делод</span>}
-          {seasonNow.isTaperWeek && <span>📉 тейпер</span>}
+          {seasonNow.isDeloadWeek && <span>{L('💤 делод', '💤 deload')}</span>}
+          {seasonNow.isTaperWeek && <span>{L('📉 тейпер', '📉 taper')}</span>}
           {seasonNow.isMockWeek && <span>🏁 mock</span>}
         </div>
       )}
       {hasPlaceholderWorkMax && (
         <div data-ss="demo-banner">
           <InfoBanner tone="warn" live={false}>
-            ⚠ Демо-веса: не введены ПМ: {placeholderWorkMax.join(', ')} — веса от placeholder-базы 60/80/100/120; план
-            не персональный.
+            {L(
+              `⚠ Демо-веса: не введены ПМ: ${placeholderWorkMax.join(', ')} — веса от placeholder-базы 60/80/100/120; план не персональный.`,
+              `⚠ Demo weights: 1RM not entered: ${placeholderWorkMax.join(', ')} — weights from the placeholder base 60/80/100/120; the plan is not personalized.`,
+            )}
           </InfoBanner>
         </div>
       )}
       {demoWorkMax.length > 0 && (
         <div data-ss="demo-workmax-banner">
           <InfoBanner tone="warn" live={false}>
-            ⚠ ПМ совпадают с демо-набором ({demoWorkMax.join(', ')}): если вы ввели свои значения — обновите ПМ в
-            конструкторе; иначе веса плана неперсональные.
+            {L(
+              `⚠ ПМ совпадают с демо-набором (${demoWorkMax.join(', ')}): если вы ввели свои значения — обновите ПМ в конструкторе; иначе веса плана неперсональные.`,
+              `⚠ 1RM matches the demo set (${demoWorkMax.join(', ')}): if you entered your own values — update 1RM in the builder; otherwise the plan weights are not personalized.`,
+            )}
           </InfoBanner>
         </div>
       )}
@@ -506,13 +544,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         <div data-ss="plan-build-warnings">
           <InfoBanner tone="warn" live={false}>
             <div style={{ fontWeight: 700, marginBottom: 2 }}>
-              Предупреждения сборки/финализации: {buildWarningsUnique.length}
+              {L(
+                `Предупреждения сборки/финализации: ${buildWarningsUnique.length}`,
+                `Build/finalization warnings: ${buildWarningsUnique.length}`,
+              )}
             </div>
             <div
               data-ss="plan-build-warnings-note"
               style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45, marginBottom: 4 }}
             >
-              снимок на момент сборки/правок; live-проверка — ниже
+              {L(
+                'снимок на момент сборки/правок; live-проверка — ниже',
+                'snapshot at build/edit time; live check — below',
+              )}
             </div>
             {buildWarningsShown.map((text, i) => (
               <div
@@ -525,7 +569,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             ))}
             {buildWarningsHiddenCount > 0 && (
               <div data-ss="plan-build-warnings-more" style={{ fontSize: 12, color: TEXT_3, marginTop: 2 }}>
-                ещё {buildWarningsHiddenCount}
+                {L(`ещё ${buildWarningsHiddenCount}`, `${buildWarningsHiddenCount} more`)}
               </div>
             )}
             {buildWarningsHasMore && (
@@ -534,12 +578,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 data-ss="plan-build-warnings-toggle"
                 aria-expanded={buildWarningsExpanded}
                 aria-label={
-                  buildWarningsExpanded ? L('Свернуть') : `${L('Показать все')} (${buildWarningsUnique.length})`
+                  buildWarningsExpanded
+                    ? L('Свернуть', 'Collapse')
+                    : `${L('Показать все', 'Show all')} (${buildWarningsUnique.length})`
                 }
                 onClick={() => setBuildWarningsExpanded((v) => !v)}
                 style={{ ...BTN_SMALL, minHeight: 44, marginTop: 6 }}
               >
-                {buildWarningsExpanded ? L('Свернуть') : `${L('Показать все')} (${buildWarningsUnique.length})`}
+                {buildWarningsExpanded
+                  ? L('Свернуть', 'Collapse')
+                  : `${L('Показать все', 'Show all')} (${buildWarningsUnique.length})`}
               </button>
             )}
           </InfoBanner>
@@ -549,14 +597,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         <div data-ss="plan-validation">
           <InfoBanner tone="warn" live={false}>
             <div style={{ fontWeight: 700, marginBottom: 2 }}>
-              Проверка плана: ошибок {validationErrors.length} · предупреждений {validationWarnings.length}
+              {L(
+                `Проверка плана: ошибок ${validationErrors.length} · предупреждений ${validationWarnings.length}`,
+                `Plan check: errors ${validationErrors.length} · warnings ${validationWarnings.length}`,
+              )}
             </div>
             <div
               data-ss="plan-validation-note"
               style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45, marginBottom: 4 }}
             >
-              Проверяется текущий план (после ручных правок, замены и пересборки остатка); предупреждения — ориентир, не
-              медицинская норма.
+              {L(
+                'Проверяется текущий план (после ручных правок, замены и пересборки остатка); предупреждения — ориентир, не медицинская норма.',
+                'The current plan is checked (after manual edits, replacements and remainder replanning); warnings are a guide, not a medical norm.',
+              )}
             </div>
             {validationShown.map((item, i) => (
               <div
@@ -569,7 +622,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             ))}
             {validationHiddenCount > 0 && (
               <div data-ss="plan-validation-more" style={{ fontSize: 12, color: TEXT_3, marginTop: 2 }}>
-                ещё {validationHiddenCount}
+                {L(`ещё ${validationHiddenCount}`, `${validationHiddenCount} more`)}
               </div>
             )}
             {validationHasMore && (
@@ -577,11 +630,17 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 type="button"
                 data-ss="plan-validation-toggle"
                 aria-expanded={validationExpanded}
-                aria-label={validationExpanded ? L('Свернуть') : `${L('Показать все')} (${validationItems.length})`}
+                aria-label={
+                  validationExpanded
+                    ? L('Свернуть', 'Collapse')
+                    : `${L('Показать все', 'Show all')} (${validationItems.length})`
+                }
                 onClick={() => setValidationExpanded((v) => !v)}
                 style={{ ...BTN_SMALL, minHeight: 44, marginTop: 6 }}
               >
-                {validationExpanded ? L('Свернуть') : `${L('Показать все')} (${validationItems.length})`}
+                {validationExpanded
+                  ? L('Свернуть', 'Collapse')
+                  : `${L('Показать все', 'Show all')} (${validationItems.length})`}
               </button>
             )}
           </InfoBanner>
@@ -590,15 +649,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       {/* Сводка — Apple glass + Highlights + StatTiles */}
       <SectionCard
         icon="📋"
-        title={L('Сводка плана')}
-        subtitle={`${ruLabel(MODE_RU, plan.mode)} · ${ruLabel(PHASE_RU, plan.weeksData[0]?.phase || 'accumulation')} · ${plan.weeks} нед`}
+        title={L('Сводка плана', 'Plan summary')}
+        subtitle={`${modeText(plan.mode)} · ${phaseText(plan.weeksData[0]?.phase || 'accumulation')} · ${L(
+          `${plan.weeks} нед`,
+          `${plan.weeks} wks`,
+        )}`}
         accent
       >
         <div data-ss="plan-history" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
             data-ss="plan-undo"
-            aria-label={L('Отменить правку')}
+            aria-label={L('Отменить правку', 'Undo edit')}
             disabled={!canUndoHistory}
             onClick={handleUndo}
             style={{
@@ -608,12 +670,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               cursor: canUndoHistory ? 'pointer' : 'not-allowed',
             }}
           >
-            {L('↶ Отменить правку')}
+            {L('↶ Отменить правку', '↶ Undo edit')}
           </button>
           <button
             type="button"
             data-ss="plan-redo"
-            aria-label={L('Повторить правку')}
+            aria-label={L('Повторить правку', 'Redo edit')}
             disabled={!canRedoHistory}
             onClick={handleRedo}
             style={{
@@ -623,7 +685,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               cursor: canRedoHistory ? 'pointer' : 'not-allowed',
             }}
           >
-            {L('↷ Повторить')}
+            {L('↷ Повторить', '↷ Redo')}
           </button>
           <StrengthSportLocaleToggle />
           {historyMsg && (
@@ -637,13 +699,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             <button
               type="button"
               data-ss="replan-run"
-              aria-label="Пересобрать остаток по журналу"
+              aria-label={L('Пересобрать остаток по журналу', 'Replan remainder from log')}
               disabled={!canReplanRemainder || safetyGated}
               title={
                 !canReplanRemainder
                   ? weeksCount < 2
-                    ? 'Нужно минимум 2 недели'
-                    : 'В журнале нет записей по этому плану'
+                    ? L('Нужно минимум 2 недели', 'At least 2 weeks required')
+                    : L('В журнале нет записей по этому плану', 'No log entries for this plan')
                   : safetyGated
                     ? SAFETY_RAISE_HINT
                     : undefined
@@ -656,7 +718,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 cursor: !canReplanRemainder || safetyGated ? 'not-allowed' : 'pointer',
               }}
             >
-              ♻ Пересобрать остаток по журналу
+              {L('♻ Пересобрать остаток по журналу', '♻ Replan remainder from log')}
             </button>
           </div>
           {safetyGated && (
@@ -690,17 +752,25 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               {replanInfo.warnings.slice(0, 6).map((w, i) => (
                 <div key={i}>· {w}</div>
               ))}
-              {replanInfo.warnings.length > 6 && <div>ещё {replanInfo.warnings.length - 6}</div>}
+              {replanInfo.warnings.length > 6 && (
+                <div>{L(`ещё ${replanInfo.warnings.length - 6}`, `${replanInfo.warnings.length - 6} more`)}</div>
+              )}
             </div>
           )}
           <div data-ss="replan-hint" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
-            Прожитые недели не меняются; веса будущих недель масштабируются по факту e1RM (эвристика приложения).
+            {L(
+              'Прожитые недели не меняются; веса будущих недель масштабируются по факту e1RM (эвристика приложения).',
+              'Completed weeks do not change; future week weights are scaled by actual e1RM (app heuristic).',
+            )}
           </div>
         </div>
         {(pmCalibration.suggestions.length > 0 || pmCalibration.warnings.length > 0 || pmAppliedNote) && (
           <div data-ss="pm-calibration" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
             <div style={{ fontSize: 11.5, fontWeight: 700, color: TEXT_2 }}>
-              Калибровка ПМ по журналу{pmCalibration.suggestions.length > 0 ? ' (предложения)' : ''}
+              {L(
+                `Калибровка ПМ по журналу${pmCalibration.suggestions.length > 0 ? ' (предложения)' : ''}`,
+                `1RM calibration from log${pmCalibration.suggestions.length > 0 ? ' (suggestions)' : ''}`,
+              )}
             </div>
             {pmCalibration.suggestions.length > 0 && (
               <>
@@ -719,11 +789,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     const factorText = String(s.factor);
                     const details: string[] = [];
                     if (best) {
-                      details.push(`факт e1RM ${best.e1rmKg} кг по ${best.weightKg}×${best.reps}, нед ${best.week}`);
+                      details.push(
+                        L(
+                          `факт e1RM ${best.e1rmKg} кг по ${best.weightKg}×${best.reps}, нед ${best.week}`,
+                          `actual e1RM ${best.e1rmKg} kg from ${best.weightKg}×${best.reps}, wk ${best.week}`,
+                        ),
+                      );
                     }
                     details.push(`×${factorText}`);
-                    if (s.clamped) details.push('кламп');
-                    const itemText = `${s.key}: ${s.currentMaxKg} → ${s.suggestedMaxKg} кг (${details.join('; ')})`;
+                    if (s.clamped) details.push(L('кламп', 'clamped'));
+                    const itemText = L(
+                      `${s.key}: ${s.currentMaxKg} → ${s.suggestedMaxKg} кг (${details.join('; ')})`,
+                      `${s.key}: ${s.currentMaxKg} → ${s.suggestedMaxKg} kg (${details.join('; ')})`,
+                    );
                     return (
                       <button
                         key={s.key}
@@ -744,7 +822,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   <button
                     type="button"
                     data-ss="pm-calibration-apply"
-                    aria-label="Применить выбранные ПМ"
+                    aria-label={L('Применить выбранные ПМ', 'Apply selected 1RM')}
                     disabled={selectedPmSuggestions.length === 0 || safetyGated}
                     title={safetyGated ? SAFETY_RAISE_HINT : undefined}
                     onClick={applyCalibration}
@@ -755,7 +833,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       cursor: selectedPmSuggestions.length === 0 || safetyGated ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    Применить выбранные ПМ
+                    {L('Применить выбранные ПМ', 'Apply selected 1RM')}
                   </button>
                 </div>
                 {safetyGated && (
@@ -770,7 +848,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 {pmCalibration.warnings.slice(0, 4).map((w, i) => (
                   <div key={i}>· {w}</div>
                 ))}
-                {pmCalibration.warnings.length > 4 && <div>ещё {pmCalibration.warnings.length - 4}</div>}
+                {pmCalibration.warnings.length > 4 && (
+                  <div>
+                    {L(`ещё ${pmCalibration.warnings.length - 4}`, `${pmCalibration.warnings.length - 4} more`)}
+                  </div>
+                )}
               </div>
             )}
             {pmAppliedNote && (
@@ -784,13 +866,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               </div>
             )}
             <div data-ss="pm-calibration-note" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
-              {pmCalibration.note} Веса недель не пересчитываются автоматически — запустите «Пересобрать остаток» или
-              правьте вручную.
+              {pmCalibration.note}
+              {L(
+                ' Веса недель не пересчитываются автоматически — запустите «Пересобрать остаток» или правьте вручную.',
+                ' Week weights are not recalculated automatically — run “Replan remainder” or edit manually.',
+              )}
             </div>
           </div>
         )}
         <div data-ss="closed-loop" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: TEXT_2 }}>Замкнутый цикл: план ↔ журнал</div>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: TEXT_2 }}>
+            {L('Замкнутый цикл: план ↔ журнал', 'Closed loop: plan ↔ log')}
+          </div>
           {closedLoop.items.map((item) => (
             <div key={item.id} data-closed-loop-item={item.id} data-kind={item.kind}>
               <InfoBanner tone={item.kind === 'info' ? 'info' : 'warn'} live={false}>
@@ -809,16 +896,26 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               }}
             >
               {closedLoop.canScaleUp
-                ? 'Можно повышать нагрузку по плану'
-                : `Повышение нагрузки отложить: ${
-                    closedLoop.blockerLabels && closedLoop.blockerLabels.length
-                      ? closedLoop.blockerLabels.join('; ')
-                      : closedLoop.blockers.join(', ')
-                  }`}
+                ? L('Можно повышать нагрузку по плану', 'Load can be increased per plan')
+                : L(
+                    `Повышение нагрузки отложить: ${
+                      closedLoop.blockerLabels && closedLoop.blockerLabels.length
+                        ? closedLoop.blockerLabels.join('; ')
+                        : closedLoop.blockers.join(', ')
+                    }`,
+                    `Load increase deferred: ${
+                      closedLoop.blockerLabels && closedLoop.blockerLabels.length
+                        ? closedLoop.blockerLabels.join('; ')
+                        : closedLoop.blockers.join(', ')
+                    }`,
+                  )}
             </div>
           ) : (
             <div data-ss="closed-loop-no-data" style={{ fontSize: 11.5, lineHeight: 1.45, color: TEXT_2 }}>
-              Нет данных журнала для оценки — сигналы появятся после тренировок
+              {L(
+                'Нет данных журнала для оценки — сигналы появятся после тренировок',
+                'No log data to evaluate — signals will appear after workouts',
+              )}
             </div>
           )}
           {safetyBlockedLive && (
@@ -828,7 +925,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             >
               {safetyOverrideActive ? (
                 <div data-ss="safety-override-active" style={{ fontSize: 11.5, lineHeight: 1.45, color: '#ff9f0a' }}>
-                  Повышение разблокировано вручную («Всё равно применить»): сигнал безопасности/боли остаётся в силе.
+                  {L(
+                    'Повышение разблокировано вручную («Всё равно применить»): сигнал безопасности/боли остаётся в силе.',
+                    'Load increase unlocked manually (“Apply anyway”): the safety/pain signal remains active.',
+                  )}
                 </div>
               ) : safetyOverrideConfirm ? (
                 <div
@@ -849,14 +949,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   }}
                 >
                   <span>
-                    Сигнал безопасности/боли активен. Всё равно разблокировать повышение (калибровку ПМ и пересборку
-                    остатка)?
+                    {L(
+                      'Сигнал безопасности/боли активен. Всё равно разблокировать повышение (калибровку ПМ и пересборку остатка)?',
+                      'Safety/pain signal is active. Unlock the load increase anyway (1RM calibration and remainder replan)?',
+                    )}
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       data-ss="safety-override-ok"
-                      aria-label="Да, применить повышение вопреки сигналу безопасности"
+                      aria-label={L(
+                        'Да, применить повышение вопреки сигналу безопасности',
+                        'Yes, apply the increase despite the safety signal',
+                      )}
                       onClick={() => {
                         setSafetyOverride({ planId: plan.id, key: safetyBlockerKey });
                         setSafetyOverrideConfirm(false);
@@ -871,12 +976,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         color: '#fff',
                       }}
                     >
-                      Да, применить
+                      {L('Да, применить', 'Yes, apply')}
                     </button>
                     <button
                       type="button"
                       data-ss="safety-override-cancel"
-                      aria-label="Отмена разблокировки повышения"
+                      aria-label={L('Отмена разблокировки повышения', 'Cancel load-increase unlock')}
                       onClick={() => setSafetyOverrideConfirm(false)}
                       style={{
                         ...BTN_SMALL,
@@ -887,7 +992,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         color: '#fff',
                       }}
                     >
-                      Отмена
+                      {L('Отмена', 'Cancel')}
                     </button>
                   </div>
                 </div>
@@ -895,7 +1000,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 <button
                   type="button"
                   data-ss="safety-override"
-                  aria-label="Всё равно применить повышение вопреки сигналу безопасности"
+                  aria-label={L(
+                    'Всё равно применить повышение вопреки сигналу безопасности',
+                    'Apply the increase anyway despite the safety signal',
+                  )}
                   onClick={() => setSafetyOverrideConfirm(true)}
                   style={{
                     ...BTN_SMALL,
@@ -908,7 +1016,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     textDecoration: 'underline',
                   }}
                 >
-                  Всё равно применить
+                  {L('Всё равно применить', 'Apply anyway')}
                 </button>
               )}
             </div>
@@ -918,40 +1026,46 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 10 }}>
-          <StatTile label="Недель" value={String(plan.weeks)} color={modeColor} sub={plan.patternId} icon="📅" />
           <StatTile
-            label="Дней/нед"
+            label={L('Недель', 'Weeks')}
+            value={String(plan.weeks)}
+            color={modeColor}
+            sub={plan.patternId}
+            icon="📅"
+          />
+          <StatTile
+            label={L('Дней/нед', 'Days/wk')}
             value={`${days}×`}
             color={modeColor}
-            sub={ruLabel(LEVEL_RU, plan.level)}
+            sub={levelText(plan.level)}
             icon="🗓️"
           />
           <StatTile
-            label="Сетов"
+            label={L('Сетов', 'Sets')}
             value={String(plan.weeksData.reduce((a, w) => a + (w.totalSets || 0), 0))}
             color={modeColor}
-            sub="за цикл"
+            sub={L('за цикл', 'per cycle')}
             icon="📊"
           />
           <StatTile
-            label="Тоннаж"
-            value={`${Math.round(plan.weeksData.reduce((a, w) => a + (w.totalTonnage || 0), 0) / 1000)}т`}
+            label={L('Тоннаж', 'Tonnage')}
+            value={`${Math.round(plan.weeksData.reduce((a, w) => a + (w.totalTonnage || 0), 0) / 1000)}${L('т', 't')}`}
             color={modeColor}
-            sub="за цикл"
+            sub={L('за цикл', 'per cycle')}
             icon="⚖️"
           />
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`}>
-            {ruLabel(MODE_RU, plan.mode)}
+            {modeText(plan.mode)}
           </Badge>
           <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`}>
-            {ruLabel(PHASE_RU, plan.weeksData[0]?.phase || '')}
+            {phaseText(plan.weeksData[0]?.phase || '')}
           </Badge>
           <Badge>{plan.patternId}</Badge>
           {plan.inputSnapshot?.startDate && (
             <Badge>
-              Старт <Highlight>{plan.inputSnapshot.startDate}</Highlight>
+              {L('Старт', 'Start')} <Highlight>{plan.inputSnapshot.startDate}</Highlight>
             </Badge>
           )}
           {plan.inputSnapshot?.focus && (
@@ -960,19 +1074,39 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               bg={mode === 'strongman' ? STRONG_SOFT : ACCENT_SOFT}
               border={mode === 'strongman' ? STRONG_BORDER : ACCENT_BORDER}
             >
-              Фокус {plan.inputSnapshot.focus}
+              {L('Фокус', 'Focus')} {plan.inputSnapshot.focus}
             </Badge>
           )}
         </div>
         <div data-ss="date-shift" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <span data-ss="date-shift-start" style={{ fontSize: 12, fontWeight: 700, color: TEXT_2 }}>
-            Старт: {planStartDateIso(plan) ?? '—'}
+            {L('Старт:', 'Start:')} {planStartDateIso(plan) ?? '—'}
           </span>
           {[
-            { days: -1, key: 'shift-minus-day', label: '−1д', aria: 'Сдвинуть старт на −1 день' },
-            { days: 1, key: 'shift-plus-day', label: '+1д', aria: 'Сдвинуть старт на +1 день' },
-            { days: -7, key: 'shift-minus-week', label: '−1н', aria: 'Сдвинуть старт на −1 неделю' },
-            { days: 7, key: 'shift-plus-week', label: '+1н', aria: 'Сдвинуть старт на +1 неделю' },
+            {
+              days: -1,
+              key: 'shift-minus-day',
+              label: L('−1д', '−1d'),
+              aria: L('Сдвинуть старт на −1 день', 'Shift start by −1 day'),
+            },
+            {
+              days: 1,
+              key: 'shift-plus-day',
+              label: L('+1д', '+1d'),
+              aria: L('Сдвинуть старт на +1 день', 'Shift start by +1 day'),
+            },
+            {
+              days: -7,
+              key: 'shift-minus-week',
+              label: L('−1н', '−1w'),
+              aria: L('Сдвинуть старт на −1 неделю', 'Shift start by −1 week'),
+            },
+            {
+              days: 7,
+              key: 'shift-plus-week',
+              label: L('+1н', '+1w'),
+              aria: L('Сдвинуть старт на +1 неделю', 'Shift start by +1 week'),
+            },
           ].map((b) => (
             <button
               key={b.key}
@@ -986,7 +1120,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             </button>
           ))}
           <span style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4, width: '100%' }}>
-            Сдвиг календаря текущего плана; дата старта мастера — по понедельникам.
+            {L(
+              'Сдвиг календаря текущего плана; дата старта мастера — по понедельникам.',
+              'Shift the current plan calendar; wizard start date — Mondays.',
+            )}
           </span>
         </div>
         <div
@@ -1016,11 +1153,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 whiteSpace: 'nowrap',
               }}
             >
-              Н{w.week} ·{' '}
+              {L(`Н${w.week} · `, `W${w.week} · `)}
               <Highlight color={w.deload ? '#f59e0b' : (w as any).taper ? '#60a5fa' : modeColor}>
                 {w.totalSets}
               </Highlight>{' '}
-              · <Highlight>{Math.round((w.totalTonnage || 0) / 1000)}т</Highlight>
+              ·{' '}
+              <Highlight>
+                {Math.round((w.totalTonnage || 0) / 1000)}
+                {L('т', 't')}
+              </Highlight>
             </span>
           ))}
         </div>
@@ -1082,7 +1223,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             <Highlight color={plan.outsideMetrics.interference === 'high' ? '#ff9f0a' : '#30d158'}>
               {plan.outsideMetrics.weeklyLoad} load
             </Highlight>{' '}
-            → объём <Highlight>×{plan.outsideMetrics.volumeMultiplier}</Highlight> · {plan.outsideMetrics.interference}
+            {L('→ объём', '→ volume')} <Highlight>×{plan.outsideMetrics.volumeMultiplier}</Highlight> ·{' '}
+            {plan.outsideMetrics.interference}
           </InfoBanner>
         )}
         {plan.rationale?.length ? (
@@ -1111,7 +1253,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               type="button"
               data-ss="plan-why-plan"
               aria-haspopup="dialog"
-              aria-label="Почему такой план: цель, сплит, бюджет, фазы, безопасность, источники"
+              aria-label={L(
+                'Почему такой план: цель, сплит, бюджет, фазы, безопасность, источники',
+                'Why this plan: goal, split, budget, phases, safety, sources',
+              )}
               onClick={openWhyPlan}
               style={{
                 ...BTN_SMALL,
@@ -1123,7 +1268,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 gap: 6,
               }}
             >
-              <SsIcon name="info" size={15} /> Почему такой план?
+              <SsIcon name="info" size={15} /> {L('Почему такой план?', 'Why this plan?')}
             </button>
           </div>
           <div
@@ -1149,15 +1294,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         icon="📚"
         title={
           plan.mode === 'strongman'
-            ? 'Методика тренинга стронга'
+            ? L('Методика тренинга стронга', 'Strongman training methodology')
             : plan.mode === 'hybrid'
-              ? 'Методика тренинга ТА и стронга'
-              : 'Методика тренинга тяжёлой атлетики'
+              ? L('Методика тренинга ТА и стронга', 'Weightlifting and strongman training methodology')
+              : L('Методика тренинга тяжёлой атлетики', 'Olympic weightlifting training methodology')
         }
-        subtitle="Что, зачем и почему в плане · источники"
+        subtitle={L('Что, зачем и почему в плане · источники', 'What, why and how in the plan · sources')}
         collapsible
         defaultOpen={false}
-        summary={`${methodology.length} принципов · что/зачем/почему`}
+        summary={L(
+          `${methodology.length} принципов · что/зачем/почему`,
+          `${methodology.length} principles · what/why/how`,
+        )}
       >
         <div data-ss="methodology" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {methodology.map((r) => (
@@ -1181,7 +1329,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 {r.title}
               </div>
               <div style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.5 }}>{r.body}</div>
-              <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4, marginTop: 2 }}>Источник: {r.source}</div>
+              <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4, marginTop: 2 }}>
+                {L('Источник:', 'Source:')} {r.source}
+              </div>
             </div>
           ))}
         </div>
@@ -1189,11 +1339,17 @@ export const StrengthSportPlanView: React.FC<Props> = ({
 
       <SectionCard
         icon="🗓️"
-        title="Gantt фаз"
-        subtitle="Накопление · интенсификация · пик · taper 1-2нед перед стартом"
+        title={L('Gantt фаз', 'Phase Gantt')}
+        subtitle={L(
+          'Накопление · интенсификация · пик · taper 1-2нед перед стартом',
+          'Accumulation · intensification · peak · taper 1-2 wks before the meet',
+        )}
         collapsible
         defaultOpen={false}
-        summary={`${plan.weeks} нед · ${ruCount(plan.weeksData.length, RU_BLOCKS)}`}
+        summary={`${L(`${plan.weeks} нед`, `${plan.weeks} wks`)} · ${L(
+          ruCount(plan.weeksData.length, RU_BLOCKS),
+          `${plan.weeksData.length} ${plan.weeksData.length === 1 ? 'block' : 'blocks'}`,
+        )}`}
       >
         <StrengthGantt weeks={plan.weeksData} totalWeeks={plan.weeks} />
         <div
@@ -1207,20 +1363,38 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             lineHeight: 1.5,
           }}
         >
-          Тапер (разгрузка объёма) 1–2 нед выносится отдельной фазой в Gantt.{' '}
+          {L(
+            'Тапер (разгрузка объёма) 1–2 нед выносится отдельной фазой в Gantt.',
+            'Taper (volume deload) 1–2 wks is shown as a separate phase in the Gantt.',
+          )}{' '}
           {plan.mode === 'weightlifting' ? (
             <>
-              С датой старта — дат-тейпер ТА: cessation по таблице TAPER_CESSATION_DAYS — классика{' '}
-              {cessationDaysFor('snatch', sex)}/{cessationDaysFor('clean_and_jerk', sex)} д, приседы{' '}
-              {cessationDaysFor('front_squat', sex)}/{cessationDaysFor('back_squat', sex)} д
-              {sex === 'male' ? ' (мужчинам +1 д к базе таблицы)' : ''}; W-1 объём <b>×0.60</b> вес <b>×0.90</b>, W-2{' '}
-              <b>×0.70</b> / <b>×0.92</b> (WL_TAPER). Без даты — внешний тапер <b>×0.55 → ×0.45</b>.
+              {L(
+                'С датой старта — дат-тейпер ТА: cessation по таблице TAPER_CESSATION_DAYS — классика',
+                'With a meet date — WL date taper: cessation per the TAPER_CESSATION_DAYS table — classic',
+              )}{' '}
+              {cessationDaysFor('snatch', sex)}/{cessationDaysFor('clean_and_jerk', sex)}
+              {L(' д, приседы', ' d, squats')} {cessationDaysFor('front_squat', sex)}/
+              {cessationDaysFor('back_squat', sex)}
+              {L(' д', ' d')}
+              {sex === 'male' ? L(' (мужчинам +1 д к базе таблицы)', ' (+1 d for men vs the table base)') : ''}
+              {L('; W-1 объём ', '; W-1 volume ')}
+              <b>×0.60</b>
+              {L(' вес ', ' weight ')}
+              <b>×0.90</b>, W-2 <b>×0.70</b> / <b>×0.92</b> (WL_TAPER).{' '}
+              {L('Без даты — внешний тапер', 'Without a date — external taper')} <b>×0.55 → ×0.45</b>.
             </>
           ) : (
             <>
-              С датой старта работает <b>дат-тейпер</b>: per-event cessation (йок/камень/тяга 7-8 д, лог/фермер 5-6 д) +
-              Winwood W-1 <b>×0.45 int ×0.50</b>, W-2 <b>×0.55 int ×0.75</b>; модель toro4 — мягче (<b>×0.65</b>). Без
-              даты — внешний тапер <b>×0.55 → ×0.45</b>.
+              {L('С датой старта работает', 'With a meet date, the')} <b>{L('дат-тейпер', 'date taper')}</b>
+              {L(
+                ': per-event cessation (йок/камень/тяга 7-8 д, лог/фермер 5-6 д) + Winwood W-1 ',
+                ': per-event cessation (yoke/stone/deadlift 7-8 d, log/farmers 5-6 d) + Winwood W-1 ',
+              )}
+              <b>×0.45 int ×0.50</b>, W-2 <b>×0.55 int ×0.75</b>;{' '}
+              {L('модель toro4 — мягче (', 'toro4 model is softer (')}
+              <b>×0.65</b>
+              {L('). Без даты — внешний тапер', '). Without a date — external taper')} <b>×0.55 → ×0.45</b>.
             </>
           )}
         </div>
@@ -1232,30 +1406,32 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       {(plan as any).mockMeet ? (
         <SectionCard
           icon="🏁"
-          title="Mock-старт"
-          subtitle="Симуляция 3+3, не реальный старт"
+          title={L('Mock-старт', 'Mock meet')}
+          subtitle={L('Симуляция 3+3, не реальный старт', '3+3 simulation, not a real meet')}
           collapsible
           defaultOpen={false}
-          summary={`тотал ${(plan as any).mockMeet.total} кг`}
+          summary={L(`тотал ${(plan as any).mockMeet.total} кг`, `total ${(plan as any).mockMeet.total} kg`)}
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
             <Badge>
-              Рывок <Highlight color="#30d158">{(plan as any).mockMeet.snatch.join(' / ')}</Highlight>
+              {L('Рывок', 'Snatch')} <Highlight color="#30d158">{(plan as any).mockMeet.snatch.join(' / ')}</Highlight>
             </Badge>
             <Badge>
-              Толчок <Highlight color="#30d158">{(plan as any).mockMeet.cleanJerk.join(' / ')}</Highlight>
+              {L('Толчок', 'Clean & Jerk')}{' '}
+              <Highlight color="#30d158">{(plan as any).mockMeet.cleanJerk.join(' / ')}</Highlight>
             </Badge>
             <Badge>
-              Тотал <Highlight color="#f59e0b">{(plan as any).mockMeet.total}</Highlight>
+              {L('Тотал', 'Total')} <Highlight color="#f59e0b">{(plan as any).mockMeet.total}</Highlight>
             </Badge>
           </div>
           {(plan as any).mockMeet.snatchWarmup?.length || (plan as any).mockMeet.cleanJerkWarmup?.length ? (
             <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
-              Разминка: рывок{' '}
+              {L('Разминка:', 'Warm-up:')} {L('рывок', 'snatch')}{' '}
               {(plan as any).mockMeet.snatchWarmup
                 ?.map((w: any) => `${Math.round(w.pct * 100)}%×${w.reps}`)
                 .join(' → ') || '—'}
-              {' · '}толчок{' '}
+              {' · '}
+              {L('толчок', 'clean & jerk')}{' '}
               {(plan as any).mockMeet.cleanJerkWarmup
                 ?.map((w: any) => `${Math.round(w.pct * 100)}%×${w.reps}`)
                 .join(' → ') || '—'}
@@ -1272,12 +1448,25 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       {(plan.inputSnapshot as any)?.contest?.events?.length ? (
         <SectionCard
           icon="🏆"
-          title="Контест-пакет"
-          subtitle={`${ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS)} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} · тапер ≈${taperLengthDaysFor(plan.mode, sex)}д`}
+          title={L('Контест-пакет', 'Contest package')}
+          subtitle={`${L(
+            ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS),
+            `${(plan.inputSnapshot as any).contest.events.length} ${
+              (plan.inputSnapshot as any).contest.events.length === 1 ? 'event' : 'events'
+            }`,
+          )} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} · ${L(
+            `тапер ≈${taperLengthDaysFor(plan.mode, sex)}д`,
+            `taper ≈${taperLengthDaysFor(plan.mode, sex)}d`,
+          )}`}
           strong
           collapsible
           defaultOpen={false}
-          summary={`${ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS)} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)}`}
+          summary={`${L(
+            ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS),
+            `${(plan.inputSnapshot as any).contest.events.length} ${
+              (plan.inputSnapshot as any).contest.events.length === 1 ? 'event' : 'events'
+            }`,
+          )} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)}`}
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {(plan.inputSnapshot as any).contest.events.map((e: any, i: number) => (
@@ -1295,9 +1484,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               >
                 <HighlightStrong>{(EVENT_META as any)[e.id]?.label || e.id}</HighlightStrong>{' '}
                 {ruLabel(CONTEST_FORMAT_RU as Record<string, string>, e.format) || e.format}{' '}
-                {e.weight ? `${e.weight}кг` : ''} {e.distanceM ? `${e.distanceM}м` : ''}{' '}
-                {e.timeCapS ? `cap${e.timeCapS}с` : ''} {e.heightCm ? `${e.heightCm}см` : ''} {e.turn ? 'разв.' : ''}{' '}
-                {TAPER_CESSATION_DAYS[e.id] ? `· cess ${cessationDaysFor(e.id, sex)}д` : ''}
+                {e.weight ? `${e.weight}${L('кг', 'kg')}` : ''} {e.distanceM ? `${e.distanceM}${L('м', 'm')}` : ''}{' '}
+                {e.timeCapS ? `cap${e.timeCapS}${L('с', 's')}` : ''} {e.heightCm ? `${e.heightCm}${L('см', 'cm')}` : ''}{' '}
+                {e.turn ? L('разв.', 'turn') : ''}{' '}
+                {TAPER_CESSATION_DAYS[e.id] ? `· cess ${cessationDaysFor(e.id, sex)}${L('д', 'd')}` : ''}
               </span>
             ))}
           </div>
@@ -1312,7 +1502,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     <span
                       key={e.id}
                       data-contest-event={e.id}
-                      title="Вес ивента не задан — % ПМ не считается"
+                      title={L(
+                        'Вес ивента не задан — % ПМ не считается',
+                        'Event weight not set — % 1RM is not calculated',
+                      )}
                       style={{
                         padding: '7px 12px',
                         borderRadius: 12,
@@ -1323,7 +1516,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         color: '#fff',
                       }}
                     >
-                      {label} — нет данных
+                      {label} {L('— нет данных', '— no data')}
                     </span>
                   );
                 }
@@ -1337,7 +1530,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     data-contest-event={e.id}
                     data-ratio={ratio}
                     data-demo-pm={fallbackKey ? '1' : undefined}
-                    title={fallbackKey ? `ПМ не задан (${fallbackKey}) — демо-ПМ basePmFor` : undefined}
+                    title={
+                      fallbackKey
+                        ? L(
+                            `ПМ не задан (${fallbackKey}) — демо-ПМ basePmFor`,
+                            `1RM not set (${fallbackKey}) — demo 1RM basePmFor`,
+                          )
+                        : undefined
+                    }
                     style={{
                       padding: '7px 12px',
                       borderRadius: 12,
@@ -1356,8 +1556,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             })()}
           </div>
           <InfoBanner tone="strong" live={false}>
-            Прогрессия: 85%→100% к контесту · дистанции/высота/cap/разворот из пакета · medley по implements контеста ·
-            стратегия {contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} →{' '}
+            {L(
+              'Прогрессия: 85%→100% к контесту · дистанции/высота/cap/разворот из пакета · medley по implements контеста · стратегия ',
+              'Progression: 85%→100% to the contest · distance/height/cap/turn from the package · medley by contest implements · strategy ',
+            )}
+            {contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} →{' '}
             {(() => {
               const s = (plan.inputSnapshot as any).contestStrategy;
               const p = (SM_STRATEGY_PCT as any)[s] || SM_STRATEGY_PCT.balanced;
@@ -1371,14 +1574,17 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         return cond.length && plan.mode === 'strongman' ? (
           <SectionCard
             icon="🏃"
-            title="Кондиция"
+            title={L('Кондиция', 'Conditioning')}
             subtitle={cond.join(' · ')}
             collapsible
             defaultOpen={false}
             summary={buildConditioningRationale(1, plan.weeks, plan.mode).join(' · ')}
           >
             <InfoBanner tone="info" live={false}>
-              Фаза: alactic 8×10с/50с → lactic 5×60с/90с → aerobic Zone2 30′ · внезала high — пауза (Winwood 54% plyo)
+              {L(
+                'Фаза: alactic 8×10с/50с → lactic 5×60с/90с → aerobic Zone2 30′ · внезала high — пауза (Winwood 54% plyo)',
+                'Phase: alactic 8×10s/50s → lactic 5×60s/90s → aerobic Zone2 30′ · outside high — pause (Winwood 54% plyo)',
+              )}
             </InfoBanner>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {cond.map((c, i) => (
@@ -1395,11 +1601,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       {/* Heatmap 4 rows (carry/stone/overhead / squat+deadlift) — P2 как CardioUI */}
       <SectionCard
         icon="🔥"
-        title="Heatmap · 4 ряда"
-        subtitle="Carry м / Stone подъёмы / Overhead+Жим / Присед+Тяга — как CardioUI 4 rows"
+        title={L('Heatmap · 4 ряда', 'Heatmap · 4 rows')}
+        subtitle={L(
+          'Carry м / Stone подъёмы / Overhead+Жим / Присед+Тяга — как CardioUI 4 rows',
+          'Carry m / Stone lifts / Overhead+Press / Squat+Deadlift — like CardioUI 4 rows',
+        )}
         collapsible
         defaultOpen={false}
-        summary="Carry · Stone · Overhead · Присед+Тяга"
+        summary={L('Carry · Stone · Overhead · Присед+Тяга', 'Carry · Stone · Overhead · Squat+Deadlift')}
       >
         <StrengthHeatmap weeksData={plan.weeksData as any} level={plan.level} />
       </SectionCard>
@@ -1407,8 +1616,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       {/* Medley EventCard — глобальные слайдеры distance/timeCap как в ТЗ K UI */}
       {plan.mode === 'strongman' && eventDaysCount > 0 && (
         <EventCard
-          title="⛓️ Medley — цепь 2+1 в плане"
-          subtitle={`${ruCount(eventDaysCount, RU_EVENT_DAYS)} · 90с переход · cap 30-180с (на ивент)`}
+          title={L('⛓️ Medley — цепь 2+1 в плане', '⛓️ Medley — chain 2+1 in the plan')}
+          subtitle={`${L(
+            ruCount(eventDaysCount, RU_EVENT_DAYS),
+            `${eventDaysCount} ${eventDaysCount === 1 ? 'event day' : 'event days'}`,
+          )} · ${L('90с переход · cap 30-180с (на ивент)', '90s transition · cap 30-180s (per event)')}`}
           events={medleyEvents}
           onChange={(id, patch) => onMedleyChange(id, patch)}
         />
@@ -1484,7 +1696,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>
-                    Неделя {wk.week} · {ruLabel(PHASE_RU, wk.phase)}
+                    {L('Неделя', 'Week')} {wk.week} · {phaseText(wk.phase)}
                     {wk.volumeTag && (
                       <span
                         style={{
@@ -1503,7 +1715,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           verticalAlign: 'middle',
                         }}
                       >
-                        {wk.volumeTag === 'high' ? '▲ высокая' : wk.volumeTag === 'low' ? '▼ низкая' : '● база'}
+                        {wk.volumeTag === 'high'
+                          ? L('▲ высокая', '▲ high')
+                          : wk.volumeTag === 'low'
+                            ? L('▼ низкая', '▼ low')
+                            : L('● база', '● base')}
                       </span>
                     )}
                   </div>
@@ -1546,7 +1762,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         fontWeight: 700,
                       }}
                     >
-                      {ruLabel(PHASE_RU, wk.phase)}
+                      {phaseText(wk.phase)}
                     </span>
                     {wk.deload && (
                       <span
@@ -1559,7 +1775,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           fontWeight: 700,
                         }}
                       >
-                        разгрузка
+                        {L('разгрузка', 'deload')}
                       </span>
                     )}
                     {(wk as any).taper && (
@@ -1573,13 +1789,21 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           fontWeight: 700,
                         }}
                       >
-                        тапер
+                        {L('тапер', 'taper')}
                       </span>
                     )}
                     <span>
-                      {ruCount(wk.sessions.length, RU_SESSIONS)} ·{' '}
-                      {wk.sessions.reduce((a, s) => a + s.exercises.length, 0)} упр ·{' '}
-                      {ruCount(wk.totalSets ?? 0, RU_SETS)} · {tonnage}т
+                      {L(
+                        ruCount(wk.sessions.length, RU_SESSIONS),
+                        `${wk.sessions.length} ${wk.sessions.length === 1 ? 'session' : 'sessions'}`,
+                      )}{' '}
+                      · {wk.sessions.reduce((a, s) => a + s.exercises.length, 0)} {L('упр', 'ex')} ·{' '}
+                      {L(
+                        ruCount(wk.totalSets ?? 0, RU_SETS),
+                        `${wk.totalSets ?? 0} ${(wk.totalSets ?? 0) === 1 ? 'set' : 'sets'}`,
+                      )}{' '}
+                      · {tonnage}
+                      {L('т', 't')}
                     </span>
                   </div>
                 </div>
@@ -1612,7 +1836,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 type="button"
                 data-ss="plan-week-why"
                 aria-haspopup="dialog"
-                aria-label={`Почему неделя ${wk.week}: фаза, волна, делод/тейпер, объём`}
+                aria-label={L(
+                  `Почему неделя ${wk.week}: фаза, волна, делод/тейпер, объём`,
+                  `Why week ${wk.week}: phase, wave, deload/taper, volume`,
+                )}
                 onClick={() => openWhyWeek(wk.week)}
                 style={{
                   ...BTN_SMALL,
@@ -1626,7 +1853,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   gap: 6,
                 }}
               >
-                <SsIcon name="book" size={15} /> Почему эта неделя?
+                <SsIcon name="book" size={15} /> {L('Почему эта неделя?', 'Why this week?')}
               </button>
             </div>
             {prog && (
@@ -1637,7 +1864,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               >
                 <div
                   role="progressbar"
-                  aria-label={`Выполнение недели ${wk.week}`}
+                  aria-label={L(`Выполнение недели ${wk.week}`, `Week ${wk.week} completion`)}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={prog.donePct}
@@ -1658,9 +1885,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   />
                 </div>
                 <div style={{ fontSize: 11, color: TEXT_3, fontVariantNumeric: 'tabular-nums' }}>
-                  Выполнено {prog.doneSets}/{prog.plannedSets} сетов · {prog.donePct}%
-                  {prog.doneSets > 0 ? ` · сделано ${prog.madeSets} (${prog.madePct}%)` : ''} · тоннаж{' '}
-                  {prog.tonnageDoneKg}/{prog.tonnagePlannedKg} кг
+                  {L('Выполнено', 'Completed')} {prog.doneSets}/{prog.plannedSets} {L('сетов', 'sets')} · {prog.donePct}
+                  %
+                  {prog.doneSets > 0
+                    ? L(` · сделано ${prog.madeSets} (${prog.madePct}%)`, ` · made ${prog.madeSets} (${prog.madePct}%)`)
+                    : ''}{' '}
+                  · {L('тоннаж', 'tonnage')} {prog.tonnageDoneKg}/{prog.tonnagePlannedKg} кг
                 </div>
               </div>
             )}
@@ -1679,7 +1909,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       color: '#fff',
                     }}
                   >
-                    {sessionTagRu(s.sessionTag)} · {s.exercises.length}упр
+                    {sessionTagRu(s.sessionTag)} · {s.exercises.length}
+                    {L('упр', 'ex')}
                   </span>
                 ))}
               </div>
@@ -1707,10 +1938,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   <button
                     type="button"
                     data-ss="move-week-up"
-                    aria-label={`Переместить неделю ${wk.week} выше`}
+                    aria-label={L(`Переместить неделю ${wk.week} выше`, `Move week ${wk.week} up`)}
                     disabled={wkIdx === 0}
                     aria-disabled={wkIdx === 0 ? true : undefined}
-                    title={wkIdx === 0 ? 'Неделя уже первая' : undefined}
+                    title={wkIdx === 0 ? L('Неделя уже первая', 'Week is already first') : undefined}
                     onClick={() => moveWeek(wk.week, -1)}
                     style={{
                       ...weekActionBtnStyle,
@@ -1718,15 +1949,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       cursor: wkIdx === 0 ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    ↑ Выше
+                    {L('↑ Выше', '↑ Up')}
                   </button>
                   <button
                     type="button"
                     data-ss="move-week-down"
-                    aria-label={`Переместить неделю ${wk.week} ниже`}
+                    aria-label={L(`Переместить неделю ${wk.week} ниже`, `Move week ${wk.week} down`)}
                     disabled={wkIdx === weeksCount - 1}
                     aria-disabled={wkIdx === weeksCount - 1 ? true : undefined}
-                    title={wkIdx === weeksCount - 1 ? 'Неделя уже последняя' : undefined}
+                    title={wkIdx === weeksCount - 1 ? L('Неделя уже последняя', 'Week is already last') : undefined}
                     onClick={() => moveWeek(wk.week, 1)}
                     style={{
                       ...weekActionBtnStyle,
@@ -1734,15 +1965,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       cursor: wkIdx === weeksCount - 1 ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    ↓ Ниже
+                    {L('↓ Ниже', '↓ Down')}
                   </button>
                   <button
                     type="button"
                     data-ss="duplicate-week"
-                    aria-label={`Дублировать неделю ${wk.week}`}
+                    aria-label={L(`Дублировать неделю ${wk.week}`, `Duplicate week ${wk.week}`)}
                     disabled={weeksCount >= 16}
                     aria-disabled={weeksCount >= 16 ? true : undefined}
-                    title={weeksCount >= 16 ? 'Лимит плана — 16 недель' : undefined}
+                    title={weeksCount >= 16 ? L('Лимит плана — 16 недель', 'Plan limit — 16 weeks') : undefined}
                     onClick={() => duplicateWeek(wk.week, wkIdx)}
                     style={{
                       ...BTN_SMALL,
@@ -1756,7 +1987,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       cursor: weeksCount >= 16 ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    ⧉ Дублировать неделю
+                    {L('⧉ Дублировать неделю', '⧉ Duplicate week')}
                   </button>
                   <button
                     type="button"
@@ -1764,23 +1995,31 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       const txt = wk.sessions
                         .map(
                           (s) =>
-                            `${sessionTagRu(s.sessionTag)} (${s.character}) д${s.day}:\n` +
+                            `${sessionTagRu(s.sessionTag)} (${s.character}) ${L('д', 'd')}${s.day}:\n` +
                             s.exercises
                               .map((e) => {
                                 const g = normalizeSupersetGroup(e.supersetGroup);
-                                const mark = g ? `⛓ суперсет ${supersetGroupLabel(s, g)}: ` : '';
-                                return `  ${mark}${e.name} ${e.sets}x${e.reps} ${e.weight}кг RIR${e.rir}`;
+                                const mark = g ? `⛓ ${L('суперсет', 'superset')} ${supersetGroupLabel(s, g)}: ` : '';
+                                return `  ${mark}${e.name} ${e.sets}x${e.reps} ${e.weight}${L('кг', 'kg')} RIR${e.rir}`;
                               })
                               .join('\n'),
                         )
                         .join('\n\n');
-                      const phaseLabel = ruLabel(PHASE_RU, wk.phase);
+                      const phaseLabel = phaseText(wk.phase);
                       const phaseTitleText = typeof wk.phaseTitle === 'string' ? wk.phaseTitle.trim() : '';
                       const headLine = phaseTitleText
-                        ? `Неделя ${wk.week} ${phaseTitleText} (${phaseLabel})`
-                        : `Неделя ${wk.week} ${phaseLabel}`;
+                        ? L(
+                            `Неделя ${wk.week} ${phaseTitleText} (${phaseLabel})`,
+                            `Week ${wk.week} ${phaseTitleText} (${phaseLabel})`,
+                          )
+                        : L(`Неделя ${wk.week} ${phaseLabel}`, `Week ${wk.week} ${phaseLabel}`);
                       const ok = await copyText(`${headLine}\n` + txt);
-                      doMsg(ok ? `Неделя ${wk.week} скопирована` : '⚠ Не удалось скопировать', 2000);
+                      doMsg(
+                        ok
+                          ? L(`Неделя ${wk.week} скопирована`, `Week ${wk.week} copied`)
+                          : L('⚠ Не удалось скопировать', '⚠ Failed to copy'),
+                        2000,
+                      );
                     }}
                     style={{
                       ...BTN_SMALL,
@@ -1791,26 +2030,29 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       border: '0.5px solid rgba(255,255,255,0.08)',
                     }}
                   >
-                    ⎙ Копировать неделю
+                    {L('⎙ Копировать неделю', '⎙ Copy week')}
                   </button>
                   <button
                     type="button"
                     data-ss="phase-title-open"
-                    aria-label={`Изменить название блока недели ${wk.week}`}
+                    aria-label={L(`Изменить название блока недели ${wk.week}`, `Edit week ${wk.week} block title`)}
                     aria-expanded={phaseTitleFor === wk.week}
                     onClick={() =>
                       openPhaseTitleEditor(wk.week, typeof wk.phaseTitle === 'string' ? wk.phaseTitle : '')
                     }
                     style={weekActionBtnStyle}
                   >
-                    ✎ Название
+                    {L('✎ Название', '✎ Title')}
                   </button>
                 </div>
                 {dupWeekConfirm && dupWeekConfirm.week === wk.week && (
                   <div
                     data-ss="dup-week-logs-confirm"
                     role="group"
-                    aria-label={`Дублирование недели ${wk.week}: что сделать с журналом`}
+                    aria-label={L(
+                      `Дублирование недели ${wk.week}: что сделать с журналом`,
+                      `Duplicating week ${wk.week}: what to do with the log`,
+                    )}
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -1825,13 +2067,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     }}
                   >
                     <span style={{ overflowWrap: 'anywhere' }}>
-                      В журнале есть записи для недель &gt; {wk.week}. При дублировании их номера нужно сдвинуть?
+                      {L(
+                        `В журнале есть записи для недель > ${wk.week}. При дублировании их номера нужно сдвинуть?`,
+                        `There are log entries for weeks > ${wk.week}. Should their numbers be shifted when duplicating?`,
+                      )}
                     </span>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       <button
                         type="button"
                         data-ss="dup-week-logs-remap"
-                        aria-label={`Продублировать и сдвинуть логи недель > ${wk.week}`}
+                        aria-label={L(
+                          `Продублировать и сдвинуть логи недель > ${wk.week}`,
+                          `Duplicate and shift logs for weeks > ${wk.week}`,
+                        )}
                         onClick={() => {
                           if (dupWeekConfirm) performDuplicateWeek(dupWeekConfirm.week, dupWeekConfirm.sourceIdx, true);
                         }}
@@ -1845,12 +2093,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           color: '#fff',
                         }}
                       >
-                        Продублировать и сдвинуть логи недель &gt; {wk.week}
+                        {L(
+                          `Продублировать и сдвинуть логи недель > ${wk.week}`,
+                          `Duplicate and shift logs for weeks > ${wk.week}`,
+                        )}
                       </button>
                       <button
                         type="button"
                         data-ss="dup-week-logs-plain"
-                        aria-label={`Продублировать неделю ${wk.week}, оставить логи как есть`}
+                        aria-label={L(
+                          `Продублировать неделю ${wk.week}, оставить логи как есть`,
+                          `Duplicate week ${wk.week}, keep logs as is`,
+                        )}
                         onClick={() => {
                           if (dupWeekConfirm)
                             performDuplicateWeek(dupWeekConfirm.week, dupWeekConfirm.sourceIdx, false);
@@ -1864,12 +2118,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           color: '#fff',
                         }}
                       >
-                        Оставить логи как есть
+                        {L('Оставить логи как есть', 'Keep logs as is')}
                       </button>
                       <button
                         type="button"
                         data-ss="dup-week-logs-cancel"
-                        aria-label="Отменить дублирование недели"
+                        aria-label={L('Отменить дублирование недели', 'Cancel week duplication')}
                         onClick={() => setDupWeekConfirm(null)}
                         style={{
                           ...BTN_SMALL,
@@ -1880,7 +2134,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           color: '#fff',
                         }}
                       >
-                        Отмена
+                        {L('Отмена', 'Cancel')}
                       </button>
                     </div>
                   </div>
@@ -1914,8 +2168,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           closePhaseTitleEditor();
                         }
                       }}
-                      placeholder="Например: Объёмный блок / Пик"
-                      aria-label={`Название блока недели ${wk.week}`}
+                      placeholder={L('Например: Объёмный блок / Пик', 'e.g. Volume block / Peak')}
+                      aria-label={L(`Название блока недели ${wk.week}`, `Week ${wk.week} block title`)}
                       autoComplete="off"
                       style={{
                         ...INPUT,
@@ -1929,7 +2183,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     <button
                       type="button"
                       data-ss="phase-title-save"
-                      aria-label={`Сохранить название блока недели ${wk.week}`}
+                      aria-label={L(`Сохранить название блока недели ${wk.week}`, `Save week ${wk.week} block title`)}
                       onClick={() => savePhaseTitle(wk.week)}
                       style={{
                         ...weekActionBtnStyle,
@@ -1937,25 +2191,28 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         border: '0.5px solid rgba(48,209,88,0.4)',
                       }}
                     >
-                      Сохранить
+                      {L('Сохранить', 'Save')}
                     </button>
                     <button
                       type="button"
                       data-ss="phase-title-clear"
-                      aria-label={`Очистить название блока недели ${wk.week}`}
+                      aria-label={L(`Очистить название блока недели ${wk.week}`, `Clear week ${wk.week} block title`)}
                       onClick={() => savePhaseTitle(wk.week, '')}
                       style={weekActionBtnStyle}
                     >
-                      Очистить
+                      {L('Очистить', 'Clear')}
                     </button>
                     <button
                       type="button"
                       data-ss="phase-title-cancel"
-                      aria-label={`Отменить изменение названия блока недели ${wk.week}`}
+                      aria-label={L(
+                        `Отменить изменение названия блока недели ${wk.week}`,
+                        `Cancel editing week ${wk.week} block title`,
+                      )}
                       onClick={closePhaseTitleEditor}
                       style={weekActionBtnStyle}
                     >
-                      Отмена
+                      {L('Отмена', 'Cancel')}
                     </button>
                   </div>
                 )}
@@ -2022,7 +2279,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           </span>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>
-                              День {sess.day} · {sessionTagRu(sess.sessionTag)}
+                              {L('День', 'Day')} {sess.day} · {sessionTagRu(sess.sessionTag)}
                             </div>
                             <div
                               style={{
@@ -2049,7 +2306,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                 {sess.character}
                               </span>
                               <span>
-                                {sess.durationMin}′ · {sess.exercises.length} упр
+                                {sess.durationMin}′ · {sess.exercises.length} {L('упр', 'ex')}
                               </span>
                               <span>
                                 ⏱{' '}
@@ -2057,7 +2314,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                   sess.exercises.reduce((a, e) => a + e.workSets.length * (e.restSeconds || 90), 0) /
                                     60,
                                 )}
-                                ′ отдыха
+                                ′ {L('отдыха', 'rest')}
                               </span>
                             </div>
                           </div>
@@ -2085,10 +2342,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       <button
                         type="button"
                         data-ss="move-day-up"
-                        aria-label={`Переместить день ${sess.day} выше`}
+                        aria-label={L(`Переместить день ${sess.day} выше`, `Move day ${sess.day} up`)}
                         disabled={sessIdx === 0}
                         aria-disabled={sessIdx === 0 ? true : undefined}
-                        title={sessIdx === 0 ? 'День уже первый' : undefined}
+                        title={sessIdx === 0 ? L('День уже первый', 'Day is already first') : undefined}
                         onClick={() => moveDay(wk.week, sess.day, -1)}
                         style={{
                           ...BTN_SMALL,
@@ -2112,10 +2369,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       <button
                         type="button"
                         data-ss="move-day-down"
-                        aria-label={`Переместить день ${sess.day} ниже`}
+                        aria-label={L(`Переместить день ${sess.day} ниже`, `Move day ${sess.day} down`)}
                         disabled={sessIdx === wk.sessions.length - 1}
                         aria-disabled={sessIdx === wk.sessions.length - 1 ? true : undefined}
-                        title={sessIdx === wk.sessions.length - 1 ? 'День уже последний' : undefined}
+                        title={
+                          sessIdx === wk.sessions.length - 1
+                            ? L('День уже последний', 'Day is already last')
+                            : undefined
+                        }
                         onClick={() => moveDay(wk.week, sess.day, 1)}
                         style={{
                           ...BTN_SMALL,
@@ -2139,7 +2400,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       <button
                         type="button"
                         data-ss="duplicate-day"
-                        aria-label={`Дублировать день ${sess.day} недели ${wk.week}`}
+                        aria-label={L(
+                          `Дублировать день ${sess.day} недели ${wk.week}`,
+                          `Duplicate day ${sess.day} of week ${wk.week}`,
+                        )}
                         onClick={() => duplicateDay(wk.week, sess.day)}
                         style={{
                           ...BTN_SMALL,
@@ -2156,7 +2420,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           flexShrink: 0,
                         }}
                       >
-                        ⧉ День
+                        {L('⧉ День', '⧉ Day')}
                       </button>
                       <div
                         data-ss="day-why-row"
@@ -2174,7 +2438,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           type="button"
                           data-ss="plan-day-why"
                           aria-haspopup="dialog"
-                          aria-label={`Почему день ${sess.day}: тег, характер, фокус, фаза недели`}
+                          aria-label={L(
+                            `Почему день ${sess.day}: тег, характер, фокус, фаза недели`,
+                            `Why day ${sess.day}: tag, character, focus, week phase`,
+                          )}
                           onClick={() => openWhyDay(wk.week, sess.day)}
                           style={{
                             ...BTN_SMALL,
@@ -2188,7 +2455,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                             gap: 6,
                           }}
                         >
-                          <SsIcon name="clock" size={15} /> Почему день?
+                          <SsIcon name="clock" size={15} /> {L('Почему день?', 'Why this day?')}
                         </button>
                       </div>
                       {dayOpen && (
@@ -2220,7 +2487,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                   <button
                                     type="button"
                                     data-ss="add-exercise"
-                                    aria-label={`Добавить упражнение из каталога в сессию дня ${sess.day}`}
+                                    aria-label={L(
+                                      `Добавить упражнение из каталога в сессию дня ${sess.day}`,
+                                      `Add exercise from catalog to day ${sess.day} session`,
+                                    )}
                                     aria-expanded={addOpen}
                                     aria-controls={addPanelId}
                                     ref={(el) => {
@@ -2256,7 +2526,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       color: '#fff',
                                     }}
                                   >
-                                    ＋ Упражнение
+                                    {L('＋ Упражнение', '＋ Exercise')}
                                   </button>
                                 </div>
                                 {addStatus && addStatus.sessionKey === sessKey && (
@@ -2302,8 +2572,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         type="text"
                                         value={addQuery}
                                         onChange={(e) => setAddQuery(e.target.value)}
-                                        placeholder="Поиск упражнения (рус/англ)…"
-                                        aria-label="Поиск упражнения в каталоге"
+                                        placeholder={L('Поиск упражнения (рус/англ)…', 'Search exercise (RU/EN)…')}
+                                        aria-label={L('Поиск упражнения в каталоге', 'Search exercise in catalog')}
                                         autoComplete="off"
                                         style={{
                                           ...INPUT,
@@ -2317,7 +2587,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       <button
                                         type="button"
                                         data-ss="add-exercise-close"
-                                        aria-label="Закрыть добавление упражнения"
+                                        aria-label={L('Закрыть добавление упражнения', 'Close exercise add panel')}
                                         onClick={() => {
                                           addReturnFocusRef.current = true;
                                           setAddFor(null);
@@ -2332,7 +2602,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           color: '#fff',
                                         }}
                                       >
-                                        ✕ Закрыть
+                                        {L('✕ Закрыть', '✕ Close')}
                                       </button>
                                     </div>
                                     {addQuery.trim() === '' && addResults.length === ADD_LIMIT && (
@@ -2340,7 +2610,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         data-ss="add-exercise-hint"
                                         style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}
                                       >
-                                        Показаны первые {addResults.length} — введите запрос, чтобы найти нужное
+                                        {L(
+                                          `Показаны первые ${addResults.length} — введите запрос, чтобы найти нужное`,
+                                          `Showing first ${addResults.length} — type a query to find what you need`,
+                                        )}
                                       </div>
                                     )}
                                     {addResults.length === 0 ? (
@@ -2348,7 +2621,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         data-ss="add-exercise-empty"
                                         style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45 }}
                                       >
-                                        Ничего не найдено — попробуйте другое название
+                                        {L(
+                                          'Ничего не найдено — попробуйте другое название',
+                                          'Nothing found — try another name',
+                                        )}
                                       </div>
                                     ) : (
                                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -2356,8 +2632,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           const alreadyInSession = sess.exercises.some((e) => e.id === opt.id);
                                           const blocked = !opt.available || alreadyInSession;
                                           const reason = alreadyInSession
-                                            ? 'уже есть в сессии'
-                                            : opt.reason || 'Недоступно';
+                                            ? L('уже есть в сессии', 'already in session')
+                                            : opt.reason || L('Недоступно', 'Unavailable');
                                           return (
                                             <button
                                               key={opt.id}
@@ -2368,7 +2644,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               disabled={blocked}
                                               title={blocked ? reason : undefined}
                                               aria-label={
-                                                blocked ? `${opt.name} — недоступно: ${reason}` : `Добавить ${opt.name}`
+                                                blocked
+                                                  ? L(
+                                                      `${opt.name} — недоступно: ${reason}`,
+                                                      `${opt.name} — unavailable: ${reason}`,
+                                                    )
+                                                  : L(`Добавить ${opt.name}`, `Add ${opt.name}`)
                                               }
                                               onClick={() => {
                                                 if (blocked) return;
@@ -2446,13 +2727,23 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                               : 0;
                             let supersetAddDisabledReason: string | null = null;
                             if (exSupersetGroup) {
-                              if (!nextEx) supersetAddDisabledReason = 'Нет следующего упражнения';
+                              if (!nextEx)
+                                supersetAddDisabledReason = L('Нет следующего упражнения', 'No next exercise');
                               else if (supersetMembersCount >= SUPERSET_MAX_MEMBERS)
-                                supersetAddDisabledReason = `В суперсете уже максимум ${SUPERSET_MAX_MEMBERS} упражнения`;
+                                supersetAddDisabledReason = L(
+                                  `В суперсете уже максимум ${SUPERSET_MAX_MEMBERS} упражнения`,
+                                  `Superset already has the maximum of ${SUPERSET_MAX_MEMBERS} exercises`,
+                                );
                               else if (nextSupersetGroup === exSupersetGroup)
-                                supersetAddDisabledReason = 'Следующее уже в суперсете';
+                                supersetAddDisabledReason = L(
+                                  'Следующее уже в суперсете',
+                                  'The next exercise is already in the superset',
+                                );
                               else if (nextSupersetGroup)
-                                supersetAddDisabledReason = 'Следующее упражнение уже в другом суперсете';
+                                supersetAddDisabledReason = L(
+                                  'Следующее упражнение уже в другом суперсете',
+                                  'The next exercise is already in another superset',
+                                );
                             }
                             const supersetAddDisabled = supersetAddDisabledReason !== null;
                             // Волна 18: ключ карточки включает #occ для дублей — панели
@@ -2531,7 +2822,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       {exSupersetGroup && (
                                         <span
                                           data-ss="superset-badge"
-                                          aria-label={`Упражнение в суперсете ${supersetLabel}`}
+                                          aria-label={L(
+                                            `Упражнение в суперсете ${supersetLabel}`,
+                                            `Exercise in superset ${supersetLabel}`,
+                                          )}
                                           style={{
                                             fontSize: 10,
                                             fontWeight: 800,
@@ -2543,7 +2837,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             whiteSpace: 'nowrap',
                                           }}
                                         >
-                                          ⛓ Суперсет {supersetLabel}
+                                          ⛓ {L('Суперсет', 'Superset')} {supersetLabel}
                                         </span>
                                       )}
                                       <span
@@ -2585,7 +2879,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           border: '0.5px solid rgba(255,255,255,0.08)',
                                         }}
                                       >
-                                        {ex.weight} кг
+                                        {ex.weight} {L('кг', 'kg')}
                                       </span>
                                       <span
                                         style={{
@@ -2617,7 +2911,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           border: '0.5px solid rgba(255,255,255,0.06)',
                                         }}
                                       >
-                                        {ex.tempo} · {ex.restSeconds}с
+                                        {ex.tempo} · {ex.restSeconds}
+                                        {L('с', 's')}
                                       </span>
                                       {dist ? (
                                         <span
@@ -2631,7 +2926,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             border: '0.5px solid rgba(245,158,11,0.22)',
                                           }}
                                         >
-                                          {dist} м
+                                          {dist} {L('м', 'm')}
                                         </span>
                                       ) : null}
                                       {cap ? (
@@ -2646,7 +2941,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             border: '0.5px solid rgba(96,165,250,0.22)',
                                           }}
                                         >
-                                          {cap} с
+                                          {cap} {L('с', 's')}
                                         </span>
                                       ) : null}
                                     </div>
@@ -2679,7 +2974,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                     <span
                                       style={{ color: mode === 'strongman' ? ACCENT_STRONG : ACCENT, fontWeight: 700 }}
                                     >
-                                      Что:{' '}
+                                      {L('Что:', 'What:')}{' '}
                                     </span>
                                     {why.what}
                                   </div>
@@ -2692,7 +2987,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                     type="button"
                                     data-ss="ex-why-open"
                                     aria-haspopup="dialog"
-                                    aria-label={`Почему упражнение: ${ex.name}`}
+                                    aria-label={L(`Почему упражнение: ${ex.name}`, `Why exercise: ${ex.name}`)}
                                     onClick={() => openWhyExercise(wk.week, sess.day, exIdx, ex.name)}
                                     style={{
                                       ...BTN_SMALL,
@@ -2706,13 +3001,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       gap: 6,
                                     }}
                                   >
-                                    <SsIcon name="info" size={15} /> Почему?
+                                    <SsIcon name="info" size={15} /> {L('Почему?', 'Why?')}
                                   </button>
                                   <button
                                     type="button"
                                     data-ss="ex-weight-why"
                                     aria-haspopup="dialog"
-                                    aria-label={`Как получился вес: ${ex.name}`}
+                                    aria-label={L(
+                                      `Как получился вес: ${ex.name}`,
+                                      `How the weight was calculated: ${ex.name}`,
+                                    )}
                                     onClick={() =>
                                       openWhyWeight(
                                         wk.week,
@@ -2734,7 +3032,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       gap: 6,
                                     }}
                                   >
-                                    <SsIcon name="scale" size={15} /> Как получился вес?
+                                    <SsIcon name="scale" size={15} />{' '}
+                                    {L('Как получился вес?', 'How was the weight calculated?')}
                                   </button>
                                 </div>
                                 {exOpen && (
@@ -2752,7 +3051,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         commit={(v) => onUpdateEx(wkIdx, sess.day, ex.id, { weight: v }, occurrence)}
                                         min={0}
                                         max={500}
-                                        msg="⚠ Вес 0–500"
+                                        msg={L('⚠ Вес 0–500', '⚠ Weight 0–500')}
                                         inputMode="decimal"
                                         doMsg={doMsg}
                                         type="number"
@@ -2767,7 +3066,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           borderRadius: 8,
                                         }}
                                         placeholder="кг"
-                                        ariaLabel={`Вес: ${ex.name}`}
+                                        ariaLabel={L(`Вес: ${ex.name}`, `Weight: ${ex.name}`)}
                                       />
                                       <DraftRepsInput
                                         value={ex.reps}
@@ -2784,7 +3083,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           borderRadius: 8,
                                         }}
                                         placeholder="повт"
-                                        ariaLabel={`Повторы: ${ex.name}`}
+                                        ariaLabel={L(`Повторы: ${ex.name}`, `Reps: ${ex.name}`)}
                                       />
                                       <DraftNumberInput
                                         value={ex.rir}
@@ -2812,7 +3111,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         <button
                                           type="button"
                                           onClick={() => onMoveEx(wkIdx, sess.day, ex.id, -1, occurrence)}
-                                          aria-label={`Выше: ${ex.name}`}
+                                          aria-label={L(`Выше: ${ex.name}`, `Up: ${ex.name}`)}
                                           style={{
                                             width: 44,
                                             height: 44,
@@ -2829,7 +3128,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         <button
                                           type="button"
                                           onClick={() => onMoveEx(wkIdx, sess.day, ex.id, 1, occurrence)}
-                                          aria-label={`Ниже: ${ex.name}`}
+                                          aria-label={L(`Ниже: ${ex.name}`, `Down: ${ex.name}`)}
                                           style={{
                                             width: 44,
                                             height: 44,
@@ -2852,7 +3151,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       <button
                                         type="button"
                                         data-ss="apply-weeks"
-                                        aria-label="Применить упражнение ко всем неделям"
+                                        aria-label={L(
+                                          'Применить упражнение ко всем неделям',
+                                          'Apply exercise to all weeks',
+                                        )}
                                         onClick={() => applyExerciseToAllWeeks(wk.week, sess.day, ex, occurrence)}
                                         style={{
                                           ...BTN_SMALL,
@@ -2863,12 +3165,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           color: '#fff',
                                         }}
                                       >
-                                        ⇅ В недели
+                                        {L('⇅ В недели', '⇅ To weeks')}
                                       </button>
                                       <button
                                         type="button"
                                         data-ss="remove-exercise"
-                                        aria-label="Удалить упражнение"
+                                        aria-label={L('Удалить упражнение', 'Delete exercise')}
                                         aria-expanded={removeOpen}
                                         onClick={() => {
                                           setDupWeekConfirm(null);
@@ -2889,12 +3191,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           color: '#fff',
                                         }}
                                       >
-                                        🗑 Удалить
+                                        {L('🗑 Удалить', '🗑 Delete')}
                                       </button>
                                       <button
                                         type="button"
                                         data-ss="copy-exercise"
-                                        aria-label="Копировать упражнение в другую сессию"
+                                        aria-label={L(
+                                          'Копировать упражнение в другую сессию',
+                                          'Copy exercise to another session',
+                                        )}
                                         aria-expanded={copyOpen}
                                         onClick={() => {
                                           setDupWeekConfirm(null);
@@ -2919,19 +3224,29 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           color: '#fff',
                                         }}
                                       >
-                                        ⧉ В сессию…
+                                        {L('⧉ В сессию…', '⧉ To session…')}
                                       </button>
                                       <button
                                         type="button"
                                         data-ss="superset-toggle"
                                         aria-label={
                                           exSupersetGroup
-                                            ? 'Убрать упражнение из суперсета'
-                                            : 'Связать с следующим упражнением в суперсете'
+                                            ? L('Убрать упражнение из суперсета', 'Remove exercise from superset')
+                                            : L(
+                                                'Связать с следующим упражнением в суперсете',
+                                                'Link with next exercise in a superset',
+                                              )
                                         }
                                         disabled={supersetDisabled}
                                         aria-disabled={supersetDisabled ? 'true' : undefined}
-                                        title={supersetDisabled ? 'Нет следующего упражнения для суперсета' : undefined}
+                                        title={
+                                          supersetDisabled
+                                            ? L(
+                                                'Нет следующего упражнения для суперсета',
+                                                'No next exercise for the superset',
+                                              )
+                                            : undefined
+                                        }
                                         onClick={() => handleToggleSuperset(wk.week, sess.day, ex, occurrence)}
                                         style={{
                                           ...BTN_SMALL,
@@ -2944,13 +3259,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           cursor: supersetDisabled ? 'not-allowed' : 'pointer',
                                         }}
                                       >
-                                        {exSupersetGroup ? '⛓ Разъединить' : '⛓ В суперсет'}
+                                        {exSupersetGroup
+                                          ? L('⛓ Разъединить', '⛓ Unlink')
+                                          : L('⛓ В суперсет', '⛓ To superset')}
                                       </button>
                                       {exSupersetGroup && (
                                         <button
                                           type="button"
                                           data-ss="superset-add-next"
-                                          aria-label={`Добавить следующее упражнение в суперсет ${supersetLabel || exSupersetGroup}`}
+                                          aria-label={L(
+                                            `Добавить следующее упражнение в суперсет ${supersetLabel || exSupersetGroup}`,
+                                            `Add next exercise to superset ${supersetLabel || exSupersetGroup}`,
+                                          )}
                                           disabled={supersetAddDisabled}
                                           aria-disabled={supersetAddDisabled ? 'true' : undefined}
                                           title={
@@ -2969,7 +3289,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             cursor: supersetAddDisabled ? 'not-allowed' : 'pointer',
                                           }}
                                         >
-                                          ⛓+ В суперсет
+                                          {L('⛓+ В суперсет', '⛓+ To superset')}
                                         </button>
                                       )}
                                       <button
@@ -2983,7 +3303,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           setCopyFor(null);
                                           setReplaceFor((prev) => (prev === replaceKey ? null : replaceKey));
                                         }}
-                                        aria-label={`Заменить: ${ex.name}`}
+                                        aria-label={L(`Заменить: ${ex.name}`, `Replace: ${ex.name}`)}
                                         aria-expanded={replaceOpen}
                                         style={{
                                           ...BTN_SMALL,
@@ -2994,7 +3314,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           color: '#fff',
                                         }}
                                       >
-                                        ⇄ Заменить
+                                        {L('⇄ Заменить', '⇄ Replace')}
                                       </button>
                                     </div>
                                     {copyOpen &&
@@ -3012,9 +3332,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           deload: boolean;
                                           taper: boolean;
                                         }) =>
-                                          `Нед ${g.week} · ${ruLabel(PHASE_RU, g.phase)}${
-                                            g.deload ? ' · разгрузка' : ''
-                                          }${g.taper ? ' · тапер' : ''}`;
+                                          `${L('Нед', 'Wk')} ${g.week} · ${phaseText(g.phase)}${
+                                            g.deload ? L(' · разгрузка', ' · deload') : ''
+                                          }${g.taper ? L(' · тапер', ' · taper') : ''}`;
                                         // Волна 20 (B-17): цели и сессии-источники группируются по неделям и фильтруются.
                                         const targetGroups = showTargets
                                           ? plan.weeksData
@@ -3081,12 +3401,21 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             }))
                                           : [];
                                         const headingText = copySourcePick
-                                          ? `Выбрано: ${copySourcePick.name} (нед ${copySourcePick.week} · дн ${copySourcePick.day}) → цель:`
+                                          ? L(
+                                              `Выбрано: ${copySourcePick.name} (нед ${copySourcePick.week} · дн ${copySourcePick.day}) → цель:`,
+                                              `Selected: ${copySourcePick.name} (wk ${copySourcePick.week} · day ${copySourcePick.day}) → target:`,
+                                            )
                                           : showSourceExercises && copySourceSession
-                                            ? `Источник: нед ${copySourceSession.week} · дн ${copySourceSession.day} — выберите упражнение:`
+                                            ? L(
+                                                `Источник: нед ${copySourceSession.week} · дн ${copySourceSession.day} — выберите упражнение:`,
+                                                `Source: wk ${copySourceSession.week} · day ${copySourceSession.day} — choose an exercise:`,
+                                              )
                                             : copySourceMode
-                                              ? 'Из другой сессии: выберите сессию-источник:'
-                                              : `Копировать «${ex.name}» в сессию:`;
+                                              ? L(
+                                                  'Из другой сессии: выберите сессию-источник:',
+                                                  'From another session: choose the source session:',
+                                                )
+                                              : L(`Копировать «${ex.name}» в сессию:`, `Copy “${ex.name}” to session:`);
                                         return (
                                           <div
                                             data-ss="copy-exercise-panel"
@@ -3127,7 +3456,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               <button
                                                 type="button"
                                                 data-ss="copy-exercise-close"
-                                                aria-label="Закрыть копирование упражнения"
+                                                aria-label={L(
+                                                  'Закрыть копирование упражнения',
+                                                  'Close exercise copying',
+                                                )}
                                                 onClick={closeCopyPanel}
                                                 style={{
                                                   ...BTN_SMALL,
@@ -3138,7 +3470,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                   color: '#fff',
                                                 }}
                                               >
-                                                ✕ Закрыть
+                                                {L('✕ Закрыть', '✕ Close')}
                                               </button>
                                             </div>
                                             <div
@@ -3154,8 +3486,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 data-ss="copy-exercise-source-open"
                                                 aria-label={
                                                   copySourceMode
-                                                    ? 'Вернуться к копированию текущего упражнения'
-                                                    : 'Копировать упражнение из другой сессии'
+                                                    ? L(
+                                                        'Вернуться к копированию текущего упражнения',
+                                                        'Back to copying the current exercise',
+                                                      )
+                                                    : L(
+                                                        'Копировать упражнение из другой сессии',
+                                                        'Copy exercise from another session',
+                                                      )
                                                 }
                                                 aria-expanded={copySourceMode}
                                                 onClick={() => {
@@ -3181,13 +3519,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                   overflowWrap: 'anywhere',
                                                 }}
                                               >
-                                                {copySourceMode ? '⧉ К текущему упражнению' : '⧉ Из другой сессии…'}
+                                                {copySourceMode
+                                                  ? L('⧉ К текущему упражнению', '⧉ To current exercise')
+                                                  : L('⧉ Из другой сессии…', '⧉ From another session…')}
                                               </button>
                                               {copySourceMode && (copySourceSession || copySourcePick) && (
                                                 <button
                                                   type="button"
                                                   data-ss="copy-exercise-source-back"
-                                                  aria-label="Вернуться к списку сессий-источников"
+                                                  aria-label={L(
+                                                    'Вернуться к списку сессий-источников',
+                                                    'Back to source session list',
+                                                  )}
                                                   onClick={() => {
                                                     setCopySourceSession(null);
                                                     setCopySourcePick(null);
@@ -3203,14 +3546,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     overflowWrap: 'anywhere',
                                                   }}
                                                 >
-                                                  ← К сессиям
+                                                  {L('← К сессиям', '← To sessions')}
                                                 </button>
                                               )}
                                               {copySourceMode && (copySourceSession || copySourcePick) && (
                                                 <button
                                                   type="button"
                                                   data-ss="copy-exercise-source-reset"
-                                                  aria-label="Сбросить источник"
+                                                  aria-label={L('Сбросить источник', 'Reset source')}
                                                   onClick={clearCopySource}
                                                   style={{
                                                     ...BTN_SMALL,
@@ -3223,7 +3566,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     overflowWrap: 'anywhere',
                                                   }}
                                                 >
-                                                  Сбросить источник
+                                                  {L('Сбросить источник', 'Reset source')}
                                                 </button>
                                               )}
                                             </div>
@@ -3233,8 +3576,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 type="text"
                                                 value={copyFilter}
                                                 onChange={(e) => setCopyFilter(e.target.value)}
-                                                placeholder="Фильтр: нед 2, день 3, тег…"
-                                                aria-label="Фильтр сессий по неделе, дню или тегу"
+                                                placeholder={L(
+                                                  'Фильтр: нед 2, день 3, тег…',
+                                                  'Filter: wk 2, day 3, tag…',
+                                                )}
+                                                aria-label={L(
+                                                  'Фильтр сессий по неделе, дню или тегу',
+                                                  'Filter sessions by week, day or tag',
+                                                )}
                                                 autoComplete="off"
                                                 style={{
                                                   ...INPUT,
@@ -3263,7 +3612,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     data-ss="copy-exercise-empty"
                                                     style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45 }}
                                                   >
-                                                    Нет подходящих сессий
+                                                    {L('Нет подходящих сессий', 'No matching sessions')}
                                                   </div>
                                                 ) : (
                                                   sourceGroups.map((g) => (
@@ -3291,7 +3640,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                             data-ss="copy-exercise-source-session"
                                                             data-week={g.week}
                                                             data-day={ts.day}
-                                                            aria-label={`Выбрать источник: неделя ${g.week} день ${ts.day}`}
+                                                            aria-label={L(
+                                                              `Выбрать источник: неделя ${g.week} день ${ts.day}`,
+                                                              `Choose source: week ${g.week} day ${ts.day}`,
+                                                            )}
                                                             onClick={() => {
                                                               setCopySourceSession({ week: g.week, day: ts.day });
                                                               setCopySourcePick(null);
@@ -3308,7 +3660,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                               overflowWrap: 'anywhere',
                                                             }}
                                                           >
-                                                            Нед {g.week} · День {ts.day} · {sessionTagRu(ts.sessionTag)}
+                                                            {L('Нед', 'Wk')} {g.week} · {L('День', 'Day')} {ts.day} ·{' '}
+                                                            {sessionTagRu(ts.sessionTag)}
                                                           </button>
                                                         ))}
                                                       </div>
@@ -3333,14 +3686,17 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     data-ss="copy-exercise-empty"
                                                     style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45 }}
                                                   >
-                                                    Нет подходящих сессий
+                                                    {L('Нет подходящих сессий', 'No matching sessions')}
                                                   </div>
                                                 ) : (
                                                   sourceExercises.map(({ ex: sex, occurrence: sOcc }) => {
                                                     const scheme = `${Number(sex.sets) || (sex.workSets?.length ?? 0)}×${sex.reps || '—'}${
-                                                      Number(sex.weight) > 0 ? ` · ${sex.weight} кг` : ''
+                                                      Number(sex.weight) > 0 ? ` · ${sex.weight} ${L('кг', 'kg')}` : ''
                                                     }`;
-                                                    const dupNote = sOcc > 0 ? ` · дубль ${sOcc + 1}` : '';
+                                                    const dupNote =
+                                                      sOcc > 0
+                                                        ? L(` · дубль ${sOcc + 1}`, ` · duplicate ${sOcc + 1}`)
+                                                        : '';
                                                     return (
                                                       <button
                                                         key={`${sex.id}-${sOcc}`}
@@ -3348,7 +3704,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                         data-ss="copy-exercise-source"
                                                         data-exercise-id={sex.id}
                                                         data-occurrence={sOcc}
-                                                        aria-label={`Выбрать источник: ${sex.name}${dupNote} (${scheme})`}
+                                                        aria-label={L(
+                                                          `Выбрать источник: ${sex.name}${dupNote} (${scheme})`,
+                                                          `Choose source: ${sex.name}${dupNote} (${scheme})`,
+                                                        )}
                                                         onClick={() => {
                                                           if (!copySourceSession) return;
                                                           setCopySourcePick({
@@ -3402,7 +3761,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     data-ss="copy-exercise-count"
                                                     style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}
                                                   >
-                                                    Показано {shownTargets} из {totalTargets}
+                                                    {L(
+                                                      `Показано ${shownTargets} из ${totalTargets}`,
+                                                      `Showing ${shownTargets} of ${totalTargets}`,
+                                                    )}
                                                   </div>
                                                 )}
                                                 {!filterActive && totalTargets > 12 && (
@@ -3410,7 +3772,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     data-ss="copy-exercise-hint"
                                                     style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}
                                                   >
-                                                    Всего сессий: {totalTargets} — фильтр сузит список
+                                                    {L(
+                                                      `Всего сессий: ${totalTargets} — фильтр сузит список`,
+                                                      `Total sessions: ${totalTargets} — filter will narrow the list`,
+                                                    )}
                                                   </div>
                                                 )}
                                                 <div
@@ -3428,7 +3793,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                       data-ss="copy-exercise-empty"
                                                       style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45 }}
                                                     >
-                                                      Нет подходящих сессий
+                                                      {L('Нет подходящих сессий', 'No matching sessions')}
                                                     </div>
                                                   ) : (
                                                     targetGroups.map((g) => (
@@ -3456,7 +3821,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                               data-ss="copy-exercise-target"
                                                               data-week={g.week}
                                                               data-day={ts.day}
-                                                              aria-label={`Копировать в неделю ${g.week} день ${ts.day}`}
+                                                              aria-label={L(
+                                                                `Копировать в неделю ${g.week} день ${ts.day}`,
+                                                                `Copy to week ${g.week} day ${ts.day}`,
+                                                              )}
                                                               onClick={() =>
                                                                 copySourcePick
                                                                   ? runCopyExercise(
@@ -3491,7 +3859,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                                 overflowWrap: 'anywhere',
                                                               }}
                                                             >
-                                                              Нед {g.week} · День {ts.day} ·{' '}
+                                                              {L('Нед', 'Wk')} {g.week} · {L('День', 'Day')} {ts.day} ·{' '}
                                                               {sessionTagRu(ts.sessionTag)}
                                                             </button>
                                                           ))}
@@ -3544,7 +3912,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           lineHeight: 1.45,
                                         }}
                                       >
-                                        <span style={{ flex: '1 1 100%' }}>Удалить «{ex.name}» из сессии дня?</span>
+                                        <span style={{ flex: '1 1 100%' }}>
+                                          {L(
+                                            `Удалить «${ex.name}» из сессии дня?`,
+                                            `Delete “${ex.name}” from the day session?`,
+                                          )}
+                                        </span>
                                         <button
                                           type="button"
                                           data-ss="remove-exercise-ok"
@@ -3559,7 +3932,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             color: '#fff',
                                           }}
                                         >
-                                          Удалить
+                                          {L('Удалить', 'Delete')}
                                         </button>
                                         <button
                                           type="button"
@@ -3574,7 +3947,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             color: '#fff',
                                           }}
                                         >
-                                          Отмена
+                                          {L('Отмена', 'Cancel')}
                                         </button>
                                       </div>
                                     )}
@@ -3592,7 +3965,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           padding: '8px 10px',
                                         }}
                                       >
-                                        <div style={{ fontSize: 10, color: TEXT_3 }}>Заменить «{ex.name}» на:</div>
+                                        <div style={{ fontSize: 10, color: TEXT_3 }}>
+                                          {L(`Заменить «${ex.name}» на:`, `Replace “${ex.name}” with:`)}
+                                        </div>
                                         {(() => {
                                           const alts = suggestExerciseAlternativesForPlan(plan, ex);
                                           if (alts.length === 0) {
@@ -3601,7 +3976,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 data-ss="replace-empty"
                                                 style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45 }}
                                               >
-                                                Нет подходящих альтернатив под оборудование/ограничения
+                                                {L(
+                                                  'Нет подходящих альтернатив под оборудование/ограничения',
+                                                  'No suitable alternatives for the equipment/restrictions',
+                                                )}
                                               </div>
                                             );
                                           }
@@ -3614,7 +3992,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                   !!oldPattern && !!nextPattern && oldPattern !== nextPattern;
                                                 const reasonText = alt.reason || alt.note || '';
                                                 const patternText = patternChanged
-                                                  ? `сменит паттерн: ${oldPattern} → ${nextPattern}`
+                                                  ? L(
+                                                      `сменит паттерн: ${oldPattern} → ${nextPattern}`,
+                                                      `changes pattern: ${oldPattern} → ${nextPattern}`,
+                                                    )
                                                   : '';
                                                 const caption = [reasonText, patternText].filter(Boolean).join(' · ');
                                                 return (
@@ -3625,7 +4006,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     data-replace-priority={
                                                       alt.priority != null ? String(alt.priority) : undefined
                                                     }
-                                                    aria-label={`Заменить на ${alt.name}`}
+                                                    aria-label={L(
+                                                      `Заменить на ${alt.name}`,
+                                                      `Replace with ${alt.name}`,
+                                                    )}
                                                     title={alt.reason || alt.note}
                                                     onClick={() =>
                                                       applyExerciseReplace(wk.week, sess.day, ex.id, alt, occurrence)
@@ -3698,29 +4082,31 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         }}
                                       >
                                         <div>
-                                          <b>Что развивает:</b> {why.what}
+                                          <b>{L('Что развивает:', 'What it develops:')}</b> {why.what}
                                         </div>
                                         <div>
-                                          <b>Зачем в плане:</b> {why.why}
+                                          <b>{L('Зачем в плане:', 'Why it is in the plan:')}</b> {why.why}
                                         </div>
                                         <div>
-                                          <b>Техника:</b> {why.technique}
+                                          <b>{L('Техника:', 'Technique:')}</b> {why.technique}
                                         </div>
                                         <div style={{ color: '#fca5a5' }}>
-                                          <b>Ошибка:</b> {why.mistakes}
+                                          <b>{L('Ошибка:', 'Mistake:')}</b> {why.mistakes}
                                         </div>
                                         <div>
-                                          <b>Порядок в сессии:</b> {why.order} · <b>Прогрессия:</b> {why.progression}
+                                          <b>{L('Порядок в сессии:', 'Order in session:')}</b> {why.order} ·{' '}
+                                          <b>{L('Прогрессия:', 'Progression:')}</b> {why.progression}
                                         </div>
                                         <div style={{ fontSize: 12, color: TEXT_3, marginTop: 2 }}>
-                                          Источник: {why.source}
+                                          {L('Источник:', 'Source:')} {why.source}
                                         </div>
                                       </div>
                                     )}
                                     {ex.warmupSets && ex.warmupSets.length > 0 && (
                                       <div style={{ fontSize: 12, color: '#fff', opacity: 0.86, marginTop: 6 }}>
-                                        Разминка: {ex.warmupSets.map((s) => `${s.reps}×${s.weight}кг`).join(' → ')} →
-                                        рабочие
+                                        {L('Разминка:', 'Warm-up:')}{' '}
+                                        {ex.warmupSets.map((s) => `${s.reps}×${s.weight}${L('кг', 'kg')}`).join(' → ')}{' '}
+                                        → {L('рабочие', 'working')}
                                       </div>
                                     )}
                                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
@@ -3751,7 +4137,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             }
                                             min={0}
                                             max={600}
-                                            msg="⚠ Вес 0–600"
+                                            msg={L('⚠ Вес 0–600', '⚠ Weight 0–600')}
                                             inputMode="decimal"
                                             doMsg={doMsg}
                                             type="number"
@@ -3768,9 +4154,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
                                             }}
-                                            ariaLabel={`Подход ${si + 1} вес`}
+                                            ariaLabel={L(`Подход ${si + 1} вес`, `Set ${si + 1} weight`)}
                                           />
-                                          кг
+                                          {L('кг', 'kg')}
                                           <DraftNumberInput
                                             value={s.reps}
                                             commit={(v) =>
@@ -3779,7 +4165,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             min={1}
                                             max={20}
                                             integer
-                                            msg="⚠ Повторы 1–20"
+                                            msg={L('⚠ Повторы 1–20', '⚠ Reps 1–20')}
                                             inputMode="numeric"
                                             doMsg={doMsg}
                                             type="number"
@@ -3796,7 +4182,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
                                             }}
-                                            ariaLabel={`Подход ${si + 1} повторы`}
+                                            ariaLabel={L(`Подход ${si + 1} повторы`, `Set ${si + 1} reps`)}
                                           />
                                           ×
                                           <DraftNumberInput
@@ -3823,7 +4209,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
                                             }}
-                                            ariaLabel={`Подход ${si + 1} RIR`}
+                                            ariaLabel={L(`Подход ${si + 1} RIR`, `Set ${si + 1} RIR`)}
                                           />
                                           RIR
                                           {(ex.id.includes('yoke') ||
@@ -3852,13 +4238,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 }
                                                 min={5}
                                                 max={100}
-                                                msg="⚠ Дистанция 5–100 м"
+                                                msg={L('⚠ Дистанция 5–100 м', '⚠ Distance 5–100 m')}
                                                 inputMode="numeric"
                                                 doMsg={doMsg}
                                                 type="number"
-                                                placeholder="м"
-                                                title="дистанция м"
-                                                ariaLabel={`Подход ${si + 1} дистанция, м`}
+                                                placeholder={L('м', 'm')}
+                                                title={L('дистанция м', 'distance m')}
+                                                ariaLabel={L(
+                                                  `Подход ${si + 1} дистанция, м`,
+                                                  `Set ${si + 1} distance, m`,
+                                                )}
                                                 style={{
                                                   width: 54,
                                                   minHeight: 44,
@@ -3888,13 +4277,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 }
                                                 min={10}
                                                 max={300}
-                                                msg="⚠ Лимит 10–300 с"
+                                                msg={L('⚠ Лимит 10–300 с', '⚠ Time cap 10–300 s')}
                                                 inputMode="numeric"
                                                 doMsg={doMsg}
                                                 type="number"
-                                                placeholder="с"
-                                                title="cap с"
-                                                ariaLabel={`Подход ${si + 1} лимит, с`}
+                                                placeholder={L('с', 's')}
+                                                title={L('cap с', 'cap s')}
+                                                ariaLabel={L(`Подход ${si + 1} лимит, с`, `Set ${si + 1} time cap, s`)}
                                                 style={{
                                                   width: 54,
                                                   minHeight: 44,
@@ -3948,11 +4337,17 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         <>
           <SectionCard
             icon="🗓️"
-            title="Годовой план"
-            subtitle={`${annual.totalWeeks} нед · ${ruCount(annual.blocks.length, RU_BLOCKS)} · текущий ${plan.weeks} нед`}
+            title={L('Годовой план', 'Annual plan')}
+            subtitle={`${L(`${annual.totalWeeks} нед`, `${annual.totalWeeks} wks`)} · ${L(
+              ruCount(annual.blocks.length, RU_BLOCKS),
+              `${annual.blocks.length} ${annual.blocks.length === 1 ? 'block' : 'blocks'}`,
+            )} · ${L('текущий', 'current')} ${L(`${plan.weeks} нед`, `${plan.weeks} wks`)}`}
             collapsible
             defaultOpen={false}
-            summary={`${annual.totalWeeks} нед · ${ruCount(annual.blocks.length, RU_BLOCKS)}`}
+            summary={`${L(`${annual.totalWeeks} нед`, `${annual.totalWeeks} wks`)} · ${L(
+              ruCount(annual.blocks.length, RU_BLOCKS),
+              `${annual.blocks.length} ${annual.blocks.length === 1 ? 'block' : 'blocks'}`,
+            )}`}
           >
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {annual.blocks.map((b: any) => {
@@ -3972,9 +4367,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     }}
                   >
                     <Highlight color={col}>
-                      Нед {b.startWeek}-{b.startWeek + b.weeks - 1}
+                      {L('Нед', 'Wk')} {b.startWeek}-{b.startWeek + b.weeks - 1}
                     </Highlight>
-                    : {ruLabel(MODE_RU, b.mode)} ×{b.weeks}
+                    : {modeText(b.mode)} ×{b.weeks}
                     {((b as any).plan?.inputSnapshot as any)?.cycleId
                       ? ` · ${String(((b as any).plan.inputSnapshot as any).cycleId).replace(/^ss-/, '')}`
                       : ''}
@@ -3987,7 +4382,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               <button
                 type="button"
                 data-ss="annual-undo"
-                aria-label="Отменить правку годового плана"
+                aria-label={L('Отменить правку годового плана', 'Undo annual plan edit')}
                 disabled={!annualCanUndo}
                 onClick={handleAnnualUndo}
                 style={{
@@ -3997,12 +4392,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   cursor: annualCanUndo ? 'pointer' : 'not-allowed',
                 }}
               >
-                ↶ Отменить правку года
+                {L('↶ Отменить правку года', '↶ Undo year edit')}
               </button>
               <button
                 type="button"
                 data-ss="annual-redo"
-                aria-label="Повторить правку годового плана"
+                aria-label={L('Повторить правку годового плана', 'Redo annual plan edit')}
                 disabled={!annualCanRedo}
                 onClick={handleAnnualRedo}
                 style={{
@@ -4012,7 +4407,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   cursor: annualCanRedo ? 'pointer' : 'not-allowed',
                 }}
               >
-                ↷ Повторить
+                {L('↷ Повторить', '↷ Redo')}
               </button>
               {annualMsg && (
                 <span data-ss="annual-history-msg" role="status" style={{ fontSize: 11.5, color: TEXT_2 }}>
@@ -4039,16 +4434,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     }}
                   >
                     <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                      {idx + 1}. {b.weeks}нед
+                      {idx + 1}. {b.weeks}
+                      {L('нед', 'wk')}
                     </span>
                     <button
                       type="button"
-                      aria-label={`Переместить блок ${idx + 1} раньше`}
+                      aria-label={L(`Переместить блок ${idx + 1} раньше`, `Move block ${idx + 1} earlier`)}
                       disabled={idx === 0}
                       onClick={() => {
                         const n = moveAnnualBlock(annual, idx, idx - 1);
                         if (n) {
-                          if (commitAnnualChange(n)) doMsg(`◀ блок ${idx + 1} → ${idx}`, 1500);
+                          if (commitAnnualChange(n))
+                            doMsg(L(`◀ блок ${idx + 1} → ${idx}`, `◀ block ${idx + 1} → ${idx}`), 1500);
                         }
                       }}
                       style={{ ...BTN_SMALL, padding: '8px 12px', fontSize: 13, opacity: idx === 0 ? 0.4 : 1 }}
@@ -4057,12 +4454,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     </button>
                     <button
                       type="button"
-                      aria-label={`Переместить блок ${idx + 1} позже`}
+                      aria-label={L(`Переместить блок ${idx + 1} позже`, `Move block ${idx + 1} later`)}
                       disabled={idx === annual.blocks.length - 1}
                       onClick={() => {
                         const n = moveAnnualBlock(annual, idx, idx + 1);
                         if (n) {
-                          if (commitAnnualChange(n)) doMsg(`▶ блок ${idx + 1} → ${idx + 2}`, 1500);
+                          if (commitAnnualChange(n))
+                            doMsg(L(`▶ блок ${idx + 1} → ${idx + 2}`, `▶ block ${idx + 1} → ${idx + 2}`), 1500);
                         }
                       }}
                       style={{
@@ -4076,15 +4474,29 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     </button>
                     <button
                       type="button"
-                      aria-label={`Уменьшить недели блока ${idx + 1}`}
+                      aria-label={L(`Уменьшить недели блока ${idx + 1}`, `Decrease block ${idx + 1} weeks`)}
                       data-annual-id={b.id}
                       data-annual-action="weeks-dec"
                       disabled={decDisabled}
                       onClick={() => {
                         const n = updateAnnualBlockWeeks(annual, b.id, b.weeks - 1);
                         if (n) {
-                          if (commitAnnualChange(n)) doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks - 1} нед`, 1500);
-                        } else doMsg('Блок не изменён (нельзя выйти за недели плана)', 2400);
+                          if (commitAnnualChange(n))
+                            doMsg(
+                              L(
+                                `Блок ${idx + 1}: ${b.weeks} → ${b.weeks - 1} нед`,
+                                `Block ${idx + 1}: ${b.weeks} → ${b.weeks - 1} wks`,
+                              ),
+                              1500,
+                            );
+                        } else
+                          doMsg(
+                            L(
+                              'Блок не изменён (нельзя выйти за недели плана)',
+                              'Block not changed (cannot go outside plan weeks)',
+                            ),
+                            2400,
+                          );
                       }}
                       style={{
                         ...BTN_SMALL,
@@ -4093,19 +4505,33 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         opacity: decDisabled ? 0.4 : 1,
                       }}
                     >
-                      −1 нед
+                      {L('−1 нед', '−1 wk')}
                     </button>
                     <button
                       type="button"
-                      aria-label={`Увеличить недели блока ${idx + 1}`}
+                      aria-label={L(`Увеличить недели блока ${idx + 1}`, `Increase block ${idx + 1} weeks`)}
                       data-annual-id={b.id}
                       data-annual-action="weeks-inc"
                       disabled={incDisabled}
                       onClick={() => {
                         const n = updateAnnualBlockWeeks(annual, b.id, b.weeks + 1);
                         if (n) {
-                          if (commitAnnualChange(n)) doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks + 1} нед`, 1500);
-                        } else doMsg('Блок не изменён (нельзя выйти за недели плана)', 2400);
+                          if (commitAnnualChange(n))
+                            doMsg(
+                              L(
+                                `Блок ${idx + 1}: ${b.weeks} → ${b.weeks + 1} нед`,
+                                `Block ${idx + 1}: ${b.weeks} → ${b.weeks + 1} wks`,
+                              ),
+                              1500,
+                            );
+                        } else
+                          doMsg(
+                            L(
+                              'Блок не изменён (нельзя выйти за недели плана)',
+                              'Block not changed (cannot go outside plan weeks)',
+                            ),
+                            2400,
+                          );
                       }}
                       style={{
                         ...BTN_SMALL,
@@ -4114,19 +4540,20 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         opacity: incDisabled ? 0.4 : 1,
                       }}
                     >
-                      +1 нед
+                      {L('+1 нед', '+1 wk')}
                     </button>
                     <button
                       type="button"
-                      aria-label={`Удалить блок ${idx + 1}`}
+                      aria-label={L(`Удалить блок ${idx + 1}`, `Delete block ${idx + 1}`)}
                       data-annual-id={b.id}
                       data-annual-action="remove"
                       disabled={annual.blocks.length <= 1}
                       onClick={() => {
                         const n = removeAnnualBlock(annual, b.id);
                         if (n) {
-                          if (commitAnnualChange(n)) doMsg(`Блок ${idx + 1} удалён`, 1500);
-                        } else doMsg('Блок не удалён', 1800);
+                          if (commitAnnualChange(n))
+                            doMsg(L(`Блок ${idx + 1} удалён`, `Block ${idx + 1} deleted`), 1500);
+                        } else doMsg(L('Блок не удалён', 'Block not deleted'), 1800);
                       }}
                       style={{
                         ...BTN_SMALL,
@@ -4135,7 +4562,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         opacity: annual.blocks.length <= 1 ? 0.4 : 1,
                       }}
                     >
-                      ✕ Удалить
+                      {L('✕ Удалить', '✕ Delete')}
                     </button>
                   </div>
                 );
@@ -4161,7 +4588,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 return (
                   <div
                     key={b.id}
-                    title={`${ruLabel(MODE_RU, b.mode)} ${b.weeks}нед${b.competitionDate ? ` · 🏁 ${b.competitionDate}` : ''}`}
+                    title={`${modeText(b.mode)} ${b.weeks}${L('нед', 'wk')}${
+                      b.competitionDate ? ` · 🏁 ${b.competitionDate}` : ''
+                    }`}
                     style={{
                       width: `${w}%`,
                       background: grad,
@@ -4189,8 +4618,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <span>Нед 1</span>
-              <span>Нед {annual.totalWeeks}</span>
+              <span>{L('Нед', 'Wk')} 1</span>
+              <span>
+                {L('Нед', 'Wk')} {annual.totalWeeks}
+              </span>
             </div>
             <div
               style={{
@@ -4203,8 +4634,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 lineHeight: 1.5,
               }}
             >
-              Синхронизация: <Highlight>he_strength_annual_sync_v1</Highlight> · годовой доступен в дневнике и общем
-              плане
+              {L('Синхронизация: ', 'Sync: ')}
+              <Highlight>he_strength_annual_sync_v1</Highlight>
+              {' · '}
+              {L(
+                'годовой доступен в дневнике и общем плане',
+                'the annual plan is available in the diary and shared plan',
+              )}
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {rankedCycles
@@ -4248,22 +4684,34 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 border: 'none',
               }}
             >
-              📚 Год из циклов ({annualCycleSel?.length || 3})
+              {L(
+                `📚 Год из циклов (${annualCycleSel?.length || 3})`,
+                `📚 Year from cycles (${annualCycleSel?.length || 3})`,
+              )}
             </button>
           </SectionCard>
           {plan.mode === 'strongman' && (
             <SectionCard
               icon="🗓️"
-              title="Сезон — Multi-peak (PRO)"
-              subtitle={`GPP ${seasonGppWeeks}w + 2 пика + transition ${seasonTransWeeks}w`}
+              title={L('Сезон — Multi-peak (PRO)', 'Season — Multi-peak (PRO)')}
+              subtitle={L(
+                `GPP ${seasonGppWeeks}w + 2 пика + transition ${seasonTransWeeks}w`,
+                `GPP ${seasonGppWeeks}w + 2 peaks + transition ${seasonTransWeeks}w`,
+              )}
               collapsible
               defaultOpen={false}
-              summary={`GPP ${seasonGppWeeks}w · 2 пика · transition ${seasonTransWeeks}w`}
+              summary={L(
+                `GPP ${seasonGppWeeks}w · 2 пика · transition ${seasonTransWeeks}w`,
+                `GPP ${seasonGppWeeks}w · 2 peaks · transition ${seasonTransWeeks}w`,
+              )}
             >
               <GroupHeading
                 icon="🏁"
-                text="Сезон 2 пика"
-                desc="GPP + пик 1 + transition + пик 2 (6 нед) — длину межсезонья и перехода задаёте вы"
+                text={L('Сезон 2 пика', '2-peak season')}
+                desc={L(
+                  'GPP + пик 1 + transition + пик 2 (6 нед) — длину межсезонья и перехода задаёте вы',
+                  'GPP + peak 1 + transition + peak 2 (6 wks) — you set the off-season and transition length',
+                )}
               />
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_2 }}>GPP</span>
@@ -4284,7 +4732,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     minHeight: 52,
                   }}
                 />
-                <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_2 }}>Переход</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_2 }}>{L('Переход', 'Transition')}</span>
                 <input
                   type="number"
                   min={1}
@@ -4312,12 +4760,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     border: 'none',
                   }}
                 >
-                  ✦ Собрать сезон 2 пика
+                  {L('✦ Собрать сезон 2 пика', '✦ Build 2-peak season')}
                 </button>
               </div>
               <InfoBanner tone="strong" live={false}>
-                Multi-peak: GPP {seasonGppWeeks}w + пик 1 ({plan.weeks}w) + переход {seasonTransWeeks}w + пик 2 (6w) —
-                1-й старт: дата конкурса (или +60 дн), 2-й: «Дата 2-го старта» (или +150 дн от первого), оба стронг
+                {L(
+                  `Multi-peak: GPP ${seasonGppWeeks}w + пик 1 (${plan.weeks}w) + переход ${seasonTransWeeks}w + пик 2 (6w) — 1-й старт: дата конкурса (или +60 дн), 2-й: «Дата 2-го старта» (или +150 дн от первого), оба стронг`,
+                  `Multi-peak: GPP ${seasonGppWeeks}w + peak 1 (${plan.weeks}w) + transition ${seasonTransWeeks}w + peak 2 (6w) — 1st meet: contest date (or +60 days), 2nd: “Date of 2nd meet” (or +150 days from the first), both strongman`,
+                )}
               </InfoBanner>
             </SectionCard>
           )}
@@ -4335,7 +4785,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           onLogChange={(action) => {
             setLogTick((t) => t + 1);
             onLogChange?.();
-            doMsg(action === 'undone' ? '↩ Сет отменён' : 'Сет записан в дневник сессии');
+            doMsg(
+              action === 'undone'
+                ? L('↩ Сет отменён', '↩ Set undone')
+                : L('Сет записан в дневник сессии', 'Set logged to session diary'),
+            );
           }}
         />
       )}
@@ -4344,21 +4798,28 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       <div data-ss="exports">
         <SectionCard
           icon="📤"
-          title={L('Экспорт и шаринг')}
-          subtitle="Печать · CSV/XLSX · ICS · дайджест · в программу"
+          title={L('Экспорт и шаринг', 'Export & sharing')}
+          subtitle={L(
+            'Печать · CSV/XLSX · ICS · дайджест · в программу',
+            'Print · CSV/XLSX · ICS · digest · to program',
+          )}
           collapsible
           defaultOpen={false}
-          summary="CSV · XLSX · ICS · печать"
+          summary={L('CSV · XLSX · ICS · печать', 'CSV · XLSX · ICS · print')}
         >
-          <GroupHeading icon="⎙" text="Копировать и печать" desc="Быстрый обмен и печать" />
+          <GroupHeading
+            icon="⎙"
+            text={L('Копировать и печать', 'Copy and print')}
+            desc={L('Быстрый обмен и печать', 'Quick sharing and printing')}
+          />
           {hasPlaceholderWorkMax && (
             <div style={{ marginBottom: 10 }}>
               <ChipToggle
                 active={demoAckForId === plan.id}
                 onClick={toggleDemoAck}
-                ariaLabel="Понимаю, что план на демо-весах"
+                ariaLabel={L('Понимаю, что план на демо-весах', 'I understand the plan uses demo weights')}
               >
-                Понимаю, что план на демо-весах
+                {L('Понимаю, что план на демо-весах', 'I understand the plan uses demo weights')}
               </ChipToggle>
             </div>
           )}
@@ -4369,7 +4830,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             msg={msg}
             setMsg={setMsg}
             demoBlocked={demoBlocked}
-            onDemoBlocked={() => doMsg('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400)}
+            onDemoBlocked={() =>
+              doMsg(
+                L(
+                  '⚠ Подтвердите демо-веса — план на placeholder-базе',
+                  '⚠ Confirm demo weights — the plan is on a placeholder base',
+                ),
+                2400,
+              )
+            }
           />
           <div
             style={{
@@ -4388,31 +4857,37 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               }}
               style={BTN}
             >
-              🏋 Тренировка
+              {L('🏋 Тренировка', '🏋 Workout')}
             </button>
             {(plan.mode === 'weightlifting' || !!plan.wlMeetPlan) && (
               <button type="button" onClick={() => setMeetOpen((v) => !v)} style={BTN}>
-                🏁 Старт
+                {L('🏁 Старт', '🏁 Meet')}
               </button>
             )}
             <button
               type="button"
               onClick={() => {
                 if (demoBlocked) {
-                  doMsg('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400);
+                  doMsg(
+                    L(
+                      '⚠ Подтвердите демо-веса — план на placeholder-базе',
+                      '⚠ Confirm demo weights — the plan is on a placeholder base',
+                    ),
+                    2400,
+                  );
                   return;
                 }
                 onExportProgram();
               }}
               disabled={demoBlocked}
-              title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+              title={demoBlocked ? L('Подтвердите демо-веса', 'Confirm demo weights') : undefined}
               style={{
                 ...BTN_PRIMARY,
                 opacity: demoBlocked ? 0.45 : 1,
                 cursor: demoBlocked ? 'not-allowed' : 'pointer',
               }}
             >
-              ✦ В программу
+              {L('✦ В программу', '✦ To program')}
             </button>
           </div>
           <div
@@ -4429,7 +4904,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               lineHeight: 1.5,
             }}
           >
-            <Highlight>Экспорт</Highlight> — библиотека программ · печать · Telegram-шаринг · ICS · CSV/XLSX
+            <Highlight>{L('Экспорт', 'Export')}</Highlight>
+            {L(
+              ' — библиотека программ · печать · Telegram-шаринг · ICS · CSV/XLSX',
+              ' — program library · print · Telegram sharing · ICS · CSV/XLSX',
+            )}
           </div>
         </SectionCard>
       </div>

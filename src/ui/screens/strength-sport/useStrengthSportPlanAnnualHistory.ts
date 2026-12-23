@@ -16,6 +16,7 @@ import {
   type AnnualSSHistory,
 } from '../../../engines/strength-sport/strength-sport-annual';
 import { planStartDateIso, shiftPlanDates } from '../../../engines/strength-sport/strength-sport-plan-history.engine';
+import { useSsT } from './strength-sport-i18n';
 
 type UseStrengthSportPlanAnnualHistoryArgs = {
   annual: any;
@@ -38,6 +39,7 @@ export function useStrengthSportPlanAnnualHistory({
   commitWholePlan,
   pendingBeforeRef,
 }: UseStrengthSportPlanAnnualHistoryArgs) {
+  const { L } = useSsT();
   /** Волна 9: история правок годового плана (undo/redo) — та же семантика, что у плана. */
   const [annualHistory, setAnnualHistoryState] = React.useState<AnnualSSHistory>(() => createAnnualHistory());
   const annualHistoryRef = React.useRef<AnnualSSHistory>(annualHistory);
@@ -102,7 +104,7 @@ export function useStrengthSportPlanAnnualHistory({
         const i = q.lastIndexOf(entry);
         if (i >= 0) q.splice(i, 1);
       }
-      setAnnualMsg('⚠ Правка не сохранена');
+      setAnnualMsg(L('⚠ Правка не сохранена', '⚠ Edit not saved'));
       return false;
     }
     return true;
@@ -120,11 +122,14 @@ export function useStrengthSportPlanAnnualHistory({
     const applied = onAnnualChange(res.annual);
     if (applied === false) {
       // Родитель отказал (квота/хранилище): историю не двигаем, success-тост не показываем.
-      setAnnualMsg('⚠ Правка не сохранена');
+      setAnnualMsg(L('⚠ Правка не сохранена', '⚠ Edit not saved'));
       return;
     }
     setAnnualHistory(res.state);
-    const msg = kind === 'undo' ? '↶ Годовая правка отменена' : '↷ Годовая правка повторена';
+    const msg =
+      kind === 'undo'
+        ? L('↶ Годовая правка отменена', '↶ Annual edit undone')
+        : L('↷ Годовая правка повторена', '↷ Annual edit redone');
     setAnnualMsg(msg);
     doMsg(msg, 1800);
   };
@@ -134,7 +139,7 @@ export function useStrengthSportPlanAnnualHistory({
   const handleShiftDates = (days: number) => {
     const next = shiftPlanDates(plan, days);
     if (!next) {
-      doMsg('⚠ Дата старта не задана или некорректна', 2200);
+      doMsg(L('⚠ Дата старта не задана или некорректна', '⚠ Start date is not set or invalid'), 2200);
       return;
     }
     rememberBeforeEdit();
@@ -142,10 +147,16 @@ export function useStrengthSportPlanAnnualHistory({
     const ok = commitWholePlan(next);
     if (!ok) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Правка не сохранена', 2400);
+      doMsg(L('⚠ Правка не сохранена', '⚠ Edit not saved'), 2400);
       return;
     }
-    doMsg(`Даты сдвинуты: старт ${planStartDateIso(next) || '—'}`, 2400);
+    doMsg(
+      L(
+        `Даты сдвинуты: старт ${planStartDateIso(next) || '—'}`,
+        `Dates shifted: start ${planStartDateIso(next) || '—'}`,
+      ),
+      2400,
+    );
   };
 
   return {

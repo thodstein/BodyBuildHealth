@@ -42,6 +42,7 @@ import {
   TEXT_2,
   TEXT_3,
 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 const SPORT_LABEL_RU: Record<StrengthSportCatalogSport, string> = {
   ta: 'ТА',
@@ -49,6 +50,59 @@ const SPORT_LABEL_RU: Record<StrengthSportCatalogSport, string> = {
   strongman: 'Стронг',
   bb: 'Бодибилдинг',
   hybrid: 'Гибрид',
+};
+
+const SPORT_LABEL_EN: Record<StrengthSportCatalogSport, string> = {
+  ta: 'Weightlifting',
+  pl: 'Powerlifting',
+  strongman: 'Strongman',
+  bb: 'Bodybuilding',
+  hybrid: 'Hybrid',
+};
+
+const LEVEL_EN: Record<string, string> = {
+  beginner: 'Beginner',
+  intermediate: 'Intermediate',
+  advanced: 'Advanced',
+  enhanced: 'Enhanced',
+};
+
+const PERIOD_EN: Record<string, string> = {
+  base: 'Base',
+  build: 'Build',
+  peak: 'Peak',
+  mixed: 'Mixed',
+};
+
+const EQUIPMENT_EN: Record<string, string> = {
+  barbell: 'Barbell',
+  dumbbell: 'Dumbbells',
+  log: 'Log',
+  yoke: 'Yoke',
+  farmers: "Farmer's walk",
+  stone: 'Stones',
+  sandbag: 'Sandbag',
+  keg: 'Keg',
+  tire: 'Tire',
+  sled: 'Sled',
+  frame: 'Frame',
+};
+
+const SESSION_TAG_EN: Record<string, string> = {
+  snatch_day: 'Snatch',
+  clean_day: 'Clean & Jerk',
+  strength_day: 'Strength',
+  technique_day: 'Technique',
+  pull_day: 'Pulls',
+  accessory_day: 'Accessory',
+  overhead_day: 'Press',
+  deadlift_day: 'Deadlift',
+  event_day: 'Events',
+  squat_day: 'Squat',
+  oly_day: 'Olympic',
+  cond_day: 'Conditioning',
+  mock_meet: 'Mock meet',
+  jerk_day: 'Clean & Jerk',
 };
 
 const SPORT_COLOR_RU: Record<StrengthSportCatalogSport, string> = {
@@ -66,6 +120,13 @@ const FIT_LABEL_RU: Record<StrengthSportCatalogMatchFit, string> = {
   external: 'Внешний шаблон (чтение)',
 };
 
+const FIT_LABEL_EN: Record<StrengthSportCatalogMatchFit, string> = {
+  ok: 'Compatible',
+  requires_adaptation: 'Requires adaptation',
+  blocked: 'Unavailable',
+  external: 'External template (read-only)',
+};
+
 function fitTone(fit: StrengthSportCatalogMatchFit): { color: string; bg: string; border: string } {
   if (fit === 'ok') return { color: ACCENT, bg: ACCENT_SOFT, border: ACCENT_BORDER };
   if (fit === 'external') return { color: ACCENT_HYBRID, bg: 'rgba(255,255,255,0.06)', border: SEPARATOR };
@@ -76,6 +137,11 @@ function fitTone(fit: StrengthSportCatalogMatchFit): { color: string; bg: string
 function equipmentLabelRu(token: string): string {
   if (token === 'bodyweight') return 'Вес тела';
   return CYCLES_GUIDE_EQUIPMENT_LABEL_RU[token] ?? EQUIP_RU[token] ?? token;
+}
+
+function equipmentLabelText(token: string, L: (ru: string, en?: string) => string): string {
+  if (token === 'bodyweight') return L('Вес тела', 'Bodyweight');
+  return L(equipmentLabelRu(token), EQUIPMENT_EN[token] ?? token);
 }
 
 function levelLabelRu(level: string): string {
@@ -133,6 +199,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
   compareDisabled = false,
   compareDisabledHint = 'Можно сравнить только 2',
 }) => {
+  const { L } = useSsT();
   const [open, setOpen] = React.useState(false);
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const blockerId = `catalog-blockers-${uid}`;
@@ -141,10 +208,10 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
   const sourceStatus = item.provenance?.sourceStatus ?? 'not_stated';
 
   const provenanceLabel = isExternal
-    ? 'внешний шаблон LMS · только чтение'
+    ? L('внешний шаблон LMS · только чтение', 'external LMS template · read-only')
     : sourceStatus === 'explicit'
-      ? 'источник указан'
-      : 'источник не указан';
+      ? L('источник указан', 'source specified')
+      : L('источник не указан', 'source not specified');
   const provTone = isExternal
     ? { color: ACCENT_HYBRID, bg: 'rgba(255,255,255,0.06)', border: SEPARATOR }
     : sourceStatus === 'explicit'
@@ -156,17 +223,28 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
   const adaptReason = adaptDisabled
     ? match?.blockers?.filter(Boolean).join('; ') ||
       match?.reasons?.filter(Boolean).join('; ') ||
-      'Программа недоступна для текущего профиля'
+      L('Программа недоступна для текущего профиля', 'Program unavailable for the current profile')
     : undefined;
   const pickDisabled = compareDisabled && !selected;
+  const compareHint =
+    compareDisabledHint === 'Можно сравнить только 2'
+      ? L('Можно сравнить только 2', 'Only 2 can be compared')
+      : compareDisabledHint;
+  const previewLabel = open ? L('Свернуть превью', 'Collapse preview') : L('Превью', 'Preview');
+  const pickLabel = selected ? L('В сравнении', 'In comparison') : L('В сравнение', 'Compare');
 
   const sessionsRange =
     item.sessionsPerWeekMax != null && item.sessionsPerWeekMax !== item.sessionsPerWeek
       ? `${item.sessionsPerWeek}→${item.sessionsPerWeekMax}`
       : `${item.sessionsPerWeek}`;
-  const levelsText = item.levels.length > 0 ? item.levels.map(levelLabelRu).join(' · ') : 'уровень не указан';
+  const levelsText =
+    item.levels.length > 0
+      ? item.levels.map((lv) => L(levelLabelRu(lv), LEVEL_EN[lv] ?? lv)).join(' · ')
+      : L('уровень не указан', 'level not specified');
   const equipmentText =
-    item.equipment.length > 0 ? item.equipment.map(equipmentLabelRu).join(', ') : 'оборудование не указано';
+    item.equipment.length > 0
+      ? item.equipment.map((eq) => equipmentLabelText(eq, L)).join(', ')
+      : L('оборудование не указано', 'equipment not specified');
 
   const fit = match ? fitTone(match.fit) : null;
 
@@ -219,27 +297,29 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
           bg="rgba(255,255,255,0.06)"
           border={SEPARATOR}
         >
-          {SPORT_LABEL_RU[item.sport] ?? item.sport}
+          {L(SPORT_LABEL_RU[item.sport] ?? item.sport, SPORT_LABEL_EN[item.sport] ?? item.sport)}
         </Badge>
         <Badge style={badgeStyle}>
-          {item.weeks} нед × {sessionsRange} дн/нед
+          {L(`${item.weeks} нед × ${sessionsRange} дн/нед`, `${item.weeks} wk × ${sessionsRange} d/wk`)}
         </Badge>
         <Badge style={badgeStyle}>{levelsText}</Badge>
-        {item.period ? <Badge style={badgeStyle}>{periodLabelRu(item.period)}</Badge> : null}
+        {item.period ? (
+          <Badge style={badgeStyle}>{L(periodLabelRu(item.period), PERIOD_EN[item.period] ?? item.period)}</Badge>
+        ) : null}
         <Badge style={badgeStyle}>{equipmentText}</Badge>
         {item.needsSpecialty ? (
           <Badge style={badgeStyle} color={ACCENT_STRONG} bg={STRONG_SOFT} border={STRONG_BORDER}>
-            нужны спец-снаряды
+            {L('нужны спец-снаряды', 'specialty equipment required')}
           </Badge>
         ) : null}
         {item.bulgarian ? (
           <Badge style={badgeStyle} color={ACCENT_STRONG} bg={STRONG_SOFT} border={STRONG_BORDER}>
-            болгарский daily-max
+            {L('болгарский daily-max', 'Bulgarian daily-max')}
           </Badge>
         ) : null}
         {item.sourcePhaseSource === 'inferred' ? (
           <Badge style={badgeStyle} color={ACCENT_STRONG} bg={STRONG_SOFT} border={STRONG_BORDER}>
-            разметка фаз выведена приложением
+            {L('разметка фаз выведена приложением', 'phase markup inferred by the app')}
           </Badge>
         ) : null}
         {item.tmFactor != null ? <Badge style={badgeStyle}>TM {Math.round(item.tmFactor * 100)}%</Badge> : null}
@@ -258,7 +338,10 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
         <div style={noteStyle}>{provenanceText}</div>
         {!isExternal && sourceStatus === 'explicit' ? (
           <div style={{ ...noteStyle, fontSize: 12 }}>
-            Строка источника есть в шапке файла; URL/PMID не заявлены (нет данных).
+            {L(
+              'Строка источника есть в шапке файла; URL/PMID не заявлены (нет данных).',
+              'A source line is present in the file header; URL/PMID are not declared (no data).',
+            )}
           </div>
         ) : null}
       </div>
@@ -267,7 +350,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
         <div data-ss="catalog-fit" data-fit={match.fit} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <Badge style={badgeStyle} color={fit.color} bg={fit.bg} border={fit.border}>
-              {FIT_LABEL_RU[match.fit]}
+              {L(FIT_LABEL_RU[match.fit], FIT_LABEL_EN[match.fit])}
             </Badge>
           </div>
           {match.reasons.length > 0 ? (
@@ -280,7 +363,9 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
           {match.blockers.length > 0 ? (
             <div id={blockerId} data-ss="catalog-fit-blockers" style={noteStyle}>
               {match.blockers.map((blocker, index) => (
-                <div key={`blocker-${index}`}>Причина блокировки: {blocker}</div>
+                <div key={`blocker-${index}`}>
+                  {L('Причина блокировки:', 'Block reason:')} {blocker}
+                </div>
               ))}
             </div>
           ) : null}
@@ -325,20 +410,20 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
           type="button"
           data-ss="catalog-preview"
           aria-expanded={open}
-          aria-label={`${open ? 'Свернуть превью' : 'Превью'}: ${item.title}`}
+          aria-label={`${previewLabel}: ${item.title}`}
           onClick={togglePreview}
           style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
         >
-          {open ? 'Свернуть' : 'Превью'}
+          {open ? L('Свернуть', 'Collapse') : L('Превью', 'Preview')}
         </button>
         {onCompareToggle ? (
           <button
             type="button"
             data-ss="catalog-pick"
             aria-pressed={selected}
-            aria-label={`${selected ? 'В сравнении' : 'В сравнение'}: ${item.title}`}
+            aria-label={`${pickLabel}: ${item.title}`}
             disabled={pickDisabled}
-            title={pickDisabled ? compareDisabledHint : undefined}
+            title={pickDisabled ? compareHint : undefined}
             onClick={() => onCompareToggle(item)}
             style={{
               ...BTN_SMALL,
@@ -350,14 +435,14 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
               cursor: pickDisabled ? 'not-allowed' : 'pointer',
             }}
           >
-            {selected ? 'В сравнении' : 'В сравнение'}
+            {pickLabel}
           </button>
         ) : null}
         {isSsCycle ? (
           <button
             type="button"
             data-ss="catalog-adapt"
-            aria-label={`Адаптировать под себя: ${item.title}`}
+            aria-label={L(`Адаптировать под себя: ${item.title}`, `Adapt to yourself: ${item.title}`)}
             disabled={adaptDisabled}
             title={adaptReason}
             aria-describedby={adaptDisabled && match && match.blockers.length > 0 ? blockerId : undefined}
@@ -371,7 +456,7 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
               cursor: adaptDisabled ? 'not-allowed' : 'pointer',
             }}
           >
-            Адаптировать под себя
+            {L('Адаптировать под себя', 'Adapt to yourself')}
           </button>
         ) : null}
       </div>
@@ -391,34 +476,41 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
             minWidth: 0,
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 700, color: TEXT_1 }}>Превью программы</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: TEXT_1 }}>{L('Превью программы', 'Program preview')}</div>
           {item.description ? (
             <div>
-              <b style={{ color: TEXT_1 }}>Описание:</b> {item.description}
+              <b style={{ color: TEXT_1 }}>{L('Описание:', 'Description:')}</b> {item.description}
             </div>
           ) : null}
           {item.howItWorks ? (
             <div>
-              <b style={{ color: TEXT_1 }}>Как устроено:</b> {item.howItWorks}
+              <b style={{ color: TEXT_1 }}>{L('Как устроено:', 'How it works:')}</b> {item.howItWorks}
             </div>
           ) : null}
           {item.conditions.length > 0 ? (
             <div>
-              <b style={{ color: TEXT_1 }}>Условия:</b> {item.conditions.join('; ')}
+              <b style={{ color: TEXT_1 }}>{L('Условия:', 'Conditions:')}</b> {item.conditions.join('; ')}
             </div>
           ) : null}
           <div>
-            <b style={{ color: TEXT_1 }}>Структура:</b> {item.weeks} нед · {sessionsRange} дн/нед · фаз:{' '}
-            {item.phasesCount} · делоды: {listNumbers(item.deloadWeeks)} · тейпер: {listNumbers(item.taperWeeks)} ·
-            mock: {listNumbers(item.mockWeeks)}
+            <b style={{ color: TEXT_1 }}>{L('Структура:', 'Structure:')}</b>{' '}
+            {L(
+              `${item.weeks} нед · ${sessionsRange} дн/нед · фаз: ${item.phasesCount} · делоды: ${listNumbers(item.deloadWeeks)} · тейпер: ${listNumbers(item.taperWeeks)} · mock: ${listNumbers(item.mockWeeks)}`,
+              `${item.weeks} wk · ${sessionsRange} d/wk · phases: ${item.phasesCount} · deloads: ${listNumbers(item.deloadWeeks)} · taper: ${listNumbers(item.taperWeeks)} · mock: ${listNumbers(item.mockWeeks)}`,
+            )}
           </div>
           {item.phaseTitles && item.phaseTitles.length > 0 ? (
             <div>
-              <b style={{ color: TEXT_1 }}>Фазы:</b> {item.phaseTitles.join(' · ')}
+              <b style={{ color: TEXT_1 }}>{L('Фазы:', 'Phases:')}</b> {item.phaseTitles.join(' · ')}
             </div>
           ) : null}
           {item.sourcePhaseSource === 'inferred' ? (
-            <div>Разметка фаз выведена приложением (не авторская разметка).</div>
+            <div>
+              {L(
+                'Разметка фаз выведена приложением (не авторская разметка).',
+                'Phase markup is inferred by the app (not the author’s markup).',
+              )}
+            </div>
           ) : null}
           {item.preview.length > 0 ? (
             <div data-ss="catalog-preview-weeks" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -435,20 +527,39 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
                   }}
                 >
                   <div style={{ fontWeight: 700, color: TEXT_1 }}>
-                    Неделя {week.week}
-                    {week.phase ? ` · ${week.phase}` : ''}
+                    {L(
+                      `Неделя ${week.week}${week.phase ? ` · ${week.phase}` : ''}`,
+                      `Week ${week.week}${week.phase ? ` · ${week.phase}` : ''}`,
+                    )}
                   </div>
-                  {(week.days ?? []).map((day) => (
-                    <div key={`${week.week}-${day.day}`} data-ss="catalog-preview-day">
-                      День {day.day} · {SESSION_TAG_RU[day.tag] ?? (day.tag || '—')} · {day.exerciseCount} упр.
-                      {day.topExercises && day.topExercises.length > 0 ? `: ${day.topExercises.join(', ')}` : ''}
-                    </div>
-                  ))}
+                  {(week.days ?? []).map((day) => {
+                    const tagText = L(
+                      SESSION_TAG_RU[day.tag] ?? (day.tag || '—'),
+                      SESSION_TAG_EN[day.tag] ?? (day.tag || '—'),
+                    );
+                    return (
+                      <div key={`${week.week}-${day.day}`} data-ss="catalog-preview-day">
+                        {L(
+                          `День ${day.day} · ${tagText} · ${day.exerciseCount} упр.${
+                            day.topExercises && day.topExercises.length > 0 ? `: ${day.topExercises.join(', ')}` : ''
+                          }`,
+                          `Day ${day.day} · ${tagText} · ${day.exerciseCount} ex.${
+                            day.topExercises && day.topExercises.length > 0 ? `: ${day.topExercises.join(', ')}` : ''
+                          }`,
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               ))}
             </div>
           ) : (
-            <div>Разбивка недель в превью не указана (нет данных).</div>
+            <div>
+              {L(
+                'Разбивка недель в превью не указана (нет данных).',
+                'Week breakdown is not specified in the preview (no data).',
+              )}
+            </div>
           )}
           <div data-ss="catalog-preview-source">{provenanceText}</div>
           {isExternal ? (
@@ -458,7 +569,10 @@ export const StrengthProgramCard: React.FC<StrengthProgramCardProps> = ({
           ) : null}
           {item.bulgarian ? (
             <div>
-              Болгарский daily-max: требуется явное согласие и прохождение гейтов профиля; иначе программа недоступна.
+              {L(
+                'Болгарский daily-max: требуется явное согласие и прохождение гейтов профиля; иначе программа недоступна.',
+                'Bulgarian daily-max: explicit consent and passing profile gates are required; otherwise the program is unavailable.',
+              )}
             </div>
           ) : null}
         </div>

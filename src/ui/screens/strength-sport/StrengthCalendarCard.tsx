@@ -7,6 +7,7 @@ import type { StrengthSportPlan } from '../../../engines/strength-sport/strength
 import { sessionDateIso, downloadStrengthIcs } from '../../../engines/strength-sport/strength-sport-export';
 import { isIsoDate } from '../../../core/local-date';
 import { SectionCard, Badge, PHASE_RU, SESSION_TAG_RU, TEXT_3, BTN_SMALL } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthCalendarCardProps {
   plan: StrengthSportPlan | null;
@@ -19,9 +20,47 @@ const VOLUME_TAG_RU: Record<string, string> = {
   low: 'низкая',
 };
 
+const VOLUME_TAG_EN: Record<string, string> = {
+  high: 'high',
+  base: 'base',
+  low: 'low',
+};
+
+const PHASE_EN: Record<string, string> = {
+  accumulation: 'Accumulation',
+  intensification: 'Intensification',
+  peaking: 'Peak',
+  deload: 'Deload',
+  transition: 'Transition',
+  taper: 'Taper',
+  integration: 'Integration',
+};
+
+const SESSION_TAG_EN: Record<string, string> = {
+  snatch_day: 'Snatch',
+  clean_day: 'Clean & Jerk',
+  strength_day: 'Strength',
+  technique_day: 'Technique',
+  pull_day: 'Pulls',
+  accessory_day: 'Accessory',
+  overhead_day: 'Press',
+  deadlift_day: 'Deadlift',
+  event_day: 'Events',
+  squat_day: 'Squat',
+  oly_day: 'Olympic',
+  cond_day: 'Conditioning',
+  mock_meet: 'Mock meet',
+  jerk_day: 'Clean & Jerk',
+};
+
 export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan, onExportIcs }) => {
+  const { L } = useSsT();
   const [icsMsg, setIcsMsg] = React.useState<string | null>(null);
   if (!plan) return null;
+
+  const phaseText = (phase: string): string => L(PHASE_RU[phase] ?? phase, PHASE_EN[phase] ?? phase);
+  const tagText = (tag: string): string => L(SESSION_TAG_RU[tag] ?? tag, SESSION_TAG_EN[tag] ?? tag);
+  const volText = (tag: string): string => L(VOLUME_TAG_RU[tag] ?? tag, VOLUME_TAG_EN[tag] ?? tag);
 
   const weeksData = Array.isArray(plan.weeksData) ? plan.weeksData : [];
   const totalSessions = weeksData.reduce((sum, wk) => sum + (Array.isArray(wk?.sessions) ? wk.sessions.length : 0), 0);
@@ -39,12 +78,15 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
     <div data-ss="calendar-card">
       <SectionCard
         icon="🗓️"
-        title="Календарь плана"
-        subtitle="недели · даты сессий · офлайн"
+        title={L('Календарь плана', 'Plan calendar')}
+        subtitle={L('недели · даты сессий · офлайн', 'weeks · session dates · offline')}
         collapsible
         lazyBody
         defaultOpen={false}
-        summary={`${weeksCount} нед · ${totalSessions} сессий`}
+        summary={L(
+          `${weeksCount} нед · ${totalSessions} сессий`,
+          `${weeksCount} wk · ${totalSessions} ${totalSessions === 1 ? 'session' : 'sessions'}`,
+        )}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: '#fff' }}>
           {weeksData.map((wk) => {
@@ -75,41 +117,52 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 700 }}>{`Неделя ${wk.week} · ${PHASE_RU[wk.phase] ?? wk.phase}`}</span>
-                  {wk.taper && <Badge>Тапер</Badge>}
-                  {wk.deload && <Badge>Разгрузка</Badge>}
-                  {wk.volumeTag && <Badge>{`Объём: ${VOLUME_TAG_RU[wk.volumeTag] ?? wk.volumeTag}`}</Badge>}
+                  <span style={{ fontWeight: 700 }}>
+                    {L(`Неделя ${wk.week} · ${phaseText(wk.phase)}`, `Week ${wk.week} · ${phaseText(wk.phase)}`)}
+                  </span>
+                  {wk.taper && <Badge>{L('Тапер', 'Taper')}</Badge>}
+                  {wk.deload && <Badge>{L('Разгрузка', 'Deload')}</Badge>}
+                  {wk.volumeTag && (
+                    <Badge>{L(`Объём: ${volText(wk.volumeTag)}`, `Volume: ${volText(wk.volumeTag)}`)}</Badge>
+                  )}
                 </div>
                 {sorted.length === 0 ? (
-                  <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>Сессий нет</div>
+                  <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>{L('Сессий нет', 'No sessions')}</div>
                 ) : (
-                  sorted.map(({ sess, iso }, idx) => (
-                    <div
-                      key={`${sess.day}-${sess.sessionTag}-${idx}`}
-                      data-calendar-session
-                      data-session-date={iso ?? ''}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        flexWrap: 'wrap',
-                        padding: '6px 8px',
-                        borderRadius: 10,
-                        background: 'rgba(255,255,255,0.03)',
-                        fontSize: 12,
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      <span style={{ flex: 1, minWidth: 140 }}>
-                        {`${iso ?? `День ${sess.day}`} · ${SESSION_TAG_RU[sess.sessionTag] ?? sess.sessionTag} · ${sess.character} · ${Array.isArray(sess.exercises) ? sess.exercises.length : 0} упр.`}
-                      </span>
-                      {compDate && iso === compDate && (
-                        <Badge color="#30D158" bg="rgba(48,209,88,0.14)" border="rgba(48,209,88,0.3)">
-                          Старт
-                        </Badge>
-                      )}
-                    </div>
-                  ))
+                  sorted.map(({ sess, iso }, idx) => {
+                    const dayText = iso ?? L(`День ${sess.day}`, `Day ${sess.day}`);
+                    const exerciseCount = Array.isArray(sess.exercises) ? sess.exercises.length : 0;
+                    return (
+                      <div
+                        key={`${sess.day}-${sess.sessionTag}-${idx}`}
+                        data-calendar-session
+                        data-session-date={iso ?? ''}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          flexWrap: 'wrap',
+                          padding: '6px 8px',
+                          borderRadius: 10,
+                          background: 'rgba(255,255,255,0.03)',
+                          fontSize: 12,
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        <span style={{ flex: 1, minWidth: 140 }}>
+                          {L(
+                            `${dayText} · ${tagText(sess.sessionTag)} · ${sess.character} · ${exerciseCount} упр.`,
+                            `${dayText} · ${tagText(sess.sessionTag)} · ${sess.character} · ${exerciseCount} ex.`,
+                          )}
+                        </span>
+                        {compDate && iso === compDate && (
+                          <Badge color="#30D158" bg="rgba(48,209,88,0.14)" border="rgba(48,209,88,0.3)">
+                            {L('Старт', 'Competition')}
+                          </Badge>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             );
@@ -131,16 +184,23 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
                 color: '#fff',
               }}
             >
-              <span style={{ flex: 1 }}>{`${compDate} · Старт соревнования · время условное (09:00)`}</span>
+              <span style={{ flex: 1 }}>
+                {L(
+                  `${compDate} · Старт соревнования · время условное (09:00)`,
+                  `${compDate} · Competition day · time is tentative (09:00)`,
+                )}
+              </span>
               <Badge color="#30D158" bg="rgba(48,209,88,0.14)" border="rgba(48,209,88,0.3)">
-                Старт
+                {L('Старт', 'Competition')}
               </Badge>
             </div>
           )}
 
           <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
-            Даты — локальный календарь; время тренировок 09:00/18:00, старта 09:00, взвешивания 07:00 условное —
-            уточните расписание. Календарь работает офлайн.
+            {L(
+              'Даты — локальный календарь; время тренировок 09:00/18:00, старта 09:00, взвешивания 07:00 условное — уточните расписание. Календарь работает офлайн.',
+              'Dates use the local calendar; session times 09:00/18:00, competition 09:00 and weigh-in 07:00 are tentative — check the schedule. The calendar works offline.',
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -152,14 +212,18 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
                   const r = onExportIcs
                     ? await onExportIcs()
                     : await downloadStrengthIcs(plan, (plan.inputSnapshot as any)?.startDate);
-                  setIcsMsg(r === false ? '⚠ .ics не сформирован' : 'Файл .ics сформирован');
+                  setIcsMsg(
+                    r === false
+                      ? L('⚠ .ics не сформирован', '⚠ .ics not generated')
+                      : L('Файл .ics сформирован', 'File .ics generated'),
+                  );
                 } catch {
-                  setIcsMsg('⚠ .ics не сформирован');
+                  setIcsMsg(L('⚠ .ics не сформирован', '⚠ .ics not generated'));
                 }
               }}
               style={{ ...BTN_SMALL, minHeight: 44 }}
             >
-              📅 Скачать .ics
+              {L('📅 Скачать .ics', '📅 Download .ics')}
             </button>
             {icsMsg && (
               <span

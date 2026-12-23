@@ -10,6 +10,7 @@
 import React from 'react';
 import { ACCENT, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 import {
   MG_EVIDENCE_ROWS,
   MG_GUIDE_ITEMS,
@@ -91,6 +92,7 @@ function evidenceLevelLabel(row: MgEvidenceRow): string {
 }
 
 export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCardProps> = ({ defaultOpen = true }) => {
+  const { L } = useSsT();
   const [query, setQuery] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
   const copySeqRef = React.useRef(0);
@@ -124,23 +126,29 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
     <div data-ss="methodology-guide">
       <SectionCard
         icon="📚"
-        title="Методика и доказательность — PRO"
-        subtitle="периодизация · тейпер · попытки · авторегуляция · 6 уровней · 9 тегов доказательности"
+        title={L('Методика и доказательность — PRO', 'Methodology and evidence — PRO')}
+        subtitle={L(
+          'периодизация · тейпер · попытки · авторегуляция · 6 уровней · 9 тегов доказательности',
+          'periodization · taper · attempts · autoregulation · 6 levels · 9 evidence tags',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
-        summary={`${MG_GUIDE_ITEMS.length} пунктов · ${MG_EVIDENCE_ROWS.length} тегов доказательности · ${MG_SECTIONS.length} разделов`}
+        summary={L(
+          `${MG_GUIDE_ITEMS.length} пунктов · ${MG_EVIDENCE_ROWS.length} тегов доказательности · ${MG_SECTIONS.length} разделов`,
+          `${MG_GUIDE_ITEMS.length} items · ${MG_EVIDENCE_ROWS.length} evidence tags · ${MG_SECTIONS.length} sections`,
+        )}
       >
         <div style={cardStyle}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button
               type="button"
               data-ss="methodology-guide-copy-all"
-              aria-label="Скопировать гайд методики целиком"
-              onClick={() => void handleCopy('all', 'гайд методики', methodologyGuideAsText())}
+              aria-label={L('Скопировать гайд методики целиком', 'Copy the full methodology guide')}
+              onClick={() => void handleCopy('all', L('гайд методики', 'methodology guide'), methodologyGuideAsText())}
               style={copyBtnStyle}
             >
-              📋 Копировать гайд целиком
+              {L('📋 Копировать гайд целиком', '📋 Copy full guide')}
             </button>
           </div>
           {copyStatus && (
@@ -151,18 +159,20 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
               aria-live="polite"
               style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
             >
-              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+              {copyStatus.ok
+                ? L(`Скопировано: ${copyStatus.label}`, `Copied: ${copyStatus.label}`)
+                : L('Не удалось скопировать — буфер недоступен', 'Copy failed — clipboard unavailable')}
             </span>
           )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
-            Поиск по методике и доказательности
+            {L('Поиск по методике и доказательности', 'Search methodology and evidence')}
             <input
               type="search"
               data-ss="methodology-guide-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Поиск: тейпер, попытки, HRV, RPE…"
-              aria-label="Поиск по методике и доказательности"
+              placeholder={L('Поиск: тейпер, попытки, HRV, RPE…', 'Search: taper, attempts, HRV, RPE…')}
+              aria-label={L('Поиск по методике и доказательности', 'Search methodology and evidence')}
               style={{ ...INPUT, minHeight: 44, padding: '10px 12px', fontSize: 16 }}
             />
           </label>
@@ -173,8 +183,10 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
             aria-live="polite"
             style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
           >
-            Показано {filteredItems.length} из {MG_GUIDE_ITEMS.length} пунктов · {filteredEvidence.length} из{' '}
-            {MG_EVIDENCE_ROWS.length} тегов доказательности
+            {L(
+              `Показано ${filteredItems.length} из ${MG_GUIDE_ITEMS.length} пунктов · ${filteredEvidence.length} из ${MG_EVIDENCE_ROWS.length} тегов доказательности`,
+              `Showing ${filteredItems.length} of ${MG_GUIDE_ITEMS.length} items · ${filteredEvidence.length} of ${MG_EVIDENCE_ROWS.length} evidence tags`,
+            )}
           </div>
 
           {isEmpty && (
@@ -183,7 +195,10 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
               role="status"
               style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}
             >
-              Ничего не найдено — попробуйте другое слово или очистите поиск.
+              {L(
+                'Ничего не найдено — попробуйте другое слово или очистите поиск.',
+                'Nothing found — try another word or clear the search.',
+              )}
             </div>
           )}
 
@@ -213,18 +228,18 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
                     </div>
                     <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>{item.body}</div>
                     <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
-                      Источник: {item.source}
+                      {L('Источник:', 'Source:')} {item.source}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         data-ss="methodology-guide-copy"
                         data-copy-id={item.id}
-                        aria-label={`Скопировать: ${item.title}`}
+                        aria-label={L(`Скопировать: ${item.title}`, `Copy: ${item.title}`)}
                         onClick={() => void handleCopy(item.id, item.title, mgGuideItemAsText(item))}
                         style={copyBtnStyle}
                       >
-                        📋 Копировать
+                        {L('📋 Копировать', '📋 Copy')}
                       </button>
                     </div>
                   </div>
@@ -239,7 +254,10 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
               style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}
             >
               <div style={{ fontSize: 12, fontWeight: 800, color: ACCENT, lineHeight: 1.3 }}>
-                Реестр доказательности ({MG_EVIDENCE_ROWS.length} тегов)
+                {L(
+                  `Реестр доказательности (${MG_EVIDENCE_ROWS.length} тегов)`,
+                  `Evidence registry (${MG_EVIDENCE_ROWS.length} tags)`,
+                )}
               </div>
               {filteredEvidence.map((row) => (
                 <div key={row.id} data-mg-evidence={row.id} data-mg-level={row.level} style={entryStyle}>
@@ -261,9 +279,10 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
             data-ss="methodology-guide-disclaimer"
             style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}
           >
-            {
-              'Методика — образовательный ориентир приложения: часть параметров — настройки/эвристики (РКИ в соревновательной ТА по большинству тем отсутствуют), не медицинская рекомендация.'
-            }
+            {L(
+              'Методика — образовательный ориентир приложения: часть параметров — настройки/эвристики (РКИ в соревновательной ТА по большинству тем отсутствуют), не медицинская рекомендация.',
+              'The methodology is an educational guide of the app: some parameters are settings/heuristics (RCTs in competitive Olympic weightlifting are absent for most topics), not medical advice.',
+            )}
           </div>
         </div>
       </SectionCard>

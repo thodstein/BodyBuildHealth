@@ -1,4 +1,4 @@
-# Силовой планировщик ТА/стронгмена — отчёт о выполнении W1–W9 (2026-12-22)
+﻿# Силовой планировщик ТА/стронгмена — отчёт о выполнении W1–W9 (2026-12-22)
 
 > Итоговый отчёт цикла реализации по `docs/TA-PLANNER-TOP-PLAN-2026-12-21.md` (W1–W9). Код, тесты, CI и доки обновлены;
 > новых медицинских чисел/доз/PMID/URL без источника не добавлялось. ПЭД-слой не дозирует: `mrvMult = 1.00`, дозы не
@@ -303,3 +303,40 @@
   параллельная сессия уже закоммитила и запушила свои изменения (`1a2416355`…`ec40fd69b`, включая `8afb0633e
   fix(types): TempoPayload.explosive`), `origin/main == HEAD`; наш коммит лёг поверх и запушен fast-forward
   (обычный push, без force). Хэш — `git log -1`.
+
+## 9. `/max`-проход (23.12.2026, 09:00) — добивание остатков
+
+> Сводка — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §8; PED-12 — `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`.
+
+- **F-15:** покрытие RU/EN — 10 → **50 из 65** не-тестовых UI-файлов, **2564** `L()` (было 169), словарь 243 ключа
+  (+126). Переведены: 5 вынесенных компонентов; `SsWhyNodeView` (реактивный fallback через `useSsT()` на рендере);
+  `StrengthSportConstructor`/`StrengthSportPlanView`/`strength-sport-season-controller`/planview-хуки/
+  `useStrengthSportWizard`; 22 карточки/экрана; `StrengthSessionRunner`/`StrengthLogProgressCard`/`TaAuditCards`/
+  `StrengthPedContextCard`/`StrengthPainAdvisoryCard`/`StrengthTechniqueCard`/`StrengthMeetDay`/
+  `StrengthProgramCatalogScreen`. RU-вывод байт-в-байт; guard-атрибуты (`label="Время сессий"`, `label="Режим волны"`,
+  `aria-label="Дата пика"`, `Entry total (кг)`, `Фаза цикла`, `Объём masters`, `Категория IWF`, `aria-label="GPP,
+  недель"`, `aria-label="Переход, недель"`, `placeholder="кг"/"повт"/"RIR"`, `ariaLabel` попыток) оставлены
+  литералами; `ss-wave13`/`ss-wave-tire-season` расширены на `L('...')` без ослабления; `ss-i18n` — 10 файлов/
+  129 тестов (включая EN/RU CheckinCard и реактивность `SsWhyNodeView`).
+  Остаточная граница (не data/UI-хром): `strength-sport-params-schema`, `strength-sport-wizard-nav`,
+  `StrengthUI` label-maps, `StrengthGlossaryCard`/`StrengthCyclesGuideCard`, `strength-sport-input-summary`, helpers
+  и строки движков/рационале — RU (честно, без выдуманных EN-переводов справочных данных).
+- **PED-12:** `RECOMMENDATIONS_DB` — 46/86 `text` без препаратов/доз/интервалов/порогов, +2 теста в
+  `pharma-layer-ped12.test.ts` (37); `src/data` 40/486 passed; не тронуты `recId`/`riskId`/`level`/`title`/порядок.
+- **По ревью pass-5 (исправлено):** персист `plan.rationale`/`adaptations`/`nut.note` возвращён к каноническому
+  RU (EN на рендере); EN-утечки Constructor закрыты через `SS_WM_LABEL_EN`/`SS_MODE_EN`/`SS_GOAL_EN`/`SS_LEVEL_EN`/
+  `SS_MOBILITY_EN` и `L(ruLabel(ZONE_RU, zone))`; `useSsT().L` стабилизирован `useCallback([locale])`, wizard-
+  эффекты зависят от `L`; `shareOutcomeLabel(out, locale)` (export + 2 в season-controller); `attemptCardLine(input,
+  locale)` (движок + TaReferencePanel/PlanWlMeetCard); PED-гард усилен (`мин|сек|%|табл`, `N раз в`),
+  `REC_LIVER_FATTY_LOW` без минут; `ss-i18n` — 14 тестов. `reviewer`: P0/P1 нет, P2/P3 закрыты; `verifier`: **PASS**.
+- **Проверки `/max`-прохода:** `npm run type-check` → **EXIT 0** (121–133 с, в т.ч. после правок ревью);
+  `npm run verify:apk-design` → OK; `npm run verify:apk-ci` → OK; `npx prettier --check` по 57 файлам → clean;
+  `git diff --check` → 0; `npm run test:ta` (333 файла, `--maxForks=1`, финальный прогон после правок ревью, лог
+  `%TEMP%\opencode\ta-pass5b-testta.log`) → **333 passed / 4232 tests passed, EXIT 0** (643 с); таргетно после
+  последнего L-фикса ACWR-зон — 5 файлов/85 тестов passed; `node e2e/ta-planner-smoke.mjs` → **EXIT 0**,
+  `TA plan flow ... passed, 0 page/React errors.`; визуальный QA (`%TEMP%\opencode\ta-visual-2026-12-22.mjs`) →
+  `ok: true`, 6 скриншотов, overflow 0, `pageErrors: 0`, `fatalConsole: 0`.
+- **Коммит и пуш `/max`-прохода:** только файлы прохода (F-15 UI-файлы, `support-category-data.ts`,
+  `pharma-layer-ped12.test.ts`, `PHARMA-LAYER-PED12-AUDIT`, TA-доки); чужие WIP (TrainingScreen-зона, `.opencode/*`,
+  `AGENTS.md`, `docs/AGENTS-MEMORY.md`, `planner-bridge.ts`, `tsc-out.txt` и т.п.) не включались; коммит поверх
+  актуального `origin/main`, push fast-forward без force; хэш — `git log -1`.

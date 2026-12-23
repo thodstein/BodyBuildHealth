@@ -21,7 +21,7 @@ type Props = {
 };
 
 export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
-  const { L } = useSsT();
+  const { locale, L } = useSsT();
   if (!(
     plan.mode === 'weightlifting' &&
     (plan.workMax.snatch || 0) > 0 &&
@@ -83,7 +83,7 @@ export const PlanWlMeetCard: React.FC<Props> = ({ plan, bodyweight, sex }) => {
           </Badge>
         </div>
         <div style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.5 }}>
-          ⏱ {attemptCardLine()}{' '}
+          ⏱ {attemptCardLine({}, locale)}{' '}
           {L('· 2:00 при двух подряд · уменьшение веса — только до старта таймера (TCRR 6.6.7-6.6.12)')}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

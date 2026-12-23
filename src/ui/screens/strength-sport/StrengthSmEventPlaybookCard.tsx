@@ -18,6 +18,7 @@ import {
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
 import { Badge, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthSmEventPlaybookCardProps {
   /** Открыта ли карточка по умолчанию (справочник всегда можно свернуть/развернуть). */
@@ -89,6 +90,7 @@ function EventEntry({
   entry: SmEventPlaybookEntry;
   onCopy: (id: string, label: string, text: string) => void;
 }) {
+  const { L } = useSsT();
   return (
     <article data-sm-event-id={entry.id} data-sm-event-kind={entry.eventClass} style={entryStyle}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -97,11 +99,13 @@ function EventEntry({
         <Badge>{entry.format}</Badge>
       </div>
       {entry.implements.length > 0 && (
-        <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>Инвентарь: {entry.implements.join('; ')}</div>
+        <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
+          {L('Инвентарь:', 'Equipment:')} {entry.implements.join('; ')}
+        </div>
       )}
 
       <div data-sm-event-section="setup" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <div style={SECTION_LABEL_STYLE}>Сетап</div>
+        <div style={SECTION_LABEL_STYLE}>{L('Сетап', 'Setup')}</div>
         <ol style={LIST_STYLE}>
           {entry.setup.map((item, i) => (
             <li key={i} style={ITEM_STYLE}>
@@ -112,7 +116,7 @@ function EventEntry({
       </div>
 
       <div data-sm-event-section="steps" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <div style={SECTION_LABEL_STYLE}>Шаги</div>
+        <div style={SECTION_LABEL_STYLE}>{L('Шаги', 'Steps')}</div>
         <ol style={LIST_STYLE}>
           {entry.steps.map((item, i) => (
             <li key={i} style={ITEM_STYLE}>
@@ -132,7 +136,7 @@ function EventEntry({
       </div>
 
       <div data-sm-event-section="mistakes" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <div style={SECTION_LABEL_STYLE}>Типичные ошибки</div>
+        <div style={SECTION_LABEL_STYLE}>{L('Типичные ошибки', 'Common mistakes')}</div>
         {entry.mistakes.map((item, i) => (
           <div key={i} style={ITEM_STYLE}>
             ⚠ {item}
@@ -141,12 +145,12 @@ function EventEntry({
       </div>
 
       <div data-sm-event-section="progression" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <div style={SECTION_LABEL_STYLE}>Прогрессия</div>
+        <div style={SECTION_LABEL_STYLE}>{L('Прогрессия', 'Progression')}</div>
         <div style={ITEM_STYLE}>{entry.progression}</div>
       </div>
 
       <div data-sm-event-section="safety" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <div style={SECTION_LABEL_STYLE}>Безопасность</div>
+        <div style={SECTION_LABEL_STYLE}>{L('Безопасность', 'Safety')}</div>
         {entry.safety.map((item, i) => (
           <div key={i} style={ITEM_STYLE}>
             • {item}
@@ -155,12 +159,12 @@ function EventEntry({
       </div>
 
       <div data-sm-event-section="rules" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <div style={SECTION_LABEL_STYLE}>Регламент</div>
+        <div style={SECTION_LABEL_STYLE}>{L('Регламент', 'Rules')}</div>
         <div style={ITEM_STYLE}>{entry.rulesLine}</div>
       </div>
 
       <div data-sm-event-source style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}>
-        источник: {evidenceTagText(smEventPlaybookEvidenceTag(entry))}
+        {L('источник:', 'source:')} {evidenceTagText(smEventPlaybookEvidenceTag(entry))}
       </div>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -168,11 +172,11 @@ function EventEntry({
           type="button"
           data-ss="sm-event-book-copy"
           data-copy-id={entry.id}
-          aria-label={`Скопировать: ${entry.label}`}
+          aria-label={L(`Скопировать: ${entry.label}`, `Copy: ${entry.label}`)}
           onClick={() => onCopy(entry.id, entry.label, formatSmEventPlaybook(entry))}
           style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
         >
-          📋 Копировать
+          {L('📋 Копировать', '📋 Copy')}
         </button>
       </div>
     </article>
@@ -180,6 +184,7 @@ function EventEntry({
 }
 
 export const StrengthSmEventPlaybookCard: React.FC<StrengthSmEventPlaybookCardProps> = ({ defaultOpen = true }) => {
+  const { L } = useSsT();
   const [query, setQuery] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
   const copySeqRef = React.useRef(0);
@@ -202,24 +207,30 @@ export const StrengthSmEventPlaybookCard: React.FC<StrengthSmEventPlaybookCardPr
     <div data-ss="sm-event-book">
       <SectionCard
         icon="🪨"
-        title="Справочник стронг-ивентов"
-        subtitle="техника · сетап · ошибки · прогрессия · безопасность"
+        title={L('Справочник стронг-ивентов', 'Strongman event playbook')}
+        subtitle={L(
+          'техника · сетап · ошибки · прогрессия · безопасность',
+          'technique · setup · mistakes · progression · safety',
+        )}
         strong
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
-        summary={`${SM_EVENT_PLAYBOOK.length} ивентов · ${SOURCE_COUNT} источников/фаз`}
+        summary={L(
+          `${SM_EVENT_PLAYBOOK.length} ивентов · ${SOURCE_COUNT} источников/фаз`,
+          `${SM_EVENT_PLAYBOOK.length} events · ${SOURCE_COUNT} sources/phases`,
+        )}
       >
         <div style={cardStyle}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
-            Поиск по ивентам
+            {L('Поиск по ивентам', 'Search events')}
             <input
               type="search"
               data-ss="sm-event-book-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Поиск: йок, фермер, камень…"
-              aria-label="Поиск по ивентам стронга"
+              placeholder={L('Поиск: йок, фермер, камень…', 'Search: yoke, farmer, stone…')}
+              aria-label={L('Поиск по ивентам стронга', 'Search strongman events')}
               style={{ ...INPUT, minHeight: 44, padding: '10px 12px', fontSize: 16 }}
             />
           </label>
@@ -230,7 +241,10 @@ export const StrengthSmEventPlaybookCard: React.FC<StrengthSmEventPlaybookCardPr
             aria-live="polite"
             style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
           >
-            Показано {entries.length} из {SM_EVENT_PLAYBOOK.length} ивентов
+            {L(
+              `Показано ${entries.length} из ${SM_EVENT_PLAYBOOK.length} ивентов`,
+              `Showing ${entries.length} of ${SM_EVENT_PLAYBOOK.length} events`,
+            )}
           </div>
 
           {copyStatus && (
@@ -241,13 +255,15 @@ export const StrengthSmEventPlaybookCard: React.FC<StrengthSmEventPlaybookCardPr
               aria-live="polite"
               style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
             >
-              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+              {copyStatus.ok
+                ? L(`Скопировано: ${copyStatus.label}`, `Copied: ${copyStatus.label}`)
+                : L('Не удалось скопировать — буфер недоступен', 'Copy failed — clipboard unavailable')}
             </span>
           )}
 
           {entries.length === 0 && (
             <div data-ss="sm-event-book-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-              Ничего не найдено — попробуйте другое название ивента.
+              {L('Ничего не найдено — попробуйте другое название ивента.', 'Nothing found — try another event name.')}
             </div>
           )}
 
@@ -259,7 +275,10 @@ export const StrengthSmEventPlaybookCard: React.FC<StrengthSmEventPlaybookCardPr
             data-ss="sm-event-book-disclaimer"
             style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}
           >
-            {DISCLAIMER_TEXT}
+            {L(
+              DISCLAIMER_TEXT,
+              'Educational coaching guide, not the rules of specific competitions and not medical advice; the contest sets the rules (weight/distance/limit/turn).',
+            )}
           </div>
         </div>
       </SectionCard>

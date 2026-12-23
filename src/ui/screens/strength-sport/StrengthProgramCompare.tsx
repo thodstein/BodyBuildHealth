@@ -10,6 +10,7 @@ import {
   type StrengthSportProgramCatalogItem,
 } from '../../../engines/strength-sport/strength-sport-program-catalog.engine';
 import { BTN_SMALL, GLASS_BORDER, RADIUS_MD, SEPARATOR, TEXT_1, TEXT_2 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthProgramCompareProps {
   items: StrengthSportProgramCatalogItem[];
@@ -64,6 +65,7 @@ const tdStyle: React.CSSProperties = {
 };
 
 export const StrengthProgramCompare: React.FC<StrengthProgramCompareProps> = ({ items, onClose }) => {
+  const { L } = useSsT();
   const list = (Array.isArray(items) ? items : []).filter(Boolean);
   if (list.length < 2) {
     return (
@@ -71,21 +73,21 @@ export const StrengthProgramCompare: React.FC<StrengthProgramCompareProps> = ({ 
         data-ss="catalog-compare-panel"
         data-empty="true"
         role="region"
-        aria-label="Сравнение программ"
+        aria-label={L('Сравнение программ', 'Program comparison')}
         style={panelStyle}
       >
         <div data-ss="catalog-compare-empty" role="status" style={{ fontSize: 13, color: TEXT_2, lineHeight: 1.45 }}>
-          Для сравнения параметров нужно выбрать две программы.
+          {L('Для сравнения параметров нужно выбрать две программы.', 'Select two programs to compare parameters.')}
         </div>
         {onClose ? (
           <button
             type="button"
             data-ss="catalog-compare-close"
-            aria-label="Закрыть сравнение программ"
+            aria-label={L('Закрыть сравнение программ', 'Close program comparison')}
             onClick={onClose}
             style={{ ...BTN_SMALL, minHeight: 44 }}
           >
-            Закрыть
+            {L('Закрыть', 'Close')}
           </button>
         ) : null}
       </section>
@@ -94,7 +96,12 @@ export const StrengthProgramCompare: React.FC<StrengthProgramCompareProps> = ({ 
 
   const cmp = compareProgramCatalog(list[0], list[1], list[2]);
   return (
-    <section data-ss="catalog-compare-panel" role="region" aria-label="Сравнение программ" style={panelStyle}>
+    <section
+      data-ss="catalog-compare-panel"
+      role="region"
+      aria-label={L('Сравнение программ', 'Program comparison')}
+      style={panelStyle}
+    >
       <div
         style={{
           display: 'flex',
@@ -105,15 +112,17 @@ export const StrengthProgramCompare: React.FC<StrengthProgramCompareProps> = ({ 
           minWidth: 0,
         }}
       >
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, lineHeight: 1.3, color: TEXT_1 }}>Сравнение программ</h2>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, lineHeight: 1.3, color: TEXT_1 }}>
+          {L('Сравнение программ', 'Program comparison')}
+        </h2>
         <button
           type="button"
           data-ss="catalog-compare-close"
-          aria-label="Закрыть сравнение программ"
+          aria-label={L('Закрыть сравнение программ', 'Close program comparison')}
           onClick={() => onClose?.()}
           style={{ ...BTN_SMALL, minHeight: 44 }}
         >
-          Закрыть
+          {L('Закрыть', 'Close')}
         </button>
       </div>
 
@@ -134,7 +143,7 @@ export const StrengthProgramCompare: React.FC<StrengthProgramCompareProps> = ({ 
           <thead>
             <tr>
               <th scope="col" style={thStyle}>
-                Показатель
+                {L('Показатель', 'Metric')}
               </th>
               {cmp.items.map((item) => (
                 <th key={item.id} scope="col" style={thStyle}>

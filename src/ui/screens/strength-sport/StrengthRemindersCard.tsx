@@ -13,11 +13,14 @@ import {
   type SSSyncRemindersResult,
 } from '../../../engines/strength-sport/strength-sport-reminders.engine';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, BTN_SMALL } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthRemindersCardProps {
   plan: StrengthSportPlan | null;
   syncImpl?: typeof syncSSReminders;
 }
+
+type Translate = (ru: string, en?: string) => string;
 
 const KIND_RU: Record<SSReminder['kind'], string> = {
   session: 'Тренировка',
@@ -25,19 +28,34 @@ const KIND_RU: Record<SSReminder['kind'], string> = {
   competition: 'Старт',
 };
 
+const KIND_EN: Record<SSReminder['kind'], string> = {
+  session: 'Workout',
+  weigh_in: 'Weigh-in',
+  competition: 'Competition',
+};
+
 function shortTime(atISO: string): string {
   return atISO.length >= 16 ? atISO.slice(11, 16) : '';
 }
 
-function statusText(res: SSSyncRemindersResult): string {
-  if (res.status === 'scheduled') return `Запланировано: ${res.scheduled}`;
-  if (res.status === 'denied') return res.note || 'Разрешение на уведомления не выдано — включите в настройках';
-  if (res.status === 'error') return res.note || 'Не удалось запланировать напоминания';
-  if (res.status === 'preview') return res.note || 'Превью расписания';
-  return res.note || 'Локальные уведомления недоступны';
+function statusText(res: SSSyncRemindersResult, L: Translate): string {
+  if (res.status === 'scheduled') return L(`Запланировано: ${res.scheduled}`, `Scheduled: ${res.scheduled}`);
+  if (res.status === 'denied')
+    return (
+      res.note ||
+      L(
+        'Разрешение на уведомления не выдано — включите в настройках',
+        'Notification permission was not granted — enable it in settings',
+      )
+    );
+  if (res.status === 'error')
+    return res.note || L('Не удалось запланировать напоминания', 'Failed to schedule reminders');
+  if (res.status === 'preview') return res.note || L('Превью расписания', 'Schedule preview');
+  return res.note || L('Локальные уведомления недоступны', 'Local notifications are unavailable');
 }
 
 export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ plan, syncImpl }) => {
+  const { L } = useSsT();
   const reminders = React.useMemo(() => buildSSReminderPlan(plan), [plan]);
   const [status, setStatus] = React.useState<SSSyncRemindersResult | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -56,7 +74,7 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
         status: 'error',
         scheduled: 0,
         ids: [],
-        note: 'Не удалось включить напоминания (ошибка)',
+        note: L('Не удалось включить напоминания (ошибка)', 'Failed to enable reminders (error)'),
         reminders,
       });
     } finally {
@@ -70,9 +88,13 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
     setStatus(null);
     try {
       const res = await cancelSSReminders();
-      setCancelMsg(res.cancelled > 0 ? `Отменено: ${res.cancelled}` : 'Активных напоминаний нет');
+      setCancelMsg(
+        res.cancelled > 0
+          ? L(`Отменено: ${res.cancelled}`, `Cancelled: ${res.cancelled}`)
+          : L('Активных напоминаний нет', 'No active reminders'),
+      );
     } catch {
-      setCancelMsg('Не удалось отменить напоминания');
+      setCancelMsg(L('Не удалось отменить напоминания', 'Failed to cancel reminders'));
     } finally {
       setBusy(false);
     }
@@ -82,22 +104,31 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
     <div data-ss="reminders-card">
       <SectionCard
         icon="⏰"
-        title="Напоминания"
-        subtitle="локальные уведомления (APK) · превью расписания в веб"
+        title={L('Напоминания', 'Reminders')}
+        subtitle={L(
+          'локальные уведомления (APK) · превью расписания в веб',
+          'local notifications (APK) · schedule preview on web',
+        )}
         collapsible
         lazyBody
         defaultOpen={false}
-        summary={`${reminders.length} напоминаний`}
+        summary={L(
+          `${reminders.length} напоминаний`,
+          `${reminders.length} ${reminders.length === 1 ? 'reminder' : 'reminders'}`,
+        )}
       >
         {reminders.length === 0 ? (
           <div data-reminders-empty style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-            Нет будущих напоминаний в горизонте 21 дн. Напоминания — помощник, не медицинская рекомендация.
+            {L(
+              'Нет будущих напоминаний в горизонте 21 дн. Напоминания — помощник, не медицинская рекомендация.',
+              'No upcoming reminders within 21 days. Reminders are an aid, not medical advice.',
+            )}
           </div>
         ) : (
           <div
             style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
             role="list"
-            aria-label="Ближайшие напоминания"
+            aria-label={L('Ближайшие напоминания', 'Upcoming reminders')}
           >
             {reminders.slice(0, 8).map((r) => (
               <div
@@ -121,21 +152,25 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
               >
                 <Highlight>{`${r.dateISO} · ${shortTime(r.atISO)}`}</Highlight>
                 <span style={{ flex: 1, minWidth: 120, fontWeight: 700 }}>{r.title}</span>
-                <Badge>{KIND_RU[r.kind] ?? r.kind}</Badge>
+                <Badge>{L(KIND_RU[r.kind] ?? r.kind, KIND_EN[r.kind] ?? r.kind)}</Badge>
               </div>
             ))}
             {reminders.length > 8 && (
               <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
-                Показаны 8 из {reminders.length} — полный список в календаре и .ics.
+                {L(
+                  `Показаны 8 из ${reminders.length} — полный список в календаре и .ics.`,
+                  `Showing 8 of ${reminders.length} — see the full list in the calendar and .ics.`,
+                )}
               </div>
             )}
           </div>
         )}
 
         <InfoBanner tone="info">
-          В APK — локальные уведомления (приходят в фоне). В веб/TG напоминания не отправляются — используйте календарь
-          и .ics. Время тренировок 09:00/18:00, старта 09:00, взвешивания 07:00 — условное, уточните расписание.
-          Напоминания — помощник, не медицинская рекомендация.
+          {L(
+            'В APK — локальные уведомления (приходят в фоне). В веб/TG напоминания не отправляются — используйте календарь и .ics. Время тренировок 09:00/18:00, старта 09:00, взвешивания 07:00 — условное, уточните расписание. Напоминания — помощник, не медицинская рекомендация.',
+            'In APK — local notifications (arrive in the background). On web/TG reminders are not sent — use the calendar and .ics. Session times 09:00/18:00, competition 09:00 and weigh-in 07:00 are tentative — check the schedule. Reminders are an aid, not medical advice.',
+          )}
         </InfoBanner>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -146,7 +181,7 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
             disabled={!plan || busy}
             style={{ ...BTN_SMALL, minHeight: 44, opacity: !plan || busy ? 0.5 : 1 }}
           >
-            Включить напоминания
+            {L('Включить напоминания', 'Enable reminders')}
           </button>
           <button
             type="button"
@@ -161,7 +196,7 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
               opacity: busy ? 0.5 : 1,
             }}
           >
-            Выключить
+            {L('Выключить', 'Disable')}
           </button>
         </div>
 
@@ -172,7 +207,7 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
             aria-live="polite"
             style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}
           >
-            {statusText(status)}
+            {statusText(status, L)}
           </div>
         )}
         {cancelMsg && (

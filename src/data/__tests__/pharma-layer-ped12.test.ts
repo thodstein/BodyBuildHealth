@@ -22,7 +22,7 @@ import {
 } from '../../engines/pharma-interactions.engine';
 import { getSmartAssistantResponse, queryAssistant } from '../../engines/assistant.engine';
 import { DRUG_INTERACTIONS } from '../drug-interactions';
-import { PHARMA_DETAILS } from '../support-category-data';
+import { PHARMA_DETAILS, RECOMMENDATIONS_DB } from '../support-category-data';
 
 const ALLOWED_PMIDS = [
   '42696286', // Grant 2026, Society for Endocrinology position statement
@@ -440,6 +440,71 @@ describe('PED-12 follow-up: фарм-советы без конкретных д
         expect(s, `${e.id}`).not.toMatch(NUMERIC_ADVICE_RE);
         expect(s, `${e.id}`).not.toMatch(/каждые|ежедневно/i);
       }
+    }
+  });
+});
+
+// PED-12 follow-up: RECOMMENDATIONS_DB — только безопасные/врач-направленные советы,
+// без доз/интервалов/порогов и назначений конкретных препаратов/протоколов.
+const RECOMMENDATIONS_NUMERIC_RE = new RegExp(
+  [
+    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:мг|мкг|г|мл|л|МЕ|Ед|IU|мин|сек|%|табл\\.?)(?![А-Яа-яЁё])',
+    '(?:каждые|каждую|раз в)\\s+\\d+',
+    '\\d+\\s*раз(?:а)?\\s+в',
+    '[<>≥≤]\\s*\\d+',
+    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:нед[а-яё]*|дн[а-яё]*|сут[а-яё]*|час[а-яё]*|ч(?![А-Яа-яЁё])|мес[а-яё]*)',
+    '\\d+(?:\\s*[-–—]\\s*\\d+)?\\s*(?:р|×|x)\\s*/\\s*(?:нед[а-яё]*|сут[а-яё]*|день|дн[а-яё]*)',
+    '\\d+\\s*/\\s*\\d+',
+    'не более\\s+\\d+',
+    'ежедневно',
+  ].join('|'),
+  'i',
+);
+
+const RECOMMENDATIONS_PRESCRIPTION_RE = new RegExp(
+  [
+    'ХГЧ|\\bhCG\\b',
+    'анастрозол',
+    'кломид|кломифен',
+    'каберголин',
+    'финастерид',
+    'аспирин',
+    '\\bNAC\\b',
+    'фенибут',
+    'мелатонин',
+    'L-треонат',
+    'гепатопротектор',
+    'антикоагулянт',
+    'УДХК|урсосан',
+    'тамоксифен',
+    'статин',
+    'метформин',
+    'антидепрессант',
+    'BPC-157',
+    'цитрат калия',
+    'НПВС',
+    '(?:^|[^А-Яа-яЁё])АИ(?:$|[^А-Яа-яЁё])',
+    'сдача крови',
+    '(?:длительная|экстренная)\\s+пкт',
+    'омега-3\\s*\\d',
+    'кровопускание[^.;]{0,20}\\d',
+    '(?:снизить|снизь|снижение)\\s+доз',
+    'отменить\\s+(?:тренболон|препарат|курс)',
+  ].join('|'),
+  'i',
+);
+
+describe('PED-12 follow-up: RECOMMENDATIONS_DB без доз/интервалов/порогов и назначений препаратов', () => {
+  it('все 86 записей: title+text без доз/единиц/интервалов/порогов/ежедневно', () => {
+    expect(RECOMMENDATIONS_DB).toHaveLength(86);
+    for (const r of RECOMMENDATIONS_DB) {
+      expect(`${r.title} ${r.text}`, r.recId).not.toMatch(RECOMMENDATIONS_NUMERIC_RE);
+    }
+  });
+
+  it('все записи: title+text без конкретных препаратов и протоколов (ХГЧ/анастрозол/кломид/аспирин/NAC/... )', () => {
+    for (const r of RECOMMENDATIONS_DB) {
+      expect(`${r.title} ${r.text}`, r.recId).not.toMatch(RECOMMENDATIONS_PRESCRIPTION_RE);
     }
   });
 });

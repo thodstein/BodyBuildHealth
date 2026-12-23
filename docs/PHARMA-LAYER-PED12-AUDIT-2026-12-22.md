@@ -1,4 +1,4 @@
-# PED-12 — ревизия фарм-слоя (`repo_pharma`/поддерживающие базы) по §4.7 (2026-12-22)
+﻿# PED-12 — ревизия фарм-слоя (`repo_pharma`/поддерживающие базы) по §4.7 (2026-12-22)
 
 > Закрывает отложенный пункт `PED-12` (P3) из `docs/TA-PLANNER-PED-LAYER-2026-12-21.md` §4.7/§6.
 > Планировщик ТА/стронгмена не дозирует ПЭД (`mrvMult = 1.00`, дозы не назначаются); этот документ —
@@ -149,10 +149,15 @@
   «дневник самонаблюдения»; тест-гард расширен проверкой `PHARMA_DETAILS` AAS/ПКТ записей
   (`support-category-data.ts`) и запретом «ежедневно» в `conditional`/`assayWarnings` (числовые `N р/сут` уже
   ловятся `NUMERIC_ADVICE_RE`).
+- `/max` добор (23.12.2026): `RECOMMENDATIONS_DB` в `support-category-data.ts` — переписаны `text` у 46 из 86
+  записей (все, где были препараты/дозы/интервалы/пороги: NAC, УДХК, аспирин, ХГЧ, анастрозол, кломифен, финастерид,
+  фенибут, мелатонин, L-треонат, омега-3 с дозой, кровопускание с объёмом, «HCT >54%», «ПСА >4», «2г/кг» и т.п.)
+  → врач-направленные/безопасные формулировки без доз и протоколов; `recId`/`riskId`/`level`/`title`/порядок и
+  остальные массивы не менялись. Обычные БАД/лайфстайл-упоминания без доз (витамины, магний, омега-3) сохранены.
 
 ### 2.9. Новый тест-гард
 
-`src/data/__tests__/pharma-layer-ped12.test.ts` (**35 тестов**): запрет строк «сустав/коллаген» и `COLLAGEN_SYNTHESIS`
+`src/data/__tests__/pharma-layer-ped12.test.ts` (**37 тестов**): запрет строк «сустав/коллаген» и `COLLAGEN_SYNTHESIS`
 у нандролона, «экстремальн»/недоказанных интервалов у тренболона, `caberg` не synergy/conflict; `trena.name`
 содержит `Turinabol` и `resolvePedAlias('turinabol') === 'trena'`; уровни `C` + маркеры для 8 ПКТ-препаратов;
 `pct-serm`/`pct-hcg-bridge` уровень `C` и PMID; `EVIDENCE_DOSAGES` off-label/низкое качество; `PED_CLASS_MATRIX`
@@ -161,11 +166,14 @@
 anastrozole+statin без «каждые 4 нед»; описания/инструкции всех записей `PHARMA_DB` без
 `T½~`/«Курс до N нед»/«>100 Ед/л»; все `checkDrugInteractions`/`getClassInstructions`/`getCourseRecommendations`
 на мульти-курсах и ответы `assistant.engine` без доз/интервалов/порогов; `support-category-data` AAS/ПКТ записи
-без collagen/joint/T½/доз-режимов; PMID в изменённых источниках — только из верифицированного списка §8.
+без collagen/joint/T½/доз-режимов; `RECOMMENDATIONS_DB` (86 записей) без доз/единиц/интервалов/порогов/«ежедневно»
+и без конкретных рецептурных препаратов/протоколов (2 теста); PMID в изменённых источниках — только из
+верифицированного списка §8.
 
 ## 3. Проверки
 
-- `npx vitest run src/data/__tests__/pharma-layer-ped12.test.ts` → **35 passed**; `src/data` — **40 файлов / 484 теста passed**.
+- `npx vitest run src/data/__tests__/pharma-layer-ped12.test.ts` → **35 passed** (37 после `/max`-добора
+  `RECOMMENDATIONS_DB` 23.12.2026); `src/data` — **40 файлов / 484 теста passed** (486 после добора).
 - `npx vitest run` по 16 связанным файлам (`pharma-catalog-audit`, `e2-one-scale`, `evidence-dosage-ul-refs`,
   `support-dose-source-debt`, `interactions-calculator`, `support-protocol-audit`, `support-dose-evidence`,
   `support-calc-e2e`, `support-calc-ped-e2e`, `support-phase-labs`, `ped-catalog-audit`, `mapper-female-aas`,
@@ -201,11 +209,11 @@ anastrozole+statin без «каждые 4 нед»; описания/инстр
   Кодовые пороги-триггеры (`doseValue > 500`, `totalDose > 1000` и т.п.) сохранены намеренно как условия
   срабатывания алертов. В `pharma-interactions.engine.ts`/`assistant.engine.ts`/`ped-class-matrix.ts`/
   `support-category-data.ts` (AAS/ПКТ) доз/интервалов/порогов-рекомендаций больше нет.
-- **Вне зоны PED-12 (честно, не правилось в этом проходе):** `RECOMMENDATIONS_DB` в `support-category-data.ts`
-  (используется `RiskScreen`/`master-db`, не планировщиком и не `repo_pharma`) содержит легаси-тексты
-  риск-рекомендаций с конкретными препаратами/дозами (напр. «ХГЧ 500 МЕ 2р/нед», «Анастрозол 0.25–0.5 мг»,
-  «Аспирин 100 мг/день») — это отдельная фарма-зона/экран рисков, не ПЭД-слой ТА-планировщика; зафиксировано как
-  кандидат следующей фарм-волны. Также в `drug-interactions.ts` остаются общие интервалы мониторинга для
+- **`RECOMMENDATIONS_DB`** (используется `RiskScreen`/`master-db`) — `/max`-добором 23.12.2026 переписаны 46/86
+  `text` без препаратов/доз/интервалов/порогов (см. §2.8), добавлен 2-тестовый гард; остаточные легаси-дозы в
+  других фарм-экранах/движках вне PED-12 (напр. `SupportScreen_parts`, `FertilityPCTScreen`, `recommendation-engine`,
+  `system-mechanisms`, `support-stacks-*`, `support-plan`) не входят в зону планировщика ТА/стронга и не правились —
+  отдельная фарм-волна `aas-medicine`. В `drug-interactions.ts` остаются общие интервалы мониторинга для
   лекарственных пар вне AAS/ПКТ (варфарин/МНО, K⁺/АД, тиазиды).
 - **Живой PubMed/DailyMed** 22.12.2026 недоступен (DNS) — верификация опирается на уже проверенный список §8
   (`TA-PLANNER-PED-LAYER-2026-12-21.md`, проверено 21.12.2026).

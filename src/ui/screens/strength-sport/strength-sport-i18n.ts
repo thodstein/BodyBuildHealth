@@ -7,6 +7,7 @@
  * выдумывается). Глубокие легаси-блоки пока RU-only — это зафиксировано как
  * остаток, а не выдаётся за полный EN.
  */
+import { useCallback } from 'react';
 import { getLocale, pick, setLocale, useLocale, type Locale } from '../../../data/interactions-labels';
 
 export { getLocale, pick, setLocale, useLocale, type Locale };
@@ -206,6 +207,166 @@ export const SS_EN_DICT: Record<string, string> = {
   Рывок: 'Snatch',
   Толчок: 'Clean & Jerk',
   'от ПМ': 'of 1RM',
+
+  // ── Шаг «Экспорт»: сезон и мультистарт (StrengthSportSeasonCard) ──
+  '✦ Сезон 2 пика': '✦ 2-peak season',
+  'Два пика: «Год из циклов» или «Профессиональный сезон»': 'Two peaks: “Year from cycles” or “Pro season”',
+  'Сезон — один поток: «Год из циклов» / «Профессиональный сезон» / «Сезон из 2–3 стартов»; «Сезон 2 пика» — быстрый стронг-вариант.':
+    'Season is a single flow: “Year from cycles” / “Pro season” / “Season from 2–3 meets”; “2-peak season” is a quick strongman option.',
+  'Мультистарт: 2–3 старта': 'Multi-meet: 2–3 meets',
+  'Дата 2-го старта': 'Date of 2nd meet',
+  'Дата 3-го старта': 'Date of 3rd meet',
+  '🗓 Собрать сезон из 2–3 стартов': '🗓 Build season from 2–3 meets',
+  'Профессиональный сезон ТА/стронг': 'Pro season WL/strongman',
+  'Фазы → циклы: GPP → база → наращивание → пик → тейпер → переход':
+    'Phases → cycles: GPP → base → build → peak → taper → transition',
+  'подбор блоков под цель, уровень и дату старта': 'block selection for the goal, level and meet date',
+  'Пресет сезона': 'Season preset',
+  'Авто (по цели и старту)': 'Auto (by goal and meet date)',
+  'планировщик выберет сам': 'planner picks automatically',
+  'Горизонт сезона, нед': 'Season horizon, wks',
+  'Горизонт сезона, недель': 'Season horizon, weeks',
+  'Цели по блокам': 'Block targets',
+  'свои недели на каждую фазу': 'custom weeks per phase',
+  'Сумма задаёт горизонт; тейпер ограничен 2 нед; при датах старта цели игнорируются.':
+    'The sum sets the horizon; taper is capped at 2 wks; with meet dates, targets are ignored.',
+  '🧭 Рассчитать сезон': '🧭 Calculate season',
+  'Параметры изменились — нажмите «Рассчитать»': 'Parameters changed — press “Calculate”',
+  'Собрать сезон недоступно: параметры изменились — нажмите «Рассчитать»':
+    'Building the season is unavailable: parameters changed — press “Calculate”',
+  '✦ Собрать сезон': '✦ Build season',
+  '🔁 Параметры изменились — нажмите «Рассчитать», чтобы обновить сезон (сборка устаревшего сезона недоступна).':
+    '🔁 Parameters changed — press “Calculate” to refresh the season (building a stale season is unavailable).',
+  '📥 Открыть': '📥 Open',
+  '⎙ Копировать': '⎙ Copy',
+  '🖨 Печать': '🖨 Print',
+  'Сезон сброшен': 'Season reset',
+  '✕ Сброс': '✕ Reset',
+  '🧪 Методика:': '🧪 Methodology:',
+
+  // ── Шаг «Экспорт» (StrengthSportExportStep) ──
+  'Пока пусто': 'Nothing here yet',
+  'Соберите план — откроются файлы, печать и год': 'Build a plan — files, print and year will open',
+  'Выдача строится после сборки плана на шаге «5 План».':
+    'Output is built after assembling the plan on the “5 Plan” step.',
+  'CSV · XLSX · ICS · печать': 'CSV · XLSX · ICS · print',
+  'Год · сезон · ICS': 'Year · season · ICS',
+  '⚠ Подтвердите демо-веса — план на placeholder-базе': '⚠ Confirm demo weights — the plan is on a placeholder base',
+  '☁ Поставлено в очередь синхронизации': '☁ Queued for sync',
+  '☁ Облако не настроено в этой сборке': '☁ Cloud is not configured in this build',
+  '⚠ Ошибка синхронизации — попробуйте позже': '⚠ Sync error — try again later',
+  '☁ Облако недоступно: войдите через Telegram или привяжите аккаунт':
+    '☁ Cloud unavailable: sign in via Telegram or link an account',
+  '☁ В облако': '☁ To cloud',
+  'Подтвердите демо-веса': 'Confirm demo weights',
+  '✦ В программу': '✦ To program',
+  '🧑‍🏫 Пакет тренеру': '🧑‍🏫 Coach package',
+  '📥 Импорт плана': '📥 Import plan',
+  'Импорт плана JSON/CSV': 'Import plan JSON/CSV',
+
+  // ── Шаг «Качество»: слабые точки и симулятор (StrengthSportQualityStep) ──
+  'Слабые точки': 'Weak points',
+  'Объём ×1.15 на выбранные зоны': 'Volume ×1.15 for selected zones',
+  'не выбраны — план сбалансирован': 'none selected — plan is balanced',
+  'Рывок: отрыв (0-20°)': 'Snatch: off the floor (0-20°)',
+  'Рывок: середина тяги (колено)': 'Snatch: mid-pull (knee)',
+  'Рывок: уход под штангу': 'Snatch: pull under',
+  'Рывок: фиксация в седе': 'Snatch: catch in squat',
+  'Рывок: оверхед стабильность': 'Snatch: overhead stability',
+  'Взятие: отрыв': 'Clean: off the floor',
+  'Взятие: середина': 'Clean: mid',
+  'Взятие: уход в сед': 'Clean: catch in squat',
+  'Толчок: подсед': 'Jerk: dip',
+  'Толчок: выталкивание': 'Jerk: drive',
+  'Толчок: фиксация': 'Jerk: lockout',
+  'Присед: внизу (глубина)': 'Squat: bottom (depth)',
+  'Присед: середина': 'Squat: mid',
+  'Тяга: старт': 'Pull: start',
+  'Тяга: замок': 'Pull: lockout',
+  'Жим/лог: старт': 'Press/log: start',
+  'Лог: дип 8-12 см': 'Log: dip 8-12 cm',
+  'Лог: драйв (выталкивание)': 'Log: drive',
+  'Лог: локаут (фиксация)': 'Log: lockout',
+  'Лог: заброс (clean/lap)': 'Log: clean/lap',
+  'Йок: съём (пикап)': 'Yoke: pick-up',
+  'Йок: ходьба 20м': 'Yoke: 20 m walk',
+  'Йок: разворот 180°': 'Yoke: 180° turn',
+  'Фермер: съём': 'Farmers: pick-up',
+  'Фермер: переноска 40м': 'Farmers: 40 m carry',
+  'Фермер: хват (лимитер)': 'Farmers: grip (limiter)',
+  'Камень: отрыв от пола': 'Stone: lift off floor',
+  'Камень: lap 2с (на колени)': 'Stone: 2 s lap (to knees)',
+  'Камень: загрузка 120-150см': 'Stone: load 120-150 cm',
+  'Хват: support/pinch/crush': 'Grip: support/pinch/crush',
+  'Кор: brace + QL': 'Core: brace + QL',
+  'Кондиция: medley 30-60с': 'Conditioning: medley 30-60 s',
+  'Уровень диагностики из хаба:': 'Diagnostic level from hub:',
+  ' — объём ×0.85, RIR+1 на сборке': ' — volume ×0.85, RIR+1 at build',
+  'Диагностика не подключена — инъекции коррекций выключены, план параметрический.':
+    'Diagnostics not connected — correction injections are off, the plan is parametric.',
+  '🏆 Симулятор: прогноза нет — не хватает данных по ивентам': '🏆 Simulator: no forecast — not enough event data',
+  'ПЭД-контекст не меняет объём: специфических исследований по нагрузке у пользователей ААС нет (mrvMult = 1.00). Дозы не назначаются и не запрашиваются; профиль — только для предупреждений и дисклеймера.':
+    'PED context does not change volume: there are no specific studies on load in AAS users (mrvMult = 1.00). Doses are not prescribed or requested; the profile is only for warnings and a disclaimer.',
+  'Диагностика и инструменты': 'Diagnostics and tools',
+  'Переходы в профильные хабы тренировки (training-open-tab)': 'Links to dedicated training hubs (training-open-tab)',
+  'Диагностика ТА': 'WL diagnostics',
+  '🩻 Диагностика ТА': '🩻 WL diagnostics',
+  'Диагностика стронга': 'Strongman diagnostics',
+  '🪨 Диагностика стронга': '🪨 Strongman diagnostics',
+  'Анализ силы': 'Strength analysis',
+  '📊 Анализ силы': '📊 Strength analysis',
+
+  // ── Шаг «Качество»: чек-ин недели (StrengthSportCheckinCard) ──
+  'Чек-ин недели': 'Weekly check-in',
+  'Усталость · хват · спина · сон · аппетит (MyStrengthBook)':
+    'Fatigue · grip · back · sleep · appetite (MyStrengthBook)',
+  'Усталость event-дня': 'Event-day fatigue',
+  Хват: 'Grip',
+  Поясница: 'Lower back',
+  Сон: 'Sleep',
+  Аппетит: 'Appetite',
+  'Включить сейчас': 'Enable now',
+  '✦ Делоды 4/7/11 включены': '✦ Deloads 4/7/11 enabled',
+  '✦ Чек-ин сохранён': '✦ Check-in saved',
+  '⚠ Чек-ин не сохранён (квота/приватный режим)': '⚠ Check-in not saved (quota/private mode)',
+  '💾 Сохранить чек-ин': '💾 Save check-in',
+
+  // ── Шаг «Качество»: оборудование и здоровье (StrengthSportEquipmentHealthCard) ──
+  'Оборудование и здоровье': 'Equipment and health',
+  'Ограничения фильтруют пул и темп': 'Restrictions filter the pool and tempo',
+  'всё доступно': 'all available',
+  'Доступное оборудование': 'Available equipment',
+  'Пусто — доступно всё; выбор фильтрует пул': 'Empty — everything available; selection filters the pool',
+  'Травмы — щадящий режим': 'Injuries — gentle mode',
+  'Снижает вес ×0.6 и RIR+1, прячет осевые': 'Reduces weight ×0.6 and RIR+1, hides axial exercises',
+  'Травмы: локации через запятую': 'Injuries: locations separated by commas',
+  'напр.: колено, плечо': 'e.g. knee, shoulder',
+  Применить: 'Apply',
+  '✦ Травмы применены': '✦ Injuries applied',
+  'Список очищен': 'List cleared',
+  Щадящий: 'Gentle',
+  '— вес ×0.6–0.7, RIR+1': '— weight ×0.6–0.7, RIR+1',
+  Мобильность: 'Mobility',
+  'Фильтрует глубокие амплитуды': 'Filters deep ranges of motion',
+  'Выбор упражнений и ограничения': 'Exercise selection and restrictions',
+  'TP-B-02: экзотика · осевая нагрузка · покрышка · своё тело': 'TP-B-02: exotic · axial load · tire · bodyweight',
+  'Разрешить экзотические упражнения': 'Allow exotic exercises',
+  'Избегать осевой нагрузки': 'Avoid axial load',
+  'Покрышка: фиксированная масса снаряда': 'Tire: fixed implement mass',
+  'Покрышка: фиксированная масса': 'Tire: fixed mass',
+  'Подтягивания (строгие), раз': 'Strict pull-ups, reps',
+  '0/пусто = не указано; 0–50': '0/empty = not specified; 0–50',
+  'Подтягивания строгие, максимум повторов': 'Strict pull-ups, max reps',
+  'Брусья (строгие), раз': 'Strict dips, reps',
+  'Брусья строгие, максимум повторов': 'Strict dips, max reps',
+  'Эти параметры попадают в следующую сборку (TP-B-02); «Качество» доступно после первого плана.':
+    'These parameters apply to the next build (TP-B-02); “Quality” is available after the first plan.',
+  Плечо: 'Shoulder',
+  Таз: 'Hip',
+  Колено: 'Knee',
+  Голеностоп: 'Ankle',
+  Запястье: 'Wrist',
+  Шея: 'Neck',
 };
 
 /** Ключевые строки меню/кнопок, для которых EN-перевод обязателен (тест-гард F-15). */
@@ -382,10 +543,15 @@ export function ssT(locale: Locale, ru: string): string {
 /** Хук для компонентов: `const { locale, L } = useSsT();` → `L('строка RU')`. */
 export function useSsT(): { locale: Locale; L: (ru: string, en?: string) => string } {
   const locale = useLocale();
-  const L = (ru: string, en?: string): string => {
-    if (locale !== 'en') return ru;
-    return en ?? SS_EN_DICT[ru] ?? ru;
-  };
+  // Стабильная ссылка L на локаль: не ломает memo/effect-зависимости и не
+  // пересоздаёт подписки при каждом рендере; меняется только при смене locale.
+  const L = useCallback(
+    (ru: string, en?: string): string => {
+      if (locale !== 'en') return ru;
+      return en ?? SS_EN_DICT[ru] ?? ru;
+    },
+    [locale],
+  );
   return { locale, L };
 }
 

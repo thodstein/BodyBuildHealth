@@ -18,6 +18,17 @@ import {
 } from '../../../engines/strength-sport/strength-sport-plan-intensity.engine';
 import { BTN_SMALL, PHASE_RU, ruLabel, SectionCard, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
+
+const PHASE_EN: Record<string, string> = {
+  accumulation: 'Accumulation',
+  intensification: 'Intensification',
+  peaking: 'Peak',
+  deload: 'Deload',
+  transition: 'Transition',
+  taper: 'Taper',
+  integration: 'Integration',
+};
 
 const BAND_ORDER = ['<70', '70-80', '80-90', '>=90', 'unknown'] as const;
 
@@ -114,6 +125,7 @@ export interface StrengthPlanIntensityCardProps {
 }
 
 export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps> = ({ plan, logs, defaultOpen }) => {
+  const { L } = useSsT();
   const resolvedLogs = React.useMemo<Array<Partial<SSessionSetLog>> | null>(() => {
     if (logs !== undefined) return logs;
     try {
@@ -128,8 +140,12 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
   const copySeqRef = React.useRef(0);
   const hasData = !!report && report.totals.sets > 0;
   const summary = hasData
-    ? `${report.weeks.length} нед · ср. % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}%`
-    : 'нет данных';
+    ? L(
+        `${report.weeks.length} нед · ср. % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}%`,
+        `${report.weeks.length} wk · avg % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}%`,
+      )
+    : L('нет данных', 'no data');
+  const phaseText = (phase: string): string => L(ruLabel(PHASE_RU, phase), PHASE_EN[phase] ?? phase ?? '');
 
   const handleCopy = async () => {
     if (!report) return;
@@ -145,8 +161,11 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
     <div data-ss="plan-intensity">
       <SectionCard
         icon="🎚️"
-        title="Профиль интенсивности плана"
-        subtitle="план % ПМ по зонам · ср./max по неделям · workSets[].pct"
+        title={L('Профиль интенсивности плана', 'Plan intensity profile')}
+        subtitle={L(
+          'план % ПМ по зонам · ср./max по неделям · workSets[].pct',
+          'plan % 1RM by zone · avg/max by week · workSets[].pct',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen ?? false}
@@ -156,7 +175,10 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
           <div style={cardStyle}>
             <div data-ss="plan-intensity-total" style={totalStyle}>
               <span>
-                {`Ср. % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}% · сетов ${report.totals.sets} (с pct ${report.totals.setsWithPct})`}
+                {L(
+                  `Ср. % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}% · сетов ${report.totals.sets} (с pct ${report.totals.setsWithPct})`,
+                  `Avg % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}% · sets ${report.totals.sets} (with pct ${report.totals.setsWithPct})`,
+                )}
               </span>
               <span style={bandWrapStyle}>
                 {BAND_ORDER.filter((b) => report.totals.byBand[b] > 0).map((b) => (
@@ -170,8 +192,11 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
             <div data-ss="plan-intensity-fact-total" style={totalStyle}>
               <span>
                 {fact && fact.hasLogs
-                  ? `Факт по журналу: ${fact.made}/${fact.attempts} сетов · make ${fact.makePct == null ? '—' : `${fact.makePct}%`}`
-                  : 'Факт по журналу: нет записей в журнале'}
+                  ? L(
+                      `Факт по журналу: ${fact.made}/${fact.attempts} сетов · make ${fact.makePct == null ? '—' : `${fact.makePct}%`}`,
+                      `Log actuals: ${fact.made}/${fact.attempts} sets · make ${fact.makePct == null ? '—' : `${fact.makePct}%`}`,
+                    )
+                  : L('Факт по журналу: нет записей в журнале', 'Log actuals: no log entries')}
               </span>
               {fact && fact.hasLogs ? (
                 <span style={bandWrapStyle}>
@@ -198,18 +223,29 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
                     : [];
                 const factWeekText =
                   !factWeek || factWeekAttempts === 0
-                    ? 'Факт: нет записей в журнале'
-                    : `Факт: ${factWeek.made}/${factWeek.attempts} · make ${
-                        factWeek.makePct == null ? '—' : `${factWeek.makePct}%`
-                      }${factWeekBandParts.length ? ` · ${factWeekBandParts.join(' · ')}` : ''}`;
+                    ? L('Факт: нет записей в журнале', 'Actual: no log entries')
+                    : L(
+                        `Факт: ${factWeek.made}/${factWeek.attempts} · make ${
+                          factWeek.makePct == null ? '—' : `${factWeek.makePct}%`
+                        }${factWeekBandParts.length ? ` · ${factWeekBandParts.join(' · ')}` : ''}`,
+                        `Actual: ${factWeek.made}/${factWeek.attempts} · make ${
+                          factWeek.makePct == null ? '—' : `${factWeek.makePct}%`
+                        }${factWeekBandParts.length ? ` · ${factWeekBandParts.join(' · ')}` : ''}`,
+                      );
                 return (
                   <div key={w.week} data-ss="plan-intensity-week" data-week={w.week} style={entryStyle}>
                     <div style={weekTitleStyle}>
-                      {`Нед ${w.week} · ${ruLabel(PHASE_RU, w.phase)}${w.deload ? ' · разгрузка' : ''}${w.taper ? ' · тапер' : ''}`}
+                      {L(
+                        `Нед ${w.week} · ${phaseText(w.phase)}${w.deload ? ' · разгрузка' : ''}${w.taper ? ' · тапер' : ''}`,
+                        `Wk ${w.week} · ${phaseText(w.phase)}${w.deload ? ' · deload' : ''}${w.taper ? ' · taper' : ''}`,
+                      )}
                     </div>
-                    <div
-                      style={lineStyle}
-                    >{`${w.sets} сетов · ср. % ${w.avgPct ?? '—'} · max ${w.maxPct ?? '—'}%`}</div>
+                    <div style={lineStyle}>
+                      {L(
+                        `${w.sets} сетов · ср. % ${w.avgPct ?? '—'} · max ${w.maxPct ?? '—'}%`,
+                        `${w.sets} sets · avg % ${w.avgPct ?? '—'} · max ${w.maxPct ?? '—'}%`,
+                      )}
+                    </div>
                     <span style={bandWrapStyle}>
                       {BAND_ORDER.filter((b) => w.byBand[b] > 0).map((b) => (
                         <span key={b} data-ss="plan-intensity-band" data-band={b} style={bandStyle}>
@@ -241,7 +277,7 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
               onClick={() => void handleCopy()}
               style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
             >
-              📋 Копировать профиль
+              {L('📋 Копировать профиль', '📋 Copy profile')}
             </button>
             {copyStatus != null ? (
               <div
@@ -251,13 +287,15 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
                 aria-live="polite"
                 style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
               >
-                {copyStatus.ok ? 'Скопировано: профиль интенсивности' : 'Не удалось скопировать — буфер недоступен'}
+                {copyStatus.ok
+                  ? L('Скопировано: профиль интенсивности', 'Copied: intensity profile')
+                  : L('Не удалось скопировать — буфер недоступен', 'Copy failed — clipboard unavailable')}
               </div>
             ) : null}
           </div>
         ) : (
           <div data-ss="plan-intensity-empty" role="status" style={emptyStyle}>
-            Нет данных о плановых % ПМ — соберите план.
+            {L('Нет данных о плановых % ПМ — соберите план.', 'No planned % 1RM data — build a plan.')}
           </div>
         )}
       </SectionCard>

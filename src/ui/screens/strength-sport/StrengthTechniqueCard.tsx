@@ -18,6 +18,7 @@ import {
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
 import { SectionCard, Badge, InfoBanner, TEXT_3, CHIP, CHIP_ACTIVE, BTN_SMALL, INPUT } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthTechniqueCardProps {
   plan?: StrengthSportPlan | null;
@@ -43,13 +44,14 @@ const PROFILE_FIELDS: Array<{
   field: 'stretch' | 'peak' | 'mmc' | 'tempo' | 'order' | 'progression';
   hook: string;
   label: string;
+  labelEn: string;
 }> = [
-  { field: 'stretch', hook: 'technique-stretch', label: 'Растяжка/подготовка' },
-  { field: 'peak', hook: 'technique-peak', label: 'Пик движения' },
-  { field: 'mmc', hook: 'technique-mmc', label: 'Фокус (MMC)' },
-  { field: 'tempo', hook: 'technique-tempo', label: 'Темп' },
-  { field: 'order', hook: 'technique-order', label: 'Порядок' },
-  { field: 'progression', hook: 'technique-progression', label: 'Прогрессия' },
+  { field: 'stretch', hook: 'technique-stretch', label: 'Растяжка/подготовка', labelEn: 'Stretch/prep' },
+  { field: 'peak', hook: 'technique-peak', label: 'Пик движения', labelEn: 'Peak contraction' },
+  { field: 'mmc', hook: 'technique-mmc', label: 'Фокус (MMC)', labelEn: 'Focus (MMC)' },
+  { field: 'tempo', hook: 'technique-tempo', label: 'Темп', labelEn: 'Tempo' },
+  { field: 'order', hook: 'technique-order', label: 'Порядок', labelEn: 'Order' },
+  { field: 'progression', hook: 'technique-progression', label: 'Прогрессия', labelEn: 'Progression' },
 ];
 const LABEL_STYLE: React.CSSProperties = {
   fontSize: 12,
@@ -69,6 +71,15 @@ const JOINT_LABELS: Record<string, string> = {
   ankle: 'голеностоп',
   wrist: 'запястье',
 };
+const JOINT_LABELS_EN: Record<string, string> = {
+  knee: 'knee',
+  hip: 'hip',
+  spine: 'spine',
+  shoulder: 'shoulder',
+  elbow: 'elbow',
+  ankle: 'ankle',
+  wrist: 'wrist',
+};
 const CATEGORY_RU: Record<string, string> = {
   powerlifting: 'пауэрлифтинг',
   bodybuilding: 'бодибилдинг',
@@ -79,7 +90,18 @@ const CATEGORY_RU: Record<string, string> = {
   cardio: 'кардио',
   conditioning: 'кондиционирование',
 };
+const CATEGORY_EN: Record<string, string> = {
+  powerlifting: 'powerlifting',
+  bodybuilding: 'bodybuilding',
+  weightlifting: 'weightlifting',
+  strongman: 'strongman',
+  accessory: 'accessory',
+  rehab: 'rehab',
+  cardio: 'cardio',
+  conditioning: 'conditioning',
+};
 const RISK_RU: Record<string, string> = { low: 'низкий', medium: 'средний', high: 'высокий' };
+const RISK_EN: Record<string, string> = { low: 'low', medium: 'moderate', high: 'high' };
 const MUSCLE_GROUP_RU: Record<string, string> = {
   chest: 'грудь',
   back: 'спина',
@@ -87,6 +109,14 @@ const MUSCLE_GROUP_RU: Record<string, string> = {
   shoulders: 'плечи',
   arms: 'руки',
   core: 'кор',
+};
+const MUSCLE_GROUP_EN: Record<string, string> = {
+  chest: 'chest',
+  back: 'back',
+  legs: 'legs',
+  shoulders: 'shoulders',
+  arms: 'arms',
+  core: 'core',
 };
 
 function collectPlanExercises(plan?: StrengthSportPlan | null): PlanExerciseItem[] {
@@ -184,6 +214,7 @@ function resolvePlanInstruction(item: PlanExerciseItem): SSExerciseInstruction |
 }
 
 export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ plan, exerciseId, exerciseName }) => {
+  const { L } = useSsT();
   const fixed = resolveFixedInstruction(exerciseId, exerciseName);
   const items = React.useMemo(() => collectPlanExercises(plan), [plan]);
   // План-элемент выбирается по полному ключу вхождения (week/day/exIdx/occurrence/id),
@@ -204,12 +235,15 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
 
   const searchStatusText =
     trimmedQuery.length === 0
-      ? `Поиск по ${TOTAL_INSTRUCTION_COUNT} упражнениям`
+      ? L(`Поиск по ${TOTAL_INSTRUCTION_COUNT} упражнениям`, `Search across ${TOTAL_INSTRUCTION_COUNT} exercises`)
       : trimmedQuery.length < SEARCH_MIN_CHARS
-        ? 'Введите ещё символ — минимум 2 символа'
+        ? L('Введите ещё символ — минимум 2 символа', 'Type one more character — minimum 2 characters')
         : searchResults.length === 0
-          ? 'Ничего не найдено — попробуйте другое название'
-          : `Найдено ${searchResults.length} из ${TOTAL_INSTRUCTION_COUNT}`;
+          ? L('Ничего не найдено — попробуйте другое название', 'Nothing found — try another name')
+          : L(
+              `Найдено ${searchResults.length} из ${TOTAL_INSTRUCTION_COUNT}`,
+              `Found ${searchResults.length} of ${TOTAL_INSTRUCTION_COUNT}`,
+            );
 
   const selectedPlanItem = selectedKey ? items.find((it) => it.key === selectedKey) || null : null;
   const selectedSearchInstruction = selectedSearchId ? getExerciseInstructions(selectedSearchId) : null;
@@ -228,9 +262,11 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
   const planTempo = String(instr?.planTempo || '').trim();
   const showPlanTempo = planTempo.length > 0 && planTempo !== profileTempo;
   const profileRows = instr
-    ? PROFILE_FIELDS.map((f) => ({ hook: f.hook, label: f.label, value: String(instr[f.field] || '').trim() })).filter(
-        (row) => row.value.length > 0,
-      )
+    ? PROFILE_FIELDS.map((f) => ({
+        hook: f.hook,
+        label: L(f.label, f.labelEn),
+        value: String(instr[f.field] || '').trim(),
+      })).filter((row) => row.value.length > 0)
     : [];
   const biomech = instr?.biomech || null;
   const targetMuscle = instr?.targetMuscle || null;
@@ -255,36 +291,55 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
   const biomechRows: Array<{ label: string; value: string }> = [];
   if (biomech) {
     if (biomech.category) {
-      biomechRows.push({ label: 'Категория', value: CATEGORY_RU[biomech.category] || biomech.category });
+      biomechRows.push({
+        label: L('Категория', 'Category'),
+        value: L(CATEGORY_RU[biomech.category] || biomech.category, CATEGORY_EN[biomech.category] || biomech.category),
+      });
     }
     if (typeof biomech.difficulty === 'number' && Number.isFinite(biomech.difficulty)) {
-      biomechRows.push({ label: 'Сложность', value: `${biomech.difficulty}/5` });
+      biomechRows.push({ label: L('Сложность', 'Difficulty'), value: `${biomech.difficulty}/5` });
     }
     if (typeof biomech.cnsDemand === 'number' && Number.isFinite(biomech.cnsDemand)) {
       biomechRows.push({ label: 'CNS', value: `${biomech.cnsDemand}/5` });
     }
     if (biomech.riskProfile) {
-      biomechRows.push({ label: 'Риск', value: RISK_RU[biomech.riskProfile] || biomech.riskProfile });
+      biomechRows.push({
+        label: L('Риск', 'Risk'),
+        value: L(
+          RISK_RU[biomech.riskProfile] || biomech.riskProfile,
+          RISK_EN[biomech.riskProfile] || biomech.riskProfile,
+        ),
+      });
     }
     if (jointStressPairs.length > 0) {
       biomechRows.push({
-        label: 'Нагрузка на суставы',
-        value: jointStressPairs.map((pair) => `${JOINT_LABELS[pair.key]} ${pair.value}/10`).join(' · '),
+        label: L('Нагрузка на суставы', 'Joint stress'),
+        value: jointStressPairs
+          .map(
+            (pair) =>
+              `${L(JOINT_LABELS[pair.key] ?? pair.key, JOINT_LABELS_EN[pair.key] ?? pair.key)} ${pair.value}/10`,
+          )
+          .join(' · '),
       });
     }
     if (biomech.primaryMuscles && biomech.primaryMuscles.length > 0) {
-      biomechRows.push({ label: 'Первичные мышцы', value: biomech.primaryMuscles.join(', ') });
+      biomechRows.push({ label: L('Первичные мышцы', 'Primary muscles'), value: biomech.primaryMuscles.join(', ') });
     }
     if (biomech.secondaryMuscles && biomech.secondaryMuscles.length > 0) {
-      biomechRows.push({ label: 'Вторичные мышцы', value: biomech.secondaryMuscles.join(', ') });
+      biomechRows.push({
+        label: L('Вторичные мышцы', 'Secondary muscles'),
+        value: biomech.secondaryMuscles.join(', '),
+      });
     }
     if (biomech.stabilizers && biomech.stabilizers.length > 0) {
-      biomechRows.push({ label: 'Стабилизаторы', value: biomech.stabilizers.join(', ') });
+      biomechRows.push({ label: L('Стабилизаторы', 'Stabilizers'), value: biomech.stabilizers.join(', ') });
     }
     if (romPairs.length > 0) {
       biomechRows.push({
         label: 'ROM',
-        value: romPairs.map(([key, value]) => `${JOINT_LABELS[key] || key}: ${value}°`).join(' · '),
+        value: romPairs
+          .map(([key, value]) => `${L(JOINT_LABELS[key] || key, JOINT_LABELS_EN[key] || key)}: ${value}°`)
+          .join(' · '),
       });
     }
   }
@@ -308,14 +363,14 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
     setCopyStatus(ok ? 'ok' : 'fail');
   };
 
-  const summary = instr?.name || 'Выберите упражнение плана';
+  const summary = instr?.name || L('Выберите упражнение плана', 'Select a plan exercise');
 
   return (
     <div data-ss="technique-card">
       <SectionCard
         icon="📐"
-        title="Техника упражнения"
-        subtitle="пошагово · cue · ошибки · альтернативы"
+        title={L('Техника упражнения', 'Exercise technique')}
+        subtitle={L('пошагово · cue · ошибки · альтернативы', 'step by step · cue · mistakes · alternatives')}
         collapsible
         lazyBody
         defaultOpen={false}
@@ -325,8 +380,14 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
           <input
             type="search"
             data-ss="technique-search"
-            aria-label={`Поиск упражнения из ${TOTAL_INSTRUCTION_COUNT}`}
-            placeholder={`Поиск среди ${TOTAL_INSTRUCTION_COUNT} упражнений…`}
+            aria-label={L(
+              `Поиск упражнения из ${TOTAL_INSTRUCTION_COUNT}`,
+              `Search exercise among ${TOTAL_INSTRUCTION_COUNT}`,
+            )}
+            placeholder={L(
+              `Поиск среди ${TOTAL_INSTRUCTION_COUNT} упражнений…`,
+              `Search among ${TOTAL_INSTRUCTION_COUNT} exercises…`,
+            )}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             style={{ ...INPUT, minHeight: 44, fontSize: 15 }}
@@ -342,14 +403,14 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
           {trimmedQuery.length >= SEARCH_MIN_CHARS && (
             <div
               data-ss="technique-search-results"
-              aria-label="Результаты поиска упражнений"
+              aria-label={L('Результаты поиска упражнений', 'Exercise search results')}
               style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
             >
               {searchResults.length > 0 && (
                 <div
                   data-ss="technique-all-results"
                   role="group"
-                  aria-label="Найденные упражнения"
+                  aria-label={L('Найденные упражнения', 'Found exercises')}
                   style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
                 >
                   {searchResults.map((r) => {
@@ -380,7 +441,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
           <div
             data-ss="technique-picker"
             role="group"
-            aria-label="Выбор упражнения плана"
+            aria-label={L('Выбор упражнения плана', 'Select plan exercise')}
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
           >
             {items.map((it) => {
@@ -405,7 +466,12 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
           </div>
         )}
         {!fixed && items.length === 0 && (
-          <div style={{ fontSize: 12, color: TEXT_3 }}>В плане нет упражнений — показан общий ориентир по рывку.</div>
+          <div style={{ fontSize: 12, color: TEXT_3 }}>
+            {L(
+              'В плане нет упражнений — показан общий ориентир по рывку.',
+              'There are no exercises in the plan — a general snatch guide is shown.',
+            )}
+          </div>
         )}
         {instr && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -418,7 +484,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             {instr.source === 'generic' && <InfoBanner tone="warn">{instr.sourceNote}</InfoBanner>}
 
             <div data-ss="technique-steps" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={LABEL_STYLE}>Техника</div>
+              <div style={LABEL_STYLE}>{L('Техника', 'Technique')}</div>
               <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {instr.steps.map((step, i) => (
                   <li key={i} style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>
@@ -438,7 +504,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             </div>
 
             <div data-ss="technique-mistakes" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={LABEL_STYLE}>Ошибки</div>
+              <div style={LABEL_STYLE}>{L('Ошибки', 'Mistakes')}</div>
               {instr.mistakes.map((mistake, i) => (
                 <div key={i} style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>
                   ⚠ {mistake}
@@ -459,19 +525,19 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
 
             {restSeconds !== null && (
               <div data-ss="technique-rest" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
-                Отдых: {restSeconds} с
+                {L('Отдых:', 'Rest:')} {L(`${restSeconds} с`, `${restSeconds} s`)}
               </div>
             )}
 
             {showPlanTempo && (
               <div data-ss="technique-plan-tempo" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
-                Темп плана: {planTempo}
+                {L('Темп плана:', 'Plan tempo:')} {planTempo}
               </div>
             )}
 
             {biomech && (
               <div data-ss="technique-biomech" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={LABEL_STYLE}>Биомеханика (справочник)</div>
+                <div style={LABEL_STYLE}>{L('Биомеханика (справочник)', 'Biomechanics (reference)')}</div>
                 {biomechRows.map((row) => (
                   <div key={row.label} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
                     <span style={{ color: TEXT_3 }}>{row.label}: </span>
@@ -480,32 +546,35 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                 ))}
                 {biomechCues.length > 0 && (
                   <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
-                    <span style={{ color: TEXT_3 }}>Cue справочника: </span>
+                    <span style={{ color: TEXT_3 }}>{L('Cue справочника: ', 'Reference cue: ')}</span>
                     {biomechCues.join(' → ')}
                   </div>
                 )}
                 {substitutionLabels.length > 0 && (
                   <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
-                    <span style={{ color: TEXT_3 }}>Замены: </span>
+                    <span style={{ color: TEXT_3 }}>{L('Замены: ', 'Substitutions: ')}</span>
                     {substitutionLabels.join(', ')}
                   </div>
                 )}
                 <div data-ss="technique-biomech-note" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-                  справочник приложения, ориентир
+                  {L('справочник приложения, ориентир', 'app reference, guidance')}
                 </div>
               </div>
             )}
 
             {targetMuscle && (
               <div data-ss="technique-target-muscle" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={LABEL_STYLE}>Целевая мышца (справочник)</div>
+                <div style={LABEL_STYLE}>{L('Целевая мышца (справочник)', 'Target muscle (reference)')}</div>
                 {(targetMuscle.nameRu || targetMuscle.group) && (
                   <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.45 }}>
                     {targetMuscle.nameRu || targetMuscle.group}
                     {targetMuscle.group ? (
                       <span style={{ fontWeight: 400, color: TEXT_3 }}>
                         {' · '}
-                        {MUSCLE_GROUP_RU[targetMuscle.group] || targetMuscle.group}
+                        {L(
+                          MUSCLE_GROUP_RU[targetMuscle.group] || targetMuscle.group,
+                          MUSCLE_GROUP_EN[targetMuscle.group] || targetMuscle.group,
+                        )}
                       </span>
                     ) : null}
                   </div>
@@ -518,7 +587,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                 )}
                 {targetCues.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <div style={{ fontSize: 12, color: TEXT_3 }}>Cue справочника</div>
+                    <div style={{ fontSize: 12, color: TEXT_3 }}>{L('Cue справочника', 'Reference cue')}</div>
                     {targetCues.map((cue, i) => (
                       <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
                         → {cue}
@@ -528,7 +597,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                 )}
                 {targetMistakes.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <div style={{ fontSize: 12, color: TEXT_3 }}>Ошибки справочника</div>
+                    <div style={{ fontSize: 12, color: TEXT_3 }}>{L('Ошибки справочника', 'Reference mistakes')}</div>
                     {targetMistakes.map((mistake, i) => (
                       <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
                         ⚠ {mistake}
@@ -541,12 +610,12 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
 
             {instr.alternatives.length > 0 && (
               <div data-ss="technique-alts" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
-                Альтернативы: {instr.alternatives.join(', ')}
+                {L('Альтернативы:', 'Alternatives:')} {instr.alternatives.join(', ')}
               </div>
             )}
             {instr.equipment.length > 0 && (
               <div data-ss="technique-equipment" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
-                Инвентарь: {instr.equipment.join('; ')}
+                {L('Инвентарь:', 'Equipment:')} {instr.equipment.join('; ')}
               </div>
             )}
             {instr.safety && instr.safety.length > 0 && (
@@ -556,7 +625,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             )}
 
             <div data-ss="technique-source" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-              Источник: {instr.sourceNote} · {evidenceTagText(instr.evidence)}
+              {L('Источник:', 'Source:')} {instr.sourceNote} · {evidenceTagText(instr.evidence)}
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -565,7 +634,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                 onClick={() => void handleCopy()}
                 style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
               >
-                {copyStatus === 'ok' ? 'Скопировано' : 'Копировать технику'}
+                {copyStatus === 'ok' ? L('Скопировано', 'Copied') : L('Копировать технику', 'Copy technique')}
               </button>
               {copyStatus && (
                 <span
@@ -578,7 +647,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                     lineHeight: 1.45,
                   }}
                 >
-                  {copyStatus === 'ok' ? 'Скопировано' : 'Не удалось скопировать'}
+                  {copyStatus === 'ok' ? L('Скопировано', 'Copied') : L('Не удалось скопировать', 'Copy failed')}
                 </span>
               )}
             </div>

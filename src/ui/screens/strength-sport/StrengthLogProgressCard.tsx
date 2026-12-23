@@ -54,6 +54,24 @@ import {
 } from '../../../engines/strength-sport/strength-sport-log-io.engine';
 import { ruCount, RU_ENTRIES } from '../../../engines/ru-plural';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
+
+const SESSION_TAG_EN: Record<string, string> = {
+  snatch_day: 'Snatch',
+  clean_day: 'Clean & Jerk',
+  strength_day: 'Strength',
+  technique_day: 'Technique',
+  pull_day: 'Pulls',
+  accessory_day: 'Accessory',
+  overhead_day: 'Press',
+  deadlift_day: 'Deadlift',
+  event_day: 'Events',
+  squat_day: 'Squat',
+  oly_day: 'Olympic',
+  cond_day: 'Conditioning',
+  mock_meet: 'Mock meet',
+  jerk_day: 'Clean & Jerk',
+};
 
 /** Подсказка disabled-кнопок экспорта, когда журнал пуст (нет факта для отчёта). */
 const LOG_PROGRESS_EMPTY_HINT = 'Журнал пуст — нет факта для отчёта';
@@ -89,28 +107,37 @@ function adherenceText(v: number | null | undefined): string {
 }
 
 /** Компактная «план/факт» по неделе лифта; пусто, если движок не отдал новые поля. */
-function weekPlanFactText(w: any): string {
+function weekPlanFactText(w: any, L: (ru: string, en: string) => string): string {
   if (!w || !('plannedSets' in w || 'adherencePct' in w || 'doneTonnageKg' in w)) return '';
   const plannedRaw = w.plannedSets;
   const hasPlan = typeof plannedRaw === 'number' && Number.isFinite(plannedRaw) && plannedRaw > 0;
   const planTxt = hasPlan ? String(plannedRaw) : '—';
-  return ` · план ${planTxt} / факт ${numOrDash(w.attempts)} · adherence ${adherenceText(w.adherencePct)}`;
+  return L(
+    ` · план ${planTxt} / факт ${numOrDash(w.attempts)} · adherence ${adherenceText(w.adherencePct)}`,
+    ` · plan ${planTxt} / actual ${numOrDash(w.attempts)} · adherence ${adherenceText(w.adherencePct)}`,
+  );
 }
 
 /** Строка плана по лифту: «план N сетов / T кг · факт K сетов / F кг · adherence P%» (+ пропуски). */
-function liftPlanFactText(l: {
-  plannedSets?: number | null;
-  plannedTonnageKg?: number | null;
-  attempts?: number | null;
-  doneTonnageKg?: number | null;
-  adherencePct?: number | null;
-  skipped?: number | null;
-}): string {
+function liftPlanFactText(
+  l: {
+    plannedSets?: number | null;
+    plannedTonnageKg?: number | null;
+    attempts?: number | null;
+    doneTonnageKg?: number | null;
+    adherencePct?: number | null;
+    skipped?: number | null;
+  },
+  L: (ru: string, en: string) => string,
+): string {
   const hasPlan = typeof l.plannedSets === 'number' && Number.isFinite(l.plannedSets) && l.plannedSets > 0;
   const planSets = hasPlan ? String(l.plannedSets) : '—';
   const planTonnage = hasPlan ? numOrDash(l.plannedTonnageKg) : '—';
   const skipped = positiveCount(l.skipped);
-  return `план ${planSets} сетов / ${planTonnage} кг · факт ${numOrDash(l.attempts)} сетов / ${numOrDash(l.doneTonnageKg)} кг · adherence ${adherenceText(l.adherencePct)}${skipped > 0 ? ` · пропущено ${skipped}` : ''}`;
+  return L(
+    `план ${planSets} сетов / ${planTonnage} кг · факт ${numOrDash(l.attempts)} сетов / ${numOrDash(l.doneTonnageKg)} кг · adherence ${adherenceText(l.adherencePct)}${skipped > 0 ? ` · пропущено ${skipped}` : ''}`,
+    `plan ${planSets} sets / ${planTonnage} kg · actual ${numOrDash(l.attempts)} sets / ${numOrDash(l.doneTonnageKg)} kg · adherence ${adherenceText(l.adherencePct)}${skipped > 0 ? ` · skipped ${skipped}` : ''}`,
+  );
 }
 
 interface LiftSparklineSeries {
@@ -253,6 +280,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
   onOpenRunner,
   defaultOpen = false,
 }) => {
+  const { L } = useSsT();
   const [tick, setTick] = React.useState(0);
   const [copyStatus, setCopyStatus] = React.useState<{ ok: boolean; label: 'report' | 'analytics' } | null>(null);
   const copySeqRef = React.useRef(0);
@@ -361,14 +389,20 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
   const handleSaveGoal = () => {
     if (!planIdForKey) return;
     if (!goalExId) {
-      setGoalStatus({ ok: false, text: 'Выберите упражнение ивента' });
+      setGoalStatus({ ok: false, text: L('Выберите упражнение ивента', 'Select an event exercise') });
       return;
     }
     const distanceM = parseGoalInput(goalDist);
     const timeSec = parseGoalInput(goalTime);
     const weightKg = parseGoalInput(goalWeight);
     if (distanceM === undefined && timeSec === undefined && weightKg === undefined) {
-      setGoalStatus({ ok: false, text: 'Введите хотя бы одно значение: дистанция, время или вес.' });
+      setGoalStatus({
+        ok: false,
+        text: L(
+          'Введите хотя бы одно значение: дистанция, время или вес.',
+          'Enter at least one value: distance, time or weight.',
+        ),
+      });
       return;
     }
     const goal: EventUnitGoal = { exerciseId: goalExId };
@@ -377,25 +411,31 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
     if (weightKg !== undefined) goal.weightKg = weightKg;
     const ok = saveEventGoal(planIdForKey, goal);
     if (ok) {
-      setGoalStatus({ ok: true, text: 'Цель сохранена' });
+      setGoalStatus({ ok: true, text: L('Цель сохранена', 'Goal saved') });
       setGoalsTick((t) => t + 1);
     } else {
-      setGoalStatus({ ok: false, text: 'Не удалось сохранить цель (квота/приватный режим)' });
+      setGoalStatus({
+        ok: false,
+        text: L('Не удалось сохранить цель (квота/приватный режим)', 'Failed to save goal (quota/private mode)'),
+      });
     }
   };
 
   const handleRemoveGoal = () => {
     if (!planIdForKey) return;
     if (!goalExId) {
-      setGoalStatus({ ok: false, text: 'Выберите упражнение ивента' });
+      setGoalStatus({ ok: false, text: L('Выберите упражнение ивента', 'Select an event exercise') });
       return;
     }
     const ok = removeEventGoal(planIdForKey, goalExId);
     if (ok) {
-      setGoalStatus({ ok: true, text: 'Цель удалена' });
+      setGoalStatus({ ok: true, text: L('Цель удалена', 'Goal deleted') });
       setGoalsTick((t) => t + 1);
     } else {
-      setGoalStatus({ ok: false, text: 'Не удалось удалить цель (квота/приватный режим)' });
+      setGoalStatus({
+        ok: false,
+        text: L('Не удалось удалить цель (квота/приватный режим)', 'Failed to delete goal (quota/private mode)'),
+      });
     }
   };
   // F-10: advisory-подсказки аксессуаров — только по существующим данным отчёта (без выдуманных шагов).
@@ -428,9 +468,15 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
   }, [report]);
   const summary =
     !report || !report.hasLogs
-      ? 'журнал пуст'
-      : `${analytics!.totalSets} сетов · make ${analytics!.makePct != null ? `${analytics!.makePct}%` : '—'}` +
-        (positiveCount(analytics!.skippedSets) > 0 ? ` · пропущено ${positiveCount(analytics!.skippedSets)}` : '');
+      ? L('журнал пуст', 'log is empty')
+      : L(
+          `${analytics!.totalSets} сетов · make ${analytics!.makePct != null ? `${analytics!.makePct}%` : '—'}${
+            positiveCount(analytics!.skippedSets) > 0 ? ` · пропущено ${positiveCount(analytics!.skippedSets)}` : ''
+          }`,
+          `${analytics!.totalSets} sets · make ${analytics!.makePct != null ? `${analytics!.makePct}%` : '—'}${
+            positiveCount(analytics!.skippedSets) > 0 ? ` · skipped ${positiveCount(analytics!.skippedSets)}` : ''
+          }`,
+        );
 
   const handleCopyReport = async () => {
     const seq = ++copySeqRef.current;
@@ -473,7 +519,11 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
     }
     if (!journal.length) {
       if (seq === historySeqRef.current) {
-        setHistoryStatus({ ok: false, text: HISTORY_EMPTY_HINT, details: [] });
+        setHistoryStatus({
+          ok: false,
+          text: L(HISTORY_EMPTY_HINT, 'Log is empty — nothing to export'),
+          details: [],
+        });
       }
       return;
     }
@@ -484,11 +534,11 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
       text:
         kind === 'csv'
           ? ok
-            ? 'CSV истории сохранён'
-            : 'Не удалось сохранить CSV истории'
+            ? L('CSV истории сохранён', 'History CSV saved')
+            : L('Не удалось сохранить CSV истории', 'Failed to save history CSV')
           : ok
-            ? 'Бэкап сохранён'
-            : 'Не удалось сохранить бэкап журнала',
+            ? L('Бэкап сохранён', 'Backup saved')
+            : L('Не удалось сохранить бэкап журнала', 'Failed to save log backup'),
       details: [],
     });
   };
@@ -502,7 +552,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
     if (!res.ok) {
       setHistoryStatus({
         ok: false,
-        text: res.error || 'Не удалось импортировать журнал',
+        text: res.error || L('Не удалось импортировать журнал', 'Failed to import log'),
         details: res.warnings ?? [],
       });
       return;
@@ -513,7 +563,10 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
     const importedTotal = added + updated;
     setHistoryStatus({
       ok: true,
-      text: `Импортировано ${ruCount(importedTotal, RU_ENTRIES)} (обновлено ${updated}, пропущено ${skippedTotal})`,
+      text: L(
+        `Импортировано ${ruCount(importedTotal, RU_ENTRIES)} (обновлено ${updated}, пропущено ${skippedTotal})`,
+        `Imported ${importedTotal === 1 ? '1 entry' : `${importedTotal} entries`} (updated ${updated}, skipped ${skippedTotal})`,
+      ),
       details: res.warnings ?? [],
     });
     setImportOpen(false);
@@ -532,8 +585,11 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
     <div data-ss="log-progress">
       <SectionCard
         icon="📈"
-        title="Прогресс по журналу"
-        subtitle="make/miss · e1RM/PR · объём 7д · последние сессии"
+        title={L('Прогресс по журналу', 'Log progress')}
+        subtitle={L(
+          'make/miss · e1RM/PR · объём 7д · последние сессии',
+          'make/miss · e1RM/PR · 7d volume · recent sessions',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
@@ -542,7 +598,10 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
         <div style={cardStyle}>
           {!report || !report.hasLogs ? (
             <div data-ss="log-progress-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-              Журнал сессий пуст — отметьте подходы в «Тренировке» (данные только на устройстве).
+              {L(
+                'Журнал сессий пуст — отметьте подходы в «Тренировке» (данные только на устройстве).',
+                'The session log is empty — mark sets in “Training” (data stays on the device).',
+              )}
             </div>
           ) : (
             <>
@@ -552,22 +611,39 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 aria-live="polite"
                 style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.45 }}
               >
-                Сетов: {analytics!.madeSets}/{analytics!.totalSets} · make{' '}
-                {analytics!.makePct != null ? `${analytics!.makePct}%` : '—'} · PR: {report.totalPrs}
-                {positiveCount(analytics!.skippedSets) > 0
-                  ? ` · пропущено ${positiveCount(analytics!.skippedSets)}`
-                  : ''}
+                {L(
+                  `Сетов: ${analytics!.madeSets}/${analytics!.totalSets} · make ${
+                    analytics!.makePct != null ? `${analytics!.makePct}%` : '—'
+                  } · PR: ${report.totalPrs}${
+                    positiveCount(analytics!.skippedSets) > 0
+                      ? ` · пропущено ${positiveCount(analytics!.skippedSets)}`
+                      : ''
+                  }`,
+                  `Sets: ${analytics!.madeSets}/${analytics!.totalSets} · make ${
+                    analytics!.makePct != null ? `${analytics!.makePct}%` : '—'
+                  } · PR: ${report.totalPrs}${
+                    positiveCount(analytics!.skippedSets) > 0
+                      ? ` · skipped ${positiveCount(analytics!.skippedSets)}`
+                      : ''
+                  }`,
+                )}
               </div>
 
               <div data-ss="log-progress-plan-fact" style={lineStyle}>
-                {`План vs факт: сеты ${report.totals.doneSets}/${report.totals.plannedSets} (${report.totals.donePct}%) · тоннаж ${report.totals.tonnageDoneKg}/${report.totals.tonnagePlannedKg} кг · сделано ${report.totals.madeSets} (${report.totals.madePct}%)`}
+                {L(
+                  `План vs факт: сеты ${report.totals.doneSets}/${report.totals.plannedSets} (${report.totals.donePct}%) · тоннаж ${report.totals.tonnageDoneKg}/${report.totals.tonnagePlannedKg} кг · сделано ${report.totals.madeSets} (${report.totals.madePct}%)`,
+                  `Plan vs actual: sets ${report.totals.doneSets}/${report.totals.plannedSets} (${report.totals.donePct}%) · tonnage ${report.totals.tonnageDoneKg}/${report.totals.tonnagePlannedKg} kg · made ${report.totals.madeSets} (${report.totals.madePct}%)`,
+                )}
                 {positiveCount(report.totals.skippedSets) > 0
-                  ? ` · пропущено ${positiveCount(report.totals.skippedSets)}`
+                  ? L(
+                      ` · пропущено ${positiveCount(report.totals.skippedSets)}`,
+                      ` · skipped ${positiveCount(report.totals.skippedSets)}`,
+                    )
                   : ''}
               </div>
 
               <div data-ss="log-progress-weeks" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={subHeadingStyle}>План vs факт по неделям</div>
+                <div style={subHeadingStyle}>{L('План vs факт по неделям', 'Plan vs actual by week')}</div>
                 {report.weeks.map((w) => {
                   const weekSkipped = positiveCount((w as { skippedSets?: unknown }).skippedSets);
                   // Попытки = закрытые слоты без skipped: при skipped-only неделе не показываем «make 0%».
@@ -576,7 +652,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                     <div key={w.week} data-ss="log-progress-week" data-week={w.week} style={entryStyle}>
                       <div
                         role="progressbar"
-                        aria-label={`Выполнение недели ${w.week}`}
+                        aria-label={L(`Выполнение недели ${w.week}`, `Week ${w.week} completion`)}
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={w.donePct}
@@ -599,14 +675,29 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       <div style={lineStyle}>
                         {w.doneSets > 0 ? (
                           <>
-                            {`Нед ${w.week}: ${w.doneSets}/${w.plannedSets} сетов (${w.donePct}%)`}
+                            {L(
+                              `Нед ${w.week}: ${w.doneSets}/${w.plannedSets} сетов (${w.donePct}%)`,
+                              `Wk ${w.week}: ${w.doneSets}/${w.plannedSets} sets (${w.donePct}%)`,
+                            )}
                             {weekSkipped > 0 ? (
-                              <span data-ss="log-progress-week-skipped">{` · пропущено ${weekSkipped}`}</span>
+                              <span data-ss="log-progress-week-skipped">
+                                {L(` · пропущено ${weekSkipped}`, ` · skipped ${weekSkipped}`)}
+                              </span>
                             ) : null}
-                            {` · ${weekAttempts > 0 ? `make ${w.madePct}%` : 'нет попыток'} · тоннаж ${w.tonnageDoneKg}/${w.tonnagePlannedKg} кг · e1RM ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'}`}
+                            {L(
+                              ` · ${weekAttempts > 0 ? `make ${w.madePct}%` : 'нет попыток'} · тоннаж ${w.tonnageDoneKg}/${w.tonnagePlannedKg} кг · e1RM ${
+                                w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'
+                              }`,
+                              ` · ${weekAttempts > 0 ? `make ${w.madePct}%` : 'no attempts'} · tonnage ${w.tonnageDoneKg}/${w.tonnagePlannedKg} kg · e1RM ${
+                                w.bestE1rmKg > 0 ? `${w.bestE1rmKg} kg` : '—'
+                              }`,
+                            )}
                           </>
                         ) : (
-                          `Нед ${w.week}: 0/${w.plannedSets} сетов · нет записей в журнале`
+                          L(
+                            `Нед ${w.week}: 0/${w.plannedSets} сетов · нет записей в журнале`,
+                            `Wk ${w.week}: 0/${w.plannedSets} sets · no log entries`,
+                          )
                         )}
                       </div>
                     </div>
@@ -615,10 +706,18 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               </div>
 
               <div data-ss="log-progress-7d" style={lineStyle}>
-                Объём 7д: {analytics!.recent7dVolumeKg} кг · ранее: {analytics!.prev7dVolumeKg} кг
-                {analytics!.volumeDeltaPct != null
-                  ? ` · Δ ${analytics!.volumeDeltaPct}%`
-                  : ' · нет данных за прошлые 7д'}
+                {L(
+                  `Объём 7д: ${analytics!.recent7dVolumeKg} кг · ранее: ${analytics!.prev7dVolumeKg} кг${
+                    analytics!.volumeDeltaPct != null
+                      ? ` · Δ ${analytics!.volumeDeltaPct}%`
+                      : ' · нет данных за прошлые 7д'
+                  }`,
+                  `7d volume: ${analytics!.recent7dVolumeKg} kg · previous: ${analytics!.prev7dVolumeKg} kg${
+                    analytics!.volumeDeltaPct != null
+                      ? ` · Δ ${analytics!.volumeDeltaPct}%`
+                      : ' · no data for the previous 7d'
+                  }`,
+                )}
               </div>
 
               <div data-ss="log-progress-bands" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -636,7 +735,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
 
               {report.lifts.length > 0 && (
                 <div data-ss="log-progress-lifts" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={subHeadingStyle}>По лифтам</div>
+                  <div style={subHeadingStyle}>{L('По лифтам', 'By lift')}</div>
                   {report.lifts.map((l) => {
                     const spark = sparklineModels.map.get(l.exerciseId);
                     const liftSkipped = positiveCount((l as { skipped?: unknown }).skipped);
@@ -649,20 +748,31 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                         {liftAttempts === 0 && liftSkipped > 0 ? (
                           <div style={lineStyle}>
                             <span data-ss="log-progress-lift-skipped">
-                              {`Попыток не было · пропущено ${liftSkipped}`}
+                              {L(`Попыток не было · пропущено ${liftSkipped}`, `No attempts · skipped ${liftSkipped}`)}
                             </span>
                           </div>
                         ) : (
                           <div style={lineStyle}>
-                            Сделано: {l.made}/{l.attempts} · make {l.makePct != null ? `${l.makePct}%` : '—'}
+                            {L(
+                              `Сделано: ${l.made}/${l.attempts} · make ${l.makePct != null ? `${l.makePct}%` : '—'}`,
+                              `Made: ${l.made}/${l.attempts} · make ${l.makePct != null ? `${l.makePct}%` : '—'}`,
+                            )}
                             {liftSkipped > 0 ? (
-                              <span data-ss="log-progress-lift-skipped">{` · пропущено ${liftSkipped}`}</span>
+                              <span data-ss="log-progress-lift-skipped">
+                                {L(` · пропущено ${liftSkipped}`, ` · skipped ${liftSkipped}`)}
+                              </span>
                             ) : null}
                           </div>
                         )}
                         <div style={lineStyle}>
-                          Лучший e1RM: {l.bestE1rmKg > 0 ? `${l.bestE1rmKg} кг (Эпли)` : '—'} · лучший вес:{' '}
-                          {l.bestWeightKg > 0 ? `${l.bestWeightKg} кг` : '—'}
+                          {L(
+                            `Лучший e1RM: ${l.bestE1rmKg > 0 ? `${l.bestE1rmKg} кг (Эпли)` : '—'} · лучший вес: ${
+                              l.bestWeightKg > 0 ? `${l.bestWeightKg} кг` : '—'
+                            }`,
+                            `Best e1RM: ${l.bestE1rmKg > 0 ? `${l.bestE1rmKg} kg (Epley)` : '—'} · best weight: ${
+                              l.bestWeightKg > 0 ? `${l.bestWeightKg} kg` : '—'
+                            }`,
+                          )}
                         </div>
                         {spark ? (
                           <div
@@ -699,23 +809,30 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                               />
                             </svg>
                             <span data-ss="lift-sparkline-range" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                              {`${spark.metric === 'weight' ? 'вес' : 'e1RM'} ${spark.from} → ${spark.to} кг`}
+                              {L(
+                                `${spark.metric === 'weight' ? 'вес' : 'e1RM'} ${spark.from} → ${spark.to} кг`,
+                                `${spark.metric === 'weight' ? 'weight' : 'e1RM'} ${spark.from} → ${spark.to} kg`,
+                              )}
                             </span>
                           </div>
                         ) : null}
                         {l.byWeek.length > 0 && (
                           <div data-ss="log-progress-lift-weeks" style={lineStyle}>
-                            {'По неделям: '}
+                            {L('По неделям: ', 'By week: ')}
                             {l.byWeek.map((w, i) => {
                               const weekSkipped = positiveCount((w as { skipped?: unknown }).skipped);
                               return (
                                 <React.Fragment key={w.week}>
                                   {i > 0 ? ' · ' : null}
                                   <span data-ss="log-progress-lift-week" data-week={w.week}>
-                                    {`нед ${w.week} — ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'}${weekPlanFactText(w)}`}
+                                    {L(
+                                      `нед ${w.week} — ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'}`,
+                                      `wk ${w.week} — ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} kg` : '—'}`,
+                                    )}
+                                    {weekPlanFactText(w, L)}
                                     {weekSkipped > 0 ? (
                                       <span data-ss="log-progress-lift-week-skipped">
-                                        {` · пропущено ${weekSkipped}`}
+                                        {L(` · пропущено ${weekSkipped}`, ` · skipped ${weekSkipped}`)}
                                       </span>
                                     ) : null}
                                   </span>
@@ -729,7 +846,10 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                   })}
                   {sparklineModels.total > MAX_LIFT_SPARKLINES ? (
                     <div data-ss="lift-sparklines-more" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
-                      {`Спарклайны: показаны первые ${MAX_LIFT_SPARKLINES} из ${sparklineModels.total} лифтов с динамикой.`}
+                      {L(
+                        `Спарклайны: показаны первые ${MAX_LIFT_SPARKLINES} из ${sparklineModels.total} лифтов с динамикой.`,
+                        `Sparklines: showing the first ${MAX_LIFT_SPARKLINES} of ${sparklineModels.total} lifts with trend.`,
+                      )}
                     </div>
                   ) : null}
                 </div>
@@ -737,7 +857,9 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
 
               {report.lifts.length > 0 && (
                 <div data-ss="log-progress-adherence" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={subHeadingStyle}>Adherence по лифтам (план vs факт)</div>
+                  <div style={subHeadingStyle}>
+                    {L('Adherence по лифтам (план vs факт)', 'Adherence by lift (plan vs actual)')}
+                  </div>
                   {report.lifts.map((l) => (
                     <div
                       key={l.exerciseId}
@@ -753,7 +875,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.35 }}>
                         {l.exerciseName}
                       </div>
-                      <div style={lineStyle}>{liftPlanFactText(l)}</div>
+                      <div style={lineStyle}>{liftPlanFactText(l, L)}</div>
                     </div>
                   ))}
                 </div>
@@ -773,10 +895,13 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                   }}
                 >
                   <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', lineHeight: 1.3 }}>
-                    Подсказки по аксессуарам (advisory)
+                    {L('Подсказки по аксессуарам (advisory)', 'Accessory hints (advisory)')}
                   </div>
                   <div style={{ fontSize: 12.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.86 }}>
-                    Ориентир, не обязательно: подсказки не меняют план и не являются медицинской рекомендацией.
+                    {L(
+                      'Ориентир, не обязательно: подсказки не меняют план и не являются медицинской рекомендацией.',
+                      'Guidance, not mandatory: hints do not change the plan and are not medical advice.',
+                    )}
                   </div>
                   {visibleHints.map((h, i) => (
                     <div
@@ -791,7 +916,10 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                   ))}
                   {hints.length > visibleHints.length ? (
                     <div data-ss="progress-hints-more" style={{ fontSize: 12.5, color: TEXT_3, lineHeight: 1.45 }}>
-                      {`Показаны первые ${visibleHints.length} из ${hints.length}.`}
+                      {L(
+                        `Показаны первые ${visibleHints.length} из ${hints.length}.`,
+                        `Showing the first ${visibleHints.length} of ${hints.length}.`,
+                      )}
                     </div>
                   ) : null}
                 </div>
@@ -799,7 +927,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
 
               {report.prEvents.length > 0 && (
                 <div data-ss="log-progress-prs" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={subHeadingStyle}>Личные рекорды (e1RM)</div>
+                  <div style={subHeadingStyle}>{L('Личные рекорды (e1RM)', 'Personal records (e1RM)')}</div>
                   {report.prEvents.map((p, i) => (
                     <div
                       key={`${p.week}:${p.exerciseId}:${p.e1rmKg}:${i}`}
@@ -808,7 +936,14 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       data-ex={p.exerciseId}
                       style={entryStyle}
                     >
-                      {`Нед ${p.week} · ${p.exerciseName}: e1RM ${p.e1rmKg} кг (было ${p.prevBestKg > 0 ? `${p.prevBestKg} кг` : '—'})`}
+                      {L(
+                        `Нед ${p.week} · ${p.exerciseName}: e1RM ${p.e1rmKg} кг (было ${
+                          p.prevBestKg > 0 ? `${p.prevBestKg} кг` : '—'
+                        })`,
+                        `Wk ${p.week} · ${p.exerciseName}: e1RM ${p.e1rmKg} kg (was ${
+                          p.prevBestKg > 0 ? `${p.prevBestKg} kg` : '—'
+                        })`,
+                      )}
                     </div>
                   ))}
                 </div>
@@ -816,7 +951,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
 
               {report.sessions.length > 0 && (
                 <div data-ss="log-progress-sessions" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={subHeadingStyle}>Последние сессии</div>
+                  <div style={subHeadingStyle}>{L('Последние сессии', 'Recent sessions')}</div>
                   {report.sessions.map((s) => (
                     <div
                       key={`${s.week}:${s.day}`}
@@ -826,16 +961,28 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       style={entryStyle}
                     >
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.35 }}>
-                        Нед {s.week} · день {s.day}
-                        {s.date ? ` · ${s.date}` : ''}
-                        {s.sessionTag ? ` · ${sessionTagRu(s.sessionTag)}` : ''}
+                        {L(
+                          `Нед ${s.week} · день ${s.day}${s.date ? ` · ${s.date}` : ''}${
+                            s.sessionTag
+                              ? ` · ${L(sessionTagRu(s.sessionTag), SESSION_TAG_EN[s.sessionTag] ?? s.sessionTag)}`
+                              : ''
+                          }`,
+                          `Wk ${s.week} · day ${s.day}${s.date ? ` · ${s.date}` : ''}${
+                            s.sessionTag ? ` · ${SESSION_TAG_EN[s.sessionTag] ?? sessionTagRu(s.sessionTag)}` : ''
+                          }`,
+                        )}
                       </div>
                       <div style={lineStyle}>
-                        Сеты: {s.loggedSets}/{s.plannedSets} ({s.completionPct}%) · сделано {s.madeSets} · тоннаж{' '}
-                        {s.volumeKg} кг
+                        {L(
+                          `Сеты: ${s.loggedSets}/${s.plannedSets} (${s.completionPct}%) · сделано ${s.madeSets} · тоннаж ${s.volumeKg} кг`,
+                          `Sets: ${s.loggedSets}/${s.plannedSets} (${s.completionPct}%) · made ${s.madeSets} · tonnage ${s.volumeKg} kg`,
+                        )}
                         {positiveCount((s as { skippedSets?: unknown }).skippedSets) > 0 ? (
                           <span data-ss="log-progress-session-skipped">
-                            {` · пропущено ${positiveCount((s as { skippedSets?: unknown }).skippedSets)}`}
+                            {L(
+                              ` · пропущено ${positiveCount((s as { skippedSets?: unknown }).skippedSets)}`,
+                              ` · skipped ${positiveCount((s as { skippedSets?: unknown }).skippedSets)}`,
+                            )}
                           </span>
                         ) : null}
                       </div>
@@ -870,8 +1017,10 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 data-ss="log-progress-evidence-note"
                 style={{ fontSize: 12.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.86 }}
               >
-                e1RM/прогресс — оценки-эвристики приложения; не медицинская рекомендация; источники — в карточках
-                методики/техники.
+                {L(
+                  'e1RM/прогресс — оценки-эвристики приложения; не медицинская рекомендация; источники — в карточках методики/техники.',
+                  'e1RM/progress are app heuristics; not medical advice; sources are in the methodology/technique cards.',
+                )}
               </div>
             </>
           )}
@@ -891,9 +1040,12 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 maxWidth: '100%',
               }}
             >
-              <div style={subHeadingStyle}>Ивенты: дистанция/время</div>
+              <div style={subHeadingStyle}>{L('Ивенты: дистанция/время', 'Events: distance/time')}</div>
               <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
-                Записи и PR ивентов в собственных единицах (м/с/кг снаряда); не входят в силовой тоннаж и e1RM.
+                {L(
+                  'Записи и PR ивентов в собственных единицах (м/с/кг снаряда); не входят в силовой тоннаж и e1RM.',
+                  'Event records and PRs in their own units (m/s/implement kg); not included in strength tonnage or e1RM.',
+                )}
               </div>
               {eventRecords.length > 0 && (
                 <div data-ss="event-records" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -912,7 +1064,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               )}
               {eventPrEvents.length > 0 && (
                 <div data-ss="event-prs" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>PR ивентов</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{L('PR ивентов', 'Event PRs')}</div>
                   {eventPrEvents.map((p, i) => (
                     <div
                       key={`${p.exerciseId}:${p.kind}:${p.week}:${p.day}:${i}`}
@@ -928,7 +1080,9 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               )}
               {(eventExercises.length > 0 || goalResults.length > 0) && (
                 <div data-ss="event-goals" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>Цели в единицах ивента</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                    {L('Цели в единицах ивента', 'Goals in event units')}
+                  </div>
                   {eventExercises.length > 0 && (
                     <>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -941,7 +1095,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                               data-ss="event-goal-ex"
                               data-ex={ex.id}
                               aria-pressed={active}
-                              aria-label={`Цель для упражнения ${ex.name}`}
+                              aria-label={L(`Цель для упражнения ${ex.name}`, `Goal for exercise ${ex.name}`)}
                               onClick={() => selectGoalExercise(ex.id)}
                               style={{
                                 ...BTN_SMALL,
@@ -964,14 +1118,14 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                             color: TEXT_3,
                           }}
                         >
-                          Дистанция, м
+                          {L('Дистанция, м', 'Distance, m')}
                           <input
                             type="text"
                             inputMode="decimal"
                             data-ss="event-goal-dist"
                             autoComplete="off"
                             placeholder="—"
-                            aria-label="Цель: дистанция, м"
+                            aria-label={L('Цель: дистанция, м', 'Goal: distance, m')}
                             value={goalDist}
                             onChange={(e) => setGoalDist(e.target.value)}
                             style={eventGoalInputStyle}
@@ -986,14 +1140,14 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                             color: TEXT_3,
                           }}
                         >
-                          Время, с
+                          {L('Время, с', 'Time, s')}
                           <input
                             type="text"
                             inputMode="decimal"
                             data-ss="event-goal-time"
                             autoComplete="off"
                             placeholder="—"
-                            aria-label="Цель: время, с"
+                            aria-label={L('Цель: время, с', 'Goal: time, s')}
                             value={goalTime}
                             onChange={(e) => setGoalTime(e.target.value)}
                             style={eventGoalInputStyle}
@@ -1008,14 +1162,14 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                             color: TEXT_3,
                           }}
                         >
-                          Вес, кг
+                          {L('Вес, кг', 'Weight, kg')}
                           <input
                             type="text"
                             inputMode="decimal"
                             data-ss="event-goal-weight"
                             autoComplete="off"
                             placeholder="—"
-                            aria-label="Цель: вес, кг"
+                            aria-label={L('Цель: вес, кг', 'Goal: weight, kg')}
                             value={goalWeight}
                             onChange={(e) => setGoalWeight(e.target.value)}
                             style={eventGoalInputStyle}
@@ -1026,22 +1180,29 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                         <button
                           type="button"
                           data-ss="event-goal-save"
-                          aria-label="Сохранить цель ивента"
+                          aria-label={L('Сохранить цель ивента', 'Save event goal')}
                           onClick={handleSaveGoal}
                           style={{ ...BTN_SMALL, minHeight: 44 }}
                         >
-                          Сохранить цель
+                          {L('Сохранить цель', 'Save goal')}
                         </button>
                         <button
                           type="button"
                           data-ss="event-goal-remove"
-                          aria-label="Удалить цель ивента"
+                          aria-label={L('Удалить цель ивента', 'Delete event goal')}
                           disabled={!selectedGoal}
-                          title={selectedGoal ? undefined : 'Цель для выбранного упражнения не сохранена'}
+                          title={
+                            selectedGoal
+                              ? undefined
+                              : L(
+                                  'Цель для выбранного упражнения не сохранена',
+                                  'No goal saved for the selected exercise',
+                                )
+                          }
                           onClick={handleRemoveGoal}
                           style={{ ...BTN_SMALL, minHeight: 44, opacity: selectedGoal ? 1 : 0.45 }}
                         >
-                          Удалить цель
+                          {L('Удалить цель', 'Delete goal')}
                         </button>
                       </div>
                       {goalStatus && (
@@ -1066,12 +1227,21 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                     <div data-ss="event-goal-list" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                       {goalResults.map((g) => {
                         const parts: string[] = [];
-                        if (g.goal.distanceM != null) parts.push(`дистанция ${g.goal.distanceM} м`);
-                        if (g.goal.timeSec != null) parts.push(`время ${g.goal.timeSec} с`);
-                        if (g.goal.weightKg != null) parts.push(`вес ${g.goal.weightKg} кг`);
+                        if (g.goal.distanceM != null) {
+                          parts.push(L(`дистанция ${g.goal.distanceM} м`, `distance ${g.goal.distanceM} m`));
+                        }
+                        if (g.goal.timeSec != null) {
+                          parts.push(L(`время ${g.goal.timeSec} с`, `time ${g.goal.timeSec} s`));
+                        }
+                        if (g.goal.weightKg != null) {
+                          parts.push(L(`вес ${g.goal.weightKg} кг`, `weight ${g.goal.weightKg} kg`));
+                        }
                         const statusText = g.achieved
-                          ? `✓ достигнута${g.matched ? ` (нед ${g.matched.week} · дн ${g.matched.day})` : ''}`
-                          : 'не достигнута';
+                          ? L(
+                              `✓ достигнута${g.matched ? ` (нед ${g.matched.week} · дн ${g.matched.day})` : ''}`,
+                              `✓ achieved${g.matched ? ` (wk ${g.matched.week} · d ${g.matched.day})` : ''}`,
+                            )
+                          : L('не достигнута', 'not achieved');
                         return (
                           <div
                             key={g.key}
@@ -1101,7 +1271,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               }}
               style={{ ...BTN_SMALL, minHeight: 44 }}
             >
-              🔄 Обновить
+              {L('🔄 Обновить', '🔄 Refresh')}
             </button>
             <button
               type="button"
@@ -1109,7 +1279,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               onClick={() => void handleCopyReport()}
               style={{ ...BTN_SMALL, minHeight: 44 }}
             >
-              📋 Копировать отчёт
+              {L('📋 Копировать отчёт', '📋 Copy report')}
             </button>
             <button
               type="button"
@@ -1117,29 +1287,29 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               onClick={() => void handleCopyAnalytics()}
               style={{ ...BTN_SMALL, minHeight: 44 }}
             >
-              📋 Копировать аналитику
+              {L('📋 Копировать аналитику', '📋 Copy analytics')}
             </button>
             <button
               type="button"
               data-ss="log-progress-csv"
-              aria-label="Экспортировать CSV план vs факт"
-              title={hasLogs ? undefined : LOG_PROGRESS_EMPTY_HINT}
+              aria-label={L('Экспортировать CSV план vs факт', 'Export CSV plan vs actual')}
+              title={hasLogs ? undefined : L(LOG_PROGRESS_EMPTY_HINT, 'Log is empty — no actuals for the report')}
               disabled={!hasLogs}
               onClick={() => void handleExportCsv()}
               style={{ ...BTN_SMALL, minHeight: 44, opacity: hasLogs ? 1 : 0.5 }}
             >
-              ⤓ CSV план vs факт
+              {L('⤓ CSV план vs факт', '⤓ CSV plan vs actual')}
             </button>
             <button
               type="button"
               data-ss="log-progress-print"
-              aria-label="Печать или PDF план vs факт"
-              title={hasLogs ? undefined : LOG_PROGRESS_EMPTY_HINT}
+              aria-label={L('Печать или PDF план vs факт', 'Print or PDF plan vs actual')}
+              title={hasLogs ? undefined : L(LOG_PROGRESS_EMPTY_HINT, 'Log is empty — no actuals for the report')}
               disabled={!hasLogs}
               onClick={() => void handlePrintReport()}
               style={{ ...BTN_SMALL, minHeight: 44, opacity: hasLogs ? 1 : 0.5 }}
             >
-              ⎙ Печать/PDF план vs факт
+              {L('⎙ Печать/PDF план vs факт', '⎙ Print/PDF plan vs actual')}
             </button>
             {onOpenRunner && (
               <button
@@ -1148,7 +1318,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 onClick={onOpenRunner}
                 style={{ ...BTN_SMALL, minHeight: 44 }}
               >
-                🏋 К тренировке
+                {L('🏋 К тренировке', '🏋 To workout')}
               </button>
             )}
           </div>
@@ -1162,9 +1332,9 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
             >
               {copyStatus.ok
                 ? copyStatus.label === 'analytics'
-                  ? 'Скопировано: аналитика сессий'
-                  : 'Скопировано: отчёт прогресса'
-                : 'Не удалось скопировать — буфер недоступен'}
+                  ? L('Скопировано: аналитика сессий', 'Copied: session analytics')
+                  : L('Скопировано: отчёт прогресса', 'Copied: progress report')
+                : L('Не удалось скопировать — буфер недоступен', 'Copy failed — clipboard unavailable')}
             </div>
           )}
           {exportStatus && (
@@ -1177,15 +1347,18 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
             >
               {exportStatus.kind === 'csv'
                 ? exportStatus.ok
-                  ? 'CSV сохранён'
-                  : 'Не удалось сохранить CSV'
+                  ? L('CSV сохранён', 'CSV saved')
+                  : L('Не удалось сохранить CSV', 'Failed to save CSV')
                 : exportStatus.outcome === 'copied'
-                  ? 'Печать не открыта — отчёт скопирован в буфер'
+                  ? L('Печать не открыта — отчёт скопирован в буфер', 'Print not opened — report copied to clipboard')
                   : exportStatus.outcome === 'shared'
-                    ? 'Печать не открыта — отчёт передан через «Поделиться»'
+                    ? L(
+                        'Печать не открыта — отчёт передан через «Поделиться»',
+                        'Print not opened — report shared via “Share”',
+                      )
                     : exportStatus.ok
-                      ? 'Печать открыта'
-                      : 'Не удалось открыть печать'}
+                      ? L('Печать открыта', 'Print opened')
+                      : L('Не удалось открыть печать', 'Failed to open print')}
             </div>
           )}
 
@@ -1193,39 +1366,45 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
             data-ss="log-progress-history"
             style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}
           >
-            <div style={subHeadingStyle}>История тренировок (все сессии)</div>
+            <div style={subHeadingStyle}>{L('История тренировок (все сессии)', 'Training history (all sessions)')}</div>
             <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
               {historyCount > 0
-                ? `В журнале на устройстве записей: ${historyCount}. CSV/JSON — все планы и сессии.`
-                : 'Журнал на устройстве пуст — экспортировать нечего; импорт JSON доступен.'}
+                ? L(
+                    `В журнале на устройстве записей: ${historyCount}. CSV/JSON — все планы и сессии.`,
+                    `Entries in the on-device log: ${historyCount}. CSV/JSON — all plans and sessions.`,
+                  )
+                : L(
+                    'Журнал на устройстве пуст — экспортировать нечего; импорт JSON доступен.',
+                    'The on-device log is empty — nothing to export; JSON import is available.',
+                  )}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 data-ss="log-progress-history-csv"
-                aria-label="Экспортировать всю историю тренировок CSV"
-                title={historyCount > 0 ? undefined : HISTORY_EMPTY_HINT}
+                aria-label={L('Экспортировать всю историю тренировок CSV', 'Export entire training history CSV')}
+                title={historyCount > 0 ? undefined : L(HISTORY_EMPTY_HINT, 'Log is empty — nothing to export')}
                 disabled={historyCount === 0}
                 onClick={() => void handleExportHistory('csv')}
                 style={{ ...BTN_SMALL, minHeight: 44, opacity: historyCount > 0 ? 1 : 0.5 }}
               >
-                ⤓ Вся история CSV
+                {L('⤓ Вся история CSV', '⤓ Entire history CSV')}
               </button>
               <button
                 type="button"
                 data-ss="log-progress-history-json"
-                aria-label="Сохранить JSON-бэкап журнала тренировок"
-                title={historyCount > 0 ? undefined : HISTORY_EMPTY_HINT}
+                aria-label={L('Сохранить JSON-бэкап журнала тренировок', 'Save JSON backup of the training log')}
+                title={historyCount > 0 ? undefined : L(HISTORY_EMPTY_HINT, 'Log is empty — nothing to export')}
                 disabled={historyCount === 0}
                 onClick={() => void handleExportHistory('json')}
                 style={{ ...BTN_SMALL, minHeight: 44, opacity: historyCount > 0 ? 1 : 0.5 }}
               >
-                ⤓ Бэкап журнала JSON
+                {L('⤓ Бэкап журнала JSON', '⤓ Log backup JSON')}
               </button>
               <button
                 type="button"
                 data-ss="log-progress-import-open"
-                aria-label="Открыть импорт журнала JSON"
+                aria-label={L('Открыть импорт журнала JSON', 'Open JSON log import')}
                 aria-expanded={importOpen}
                 onClick={() => {
                   if (importOpen) {
@@ -1237,7 +1416,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 }}
                 style={{ ...BTN_SMALL, minHeight: 44 }}
               >
-                ⤒ Импорт журнала JSON
+                {L('⤒ Импорт журнала JSON', '⤒ Log import JSON')}
               </button>
             </div>
             {importOpen && (
@@ -1255,11 +1434,13 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                     lineHeight: 1.45,
                   }}
                 >
-                  Вставьте JSON-бэкап журнала (объект с logs или массив записей). Импорт добавит записи к текущему
-                  журналу; совпадающие слоты обновятся, идентичные будут пропущены.
+                  {L(
+                    'Вставьте JSON-бэкап журнала (объект с logs или массив записей). Импорт добавит записи к текущему журналу; совпадающие слоты обновятся, идентичные будут пропущены.',
+                    'Paste the log JSON backup (object with logs or an array of entries). Import adds entries to the current log; matching slots are updated, identical ones are skipped.',
+                  )}
                   <textarea
                     data-ss="log-progress-import-text"
-                    aria-label="JSON журнала для импорта"
+                    aria-label={L('JSON журнала для импорта', 'Log JSON to import')}
                     value={importText}
                     onChange={(e) => setImportText(e.target.value)}
                     rows={4}
@@ -1282,24 +1463,24 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                   <button
                     type="button"
                     data-ss="log-progress-import-apply"
-                    aria-label="Импортировать журнал из JSON"
+                    aria-label={L('Импортировать журнал из JSON', 'Import log from JSON')}
                     disabled={!importText.trim()}
                     onClick={() => handleImportApply()}
                     style={{ ...BTN_SMALL, minHeight: 44, opacity: importText.trim() ? 1 : 0.5 }}
                   >
-                    Импортировать
+                    {L('Импортировать', 'Import')}
                   </button>
                   <button
                     type="button"
                     data-ss="log-progress-import-cancel"
-                    aria-label="Отменить импорт журнала"
+                    aria-label={L('Отменить импорт журнала', 'Cancel log import')}
                     onClick={() => {
                       setImportOpen(false);
                       setImportText('');
                     }}
                     style={{ ...BTN_SMALL, minHeight: 44 }}
                   >
-                    Отмена
+                    {L('Отмена', 'Cancel')}
                   </button>
                 </div>
               </div>

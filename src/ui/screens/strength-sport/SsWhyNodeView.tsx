@@ -6,7 +6,7 @@ import React from 'react';
 import type { StrengthSportExplanationNode } from '../../../engines/strength-sport/strength-sport-plan-explanations.engine';
 import type { StrengthSportWorkMode } from './strength-sport-params-schema';
 import { TEXT_2 } from './StrengthUI';
-import { getLocale, ssT, useSsT } from './strength-sport-i18n';
+import { useSsT } from './strength-sport-i18n';
 
 const WHY_EVIDENCE_LEVEL_RU: Record<string, string> = {
   high: 'высокий',
@@ -41,15 +41,16 @@ export function safeExplainNode(
   try {
     return build();
   } catch {
+    // Fallback хранится в каноническом RU (source-of-truth) и переводится на рендере через useSsT().
     return {
       id: 'why-unavailable',
       level: 'plan',
       title: fallbackTitle,
-      summary: ssT(getLocale(), 'Пояснение недоступно: нет данных.'),
+      summary: 'Пояснение недоступно: нет данных.',
       details: [],
-      source: [ssT(getLocale(), 'источник не указан')],
+      source: ['источник не указан'],
       provenance: 'derived',
-      dataGaps: [ssT(getLocale(), 'не удалось построить пояснение')],
+      dataGaps: ['не удалось построить пояснение'],
     };
   }
 }
@@ -135,7 +136,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
         data-ss="why-node-summary"
         style={{ fontSize: 13.5, color: '#fff', lineHeight: 1.5, overflowWrap: 'anywhere' }}
       >
-        {node.summary}
+        {L(node.summary)}
       </div>
       {handEdited && (
         <div data-ss="why-hand-edited-note" style={{ fontSize: 12.5, color: 'var(--ss-warn)', lineHeight: 1.45 }}>
@@ -218,7 +219,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
         >
           <div style={{ fontWeight: 700 }}>{L('Источники (репозиторий):')}</div>
           {shownSources.map((s, i) => (
-            <div key={i}>· {s}</div>
+            <div key={i}>· {L(s)}</div>
           ))}
           {isQuick && sources.length > shownSources.length && (
             <div>
@@ -245,7 +246,7 @@ export const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workM
         >
           <div style={{ fontWeight: 700 }}>{L('Пробелы / нет данных:')}</div>
           {gaps.map((g, i) => (
-            <div key={i}>· {g}</div>
+            <div key={i}>· {L(g)}</div>
           ))}
         </div>
       )}

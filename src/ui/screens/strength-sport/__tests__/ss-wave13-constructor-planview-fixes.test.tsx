@@ -570,7 +570,9 @@ describe('Волна 13: APK-контракт Constructor/PlanView', () => {
     expect(CTOR_SRC).toContain('aria-label="Entry total (кг)"');
     // Чек-ин и травмы переехали в свои карточки шага «Качество» — якоря проверяем у владельцев.
     expect(CHECKIN_SRC).toContain('CHECKIN_LABEL_RU[k]');
-    expect(EQUIP_SRC).toContain('aria-label="Травмы: локации через запятую"');
+    expect(EQUIP_SRC).toMatch(
+      /aria-label=(?:"Травмы: локации через запятую"|\{L\('Травмы: локации через запятую'\)\})/,
+    );
   });
 
   it('runtime: PlanView set-row инпуты ≥44px и с aria-label; msg-баннер один live-region внизу', () => {

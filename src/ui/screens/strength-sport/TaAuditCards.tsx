@@ -37,13 +37,25 @@ import {
   EVIDENCE_POSE,
   EVIDENCE_WEIGHT_CUT,
 } from '../../../engines/strength-sport/strength-sport-evidence';
+import { useSsT } from './strength-sport-i18n';
 
 type Props = { plan: StrengthSportPlan | null };
+
+const PHASE_EN: Record<string, string> = {
+  accumulation: 'Accumulation',
+  intensification: 'Intensification',
+  peaking: 'Peak',
+  deload: 'Deload',
+  transition: 'Transition',
+  taper: 'Taper',
+  integration: 'Integration',
+};
 
 const fmt = (v: number | undefined): string => (typeof v === 'number' && Number.isFinite(v) ? `${v}` : '—');
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
-const ci80Text = (ci: [number, number]): string => `80% ДИ ${pct(ci[0])}–${pct(ci[1])}`;
+const ci80Text = (ci: [number, number], L: (ru: string, en: string) => string): string =>
+  L(`80% ДИ ${pct(ci[0])}–${pct(ci[1])}`, `80% CI ${pct(ci[0])}–${pct(ci[1])}`);
 
 const entryBtnStyle: React.CSSProperties = {
   padding: '10px 12px',
@@ -78,6 +90,18 @@ const actionBtnStyle: React.CSSProperties = {
 };
 
 export const TaAuditCards: React.FC<Props> = ({ plan }) => {
+  const { L } = useSsT();
+  const [attemptLog, setAttemptLog] = React.useState<AttemptLogEntry[]>(() => loadAttemptLog());
+  const [saveError, setSaveError] = React.useState(false);
+  const [snatchWins, setSnatchWins] = React.useState<number[]>([1, 1, 1]);
+  const [cjWins, setCjWins] = React.useState<number[]>([1, 1, 1]);
+  const [exportFallback, setExportFallback] = React.useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = React.useState<'ok' | 'failed' | null>(null);
+  const [importError, setImportError] = React.useState<string | null>(null);
+  const [importOpen, setImportOpen] = React.useState(false);
+  const [importText, setImportText] = React.useState('');
+  const [mockHint, setMockHint] = React.useState(false);
+  const [clearConfirm, setClearConfirm] = React.useState(false);
   if (!plan) return null;
   const ratios = plan.ratioWarnings || [];
   const volume = plan.volumeAudit;
@@ -93,17 +117,6 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
     : null;
   const auto = plan.autoregulation;
   // Дневник попыток: личная статистика обновляет групповую априорку (модель).
-  const [attemptLog, setAttemptLog] = React.useState<AttemptLogEntry[]>(() => loadAttemptLog());
-  const [saveError, setSaveError] = React.useState(false);
-  const [snatchWins, setSnatchWins] = React.useState<number[]>([1, 1, 1]);
-  const [cjWins, setCjWins] = React.useState<number[]>([1, 1, 1]);
-  const [exportFallback, setExportFallback] = React.useState<string | null>(null);
-  const [copyStatus, setCopyStatus] = React.useState<'ok' | 'failed' | null>(null);
-  const [importError, setImportError] = React.useState<string | null>(null);
-  const [importOpen, setImportOpen] = React.useState(false);
-  const [importText, setImportText] = React.useState('');
-  const [mockHint, setMockHint] = React.useState(false);
-  const [clearConfirm, setClearConfirm] = React.useState(false);
   /** Единая честная запись дневника: state меняется всегда, ошибка хранилища — видима. */
   const persistAttempts = (next: AttemptLogEntry[]) => {
     const ok = saveAttemptLog(next);
@@ -181,7 +194,12 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
     setExportFallback(null);
     const parsed = importAttemptLog(importText);
     if (!parsed) {
-      setImportError('не удалось импортировать: нужен JSON дневника (version 1)');
+      setImportError(
+        L(
+          'не удалось импортировать: нужен JSON дневника (version 1)',
+          'import failed: diary JSON (version 1) required',
+        ),
+      );
       return;
     }
     persistAttempts(parsed);
@@ -200,18 +218,44 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   };
   // В карточке — последние 5 стартов с реальными индексами дневника.
   const shownEntries = attemptLog.map((entry, index) => ({ entry, index })).slice(-5);
+  // F-15: локализованные подписи для mock-разминки и расчёта дисков.
+  const snatchWarmupText = mock?.snatchWarmup?.map((w) => `${Math.round(w.pct * 100)}%×${w.reps}`).join(' → ') || '—';
+  const cleanJerkWarmupText =
+    mock?.cleanJerkWarmup?.map((w) => `${Math.round(w.pct * 100)}%×${w.reps}`).join(' → ') || '—';
+  const meetSex = (plan.inputSnapshot as any)?.sex;
+  const meetBarKg = meet ? platesFor(meet.snatch.opener, { sex: meetSex }).barKg : 0;
+  const meetPlatesText = meet
+    ? (
+        [
+          [L('рывок', 'snatch'), meet.snatch.opener],
+          [L('рывок-2', 'snatch-2'), meet.snatch.second],
+          [L('рывок-3', 'snatch-3'), meet.snatch.third],
+          [L('толчок', 'clean & jerk'), meet.cleanJerk.opener],
+          [L('толчок-2', 'clean & jerk-2'), meet.cleanJerk.second],
+          [L('толчок-3', 'clean & jerk-3'), meet.cleanJerk.third],
+        ] as Array<[string, number]>
+      )
+        .map(([label, kg]) => {
+          const r = platesFor(kg, { sex: meetSex });
+          return L(
+            `${label} ${kg}кг: ${platesLabel(r)}${r.remainderKg ? ' ⚠' : ''}`,
+            `${label} ${kg}kg: ${platesLabel(r)}${r.remainderKg ? ' ⚠' : ''}`,
+          );
+        })
+        .join(' · ')
+    : '';
 
   return (
     <div data-ss="ta-audit" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {ratios.length > 0 && (
         <SectionCard
           icon="⚖️"
-          title="Соотношения лифтов"
-          subtitle="Мягкая проверка, ПМ не корректируются"
+          title={L('Соотношения лифтов', 'Lift ratios')}
+          subtitle={L('Мягкая проверка, ПМ не корректируются', 'Soft check, 1RMs are not adjusted')}
           collapsible
           lazyBody
           defaultOpen={false}
-          summary={`${ratios.length} вне коридора`}
+          summary={L(`${ratios.length} вне коридора`, `${ratios.length} out of corridor`)}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {ratios.map((r) => (
@@ -226,22 +270,25 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       {volume && volume.weeks.length > 0 && (
         <SectionCard
           icon="📊"
-          title="Объём и интенсивность"
-          subtitle="Повторы классики, сеты, %-зоны"
+          title={L('Объём и интенсивность', 'Volume and intensity')}
+          subtitle={L('Повторы классики, сеты, %-зоны', 'Classic reps, sets, % zones')}
           collapsible
           lazyBody
           defaultOpen={false}
-          summary={`${volume.weeks.length} нед · high ${volume.highWeeks.join(',') || '—'} / low ${volume.lowWeeks.join(',') || '—'}`}
+          summary={L(
+            `${volume.weeks.length} нед · high ${volume.highWeeks.join(',') || '—'} / low ${volume.lowWeeks.join(',') || '—'}`,
+            `${volume.weeks.length} wk · high ${volume.highWeeks.join(',') || '—'} / low ${volume.lowWeeks.join(',') || '—'}`,
+          )}
         >
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
             {volume.highWeeks.map((w) => (
               <Badge key={`h${w}`} color="#f59e0b" bg="rgba(245,158,11,0.12)" border="rgba(245,158,11,0.22)">
-                high нед {w}
+                {L(`high нед ${w}`, `high wk ${w}`)}
               </Badge>
             ))}
             {volume.lowWeeks.map((w) => (
               <Badge key={`l${w}`} color="#7dd3fc" bg="rgba(56,189,248,0.10)" border="rgba(56,189,248,0.18)">
-                low нед {w}
+                {L(`low нед ${w}`, `low wk ${w}`)}
               </Badge>
             ))}
           </div>
@@ -251,14 +298,19 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 key={w.week}
                 style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.deload ? TEXT_3 : '#fff' }}
               >
-                <b style={{ minWidth: 36 }}>Н{w.week}</b>
-                <span>рывок {w.snatchReps}</span>
-                <span>толчок {w.cleanReps}</span>
-                <span>присед {w.squatSets}с</span>
-                <span>тяги {w.pullSets}с</span>
-                <span>ср. {w.avgPct == null ? '—' : `${w.avgPct}%`}</span>
+                <b style={{ minWidth: 36 }}>{L(`Н${w.week}`, `W${w.week}`)}</b>
+                <span>{L(`рывок ${w.snatchReps}`, `snatch ${w.snatchReps}`)}</span>
+                <span>{L(`толчок ${w.cleanReps}`, `clean & jerk ${w.cleanReps}`)}</span>
+                <span>{L(`присед ${w.squatSets}с`, `squat ${w.squatSets} sets`)}</span>
+                <span>{L(`тяги ${w.pullSets}с`, `pulls ${w.pullSets} sets`)}</span>
+                <span>
+                  {L(
+                    `ср. ${w.avgPct == null ? '—' : `${w.avgPct}%`}`,
+                    `avg. ${w.avgPct == null ? '—' : `${w.avgPct}%`}`,
+                  )}
+                </span>
                 <span>≥90%: {w.exposures90}</span>
-                {w.deload && <span>делод</span>}
+                {w.deload && <span>{L('делод', 'deload')}</span>}
               </div>
             ))}
           </div>
@@ -269,8 +321,8 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       {inol && inol.weeks.length > 0 && (
         <SectionCard
           icon="🧮"
-          title="INOL: нагрузка классики"
-          subtitle="Comp = рывок + толчок, STR отдельно"
+          title={L('INOL: нагрузка классики', 'INOL: classic lift load')}
+          subtitle={L('Comp = рывок + толчок, STR отдельно', 'Comp = snatch + clean & jerk, STR separately')}
           collapsible
           lazyBody
           defaultOpen={false}
@@ -287,10 +339,14 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 key={w.week}
                 style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.status === 'high' ? '#ff9f0a' : '#fff' }}
               >
-                <b style={{ minWidth: 36 }}>Н{w.week}</b>
-                <span>{ruLabel(PHASE_RU, w.phase)}</span>
+                <b style={{ minWidth: 36 }}>{L(`Н${w.week}`, `W${w.week}`)}</b>
+                <span>{L(ruLabel(PHASE_RU, w.phase), PHASE_EN[w.phase] ?? w.phase)}</span>
                 <span>Comp {w.compInol}</span>
-                <span>{w.target ? `цель ${w.target[0]}–${w.target[1]}` : 'цель —'}</span>
+                <span>
+                  {w.target
+                    ? L(`цель ${w.target[0]}–${w.target[1]}`, `target ${w.target[0]}–${w.target[1]}`)
+                    : L('цель —', 'target —')}
+                </span>
                 <Badge color={w.status === 'high' ? '#ff9f0a' : w.status === 'low' ? '#7dd3fc' : '#30d158'}>
                   {w.status}
                 </Badge>
@@ -304,25 +360,29 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       {forecast && (
         <SectionCard
           icon="📈"
-          title="Прогноз пика"
-          subtitle={`Шумовая полоса ±${forecast.noisePct}%`}
+          title={L('Прогноз пика', 'Peak forecast')}
+          subtitle={L(`Шумовая полоса ±${forecast.noisePct}%`, `Noise band ±${forecast.noisePct}%`)}
           collapsible
           lazyBody
           defaultOpen={false}
-          summary={`тотал ${forecast.totalRange[0]}–${forecast.totalRange[1]} кг`}
+          summary={L(
+            `тотал ${forecast.totalRange[0]}–${forecast.totalRange[1]} кг`,
+            `total ${forecast.totalRange[0]}–${forecast.totalRange[1]} kg`,
+          )}
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12, marginBottom: 6 }}>
             <Badge>
-              Рывок <Highlight color="#30d158">{fmt(forecast.projectedMax.snatch)}</Highlight>
+              {L('Рывок', 'Snatch')} <Highlight color="#30d158">{fmt(forecast.projectedMax.snatch)}</Highlight>
             </Badge>
             <Badge>
-              Толчок <Highlight color="#30d158">{fmt(forecast.projectedMax.cleanJerk)}</Highlight>
+              {L('Толчок', 'Clean & Jerk')}{' '}
+              <Highlight color="#30d158">{fmt(forecast.projectedMax.cleanJerk)}</Highlight>
             </Badge>
             <Badge>
-              Присед <Highlight color="#7dd3fc">{fmt(forecast.projectedMax.backSquat)}</Highlight>
+              {L('Присед', 'Squat')} <Highlight color="#7dd3fc">{fmt(forecast.projectedMax.backSquat)}</Highlight>
             </Badge>
             <Badge>
-              Тотал{' '}
+              {L('Тотал', 'Total')}{' '}
               <Highlight color="#f59e0b">
                 {forecast.totalRange[0]}–{forecast.totalRange[1]}
               </Highlight>
@@ -335,8 +395,8 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       {auto && (
         <SectionCard
           icon="🧠"
-          title="Авторегуляция"
-          subtitle={`Уровень: ${auto.level}`}
+          title={L('Авторегуляция', 'Autoregulation')}
+          subtitle={L(`Уровень: ${auto.level}`, `Level: ${auto.level}`)}
           collapsible
           lazyBody
           defaultOpen={false}
@@ -369,18 +429,26 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       )}
       <SectionCard
         icon="📚"
-        title="Уровни доказательности"
-        subtitle="низкий/эвристика — не автоправка веса"
+        title={L('Уровни доказательности', 'Evidence levels')}
+        subtitle={L('низкий/эвристика — не автоправка веса', 'low/heuristic — no automatic weight adjustment')}
         collapsible
         lazyBody
         defaultOpen={false}
-        summary="пороги и практики: источник · дизайн · уровень"
+        summary={L(
+          'пороги и практики: источник · дизайн · уровень',
+          'thresholds and practices: source · design · level',
+        )}
       >
         <div
           data-ss="evidence-levels"
           style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}
         >
-          <div>Уровни доказательности (низкий/эвристика — не автоправка веса)</div>
+          <div>
+            {L(
+              'Уровни доказательности (низкий/эвристика — не автоправка веса)',
+              'Evidence levels (low/heuristic — no automatic weight adjustment)',
+            )}
+          </div>
           <div data-evidence-level="taper">{evidenceTagText(EVIDENCE_TAPER)}</div>
           <div data-evidence-level="opener">{evidenceTagText(EVIDENCE_OPENER)}</div>
           <div data-evidence-level="weight_cut">{evidenceTagText(EVIDENCE_WEIGHT_CUT)}</div>
@@ -391,17 +459,21 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       {readiness?.assessed && (
         <SectionCard
           icon="🎓"
-          title="Готовность новичка"
-          subtitle="IWF L1: полные движения после power-элементов"
+          title={L('Готовность новичка', 'Beginner readiness')}
+          subtitle={L('IWF L1: полные движения после power-элементов', 'IWF L1: full movements after power elements')}
           collapsible
           lazyBody
           defaultOpen={false}
-          summary={readiness.stage === 'full' ? 'классика разблокирована' : 'power/hang-блок'}
+          summary={
+            readiness.stage === 'full'
+              ? L('классика разблокирована', 'classic lifts unlocked')
+              : L('power/hang-блок', 'power/hang block')
+          }
         >
           <div style={{ fontSize: 12, color: '#fff' }}>{readiness.note}</div>
           {readiness.missing.length > 0 && (
             <div style={{ fontSize: 11, color: '#ff9f0a', marginTop: 6 }}>
-              Не отмечено: {readiness.missing.join(', ')}
+              {L('Не отмечено:', 'Not marked:')} {readiness.missing.join(', ')}
             </div>
           )}
         </SectionCard>
@@ -411,11 +483,11 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
         <SectionCard
           icon="🧓"
           title={`Masters ${masters.ageGroup}`}
-          subtitle={`Частота ≤${masters.frequencyCap}/нед`}
+          subtitle={L(`Частота ≤${masters.frequencyCap}/нед`, `Frequency ≤${masters.frequencyCap}/wk`)}
           collapsible
           lazyBody
           defaultOpen={false}
-          summary="IWF 5-летние группы"
+          summary={L('IWF 5-летние группы', 'IWF 5-year groups')}
         >
           <div style={{ fontSize: 12, color: '#fff' }}>{masters.note}</div>
           {masters.periodizationNote && (
@@ -428,12 +500,16 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       {female && (
         <SectionCard
           icon="♀"
-          title="Женский скрининг"
-          subtitle="Подсказки, не диагноз"
+          title={L('Женский скрининг', 'Female screening')}
+          subtitle={L('Подсказки, не диагноз', 'Prompts, not a diagnosis')}
           collapsible
           lazyBody
           defaultOpen={false}
-          summary={female.flags.length ? `${female.flags.length} флаг(ов)` : 'без флагов'}
+          summary={
+            female.flags.length
+              ? L(`${female.flags.length} флаг(ов)`, `${female.flags.length} flag(s)`)
+              : L('без флагов', 'no flags')
+          }
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
             {female.prompts.slice(0, 6).map((p, i) => (
@@ -450,29 +526,34 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
 
       <SectionCard
         icon="🎯"
-        title="Дневник попыток"
-        subtitle="Личная статистика + группа → вероятность зачёта"
+        title={L('Дневник попыток', 'Attempt diary')}
+        subtitle={L('Личная статистика + группа → вероятность зачёта', 'Personal stats + group → make probability')}
         collapsible
         lazyBody
         defaultOpen={false}
         summary={
           attemptStats.meets
-            ? `${attemptStats.meets} старт(ов) · рывок ${snProb.label}`
+            ? L(
+                `${attemptStats.meets} старт(ов) · рывок ${snProb.label}`,
+                `${attemptStats.meets} meet(s) · snatch ${snProb.label}`,
+              )
             : attemptLog.length
-              ? `${attemptLog.length} симуляц. (не в статистике)`
-              : 'нет записей — только групповая оценка'
+              ? L(`${attemptLog.length} симуляц. (не в статистике)`, `${attemptLog.length} simulated (not in stats)`)
+              : L('нет записей — только групповая оценка', 'no entries — group estimate only')
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
           <div style={{ color: TEXT_3 }}>
-            Групповая таблица (элита, Erdağı 2024): рывок {groupRows ? 'есть' : 'нет (нужен пол/вес)'} · это ориентир, а
-            не прогноз.
+            {L(
+              `Групповая таблица (элита, Erdağı 2024): рывок ${groupRows ? 'есть' : 'нет (нужен пол/вес)'} · это ориентир, а не прогноз.`,
+              `Group table (elite, Erdağı 2024): snatch ${groupRows ? 'available' : 'none (sex/weight required)'} · this is guidance, not a forecast.`,
+            )}
           </div>
           <div>
-            <b>Рывок:</b>{' '}
+            <b>{L('Рывок:', 'Snatch:')}</b>{' '}
             {snHasData ? (
               <>
-                {pct(snProb.p)} <span style={{ color: TEXT_3 }}>({ci80Text(snProb.ci80)})</span>
+                {pct(snProb.p)} <span style={{ color: TEXT_3 }}>({ci80Text(snProb.ci80, L)})</span>
               </>
             ) : (
               snProb.label
@@ -480,10 +561,10 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           </div>
           {snHasData && <div style={{ fontSize: 10, color: TEXT_3 }}>{snProb.label}</div>}
           <div>
-            <b>Толчок:</b>{' '}
+            <b>{L('Толчок:', 'Clean & Jerk:')}</b>{' '}
             {cjHasData ? (
               <>
-                {pct(cjProb.p)} <span style={{ color: TEXT_3 }}>({ci80Text(cjProb.ci80)})</span>
+                {pct(cjProb.p)} <span style={{ color: TEXT_3 }}>({ci80Text(cjProb.ci80, L)})</span>
               </>
             ) : (
               cjProb.label
@@ -492,11 +573,16 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           {cjHasData && <div style={{ fontSize: 10, color: TEXT_3 }}>{cjProb.label}</div>}
           {attemptStats.byAttempt.snatch.some((c) => c.attempts > 0) && (
             <div style={{ fontSize: 10, color: TEXT_3 }}>
-              По попыткам (модель): рывок{' '}
-              {([1, 2, 3] as const)
-                .map((a) => attemptNumberProbability(groupRows, attemptStats, 'snatch', a))
-                .map((x) => `${x.label.split(':')[0]} ${Math.round(x.p * 100)}%`)
-                .join(' · ')}
+              {L(
+                `По попыткам (модель): рывок ${([1, 2, 3] as const)
+                  .map((a) => attemptNumberProbability(groupRows, attemptStats, 'snatch', a))
+                  .map((x) => `${x.label.split(':')[0]} ${Math.round(x.p * 100)}%`)
+                  .join(' · ')}`,
+                `By attempt (model): snatch ${([1, 2, 3] as const)
+                  .map((a) => attemptNumberProbability(groupRows, attemptStats, 'snatch', a))
+                  .map((x) => `${x.label.split(':')[0]} ${Math.round(x.p * 100)}%`)
+                  .join(' · ')}`,
+              )}
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -508,7 +594,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 ] as const
               ).map(([lift, label, wins, setWins]) => (
                 <div key={lift} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                  <span>{label}:</span>
+                  <span>{L(label, lift === 'snatch' ? 'Snatch' : 'Clean & Jerk')}:</span>
                   {[0, 1, 2].map((i) => (
                     <ChipToggle
                       key={i}
@@ -528,15 +614,15 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               ))}
             </div>
             <button type="button" onClick={addAttemptMeet} style={actionBtnStyle}>
-              + старт
+              {L('+ старт', '+ meet')}
             </button>
             {mock && (
               <button type="button" onClick={takeMockAttempts} style={actionBtnStyle}>
-                взять из mock
+                {L('взять из mock', 'take from mock')}
               </button>
             )}
             <button type="button" onClick={copyExportLog} style={actionBtnStyle}>
-              экспорт
+              {L('экспорт', 'export')}
             </button>
             <button
               type="button"
@@ -545,7 +631,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               onClick={toggleImportLog}
               style={actionBtnStyle}
             >
-              импорт
+              {L('импорт', 'import')}
             </button>
             {attemptLog.length > 0 && !clearConfirm && (
               <button
@@ -554,7 +640,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 onClick={() => setClearConfirm(true)}
                 style={{ ...actionBtnStyle, opacity: 0.7 }}
               >
-                очистить
+                {L('очистить', 'clear')}
               </button>
             )}
           </div>
@@ -562,11 +648,11 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             <div
               data-ss="attempts-clear-confirm"
               role="group"
-              aria-label="Подтверждение очистки дневника попыток"
+              aria-label={L('Подтверждение очистки дневника попыток', 'Confirm clearing the attempt diary')}
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 11 }}
             >
               <span role="status" aria-live="polite" style={{ color: '#ff9f0a', lineHeight: 1.45 }}>
-                Точно очистить?
+                {L('Точно очистить?', 'Clear for sure?')}
               </span>
               <button
                 type="button"
@@ -574,7 +660,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 onClick={clearAttemptLog}
                 style={{ ...actionBtnStyle, border: '0.5px solid rgba(255,159,10,0.5)', color: '#ff9f0a' }}
               >
-                Очистить
+                {L('Очистить', 'Clear')}
               </button>
               <button
                 type="button"
@@ -582,17 +668,20 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 onClick={() => setClearConfirm(false)}
                 style={actionBtnStyle}
               >
-                Отмена
+                {L('Отмена', 'Cancel')}
               </button>
             </div>
           )}
           {importOpen && (
             <div data-ss="attempts-import-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 10, color: TEXT_3 }}>
-                Вставьте JSON дневника попыток (экспорт, version 1)
+                {L(
+                  'Вставьте JSON дневника попыток (экспорт, version 1)',
+                  'Paste attempt diary JSON (export, version 1)',
+                )}
                 <textarea
                   data-ss="attempts-import-text"
-                  aria-label="JSON дневника попыток"
+                  aria-label={L('JSON дневника попыток', 'Attempt diary JSON')}
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
                   rows={3}
@@ -613,7 +702,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               </label>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button type="button" data-ss="attempts-import-apply" onClick={applyImportLog} style={actionBtnStyle}>
-                  Импортировать JSON
+                  {L('Импортировать JSON', 'Import JSON')}
                 </button>
                 <button
                   type="button"
@@ -624,7 +713,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                   }}
                   style={actionBtnStyle}
                 >
-                  Отмена
+                  {L('Отмена', 'Cancel')}
                 </button>
               </div>
             </div>
@@ -636,12 +725,18 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               aria-live="polite"
               style={{ fontSize: 11, color: '#ff9f0a', lineHeight: 1.45 }}
             >
-              ⚠ Дневник попыток не сохранён (квота/приватный режим) — изменения пропадут после перезагрузки.
+              {L(
+                '⚠ Дневник попыток не сохранён (квота/приватный режим) — изменения пропадут после перезагрузки.',
+                '⚠ Attempt diary not saved (quota/private mode) — changes will be lost after reload.',
+              )}
             </div>
           )}
           {mockHint && (
             <div data-attempts-mock-hint role="status" aria-live="polite" style={{ fontSize: 10, color: '#ff9f0a' }}>
-              mock — план, а не результат: 3/3 не подставляются, отметьте зачётные попытки вручную
+              {L(
+                'mock — план, а не результат: 3/3 не подставляются, отметьте зачётные попытки вручную',
+                'mock is a plan, not a result: 3/3 are not filled in, mark good attempts manually',
+              )}
             </div>
           )}
           {copyStatus && (
@@ -655,13 +750,13 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 lineHeight: 1.45,
               }}
             >
-              {copyStatus === 'ok' ? 'Скопировано' : 'Не удалось скопировать'}
+              {copyStatus === 'ok' ? L('Скопировано', 'Copied') : L('Не удалось скопировать', 'Copy failed')}
             </div>
           )}
           {exportFallback && (
             <textarea
               readOnly
-              aria-label="Экспорт дневника"
+              aria-label={L('Экспорт дневника', 'Diary export')}
               value={exportFallback}
               rows={3}
               style={{
@@ -688,7 +783,9 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           )}
           {shownEntries.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={{ fontSize: 10, color: TEXT_3 }}>Последние старты (нажмите счёт, чтобы поправить):</div>
+              <div style={{ fontSize: 10, color: TEXT_3 }}>
+                {L('Последние старты (нажмите счёт, чтобы поправить):', 'Recent meets (click the score to edit):')}
+              </div>
               {shownEntries.map(({ entry, index }) => (
                 <div
                   key={`${entry.date}-${index}`}
@@ -697,26 +794,26 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                   <span style={{ fontVariantNumeric: 'tabular-nums' }}>{entry.date}</span>
                   <button
                     type="button"
-                    aria-label={`Рывок ${entry.date}`}
-                    title="Клик: зачётные попытки 0→1→2→3"
+                    aria-label={L(`Рывок ${entry.date}`, `Snatch ${entry.date}`)}
+                    title={L('Клик: зачётные попытки 0→1→2→3', 'Click: good attempts 0→1→2→3')}
                     onClick={() => cycleEntry(index, 'snatchMade')}
                     style={entryBtnStyle}
                   >
-                    рывок {entry.snatchMade}/3
+                    {L(`рывок ${entry.snatchMade}/3`, `snatch ${entry.snatchMade}/3`)}
                   </button>
                   <button
                     type="button"
-                    aria-label={`Толчок ${entry.date}`}
-                    title="Клик: зачётные попытки 0→1→2→3"
+                    aria-label={L(`Толчок ${entry.date}`, `Clean & Jerk ${entry.date}`)}
+                    title={L('Клик: зачётные попытки 0→1→2→3', 'Click: good attempts 0→1→2→3')}
                     onClick={() => cycleEntry(index, 'cleanJerkMade')}
                     style={entryBtnStyle}
                   >
-                    толчок {entry.cleanJerkMade}/3
+                    {L(`толчок ${entry.cleanJerkMade}/3`, `clean & jerk ${entry.cleanJerkMade}/3`)}
                   </button>
-                  {entry.simulated && <span style={{ color: '#ff9f0a' }}>симуляция</span>}
+                  {entry.simulated && <span style={{ color: '#ff9f0a' }}>{L('симуляция', 'simulated')}</span>}
                   <button
                     type="button"
-                    aria-label={`Удалить старт ${entry.date}`}
+                    aria-label={L(`Удалить старт ${entry.date}`, `Delete meet ${entry.date}`)}
                     onClick={() => deleteEntry(index)}
                     style={entryBtnStyle}
                   >
@@ -727,8 +824,10 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             </div>
           )}
           <div style={{ fontSize: 10, color: TEXT_3 }}>
-            Модель приложения: априорка Beta(группа, 12 «виртуальных» попыток) + ваши попытки; при 0 записей
-            показывается только групповая доля. Дневник хранится на устройстве.
+            {L(
+              'Модель приложения: априорка Beta(группа, 12 «виртуальных» попыток) + ваши попытки; при 0 записей показывается только групповая доля. Дневник хранится на устройстве.',
+              'App model: Beta prior (group, 12 “virtual” attempts) + your attempts; with 0 entries only the group share is shown. The diary is stored on the device.',
+            )}
           </div>
         </div>
       </SectionCard>
@@ -736,22 +835,22 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       {mock && (
         <SectionCard
           icon="🏁"
-          title="Mock-старт"
-          subtitle="Симуляция 3+3, не реальный старт"
+          title={L('Mock-старт', 'Mock meet')}
+          subtitle={L('Симуляция 3+3, не реальный старт', 'Simulation 3+3, not a real meet')}
           collapsible
           lazyBody
           defaultOpen={false}
-          summary={`тотал ${mock.total} кг`}
+          summary={L(`тотал ${mock.total} кг`, `total ${mock.total} kg`)}
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
             <Badge>
-              Рывок <Highlight color="#30d158">{mock.snatch.join(' / ')}</Highlight>
+              {L('Рывок', 'Snatch')} <Highlight color="#30d158">{mock.snatch.join(' / ')}</Highlight>
             </Badge>
             <Badge>
-              Толчок <Highlight color="#30d158">{mock.cleanJerk.join(' / ')}</Highlight>
+              {L('Толчок', 'Clean & Jerk')} <Highlight color="#30d158">{mock.cleanJerk.join(' / ')}</Highlight>
             </Badge>
             <Badge>
-              Тотал <Highlight color="#f59e0b">{mock.total}</Highlight>
+              {L('Тотал', 'Total')} <Highlight color="#f59e0b">{mock.total}</Highlight>
             </Badge>
           </div>
           {mock.warnings.length > 0 && (
@@ -765,15 +864,18 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           )}
           {mock.snatchWarmup?.length || mock.cleanJerkWarmup?.length ? (
             <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
-              Разминка: рывок{' '}
-              {mock.snatchWarmup?.map((w) => `${Math.round(w.pct * 100)}%×${w.reps}`).join(' → ') || '—'}
-              {' · '}толчок{' '}
-              {mock.cleanJerkWarmup?.map((w) => `${Math.round(w.pct * 100)}%×${w.reps}`).join(' → ') || '—'}
+              {L(
+                `Разминка: рывок ${snatchWarmupText} · толчок ${cleanJerkWarmupText}`,
+                `Warm-up: snatch ${snatchWarmupText} · clean & jerk ${cleanJerkWarmupText}`,
+              )}
             </div>
           ) : null}
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{mock.note}</div>
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 2 }}>
-            GAMX в отчёте и карточке вариантов считается от ПМ, а не от mock-тотала.
+            {L(
+              'GAMX в отчёте и карточке вариантов считается от ПМ, а не от mock-тотала.',
+              'GAMX in the report and variants card is calculated from 1RM, not from the mock total.',
+            )}
           </div>
         </SectionCard>
       )}
@@ -781,50 +883,50 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       {meet && meetDay && (
         <SectionCard
           icon="⏱️"
-          title="Соревновательный день"
-          subtitle="Разминка до opener, окно попытки"
+          title={L('Соревновательный день', 'Meet day')}
+          subtitle={L('Разминка до opener, окно попытки', 'Warm-up to opener, attempt window')}
           collapsible
           lazyBody
           defaultOpen={false}
-          summary={`рывок ${meet.snatch.opener} · толчок ${meet.cleanJerk.opener}`}
+          summary={L(
+            `рывок ${meet.snatch.opener} · толчок ${meet.cleanJerk.opener}`,
+            `snatch ${meet.snatch.opener} · clean & jerk ${meet.cleanJerk.opener}`,
+          )}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11 }}>
             {[
-              { label: 'Рывок', opener: meet.snatch.opener, steps: meetDay.snatch },
-              { label: 'Толчок', opener: meet.cleanJerk.opener, steps: meetDay.cleanJerk },
+              { label: L('Рывок', 'Snatch'), opener: meet.snatch.opener, steps: meetDay.snatch },
+              {
+                label: L('Толчок', 'Clean & Jerk'),
+                opener: meet.cleanJerk.opener,
+                steps: meetDay.cleanJerk,
+              },
             ].map((b) => (
               <div key={b.label}>
-                <b>{b.label}</b> opener {b.opener} кг
+                <b>{b.label}</b> {L(`opener ${b.opener} кг`, `opener ${b.opener} kg`)}
                 <div style={{ color: TEXT_3, marginTop: 2 }}>
                   {b.steps
-                    .map(
-                      (s) => `-${s.minutesBefore}м ${s.weight != null ? `${s.weight}кг×${s.reps ?? 1}` : s.activity}`,
+                    .map((s) =>
+                      L(
+                        `-${s.minutesBefore}м ${s.weight != null ? `${s.weight}кг×${s.reps ?? 1}` : s.activity}`,
+                        `-${s.minutesBefore}m ${s.weight != null ? `${s.weight}kg×${s.reps ?? 1}` : s.activity}`,
+                      ),
                     )
                     .join(' · ')}
                 </div>
               </div>
             ))}
             <div style={{ color: TEXT_3 }}>
-              Окно попытки: {meetDay.attemptWindowMin ?? '—'} мин (оценка) · два подряд — 2 мин.
+              {L(
+                `Окно попытки: ${meetDay.attemptWindowMin ?? '—'} мин (оценка) · два подряд — 2 мин.`,
+                `Attempt window: ${meetDay.attemptWindowMin ?? '—'} min (estimate) · two consecutive — 2 min.`,
+              )}
             </div>
             <div style={{ color: TEXT_3 }}>
-              Диски на сторону (гриф {platesFor(meet.snatch.opener, { sex: (plan.inputSnapshot as any)?.sex }).barKg}{' '}
-              кг, замки 2×2.5):{' '}
-              {(
-                [
-                  ['рывок', meet.snatch.opener],
-                  ['рывок-2', meet.snatch.second],
-                  ['рывок-3', meet.snatch.third],
-                  ['толчок', meet.cleanJerk.opener],
-                  ['толчок-2', meet.cleanJerk.second],
-                  ['толчок-3', meet.cleanJerk.third],
-                ] as Array<[string, number]>
-              )
-                .map(([label, kg]) => {
-                  const r = platesFor(kg, { sex: (plan.inputSnapshot as any)?.sex });
-                  return `${label} ${kg}кг: ${platesLabel(r)}${r.remainderKg ? ' ⚠' : ''}`;
-                })
-                .join(' · ')}
+              {L(
+                `Диски на сторону (гриф ${meetBarKg} кг, замки 2×2.5): ${meetPlatesText}`,
+                `Plates per side (bar ${meetBarKg} kg, collars 2×2.5): ${meetPlatesText}`,
+              )}
             </div>
             <div style={{ color: TEXT_3 }}>
               {wlAttemptSuccessNote({

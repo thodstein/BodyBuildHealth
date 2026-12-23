@@ -13,6 +13,7 @@ import {
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, CHIP, CHIP_ACTIVE, BTN_SMALL } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 
 const LIFTS: Array<{ id: CueLift | 'all'; label: string }> = [
   { id: 'all', label: 'Все' },
@@ -24,7 +25,18 @@ const LIFTS: Array<{ id: CueLift | 'all'; label: string }> = [
   { id: 'strongman', label: 'Стронг' },
 ];
 
+const LIFT_EN: Record<CueLift | 'all', string> = {
+  all: 'All',
+  snatch: 'Snatch',
+  clean: 'Clean',
+  jerk: 'Jerk',
+  squat: 'Squat',
+  pull: 'Pull',
+  strongman: 'Strongman',
+};
+
 export const StrengthCueLibraryCard: React.FC = () => {
+  const { L } = useSsT();
   const [lift, setLift] = React.useState<CueLift | 'all'>('all');
   const [query, setQuery] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState<{ id: string; ok: boolean } | null>(null);
@@ -41,14 +53,24 @@ export const StrengthCueLibraryCard: React.FC = () => {
     <div data-ss="cue-library">
       <SectionCard
         icon="🎯"
-        title="Техника: ошибка → причина → cue → дрилл"
-        subtitle="методическая библиотека ТА/стронг · источник у каждой записи"
+        title={L('Техника: ошибка → причина → cue → дрилл', 'Technique: mistake → cause → cue → drill')}
+        subtitle={L(
+          'методическая библиотека ТА/стронг · источник у каждой записи',
+          'weightlifting/strongman method library · source for every entry',
+        )}
         collapsible
         lazyBody
         defaultOpen={false}
-        summary={`${CUE_LIBRARY.length} ошибок · поиск и фильтр по движениям`}
+        summary={L(
+          `${CUE_LIBRARY.length} ошибок · поиск и фильтр по движениям`,
+          `${CUE_LIBRARY.length} mistakes · search and filter by lift`,
+        )}
       >
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Фильтр по движению">
+        <div
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+          role="group"
+          aria-label={L('Фильтр по движению', 'Filter by lift')}
+        >
           {LIFTS.map((l) => {
             const active = lift === l.id;
             return (
@@ -60,19 +82,19 @@ export const StrengthCueLibraryCard: React.FC = () => {
                 onClick={() => setLift(l.id)}
                 style={active ? CHIP_ACTIVE : CHIP}
               >
-                {l.label}
+                {L(l.label, LIFT_EN[l.id])}
               </button>
             );
           })}
         </div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
-          Поиск по ошибке/cue/дриллу
+          {L('Поиск по ошибке/cue/дриллу', 'Search by mistake/cue/drill')}
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="напр. «ранний отрыв» или «грудь»"
-            aria-label="Поиск по библиотеке техники"
+            placeholder={L('напр. «ранний отрыв» или «грудь»', 'e.g. “early pull” or “chest”')}
+            aria-label={L('Поиск по библиотеке техники', 'Search the technique library')}
             style={{
               minHeight: 44,
               borderRadius: 10,
@@ -85,7 +107,11 @@ export const StrengthCueLibraryCard: React.FC = () => {
           />
         </label>
         <InfoBanner tone="info">{CUE_LIBRARY_SOURCE_NOTE}</InfoBanner>
-        {list.length === 0 && <div style={{ fontSize: 11, color: TEXT_3 }}>Ничего не найдено — измените запрос.</div>}
+        {list.length === 0 && (
+          <div style={{ fontSize: 11, color: TEXT_3 }}>
+            {L('Ничего не найдено — измените запрос.', 'Nothing found — change your query.')}
+          </div>
+        )}
         {list.map((e) => (
           <div
             key={e.id}
@@ -104,13 +130,13 @@ export const StrengthCueLibraryCard: React.FC = () => {
               <Highlight>{e.label}</Highlight>
             </div>
             <div style={{ fontSize: 11, color: '#fff' }}>
-              <b>Причина:</b> {e.cause}
+              <b>{L('Причина:', 'Cause:')}</b> {e.cause}
             </div>
             <div style={{ fontSize: 11, color: '#fff' }}>
               <b>Cue:</b> {e.cue}
             </div>
             <div style={{ fontSize: 11, color: '#fff' }}>
-              <b>Дриллы:</b> {e.drills.join('; ')}
+              <b>{L('Дриллы:', 'Drills:')}</b> {e.drills.join('; ')}
             </div>
             <div style={{ fontSize: 10, color: TEXT_3 }}>
               {evidenceTagText(e.evidence)} · {e.source}
@@ -122,7 +148,9 @@ export const StrengthCueLibraryCard: React.FC = () => {
                 onClick={() => void handleCopy(e.id, cuesAsText(e))}
                 style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff', minHeight: 44 }}
               >
-                {copyStatus?.id === e.id && copyStatus.ok ? 'Скопировано' : 'Копировать cue'}
+                {copyStatus?.id === e.id && copyStatus.ok
+                  ? L('Скопировано', 'Copied')
+                  : L('Копировать cue', 'Copy cue')}
               </button>
               {copyStatus?.id === e.id && (
                 <span
@@ -131,7 +159,7 @@ export const StrengthCueLibraryCard: React.FC = () => {
                   aria-live="polite"
                   style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
                 >
-                  {copyStatus.ok ? 'Скопировано' : 'Не удалось скопировать'}
+                  {copyStatus.ok ? L('Скопировано', 'Copied') : L('Не удалось скопировать', 'Copy failed')}
                 </span>
               )}
             </div>

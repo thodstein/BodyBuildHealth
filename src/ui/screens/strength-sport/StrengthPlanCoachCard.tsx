@@ -15,6 +15,7 @@ import {
   type PlanCoachTip,
 } from '../../../engines/strength-sport/strength-sport-plan-coach.engine';
 import { Badge, BTN_SMALL, SectionCard, TEXT_3 } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 const cardStyle: React.CSSProperties = {
   display: 'flex',
@@ -62,6 +63,7 @@ export const StrengthPlanCoachCard: React.FC<StrengthPlanCoachCardProps> = ({
   onOpenStep,
   defaultOpen = false,
 }) => {
+  const { L } = useSsT();
   const resolvedLogs = React.useMemo<SSessionSetLog[]>(() => {
     if (logs !== undefined) return logs;
     try {
@@ -86,17 +88,26 @@ export const StrengthPlanCoachCard: React.FC<StrengthPlanCoachCardProps> = ({
   );
 
   const emptyText = !plan
-    ? 'Пока нет плана — соберите план, и коуч разберёт его поля и журнал.'
+    ? L(
+        'Пока нет плана — соберите план, и коуч разберёт его поля и журнал.',
+        'No plan yet — build a plan and the coach will review its fields and log.',
+      )
     : report.tips.length === 0
-      ? 'Критичных подсказок нет — план выглядит согласованным; проверьте свежим взглядом и подтвердите ПМ.'
+      ? L(
+          'Критичных подсказок нет — план выглядит согласованным; проверьте свежим взглядом и подтвердите ПМ.',
+          'No critical tips — the plan looks consistent; review it with fresh eyes and confirm your 1RM.',
+        )
       : '';
 
   return (
     <div data-ss="plan-coach">
       <SectionCard
         icon="🧠"
-        title="Коуч по плану"
-        subtitle="что проверить в текущем плане · данные · объём · тейпер · журнал"
+        title={L('Коуч по плану', 'Plan coach')}
+        subtitle={L(
+          'что проверить в текущем плане · данные · объём · тейпер · журнал',
+          'what to check in the current plan · data · volume · taper · log',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
@@ -139,12 +150,12 @@ export const StrengthPlanCoachCard: React.FC<StrengthPlanCoachCardProps> = ({
                         color: tip.severity === 'warn' ? '#ff9f0a' : '#38bdf8',
                       }}
                     >
-                      {tip.severity === 'warn' ? 'важно' : 'к сведению'}
+                      {tip.severity === 'warn' ? L('важно', 'important') : L('к сведению', 'for info')}
                     </Badge>
                   </div>
                   <div style={lineStyle}>{tip.text}</div>
                   <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
-                    <b>Источник:</b> {tip.source}
+                    <b>{L('Источник:', 'Source:')}</b> {tip.source}
                   </div>
                   {tip.action && onOpenStep && (
                     <button

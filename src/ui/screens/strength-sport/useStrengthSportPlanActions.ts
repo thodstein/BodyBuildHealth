@@ -39,6 +39,7 @@ import {
 } from '../../../engines/strength-sport/strength-sport-pm-calibration.engine';
 import { ruCount, RU_ENTRIES } from '../../../engines/ru-plural';
 import { PM_CALIBRATION_APPLIED_TEXT, planWeeksSignature } from './strength-sport-planview-helpers';
+import { useSsT } from './strength-sport-i18n';
 import type { SsReplanInfo } from './useStrengthSportPlanHistory';
 import type { SsAddStatus, SsCopyStatus, SsDupWeekConfirm } from './useStrengthSportPlanUi';
 
@@ -113,6 +114,7 @@ export function useStrengthSportPlanActions({
   setCopyStatus,
   closeCopyPanel,
 }: UseStrengthSportPlanActionsArgs) {
+  const { L } = useSsT();
   const applyExerciseReplace = (
     week: number,
     day: number,
@@ -127,13 +129,19 @@ export function useStrengthSportPlanActions({
       const saved = commitWholePlan(res.plan);
       if (!saved) {
         pendingBeforeRef.current = null;
-        doMsg('⚠ Замена не сохранена (квота)', 2400);
+        doMsg(L('⚠ Замена не сохранена (квота)', '⚠ Replacement not saved (quota)'), 2400);
       } else {
-        doMsg(`Заменено на «${alt.name}»${res.warnings.length ? ' · ' + res.warnings.join('; ') : ''}`, 2400);
+        doMsg(
+          L(
+            `Заменено на «${alt.name}»${res.warnings.length ? ' · ' + res.warnings.join('; ') : ''}`,
+            `Replaced with “${alt.name}”${res.warnings.length ? ' · ' + res.warnings.join('; ') : ''}`,
+          ),
+          2400,
+        );
       }
       setReplaceFor(null);
     } else {
-      doMsg(res.error || 'Замена не удалась', 2400);
+      doMsg(res.error || L('Замена не удалась', 'Replacement failed'), 2400);
     }
   };
   /** Есть ли канонические записи журнала этого плана для недель > source.week. */
@@ -153,7 +161,7 @@ export function useStrengthSportPlanActions({
     closePhaseTitleEditor();
     const res = duplicateWeekInPlan(plan, { week });
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось продублировать неделю'), 2400);
+      doMsg('⚠ ' + (res.error || L('Не удалось продублировать неделю', 'Failed to duplicate week')), 2400);
       return;
     }
     rememberBeforeEdit();
@@ -161,11 +169,17 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Дублирование не сохранено (квота)', 2400);
+      doMsg(L('⚠ Дублирование не сохранено (квота)', '⚠ Duplication not saved (quota)'), 2400);
       return;
     }
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    const overLimitNote = Number(res.plan.weeks) > 16 ? ' · План длиннее 16 недель — мастер ограничен 16' : '';
+    const overLimitNote =
+      Number(res.plan.weeks) > 16
+        ? L(
+            ' · План длиннее 16 недель — мастер ограничен 16',
+            ' · Plan is longer than 16 weeks — the wizard is limited to 16',
+          )
+        : '';
     if (remapLogs) {
       const allLogs = loadSessionLog();
       const remap = remapLogsAfterWeekShift(allLogs, { planId: plan.id, sourceWeek: week, delta: 1 });
@@ -173,10 +187,19 @@ export function useStrengthSportPlanActions({
       if (remap.moved > 0) {
         const logsSaved = saveSessionLog(remap.logs);
         if (!logsSaved) {
-          doMsg('⚠ План продублирован, но журнал не сохранён (квота) — логи не перенумерованы' + overLimitNote, 4000);
+          doMsg(
+            L(
+              '⚠ План продублирован, но журнал не сохранён (квота) — логи не перенумерованы',
+              '⚠ Plan duplicated, but the log was not saved (quota) — logs were not renumbered',
+            ) + overLimitNote,
+            4000,
+          );
         } else {
           doMsg(
-            `✅ Неделя продублирована · журнал сдвинут: ${ruCount(remap.moved, RU_ENTRIES)}${warnings}${overLimitNote}${remapWarnings}`,
+            `✅ ${L('Неделя продублирована · журнал сдвинут:', 'Week duplicated · log shifted:')} ${L(
+              ruCount(remap.moved, RU_ENTRIES),
+              `${remap.moved} ${remap.moved === 1 ? 'entry' : 'entries'}`,
+            )}${warnings}${overLimitNote}${remapWarnings}`,
             4000,
           );
           try {
@@ -187,15 +210,24 @@ export function useStrengthSportPlanActions({
         }
       } else {
         // moved === 0: журнал не меняли — событие не шлём, сообщение обычное.
-        doMsg(`✅ Неделя продублирована${warnings}${overLimitNote}${remapWarnings}`, 2400);
+        doMsg(
+          `${L('✅ Неделя продублирована', '✅ Week duplicated')}${warnings}${overLimitNote}${remapWarnings}`,
+          2400,
+        );
       }
     } else {
       // Журнал/прогресс привязаны к номерам недель: при сдвиге недель > source их записи
       // остаются на старых номерах — честно предупреждаем, если такие записи уже есть.
       const logsShiftWarning = hasPlanLogsAfterWeek(week)
-        ? ` · ⚠ В журнале есть записи для недель > ${week} — их номера не сдвинуты: проверьте прогресс или не дублируйте прожитые недели.`
+        ? L(
+            ` · ⚠ В журнале есть записи для недель > ${week} — их номера не сдвинуты: проверьте прогресс или не дублируйте прожитые недели.`,
+            ` · ⚠ There are log entries for weeks > ${week} — their numbers were not shifted: check progress or avoid duplicating completed weeks.`,
+          )
         : '';
-      doMsg(`✅ Неделя продублирована${warnings}${overLimitNote}${logsShiftWarning}`, logsShiftWarning ? 4000 : 2400);
+      doMsg(
+        `${L('✅ Неделя продублирована', '✅ Week duplicated')}${warnings}${overLimitNote}${logsShiftWarning}`,
+        logsShiftWarning ? 4000 : 2400,
+      );
     }
     // Копия вставлена сразу после исходной недели (индекс sourceIdx + 1 в новом массиве).
     onToggleWeek(sourceIdx + 1);
@@ -204,7 +236,7 @@ export function useStrengthSportPlanActions({
   const duplicateWeek = (week: number, sourceIdx: number) => {
     // Волна 19 (B-20): лимит плана 16 недель — дубль сверх лимита запрещён на уровне UI.
     if (weeksCount >= 16) {
-      doMsg('⚠ Лимит плана — 16 недель', 2400);
+      doMsg(L('⚠ Лимит плана — 16 недель', '⚠ Plan limit — 16 weeks'), 2400);
       return;
     }
     if (dupWeekConfirm && dupWeekConfirm.week === week) {
@@ -223,11 +255,11 @@ export function useStrengthSportPlanActions({
   const moveWeek = (week: number, dir: -1 | 1) => {
     const res = moveWeekInPlan(plan, { week, dir });
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось переместить неделю'), 2400);
+      doMsg('⚠ ' + (res.error || L('Не удалось переместить неделю', 'Failed to move week')), 2400);
       return;
     }
     if (res.changedWeeks.length === 0) {
-      doMsg('ℹ ' + (res.warnings[0] || 'Перемещение не требуется'), 2400);
+      doMsg('ℹ ' + (res.warnings[0] || L('Перемещение не требуется', 'Move not required')), 2400);
       return;
     }
     const oldIdx = plan.weeksData.findIndex((w) => w && Number(w.week) === week);
@@ -237,11 +269,11 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Перемещение не сохранено (квота)', 2400);
+      doMsg(L('⚠ Перемещение не сохранено (квота)', '⚠ Move not saved (quota)'), 2400);
       return;
     }
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`✅ Неделя перемещена${warnings}`, 2400);
+    doMsg(`${L('✅ Неделя перемещена', '✅ Week moved')}${warnings}`, 2400);
     // Перемещённый контент теперь на позиции targetIdx; раскрываем его новый индекс в plan.weeksData.
     const movedWeekNo = res.plan.weeksData[targetIdx]?.week;
     if (movedWeekNo !== undefined) {
@@ -255,11 +287,11 @@ export function useStrengthSportPlanActions({
   const moveDay = (week: number, day: number, dir: -1 | 1) => {
     const res = moveDayInWeek(plan, { week, day, dir });
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось переместить день'), 2400);
+      doMsg('⚠ ' + (res.error || L('Не удалось переместить день', 'Failed to move day')), 2400);
       return;
     }
     if (res.changedWeeks.length === 0) {
-      doMsg('ℹ ' + (res.warnings[0] || 'Перемещение не требуется'), 2400);
+      doMsg('ℹ ' + (res.warnings[0] || L('Перемещение не требуется', 'Move not required')), 2400);
       return;
     }
     rememberBeforeEdit();
@@ -267,11 +299,11 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Перемещение не сохранено (квота)', 2400);
+      doMsg(L('⚠ Перемещение не сохранено (квота)', '⚠ Move not saved (quota)'), 2400);
       return;
     }
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`✅ День перемещён${warnings}`, 2400);
+    doMsg(`${L('✅ День перемещён', '✅ Day moved')}${warnings}`, 2400);
     setDupWeekConfirm(null);
     closePhaseTitleEditor();
   };
@@ -298,12 +330,12 @@ export function useStrengthSportPlanActions({
     const trimmed = raw.trim();
     const res = setWeekPhaseTitleInPlan(plan, { week: weekNo, title: trimmed === '' ? null : trimmed });
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось сохранить название блока'), 2400);
+      doMsg('⚠ ' + (res.error || L('Не удалось сохранить название блока', 'Failed to save block title')), 2400);
       return;
     }
     if (res.changedWeeks.length === 0) {
       closePhaseTitleEditor();
-      doMsg('ℹ ' + (res.warnings[0] || 'Название блока не изменилось'), 2400);
+      doMsg('ℹ ' + (res.warnings[0] || L('Название блока не изменилось', 'Block title did not change')), 2400);
       return;
     }
     rememberBeforeEdit();
@@ -311,17 +343,22 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Название блока не сохранено (квота)', 2400);
+      doMsg(L('⚠ Название блока не сохранено (квота)', '⚠ Block title not saved (quota)'), 2400);
       return;
     }
     closePhaseTitleEditor();
-    doMsg(trimmed === '' ? '✅ Название блока очищено' : '✅ Название блока сохранено', 2400);
+    doMsg(
+      trimmed === ''
+        ? L('✅ Название блока очищено', '✅ Block title cleared')
+        : L('✅ Название блока сохранено', '✅ Block title saved'),
+      2400,
+    );
   };
   /** Волна 18: продублировать день (сессию) недели — inline-кнопка в шапке дня. */
   const duplicateDay = (week: number, day: number) => {
     const res = duplicateDayInPlan(plan, { week, day });
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось продублировать день'), 2400);
+      doMsg('⚠ ' + (res.error || L('Не удалось продублировать день', 'Failed to duplicate day')), 2400);
       return;
     }
     rememberBeforeEdit();
@@ -329,14 +366,20 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Дублирование не сохранено (квота)', 2400);
+      doMsg(L('⚠ Дублирование не сохранено (квота)', '⚠ Duplication not saved (quota)'), 2400);
       return;
     }
     const targetWeek = res.plan.weeksData.find((w) => w && w.week === week);
     const days = targetWeek ? targetWeek.sessions.map((s) => Number(s.day)).filter((n) => Number.isFinite(n)) : [];
     const newDay = days.length ? Math.max(...days) : day + 1;
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`✅ День продублирован (нед ${week} · день ${day}→${newDay})${warnings}`, 2400);
+    doMsg(
+      L(
+        `✅ День продублирован (нед ${week} · день ${day}→${newDay})${warnings}`,
+        `✅ Day duplicated (wk ${week} · day ${day}→${newDay})${warnings}`,
+      ),
+      2400,
+    );
   };
   /**
    * Волна 18/20: скопировать упражнение (любой источник, с учётом occurrence) в целевую
@@ -350,13 +393,14 @@ export function useStrengthSportPlanActions({
   ) => {
     const res = copyExerciseToSession(plan, src, { week: dstWeek, day: dstDay });
     if (!res.ok || !res.plan) {
-      const text = '⚠ ' + (res.error || 'Не удалось скопировать упражнение');
+      const text = '⚠ ' + (res.error || L('Не удалось скопировать упражнение', 'Failed to copy exercise'));
       setCopyStatus({ key: srcKey, tone: 'err', text });
       doMsg(text, 2400);
       return;
     }
     if (res.changedWeeks.length === 0) {
-      const text = 'ℹ ' + (res.warnings[0] || 'Упражнение уже есть в этой сессии');
+      const text =
+        'ℹ ' + (res.warnings[0] || L('Упражнение уже есть в этой сессии', 'Exercise is already in this session'));
       setCopyStatus({ key: srcKey, tone: 'warn', text });
       doMsg(text, 2400);
       return;
@@ -366,13 +410,16 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      const text = '⚠ Копирование не сохранено (квота)';
+      const text = L('⚠ Копирование не сохранено (квота)', '⚠ Copy not saved (quota)');
       setCopyStatus({ key: srcKey, tone: 'err', text });
       doMsg(text, 2400);
       return;
     }
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    const text = `✅ Скопировано в нед ${dstWeek} · дн ${dstDay}${warnings}`;
+    const text = L(
+      `✅ Скопировано в нед ${dstWeek} · дн ${dstDay}${warnings}`,
+      `✅ Copied to wk ${dstWeek} · day ${dstDay}${warnings}`,
+    );
     setCopyStatus({ key: srcKey, tone: res.warnings.length ? 'warn' : 'ok', text });
     doMsg(text, 2400);
     closeCopyPanel();
@@ -395,12 +442,20 @@ export function useStrengthSportPlanActions({
   const applyExerciseToAllWeeks = (week: number, day: number, ex: { id: string; name: string }, occurrence: number) => {
     const res = applyExerciseToWeeks(plan, { week, day, exerciseId: ex.id, occurrence }, 'all');
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось применить упражнение к неделям'), 2400);
+      doMsg(
+        '⚠ ' + (res.error || L('Не удалось применить упражнение к неделям', 'Failed to apply exercise to weeks')),
+        2400,
+      );
       return;
     }
     if (res.changedWeeks.length === 0) {
       doMsg(
-        'ℹ ' + (res.warnings[0] || 'Изменений нет: упражнение уже применено или не найдено в других неделях'),
+        'ℹ ' +
+          (res.warnings[0] ||
+            L(
+              'Изменений нет: упражнение уже применено или не найдено в других неделях',
+              'No changes: the exercise is already applied or not found in other weeks',
+            )),
         2400,
       );
       return;
@@ -410,11 +465,17 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Применение не сохранено (квота)', 2400);
+      doMsg(L('⚠ Применение не сохранено (квота)', '⚠ Apply not saved (quota)'), 2400);
       return;
     }
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`✅ Схема применена в ${res.changedWeeks.length} нед.${warnings}`, 2400);
+    doMsg(
+      L(
+        `✅ Схема применена в ${res.changedWeeks.length} нед.${warnings}`,
+        `✅ Scheme applied to ${res.changedWeeks.length} wks.${warnings}`,
+      ),
+      2400,
+    );
   };
   /**
    * Волна 21 (F-7): переключить суперсет упражнения — в группе → разъединить
@@ -433,11 +494,11 @@ export function useStrengthSportPlanActions({
       ? unlinkSuperset(plan, { week, day, exerciseId: ex.id, occurrence })
       : linkSupersetWithNext(plan, { week, day, exerciseId: ex.id, occurrence });
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось изменить суперсет'), 2400);
+      doMsg('⚠ ' + (res.error || L('Не удалось изменить суперсет', 'Failed to change superset')), 2400);
       return;
     }
     if (res.changedWeeks.length === 0) {
-      doMsg('ℹ ' + (res.warnings[0] || 'Изменений нет'), 2400);
+      doMsg('ℹ ' + (res.warnings[0] || L('Изменений нет', 'No changes')), 2400);
       return;
     }
     rememberBeforeEdit();
@@ -445,11 +506,14 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Суперсет не сохранён (квота)', 2400);
+      doMsg(L('⚠ Суперсет не сохранён (квота)', '⚠ Superset not saved (quota)'), 2400);
       return;
     }
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`⛓ Суперсет: ${inGroup ? 'разъединено' : 'связано'}${warnings}`, 2400);
+    doMsg(
+      `⛓ ${L('Суперсет:', 'Superset:')} ${inGroup ? L('разъединено', 'unlinked') : L('связано', 'linked')}${warnings}`,
+      2400,
+    );
   };
   /**
    * Волна 22 (F-7): расширить существующий суперсет — добавить следующее упражнение
@@ -464,11 +528,11 @@ export function useStrengthSportPlanActions({
   ) => {
     const res = linkSupersetWithNext(plan, { week, day, exerciseId: ex.id, occurrence });
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось добавить в суперсет'), 2400);
+      doMsg('⚠ ' + (res.error || L('Не удалось добавить в суперсет', 'Failed to add to superset')), 2400);
       return;
     }
     if (res.changedWeeks.length === 0) {
-      doMsg('ℹ ' + (res.warnings[0] || 'Изменений нет'), 2400);
+      doMsg('ℹ ' + (res.warnings[0] || L('Изменений нет', 'No changes')), 2400);
       return;
     }
     rememberBeforeEdit();
@@ -476,11 +540,11 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Суперсет не сохранён (квота)', 2400);
+      doMsg(L('⚠ Суперсет не сохранён (квота)', '⚠ Superset not saved (quota)'), 2400);
       return;
     }
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`⛓ Суперсет: добавлено в группу${warnings}`, 2400);
+    doMsg(`⛓ ${L('Суперсет: добавлено в группу', 'Superset: added to group')}${warnings}`, 2400);
   };
   /**
    * Волна 16: удалить упражнение из сессии после inline-подтверждения.
@@ -490,7 +554,7 @@ export function useStrengthSportPlanActions({
   const confirmRemoveExercise = (week: number, day: number, ex: { id: string; name: string }, occurrence: number) => {
     const res = removeExerciseFromPlan(plan, { week, day, exerciseId: ex.id, occurrence });
     if (!res.ok || !res.plan) {
-      doMsg('⚠ ' + (res.error || 'Не удалось удалить упражнение'), 2400);
+      doMsg('⚠ ' + (res.error || L('Не удалось удалить упражнение', 'Failed to delete exercise')), 2400);
       return;
     }
     rememberBeforeEdit();
@@ -498,19 +562,19 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      doMsg('⚠ Удаление не сохранено (квота)', 2400);
+      doMsg(L('⚠ Удаление не сохранено (квота)', '⚠ Delete not saved (quota)'), 2400);
       return;
     }
     setRemoveFor(null);
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    doMsg(`🗑 Удалено: ${ex.name}${warnings}`, 2400);
+    doMsg(L(`🗑 Удалено: ${ex.name}${warnings}`, `🗑 Deleted: ${ex.name}${warnings}`), 2400);
   };
   /** Волна 17: добавить упражнение из каталога ТА/стронга в сессию (undo как у остальных правок). */
   const handleAddExerciseInSession = (week: number, day: number, opt: { id: string; name: string }) => {
     const sessionKey = `${week}:${day}`;
     const res = addExerciseToSession(plan, { week, day, exerciseId: opt.id }, opt.id);
     if (!res.ok || !res.plan) {
-      const text = '⚠ ' + (res.error || 'Не удалось добавить упражнение');
+      const text = '⚠ ' + (res.error || L('Не удалось добавить упражнение', 'Failed to add exercise'));
       setAddStatus({ sessionKey, tone: 'err', text });
       doMsg(text, 2400);
       return;
@@ -520,14 +584,14 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      const text = '⚠ Добавление не сохранено (квота)';
+      const text = L('⚠ Добавление не сохранено (квота)', '⚠ Add not saved (quota)');
       setAddStatus({ sessionKey, tone: 'err', text });
       doMsg(text, 2400);
       return;
     }
     const name = res.exerciseName || opt.name;
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
-    const text = `✅ Добавлено: ${name}${warnings}`;
+    const text = L(`✅ Добавлено: ${name}${warnings}`, `✅ Added: ${name}${warnings}`);
     setAddStatus({ sessionKey, tone: res.warnings.length ? 'warn' : 'ok', text });
     doMsg(text, 2400);
     addReturnFocusRef.current = true;
@@ -541,13 +605,13 @@ export function useStrengthSportPlanActions({
     replanAppliedSigRef.current = null;
     const res = replanRemainder(plan, sessionLogs, {});
     if (!res.ok || !res.plan) {
-      const text = res.error || 'Пересборка недоступна';
+      const text = res.error || L('Пересборка недоступна', 'Replan unavailable');
       setReplanInfo({ tone: 'warn', text, warnings: [] });
       doMsg('⚠ ' + text, 2600);
       return;
     }
     if (res.changedWeeks.length === 0) {
-      const text = res.note || 'Изменений нет: факт совпадает с планом';
+      const text = res.note || L('Изменений нет: факт совпадает с планом', 'No changes: actuals match the plan');
       setReplanInfo({ tone: 'info', text, warnings: res.warnings || [], factSig: planFactSig });
       doMsg(text, 2400);
       return;
@@ -556,8 +620,12 @@ export function useStrengthSportPlanActions({
     const saved = commitWholePlan(res.plan);
     if (!saved) {
       pendingBeforeRef.current = null;
-      setReplanInfo({ tone: 'warn', text: 'Пересборка не сохранена (квота)', warnings: [] });
-      doMsg('⚠ Пересборка не сохранена (квота)', 2400);
+      setReplanInfo({
+        tone: 'warn',
+        text: L('Пересборка не сохранена (квота)', 'Replan not saved (quota)'),
+        warnings: [],
+      });
+      doMsg(L('⚠ Пересборка не сохранена (квота)', '⚠ Replan not saved (quota)'), 2400);
       return;
     }
     // Ревью волны 14: эффект [plan] не должен принять этот же результат за внешнюю правку.
@@ -565,7 +633,10 @@ export function useStrengthSportPlanActions({
     // Волна 18: успешное gated-действие сбрасывает ручной override — сигнал нужно подтверждать заново.
     setSafetyOverride(null);
     setSafetyOverrideConfirm(false);
-    const text = `♻ Остаток пересобран: нед ${res.changedWeeks.join(', ')} (упр ${res.changedExercises.length})`;
+    const text = L(
+      `♻ Остаток пересобран: нед ${res.changedWeeks.join(', ')} (упр ${res.changedExercises.length})`,
+      `♻ Remainder replanned: wks ${res.changedWeeks.join(', ')} (ex ${res.changedExercises.length})`,
+    );
     setReplanInfo({ tone: 'ok', text, warnings: res.warnings || [], factSig: planFactSig });
     doMsg(text, 2800);
   };
@@ -580,14 +651,20 @@ export function useStrengthSportPlanActions({
     if (!saved) {
       calibrationPendingWmRef.current = null;
       pendingBeforeRef.current = null;
-      doMsg('⚠ Калибровка ПМ не сохранена (квота)', 2600);
+      doMsg(L('⚠ Калибровка ПМ не сохранена (квота)', '⚠ 1RM calibration not saved (quota)'), 2600);
       return;
     }
     setPmAppliedNote(PM_CALIBRATION_APPLIED_TEXT);
     // Волна 18: после успешной калибровки ручной override сбрасывается.
     setSafetyOverride(null);
     setSafetyOverrideConfirm(false);
-    doMsg('ПМ обновлены (веса недель не пересчитаны — пересоберите остаток)', 2800);
+    doMsg(
+      L(
+        'ПМ обновлены (веса недель не пересчитаны — пересоберите остаток)',
+        '1RM updated (week weights were not recalculated — replan the remainder)',
+      ),
+      2800,
+    );
   };
 
   return {

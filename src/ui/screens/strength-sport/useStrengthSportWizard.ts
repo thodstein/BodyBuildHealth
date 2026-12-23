@@ -23,6 +23,7 @@ import { getSSCycleById } from '../../../data/ss-cycles/ss-cycle-index';
 import { normalizeRestoredEquipment } from '../../../engines/strength-sport/strength-sport-gym-profiles.engine';
 import { subscribePlannerApply, getPlannerApply } from '../TrainingScreen_parts/planner-bridge';
 import { parseSmBridgePayload } from './sm-bridge-intake';
+import { useSsT } from './strength-sport-i18n';
 import type { StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
 import { ensureStrongmanApkStyles } from './strongman-apk-loader';
 import {
@@ -148,6 +149,7 @@ function bootWorkMaxKeys(bootWorkMax: Partial<StrengthSportWorkMax> | null, pers
 }
 
 export function useStrengthSportWizard() {
+  const { L } = useSsT();
   const boot = useMemo(readWizardPersisted, []);
   const defaultStartDate = useMemo(() => mondayOfIso(localIsoDate()) || localIsoDate(), []);
   const [step, setStep] = useState<StrengthSportStep>('params');
@@ -458,9 +460,9 @@ export function useStrengthSportWizard() {
   const [medleyPreview, setMedleyPreview] = useState<
     { id: string; label: string; distanceM: number; timeCapS: number }[]
   >([
-    { id: 'yoke_walk', label: 'Йок', distanceM: 20, timeCapS: 60 },
-    { id: 'farmers_walk_heavy', label: 'Фермер', distanceM: 40, timeCapS: 60 },
-    { id: 'atlas_stone_load', label: 'Камень', distanceM: 0, timeCapS: 60 },
+    { id: 'yoke_walk', label: L('Йок', 'Yoke'), distanceM: 20, timeCapS: 60 },
+    { id: 'farmers_walk_heavy', label: L('Фермер', 'Farmers'), distanceM: 40, timeCapS: 60 },
+    { id: 'atlas_stone_load', label: L('Камень', 'Stone'), distanceM: 0, timeCapS: 60 },
   ]);
   // Какие поля строк медли пользователь реально трогал: дефолты не должны
   // перетирать контест-дистанции/кап при сборке (движок применяет их поверх contest).
@@ -525,7 +527,10 @@ export function useStrengthSportWizard() {
           const id = String(payload.data?.cycleId || '');
           const tpl = id ? getSSCycleById(id) : undefined;
           if (!tpl) {
-            flashMsg(`⚠ Цикл ${id || '—'} не найден в библиотеке`, 2200);
+            flashMsg(
+              L(`⚠ Цикл ${id || '—'} не найден в библиотеке`, `⚠ Cycle ${id || '—'} not found in the library`),
+              2200,
+            );
             return;
           }
           setCycleId(id);
@@ -533,7 +538,7 @@ export function useStrengthSportWizard() {
           setWeeks(tpl.meta.weeks);
           setDays(tpl.meta.sessionsPerWeek);
           setStep('split');
-          flashMsg(`↩ Цикл из библиотеки: ${tpl.meta.title}`, 2600);
+          flashMsg(L(`↩ Цикл из библиотеки: ${tpl.meta.title}`, `↩ Cycle from the library: ${tpl.meta.title}`), 2600);
         } catch {}
         return;
       }
@@ -568,29 +573,51 @@ export function useStrengthSportWizard() {
         try {
           setContestStrategy((prev) => (prev === 'aggressive' ? 'balanced' : prev));
         } catch {}
-        flashMsg('🦴 Орто-гейт: йок/фермер — стратегия смягчена, трекинг/лента', 2600);
+        flashMsg(
+          L(
+            '🦴 Орто-гейт: йок/фермер — стратегия смягчена, трекинг/лента',
+            '🦴 Ortho gate: yoke/farmers — strategy softened, tracking/tape',
+          ),
+          2600,
+        );
       }
       if (p.orthoTeen) {
         try {
           setContestStrategy('conservative');
         } catch {}
-        flashMsg('🧒 Teen 14–15: консервативный режим (без максимумов, RIR≥2)', 2600);
+        flashMsg(
+          L(
+            '🧒 Teen 14–15: консервативный режим (без максимумов, RIR≥2)',
+            '🧒 Teen 14–15: conservative mode (no maxes, RIR≥2)',
+          ),
+          2600,
+        );
       }
       // П1/П2: Beighton closedChainOnly — тоже консервативный режим (щадящий, без максимумов).
       if (p.orthoClosedChain) {
         try {
           setContestStrategy('conservative');
         } catch {}
-        flashMsg('🦴 Beighton+: консервативный режим (закрытая цепь, без end-range)', 2600);
+        flashMsg(
+          L(
+            '🦴 Beighton+: консервативный режим (закрытая цепь, без end-range)',
+            '🦴 Beighton+: conservative mode (closed chain, no end-range)',
+          ),
+          2600,
+        );
       }
       if (p.orthoSummary || p.orthoYokeGate || p.orthoTeen || p.orthoClosedChain) {
         try {
           const parts: string[] = [];
           if (p.orthoSummary) parts.push(p.orthoSummary);
-          if (p.orthoYokeGate) parts.push('йок/фермер-гейт');
+          if (p.orthoYokeGate) parts.push(L('йок/фермер-гейт', 'yoke/farmers gate'));
           if (p.orthoTeen) parts.push('teen 14–15');
-          if (p.orthoClosedChain) parts.push('Beighton+: закрытая цепь, без end-range');
-          if (p.orthoBlocked.length) parts.push(`блок: ${p.orthoBlocked.join(', ')}`);
+          if (p.orthoClosedChain) {
+            parts.push(L('Beighton+: закрытая цепь, без end-range', 'Beighton+: closed chain, no end-range'));
+          }
+          if (p.orthoBlocked.length) {
+            parts.push(L(`блок: ${p.orthoBlocked.join(', ')}`, `block: ${p.orthoBlocked.join(', ')}`));
+          }
           setOrthoNote(parts.join(' · ').slice(0, 300));
         } catch {}
       }
@@ -613,7 +640,7 @@ export function useStrengthSportWizard() {
           const tm: unknown = raw ? JSON.parse(raw) : [];
           if (Array.isArray(tm) && tm.length) {
             setMobility((prev: string[]) => (prev || []).filter((x) => !tm.includes(x)));
-            flashMsg('🦴 Орто-гарды сняты', 2600);
+            flashMsg(L('🦴 Орто-гарды сняты', '🦴 Ortho guards removed'), 2600);
           }
           localStorage.removeItem('he_ss_ortho_mobility');
           setOrthoNote(null);
@@ -679,7 +706,8 @@ export function useStrengthSportWizard() {
         unsub();
       } catch {}
     };
-  }, []);
+    // L стабилен через useCallback([locale]); переподписка нужна только при смене locale.
+  }, [L]);
   // APK-слой: подгрузка styles-native-strongman.css только в native (в TG/web no-op).
   useEffect(() => {
     ensureStrongmanApkStyles();
@@ -716,11 +744,17 @@ export function useStrengthSportWizard() {
     const tpl = getSSCycleById(cycleId);
     if (tpl && tpl.meta.mode !== mode) {
       setCycleId('');
-      flashMsg(`⚠ Цикл «${tpl.meta.title}» не подходит для режима — сброшен`, 2800);
+      flashMsg(
+        L(
+          `⚠ Цикл «${tpl.meta.title}» не подходит для режима — сброшен`,
+          `⚠ Cycle “${tpl.meta.title}” does not match the mode — reset`,
+        ),
+        2800,
+      );
     }
     // flashMsg стабилен по замыслу (setState + ref-таймер).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cycleId, mode]);
+  }, [cycleId, mode, L]);
   React.useEffect(() => {
     if (focus && !isSSFocusCompatible(focus, mode)) setFocus(null);
   }, [focus, mode]);
@@ -740,7 +774,7 @@ export function useStrengthSportWizard() {
   }, [mode]);
   // Сборка тяжёлая (до 16 нед) — флаг busy + yield, чтобы UI не фризил без отклика.
   const [building, setBuilding] = useState(false);
-  const [buildStage, setBuildStage] = useState('Собираем план…');
+  const [buildStage, setBuildStage] = useState(() => L('Собираем план…', 'Building the plan…'));
   const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
   const outsideMetrics = useMemo(

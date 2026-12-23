@@ -47,6 +47,7 @@ import {
   TEXT_3,
 } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 
 export interface StrengthMeetDayProps {
   plan: StrengthSportPlan;
@@ -56,8 +57,11 @@ export interface StrengthMeetDayProps {
 const SETUP_COUNTDOWN_DEFAULT_SEC = 90;
 
 const LIFT_TITLE: Record<MeetLift, string> = { snatch: 'Рывок', cleanJerk: 'Толчок' };
+const LIFT_TITLE_EN: Record<MeetLift, string> = { snatch: 'Snatch', cleanJerk: 'Clean & Jerk' };
 const LIFT_WORD: Record<MeetLift, string> = { snatch: 'рывок', cleanJerk: 'толчок' };
+const LIFT_WORD_EN: Record<MeetLift, string> = { snatch: 'snatch', cleanJerk: 'clean & jerk' };
 const RESULT_LABEL: Record<MeetResult, string> = { pending: 'ожидание', good: 'успех', no_lift: 'промах' };
+const RESULT_LABEL_EN: Record<MeetResult, string> = { pending: 'pending', good: 'good', no_lift: 'no lift' };
 
 function mmss(totalSec: number): string {
   const safe = Number.isFinite(totalSec) ? Math.max(0, Math.ceil(totalSec)) : 0;
@@ -89,6 +93,7 @@ const NO_LIFT_BTN_STYLE: React.CSSProperties = {
 };
 
 export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose }) => {
+  const { L } = useSsT();
   const planId = plan?.id;
   const [state, setState] = React.useState<MeetSessionState>(() => loadMeetSession(plan.id) ?? emptyMeetSession(plan));
   const [weightWarning, setWeightWarning] = React.useState<string | null>(null);
@@ -337,7 +342,7 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
       .replace(',', '.');
     const newKg = raw === '' ? NaN : Number(raw);
     if (!Number.isFinite(newKg)) {
-      setDraftErr('Введите вес числом');
+      setDraftErr(L('Введите вес числом', 'Enter weight as a number'));
       setWeightWarning(null);
       clearDraft(key);
       return;
@@ -356,7 +361,13 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
     clearDraft(key);
     if (!res.ok) {
       setDraftErr(null);
-      setWeightWarning(res.warning ?? 'Изменение веса отклонено (IWF TCRR 2025 §6.6.10/6.6.12).');
+      setWeightWarning(
+        res.warning ??
+          L(
+            'Изменение веса отклонено (IWF TCRR 2025 §6.6.10/6.6.12).',
+            'Weight change rejected (IWF TCRR 2025 §6.6.10/6.6.12).',
+          ),
+      );
       return;
     }
     setWeightWarning(null);
@@ -392,18 +403,21 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
       {saveError && (
         <InfoBanner tone="warn">
           <span data-meet-save-error>
-            ⚠ Не сохранено локально (квота/приватный режим) — запись пропадёт после перезагрузки
+            {L(
+              '⚠ Не сохранено локально (квота/приватный режим) — запись пропадёт после перезагрузки',
+              '⚠ Not saved locally (quota/private mode) — the entry will be lost after reload',
+            )}
           </span>
         </InfoBanner>
       )}
       <SectionCard
         icon="🏁"
-        title="Соревновательный день"
-        subtitle="Старт: таймеры, попытки 3+3, разминка"
+        title={L('Соревновательный день', 'Meet day')}
+        subtitle={L('Старт: таймеры, попытки 3+3, разминка', 'Start: timers, attempts 3+3, warm-up')}
         right={
           onClose ? (
             <button type="button" onClick={onClose} style={BTN_SMALL}>
-              Закрыть
+              {L('Закрыть', 'Close')}
             </button>
           ) : undefined
         }
@@ -412,26 +426,33 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
           <span
             style={{ fontSize: 12, fontWeight: 700, color: TEXT_3, textTransform: 'uppercase', letterSpacing: 0.6 }}
           >
-            Тотал
+            {L('Тотал', 'Total')}
           </span>
           <span
             data-meet-total
             style={{ fontSize: 30, fontWeight: 800, color: TEXT_1, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}
           >
-            {meetTotalKg(state)} кг
+            {L(`${meetTotalKg(state)} кг`, `${meetTotalKg(state)} kg`)}
           </span>
         </div>
         <div style={{ ...ROW, justifyContent: 'space-between' }}>
           <span data-meet-changes style={{ fontSize: 13, fontWeight: 600, color: TEXT_1 }}>
-            Изменения веса: {changesUsed}/{IWF_MAX_WEIGHT_CHANGES}
+            {L(
+              `Изменения веса: ${changesUsed}/${IWF_MAX_WEIGHT_CHANGES}`,
+              `Weight changes: ${changesUsed}/${IWF_MAX_WEIGHT_CHANGES}`,
+            )}
           </span>
           <Badge>
-            Текущая: {LIFT_TITLE[currentLift]} {currentAttemptIdx + 1}
+            {L('Текущая', 'Current')}: {L(LIFT_TITLE[currentLift], LIFT_TITLE_EN[currentLift])} {currentAttemptIdx + 1}
           </Badge>
         </div>
       </SectionCard>
 
-      <SectionCard icon="⏳" title="Обратный отсчёт разминки" subtitle="До выхода на помост">
+      <SectionCard
+        icon="⏳"
+        title={L('Обратный отсчёт разминки', 'Warm-up countdown')}
+        subtitle={L('До выхода на помост', 'Until stepping on the platform')}
+      >
         <div style={{ ...ROW, gap: 10 }}>
           <span
             data-setup-countdown
@@ -447,22 +468,31 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
             {mmss(setupSec)}
           </span>
           <button type="button" onClick={startSetup} style={BTN_SMALL}>
-            Старт
+            {L('Старт', 'Start')}
           </button>
           <button type="button" onClick={pauseSetup} style={BTN_SMALL}>
-            Пауза
+            {L('Пауза', 'Pause')}
           </button>
           <button type="button" onClick={resetSetup} style={BTN_SMALL}>
-            Сброс
+            {L('Сброс', 'Reset')}
           </button>
         </div>
         <div style={HINT_SM}>
-          Значение по умолчанию — {SETUP_COUNTDOWN_DEFAULT_SEC} с; это ориентир разминки, не правило IWF. Отсчёт
-          сохраняется на устройстве.
+          {L(
+            `Значение по умолчанию — ${SETUP_COUNTDOWN_DEFAULT_SEC} с; это ориентир разминки, не правило IWF. Отсчёт сохраняется на устройстве.`,
+            `Default value — ${SETUP_COUNTDOWN_DEFAULT_SEC} s; this is a warm-up guide, not an IWF rule. The countdown is saved on the device.`,
+          )}
         </div>
       </SectionCard>
 
-      <SectionCard icon="⏱️" title="Таймер попытки" subtitle={`1:00 / 2:00 · последний вызов ${IWF_FINAL_CALL_SEC} с`}>
+      <SectionCard
+        icon="⏱️"
+        title={L('Таймер попытки', 'Attempt timer')}
+        subtitle={L(
+          `1:00 / 2:00 · последний вызов ${IWF_FINAL_CALL_SEC} с`,
+          `1:00 / 2:00 · final call ${IWF_FINAL_CALL_SEC} s`,
+        )}
+      >
         <div style={{ ...ROW, gap: 8 }}>
           <ChipToggle active={state.followingSelf !== true} onClick={() => setAllowanceMode(false)} ariaLabel="1:00">
             1:00
@@ -473,21 +503,26 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
         </div>
         {state.followingSelf === true && (
           <div data-meet-declaration style={{ ...COL, gap: 4 }}>
-            <span style={HINT_SM}>Декларация в первые 30 с 2-минутного подхода (TCRR 6.6.12):</span>
+            <span style={HINT_SM}>
+              {L(
+                'Декларация в первые 30 с 2-минутного подхода (TCRR 6.6.12):',
+                'Declaration within the first 30 s of a 2-minute attempt (TCRR 6.6.12):',
+              )}
+            </span>
             <div style={{ ...ROW, gap: 8 }}>
               <ChipToggle
                 active={state.declaredWithin30s === true}
                 onClick={() => setDeclaredWithin30s(true)}
-                ariaLabel="Декларация ≤30 с: да"
+                ariaLabel={L('Декларация ≤30 с: да', 'Declaration ≤30 s: yes')}
               >
-                Декларация ≤30 с: да
+                {L('Декларация ≤30 с: да', 'Declaration ≤30 s: yes')}
               </ChipToggle>
               <ChipToggle
                 active={state.declaredWithin30s !== true}
                 onClick={() => setDeclaredWithin30s(false)}
-                ariaLabel="Декларация ≤30 с: нет"
+                ariaLabel={L('Декларация ≤30 с: нет', 'Declaration ≤30 s: no')}
               >
-                Декларация ≤30 с: нет
+                {L('Декларация ≤30 с: нет', 'Declaration ≤30 s: no')}
               </ChipToggle>
             </div>
           </div>
@@ -508,42 +543,60 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
             {timer.label}
           </span>
           <button type="button" onClick={startTimer} style={BTN_SMALL}>
-            Старт
+            {L('Старт', 'Start')}
           </button>
           <button type="button" onClick={pauseTimer} style={BTN_SMALL}>
-            Пауза
+            {L('Пауза', 'Pause')}
           </button>
           <button type="button" onClick={resetTimer} style={BTN_SMALL}>
-            Сброс
+            {L('Сброс', 'Reset')}
           </button>
         </div>
         {timer.expired ? (
-          <InfoBanner tone="warn">Время вышло — таймер остановлен.</InfoBanner>
+          <InfoBanner tone="warn">{L('Время вышло — таймер остановлен.', 'Time is up — timer stopped.')}</InfoBanner>
         ) : timer.isFinalCall ? (
-          <InfoBanner tone="warn">Последний вызов — {timer.finalCallSec} с</InfoBanner>
+          <InfoBanner tone="warn">
+            {L(`Последний вызов — ${timer.finalCallSec} с`, `Final call — ${timer.finalCallSec} s`)}
+          </InfoBanner>
         ) : null}
         {passedSignals.length > 0 && (
           <div data-meet-signals-passed style={{ ...ROW, gap: 6 }}>
             {passedSignals.map((s) => (
               <span key={s} data-meet-signal={s}>
                 <Badge color="#FF9F0A" bg="rgba(255,159,10,0.14)" border="rgba(255,159,10,0.32)">
-                  Сигнал {s} с
+                  {L(`Сигнал ${s} с`, `Signal ${s} s`)}
                 </Badge>
               </span>
             ))}
           </div>
         )}
         <div data-meet-signals style={HINT_SM}>
-          Сигналы: {timer.signalsAtSec.map((s) => mmss(s)).join(' · ') || '—'} · следующий:{' '}
-          {timer.nextSignalInSec != null ? mmss(timer.nextSignalInSec) : '—'}
+          {L(
+            `Сигналы: ${timer.signalsAtSec.map((s) => mmss(s)).join(' · ') || '—'} · следующий: ${
+              timer.nextSignalInSec != null ? mmss(timer.nextSignalInSec) : '—'
+            }`,
+            `Signals: ${timer.signalsAtSec.map((s) => mmss(s)).join(' · ') || '—'} · next: ${
+              timer.nextSignalInSec != null ? mmss(timer.nextSignalInSec) : '—'
+            }`,
+          )}
         </div>
         <div style={HINT_SM}>
-          Осталось {mmss(timer.remainingSec)} из {mmss(timer.allowanceSec)} ·{' '}
-          {state.followingSelf === true ? '2 мин — два подхода подряд' : '1 мин — один подход'}
+          {L(
+            `Осталось ${mmss(timer.remainingSec)} из ${mmss(timer.allowanceSec)} · ${
+              state.followingSelf === true ? '2 мин — два подхода подряд' : '1 мин — один подход'
+            }`,
+            `Remaining ${mmss(timer.remainingSec)} of ${mmss(timer.allowanceSec)} · ${
+              state.followingSelf === true ? '2 min — two consecutive attempts' : '1 min — one attempt'
+            }`,
+          )}
         </div>
       </SectionCard>
 
-      <SectionCard icon="🏋️" title="Попытки 3+3" subtitle="Good / No-lift · подсказка следующего веса">
+      <SectionCard
+        icon="🏋️"
+        title={L('Попытки 3+3', 'Attempts 3+3')}
+        subtitle={L('Good / No-lift · подсказка следующего веса', 'Good / No-lift · next weight hint')}
+      >
         {(weightWarning || draftErr) && (
           <InfoBanner tone="warn">
             <span data-meet-warning>{draftErr ?? weightWarning}</span>
@@ -554,8 +607,10 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
           return (
             <div key={lift} data-meet-lift={lift} style={{ ...COL, gap: 6 }}>
               <div style={{ ...ROW, justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 15, fontWeight: 800, color: TEXT_1 }}>{LIFT_TITLE[lift]}</span>
-                <span style={HINT_SM}>3 попытки</span>
+                <span style={{ fontSize: 15, fontWeight: 800, color: TEXT_1 }}>
+                  {L(LIFT_TITLE[lift], LIFT_TITLE_EN[lift])}
+                </span>
+                <span style={HINT_SM}>{L('3 попытки', '3 attempts')}</span>
               </div>
               {[0, 1, 2].map((idx) => {
                 const attempt: MeetAttemptState = list[idx] ?? { weightKg: 0, result: 'pending' };
@@ -566,11 +621,11 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
                 const hintKg = idx > 0 ? suggestNextMeetWeight(state, lift, idx) : null;
                 const hintNote =
                   prev?.result === 'good'
-                    ? ' (+1 кг после успеха)'
+                    ? L(' (+1 кг после успеха)', ' (+1 kg after a good lift)')
                     : prev?.result === 'no_lift'
                       ? idx === 2
-                        ? ' (третья не выше второй — повтор веса)'
-                        : ' (повтор веса после промаха)'
+                        ? L(' (третья не выше второй — повтор веса)', ' (third not above second — repeat weight)')
+                        : L(' (повтор веса после промаха)', ' (repeat weight after a miss)')
                       : '';
                 return (
                   <div
@@ -594,7 +649,7 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
                         step={IWF_MIN_INCREMENT_KG}
                         enterKeyHint="done"
                         value={drafts[`${lift}:${idx}`] ?? String(attempt.weightKg)}
-                        aria-label={`Вес: ${LIFT_WORD[lift]} ${idx + 1}`}
+                        aria-label={L(`Вес: ${LIFT_WORD[lift]} ${idx + 1}`, `Weight: ${LIFT_WORD_EN[lift]} ${idx + 1}`)}
                         onChange={(e) => {
                           const v = e.target.value;
                           setDraftErr(null);
@@ -619,19 +674,19 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
                           textAlign: 'center',
                         }}
                       />
-                      <span style={{ fontSize: 12, color: TEXT_3 }}>кг</span>
+                      <span style={{ fontSize: 12, color: TEXT_3 }}>{L('кг', 'kg')}</span>
                       <Badge
                         color={
                           attempt.result === 'good' ? '#30D158' : attempt.result === 'no_lift' ? '#FF9F0A' : TEXT_3
                         }
                       >
-                        {RESULT_LABEL[attempt.result] ?? 'ожидание'}
+                        {L(RESULT_LABEL[attempt.result] ?? 'ожидание', RESULT_LABEL_EN[attempt.result] ?? 'pending')}
                       </Badge>
                     </div>
                     <div style={{ ...ROW, gap: 8 }}>
                       <button
                         type="button"
-                        aria-label={`Good: ${LIFT_WORD[lift]} ${idx + 1}`}
+                        aria-label={L(`Good: ${LIFT_WORD[lift]} ${idx + 1}`, `Good: ${LIFT_WORD_EN[lift]} ${idx + 1}`)}
                         aria-pressed={attempt.result === 'good'}
                         onClick={() => handleResult(lift, idx, 'good')}
                         style={GOOD_BTN_STYLE}
@@ -640,7 +695,10 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
                       </button>
                       <button
                         type="button"
-                        aria-label={`No-lift: ${LIFT_WORD[lift]} ${idx + 1}`}
+                        aria-label={L(
+                          `No-lift: ${LIFT_WORD[lift]} ${idx + 1}`,
+                          `No-lift: ${LIFT_WORD_EN[lift]} ${idx + 1}`,
+                        )}
                         aria-pressed={attempt.result === 'no_lift'}
                         onClick={() => handleResult(lift, idx, 'no_lift')}
                         style={NO_LIFT_BTN_STYLE}
@@ -650,7 +708,10 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
                     </div>
                     {showHint && hintKg != null && (
                       <div data-meet-hint={`${lift}-${idx + 1}`} style={HINT_SM}>
-                        Подсказка следующего веса: {hintKg} кг{hintNote}
+                        {L(
+                          `Подсказка следующего веса: ${hintKg} кг${hintNote}`,
+                          `Next weight hint: ${hintKg} kg${hintNote}`,
+                        )}
                       </div>
                     )}
                   </div>
@@ -661,55 +722,82 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
         })}
       </SectionCard>
 
-      <SectionCard icon="📋" title="Warm-up room / таймлайн" subtitle="Разминка до opener и окно попытки">
+      <SectionCard
+        icon="📋"
+        title={L('Warm-up room / таймлайн', 'Warm-up room / timeline')}
+        subtitle={L('Разминка до opener и окно попытки', 'Warm-up to opener and attempt window')}
+      >
         <div style={{ ...COL, gap: 8 }}>
           {[
             {
               lift: 'snatch' as MeetLift,
-              label: 'Рывок',
+              label: L('Рывок', 'Snatch'),
               opener: state.snatch[0]?.weightKg ?? 0,
               steps: meetDayPlan.snatch,
             },
             {
               lift: 'cleanJerk' as MeetLift,
-              label: 'Толчок',
+              label: L('Толчок', 'Clean & Jerk'),
               opener: state.cleanJerk[0]?.weightKg ?? 0,
               steps: meetDayPlan.cleanJerk,
             },
           ].map((block) => (
             <div key={block.lift} data-meet-timeline={block.lift} style={{ ...COL, gap: 3 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: TEXT_1 }}>
-                {block.label}: opener {block.opener} кг
+                {L(`${block.label}: opener ${block.opener} кг`, `${block.label}: opener ${block.opener} kg`)}
               </div>
               {block.steps.length === 0 ? (
-                <div style={HINT_SM}>Нет opener — таймлайн появится после ввода веса первой попытки.</div>
+                <div style={HINT_SM}>
+                  {L(
+                    'Нет opener — таймлайн появится после ввода веса первой попытки.',
+                    'No opener — the timeline will appear after entering the first attempt weight.',
+                  )}
+                </div>
               ) : (
                 block.steps.map((s, i) => (
                   <div key={i} style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-                    −{s.minutesBefore} мин · {s.activity}
-                    {s.weight != null ? ` · ${s.weight}кг×${s.reps ?? 1}` : ''}
+                    {L(
+                      `−${s.minutesBefore} мин · ${s.activity}${
+                        s.weight != null ? ` · ${s.weight}кг×${s.reps ?? 1}` : ''
+                      }`,
+                      `−${s.minutesBefore} min · ${s.activity}${
+                        s.weight != null ? ` · ${s.weight}kg×${s.reps ?? 1}` : ''
+                      }`,
+                    )}
                   </div>
                 ))
               )}
             </div>
           ))}
           <div style={HINT_SM}>
-            Окно попытки: {meetDayPlan.attemptWindowMin != null ? `${meetDayPlan.attemptWindowMin} мин (оценка)` : '—'}{' '}
-            · два подхода подряд: {meetDayPlan.followingSelfMin} мин
+            {L(
+              `Окно попытки: ${
+                meetDayPlan.attemptWindowMin != null ? `${meetDayPlan.attemptWindowMin} мин (оценка)` : '—'
+              } · два подхода подряд: ${meetDayPlan.followingSelfMin} мин`,
+              `Attempt window: ${
+                meetDayPlan.attemptWindowMin != null ? `${meetDayPlan.attemptWindowMin} min (estimate)` : '—'
+              } · two consecutive attempts: ${meetDayPlan.followingSelfMin} min`,
+            )}
           </div>
           {meetDayPlan.notes.map((note, i) => (
             <div key={i} style={HINT_SM}>
               • {note}
             </div>
           ))}
-          <div style={HINT_SM}>Источник: {meetDayPlan.source}</div>
+          <div style={HINT_SM}>
+            {L('Источник:', 'Source:')} {meetDayPlan.source}
+          </div>
         </div>
       </SectionCard>
 
-      <SectionCard icon="📤" title="Протокол старта" subtitle="Attempt sheet — копирование и превью">
+      <SectionCard
+        icon="📤"
+        title={L('Протокол старта', 'Attempt protocol')}
+        subtitle={L('Attempt sheet — копирование и превью', 'Attempt sheet — copy and preview')}
+      >
         <div style={ROW}>
           <button type="button" onClick={() => void copyProtocol()} style={BTN_SMALL}>
-            Копировать протокол старта
+            {L('Копировать протокол старта', 'Copy attempt protocol')}
           </button>
         </div>
         {copyStatus && (
@@ -719,7 +807,9 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
             aria-live="polite"
             style={{ fontSize: 12, color: copyStatus === 'ok' ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
           >
-            {copyStatus === 'ok' ? 'Протокол скопирован' : 'Не удалось скопировать — текст протокола ниже'}
+            {copyStatus === 'ok'
+              ? L('Протокол скопирован', 'Protocol copied')
+              : L('Не удалось скопировать — текст протокола ниже', 'Copy failed — protocol text is below')}
           </div>
         )}
         <pre
@@ -743,7 +833,10 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
       </SectionCard>
 
       <InfoBanner tone="info" live={false}>
-        {`IWF TCRR 2025 §6.6.7–6.6.12: ${IWF_TIME_ALLOWANCE_SEC / 60} мин (${IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC / 60} мин при двух подходах подряд), последний вызов за ${IWF_FINAL_CALL_SEC} с, ${IWF_MAX_WEIGHT_CHANGES} изменения в карточке; таймеры — помощник, решение судьи главнее; 20-кг правило и шаг ${IWF_MIN_INCREMENT_KG} кг.`}
+        {L(
+          `IWF TCRR 2025 §6.6.7–6.6.12: ${IWF_TIME_ALLOWANCE_SEC / 60} мин (${IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC / 60} мин при двух подходах подряд), последний вызов за ${IWF_FINAL_CALL_SEC} с, ${IWF_MAX_WEIGHT_CHANGES} изменения в карточке; таймеры — помощник, решение судьи главнее; 20-кг правило и шаг ${IWF_MIN_INCREMENT_KG} кг.`,
+          `IWF TCRR 2025 §6.6.7–6.6.12: ${IWF_TIME_ALLOWANCE_SEC / 60} min (${IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC / 60} min for two consecutive attempts), final call ${IWF_FINAL_CALL_SEC} s before, ${IWF_MAX_WEIGHT_CHANGES} changes on the card; timers are an aid, the referee's decision prevails; 20-kg rule and ${IWF_MIN_INCREMENT_KG} kg increment.`,
+        )}
       </InfoBanner>
     </div>
   );

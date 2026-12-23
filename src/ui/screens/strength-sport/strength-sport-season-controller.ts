@@ -36,6 +36,7 @@ import {
 } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
 import type { StrengthSportInput, StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import { minusDays, bodyweightCapabilityForInput, buildReadinessSafetySS } from './strength-sport-constructor-helpers';
+import { useSsT } from './strength-sport-i18n';
 
 export type StrengthSportSeasonControllerDeps = {
   plan: StrengthSportPlan | null;
@@ -114,6 +115,7 @@ export type StrengthSportSeasonControllerDeps = {
 };
 
 export function useStrengthSportSeasonController(deps: StrengthSportSeasonControllerDeps) {
+  const { locale, L } = useSsT();
   const {
     plan,
     setPlan,
@@ -245,12 +247,9 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       if (!prev || !next) continue;
       const diff = Math.round((next.getTime() - prev.getTime()) / 86400000);
       if (diff < seasonMeetMinGapDays) {
-        return (
-          '⚠ Даты стартов пересекаются: минимум ' +
-          seasonMeetMinGapDays +
-          ' дн между стартами (6 нед блока + переход ' +
-          seasonTransWeeks +
-          ' нед)'
+        return L(
+          `⚠ Даты стартов пересекаются: минимум ${seasonMeetMinGapDays} дн между стартами (6 нед блока + переход ${seasonTransWeeks} нед)`,
+          `⚠ Meet dates overlap: minimum ${seasonMeetMinGapDays} days between meets (6-wk block + ${seasonTransWeeks}-wk transition)`,
         );
       }
     }
@@ -282,25 +281,38 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
   const handleBuildSeason = () => {
     try {
       if (!plan) {
-        setMsg('⛔ Сначала соберите план — сезон строится от текущего блока');
+        setMsg(
+          L(
+            '⛔ Сначала соберите план — сезон строится от текущего блока',
+            '⛔ Build a plan first — the season is built from the current block',
+          ),
+        );
         clearMsgLater(2400);
         return;
       }
       // P0-6: «Сезон 2 пика» строит второй блок mode:'strongman' — для ТА он подмешивал бы стронг.
       if (plan.mode !== 'strongman') {
         setMsg(
-          '⛔ «Сезон 2 пика» доступен только для стронга — для ТА используйте «Год из циклов» / «Профессиональный сезон»',
+          L(
+            '⛔ «Сезон 2 пика» доступен только для стронга — для ТА используйте «Год из циклов» / «Профессиональный сезон»',
+            '⛔ “2-peak season” is available only for strongman — for weightlifting use “Year from cycles” / “Pro season”',
+          ),
         );
         clearMsgLater(3000);
         return;
       }
       if (competitionDate && !isIsoDate(competitionDate)) {
-        setMsg('⚠ Дата пика некорректна (ожидается YYYY-MM-DD)');
+        setMsg(L('⚠ Дата пика некорректна (ожидается YYYY-MM-DD)', '⚠ Peak date is invalid (expected YYYY-MM-DD)'));
         clearMsgLater(3000);
         return;
       }
       if (meet2Date && !isIsoDate(meet2Date)) {
-        setMsg('⚠ Дата 2-го старта некорректна (ожидается YYYY-MM-DD)');
+        setMsg(
+          L(
+            '⚠ Дата 2-го старта некорректна (ожидается YYYY-MM-DD)',
+            '⚠ 2nd meet date is invalid (expected YYYY-MM-DD)',
+          ),
+        );
         clearMsgLater(3000);
         return;
       }
@@ -312,7 +324,12 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       // Даты стартов: второй позже первого и не ближе минимального зазора
       // (те же 6 нед блока + переход, что в мультистарте).
       if (d2 <= d1) {
-        setMsg('⚠ Даты стартов пересекаются: дата 2-го старта должна быть позже даты пика');
+        setMsg(
+          L(
+            '⚠ Даты стартов пересекаются: дата 2-го старта должна быть позже даты пика',
+            '⚠ Meet dates overlap: the 2nd meet date must be later than the peak date',
+          ),
+        );
         clearMsgLater(3400);
         return;
       }
@@ -376,7 +393,12 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       // Сначала сохраняем SS-год; мост в общий год — только после успешной записи.
       const saved = annualSavedNow(ann2);
       if (!saved) {
-        setMsg('⚠ Год не сохранён — нет места в хранилище (сезон 2 пика пропадёт при перезагрузке)');
+        setMsg(
+          L(
+            '⚠ Год не сохранён — нет места в хранилище (сезон 2 пика пропадёт при перезагрузке)',
+            '⚠ Year not saved — no storage space (the 2-peak season will be lost on reload)',
+          ),
+        );
         clearMsgLater(4200);
         return;
       }
@@ -389,8 +411,14 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       }
       setMsg(
         sync.ok
-          ? `✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)${sync.note ? ` · ${sync.note}` : ''}`
-          : `⚠ Сезон 2 пика собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
+          ? L(
+              `✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)${sync.note ? ` · ${sync.note}` : ''}`,
+              `✦ 2-peak season built (GPP ${seasonGppWeeks}w · transition ${seasonTransWeeks}w)${sync.note ? ` · ${sync.note}` : ''}`,
+            )
+          : L(
+              `⚠ Сезон 2 пика собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
+              `⚠ 2-peak season built, but not synced with the general plan: ${sync.note || 'unknown'}`,
+            ),
       );
       clearMsgLater(sync.ok ? 2400 : 4200);
     } catch (e) {
@@ -398,6 +426,8 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       try {
         console.warn('[SS season]', m);
       } catch {}
+      // Guard: якорь `setMsg(\`⛔ Сезон не собран` проверяется source-guard'ом
+      // (strongman-audit-2026-10-ui); сообщение оставлено в RU как есть.
       setMsg(`⛔ Сезон не собран: ${m}`);
       clearMsgLater(3400);
     }
@@ -407,7 +437,12 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
   const handleBuildMultiMeet = () => {
     try {
       if (!plan) {
-        setMsg('⛔ Сначала соберите план — мультистарт строится от текущего блока');
+        setMsg(
+          L(
+            '⛔ Сначала соберите план — мультистарт строится от текущего блока',
+            '⛔ Build a plan first — the multi-meet season is built from the current block',
+          ),
+        );
         clearMsgLater(2400);
         return;
       }
@@ -415,7 +450,7 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
         new Set([competitionDate, meet2Date, meet3Date].map((s) => String(s || '').trim()).filter((s) => isIsoDate(s))),
       ).sort();
       if (dates.length < 2) {
-        setMsg('⚠ Укажите дату 2-го старта (YYYY-MM-DD)');
+        setMsg(L('⚠ Укажите дату 2-го старта (YYYY-MM-DD)', '⚠ Specify the 2nd meet date (YYYY-MM-DD)'));
         clearMsgLater(2400);
         return;
       }
@@ -481,7 +516,12 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       // Сначала сохраняем SS-год; мост в общий год — только после успешной записи.
       const saved = annualSavedNow(ann);
       if (!saved) {
-        setMsg('⚠ Год не сохранён — нет места в хранилище (мультистарт пропадёт при перезагрузке)');
+        setMsg(
+          L(
+            '⚠ Год не сохранён — нет места в хранилище (мультистарт пропадёт при перезагрузке)',
+            '⚠ Year not saved — no storage space (the multi-meet will be lost on reload)',
+          ),
+        );
         clearMsgLater(4200);
         return;
       }
@@ -494,8 +534,14 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       }
       setMsg(
         sync.ok
-          ? `✦ Мультистарт собран: ${dates.length} старта · ${ann.totalWeeks} нед (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)${sync.note ? ` · ${sync.note}` : ''}`
-          : `⚠ Мультистарт собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
+          ? L(
+              `✦ Мультистарт собран: ${dates.length} старта · ${ann.totalWeeks} нед (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)${sync.note ? ` · ${sync.note}` : ''}`,
+              `✦ Multi-meet built: ${dates.length} meets · ${ann.totalWeeks} wks (GPP ${seasonGppWeeks}w · transition ${seasonTransWeeks}w)${sync.note ? ` · ${sync.note}` : ''}`,
+            )
+          : L(
+              `⚠ Мультистарт собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
+              `⚠ Multi-meet built, but not synced with the general plan: ${sync.note || 'unknown'}`,
+            ),
       );
       clearMsgLater(sync.ok ? 2400 : 4200);
     } catch (e) {
@@ -503,7 +549,7 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       try {
         console.warn('[SS multi-meet]', m);
       } catch {}
-      setMsg(`⛔ Мультистарт не собран: ${m}`);
+      setMsg(L(`⛔ Мультистарт не собран: ${m}`, `⛔ Multi-meet not built: ${m}`));
       clearMsgLater(3400);
     }
   };
@@ -514,9 +560,9 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
     try {
       const json = exportPlanJson(plan);
       const out = await saveTextFileApk(`strength-plan-${plan.id}.json`, json, 'application/json');
-      setMsg(out === 'failed' ? '⚠ JSON не сохранён' : 'JSON сохранён');
+      setMsg(out === 'failed' ? L('⚠ JSON не сохранён', '⚠ JSON not saved') : L('JSON сохранён', 'JSON saved'));
     } catch {
-      setMsg('⚠ JSON не сохранён');
+      setMsg(L('⚠ JSON не сохранён', '⚠ JSON not saved'));
     }
     clearMsgLater(2200);
   };
@@ -558,14 +604,23 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
           } catch {}
         }
         const warnNote = res.warnings?.length ? ` · ⚠ ${res.warnings.join('; ')}` : '';
-        setMsg(saved ? `План импортирован${warnNote}` : `⚠ Импортирован, но не сохранён${warnNote}`);
+        setMsg(
+          saved
+            ? L(`План импортирован${warnNote}`, `Plan imported${warnNote}`)
+            : L(`⚠ Импортирован, но не сохранён${warnNote}`, `⚠ Imported, but not saved${warnNote}`),
+        );
         setStep('plan');
       } else {
-        setMsg('⚠ ' + (res.error.startsWith('Импорт') ? res.error : 'Импорт: ' + res.error));
+        setMsg(
+          L(
+            '⚠ ' + (res.error.startsWith('Импорт') ? res.error : 'Импорт: ' + res.error),
+            '⚠ ' + (res.error.startsWith('Импорт') ? res.error : 'Import: ' + res.error),
+          ),
+        );
       }
     } catch (err) {
       const m = err instanceof Error ? err.message : String(err);
-      setMsg('⚠ Импорт: ' + m);
+      setMsg(L('⚠ Импорт: ' + m, '⚠ Import: ' + m));
     }
     clearMsgLater(3200);
     try {
@@ -576,7 +631,12 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
   // P1-9: «пакет тренеру» — печать HTML с блоком заявок через core/apk-share.
   const handleCoachPackage = async () => {
     if (demoBlocked) {
-      setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
+      setMsg(
+        L(
+          '⚠ Подтвердите демо-веса — план на placeholder-базе',
+          '⚠ Confirm the demo weights — the plan is on a placeholder base',
+        ),
+      );
       clearMsgLater(2400);
       return;
     }
@@ -586,13 +646,13 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       const out = await printHtmlApk(html, `coach-package-${plan.id}.html`, buildStrengthDigestWithHash(plan));
       setMsg(
         out === 'failed'
-          ? '⚠ Не удалось открыть пакет тренеру'
+          ? L('⚠ Не удалось открыть пакет тренеру', '⚠ Failed to open the coach package')
           : out === 'saved'
-            ? 'Пакет тренеру готов к печати'
-            : shareOutcomeLabel(out),
+            ? L('Пакет тренеру готов к печати', 'The coach package is ready to print')
+            : shareOutcomeLabel(out, locale),
       );
     } catch {
-      setMsg('⚠ Не удалось открыть пакет тренеру');
+      setMsg(L('⚠ Не удалось открыть пакет тренеру', '⚠ Failed to open the coach package'));
     }
     clearMsgLater(2400);
   };
@@ -605,7 +665,7 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
           ? annualCycleSel.filter((id) => avail.some((r) => r.cycle.meta.id === id))
           : avail.slice(0, 3).map((r) => r.cycle.meta.id);
       if (!picked.length) {
-        setMsg('⚠ Нет доступных циклов');
+        setMsg(L('⚠ Нет доступных циклов', '⚠ No available cycles'));
         clearMsgLater(1800);
         return;
       }
@@ -651,7 +711,12 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       });
       const saved = annualSavedNow(ann3);
       if (!saved) {
-        setMsg('⚠ Год из циклов собран, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке');
+        setMsg(
+          L(
+            '⚠ Год из циклов собран, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке',
+            '⚠ Year from cycles built, but NOT saved (no storage space) — it will be lost on reload',
+          ),
+        );
         clearMsgLater(4600);
         return;
       }
@@ -665,8 +730,14 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       }
       setMsg(
         sync.ok
-          ? `✦ Год из циклов: ${ruCount(picked.length, RU_BLOCKS)} (${ann3.totalWeeks}нед)${sync.note ? ` · ${sync.note}` : ''}`
-          : `⚠ Год собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
+          ? L(
+              `✦ Год из циклов: ${ruCount(picked.length, RU_BLOCKS)} (${ann3.totalWeeks}нед)${sync.note ? ` · ${sync.note}` : ''}`,
+              `✦ Year from cycles: ${picked.length} ${picked.length === 1 ? 'block' : 'blocks'} (${ann3.totalWeeks}wks)${sync.note ? ` · ${sync.note}` : ''}`,
+            )
+          : L(
+              `⚠ Год собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
+              `⚠ Year built, but not synced with the general plan: ${sync.note || 'unknown'}`,
+            ),
       );
       clearMsgLater(sync.ok ? 2200 : 3800);
     } catch (e) {
@@ -680,7 +751,11 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
   };
 
   const seasonModeLabel =
-    mode === 'weightlifting' ? 'Тяжёлая атлетика' : mode === 'strongman' ? 'Силовой экстрим' : 'Гибрид';
+    mode === 'weightlifting'
+      ? L('Тяжёлая атлетика', 'Weightlifting')
+      : mode === 'strongman'
+        ? L('Силовой экстрим', 'Strongman')
+        : L('Гибрид', 'Hybrid');
   /** Единый вход сезона: планировщик, скорость «рассчитать/собрать» и stale-детект. */
   const seasonInputNow = React.useMemo(
     () => ({
@@ -760,8 +835,14 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       const saved = saveSeasonPlan(season);
       setMsg(
         saved
-          ? `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед`
-          : `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
+          ? L(
+              `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед`,
+              `🧭 Season calculated: ${season.blocks.length} ${season.blocks.length === 1 ? 'block' : 'blocks'} · ${season.totalWeeks} wks`,
+            )
+          : L(
+              `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
+              `🧭 Season calculated: ${season.blocks.length} ${season.blocks.length === 1 ? 'block' : 'blocks'} · ${season.totalWeeks} wks · ⚠ NOT saved (no storage space)`,
+            ),
       );
       clearMsgLater(saved ? 2400 : 4200);
     } catch (e) {
@@ -794,8 +875,14 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       const saved = saveSeasonPlan(next);
       setMsg(
         saved
-          ? `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед`
-          : `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
+          ? L(
+              `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед`,
+              `🧭 Horizon extended: ${prevHorizon} → ${next.totalWeeks} wks`,
+            )
+          : L(
+              `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
+              `🧭 Horizon extended: ${prevHorizon} → ${next.totalWeeks} wks · ⚠ NOT saved (no storage space)`,
+            ),
       );
       clearMsgLater(saved ? 2400 : 4200);
     } catch (e) {
@@ -812,7 +899,12 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
   const handleBuildSeasonPro = () => {
     try {
       if (seasonStale) {
-        setMsg('⛔ Параметры изменились — нажмите «Рассчитать сезон», чтобы обновить сезон перед сборкой');
+        setMsg(
+          L(
+            '⛔ Параметры изменились — нажмите «Рассчитать сезон», чтобы обновить сезон перед сборкой',
+            '⛔ Parameters changed — press “Calculate season” to refresh the season before building',
+          ),
+        );
         clearMsgLater(3600);
         return;
       }
@@ -835,17 +927,23 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
           sync = { ok: false, note: syncErr instanceof Error ? syncErr.message : String(syncErr) };
         }
       } else {
-        sync = { ok: false, note: 'год не сохранён' };
+        sync = { ok: false, note: L('год не сохранён', 'year not saved') };
       }
       setSeasonPlan(season);
       const saveProblems: string[] = [];
-      if (!annualSaved) saveProblems.push('год');
-      if (!seasonSaved) saveProblems.push('сезон-план');
+      if (!annualSaved) saveProblems.push(L('год', 'year'));
+      if (!seasonSaved) saveProblems.push(L('сезон-план', 'season plan'));
       const saveNote = saveProblems.length
-        ? ` · ⚠ НЕ сохранено: ${saveProblems.join(', ')} (нет места в хранилище)`
+        ? L(
+            ` · ⚠ НЕ сохранено: ${saveProblems.join(', ')} (нет места в хранилище)`,
+            ` · ⚠ NOT saved: ${saveProblems.join(', ')} (no storage space)`,
+          )
         : '';
       setMsg(
-        `✦ Сезон собран: ${ruCount(ann.blocks.length, RU_BLOCKS)} · ${ann.totalWeeks} нед${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'не синхронизирован с общим планом'}`}${saveNote}`,
+        L(
+          `✦ Сезон собран: ${ruCount(ann.blocks.length, RU_BLOCKS)} · ${ann.totalWeeks} нед${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'не синхронизирован с общим планом'}`}${saveNote}`,
+          `✦ Season built: ${ann.blocks.length} ${ann.blocks.length === 1 ? 'block' : 'blocks'} · ${ann.totalWeeks} wks${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'not synced with the general plan'}`}${saveNote}`,
+        ),
       );
       clearMsgLater(!sync.ok || v.warnings.length || saveProblems.length ? 4200 : 3200);
     } catch (e) {
@@ -867,9 +965,13 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
         competitionDate: competitionDate || undefined,
       });
       const ok = await copyText(txt);
-      setMsg(ok ? '📋 Сводка сезона скопирована' : '⚠ Не удалось скопировать');
+      setMsg(
+        ok
+          ? L('📋 Сводка сезона скопирована', '📋 Season summary copied')
+          : L('⚠ Не удалось скопировать', '⚠ Failed to copy'),
+      );
     } catch {
-      setMsg('⚠ Не удалось скопировать');
+      setMsg(L('⚠ Не удалось скопировать', '⚠ Failed to copy'));
     }
     clearMsgLater(2200);
   };
@@ -890,13 +992,13 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       const out = await printHtmlApk(html, `ss-season-${localIsoDate()}.html`, summary);
       setMsg(
         out === 'failed'
-          ? '⚠ Не удалось открыть печать'
+          ? L('⚠ Не удалось открыть печать', '⚠ Failed to open print')
           : out === 'saved'
-            ? '🖨 Печать сезона готова'
-            : shareOutcomeLabel(out),
+            ? L('🖨 Печать сезона готова', '🖨 Season print is ready')
+            : shareOutcomeLabel(out, locale),
       );
     } catch {
-      setMsg('⚠ Не удалось открыть печать');
+      setMsg(L('⚠ Не удалось открыть печать', '⚠ Failed to open print'));
     }
     clearMsgLater(2400);
   };
@@ -911,14 +1013,18 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
         modeLabel: seasonModeLabel,
       });
       if (!ics) {
-        setMsg('⚠ Нет даты старта для календаря');
+        setMsg(L('⚠ Нет даты старта для календаря', '⚠ No start date for the calendar'));
         clearMsgLater(2400);
         return;
       }
       const out = await saveTextFileApk(`ss-season-${localIsoDate()}.ics`, ics, 'text/calendar;charset=utf-8');
-      setMsg(out === 'failed' ? '⚠ Не удалось выгрузить календарь' : '📅 Календарь сезона выгружен');
+      setMsg(
+        out === 'failed'
+          ? L('⚠ Не удалось выгрузить календарь', '⚠ Failed to export the calendar')
+          : L('📅 Календарь сезона выгружен', '📅 Season calendar exported'),
+      );
     } catch {
-      setMsg('⚠ Не удалось выгрузить календарь');
+      setMsg(L('⚠ Не удалось выгрузить календарь', '⚠ Failed to export the calendar'));
     }
     clearMsgLater(2400);
   };
@@ -951,17 +1057,25 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
     const base = [8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52];
     const nums = seasonHorizon != null ? Array.from(new Set([...base, seasonHorizon])).sort((a, b) => a - b) : base;
     return [
-      { id: 'auto', label: `Авто (${weeks} нед)`, desc: 'как слайдер мезоцикла' },
-      ...nums.map((n) => ({ id: String(n), label: `${n} нед`, desc: n > 16 ? 'длинный сезон' : '' })),
+      {
+        id: 'auto',
+        label: L(`Авто (${weeks} нед)`, `Auto (${weeks} wks)`),
+        desc: L('как слайдер мезоцикла', 'same as the mesocycle slider'),
+      },
+      ...nums.map((n) => ({
+        id: String(n),
+        label: L(`${n} нед`, `${n} wks`),
+        desc: n > 16 ? L('длинный сезон', 'long season') : '',
+      })),
     ];
-  }, [seasonHorizon, weeks]);
+  }, [seasonHorizon, weeks, L]);
 
   /** Открыть собранный блок сезона как активный план (замкнуть контур «сезон → план»). */
   const handleOpenSeasonBlock = (idx: number) => {
     try {
       const blk = seasonAnnual?.blocks?.[idx];
       if (!blk?.plan) {
-        setMsg('⚠ Блок не собран — нажмите «Собрать сезон»');
+        setMsg(L('⚠ Блок не собран — нажмите «Собрать сезон»', '⚠ Block not built — press “Build season”'));
         clearMsgLater(2400);
         return;
       }
@@ -972,12 +1086,18 @@ export function useStrengthSportSeasonController(deps: StrengthSportSeasonContro
       } catch {}
       setMsg(
         savedPlan
-          ? `📥 Открыт блок ${idx + 1}: ${blk.plan.weeks} нед · ${blk.plan.patternId}`
-          : `⚠ Открыт блок ${idx + 1}, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке`,
+          ? L(
+              `📥 Открыт блок ${idx + 1}: ${blk.plan.weeks} нед · ${blk.plan.patternId}`,
+              `📥 Opened block ${idx + 1}: ${blk.plan.weeks} wks · ${blk.plan.patternId}`,
+            )
+          : L(
+              `⚠ Открыт блок ${idx + 1}, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке`,
+              `⚠ Opened block ${idx + 1}, but NOT saved (no storage space) — it will be lost on reload`,
+            ),
       );
       setStep('plan');
     } catch {
-      setMsg('⚠ Не удалось открыть блок');
+      setMsg(L('⚠ Не удалось открыть блок', '⚠ Failed to open the block'));
     }
     clearMsgLater(2800);
   };

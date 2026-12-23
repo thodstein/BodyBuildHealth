@@ -1,4 +1,4 @@
-# Закрытие остаточных пунктов силового планировщика ТА/стронгмена (2026-12-22)
+﻿# Закрытие остаточных пунктов силового планировщика ТА/стронгмена (2026-12-22)
 
 > Третий проход цикла W1–W9: закрытие осознанно отложенных пунктов
 > `PED-12`, `T-3`, `F-9`, `F-15`, `PAR-7`, CV/LLM/wearable и повторный визуальный QA.
@@ -155,3 +155,45 @@
   `--maxForks=1`, повтор после правок по ревью) → **333 passed / 4224 tests passed, EXIT 0**; `verify:apk-design`,
   `verify:apk-ci`, `e2e/ta-planner-smoke.mjs`, визуальный QA (6 скриншотов, overflow 0, 0 ошибок) — OK;
   `reviewer` — P0/P1 нет, P2/P3 исправлены; `verifier` — PASS.
+
+## 8. Финальный /max-проход (23.12.2026)
+
+- **F-15 (глубокий RU/EN):** покрытие расширено с 10 до **50 из 65** не-тестовых UI-файлов strength-sport —
+  **2564** вызова `L()` против 169 в HEAD; словарь `SS_EN_DICT` — 243 ключа (+126).
+  - Вынесенные компоненты `SeasonCard`/`QualityStep`/`ExportStep`/`CheckinCard`/`EquipmentHealthCard` (словарь);
+    `SsWhyNodeView`: `safeExplainNode` fallback хранит канонический RU и переводится на рендере через `useSsT()`
+    (реактивно к смене locale при открытом листе).
+  - `StrengthSportConstructor.tsx` (615 `L()`), `StrengthSportPlanView.tsx` (368), `strength-sport-season-controller.ts`
+    (61), planview-хуки (`useStrengthSportPlanActions`/`History`/`AnnualHistory`/`Live`), `useStrengthSportWizard.ts` —
+    явные `L('RU', 'EN')`.
+  - 22 карточки/экрана (514 `L()`) + `StrengthSessionRunner`/`StrengthLogProgressCard`/`TaAuditCards`/
+    `StrengthPedContextCard`/`StrengthPainAdvisoryCard`/`StrengthTechniqueCard`/`StrengthMeetDay`/
+    `StrengthProgramCatalogScreen` (636 `L()`).
+  - Дефолт RU байт-в-байт; guard-атрибуты, зашитые в source-тесты (`label="Время сессий"`, `label="Режим волны"`,
+    `aria-label="Дата пика"`, `Entry total (кг)`, `label="Фаза цикла"`, `Объём masters`, `Категория IWF`,
+    `aria-label="GPP, недель"`, `aria-label="Переход, недель"`, `placeholder="кг"/"повт"/"RIR"`, `ariaLabel`
+    попыток) осознанно оставлены литералами; `ss-i18n` расширен (10 файлов/129 тестов, включая EN/RU-рендер
+    CheckinCard и реактивность SsWhyNodeView); `src/ui/screens/strength-sport/__tests__/ss-wave13…` и
+    `ss-wave-tire-season…` приняли `L('...')` без ослабления.
+  - **Честная граница:** справочно-данные и helper-слои не переводились, чтобы не менять data/oracle-контракты:
+    `strength-sport-params-schema.ts`, `strength-sport-wizard-nav.ts` (пресеты/подсказки), `StrengthUI.tsx`
+    (общие карты меток), `StrengthGlossaryCard.tsx`/`StrengthCyclesGuideCard.tsx` (контент-справочники),
+    `strength-sport-input-summary.ts`, helper-модули и строки движков/рационале; EN-fallback не выдаётся за
+    полный перевод.
+  - **По ревью (исправлено):** персист `plan.rationale`/`source.adaptations[].reason`/`nut.note` снова
+    канонический RU (EN только на рендере); добавлены `SS_WM_LABEL_EN`/`SS_MODE_EN`/`SS_GOAL_EN`/`SS_LEVEL_EN`/
+    `SS_MOBILITY_EN` для EN-тостов/сводки/aria и `L(ruLabel(ZONE_RU, zone))` для ACWR-зон; `useSsT().L` мемоизирован
+    `useCallback([locale])`, wizard-эффекты переподписаны по `L`; `shareOutcomeLabel(out, locale)` в export/season-
+    controller; `attemptCardLine(input, locale)` в `TaReferencePanel`/`PlanWlMeetCard`; `ss-i18n` расширен до
+    **14 тестов** (стабильность `L`, локальные исходы, канонический персист Constructor).
+- **PED-12 (остаток `RECOMMENDATIONS_DB`):** переписаны `text` у 46 из 86 риск-рекомендаций (убраны препараты,
+  дозы, интервалы, пороги, кровопускание с объёмом, «HCT >54%»/«ПСА >4»/«2г/кг» и т.п.) → врач-направленные
+  формулировки; `recId`/`riskId`/`level`/`title`/порядок сохранены; добавлены 2 теста в
+  `pharma-layer-ped12.test.ts` (35 → **37**), `src/data` — 40 файлов/486 тестов passed.
+- **Гейты /max-прохода:** `npm run type-check` → **EXIT 0** (121–133 с, в т.ч. после правок ревью);
+  `npm run test:ta` (333 файла, `--maxForks=1`, финальный прогон после правок ревью, лог
+  `%TEMP%\opencode\ta-pass5b-testta.log`) → **333 passed / 4232 tests passed, EXIT 0** (643 с); таргетно после
+  последнего L-фикса ACWR-зон — 5 файлов/85 тестов passed; `node e2e/ta-planner-smoke.mjs` → EXIT 0 (0 page/React
+  errors); визуальный QA 390×844/1440×900 → `ok: true`, 6 скриншотов, overflow 0, `pageErrors: 0`,
+  `fatalConsole: 0`; `verify:apk-design`/`verify:apk-ci` → OK; Prettier (57 файлов) clean; `git diff --check` → 0;
+  `reviewer` — P0/P1 нет, P2/P3 исправлены; `verifier` — **PASS**.

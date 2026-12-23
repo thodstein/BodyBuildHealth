@@ -21,6 +21,7 @@ import {
   reverseCalcFor,
   type CalcId,
 } from '../../../engines/strength-sport/strength-sport-calc.engine';
+import { useSsT } from './strength-sport-i18n';
 
 type Props = { plan: StrengthSportPlan | null };
 
@@ -42,6 +43,7 @@ const BUTTON_LABEL: Record<GAMXVariantId, string> = {
 const fmtScore = (score: number | null): string => (score == null ? '—' : score.toFixed(2));
 
 export const TaGamxCard: React.FC<Props> = ({ plan }) => {
+  const { L } = useSsT();
   const workMax = plan?.workMax;
   const total = (workMax?.snatch || 0) + (workMax?.cleanJerk || workMax?.clean || 0);
   const attemptsTotal = plan?.wlMeetPlan?.total;
@@ -128,8 +130,16 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
 
   return (
     <div data-ss="gamx-variants" data-gamx-active={variant}>
-      <SectionCard icon="🏅" title="GAMX — варианты" subtitle="senior / A / U17 / M · официальные таблицы IWF">
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Вариант GAMX">
+      <SectionCard
+        icon="🏅"
+        title={L('GAMX — варианты', 'GAMX — variants')}
+        subtitle={L('senior / A / U17 / M · официальные таблицы IWF', 'senior / A / U17 / M · official IWF tables')}
+      >
+        <div
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+          role="group"
+          aria-label={L('Вариант GAMX', 'GAMX variant')}
+        >
           {GAMX_VARIANTS.map((v) => {
             const disabled = v.id !== 'senior' && !hasAge;
             const active = variant === v.id;
@@ -140,7 +150,7 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
                 data-gamx-variant={v.id}
                 aria-pressed={active}
                 disabled={disabled}
-                title={disabled ? 'нужен возраст' : v.note}
+                title={disabled ? L('нужен возраст', 'age required') : v.note}
                 onClick={() => pick(v.id)}
                 style={{ ...(active ? CHIP_ACTIVE : CHIP), opacity: disabled ? 0.38 : 1 }}
               >
@@ -151,24 +161,35 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
         </div>
         {!hasAge && (
           <div data-gamx-no-age style={{ fontSize: 11, color: TEXT_3, marginTop: 4 }}>
-            Возраст не указан — доступен только senior; для GAMX-A/U17/M укажи возраст в профиле.
+            {L(
+              'Возраст не указан — доступен только senior; для GAMX-A/U17/M укажи возраст в профиле.',
+              'Age not specified — only senior is available; to use GAMX-A/U17/M, enter your age in the profile.',
+            )}
           </div>
         )}
         {hasAge && (
           <div data-gamx-age-hint style={{ fontSize: 11, color: TEXT_3, marginTop: 4 }}>
-            Возраст {age}:{' '}
+            {L('Возраст', 'Age')} {age}:{' '}
             {matchingAgeVariants.length
-              ? `диапазон подходит для ${matchingAgeVariants
-                  .map((v) => `${v.label} ${gamxVariantAges(v.id, sex)!.join('–')}`)
-                  .join(', ')}`
-              : 'вне диапазонов A/U17/M — доступен senior или clamp к границе'}{' '}
-            · вариант выбирает организатор
+              ? L(
+                  `диапазон подходит для ${matchingAgeVariants
+                    .map((v) => `${v.label} ${gamxVariantAges(v.id, sex)!.join('–')}`)
+                    .join(', ')}`,
+                  `range fits ${matchingAgeVariants
+                    .map((v) => `${v.label} ${gamxVariantAges(v.id, sex)!.join('–')}`)
+                    .join(', ')}`,
+                )
+              : L(
+                  'вне диапазонов A/U17/M — доступен senior или clamp к границе',
+                  'outside A/U17/M ranges — senior is available or clamped to the boundary',
+                )}{' '}
+            · {L('вариант выбирает организатор', 'the organizer chooses the variant')}
           </div>
         )}
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
           <Badge>
-            вариант <Highlight>{activeInfo.label}</Highlight>
+            {L('вариант', 'variant')} <Highlight>{activeInfo.label}</Highlight>
           </Badge>
           <Badge>
             score{' '}
@@ -177,38 +198,69 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
             </Highlight>
           </Badge>
           <Badge>
-            возраст <Highlight>{hasAge ? `${age}` : '—'}</Highlight>
+            {L('возраст', 'age')} <Highlight>{hasAge ? `${age}` : '—'}</Highlight>
           </Badge>
           <Badge>
-            масса <Highlight>{bw} кг</Highlight>
+            {L('масса', 'bodyweight')}{' '}
+            <Highlight>
+              {bw} {L('кг', 'kg')}
+            </Highlight>
           </Badge>
           <Badge>
-            тотал <Highlight>{total} кг</Highlight>
+            {L('тотал', 'total')}{' '}
+            <Highlight>
+              {total} {L('кг', 'kg')}
+            </Highlight>
           </Badge>
           {typeof attemptsTotal === 'number' && attemptsTotal > 0 && (
             <Badge>
-              {plan.attemptBasis === 'projected' ? 'заявки (прогноз)' : 'заявки плана'}{' '}
-              <Highlight>{attemptsTotal} кг</Highlight>
+              {plan.attemptBasis === 'projected'
+                ? L('заявки (прогноз)', 'entries (projected)')
+                : L('заявки плана', 'plan entries')}{' '}
+              <Highlight>
+                {attemptsTotal} {L('кг', 'kg')}
+              </Highlight>
             </Badge>
           )}
         </div>
 
-        {loading && <InfoBanner tone="info">загрузка таблицы…</InfoBanner>}
-        {error && <InfoBanner tone="warn">таблица недоступна — нужна сеть один раз; в APK файл локальный</InfoBanner>}
+        {loading && <InfoBanner tone="info">{L('загрузка таблицы…', 'loading table…')}</InfoBanner>}
+        {error && (
+          <InfoBanner tone="warn">
+            {L(
+              'таблица недоступна — нужна сеть один раз; в APK файл локальный',
+              'table unavailable — network needed once; in APK the file is local',
+            )}
+          </InfoBanner>
+        )}
         {outOfRange && (
           <InfoBanner tone="warn">
-            возраст {age} вне диапазона {ages[0]}–{ages[1]}: таблица clamp-ится к границе
+            {L(
+              `возраст ${age} вне диапазона ${ages[0]}–${ages[1]}: таблица clamp-ится к границе`,
+              `age ${age} is outside the ${ages[0]}–${ages[1]} range: the table is clamped to the boundary`,
+            )}
           </InfoBanner>
         )}
         {bwOut && (
           <InfoBanner tone="warn">
-            масса {bw} вне диапазона таблицы {bwRange[0]}–{bwRange[1]} кг: clamp к границе
+            {L(
+              `масса ${bw} вне диапазона таблицы ${bwRange[0]}–${bwRange[1]} кг: clamp к границе`,
+              `bodyweight ${bw} is outside the table range ${bwRange[0]}–${bwRange[1]} kg: clamped to the boundary`,
+            )}
           </InfoBanner>
         )}
 
-        <InfoBanner tone="info">Вариант выбирает организатор соревнований; авто-правила по возрасту нет.</InfoBanner>
+        <InfoBanner tone="info">
+          {L(
+            'Вариант выбирает организатор соревнований; авто-правила по возрасту нет.',
+            'The competition organizer chooses the variant; there is no automatic age rule.',
+          )}
+        </InfoBanner>
         <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
-          GAMX считается от ПМ (как в отчёте); тотал заявок показан отдельно.
+          {L(
+            'GAMX считается от ПМ (как в отчёте); тотал заявок показан отдельно.',
+            'GAMX is calculated from 1RM (as in the report); the declared total is shown separately.',
+          )}
         </div>
 
         <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4 }}>
@@ -227,7 +279,11 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
                 hasAge ? (age as number) : null,
               )
             : null;
-          const totalText = !valid ? '—' : res?.totalKg != null ? `${res.totalKg} кг` : 'нет данных';
+          const totalText = !valid
+            ? '—'
+            : res?.totalKg != null
+              ? L(`${res.totalKg} кг`, `${res.totalKg} kg`)
+              : L('нет данных', 'no data');
           const achievedText = !valid ? '—' : res?.achievedScore != null ? fmtScore(res.achievedScore) : '—';
           const unavailable = TA_CALC_AVAILABILITY.filter((c) => c.status === 'unavailable');
           return (
@@ -243,9 +299,13 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
-                Обратный расчёт тотала под целевую оценку
+                {L('Обратный расчёт тотала под целевую оценку', 'Reverse calculation of total for a target score')}
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Система оценки">
+              <div
+                style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+                role="group"
+                aria-label={L('Система оценки', 'Scoring system')}
+              >
                 {REV_SYSTEMS.map((s) => {
                   const active = revSystem === s.id;
                   return (
@@ -263,7 +323,7 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
                 })}
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: TEXT_3 }}>
-                Целевая оценка
+                {L('Целевая оценка', 'Target score')}
                 <input
                   type="number"
                   inputMode="decimal"
@@ -271,7 +331,7 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
                   step={1}
                   value={revTarget}
                   onChange={(e) => setRevTarget(e.target.value)}
-                  aria-label="Целевая оценка"
+                  aria-label={L('Целевая оценка', 'Target score')}
                   style={{
                     minHeight: 44,
                     width: 120,
@@ -286,22 +346,24 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
               </label>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Badge>
-                  тотал под цель{' '}
+                  {L('тотал под цель', 'total for target')}{' '}
                   <Highlight color="#f59e0b">
                     <span data-reverse-total>{totalText}</span>
                   </Highlight>
                 </Badge>
                 <Badge>
-                  проверка оценки <Highlight>{achievedText}</Highlight>
+                  {L('проверка оценки', 'score check')} <Highlight>{achievedText}</Highlight>
                 </Badge>
               </div>
               {valid && res?.note && <div style={{ fontSize: 11, color: TEXT_3 }}>{res.note}</div>}
               <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4 }}>
-                {unavailable.map((u) => `${u.label}: нет данных`).join(' · ')}.
+                {unavailable.map((u) => L(`${u.label}: нет данных`, `${u.label}: no data`)).join(' · ')}.
               </div>
               <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4 }}>
-                Обратный расчёт — математика поверх проверенных прямых формул (Sinclair 2025–2028, Q-Points MSSE 2023,
-                Q-Masters IMWA 2025, GAMX IWF 22.04.2026); масса {bw} кг, пол {sex === 'female' ? 'жен' : 'муж'}.
+                {L(
+                  `Обратный расчёт — математика поверх проверенных прямых формул (Sinclair 2025–2028, Q-Points MSSE 2023, Q-Masters IMWA 2025, GAMX IWF 22.04.2026); масса ${bw} кг, пол ${sex === 'female' ? 'жен' : 'муж'}.`,
+                  `Reverse calculation — math on top of verified forward formulas (Sinclair 2025–2028, Q-Points MSSE 2023, Q-Masters IMWA 2025, GAMX IWF 22.04.2026); bodyweight ${bw} kg, sex ${sex === 'female' ? 'female' : 'male'}.`,
+                )}
               </div>
             </div>
           );

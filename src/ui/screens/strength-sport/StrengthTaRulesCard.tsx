@@ -7,6 +7,7 @@
 import React from 'react';
 import { ACCENT, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
+import { useSsT } from './strength-sport-i18n';
 import {
   TA_RULES_ROWS,
   TA_RULES_SECTIONS,
@@ -52,6 +53,7 @@ export interface StrengthTaRulesCardProps {
 }
 
 export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaultOpen = true }) => {
+  const { L } = useSsT();
   const [query, setQuery] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
   const copySeqRef = React.useRef(0);
@@ -85,12 +87,18 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
     <div data-ss="ta-rules-pro">
       <SectionCard
         icon="📜"
-        title="Правила соревнований ТА — PRO"
-        subtitle="IWF TCRR 2025 (выдержки репо) · попытки · таймеры · весовые · Sinclair/GAMX"
+        title={L('Правила соревнований ТА — PRO', 'Olympic weightlifting competition rules — PRO')}
+        subtitle={L(
+          'IWF TCRR 2025 (выдержки репо) · попытки · таймеры · весовые · Sinclair/GAMX',
+          'IWF TCRR 2025 (repo excerpts) · attempts · timers · weight classes · Sinclair/GAMX',
+        )}
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
-        summary={`${TA_RULES_ROWS.length} пунктов · ${TA_RULES_SECTIONS.length} разделов`}
+        summary={L(
+          `${TA_RULES_ROWS.length} пунктов · ${TA_RULES_SECTIONS.length} разделов`,
+          `${TA_RULES_ROWS.length} items · ${TA_RULES_SECTIONS.length} sections`,
+        )}
       >
         <div style={cardStyle}>
           {copyStatus && (
@@ -101,18 +109,20 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
               aria-live="polite"
               style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
             >
-              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+              {copyStatus.ok
+                ? L(`Скопировано: ${copyStatus.label}`, `Copied: ${copyStatus.label}`)
+                : L('Не удалось скопировать — буфер недоступен', 'Copy failed — clipboard unavailable')}
             </span>
           )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
-            Поиск по правилам
+            {L('Поиск по правилам', 'Search rules')}
             <input
               type="search"
               data-ss="ta-rules-pro-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Поиск по правилам: 20 кг, карточка, Sinclair…"
-              aria-label="Поиск по правилам соревнований ТА"
+              placeholder={L('Поиск по правилам: 20 кг, карточка, Sinclair…', 'Search rules: 20 kg, card, Sinclair…')}
+              aria-label={L('Поиск по правилам соревнований ТА', 'Search Olympic weightlifting competition rules')}
               style={{ ...INPUT, minHeight: 44, padding: '10px 12px', fontSize: 16 }}
             />
           </label>
@@ -123,12 +133,15 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
             aria-live="polite"
             style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
           >
-            Показано {filtered.length} из {TA_RULES_ROWS.length} пунктов
+            {L(
+              `Показано ${filtered.length} из ${TA_RULES_ROWS.length} пунктов`,
+              `Showing ${filtered.length} of ${TA_RULES_ROWS.length} items`,
+            )}
           </div>
 
           {isEmpty && (
             <div data-ss="ta-rules-pro-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
-              Ничего не найдено — попробуйте другое слово.
+              {L('Ничего не найдено — попробуйте другое слово.', 'Nothing found — try another word.')}
             </div>
           )}
 
@@ -189,18 +202,18 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
                       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{row.detail}</div>
                     )}
                     <div data-ta-rule-source style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4, opacity: 0.78 }}>
-                      Источник: {row.source}
+                      {L('Источник:', 'Source:')} {row.source}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         data-ss="ta-rules-pro-copy"
                         data-copy-id={row.id}
-                        aria-label={`Скопировать: ${row.title}`}
+                        aria-label={L(`Скопировать: ${row.title}`, `Copy: ${row.title}`)}
                         onClick={() => void handleCopy(row.id, row.title, taRuleAsText(row))}
                         style={copyBtnStyle}
                       >
-                        📋 Копировать
+                        {L('📋 Копировать', '📋 Copy')}
                       </button>
                     </div>
                   </div>
@@ -210,7 +223,12 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
 
           <div data-ss="ta-rules-pro-note" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
             <div>{TA_RULES_VERSION_NOTE}</div>
-            <div>{DISCLAIMER}</div>
+            <div>
+              {L(
+                DISCLAIMER,
+                'Educational reference, not an official federation document; the rules of specific competitions are set by the organizers.',
+              )}
+            </div>
           </div>
         </div>
       </SectionCard>

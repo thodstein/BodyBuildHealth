@@ -21,6 +21,7 @@ import {
 import { copyOrShareText, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { copyText } from './clipboard';
 import { BTN, BTN_SMALL, Divider, GroupHeading } from './StrengthUI';
+import { useSsT } from './strength-sport-i18n';
 
 export type StrengthExportActionsProps = {
   plan: StrengthSportPlan;
@@ -47,6 +48,7 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
   onDemoBlocked,
   compact,
 }) => {
+  const { locale, L } = useSsT();
   const msgTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [localMsg, setLocalMsg] = React.useState('');
   React.useEffect(
@@ -93,19 +95,30 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
   const handleCopyReport = async () => {
     const txt = buildStrengthSportReport(plan);
     const ok = await copyText(txt);
-    notify(ok ? 'Скопировано' : '⚠ Не удалось скопировать', 2200);
+    notify(ok ? L('Скопировано', 'Copied') : L('⚠ Не удалось скопировать', '⚠ Copy failed'), 2200);
   };
 
   const handlePrint = async () => {
     if (demoBlocked) {
       if (onDemoBlocked) onDemoBlocked();
-      else notify('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400);
+      else
+        notify(
+          L(
+            '⚠ Подтвердите демо-веса — план на placeholder-базе',
+            '⚠ Confirm demo weights — the plan is placeholder-based',
+          ),
+          2400,
+        );
       return;
     }
     const html = buildStrengthPrintHtml(plan);
     const out = await printHtmlApk(html, `strength-plan-${plan.id}.html`, buildStrengthDigestWithHash(plan));
     notify(
-      out === 'failed' ? '⚠ Не удалось напечатать план' : out === 'saved' ? '🖨 Печать готова' : shareOutcomeLabel(out),
+      out === 'failed'
+        ? L('⚠ Не удалось напечатать план', '⚠ Failed to print the plan')
+        : out === 'saved'
+          ? L('🖨 Печать готова', '🖨 Print ready')
+          : shareOutcomeLabel(out, locale),
       2400,
     );
   };
@@ -113,7 +126,7 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
   const handleDigest = async () => {
     const d = shareStrengthDigest(plan);
     const ok = await copyText(d);
-    notify(ok ? 'Скопировано' : '⚠ Не удалось скопировать', 2200);
+    notify(ok ? L('Скопировано', 'Copied') : L('⚠ Не удалось скопировать', '⚠ Copy failed'), 2200);
   };
 
   const handleTelegram = async () => {
@@ -121,30 +134,37 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
       const o = await copyOrShareText(buildStrengthTelegramUrl(plan), 'Telegram');
       notify(
         o === 'failed'
-          ? '⚠ Не удалось поделиться ссылкой'
+          ? L('⚠ Не удалось поделиться ссылкой', '⚠ Failed to share the link')
           : o === 'shared'
-            ? 'Ссылка отправлена'
-            : 'Ссылка скопирована — вставьте в Telegram',
+            ? L('Ссылка отправлена', 'Link sent')
+            : L('Ссылка скопирована — вставьте в Telegram', 'Link copied — paste it into Telegram'),
         2800,
       );
     } catch {
-      notify('⚠ Не удалось поделиться ссылкой', 2400);
+      notify(L('⚠ Не удалось поделиться ссылкой', '⚠ Failed to share the link'), 2400);
     }
   };
 
   const handleCsv = async () => {
     const ok = await downloadStrengthCsv(plan);
-    notify(ok ? 'CSV сохранён' : '⚠ CSV не сохранён', 2200);
+    notify(ok ? L('CSV сохранён', 'CSV saved') : L('⚠ CSV не сохранён', '⚠ CSV not saved'), 2200);
   };
 
   const handleXlsx = async () => {
     const kind = await downloadStrengthXlsx(plan);
-    notify(kind === 'xlsx' ? 'XLSX сохранён' : kind === 'xls' ? 'XLS сохранён (HTML)' : '⚠ XLSX/XLS не сохранён', 2400);
+    notify(
+      kind === 'xlsx'
+        ? L('XLSX сохранён', 'XLSX saved')
+        : kind === 'xls'
+          ? L('XLS сохранён (HTML)', 'XLS saved (HTML)')
+          : L('⚠ XLSX/XLS не сохранён', '⚠ XLSX/XLS not saved'),
+      2400,
+    );
   };
 
   const handleIcs = async () => {
     const ok = await downloadStrengthIcs(plan, startDate ?? (plan.inputSnapshot as any)?.startDate);
-    notify(ok ? 'ICS сохранён' : '⚠ ICS не сохранён', 2200);
+    notify(ok ? L('ICS сохранён', 'ICS saved') : L('⚠ ICS не сохранён', '⚠ ICS not saved'), 2200);
   };
 
   return (
@@ -189,38 +209,47 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
             lineHeight: 1.45,
           }}
         >
-          ⚠ Подтвердите демо-веса — план на placeholder-базе
+          {L(
+            '⚠ Подтвердите демо-веса — план на placeholder-базе',
+            '⚠ Confirm demo weights — the plan is placeholder-based',
+          )}
         </div>
       ) : null}
       <div style={gridStyle}>
         <button
           type="button"
           data-ss="export-copy"
-          aria-label="⎙ Копировать"
+          aria-label={L('⎙ Копировать', '⎙ Copy')}
           onClick={handleCopyReport}
           style={btnStyle}
         >
-          ⎙ Копировать
+          {L('⎙ Копировать', '⎙ Copy')}
         </button>
         <button
           type="button"
           data-ss="export-print"
-          aria-label="🖨 Печать"
+          aria-label={L('🖨 Печать', '🖨 Print')}
           onClick={handlePrint}
           disabled={demoBlocked}
-          title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+          title={demoBlocked ? L('Подтвердите демо-веса', 'Confirm demo weights') : undefined}
           style={printStyle}
         >
-          🖨 Печать
+          {L('🖨 Печать', '🖨 Print')}
         </button>
-        <button type="button" data-ss="export-digest" aria-label="📋 Дайджест" onClick={handleDigest} style={btnStyle}>
-          📋 Дайджест
+        <button
+          type="button"
+          data-ss="export-digest"
+          aria-label={L('📋 Дайджест', '📋 Digest')}
+          onClick={handleDigest}
+          style={btnStyle}
+        >
+          {L('📋 Дайджест', '📋 Digest')}
         </button>
         <button
           type="button"
           data-ss="export-telegram"
-          aria-label="✈ Поделиться в Telegram"
-          title="Поделиться в Telegram"
+          aria-label={L('✈ Поделиться в Telegram', '✈ Share on Telegram')}
+          title={L('Поделиться в Telegram', 'Share on Telegram')}
           onClick={handleTelegram}
           style={telegramStyle}
         >
@@ -228,7 +257,11 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
         </button>
       </div>
       <Divider />
-      <GroupHeading icon="📊" text="Файлы" desc="CSV / XLSX для Excel · ICS для календаря" />
+      <GroupHeading
+        icon="📊"
+        text={L('Файлы', 'Files')}
+        desc={L('CSV / XLSX для Excel · ICS для календаря', 'CSV / XLSX for Excel · ICS for the calendar')}
+      />
       <div style={gridStyle}>
         <button type="button" data-ss="export-csv" aria-label="📊 CSV" onClick={handleCsv} style={btnStyle}>
           📊 CSV
@@ -236,8 +269,14 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
         <button type="button" data-ss="export-xlsx" aria-label="📗 XLSX" onClick={handleXlsx} style={xlsxStyle}>
           📗 XLSX
         </button>
-        <button type="button" data-ss="export-ics" aria-label="📅 План .ics" onClick={handleIcs} style={btnStyle}>
-          📅 План .ics
+        <button
+          type="button"
+          data-ss="export-ics"
+          aria-label={L('📅 План .ics', '📅 Plan .ics')}
+          onClick={handleIcs}
+          style={btnStyle}
+        >
+          {L('📅 План .ics', '📅 Plan .ics')}
         </button>
       </div>
     </div>

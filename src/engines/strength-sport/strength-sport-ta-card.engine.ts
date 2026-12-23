@@ -100,9 +100,12 @@ export function buildAttemptCardGuide(input: AttemptCardInput = {}): AttemptCard
 }
 
 /** Короткая строка для UI: «1:00 · 2 изменения · последний вызов 0:30». */
-export function attemptCardLine(input: AttemptCardInput = {}): string {
+export function attemptCardLine(input: AttemptCardInput = {}, locale: 'ru' | 'en' = 'ru'): string {
   const g = buildAttemptCardGuide(input);
   const mm = Math.floor(g.timeAllowanceSec / 60);
   const ss = String(g.timeAllowanceSec % 60).padStart(2, '0');
+  if (locale === 'en') {
+    return `${mm}:${ss} · ${g.maxChanges} changes · last call 0:${g.finalCallSec}`;
+  }
   return `${mm}:${ss} · ${g.maxChanges} изменения · последний вызов 0:${g.finalCallSec}`;
 }
