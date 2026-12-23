@@ -21,7 +21,7 @@
   --lz-text: var(--text, #ffffff);
   --lz-text-2: rgba(255, 255, 255, 0.74);
   --lz-text-3: rgba(255, 255, 255, 0.54);
-  --lz-surface: var(--glass-bg, rgba(24, 24, 27, 0.46));
+  --lz-surface: rgba(12, 17, 26, 0.84);
   --lz-surface-2: rgba(255, 255, 255, 0.045);
   --lz-surface-3: rgba(255, 255, 255, 0.075);
   --lz-border: var(--glass-border, rgba(255, 255, 255, 0.1));
@@ -60,6 +60,51 @@
 :is(.train-library, .train-exlabcatalog) *::before,
 :is(.train-library, .train-exlabcatalog) *::after {
   box-sizing: border-box;
+}
+
+/* Читаемость на пёстром фоне приложения: стеклянные поверхности зоны
+ * размывают фон (без blur подложки-обои просвечивают сквозь текст). */
+:is(.train-library, .train-exlabcatalog)
+  :is(
+    .lib-hero,
+    .pl-expandcard,
+    .lib-card,
+    .lib-filters,
+    .lib-detail-card,
+    .lib-form,
+    .lib-method,
+    .lib-vol,
+    .lib-split,
+    .lib-plan,
+    .lib-cycle,
+    .lib-fav,
+    .lib-fav-row,
+    .lib-rec,
+    .lib-banner,
+    .lib-empty,
+    .lib-composite,
+    .lib-daydetail,
+    .lib-toast,
+    .lib-excard,
+    .lib-exdetail
+  ) {
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-badge-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+:is(.train-library, .train-exlabcatalog) .lib-badge-wrap .lib-badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 /* APK: слой styles-native.css рисует тёмное стекло в обеих темах (light-тема APK

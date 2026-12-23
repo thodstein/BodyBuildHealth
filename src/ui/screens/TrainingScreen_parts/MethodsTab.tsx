@@ -417,7 +417,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
       </div>
 
       {appliedCount > 0 && (
-        <div className="lib-chips">
+        <div className="lib-badge-wrap">
           {Object.entries(appliedMethods).map(([category, name]) => (
             <button
               key={category}
@@ -605,7 +605,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
                       title="RIR 4+"
                     />
                   </div>
-                  <div className="lib-chips">
+                  <div className="lib-badge-wrap">
                     <span className="lib-badge lib-badge-danger">🔴 RIR 0-1: {intensityDist.low}%</span>
                     <span className="lib-badge lib-badge-warn">🟠 RIR 2-3: {intensityDist.mid}%</span>
                     <span className="lib-badge lib-badge-accent">🟢 RIR 4+: {intensityDist.high}%</span>
@@ -621,7 +621,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
             {frequencyAnalysis && Object.keys(frequencyAnalysis).length > 0 && (
               <div className="lib-card">
                 <h4 className="lib-card-title">🔄 Частота тренировки групп</h4>
-                <div className="lib-chips">
+                <div className="lib-badge-wrap">
                   {Object.entries(frequencyAnalysis).map(([group, freq]) => (
                     <span key={group} className={`lib-badge ${freq >= 2 ? 'lib-badge-accent' : 'lib-badge-danger'}`}>
                       {MUSCLE_LABELS[group] || group}: {freq}×/нед
@@ -728,7 +728,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
         aria-label="Поиск методик"
       />
       {hasActiveFilter && (
-        <div className="lib-chips">
+        <div className="lib-badge-wrap">
           <button type="button" className="lib-btn lib-btn-ghost lib-btn-sm" onClick={resetFilters}>
             ✕ Сбросить
           </button>

@@ -799,7 +799,7 @@ export const MyTrainingTab: React.FC<MyTrainingTabProps> = ({
                 aria-label="RIR"
               />
             </div>
-            <div className="lib-chips">
+            <div className="lib-badge-wrap">
               <span className="lib-badge">Категория:</span>
               {GROUP_OPTIONS.slice(0, 12).map((g) => {
                 const label = GROUP_LABELS[g] || EXTRA_GROUP_LABELS[g] || g;

@@ -1422,7 +1422,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                 short={
                   <div>
                     <div className="lib-card-head">
-                      <div className="lib-chips">
+                      <div className="lib-badge-wrap">
                         {chips.map((ch, i) => (
                           <span key={i} className="lib-badge">
                             {ch}
@@ -1519,7 +1519,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                 short={
                   <div>
                     <div className="lib-card-head">
-                      <div className="lib-chips">
+                      <div className="lib-badge-wrap">
                         {chips.map((ch, i) => (
                           <span key={i} className="lib-badge">
                             {ch}
@@ -1623,7 +1623,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                 short={
                   <div>
                     <div className="lib-card-head">
-                      <div className="lib-chips">
+                      <div className="lib-badge-wrap">
                         {chips.map((ch, i) => (
                           <span key={i} className="lib-badge">
                             {ch}
@@ -1715,7 +1715,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                 short={
                   <div>
                     <div className="lib-card-head">
-                      <div className="lib-chips">
+                      <div className="lib-badge-wrap">
                         {chips.map((ch, i) => (
                           <span key={i} className="lib-badge">
                             {ch}
@@ -1814,7 +1814,7 @@ export const CycleCatalog: React.FC<Props> = (p) => {
                   short={
                     <div>
                       <div className="lib-card-head">
-                        <div className="lib-chips">
+                        <div className="lib-badge-wrap">
                           {chips.map((ch, i) => (
                             <span key={i} className={`lib-badge${ch.cls ? ` ${ch.cls}` : ''}`}>
                               {ch.label}
