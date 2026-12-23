@@ -1823,10 +1823,6 @@ export const LiftMasterCard: React.FC<{
       if (typeof n === 'string' && !(n in diagnosticProtocolMap)) diagnosticProtocolMap[n] = diagnosticProtocolFromCycle(template ?? undefined, n);
     }
     const hasWeak = weakGroups.length>0 || plWeakPoints.length>0 || Object.keys(diagnosticExerciseMap).length>0;
-    if (hasWeak) {
-      applyToPlanner({ kind:'weakpoints', label:`Мастер ${LIFT_RU[lift]}: слабые ${weakGroups.join(', ')||'—'} + фаза ${effectivePhase||'—'}`, data:{ groups: weakGroups, plWeakPoints, diagnosticExerciseMap, diagnosticDayMap, weakGroupExerciseMap: {}, weakGroupDayMap:{}, diagnosticWeakSide: weakSide, diagnosticProtocolMap, redBlocked: false } });
-    }
-    // 2) лимитеры (геометрия + остальные 10 категорий) — один kind limiter
     const limiterExerciseMap: Record<string,string[]> = pickLiftScoped(selectedGeom, lift);
     const limiterProtocolMap: Record<string,{protocol:any; category:string}> = {};
     const limiterDayMap: Record<string,number[]> = pickLiftScoped(daysGeom, lift);
@@ -1835,10 +1831,24 @@ export const LiftMasterCard: React.FC<{
       if ((limiterExerciseMap[k]||[]).length) limiterProtocolMap[k]={ protocol:o.protocol, category:o.category };
     }
     const totalLim = Object.values(limiterExerciseMap).reduce((s,n)=>s+n.length,0);
+    // Очередь пакетов: исключает перезапись слабых точек синхронным вызовом limiter.
+    const queue: any[] = [];
+    if (hasWeak) {
+      queue.push({ kind:'weakpoints', label:`Мастер ${LIFT_RU[lift]}: слабые ${weakGroups.join(', ')||'—'} + фаза ${effectivePhase||'—'}`, ts: Date.now(), data:{ groups: weakGroups, plWeakPoints, diagnosticExerciseMap, diagnosticDayMap, weakGroupExerciseMap: {}, weakGroupDayMap:{}, diagnosticWeakSide: weakSide, diagnosticProtocolMap, redBlocked: false } });
+    }
     if (totalLim>0) {
       const geomCnt = Object.keys(limiterExerciseMap).filter(k=>k.includes('|technique_geometry|')).reduce((s,k)=>s+(limiterExerciseMap[k]?.length||0),0);
       const otherCnt = totalLim - geomCnt;
-      applyToPlanner({ kind:'limiter', label:`Мастер ${LIFT_RU[lift]}: геометрия ${geomCnt} + лимитеры ${otherCnt} = ${totalLim} упр.`, data:{ limiterExerciseMap, limiterProtocolMap, limiterDayMap } });
+      queue.push({ kind:'limiter', label:`Мастер ${LIFT_RU[lift]}: геометрия ${geomCnt} + лимитеры ${otherCnt} = ${totalLim} упр.`, ts: Date.now(), data:{ limiterExerciseMap, limiterProtocolMap, limiterDayMap } });
+    }
+    if (queue.length > 0) {
+      try {
+        const existing = JSON.parse(localStorage.getItem('he_planner_apply_queue') || '[]');
+        const next = Array.isArray(existing) ? [...existing, ...queue] : queue;
+        localStorage.setItem('he_planner_apply_queue', JSON.stringify(next));
+      } catch (e) { console.warn('[LiftMasterCard] queue save failed:', e); }
+      // Доставляем первый пакет сразу, остальные SRCBBScreen подтянет из очереди.
+      applyToPlanner(queue[0]);
     }
     if (!hasWeak && totalLim===0) {
       // если ничего не выбрано — подсказка

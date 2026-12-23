@@ -121,7 +121,7 @@ export const PLToolsCard: React.FC<{
               fontSize: 10,
             }}
           />
-          <button
+          <button type="button"
             onClick={async () => {
               try {
                 const r = await fetchOPLHistory(oplName);
@@ -202,7 +202,7 @@ export const PLToolsCard: React.FC<{
         title="Frequency Planner (MEV/MRV)"
         defaultOpen
         right={
-          <button
+          <button type="button"
             onClick={() => onApplyFrequency?.(freqs)}
             style={{
               padding: '4px 8px',
@@ -242,7 +242,7 @@ export const PLToolsCard: React.FC<{
       <BbCard icon="🏁" accent="#22c55e" title="Attempt Calculator (velocity, справочно)">
         <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
           {(['squat', 'bench', 'deadlift'] as VBTLift[]).map((l) => (
-            <button
+            <button type="button"
               key={l}
               onClick={() => setLift(l)}
               style={{
@@ -407,7 +407,7 @@ export const PLToolsCard: React.FC<{
           <span style={{ color: lvpCal ? '#22c55e' : '#ef4444' }}>
             {lvpCal ? `R² ${lvpCal.r2.toFixed(2)} slope ${lvpCal.slope.toFixed(2)}` : 'нужно 3 точки'}
           </span>
-          <button
+          <button type="button"
             onClick={() => {
               if (!lvpCal) {
                 setLvpSaveMsg('⚠ не сохранено: нужно 3 точки');

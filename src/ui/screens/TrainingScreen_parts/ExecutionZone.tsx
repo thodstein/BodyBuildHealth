@@ -48,6 +48,8 @@ import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { ruCount, RU_APPROACHES, RU_SESSIONS, RU_SETS, RU_TRAININGS, RU_WEEKS } from '../../../engines/ru-plural';
 import { BbClosedLoopBanner } from './BbClosedLoopBanner';
 import { BbExecutionProBar } from './BbExecutionProBar';
+import { PlExecutionProBar } from './PlExecutionProBar';
+import { PLMeetDayModal } from '../SRCBBScreen_parts/PLMeetDayModal';
 import { applyToPlanner } from './planner-bridge';
 import {
   actualByDateFromWorkouts,
@@ -259,6 +261,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
    * `he-workout-live-update`, то есть полный JSON-парс всего журнала случался
    * после каждого подхода — это и было главной причиной лага.
    */
+  const [meetDayOpen, setMeetDayOpen] = React.useState(false);
   const [weekCount, setWeekCount] = React.useState(() => {
     try {
       return getSessionsInWeek(localIsoDate()).length;
@@ -1229,6 +1232,42 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                   {plRuntime?.track === 'bb' && (
                     <BbExecutionProBar runtime={plRuntime} dayIndex={planDay} onRuntimeUpdated={loadDiaryStats} />
                   )}
+                  {plRuntime?.track === 'pl' && (() => {
+                    const savedPl = (() => {
+                      try {
+                        return JSON.parse(localStorage.getItem('he_pl_session') || '{}');
+                      } catch {
+                        return {};
+                      }
+                    })();
+                    const sq = Number(savedPl?.pmSquat) || 140;
+                    const bn = Number(savedPl?.pmBench) || 100;
+                    const dl = Number(savedPl?.pmDead) || 160;
+                    const dayFirst = plRuntime.days[planDay]?.exercises?.[0];
+                    const topSet = dayFirst?.targetSets?.[0];
+                    const nameLow = (dayFirst?.name || '').toLowerCase();
+                    const lift: 'squat' | 'bench' | 'deadlift' = /жим/.test(nameLow)
+                      ? 'bench'
+                      : /станов|тяга/.test(nameLow)
+                        ? 'deadlift'
+                        : 'squat';
+                    const planned1RM = lift === 'bench' ? bn : lift === 'deadlift' ? dl : sq;
+                    const label = lift === 'bench' ? 'Жим лёжа' : lift === 'deadlift' ? 'Становая' : 'Присед';
+                    return (
+                      <PlExecutionProBar
+                        snapshot={{
+                          lift,
+                          label,
+                          planned1RM,
+                          todayWeight: topSet?.weight,
+                          todayReps: topSet?.reps,
+                          plannedRir: topSet?.rir,
+                          pct: planned1RM > 0 && topSet?.weight ? topSet.weight / planned1RM : 0.8,
+                        }}
+                        onOpenMeetDay={() => setMeetDayOpen(true)}
+                      />
+                    );
+                  })()}
                   {!plRunOpen && (
                     <div className="card" style={cardBase}>
                       <button
@@ -1989,6 +2028,26 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
           <TimersTab initialSettings={timerInitialSettings} />
         </InfoErrorBoundary>
       )}
+      {meetDayOpen && (() => {
+        const savedPl = (() => {
+          try {
+            return JSON.parse(localStorage.getItem('he_pl_session') || '{}');
+          } catch {
+            return {};
+          }
+        })();
+        return (
+          <PLMeetDayModal
+            open={meetDayOpen}
+            onClose={() => setMeetDayOpen(false)}
+            pmSquat={Number(savedPl?.pmSquat) || 140}
+            pmBench={Number(savedPl?.pmBench) || 100}
+            pmDead={Number(savedPl?.pmDead) || 160}
+            bodyWeight={Number(savedPl?.plBw) || 80}
+            initialStrategy={savedPl?.plAttemptStrategy || 'balanced'}
+          />
+        );
+      })()}
     </>
   );
 };

@@ -15,8 +15,8 @@ export const BlockView: React.FC<{ plan: LMSBuildOutput | null }> = ({ plan }) =
   return (
     <BbFoldCard className="pl-blockview" icon="📦" accent="#a78bfa"
       title={`PowerSheets: ${weeks.length} нед × ${maxDays} дн (недели side-by-side)`} style={{ marginTop: 8 }}>
-      <div style={{ overflowX: 'auto' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: `80px repeat(${weeks.length}, 1fr)`, gap: 4, minWidth: 600 }}>
+      <div className="ath-table-scroll">
+      <div style={{ display: 'grid', gridTemplateColumns: `80px repeat(${weeks.length}, minmax(110px, 1fr))`, gap: 4, minWidth: Math.max(320, 80 + weeks.length * 114) }}>
         <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', padding: 6 }}>День / Нед</div>
         {weeks.map(w => (
           <div key={w.week} style={{ fontSize: 10, fontWeight: 800, color: w.taperWeek ? '#f59e0b' : w.meetWeek ? '#ef4444' : '#fff', background: w.taperWeek ? 'rgba(245,158,11,0.1)' : w.meetWeek ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.04)', padding: 6, borderRadius: 6, textAlign: 'center' }}>

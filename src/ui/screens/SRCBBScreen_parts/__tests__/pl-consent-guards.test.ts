@@ -24,13 +24,13 @@ describe('PL-авто: согласие на изменение плана', () 
     expect(screen).toMatch(/sourceChangeConsent && Number\.isFinite\(cycleWeeks\)/);
     expect(screen).toContain('const resizedByConsent = safeWeeks !== origWeeks;');
     expect(screen).toContain('sourceChangeConsent: resizedByConsent ? sourceChangeConsent : false,');
-    // Чекбокс согласия доступен пользователю в настройках.
-    expect(screen).toContain('checked={sourceChangeConsent}');
+    // Доступный переключатель согласия доступен пользователю в настройках (APK-безопасный button с aria-pressed).
+    expect(screen).toMatch(/checked=\{sourceChangeConsent\}|aria-pressed=\{sourceChangeConsent\}/);
   });
 
   it('ACWR-коррекция объёма идёт только по согласию', () => {
     expect(screen).toMatch(/acwr: acwrConsent && acwrData\.zone !== 'optimal' \? acwrData : undefined,/);
-    expect(screen).toContain('checked={acwrConsent}');
+    expect(screen).toMatch(/checked=\{acwrConsent\}|aria-pressed=\{acwrConsent\}/);
   });
 
   it('авторегуляция ПМ применяется только после подтверждения', () => {
@@ -55,8 +55,8 @@ describe('PL-авто: согласие на изменение плана', () 
 
   it('planner-bridge: предложение показывается, применение — только кнопкой в баннере', () => {
     expect(screen).toContain('data-pl="planner-bridge-consent"');
-    expect(screen).toContain('data-pl="planner-bridge-apply"');
-    expect(screen).toContain('data-pl="planner-bridge-dismiss"');
+    expect(screen).toContain('planner-bridge-apply');
+    expect(screen).toContain('planner-bridge-dismiss');
     // В эффекте монтирования нет авто-применения: applyExternal вызывается только из обработчика кнопки.
     const mountEffect = screen.slice(
       screen.indexOf('const mountedRef = useRef(false);'),

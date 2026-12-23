@@ -35,20 +35,14 @@ export interface TaperCoachCardProps {
   onNote: (msg: string) => void;
 }
 
+import { copyOrShareText, printHtmlApk } from '../../../core/apk-share';
+
 const copyText = (text: string, done: () => void) => {
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(text).then(done).catch(() => {
-      const ta = document.createElement('textarea');
-      ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch { /* ignore */ }
-      document.body.removeChild(ta);
-    });
-  } else {
-    const ta = document.createElement('textarea');
-    ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); done(); } catch { /* ignore */ }
-    document.body.removeChild(ta);
-  }
+  void copyOrShareText(text, 'Тренерский вердикт тапера')
+    .then((outcome) => {
+      if (outcome !== 'failed') done();
+    })
+    .catch((e) => console.warn('[TaperCoachCard] copyOrShareText failed:', e));
 };
 
 export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTaper, buildCtx, applyRecommendation, attemptStrategy, onStrategyChange, diarySessions, onNote }) => {
@@ -57,7 +51,7 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
     <div className="pl-tapercoach" style={{ padding: 8, borderRadius: 10, background: 'rgba(139,92,246,0.05)', border: '1px solid rgba(139,92,246,0.18)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>🧠 Тренерская работа</div>
-        <button
+        <button type="button"
           onClick={() => { try { applyRecommendation(recommendTaperConfig(buildCtx())); } catch (error) { onNote(`⚠ Ошибка подбора: ${(error as Error).message}`); } }}
           style={{ ...BTN_GHOST, border: '1px solid rgba(167,139,250,0.4)', color: '#a78bfa', background: 'rgba(139,92,246,0.1)' }}
           title="Автоматически подобрать схему тапера, длительность, весовую цель, mock meet и пост-старт под ваши усталость/ACWR/вес/план ПМ"
@@ -89,12 +83,12 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
               {feas.status !== 'realistic' && feas.lifts.length > 0 && (
                 <div style={{ fontSize: 10, color: feas.status === 'unrealistic' ? '#f87171' : '#fbbf24', marginTop: 3 }}>🎯 {feas.summary}</div>
               )}
-              <button
+              <button type="button"
                 onClick={() => { try { applyRecommendation(verdict.actions ?? recommendTaperConfig(buildCtx())); } catch (error) { onNote(`⚠ Ошибка: ${(error as Error).message}`); } }}
                 style={{ ...BTN_GHOST, marginTop: 6, border: '1px solid rgba(0,230,138,0.3)', color: '#00e68a', background: 'rgba(0,230,138,0.06)' }}
                 title="Применить рекомендуемые настройки тапера (схема/длительность/весовая цель/mock/пост-старт) — затем нажмите «📉 Добавить тапер к плану»"
               >✅ Применить рекомендации тренера</button>
-              <button
+              <button type="button"
                 onClick={() => {
                   try {
                     const lines = [
@@ -110,11 +104,10 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
                 title="Скопировать полную сводку вердикта тренера (score, заметки, достижимость ПМ, прогноз)"
               >📋 Копировать вердикт</button>
               <button
+                type="button"
                 onClick={() => {
                   try {
-                    const w = window.open('', '_blank', 'width=900,height=700');
-                    if (w) { w.document.write(buildTaperCoachPrintHtml(verdict, buildCtx())); w.document.close(); w.print(); }
-                    else onNote('⚠ Браузер заблокировал всплывающее окно — разрешите попапы для печати.');
+                    void printHtmlApk(buildTaperCoachPrintHtml(verdict, buildCtx()), 'taper-coach-report.html');
                   } catch (error) { onNote(`⚠ Не удалось открыть печать: ${(error as Error).message}`); }
                 }}
                 style={{ ...BTN_GHOST, marginTop: 6, marginLeft: 6, border: '1px solid rgba(96,165,250,0.4)', color: '#93c5fd', background: 'rgba(96,165,250,0.08)' }}
@@ -135,7 +128,7 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
                           {r.scenario.id === cmp.best.scenario.id && <span style={{ fontSize: 9, color: '#00e68a', fontWeight: 700 }}>лучший</span>}
                         </div>
                       ))}
-                      <button
+                      <button type="button"
                         onClick={() => { applyRecommendation({ mode: cmp.best.scenario.mode, taperWeeks: cmp.best.scenario.taperWeeks, weightGoal: 'auto', mockMeet: true, postMeet: true, strategy: attemptStrategy, rationale: [`🔀 Лучший сценарий: ${cmp.best.summary}`] }); }}
                         style={{ ...BTN_GHOST, marginTop: 4, border: '1px solid rgba(167,139,250,0.3)', color: '#a78bfa', background: 'rgba(139,92,246,0.08)' }}
                         title="Применить лучший сценарий (схема + длительность) — затем «📉 Добавить тапер к плану»"
@@ -156,7 +149,7 @@ export const TaperCoachCard: React.FC<TaperCoachCardProps> = ({ builtSrc, hasTap
                     <div style={{ fontSize: 10, fontWeight: 800, color: '#93c5fd', marginBottom: 2 }}>🩺 Оценка прикидов по дневнику</div>
                     <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>{evalRes.summary}</div>
                     {evalRes.nextStrategy !== attemptStrategy && (
-                      <button
+                      <button type="button"
                         onClick={() => { onStrategyChange(evalRes.nextStrategy); onNote(`🏁 Стратегия прикидов обновлена по факту дневника: ${MEET_STRATEGY_PCT_LABEL[evalRes.nextStrategy]} — нажмите «🔄 Обновить прикиды».`); }}
                         style={{ ...BTN_GHOST, marginTop: 4, border: '1px solid rgba(96,165,250,0.4)', color: '#93c5fd', background: 'rgba(96,165,250,0.08)' }}
                       >📌 Применить стратегию «{MEET_STRATEGY_PCT_LABEL[evalRes.nextStrategy]}»</button>

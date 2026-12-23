@@ -56,8 +56,10 @@ import {
   BbCard,
 } from './TrainingScreen_parts/training-ui';
 import { PedInputPanel, PedAdaptationCard } from './TrainingScreen_parts/PedCoursePanel';
+import { AthBadge, AthButton, AthConsentBanner } from '../kit/athletic-ui';
 
 import { PLCompetitionTab } from './SRCBBScreen_parts/PLCompetitionTab';
+import { PlPreBuildPreviewBar } from './SRCBBScreen_parts/PlPreBuildPreviewBar';
 import { PLPlanView } from './SRCBBScreen_parts/PLPlanView';
 import { PLSynthesisCard } from './SRCBBScreen_parts/PLSynthesisCard';
 import { checkPLTemplateConstraints } from '../../engines/lms/pl-synth.engine';
@@ -309,7 +311,14 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     bb: [],
     manual: [],
   };
-  const [subView, setSubView] = useState<string>('plan');
+  const [subView, setSubView] = useState<string>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('he_pl_session') || 'null');
+      return saved?.builtSrc ? 'plan' : 'settings';
+    } catch {
+      return 'settings';
+    }
+  });
   // маршрутизация «Применить» — контекст ПЛ/ББ (интеллектуальные — в TrainingScreen)
   useEffect(() => {
     if (mainTab === 'pl') setPlannerSource('pl-auto');
@@ -581,6 +590,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const [sourceChangeConsent, setSourceChangeConsent] = useState<boolean>(() =>
     Boolean((_plSaved as Record<string, unknown> | null)?.plSourceChangeConsent),
   );
+  // Глобальное согласие на модификацию исходного цикла (прогрессия поверх weeks[],
+  // авто-инъекции слабых точек/лимитеров, ACWR/авторегуляция). По умолчанию FALSE.
+  const [allowCycleModification, setAllowCycleModification] = useState<boolean>(() =>
+    Boolean((_plSaved as Record<string, unknown> | null)?.plAllowCycleModification),
+  );
   const [acwrConsent, setAcwrConsent] = useState<boolean>(() =>
     Boolean((_plSaved as Record<string, unknown> | null)?.plAcwrConsent),
   );
@@ -647,62 +661,71 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         setMethodNote(
           `⚠ Тапер-план слишком большой (${Math.round(taperPlanJson.length / 1024)} КБ > ${Math.round(TAPER_PLAN_PERSIST_MAX_CHARS / 1024)} КБ) — не сохранён; при перезагрузке останется прошлый.`,
         );
-      localStorage.setItem(
-        'he_pl_session',
-        JSON.stringify({
-          ...base,
-          ...taperDraft,
-          selectedCycleId,
-          cycleWeeks,
-          srcWeek,
-          builtSrc,
-          srcEdits,
-          srcAdditions,
-          autoRegMode,
-          plAutoRegCfg: autoRegCfg,
-          plDiaryAutoRegApplied: diaryAutoRegApplied,
-          plSourceChangeConsent: sourceChangeConsent,
-          plAcwrConsent: acwrConsent,
-          plLevel: level,
-          plGoal: goal,
-          plDir: dir,
-          plBw: bw,
-          plDays: days,
-          pmSquat,
-          pmBench,
-          pmDead,
-          exercisePMs,
-          plTargetBw: targetBw,
-          plWeeksToMeet: weeksToMeet,
-          plTaperWeeksToAdd: taperWeeksToAdd,
-          plTaperNote: taperNote,
-          plAttemptStrategy: attemptStrategy,
-          plMockMeet: mockMeetOn,
-          plMeetWeek: meetWeekOn,
-          plPostMeetOn: postMeetOn,
-          plTaperFed: taperFed,
-          plTaperGear: taperGear,
-          plTaperActualPm: taperActualPm,
-          plTaperPlannedPm: taperPlannedPm,
-          plPeakMode: peakMode,
-          plTaperWeightGoal: taperWeightGoal,
-          plPeakLayout: peakLayout,
-          plMeetList: meetList,
-          plMainMeetId: mainMeetId,
-          plPeakCycleId: peakCycleId,
-          plDeloadCfg,
-          plDiagnosticWeakSide: diagnosticWeakSide,
-          plMacroTaperMode: macroTaperMode,
-          plMacroWeightGoal: macroWeightGoal,
-          plMacroMockMeet: macroMockMeet,
-          plMacroPostMeet: macroPostMeet,
-          plPmAutoRegMode: pmAutoRegMode,
-          plPmAutoRegApplied: pmAutoRegApplied,
-          plPeriodizationMode: periodizationMode,
-          plBuildMode,
-          plProfileContextConsent: profileContextConsent,
-        }),
-      );
+      const payloadObj: Record<string, unknown> = {
+        ...base,
+        ...taperDraft,
+        selectedCycleId,
+        cycleWeeks,
+        srcWeek,
+        builtSrc,
+        srcEdits,
+        srcAdditions,
+        autoRegMode,
+        plAutoRegCfg: autoRegCfg,
+        plDiaryAutoRegApplied: diaryAutoRegApplied,
+        plSourceChangeConsent: sourceChangeConsent,
+        plAllowCycleModification: allowCycleModification,
+        plAcwrConsent: acwrConsent,
+        plLevel: level,
+        plGoal: goal,
+        plDir: dir,
+        plBw: bw,
+        plDays: days,
+        pmSquat,
+        pmBench,
+        pmDead,
+        exercisePMs,
+        plTargetBw: targetBw,
+        plWeeksToMeet: weeksToMeet,
+        plTaperWeeksToAdd: taperWeeksToAdd,
+        plTaperNote: taperNote,
+        plAttemptStrategy: attemptStrategy,
+        plMockMeet: mockMeetOn,
+        plMeetWeek: meetWeekOn,
+        plPostMeetOn: postMeetOn,
+        plTaperFed: taperFed,
+        plTaperGear: taperGear,
+        plTaperActualPm: taperActualPm,
+        plTaperPlannedPm: taperPlannedPm,
+        plPeakMode: peakMode,
+        plTaperWeightGoal: taperWeightGoal,
+        plPeakLayout: peakLayout,
+        plMeetList: meetList,
+        plMainMeetId: mainMeetId,
+        plPeakCycleId: peakCycleId,
+        plDeloadCfg,
+        plDiagnosticWeakSide: diagnosticWeakSide,
+        plMacroTaperMode: macroTaperMode,
+        plMacroWeightGoal: macroWeightGoal,
+        plMacroMockMeet: macroMockMeet,
+        plMacroPostMeet: macroPostMeet,
+        plPmAutoRegMode: pmAutoRegMode,
+        plPmAutoRegApplied: pmAutoRegApplied,
+        plPeriodizationMode: periodizationMode,
+        plBuildMode,
+        plProfileContextConsent: profileContextConsent,
+      };
+      try {
+        localStorage.setItem('he_pl_session', JSON.stringify(payloadObj));
+      } catch (quotaErr) {
+        console.warn('[SRCBBScreen] he_pl_session quota hit, retrying without builtSrc:', quotaErr);
+        const { builtSrc: _drop, ...slim } = payloadObj;
+        try {
+          localStorage.setItem('he_pl_session', JSON.stringify(slim));
+        } catch (err2) {
+          console.warn('[SRCBBScreen] slim he_pl_session save failed:', err2);
+        }
+      }
     } catch {
       /* ignore */
     }
@@ -717,6 +740,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     autoRegCfg,
     diaryAutoRegApplied,
     sourceChangeConsent,
+    allowCycleModification,
     acwrConsent,
     level,
     goal,
@@ -1199,6 +1223,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       courseIntensity,
       weeksOverride: safeWeeks,
       sourceChangeConsent: resizedByConsent ? sourceChangeConsent : false,
+      allowCycleModification,
       requireSourceChangeConsent: true,
       volumeGoal: (linked.profile?.settings as Record<string, any> | undefined)?.volumeGoal || 'mav',
       focusLift: (linked.profile?.settings as Record<string, any> | undefined)?.focusLift,
@@ -1351,6 +1376,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               : { mode: pmAutoRegMode, diaryMultiplier: pmDiary?.multiplier },
           faithful: true,
           sourceChangeConsent,
+          allowCycleModification,
           requireSourceChangeConsent: true,
           ...rec,
         });
@@ -1774,7 +1800,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     } catch {}
   }, [weakPoints, profileContextConsent]);
   // 🎯 Слабые точки СРЦ-движений (профи-диагностика weakpoint-pl) — заполняются из единого калькулятора движения (PlDeadpointsBarPathCard, weakpoints-событие)
-  const [plWeakPoints, setPlWeakPoints] = useState<{ lift: Lift; weakPoint: WeakPoint }[]>([]);
+  const [plWeakPoints, setPlWeakPoints] = useState<{ lift: Lift; weakPoint: WeakPoint }[]>(() => {
+    const saved = (_plSaved as Record<string, any> | null)?.plWeakPoints;
+    return Array.isArray(saved) ? saved : [];
+  });
   // 📅 Ручной выбор дней недели для слабых групп и слабых точек (1-based)
   // P1-10: карты персистятся в he_pl_session (`plDayMaps`, с привязкой к циклу) —
   // раньше после перезагрузки «группа слабая» оставалась, а выбранные дни/упражнения
@@ -1899,20 +1928,59 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const [selectedTrendEx, setSelectedTrendEx] = useState<string | null>(null);
   // 🔗 planner-bridge: приём корректировок от калькуляторов (ПМ/слабые точки/PRI/сплит)
   const [applyPayload, setApplyPayload] = useState<PlannerApply | null>(() => getPlannerApply());
-  const [priAdjust, setPriAdjust] = useState<{ volumeMult: number; rirShift: number } | null>(null);
+  const [priAdjust, setPriAdjust] = useState<{ volumeMult: number; rirShift: number } | null>(() => {
+    const v = (_plSaved as Record<string, any> | null)?.plPriAdjust;
+    return v && typeof v === 'object' ? v : null;
+  });
   const [tempoAdjust, setTempoAdjust] = useState<{
     eccentric: number;
     bottomPause: number;
     concentric: number;
     topPause: number;
     label?: string;
-  } | null>(null);
-  const [rirShiftAdjust, setRirShiftAdjust] = useState<number>(0);
-  const [mrvOverride, setMrvOverride] = useState<number | null>(null);
-  const [deloadAdjust, setDeloadAdjust] = useState<{ volumeMult: number; rirShift: number; weeks: number[] } | null>(
-    null,
-  );
-  const [peakAdjust, setPeakAdjust] = useState<{ volumeMult: number; rirTarget: number } | null>(null);
+  } | null>(() => {
+    const v = (_plSaved as Record<string, any> | null)?.plTempoAdjust;
+    return v && typeof v === 'object' ? v : null;
+  });
+  const [rirShiftAdjust, setRirShiftAdjust] = useState<number>(() => {
+    const v = Number((_plSaved as Record<string, any> | null)?.plRirShiftAdjust);
+    return Number.isFinite(v) ? v : 0;
+  });
+  const [mrvOverride, setMrvOverride] = useState<number | null>(() => {
+    const v = (_plSaved as Record<string, any> | null)?.plMrvOverride;
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  });
+  const [deloadAdjust, setDeloadAdjust] = useState<{ volumeMult: number; rirShift: number; weeks: number[] } | null>(() => {
+    const v = (_plSaved as Record<string, any> | null)?.plDeloadAdjust;
+    return v && typeof v === 'object' ? v : null;
+  });
+  const [peakAdjust, setPeakAdjust] = useState<{ volumeMult: number; rirTarget: number } | null>(() => {
+    const v = (_plSaved as Record<string, any> | null)?.plPeakAdjust;
+    return v && typeof v === 'object' ? v : null;
+  });
+  // Дополнительная персистентность слабых точек/заметок сезона/bridge-оверлеев
+  // (отдельный эффект после объявления всех стейтов — без TDZ).
+  useEffect(() => {
+    try {
+      const cur = JSON.parse(localStorage.getItem('he_pl_session') || '{}');
+      localStorage.setItem(
+        'he_pl_session',
+        JSON.stringify({
+          ...cur,
+          plWeakPoints,
+          plSeasonNotes: seasonNotes,
+          plPriAdjust: priAdjust,
+          plTempoAdjust: tempoAdjust,
+          plRirShiftAdjust: rirShiftAdjust,
+          plMrvOverride: mrvOverride,
+          plDeloadAdjust: deloadAdjust,
+          plPeakAdjust: peakAdjust,
+        }),
+      );
+    } catch (e) {
+      console.warn('[SRCBBScreen] overlay persist failed:', e);
+    }
+  }, [plWeakPoints, seasonNotes, priAdjust, tempoAdjust, rirShiftAdjust, mrvOverride, deloadAdjust, peakAdjust]);
   const pendingApplyRef = useRef<PlannerApply | null>(null);
   useEffect(() => subscribePlannerApply((p) => setApplyPayload(p)), []);
   // Защита от скрытой мутации плана: предложения из калькуляторов (planner-bridge)
@@ -1921,14 +1989,12 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
-      // Свежий мост (включая kind 'cycle', ≤5 мин) оставляем для подтверждения пользователем —
-      // более старые прошлые payload'ы считаются stale и очищаются.
+      // Свежий мост (включая kind 'cycle' любого возраста, пока пользователь сам не закроет)
+      // оставляем для подтверждения пользователем — не теряем при переключении вкладок.
       const pending = getPlannerApply();
-      if (pending && (pending.kind === 'cycle' || Date.now() - (pending.ts ?? 0) < 5 * 60_000)) {
-        if (Date.now() - (pending.ts ?? 0) < 5 * 60_000) {
-          setApplyPayload(pending);
-          return;
-        }
+      if (pending && (pending.kind === 'cycle' || Date.now() - (pending.ts ?? 0) < 30 * 60_000)) {
+        setApplyPayload(pending);
+        return;
       }
       clearPlannerApply();
       setApplyPayload(null);
@@ -2580,6 +2646,28 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       // раньше молча съедались — теперь честная заметка вместо тишины.
       setMethodNote(`⚠ Мост «${p.label || p.kind}» адресован другому конструктору — в ПЛ-авто не применяется.`);
     }
+    // Автоматически вытягиваем следующий пакет из очереди LiftMasterCard.applyAll(),
+    // чтобы weakpoints и limiter не затирали друг друга.
+    try {
+      const rawQ = localStorage.getItem('he_planner_apply_queue');
+      if (rawQ) {
+        const parsed = JSON.parse(rawQ);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const rest = parsed.filter((item: any) => !(item?.kind === p.kind && item?.label === p.label));
+          if (rest.length > 0) {
+            const [nextItem, ...tail] = rest;
+            if (tail.length > 0) localStorage.setItem('he_planner_apply_queue', JSON.stringify(tail));
+            else localStorage.removeItem('he_planner_apply_queue');
+            clearPlannerApply();
+            setApplyPayload(nextItem);
+            return;
+          }
+          localStorage.removeItem('he_planner_apply_queue');
+        }
+      }
+    } catch (qErr) {
+      console.warn('[SRCBBScreen] apply queue drain failed:', qErr);
+    }
     clearPlannerApply();
     setApplyPayload(null);
     setSubView('plan'); // показать обновлённый план
@@ -2623,7 +2711,21 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       }
     }
     setSubView('plan'); // показать пересобранный план
-  }, [pmSquat, pmBench, pmDead, weakPoints, bbDays, bbWorkMax, mrvOverride, mainTab]);
+  }, [
+    pmSquat,
+    pmBench,
+    pmDead,
+    weakPoints,
+    plWeakPoints,
+    limiterExerciseMap,
+    limiterProtocolMap,
+    limiterDayMap,
+    allowCycleModification,
+    bbDays,
+    bbWorkMax,
+    mrvOverride,
+    mainTab,
+  ]);
   const baseMrv = useMemo(
     () =>
       Object.fromEntries(
@@ -2769,22 +2871,22 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     });
   }, [effectiveSrc]);
 
-  // Сохраняем построенный план (дни + фокус + неделя) в localStorage, чтобы
-  // вкладка «Тренировки» (runtime) могла запустить его выполнение.
+  // Сохраняем построенный план в he_pl_runtime, ТОЛЬКО если он не затирает активный
+  // чужой план (BB/Manual) при простом открытии конструктора ПЛ.
   useEffect(() => {
     if (playerDays.length > 0) {
       try {
+        const existingRt = readPlRuntime();
+        if (existingRt && existingRt.track && existingRt.track !== mainTab) {
+          return;
+        }
         const payload = {
           days: playerDays,
           focus: runFocus,
           week: mainTab === 'bb' ? bbWeekSel : srcWeek,
           track: mainTab,
-          // Зеркальная запись при монтировании/перерисовке не должна сдвигать
-          // якорь уже отправленного плана: тот же массив дней — прежний startDate.
-          startDate: anchorForWrite(readPlRuntime(), playerDays),
+          startDate: anchorForWrite(existingRt, playerDays),
         };
-        // План не переписываем под идущей сессией: иначе смена недели/трека в
-        // конструкторе меняет день под живыми подходами. Откладываем до финиша.
         const live = loadActiveSession();
         const liveHasSets = !!live && (live.exercises || []).some((ex) => (ex.sets || []).length > 0);
         if (liveHasSets) {
@@ -2793,11 +2895,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         }
         localStorage.setItem('he_pl_runtime', JSON.stringify(payload));
         localStorage.removeItem('he_pl_runtime_pending');
-        // Своё окно `storage`-событие не получает: без сигнала календарь и плеер
-        // держали старый план до перемонтирования.
         notifyPlRuntimeSaved();
-      } catch {
-        /* ignore */
+      } catch (e) {
+        console.warn('[SRCBBScreen] he_pl_runtime sync failed:', e);
       }
     }
   }, [playerDays, runFocus, srcWeek, mainTab]);
@@ -3173,7 +3273,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               ? '💪 Бодибилдинг (ББ)'
               : '🛠 Ручной конструктор'}
         </span>
-        <button
+        <button type="button"
           onClick={() => setResetAsk(true)}
           title="Сбросить сборку и начать заново"
           aria-label="Начать заново"
@@ -3194,65 +3294,29 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         </button>
       </div>
       {applyPayload && (
-        <div
-          data-pl="planner-bridge-consent"
-          style={{
-            padding: '10px 12px',
-            borderRadius: 10,
-            background: 'var(--accent-dim)',
-            border: '1px solid rgba(0,230,138,0.25)',
-            marginBottom: 10,
-            fontSize: 11,
-            color: 'var(--accent)',
-            fontWeight: 700,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span style={{ flex: 1, minWidth: 160 }}>
-            🔗 Предложение из калькулятора: {applyPayload.label} (требуется ваше согласие)
-          </span>
-          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-            <button
-              type="button"
-              data-pl="planner-bridge-apply"
-              onClick={() => applyExternal(applyPayload)}
-              style={{
-                padding: '5px 10px',
-                borderRadius: 6,
-                border: '1px solid rgba(0,230,138,0.45)',
-                background: 'rgba(0,230,138,0.18)',
-                color: '#00e68a',
-                fontSize: 10,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              ✅ Применить к плану
-            </button>
-            <button
-              type="button"
-              data-pl="planner-bridge-dismiss"
-              onClick={() => {
-                clearPlannerApply();
-                setApplyPayload(null);
-              }}
-              style={{
-                padding: '5px 10px',
-                borderRadius: 6,
-                border: '1px solid rgba(255,255,255,0.1)',
-                background: 'transparent',
-                color: '#fff',
-                fontSize: 10,
-                cursor: 'pointer',
-              }}
-            >
-              ✕ Отклонить
-            </button>
-          </div>
+        <div data-pl="planner-bridge-consent">
+          <AthConsentBanner
+            title="Запрос на изменение исходного цикла"
+            description={`Калькулятор предлагает применить корректировку: ${applyPayload.label}. Без вашего согласия исходный цикл останется неизменным.`}
+            acceptLabel="Применить изменения к циклу"
+            rejectLabel="Оставить исходный цикл"
+            testId="pl-cycle-consent-banner"
+            acceptProps={{ 'data-pl': 'planner-bridge-apply' }}
+            rejectProps={{ 'data-pl': 'planner-bridge-dismiss' }}
+            onAccept={() => {
+              setAllowCycleModification(true);
+              applyExternal(applyPayload);
+            }}
+            onReject={() => {
+              clearPlannerApply();
+              try {
+                localStorage.removeItem('he_planner_apply_queue');
+              } catch {
+                /* ignore */
+              }
+              setApplyPayload(null);
+            }}
+          />
         </div>
       )}
       {methodNote && (
@@ -3306,7 +3370,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             >
               {list.map(({ key, label }) => (
                 <span key={key} style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 as const }}>
-                  <button style={{ ...PILL(subView === key), flexShrink: 0 as const }} onClick={() => setSubView(key)}>
+                  <button type="button" style={{ ...PILL(subView === key), flexShrink: 0 as const }} onClick={() => setSubView(key)}>
                     {label}
                   </button>
                   {groupEndKeys.has(key) && key !== list[list.length - 1].key && (
@@ -3407,7 +3471,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                         onChange={(v) => setPmSquat(v)}
                       />
                       {exerciseE1rm.some((e) => detectLift(e.name, '') === 'squat') && (
-                        <button
+                        <button type="button"
                           onClick={() => calibratePmFromDiary('squat')}
                           style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 30, fontSize: 10 }}
                         >
@@ -3425,7 +3489,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                         onChange={(v) => setPmBench(v)}
                       />
                       {exerciseE1rm.some((e) => detectLift(e.name, '') === 'bench') && (
-                        <button
+                        <button type="button"
                           onClick={() => calibratePmFromDiary('bench')}
                           style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 30, fontSize: 10 }}
                         >
@@ -3443,7 +3507,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                         onChange={(v) => setPmDead(v)}
                       />
                       {exerciseE1rm.some((e) => detectLift(e.name, '') === 'dead') && (
-                        <button
+                        <button type="button"
                           onClick={() => calibratePmFromDiary('deadlift')}
                           style={{ ...BTN_GHOST, width: '100%', padding: '4px 6px', minHeight: 30, fontSize: 10 }}
                         >
@@ -3529,6 +3593,14 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               </>
             );
           })()}
+          <PlPreBuildPreviewBar
+            template={getCycleById(selectedCycleId)}
+            pmSquat={pmSquat}
+            pmBench={pmBench}
+            pmDead={pmDead}
+            bodyWeight={bw}
+            sex={(linked.profile as any)?.settings?.sex === 'female' ? 'female' : 'male'}
+          />
           {(() => {
             const sourceCycle = getCycleById(selectedCycleId);
             const sourceWeeks = sourceCycle ? originalCycleWeeks(sourceCycle) : cycleWeeks;
@@ -3548,71 +3620,83 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   📅 Оригинальная длина цикла: <b style={{ color: '#60a5fa' }}>{sourceWeeks} нед.</b> · календарь
                   берётся из исходной раскладки СРЦ.
                 </div>
-                {cycleWeeks !== sourceWeeks && (
-                  <label
-                    style={{
-                      marginTop: 6,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                      fontSize: 10,
-                      color: '#f59e0b',
-                    }}
+                {/* Главный переключатель согласия на изменение исходного цикла */}
+                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <AthBadge tone={allowCycleModification ? 'warn' : 'accent'} icon="shield">
+                      {allowCycleModification ? 'Адаптация цикла активна' : 'Исходный цикл сохранён дословно'}
+                    </AthBadge>
+                    {allowCycleModification && (
+                      <AthButton
+                        variant="ghost"
+                        icon="x"
+                        onClick={() => {
+                          setAllowCycleModification(false);
+                          setSourceChangeConsent(false);
+                          setAcwrConsent(false);
+                          setProfileContextConsent(false);
+                          setMethodNote('🛡 Возвращён исходный цикл без автоизменений.');
+                        }}
+                      >
+                        Вернуть исходный цикл
+                      </AthButton>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-pressed={allowCycleModification}
+                    data-pl="allow-cycle-modification"
+                    onClick={() => setAllowCycleModification((v) => !v)}
+                    className="ath-btn"
+                    style={{ justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={sourceChangeConsent}
-                      onChange={(e) => setSourceChangeConsent(e.target.checked)}
-                    />
+                    <span>{allowCycleModification ? '✓' : '○'}</span>
                     <span>
-                      Разрешить адаптировать длину авторского цикла ({sourceWeeks} → {cycleWeeks} нед.) по моему
-                      согласию
+                      Разрешить модификацию исходного цикла (прогрессия ПМ поверх weeks[], авто-инъекции слабых звеньев и делоды)
                     </span>
-                  </label>
+                  </button>
+                </div>
+                {cycleWeeks !== sourceWeeks && (
+                  <button
+                    type="button"
+                    aria-pressed={sourceChangeConsent}
+                    onClick={() => setSourceChangeConsent((v) => !v)}
+                    className="ath-btn"
+                    style={{ marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
+                  >
+                    <span>{sourceChangeConsent ? '✓' : '○'}</span>
+                    <span>
+                      Разрешить адаптировать длину авторского цикла ({sourceWeeks} → {cycleWeeks} нед.) по моему согласию
+                    </span>
+                  </button>
                 )}
                 {acwrData.zone !== 'optimal' && (
-                  <label
-                    style={{
-                      marginTop: 6,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                      fontSize: 10,
-                      color: '#f59e0b',
-                    }}
+                  <button
+                    type="button"
+                    aria-pressed={acwrConsent}
+                    onClick={() => setAcwrConsent((v) => !v)}
+                    className="ath-btn"
+                    style={{ marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
                   >
-                    <input type="checkbox" checked={acwrConsent} onChange={(e) => setAcwrConsent(e.target.checked)} />
+                    <span>{acwrConsent ? '✓' : '○'}</span>
                     <span>
-                      Разрешить коррекцию лимита объёма (MRV) по зоне ACWR ({acwrData.zone}, {acwrData.ratio.toFixed(2)}
-                      )
+                      Разрешить коррекцию лимита объёма (MRV) по зоне ACWR ({acwrData.zone}, {acwrData.ratio.toFixed(2)})
                     </span>
-                  </label>
+                  </button>
                 )}
-                <label
+                <button
+                  type="button"
                   data-pl="profile-context-consent"
-                  style={{
-                    marginTop: 6,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    cursor: 'pointer',
-                    fontSize: 10,
-                    color: '#f59e0b',
-                    minHeight: 44,
-                  }}
+                  aria-pressed={profileContextConsent}
+                  onClick={() => setProfileContextConsent((v) => !v)}
+                  className="ath-btn"
+                  style={{ marginTop: 6, width: '100%', justifyContent: 'flex-start', textAlign: 'left', fontSize: 12 }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={profileContextConsent}
-                    onChange={(e) => setProfileContextConsent(e.target.checked)}
-                  />
+                  <span>{profileContextConsent ? '✓' : '○'}</span>
                   <span>
-                    Разрешить фоновые коррекции из профиля: слабые группы, готовность/восстановление (без согласия —
-                    только авторская раскладка)
+                    Разрешить фоновые коррекции из профиля: слабые группы, готовность/восстановление (без согласия — только авторская раскладка)
                   </span>
-                </label>
+                </button>
               </div>
             );
           })()}
@@ -3626,7 +3710,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               courseIntensity={courseIntensity}
               onIntensity={setCourseIntensity}
               headerExtra={
-                <button
+                <button type="button"
                   onClick={() => setPedAuto((a) => !a)}
                   style={{
                     padding: '5px 12px',
@@ -3831,10 +3915,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             </div>
           )}
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('diagnostics')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('diagnostics')}>
               2 Корректор →
             </button>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
               3 План →
             </button>
           </div>
@@ -3906,7 +3990,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     <b>Почему этот цикл:</b> {explainSelection(best)}
                   </div>
                   <div style={{ fontSize: 11, color: '#fff' }}>{best.cycle.meta.howItWorks}</div>
-                  <button
+                  <button type="button"
                     onClick={() => {
                       try {
                         setSelectedCycleId(best.cycle.meta.id);
@@ -3982,7 +4066,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   }}
                 >
                   <span>Фильтр активен · найдено {filteredPlCycles.length}</span>
-                  <button
+                  <button type="button"
                     onClick={resetAllFilters}
                     style={{
                       padding: '4px 10px',
@@ -4044,7 +4128,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   />
                 );
               })()}
-              <button
+              <button type="button"
                 style={{ ...BTN, width: '100%', marginTop: 10, minHeight: 44, fontSize: 13 }}
                 onClick={() => {
                   try {
@@ -4081,7 +4165,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               {meetWeekOn ? ' · 🏁 старт' : ''}
               {postMeetOn ? ' · 🔄 пост' : ''}
             </div>
-            <button
+            <button type="button"
               onClick={() => setSubView('competition')}
               style={{
                 ...BTN_GHOST,
@@ -4264,7 +4348,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   🧩 Сезон по микроциклам активен, но сезон ещё не собран — выберите циклы/периоды и нажмите «🧩 Собрать
                   сезон» в «1 Настройки» (карточка Сезон). Здесь будет итоговый план (включая пик/тапер под
                   соревнования).
-                  <button
+                  <button type="button"
                     style={{
                       ...BTN_GHOST,
                       minHeight: 32,
@@ -4282,10 +4366,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             </div>
           )}
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('diagnostics')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('diagnostics')}>
               ← 2 Слабые точки + 10 калькуляторов
             </button>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('charts')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('charts')}>
               4 Графики →
             </button>
           </div>
@@ -4406,7 +4490,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
                   {exerciseE1rm.slice(0, 15).map((e) => (
-                    <button
+                    <button type="button"
                       key={e.name}
                       onClick={() => setSelectedTrendEx(selectedTrendEx === e.name ? null : e.name)}
                       style={{
@@ -4465,10 +4549,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             )}
           </BbCard>
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
               ← 3 План
             </button>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('reference')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('reference')}>
               5 Справка и отчёты →
             </button>
           </div>
@@ -4480,7 +4564,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           <div style={H}>5 📚 Справка и отчёты</div>
           {effectiveSrc && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-              <button
+              <button type="button"
                 onClick={() => {
                   try {
                     const cycle = getCycleById(selectedCycleId);
@@ -4508,7 +4592,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               >
                 🖨 Печать / PDF
               </button>
-              <button
+              <button type="button"
                 onClick={() => {
                   try {
                     const wb = buildPLExcelWorkbook(
@@ -4576,10 +4660,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             </div>
           )}
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('charts')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('charts')}>
               ← 4 Графики
             </button>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('competition')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('competition')}>
               🏁 Соревнования →
             </button>
           </div>
@@ -4595,10 +4679,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             sessions={diarySessions}
           />
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('settings')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('settings')}>
               ← 1 Настройки
             </button>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('plan')}>
               3 План →
             </button>
           </div>
@@ -4635,7 +4719,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 desc: '',
               }))}
             />
-            <button
+            <button type="button"
               onClick={() => {
                 try {
                   const r = recommendTaperConfig(buildCoachCtx());
@@ -4663,7 +4747,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             >
               🤖 Подобрать
             </button>
-            <button
+            <button type="button"
               onClick={() => setMacroMockMeet((v) => !v)}
               style={{
                 ...BTN_GHOST,
@@ -4678,7 +4762,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             </button>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-            <button
+            <button type="button"
               onClick={() => setMacroPostMeet((v) => !v)}
               style={{
                 ...BTN_GHOST,
@@ -4797,10 +4881,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           <div style={H}>🔧 Инструменты планирования</div>
           <PlannerToolsPanel mode="pl" />
           <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('macro')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('macro')}>
               ← 🗓 Годовой план
             </button>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('competition')}>
+            <button type="button" style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setSubView('competition')}>
               🏁 Соревнования →
             </button>
           </div>
@@ -4936,7 +5020,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               Собранный план и все правки будут сброшены. Параметры останутся на месте — можно собрать план заново.
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button
+              <button type="button"
                 onClick={() => setResetAsk(false)}
                 style={{
                   flex: 1,
@@ -4953,7 +5037,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               >
                 Отмена
               </button>
-              <button
+              <button type="button"
                 onClick={resetBuild}
                 style={{
                   flex: 1,

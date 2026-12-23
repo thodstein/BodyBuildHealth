@@ -76,6 +76,7 @@ import {
 } from '../../../engines/lms/pl-season-pro.engine';
 import { saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { localIsoDate } from '../../../core/local-date';
+import { loadActiveSession } from '../../../engines/workout-logger.engine';
 import { notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import type { PMAutoRegMode } from '../../../engines/lms/pm-autoreg.engine';
 import {
@@ -881,7 +882,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 </BbCard>
               )}
               <div style={{ display: 'flex', gap: 6, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button
+                <button type="button"
                   onClick={() => setEditMode((m) => !m)}
                   style={{
                     padding: '6px 10px',
@@ -898,7 +899,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   {editMode ? '✓ Готово' : '✏️ Правка плана'}
                 </button>
                 {hasDeload && onRemoveDeload && (
-                  <button
+                  <button type="button"
                     data-pl="deload-remove"
                     onClick={onRemoveDeload}
                     style={{
@@ -918,7 +919,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   </button>
                 )}
                 {editMode && (
-                  <button
+                  <button type="button"
                     onClick={() => setSrcEdits({})}
                     disabled={Object.keys(srcEdits).length === 0}
                     style={{
@@ -933,7 +934,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   </button>
                 )}
                 {editMode && <span style={{ ...SMALL }}>правки применяются к «Выполнение» (выбранная неделя)</span>}
-                <button
+                <button type="button"
                   onClick={() => {
                     setExpOpen(true);
                     setExpFormat(null);
@@ -955,7 +956,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 >
                   📤 Экспорт
                 </button>
-                <button
+                <button type="button"
                   onClick={async () => {
                     const title = displaySrc.template.meta.title;
                     const url = plTelegramAppUrl(selectedCycleId);
@@ -1096,7 +1097,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         ))}
                         {/* P0-4: множители применяются к плану ровно один раз — по кнопке. */}
                         <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                          <button
+                          <button type="button"
                             data-pl="autoreg-apply"
                             onClick={() => onApplyAutoReg?.()}
                             disabled={!onApplyAutoReg}
@@ -1114,7 +1115,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             ✅ Применить к плану
                           </button>
                           {autoRegCfg ? (
-                            <button
+                            <button type="button"
                               data-pl="autoreg-reset"
                               onClick={() => onResetAutoReg?.()}
                               disabled={!onResetAutoReg}
@@ -1166,7 +1167,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           </div>
                         ))}
                         <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                          <button
+                          <button type="button"
                             data-pl="diary-autoreg-apply"
                             onClick={() => onApplyDiaryAutoReg?.()}
                             disabled={!onApplyDiaryAutoReg || diaryAutoreg.summary.adjusted === 0}
@@ -1187,7 +1188,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             ✅ Применить к плану
                           </button>
                           {diaryAutoRegApplied ? (
-                            <button
+                            <button type="button"
                               data-pl="diary-autoreg-reset"
                               onClick={() => onResetDiaryAutoReg?.()}
                               disabled={!onResetDiaryAutoReg}
@@ -1224,7 +1225,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                 const pmColor =
                   pmAutoRegMode === 'auto' ? '#a78bfa' : pmAutoRegMode === 'diary' ? '#22c55e' : '#71717a';
                 const pmSegBtn = (m: PMAutoRegMode, label: string) => (
-                  <button
+                  <button type="button"
                     onClick={() => setPmAutoRegMode(m)}
                     style={{
                       padding: '5px 10px',
@@ -1288,7 +1289,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           пересборки плана по вашему согласию.
                         </div>
                         {onRebuildPlan && (
-                          <button
+                          <button type="button"
                             data-pl="pm-autoreg-apply"
                             onClick={() => onRebuildPlan()}
                             style={{
@@ -1318,7 +1319,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           </div>
                         ))}
                         {onRebuildPlan && (
-                          <button
+                          <button type="button"
                             data-pl="pm-autoreg-apply"
                             onClick={() => onRebuildPlan()}
                             style={{
@@ -1400,7 +1401,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)' }}>
                         ＋ Упражнение в день
                       </span>
-                      <button
+                      <button type="button"
                         onClick={() => setPickerDay(null)}
                         style={{
                           fontSize: 11,
@@ -1419,7 +1420,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px 80px' }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
                         {CAT_GROUPS.map((g) => (
-                          <button
+                          <button type="button"
                             key={g}
                             onClick={() => {
                               setPickerGroup(g);
@@ -1440,18 +1441,51 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           </button>
                         ))}
                       </div>
-                      <select
-                        value={pickerExName}
-                        onChange={(e) => setPickerExName(e.target.value)}
-                        style={{ ...SEL, marginBottom: 8 }}
+                      <div
+                        role="listbox"
+                        aria-label="Выбор упражнения"
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                          maxHeight: 196,
+                          overflowY: 'auto',
+                          marginBottom: 8,
+                          padding: 4,
+                          borderRadius: 10,
+                          background: 'var(--surface-2, rgba(255,255,255,0.03))',
+                          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        }}
                       >
-                        <option value="">— выберите упражнение —</option>
-                        {getExercisesByGroup(pickerGroup).map((ex) => (
-                          <option key={ex.id} value={ex.name}>
-                            {ex.name}
-                          </option>
-                        ))}
-                      </select>
+                        {getExercisesByGroup(pickerGroup).map((ex) => {
+                          const selected = pickerExName === ex.name;
+                          return (
+                            <button
+                              key={ex.id}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              onClick={() => setPickerExName(ex.name)}
+                              style={{
+                                minHeight: 44,
+                                textAlign: 'left',
+                                padding: '8px 12px',
+                                borderRadius: 8,
+                                fontSize: 12.5,
+                                fontWeight: selected ? 700 : 500,
+                                cursor: 'pointer',
+                                border: selected
+                                  ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+                                  : '1px solid transparent',
+                                background: selected ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'transparent',
+                                color: selected ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
+                              }}
+                            >
+                              {ex.name}
+                            </button>
+                          );
+                        })}
+                      </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 8 }}>
                         <span style={{ fontSize: 11, color: '#fff' }}>Подходы</span>
                         <input
@@ -1476,7 +1510,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         />
                         <span style={{ fontSize: 11, color: '#fff' }}>кг</span>
                       </div>
-                      <button
+                      <button type="button"
                         onClick={() => addExToDay(pickerDay)}
                         disabled={!pickerExName}
                         style={{
@@ -1565,7 +1599,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                 : PH_RU[ph];
                     const active = w.week === wk.week;
                     return (
-                      <button
+                      <button type="button"
                         key={w.week}
                         onClick={() => setSrcWeek(w.week)}
                         title={'Неделя ' + w.week + ': ' + label}
@@ -1985,7 +2019,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         })}
                       </div>
                       <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <button
+                        <button type="button"
                           onClick={() => {
                             if (!hasDiary) {
                               onNote(
@@ -2015,7 +2049,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             ? ` (присед ${diaryVals.squat ?? '—'} · жим ${diaryVals.bench ?? '—'} · тяга ${diaryVals.deadlift ?? '—'})`
                             : ''}
                         </button>
-                        <button
+                        <button type="button"
                           disabled={!cyclePmApplied}
                           onClick={() => {
                             applyPmFromCycle({ squat: basePm.squat, bench: basePm.bench, deadlift: basePm.deadlift });
@@ -2268,7 +2302,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             </span>
                           ))}
                           {/* Разбивка по дням/упражнениям (§5-bis п.3) */}
-                          <button
+                          <button type="button"
                             data-pl="fact-days-toggle"
                             onClick={() => setFactDaysOpen((v) => !v)}
                             aria-pressed={factDaysOpen}
@@ -2346,7 +2380,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         {/* §5-bis п.1: при зафиксированном дрейфе предлагаем самому
                             переключить авторегуляцию (сейчас — только текст). */}
                         {autoRegMode === 'off' && (
-                          <button
+                          <button type="button"
                             data-pl="drift-autoreg"
                             onClick={() => setAutoRegMode('auto')}
                             style={{
@@ -2394,7 +2428,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           };
                           return (
                             <>
-                              <button
+                              <button type="button"
                                 data-pl="fact-export-csv"
                                 onClick={() =>
                                   download(
@@ -2417,7 +2451,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                               >
                                 📄 CSV
                               </button>
-                              <button
+                              <button type="button"
                                 data-pl="fact-export-html"
                                 onClick={() =>
                                   download(
@@ -2554,7 +2588,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           </div>
                           <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', marginBottom: 6 }}>
                             {exerciseE1rm.slice(0, 10).map((e) => (
-                              <button
+                              <button type="button"
                                 key={e.name}
                                 onClick={() => setSelectedTrendEx((s) => (s === e.name ? null : e.name))}
                                 style={{
@@ -2689,14 +2723,42 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     }
                   }}
                 />
-                <button
+                <button type="button"
                   onClick={() => {
                     if (!builtSrc || playerDays.length === 0) {
                       onNote('⚠ Сначала сгенерируйте план');
                       return;
                     }
                     try {
-                      // План уже пишется в he_pl_runtime эффектом выше; фиксируем выбранную неделю явно.
+                      // Защита активной сессии и сохранение startDate при повторном запуске того же плана
+                      const live = loadActiveSession();
+                      const liveHasSets = !!live && (live.exercises || []).some((ex) => (ex.sets || []).length > 0);
+                      if (liveHasSets) {
+                        localStorage.setItem(
+                          'he_pl_runtime_pending',
+                          JSON.stringify({
+                            days: playerDays,
+                            focus: runFocus,
+                            week: srcWeek,
+                            track: 'pl',
+                            startDate: localIsoDate(),
+                          }),
+                        );
+                        onNote('⏸ Сейчас идёт тренировка — новый план применится после её завершения.');
+                        return;
+                      }
+                      const prevRt = (() => {
+                        try {
+                          return JSON.parse(localStorage.getItem('he_pl_runtime') || 'null');
+                        } catch {
+                          return null;
+                        }
+                      })();
+                      const samePlan =
+                        prevRt?.track === 'pl' &&
+                        prevRt?.focus === runFocus &&
+                        Array.isArray(prevRt?.days) &&
+                        prevRt.days.length === playerDays.length;
                       localStorage.setItem(
                         'he_pl_runtime',
                         JSON.stringify({
@@ -2704,7 +2766,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           focus: runFocus,
                           week: srcWeek,
                           track: 'pl',
-                          startDate: localIsoDate(),
+                          startDate: samePlan && prevRt?.startDate ? prevRt.startDate : localIsoDate(),
                         }),
                       );
                       notifyPlRuntimeSaved();
@@ -3018,24 +3080,28 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                             </div>
                                             <div>
                                               <div style={IN_LBL}>% ПМ</div>
-                                              <input
-                                                type="number"
-                                                value={Math.round(es.pct * 100)}
-                                                min={0}
-                                                max={130}
-                                                onChange={(ev) =>
-                                                  setSrcEdits((prev) => {
-                                                    const next = {
-                                                      ...prev,
-                                                      [k]: { ...(prev[k] ?? {}), pct: +ev.target.value / 100 },
-                                                    };
-                                                    delete next[k].weight;
-                                                    return next;
-                                                  })
-                                                }
-                                                style={{ ...INM, width: '100%' }}
-                                                title="% от ПМ недели — вес пересчитается автоматически (до 130% — проходки источника)"
-                                              />
+                                                <input
+                                                  type="number"
+                                                  key={`${k}_${Math.round(es.pct * 100)}`}
+                                                  defaultValue={Math.round(es.pct * 100)}
+                                                  min={0}
+                                                  max={130}
+                                                  onBlur={(ev) => {
+                                                    const raw = ev.target.value.trim();
+                                                    const num = Number(raw);
+                                                    if (!raw || !Number.isFinite(num) || num <= 0) return;
+                                                    setSrcEdits((prev) => {
+                                                      const next = {
+                                                        ...prev,
+                                                        [k]: { ...(prev[k] ?? {}), pct: Math.min(130, num) / 100 },
+                                                      };
+                                                      delete next[k].weight;
+                                                      return next;
+                                                    });
+                                                  }}
+                                                  style={{ ...INM, width: '100%' }}
+                                                  title="% от ПМ недели — вес пересчитается автоматически (до 130% — проходки источника)"
+                                                />
                                             </div>
                                           </div>
                                         </div>
@@ -3073,7 +3139,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                       {a.name}
                                     </div>
                                     <span style={{ fontSize: 10, color: '#fff', flexShrink: 0 }}>＋ добавлено</span>
-                                    <button
+                                    <button type="button"
                                       onClick={() =>
                                         setSrcAdditions((prev) => {
                                           return { ...prev, [dk]: (prev[dk] || []).filter((x) => x.uid !== a.uid) };
@@ -3176,7 +3242,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                   </div>
                                 </div>
                               ))}
-                            <button
+                            <button type="button"
                               onClick={() => {
                                 setPickerDay(dk);
                                 setPickerExName('');
@@ -3552,7 +3618,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                   return (
                     <MetricCard title={'Объём vs MRV (volume-landmarks)'} icon="📊">
                       <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-                        <button
+                        <button type="button"
                           data-pl="vol-mode-group"
                           onClick={() => setVolByMuscle(false)}
                           style={{
@@ -3568,7 +3634,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                         >
                           Группы
                         </button>
-                        <button
+                        <button type="button"
                           data-pl="vol-mode-muscle"
                           onClick={() => setVolByMuscle(true)}
                           style={{
@@ -3674,14 +3740,23 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     </MetricCard>
                   );
                 })()}
-              {/* 🌅 Фаза 6, п.6: утренний чек-ин → сегодняшняя тренировка (плеер применит) */}
-              <PLReadinessCard
-                onNote={onNote}
-                previewDay={
-                  playerDays?.[0]?.exercises?.map((ex) => ({ name: ex.name, targetSets: ex.targetSets })) ?? null
-                }
-                previewDayLabel={playerDays?.[0]?.label ?? null}
-              />
+              {/* 🌅 Фаза 6, п.6: утренний чек-ин → выбранная/сегодняшняя тренировка (плеер применит) */}
+              {(() => {
+                const activeDayIdx =
+                  Array.isArray(playerDays) && playerDays.length > 0
+                    ? Math.min(playerDays.length - 1, Math.max(0, typeof pickerDay === 'number' ? pickerDay : 0))
+                    : 0;
+                const activeDay = playerDays?.[activeDayIdx];
+                return (
+                  <PLReadinessCard
+                    onNote={onNote}
+                    previewDay={
+                      activeDay?.exercises?.map((ex) => ({ name: ex.name, targetSets: ex.targetSets })) ?? null
+                    }
+                    previewDayLabel={activeDay?.label ?? null}
+                  />
+                );
+              })()}
               {/* Календарь цикла: оригинальный / с учётом тапера */}
               <div style={{ marginTop: 4, display: 'flex', justifyContent: 'flex-end' }}>
                 <CalendarViewSwitch
@@ -3915,7 +3990,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     color: string,
                     ariaLabel?: string,
                   ) => (
-                    <button
+                    <button type="button"
                       onClick={onClick}
                       aria-label={ariaLabel}
                       style={{
@@ -3970,7 +4045,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                           }}
                         >
                           <span style={{ fontSize: 14, fontWeight: 700, color: '#60a5fa' }}>📤 Экспорт плана</span>
-                          <button
+                          <button type="button"
                             onClick={() => setExpOpen(false)}
                             style={{
                               fontSize: 11,
@@ -4084,7 +4159,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                                   const ph2 = displayPhaseForWeek(w, totalW);
                                   const active2 = expWeek === w.week;
                                   return (
-                                    <button
+                                    <button type="button"
                                       key={w.week}
                                       onClick={() => setExpWeek(w.week)}
                                       aria-label={'Экспорт неделя ' + w.week}
@@ -4142,7 +4217,7 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             borderTop: '1px solid rgba(255,255,255,0.08)',
                           }}
                         >
-                          <button
+                          <button type="button"
                             onClick={() => {
                               if (expScope) setExpScope(null);
                               else if (expFormat) setExpFormat(null);

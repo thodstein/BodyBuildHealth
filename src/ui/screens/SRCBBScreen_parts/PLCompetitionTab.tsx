@@ -42,6 +42,7 @@ import { BTN as TRAIN_BTN, BTN_GHOST as TRAIN_BTN_GHOST, BbCard } from '../Train
 import { PopupNumber, PopupSelect, ExpandableCard } from './TrainingPopups';
 import { AutoRegModeSwitch } from './AutoRegModeSwitch';
 import { TaperCoachCard } from './TaperCoachCard';
+import { PLMeetDayModal } from './PLMeetDayModal';
 import { usePLTaper } from './taper-state';
 import { getPeakCycles } from '../../../engines/lms/pl-peak-cycle-taper.engine';
 import { plNormsSnapshot, PL_GEAR_LABEL } from '../../../engines/lms/pl-norms-bridge.engine';
@@ -107,6 +108,7 @@ export interface PLCompetitionTabApi {
 
 export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }) => {
   const { builtSrc, setBuiltSrc, onNote } = api;
+  const [meetDayOpen, setMeetDayOpen] = React.useState(false);
   const coach = api.coach;
   // Аудит-проверка P2-20: `cyc` нужен — из него берутся поля цикла (деструктуризация ниже).
   const cyc = api.cycle;
@@ -386,15 +388,12 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           .map((n) => n.split(' ')[0] + ' ' + (taperActualPm[n] || '—') + ' / план ' + (taperPlannedPm[n] || '—'))
           .join(' · ');
       const html = buildPLTaperPrintHtml(taperPlan, { metaLine: pmLine });
-      const w = window.open('', '_blank', 'width=900,height=700');
-      if (!w) {
-        onNote('⚠ Всплывающее окно заблокировано — разрешите попапы для печати тапер-плана.');
-        return;
-      }
-      w.document.write(html);
-      w.document.close();
-      w.focus();
-      w.print();
+      void import('../../../core/apk-share')
+        .then(({ printHtmlApk, shareOutcomeLabel }) => printHtmlApk(html, 'pl-taper-plan.html').then((o) => {
+          if (o === 'failed') onNote('⚠ Не удалось открыть печать тапер-плана.');
+          else onNote(`🖨 Тапер-план: ${shareOutcomeLabel(o)}`);
+        }))
+        .catch((err) => onNote('⚠ Ошибка печати тапер-плана: ' + (err as Error).message));
     } catch (e) {
       onNote('⚠ Ошибка печати тапер-плана: ' + (e as Error).message);
     }
@@ -554,7 +553,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           <div style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>
             📋 Сезон ({meetList.length}) — тапер-план строится по ⭐ главному
           </div>
-          <button
+          <button type="button"
             onClick={addMeet}
             style={{
               ...BTN_GHOST,
@@ -599,7 +598,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                 border: `1px solid ${isMain ? 'rgba(245,158,11,0.4)' : 'rgba(255,255,255,0.08)'}`,
               }}
             >
-              <button
+              <button type="button"
                 onClick={() => {
                   setMainMeetId(m.id);
                   applyMainMeet(m);
@@ -699,7 +698,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
               >
                 🧠 {readiness.score}% {readiness.label}
               </span>
-              <button
+              <button type="button"
                 onClick={() => removeMeet(m.id)}
                 disabled={meetList.length <= 1}
                 title="Удалить соревнование"
@@ -957,7 +956,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             />
           ))}
         </div>
-        <button
+        <button type="button"
           disabled={!builtSrc}
           onClick={() => {
             if (!builtSrc) return;
@@ -1011,7 +1010,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           📋 Сгенерировать тапер-план
         </button>
-        <button
+        <button type="button"
           disabled={!taperPlan}
           onClick={handlePrintTaperPlan}
           style={{
@@ -1027,7 +1026,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           🖨 Тапер-план (PDF)
         </button>
-        <button
+        <button type="button"
           onClick={() => setMockMeetOn((v) => !v)}
           aria-pressed={mockMeetOn}
           data-pl="mock-meet-toggle"
@@ -1047,7 +1046,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           🎯 Имитация соревнований (mock meet){mockMeetOn ? ' ✓' : ''}
         </button>
-        <button
+        <button type="button"
           onClick={() => setMeetWeekOn((v) => !v)}
           style={{
             alignSelf: 'flex-end',
@@ -1065,7 +1064,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           🏁 Неделя соревнований в конце{meetWeekOn ? ' ✓' : ''}
         </button>
-        <button
+        <button type="button"
           onClick={() => setPostMeetOn((v) => !v)}
           style={{
             alignSelf: 'flex-end',
@@ -1083,7 +1082,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           🔄 Пост-старт неделя{postMeetOn ? ' ✓' : ''}
         </button>
-        <button
+        <button type="button"
           disabled={!builtSrc || !taperNote}
           onClick={() => {
             if (!builtSrc) return;
@@ -1111,7 +1110,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         {/* P0-4: множители авторегуляции применяются к плану ровно один раз — по кнопке. */}
         {autoRegMode === 'auto' && (
           <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button
+            <button type="button"
               data-pl="comp-autoreg-apply"
               onClick={() => api.onApplyAutoReg?.()}
               disabled={!api.onApplyAutoReg}
@@ -1129,7 +1128,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
               ✅ Применить авторегуляцию
             </button>
             {autoRegCfg ? (
-              <button
+              <button type="button"
                 data-pl="comp-autoreg-reset"
                 onClick={() => api.onResetAutoReg?.()}
                 disabled={!api.onResetAutoReg}
@@ -1404,7 +1403,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
       )}
       {/* Действия: тапер к активному циклу + авто-новый цикл */}
       <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-        <button
+        <button type="button"
           disabled={!builtSrc}
           onClick={() => {
             if (!builtSrc) return;
@@ -1458,7 +1457,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           🗓 Пик-блок на окно ({weeksToMeet} нед){pedAuto && peds.length > 0 ? ' · 💉' : ''}
         </button>
-        <button
+        <button type="button"
           disabled={!builtSrc}
           onClick={handleBuildSeasonPeaks}
           style={{
@@ -1475,7 +1474,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           📅 Тапер по сезону ({meetList.length} старт)
         </button>
-        <button
+        <button type="button"
           disabled={!builtSrc}
           onClick={handleSeasonIcs}
           style={{
@@ -1494,7 +1493,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         </button>
         {/* §5-bis п.4: VEVENT на каждую тренировочную сессию сезона.
             Тумблер НЕ disabled без плана — это предпочтение выгрузки. */}
-        <button
+        <button type="button"
           data-taper="ics-sessions"
           onClick={() => setSeasonIcsWithSessions((v) => !v)}
           aria-pressed={seasonIcsWithSessions}
@@ -1512,7 +1511,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           🏋 С тренировками ({seasonIcsWithSessions ? 'вкл' : 'выкл'})
         </button>
-        <button
+        <button type="button"
           disabled={!builtSrc}
           data-taper="state"
           onClick={() => {
@@ -1573,7 +1572,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
         >
           {taperEmbedded ? '↩ Убрать тапер из плана' : 'ℹ️ в плане'}
         </button>
-        <button
+        <button type="button"
           disabled={!builtSrc || !taperNote}
           onClick={() => {
             if (!builtSrc) return;
@@ -1615,6 +1614,17 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           title="Сохранить цикл с тапером как соревновательный — появится в дневнике тренировок (подвкладка «🏁 Соревнования») с прикидами и составом мезоцикла"
         >
           🏆 Сохранить как соревновательный
+        </button>
+      </div>
+      <div style={{ margin: '8px 0', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="ath-btn ath-btn--primary"
+          data-pl="open-meet-day"
+          onClick={() => setMeetDayOpen(true)}
+          style={{ width: '100%' }}
+        >
+          Режим помоста (Live Meet-Day) — подходы и разминка
         </button>
       </div>
       {/* 🧠 ТРЕНЕР: авто-подбор схемы + вердикт по готовности к старту */}
@@ -2230,7 +2240,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                             {third}
                                           </b>
                                         </span>
-                                        <button
+                                        <button type="button"
                                           onClick={() =>
                                             setTaperAttemptOverride((cur) => {
                                               const n = { ...cur };
@@ -2269,7 +2279,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                                             {third}
                                           </b>
                                         </span>
-                                        <button
+                                        <button type="button"
                                           onClick={() =>
                                             setTaperAttemptOverride((cur) => ({
                                               ...cur,
@@ -2539,7 +2549,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                   {/* 📌 Свои прикиды → В ПЛАН: печать/экспорт/сохранение видят те же веса,
                   что показывает карточка (аудит P1: оверрайд жил только в UI). */}
                   {Object.keys(taperAttemptOverride).length > 0 && (
-                    <button
+                    <button type="button"
                       onClick={() => {
                         const applyOverrides = (out: LMSBuildOutput): LMSBuildOutput => ({
                           ...out,
@@ -2662,7 +2672,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                   </div>
                   {/* Действия */}
                   <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                    <button
+                    <button type="button"
                       onClick={() => {
                         if (!builtSrc || !taperPlan) return;
                         try {
@@ -2701,7 +2711,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                     >
                       📌 Встроить в план (weeks)
                     </button>
-                    <button
+                    <button type="button"
                       onClick={() => {
                         if (taperPlan) setTaperPlan(refreshMeetAttempts(taperPlan, attemptStrategy));
                       }}
@@ -2717,7 +2727,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                     >
                       🔄 Обновить прикиды
                     </button>
-                    <button
+                    <button type="button"
                       onClick={() => {
                         if (!taperPlan) return;
                         try {
@@ -2758,7 +2768,7 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
                     >
                       🏆 Сохранить как соревновательный
                     </button>
-                    <button
+                    <button type="button"
                       onClick={handlePrintTaperPlan}
                       style={{
                         ...BTN_GHOST,
@@ -2902,6 +2912,15 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
             )}
           </div>
         }
+      />
+      <PLMeetDayModal
+        open={meetDayOpen}
+        onClose={() => setMeetDayOpen(false)}
+        pmSquat={Number(taperActualPm['Присед'] || taperPlannedPm['Присед'] || builtSrc?.weeks[0]?.pmRow?.['Присед']) || 140}
+        pmBench={Number(taperActualPm['Жим лежа'] || taperActualPm['Жим лёжа'] || taperPlannedPm['Жим лежа'] || builtSrc?.weeks[0]?.pmRow?.['Жим лёжа'] || builtSrc?.weeks[0]?.pmRow?.['Жим лежа']) || 100}
+        pmDead={Number(taperActualPm['Становая тяга'] || taperPlannedPm['Становая тяга'] || builtSrc?.weeks[0]?.pmRow?.['Становая тяга']) || 160}
+        bodyWeight={Number(bw) || 80}
+        initialStrategy={attemptStrategy}
       />
     </BbCard>
   );

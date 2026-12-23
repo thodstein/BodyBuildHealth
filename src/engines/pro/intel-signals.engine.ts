@@ -51,6 +51,8 @@ export interface IntelSignalsSnapshot {
   smWeakCount: number | null;
   labSelectedCount: number | null;
   mixSavedCount: number | null;
+  /** PL-Auto: недель до ближайшего соревнования (из he_pl_session.plMeetList). */
+  plMeetWeeksLeft?: number | null;
 }
 
 const JOINT_NAME_RU: Record<string, string> = {
@@ -269,6 +271,17 @@ export function collectIntelSignals(readinessRecovery: number): IntelSignalsSnap
   const mixPresets = readJson<any[]>('he_mix_presets_v1');
   if (Array.isArray(mixPresets) && mixPresets.length > 0) mixSavedCount = mixPresets.length;
 
+  let plMeetWeeksLeft: number | null = null;
+  const plSnap = readJson<any>('he_pl_session');
+  if (plSnap && Array.isArray(plSnap.plMeetList) && plSnap.plMeetList.length > 0) {
+    const valid = plSnap.plMeetList
+      .map((m: any) => Number(m?.weeksToStart))
+      .filter((w: number) => Number.isFinite(w) && w >= 0);
+    if (valid.length > 0) plMeetWeeksLeft = Math.min(...valid);
+  } else if (plSnap && Number.isFinite(Number(plSnap.plWeeksToMeet)) && Number(plSnap.plWeeksToMeet) >= 0) {
+    plMeetWeeksLeft = Number(plSnap.plWeeksToMeet);
+  }
+
   return {
     acwrRatio,
     acwrZone,
@@ -292,6 +305,7 @@ export function collectIntelSignals(readinessRecovery: number): IntelSignalsSnap
     smWeakCount,
     labSelectedCount,
     mixSavedCount,
+    plMeetWeeksLeft,
   };
 }
 
@@ -463,6 +477,22 @@ export function buildIntelDailyBrief(signals: IntelSignalsSnapshot): IntelAction
       detail: 'Проверьте попадание в коридор MEV–MRV и баланс тоннажа',
       ctaLabel: 'Объём-хаб',
       targetTab: 'volume_hub',
+    });
+  }
+
+  if (out.length < 3 && signals.plMeetWeeksLeft != null && signals.plMeetWeeksLeft >= 0) {
+    out.push({
+      id: 'pl-meet-countdown',
+      severity: signals.plMeetWeeksLeft <= 3 ? 'warning' : 'info',
+      icon: '🏁',
+      title: signals.plMeetWeeksLeft === 0 ? 'Неделя соревнований ПЛ!' : `До старта ПЛ: ${signals.plMeetWeeksLeft} нед`,
+      detail:
+        signals.plMeetWeeksLeft <= 3
+          ? 'Проверьте тапер-кривую, опенеры и режим помоста (шаг 2.5 кг)'
+          : 'Сверьте тоннаж, зоны Прилепина и прогресс 1RM по S/B/D',
+      ctaLabel: 'Открыть ПЛ-авто',
+      targetTab: 'pl_auto',
+      division: 'pl',
     });
   }
 

@@ -30,6 +30,9 @@ export interface LMSSelectorInput {
   daysPerWeek?: number; // доступных тренировочных дней
   direction?: 'powerlifting' | 'bench' | 'deadlift_bench' | 'armwrestling' | 'bodybuilding';
   mode?: 'natural' | 'on_course' | 'pct';
+  sex?: 'male' | 'female';
+  age?: number;
+  gear?: 'raw' | 'equipped';
 }
 
 export interface LMSRankedCycle {
@@ -138,15 +141,37 @@ export function rankCycles(input: LMSSelectorInput): LMSRankedCycle[] {
       warnings.push(`уровень «${m.level}» не подходит (Δ=${levelDelta})`);
     }
 
-    // вес тела
+    // вес тела (с учётом пола: женские весовые категории ниже мужских)
     if (m.minBodyWeight != null && input.bodyWeight != null) {
-      if (input.bodyWeight >= m.minBodyWeight) {
+      const adjMinBw = input.sex === 'female' ? Math.round(m.minBodyWeight * 0.78) : m.minBodyWeight;
+      if (input.bodyWeight >= adjMinBw) {
         score += 10;
-        rationale.push(`вес ${input.bodyWeight}кг ≥ минимума ${m.minBodyWeight}кг`);
+        rationale.push(`вес ${input.bodyWeight}кг ≥ минимума ${adjMinBw}кг`);
       } else {
         score -= 15;
-        warnings.push(`вес ${input.bodyWeight}кг ниже минимума ${m.minBodyWeight}кг`);
+        warnings.push(`вес ${input.bodyWeight}кг ниже минимума ${adjMinBw}кг`);
       }
+    }
+
+    // пол: приоритет женских специализированных циклов (cycle-pl-f-base-12)
+    if (input.sex === 'female' && /pl-f-|female|жен/i.test(`${m.id} ${m.title}`)) {
+      score += 18;
+      rationale.push('специализированный цикл для женщин (выше объём/частота и ниже утомление ЦНС)');
+    }
+
+    // Masters (возраст ≥ 40): мягкая рекомендация циклов с умеренной частотой
+    if (input.age != null && input.age >= 40) {
+      if (m.sessionsPerWeek <= 3) {
+        score += 6;
+        rationale.push(`Masters (${input.age} лет): ≤3 дн/нед дают лучшее восстановление`);
+      } else if (m.sessionsPerWeek >= 5) {
+        warnings.push(`Masters (${input.age} лет): высокая частота (${m.sessionsPerWeek} дн/нед) — рассмотрите дополнительный делод`);
+      }
+    }
+
+    // Экипировка (raw vs equipped): совет по перегрузочным вариантам
+    if (input.gear === 'equipped') {
+      rationale.push('Экипировка: добавьте перегрузочные вариации (бруски/слингшот/цепи) только по согласию');
     }
 
     // тренировочные дни

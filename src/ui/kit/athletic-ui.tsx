@@ -226,6 +226,8 @@ export const AthConsentBanner: React.FC<{
   changes?: string[];
   acceptLabel?: string;
   rejectLabel?: string;
+  acceptProps?: React.ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown>;
+  rejectProps?: React.ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown>;
   onAccept: () => void;
   onReject: () => void;
   testId?: string;
@@ -235,6 +237,8 @@ export const AthConsentBanner: React.FC<{
   changes,
   acceptLabel = 'Применить изменения к циклу',
   rejectLabel = 'Оставить исходный цикл',
+  acceptProps,
+  rejectProps,
   onAccept,
   onReject,
   testId,
@@ -253,10 +257,10 @@ export const AthConsentBanner: React.FC<{
       </ul>
     )}
     <div className="ath-consent-banner__actions">
-      <AthButton variant="primary" icon="check" onClick={onAccept}>
+      <AthButton variant="primary" icon="check" onClick={onAccept} {...acceptProps}>
         {acceptLabel}
       </AthButton>
-      <AthButton variant="ghost" icon="x" onClick={onReject}>
+      <AthButton variant="ghost" icon="x" onClick={onReject} {...rejectProps}>
         {rejectLabel}
       </AthButton>
     </div>

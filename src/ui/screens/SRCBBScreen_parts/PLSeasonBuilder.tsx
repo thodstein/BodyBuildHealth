@@ -337,7 +337,8 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
         consents: compConsents,
         taper: taperOpts,
       });
-    } catch {
+    } catch (e) {
+      console.warn('[PLSeasonBuilder] planBetweenCompetitions failed:', e);
       return null;
     }
   }, [seasonMode, meets, compPickMode, compSelections, compConsents, selector, buildOpts, taperOpts]);
@@ -625,7 +626,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {!consented ? (
             <>
-              <button
+              <button type="button"
                 onClick={() => {
                   const next = { ...consents, [idx]: true };
                   setConsents(next);
@@ -635,7 +636,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               >
                 ✓ Согласен, применить {orig}→{slot.weeks}
               </button>
-              <button
+              <button type="button"
                 onClick={() => {
                   const next = { ...consents, [idx]: false };
                   setConsents(next);
@@ -646,7 +647,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               >
                 ✕ Пропустить слот (цикл не меняем)
               </button>
-              <button
+              <button type="button"
                 onClick={() => {
                   setPickMode('manual');
                   saveSeasonStateValue(seasonMode, undefined, 'manual');
@@ -657,7 +658,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               </button>
             </>
           ) : (
-            <button
+            <button type="button"
               onClick={() => {
                 const next = { ...consents, [idx]: false };
                 setConsents(next);
@@ -718,7 +719,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
             </span>
           )}
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 3 }}>
-            <button
+            <button type="button"
               onClick={() => moveSlot(idx, -1)}
               title="Переместить раньше"
               aria-label="Переместить слот раньше"
@@ -726,7 +727,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
             >
               ◀
             </button>
-            <button
+            <button type="button"
               onClick={() => moveSlot(idx, 1)}
               title="Переместить позже"
               aria-label="Переместить слот позже"
@@ -734,7 +735,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
             >
               ▶
             </button>
-            <button
+            <button type="button"
               onClick={() => toggleSlot(idx)}
               title={slot.enabled ? 'Отключить период' : 'Включить период'}
               aria-label={slot.enabled ? 'Отключить период' : 'Включить период'}
@@ -747,7 +748,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               {slot.enabled ? '✓' : '○'}
             </button>
             {slots.length > 1 && (
-              <button
+              <button type="button"
                 onClick={() => removeSlot(idx)}
                 title="Удалить слот"
                 aria-label="Удалить слот"
@@ -779,26 +780,49 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
           />
         </div>
         {slot.enabled && pickMode === 'manual' && (
-          <select
-            value={chosenId}
-            onChange={(e) => {
-              const next = { ...selections, [idx]: e.target.value };
-              setSelections(next);
-              // сбрасываем согласие при смене цикла
-              const nextConsents = { ...consents, [idx]: false };
-              setConsents(nextConsents);
-              saveSeasonStateValue(seasonMode, undefined, undefined, next, nextConsents);
-            }}
-            style={selStyle}
+          <div
+            role="listbox"
             aria-label={`Выбор цикла для периода «${slot.label}»`}
+            style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 176, overflowY: 'auto', marginTop: 6 }}
           >
-            {candidates.length === 0 && <option value="">Нет подходящих циклов в базе</option>}
-            {candidates.map((c) => (
-              <option key={c.cycle.meta.id} value={c.cycle.meta.id}>
-                {c.cycle.meta.title} · {c.cycle.meta.level} · {c.cycle.meta.weeks} нед
-              </option>
-            ))}
-          </select>
+            {candidates.length === 0 && (
+              <div style={{ fontSize: 11, color: 'var(--text-dim, rgba(255,255,255,0.68))', padding: 6 }}>
+                Нет подходящих циклов в базе
+              </div>
+            )}
+            {candidates.map((c) => {
+              const active = chosenId === c.cycle.meta.id;
+              return (
+                <button
+                  key={c.cycle.meta.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    const next = { ...selections, [idx]: c.cycle.meta.id };
+                    setSelections(next);
+                    const nextConsents = { ...consents, [idx]: false };
+                    setConsents(nextConsents);
+                    saveSeasonStateValue(seasonMode, undefined, undefined, next, nextConsents);
+                  }}
+                  style={{
+                    minHeight: 44,
+                    textAlign: 'left',
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    fontSize: 11.5,
+                    fontWeight: active ? 700 : 500,
+                    cursor: 'pointer',
+                    border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                    background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, rgba(255,255,255,0.03))',
+                    color: active ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
+                  }}
+                >
+                  {c.cycle.meta.title} · {c.cycle.meta.level} · {c.cycle.meta.weeks} нед
+                </button>
+              );
+            })}
+          </div>
         )}
         {slot.enabled && chosen && (
           <div style={{ marginTop: 6, fontSize: 10, lineHeight: 1.5, color: '#fff' }}>
@@ -830,7 +854,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
     return (
       <BbFoldCard icon="🏁" accent="#f59e0b" title="Циклы между соревнованиями" defaultOpen style={{ marginTop: 10 }}>
         <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
-          <button
+          <button type="button"
             onClick={() => {
               setCompPickMode('auto');
               saveSeasonStateValue(seasonMode, undefined, undefined, undefined, undefined, 'auto');
@@ -839,7 +863,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
           >
             🤖 Авто-подбор
           </button>
-          <button
+          <button type="button"
             onClick={() => {
               setCompPickMode('manual');
               saveSeasonStateValue(seasonMode, undefined, undefined, undefined, undefined, 'manual');
@@ -875,64 +899,58 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
               </div>
               {compPickMode === 'manual' && (
                 <>
-                  <select
-                    value={seg.cycleId}
-                    onChange={(e) => {
-                      const next = { ...compSelections, [seg.meetId]: e.target.value };
-                      setCompSelections(next);
-                      const nextCons = { ...compConsents, [seg.meetId]: false };
-                      setCompConsents(nextCons);
-                      saveSeasonStateValue(
-                        seasonMode,
-                        undefined,
-                        undefined,
-                        undefined,
-                        undefined,
-                        undefined,
-                        next,
-                        nextCons,
-                      );
-                    }}
-                    style={selStyle}
+                  <div
+                    role="listbox"
                     aria-label={`Выбор цикла для пролёта к «${seg.meetName}»`}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 168, overflowY: 'auto', marginBottom: 6 }}
                   >
-                    {seg.candidates.length === 0 && <option value="">Нет подходящих — выберите из каталога</option>}
-                    {seg.candidates.map((c) => (
-                      <option key={c.cycle.meta.id} value={c.cycle.meta.id}>
-                        {c.cycle.meta.title} · {c.cycle.meta.level} · {c.cycle.meta.weeks} нед
-                      </option>
-                    ))}
-                  </select>
-                  {seg.candidates.length === 0 && (
-                    <select
-                      value={seg.cycleId}
-                      onChange={(e) => {
-                        const next = { ...compSelections, [seg.meetId]: e.target.value };
-                        setCompSelections(next);
-                        const nextCons = { ...compConsents, [seg.meetId]: false };
-                        setCompConsents(nextCons);
-                        saveSeasonStateValue(
-                          seasonMode,
-                          undefined,
-                          undefined,
-                          undefined,
-                          undefined,
-                          undefined,
-                          next,
-                          nextCons,
-                        );
-                      }}
-                      style={{ ...selStyle, marginTop: 4, borderColor: 'rgba(245,158,11,0.4)' }}
-                      aria-label={`Любой цикл из каталога для пролёта к «${seg.meetName}»`}
-                    >
-                      <option value="">Любой цикл из каталога…</option>
-                      {ALL_PL_CYCLES.map((c) => (
-                        <option key={c.meta.id} value={c.meta.id}>
-                          {c.meta.title} · {c.meta.level} · {c.meta.weeks} нед
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                    {seg.candidates.length === 0 && (
+                      <div style={{ fontSize: 11, color: 'var(--text-dim, rgba(255,255,255,0.68))', padding: 6 }}>
+                        Нет подходящих — выберите из каталога ниже
+                      </div>
+                    )}
+                    {(seg.candidates.length > 0 ? seg.candidates.map((c) => c.cycle) : ALL_PL_CYCLES).map((cyc) => {
+                      const active = seg.cycleId === cyc.meta.id;
+                      return (
+                        <button
+                          key={cyc.meta.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            const next = { ...compSelections, [seg.meetId]: cyc.meta.id };
+                            setCompSelections(next);
+                            const nextCons = { ...compConsents, [seg.meetId]: false };
+                            setCompConsents(nextCons);
+                            saveSeasonStateValue(
+                              seasonMode,
+                              undefined,
+                              undefined,
+                              undefined,
+                              undefined,
+                              undefined,
+                              next,
+                              nextCons,
+                            );
+                          }}
+                          style={{
+                            minHeight: 44,
+                            textAlign: 'left',
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            fontSize: 11.5,
+                            fontWeight: active ? 700 : 500,
+                            cursor: 'pointer',
+                            border: active ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, rgba(255,255,255,0.03))',
+                            color: active ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
+                          }}
+                        >
+                          {cyc.meta.title} · {cyc.meta.level} · {cyc.meta.weeks} нед
+                        </button>
+                      );
+                    })}
+                  </div>
                 </>
               )}
               <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
@@ -1000,7 +1018,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {compConsents[seg.meetId] !== true ? (
                       <>
-                        <button
+                        <button type="button"
                           onClick={() => {
                             const next = { ...compConsents, [seg.meetId]: true };
                             setCompConsents(next);
@@ -1019,7 +1037,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                         >
                           ✓ Согласен, применить {seg.cycleWeeks}→{seg.availableWeeks}
                         </button>
-                        <button
+                        <button type="button"
                           onClick={() => {
                             const next = { ...compConsents, [seg.meetId]: false };
                             setCompConsents(next);
@@ -1040,7 +1058,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                         </button>
                       </>
                     ) : (
-                      <button
+                      <button type="button"
                         onClick={() => {
                           const next = { ...compConsents, [seg.meetId]: false };
                           setCompConsents(next);
@@ -1090,7 +1108,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
       style={{ marginTop: 10 }}
       right={
         <>
-          <button
+          <button type="button"
             onClick={() => {
               setSeasonMode('single');
               saveSeasonStateValue('single');
@@ -1099,7 +1117,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
           >
             🎯 Одиночный цикл
           </button>
-          <button
+          <button type="button"
             onClick={() => {
               setSeasonMode('season');
               saveSeasonStateValue('season');
@@ -1130,22 +1148,22 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
           </div>
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
             <span style={{ fontSize: 10, color: '#fff', alignSelf: 'center' }}>＋ Добавить период:</span>
-            <button onClick={() => addSlot('endurance')} style={btnMini}>
+            <button type="button" onClick={() => addSlot('endurance')} style={btnMini}>
               🏃 Выносливость
             </button>
-            <button onClick={() => addSlot('strength')} style={btnMini}>
+            <button type="button" onClick={() => addSlot('strength')} style={btnMini}>
               💪 Сила
             </button>
-            <button onClick={() => addSlot('speed')} style={btnMini}>
+            <button type="button" onClick={() => addSlot('speed')} style={btnMini}>
               ⚡ Скорость
             </button>
-            <button onClick={() => addSlot('peak')} style={btnMini}>
+            <button type="button" onClick={() => addSlot('peak')} style={btnMini}>
               🎯 Пик
             </button>
             <span style={{ fontSize: 9, color: '#fff', alignSelf: 'center' }}>(дубль — напр. сила→скорость→сила)</span>
           </div>
           <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-            <button
+            <button type="button"
               onClick={() => {
                 setPickMode('auto');
                 saveSeasonStateValue(seasonMode, undefined, 'auto');
@@ -1154,7 +1172,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
             >
               🤖 Авто-подбор циклов
             </button>
-            <button
+            <button type="button"
               onClick={() => {
                 setPickMode('manual');
                 saveSeasonStateValue(seasonMode, undefined, 'manual');
@@ -1192,7 +1210,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
             </div>
           )}
           {renderCompGap()}
-          <button
+          <button type="button"
             onClick={() => {
               saveSeasonState();
               buildSeason();

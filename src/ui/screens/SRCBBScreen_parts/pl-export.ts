@@ -214,11 +214,22 @@ export function buildMobileDownloadUrl(
   return `${base}#pl-download-${ext}-${b64}`;
 }
 
+import { isNativeApp } from '../../../core/app-platform';
+import { saveBlobApk, printHtmlApk } from '../../../core/apk-share';
+
 /** Сохранение файла на устройство.
- * Телефон: открываем файл в браузере телефона (tg.openLink / window.open),
- * там скачивание работает (в WebView Telegram прямое скачивание запрещено).
+ * APK (Capacitor): Documents + Share через saveBlobApk.
+ * Телефон (TG/web): открываем файл в браузере телефона (tg.openLink / window.open).
  * ПК/десктоп: системный picker → share файла → классическое скачивание. */
 export async function saveFileToDevice(blob: Blob, filename: string): Promise<FileSaveResult> {
+  if (isNativeApp()) {
+    try {
+      const outcome = await saveBlobApk(filename, blob);
+      if (outcome !== 'failed') return 'shared';
+    } catch (e) {
+      console.warn('[pl-export] saveBlobApk failed:', e);
+    }
+  }
   if (detectMobile()) {
     try {
       const b64 = await blobToBase64(blob);
@@ -454,6 +465,10 @@ export function buildPLPrintHtml(
  * window.open заблокирован (null) — открываем встроенный просмотр с кнопкой
  * «Печать» и копированием текста. Возвращает true, если окно печати открыто. */
 export function printPLHtml(html: string, opts?: { title?: string; text?: string }): boolean {
+  if (isNativeApp()) {
+    void printHtmlApk(html, `${(opts?.title ?? 'pl-plan').replace(/[^\wа-яё-]+/gi, '_')}.html`, opts?.text);
+    return true;
+  }
   let w: Window | null = null;
   try {
     w = window.open('', '_blank');
