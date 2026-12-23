@@ -9,6 +9,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ruCount, RU_PLATES } from '../../../engines/ru-plural';
 import { calculatePlates, getPlateLoadingOrder, warmupPlateSequence, reversePlateWeight, nearestLoadable, percentTargets, loadPlateHistory, pushPlateHistory, loadPlateLocations, savePlateLocation, removePlateLocation, getActivePlateLocationId, setActivePlateLocationId, type WeightUnit, type PlateInventory, type PlateLocation } from '../../../engines/gym-competition.engine';
 import { PopupNumber, PopupSelect, ExpandableCard, MetricCard } from '../SRCBBScreen_parts/TrainingPopups';
+import { consumePendingPlateWeight } from '../../../engines/pro/intel-signals.engine';
+import { copyOrShareText } from '../../../core/apk-share';
 
 const ACCENT = '#00e68a';
 const DIM = '#fff';
@@ -139,6 +141,14 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
     if (initialWeight && initialWeight > 0) setTargetWeight(kgToDisplay(initialWeight, unitRef.current));
   }, [initialWeight]);
 
+  // Сквозной переход 1RM -> Блины (вес передаётся через intel-signals.engine)
+  useEffect(() => {
+    const pending = consumePendingPlateWeight();
+    if (pending && pending > 0) {
+      setTargetWeight(kgToDisplay(pending, unitRef.current));
+    }
+  }, []);
+
   // Синхронизация селектора упражнений (проведение тренировки)
   useEffect(() => {
     if (!exerciseOptions || exerciseOptions.length === 0) return;
@@ -217,7 +227,7 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <div style={H}>🧮 Калькулятор блинов</div>
         {onApply && (
-          <button onClick={handleApply} disabled={applied}
+          <button type="button" onClick={handleApply} disabled={applied}
             style={{ padding: '8px 16px', borderRadius: 8, border: 'none', fontWeight: 700, fontSize: 12, cursor: applied ? 'default' : 'pointer', background: applied ? 'rgba(0,230,138,0.2)' : ACCENT, color: applied ? ACCENT : '#000', transition: 'all .2s' }}>
             {applied ? '✓ Применено' : (applyLabel || '✅ Применить к плану')}
           </button>
@@ -237,8 +247,8 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {locations.map(l => (
             <span key={l.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 4px 4px 10px', borderRadius: 8, border: activeLocId === l.id ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.10)', background: activeLocId === l.id ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)' }}>
-              <button onClick={() => applyLocation(l)} style={{ background: 'transparent', border: 'none', color: activeLocId === l.id ? ACCENT : '#fff', cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 36 }}>📍 {l.name} · {l.barWeight}</button>
-              <button onClick={() => {
+              <button type="button" onClick={() => applyLocation(l)} style={{ background: 'transparent', border: 'none', color: activeLocId === l.id ? ACCENT : '#fff', cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 36 }}>📍 {l.name} · {l.barWeight}</button>
+              <button type="button" onClick={() => {
                 const rest = removePlateLocation(l.id);
                 setLocations(rest);
                 if (activeLocId === l.id) { setActiveLocId(null); setActivePlateLocationId(null); }
@@ -246,21 +256,21 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
             </span>
           ))}
           {!showLocForm ? (
-            <button onClick={() => { setLocName(''); setShowLocForm(true); }} style={{ padding: '6px 12px', borderRadius: 8, border: '1px dashed rgba(0,230,138,0.35)', background: 'transparent', color: ACCENT, cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 36 }}>＋ Локация</button>
+            <button type="button" onClick={() => { setLocName(''); setShowLocForm(true); }} style={{ padding: '6px 12px', borderRadius: 8, border: '1px dashed rgba(0,230,138,0.35)', background: 'transparent', color: ACCENT, cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 36 }}>＋ Локация</button>
           ) : (
             <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
               <input type="text" value={locName} onChange={e => setLocName(e.target.value)} placeholder="Дом / Зал" style={{ width: 110, background: '#18181b', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '8px', fontSize: 12 }} />
-              <button onClick={() => {
+              <button type="button" onClick={() => {
                 const loc: PlateLocation = { id: 'loc' + Date.now(), name: locName.trim() || 'Зал', barWeight, plates: customPlates, collars, inventoryText };
                 setLocations(savePlateLocation(loc));
                 applyLocation(loc);
                 setShowLocForm(false);
               }} style={{ padding: '8px 12px', borderRadius: 6, border: 'none', background: ACCENT, color: '#000', cursor: 'pointer', fontWeight: 700, fontSize: 11 }}>OK</button>
-              <button onClick={() => setShowLocForm(false)} style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: '#fff', cursor: 'pointer', fontSize: 11 }}>✕</button>
+              <button type="button" onClick={() => setShowLocForm(false)} style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: '#fff', cursor: 'pointer', fontSize: 11 }}>✕</button>
             </span>
           )}
           {activeLocId && (
-            <button onClick={saveToLocation} title="Записать текущие гриф/блины/замки в активную локацию" style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid rgba(59,130,246,0.3)', background: 'rgba(59,130,246,0.08)', color: '#60a5fa', cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 36 }}>💾 В локацию</button>
+            <button type="button" onClick={saveToLocation} title="Записать текущие гриф/блины/замки в активную локацию" style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid rgba(59,130,246,0.3)', background: 'rgba(59,130,246,0.08)', color: '#60a5fa', cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 36 }}>💾 В локацию</button>
           )}
         </div>
       </div>
@@ -306,7 +316,7 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-          <button onClick={() => setReverseMode(v => !v)} style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(168,85,247,0.3)', background: reverseMode ? 'rgba(168,85,247,0.15)' : 'rgba(168,85,247,0.06)', color: '#a855f7', cursor: 'pointer', fontWeight: 700, fontSize: 11 }}>
+          <button type="button" onClick={() => setReverseMode(v => !v)} style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(168,85,247,0.3)', background: reverseMode ? 'rgba(168,85,247,0.15)' : 'rgba(168,85,247,0.06)', color: '#a855f7', cursor: 'pointer', fontWeight: 700, fontSize: 11 }}>
             {reverseMode ? '✓ Обратный режим: что на штанге?' : '⇄ Обратный режим: что на штанге?'}
           </button>
         </div>
@@ -315,14 +325,14 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
             <div style={{ fontSize: 10, color: DIM, marginBottom: 6 }}>Тап — +блин на сторону, повторный ряд — сброс. Итого: <b style={{ color: '#a855f7' }}>{reverseTotal} {unitLabel}</b></div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {availablePlates.map(p => (
-                <button key={p} onClick={() => setReverseStack(prev => {
+                <button type="button" key={p} onClick={() => setReverseStack(prev => {
                   const f = prev.find(x => x.plate === p);
                   if (f) return prev.map(x => x.plate === p ? { ...x, count: x.count + 1 } : x);
                   return [...prev, { plate: p, count: 1 }];
                 })} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>{p}</button>
               ))}
-              <button onClick={() => setReverseStack([])} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', cursor: 'pointer', fontSize: 11 }}>Сброс</button>
-              <button onClick={() => setTargetWeight(reverseTotal)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(0,230,138,0.3)', background: 'rgba(0,230,138,0.08)', color: ACCENT, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>→ В целевой вес</button>
+              <button type="button" onClick={() => setReverseStack([])} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', cursor: 'pointer', fontSize: 11 }}>Сброс</button>
+              <button type="button" onClick={() => setTargetWeight(reverseTotal)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(0,230,138,0.3)', background: 'rgba(0,230,138,0.08)', color: ACCENT, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>→ В целевой вес</button>
             </div>
           </div>
         )}
@@ -335,7 +345,7 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
               const w = unit === 'metric' ? p.kg : p.lb;
               const label = id === 'men_olympic' ? 'Ол.' : id === 'women_olympic' ? 'Жен.' : id === 'ez_curl' ? 'EZ' : id === 'trap_bar' ? 'Трап' : id === 'ssb' ? 'SSB' : id === 'swiss_bar' ? 'Swiss' : id === 'technique' ? 'Техн.' : 'Станд.';
               return (
-                <button key={id} onClick={() => applyBarPreset(id)}
+                <button type="button" key={id} onClick={() => applyBarPreset(id)}
                   style={{ padding: '3px 8px', borderRadius: 6, fontSize: 10, fontWeight: 600, cursor: 'pointer', border: barId === id ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.08)', background: barId === id ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.02)', color: barId === id ? ACCENT : '#fff' }}>
                   {label} {w}
                 </button>
@@ -348,14 +358,14 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
             <input type="number" min={0} max={1000} placeholder={`1ПМ (${unitLabel})`} value={oneRM || ''} onChange={e => setOneRM(+e.target.value || 0)} style={{ width: 70, background: '#18181b', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 6, padding: '5px 6px', fontSize: 10, textAlign: 'center' }} />
             <span style={{ fontSize: 10, color: DIM }}>1ПМ для расчёта рабочего веса по проценту</span>
-            {oneRM > 0 && <button onClick={() => setOneRM(0)} style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 10 }}>✕</button>}
+            {oneRM > 0 && <button type="button" onClick={() => setOneRM(0)} style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 10 }}>✕</button>}
           </div>
           {oneRM > 0 && pctTable.length > 0 && (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {pctTable.map(p => {
                 const ok = calculatePlates(p.weight, effectiveBarWeight, wUnit, availablePlates, plateOpts).deviation === 0;
                 return (
-                  <button key={p.pct} onClick={() => setTargetWeight(p.weight)} title={`${p.weight} ${unitLabel}${ok ? ' — собирается точно' : ' — nearest см. сводку'}`} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(59,130,246,0.2)', background: 'rgba(59,130,246,0.06)', color: '#60a5fa', cursor: 'pointer', fontSize: 10, fontWeight: 600 }}>
+                  <button type="button" key={p.pct} onClick={() => setTargetWeight(p.weight)} title={`${p.weight} ${unitLabel}${ok ? ' — собирается точно' : ' — nearest см. сводку'}`} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(59,130,246,0.2)', background: 'rgba(59,130,246,0.06)', color: '#60a5fa', cursor: 'pointer', fontSize: 10, fontWeight: 600 }}>
                     {p.pct}%{ok ? '' : '≈'}
                   </button>
                 );
@@ -368,7 +378,7 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
             <div style={{ fontSize: 10, color: DIM, marginBottom: 3 }}>Доступные блины (через запятую, {unitLabel})</div>
             <input type="text" value={customPlates} placeholder="напр.: 25,20,15,10,5,2.5" onChange={e => setCustomPlates(e.target.value)} style={{ background: '#18181b', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '10px', minHeight: 40, width: '100%', boxSizing: 'border-box' as const, fontSize: 12 }} />
           </div>
-          {customPlates.trim() && <button onClick={() => setCustomPlates('')} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(239,68,68,0.2)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', cursor: 'pointer', fontSize: 10, whiteSpace: 'nowrap' }}>Сброс</button>}
+          {customPlates.trim() && <button type="button" onClick={() => setCustomPlates('')} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(239,68,68,0.2)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', cursor: 'pointer', fontSize: 10, whiteSpace: 'nowrap' }}>Сброс</button>}
         </div>
         <div style={{ ...SMALL, marginTop: 6, color: ACCENT }}>≈ альтернативная система: {displayAlt}</div>
         {weightHistory.length > 0 && (
@@ -376,7 +386,7 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
             <div style={{ fontSize: 10, color: DIM, marginBottom: 4 }}>🕘 Недавние веса (тап — recall)</div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {weightHistory.map(w => (
-                <button key={w} onClick={() => setTargetWeight(w)}
+                <button type="button" key={w} onClick={() => setTargetWeight(w)}
                   style={{ padding: '6px 10px', borderRadius: 6, border: targetWeight === w ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.10)', background: targetWeight === w ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)', color: targetWeight === w ? ACCENT : '#fff', cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 36 }}>
                   {w}
                 </button>
@@ -406,8 +416,8 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
         <div style={{ ...CARD, background: 'rgba(245,158,11,0.05)', borderColor: 'rgba(245,158,11,0.2)' }}>
           <div style={{ fontSize: 11, color: '#f59e0b', fontWeight: 700 }}>⚠ Точно не собирается (отклонение {plates.deviation > 0 ? '+' : ''}{plates.deviation} {unitLabel}). Ближайшие:</div>
           <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-            {nearest.down !== null && <button onClick={() => setTargetWeight(nearest.down!)} style={{ flex: 1, padding: 10, borderRadius: 8, border: '1px solid rgba(245,158,11,0.3)', background: 'rgba(245,158,11,0.08)', color: '#f59e0b', cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>↓ {nearest.down} {unitLabel}</button>}
-            {nearest.up !== null && <button onClick={() => setTargetWeight(nearest.up!)} style={{ flex: 1, padding: 10, borderRadius: 8, border: '1px solid rgba(245,158,11,0.3)', background: 'rgba(245,158,11,0.08)', color: '#f59e0b', cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>↑ {nearest.up} {unitLabel}</button>}
+            {nearest.down !== null && <button type="button" onClick={() => setTargetWeight(nearest.down!)} style={{ flex: 1, padding: 10, borderRadius: 8, border: '1px solid rgba(245,158,11,0.3)', background: 'rgba(245,158,11,0.08)', color: '#f59e0b', cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>↓ {nearest.down} {unitLabel}</button>}
+            {nearest.up !== null && <button type="button" onClick={() => setTargetWeight(nearest.up!)} style={{ flex: 1, padding: 10, borderRadius: 8, border: '1px solid rgba(245,158,11,0.3)', background: 'rgba(245,158,11,0.08)', color: '#f59e0b', cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>↑ {nearest.up} {unitLabel}</button>}
           </div>
         </div>
       )}
@@ -491,14 +501,39 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
         </div>
       </div>
 
-      {/* 🔥 Разминка */}
-      <ExpandableCard title="🔥 Разминка к рабочему весу" accent={ACCENT} short="Разминочные подходы к рабочему весу">
-        {warmup.map(w => (
-          <div key={w.set} style={ROW}>
-            <span>Сет {w.set}: <b style={{ color: ACCENT }}>{w.weight} {unitLabel}</b> × {w.reps}</span>
-            <span style={{ color: '#fff' }}>{w.plates} · отдых {w.restMin} мин</span>
-          </div>
-        ))}
+      {/* 🔥 Разминка с умным перевешиванием блинов */}
+      <ExpandableCard title="🔥 Разминка к рабочему весу" accent={ACCENT} short="Разминочные подходы и подсказки по перевешиванию блинов">
+        {warmup.map((w, idx) => {
+          const prevW = idx > 0 ? warmup[idx - 1].weight : effectiveBarWeight;
+          const prevMap = new Map<number, number>();
+          for (const p of calculatePlates(prevW, effectiveBarWeight, wUnit, availablePlates, plateOpts).platesPerSide) {
+            prevMap.set(p.plate, p.count);
+          }
+          const curMap = new Map<number, number>();
+          for (const p of calculatePlates(w.weight, effectiveBarWeight, wUnit, availablePlates, plateOpts).platesPerSide) {
+            curMap.set(p.plate, p.count);
+          }
+          const allSizes = Array.from(new Set([...prevMap.keys(), ...curMap.keys()])).sort((a, b) => b - a);
+          const diffs: string[] = [];
+          for (const sz of allSizes) {
+            const d = (curMap.get(sz) || 0) - (prevMap.get(sz) || 0);
+            if (d > 0) diffs.push(`+${d}×${sz}`);
+            else if (d < 0) diffs.push(`${d}×${sz}`);
+          }
+          return (
+            <div key={w.set} style={{ ...ROW, flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Сет {w.set}: <b style={{ color: ACCENT }}>{w.weight} {unitLabel}</b> × {w.reps}</span>
+                <span style={{ color: '#fff', fontSize: 10 }}>{w.plates} · отдых {w.restMin} мин</span>
+              </div>
+              {diffs.length > 0 && (
+                <div style={{ fontSize: 10, color: '#93c5fd' }}>
+                  🔄 На сторону: {diffs.join(' · ')}
+                </div>
+              )}
+            </div>
+          );
+        })}
         <div style={{ ...SMALL, marginTop: 6 }}>Рабочий: <b style={{ color: ACCENT }}>{targetWeight} {unitLabel}</b></div>
       </ExpandableCard>
 
@@ -507,11 +542,11 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
         <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 8 }}>💾 Пресеты и экспорт</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           {!showPresetForm ? (
-            <button onClick={() => { setPresetName(`Вес ${targetWeight} ${unitLabel}`); setShowPresetForm(true); }} style={{ padding: '6px 12px', borderRadius: 6, border: `1px solid ${ACCENT}33`, background: `${ACCENT}0d`, color: ACCENT, cursor: 'pointer', fontWeight: 600, fontSize: 11 }}>＋ Сохранить</button>
+            <button type="button" onClick={() => { setPresetName(`Вес ${targetWeight} ${unitLabel}`); setShowPresetForm(true); }} style={{ padding: '6px 12px', borderRadius: 6, border: `1px solid ${ACCENT}33`, background: `${ACCENT}0d`, color: ACCENT, cursor: 'pointer', fontWeight: 600, fontSize: 11 }}>＋ Сохранить</button>
           ) : (
             <div style={{ display: 'flex', gap: 6, flex: 1, alignItems: 'center' }}>
               <input type="text" value={presetName} onChange={e => setPresetName(e.target.value)} placeholder="Название пресета" style={{ flex: 1, background: '#18181b', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '8px 10px', fontSize: 12 }} />
-              <button onClick={() => {
+              <button type="button" onClick={() => {
                 const name = presetName.trim() || `Вес ${targetWeight} ${unitLabel}`;
                 const item = { id: Date.now(), name, unit, barWeight, targetWeight, plates: customPlates, collars };
                 const arr = [item, ...savedPresets].slice(0, 20);
@@ -519,10 +554,10 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
                 try { localStorage.setItem('he_plate_presets', JSON.stringify(arr)); } catch { /* ignore */ }
                 setShowPresetForm(false);
               }} style={{ padding: '8px 14px', borderRadius: 6, border: 'none', background: ACCENT, color: '#000', cursor: 'pointer', fontWeight: 700, fontSize: 11 }}>OK</button>
-              <button onClick={() => setShowPresetForm(false)} style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: '#fff', cursor: 'pointer', fontSize: 11 }}>✕</button>
+              <button type="button" onClick={() => setShowPresetForm(false)} style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: '#fff', cursor: 'pointer', fontSize: 11 }}>✕</button>
             </div>
           )}
-          <button onClick={() => {
+          <button type="button" onClick={() => {
             const lines: string[] = [];
             lines.push('=== Калькулятор блинов — Отчёт ===');
             lines.push(`Дата: ${new Date().toLocaleDateString('ru-RU')}`);
@@ -539,14 +574,14 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
             lines.push('');
             lines.push('Разминка:');
             warmup.forEach(w => lines.push(`  Сет ${w.set}: ${w.weight} ${unitLabel} × ${w.reps}`));
-            navigator.clipboard?.writeText(lines.join('\n')).catch(() => {});
-          }} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(168,85,247,0.3)', background: 'rgba(168,85,247,0.08)', color: '#a855f7', cursor: 'pointer', fontWeight: 600, fontSize: 11 }}>📋 Экспорт</button>
+            void copyOrShareText(lines.join('\n'), 'Калькулятор блинов — Отчёт');
+          }} style={{ minHeight: 44, padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(168,85,247,0.3)', background: 'rgba(168,85,247,0.08)', color: '#a855f7', cursor: 'pointer', fontWeight: 600, fontSize: 11 }}>📋 Экспорт</button>
         </div>
         {savedPresets.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {savedPresets.map(p => (
               <div key={p.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 6, background: 'rgba(255,255,255,0.02)', borderRadius: 6, border: '1px solid rgba(255,255,255,0.04)' }}>
-                <button onClick={() => {
+                <button type="button" onClick={() => {
                   if (p.unit === 'metric' && unit !== 'metric') { setUnit('metric'); setBarWeight(p.barWeight); setTargetWeight(p.targetWeight); }
                   else if (p.unit === 'imperial' && unit !== 'imperial') { setUnit('imperial'); setBarWeight(p.barWeight); setTargetWeight(p.targetWeight); }
                   else { setBarWeight(p.barWeight); setTargetWeight(p.targetWeight); }
@@ -556,7 +591,7 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
                   <strong style={{ color: ACCENT }}>{p.name}</strong>
                   <span style={{ color: '#fff', marginLeft: 6 }}>{p.targetWeight} {p.unit === 'metric' ? 'кг' : 'фн'} · гриф {p.barWeight}</span>
                 </button>
-                <button onClick={() => {
+                <button type="button" onClick={() => {
                   const arr = savedPresets.filter(x => x.id !== p.id);
                   setSavedPresets(arr);
                   try { localStorage.setItem('he_plate_presets', JSON.stringify(arr)); } catch { /* ignore */ }

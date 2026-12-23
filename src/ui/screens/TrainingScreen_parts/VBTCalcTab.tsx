@@ -284,7 +284,7 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
           <span style={{ color: '#3b82f6', fontWeight: 800 }}>{hubVal} кг{lift === 'row' ? ' (оценка ≈55% тяги)' : ''}</span>
           <span style={{ color: '#fff' }}>· e1RM сейчас {e1RM} кг</span>
           {hubVal !== e1RM && (
-            <button
+            <button type="button"
               onClick={() => setE1RM(hubVal)}
               style={{ marginLeft: 'auto', padding: '4px 8px', borderRadius: 8, border: '1px solid rgba(59,130,246,0.3)', background: 'rgba(59,130,246,0.12)', color: '#3b82f6', fontWeight: 700, fontSize: 10, cursor: 'pointer' }}
             >
@@ -353,15 +353,32 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
           </div>
         )}
         {velEst ? (
-          <div style={ROWStyle(ACCENT)}>
-            <span style={{ color: '#fff' }}>Прогноз <b style={{ color: ACCENT }}>e1RM</b> (групповой профиль{metric === 'peak' ? ', peak×0.9' : ''}):</span>
-            <span><b style={{ color: ACCENT }}>{velEst.e1RM} кг</b> · %1RM = <b>{Math.round(velEst.pct1RM * 100)}%</b>{personalE1RM != null ? <span style={{ color: '#fff' }}> · личный <b style={{ color: '#3b82f6' }}>{personalE1RM} кг</b></span> : null}</span>
-          </div>
+          <>
+            <div style={ROWStyle(ACCENT)}>
+              <span style={{ color: '#fff' }}>Прогноз <b style={{ color: ACCENT }}>e1RM</b> (групповой профиль{metric === 'peak' ? ', peak×0.9' : ''}):</span>
+              <span><b style={{ color: ACCENT }}>{velEst.e1RM} кг</b> · %1RM = <b>{Math.round(velEst.pct1RM * 100)}%</b>{personalE1RM != null ? <span style={{ color: '#fff' }}> · личный <b style={{ color: '#3b82f6' }}>{personalE1RM} кг</b></span> : null}</span>
+            </div>
+            {e1RM > 0 && (() => {
+              const pctNow = Math.max(0.3, Math.min(1.0, measuredWeight / e1RM));
+              const expected = calibration && calQuality === 'ok' && !calStale?.stale
+                ? expectedVelocityFromCalib(calibration, pctNow) ?? velocityForPct(lift, pctNow)
+                : velocityForPct(lift, pctNow);
+              const factV = adjV(safeVelocity(measuredVelocity));
+              const deltaV = Math.round((factV - expected) * 100) / 100;
+              const col = deltaV >= 0.04 ? '#22c55e' : deltaV <= -0.05 ? '#ef4444' : '#60a5fa';
+              const tag = deltaV >= 0.04 ? '↑ прирост скорости / свежесть' : deltaV <= -0.05 ? '↓ замедление / утомление' : '≈ в коридоре профиля';
+              return (
+                <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, background: `${col}14`, border: `1px solid ${col}40`, fontSize: 10, color: col, fontWeight: 700 }}>
+                  📊 Сдвиг LVP на {measuredWeight} кг ({Math.round(pctNow * 100)}%): факт {factV.toFixed(2)} vs ожидание {expected.toFixed(2)} м/с ({deltaV >= 0 ? '+' : ''}{deltaV.toFixed(2)} м/с) · {tag}
+                </div>
+              );
+            })()}
+          </>
         ) : (
           <div style={SMALL}>Введите скорость 0.05–2.5 м/с и вес → прогноз e1RM (через профиль «нагрузка–скорость» для {LIFT_RU[lift]}).</div>
         )}
         {velEst && onHubPatch && (
-          <button
+          <button type="button"
             onClick={() => {
               const patch: any = {};
               if (lift === 'squat') patch.squat = velEst.e1RM;
@@ -486,7 +503,7 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
       {(lift === 'squat' || lift === 'bench' || lift === 'deadlift' || lift === 'ohp') && (
         <div style={{ marginTop: 8, padding: 12, borderRadius: 12, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)' }}>
           <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>🔗 Применить e1RM ({LIFT_RU[lift]} = {e1RM} кг) как ПМ движения к планировщику и хабу.</div>
-          <button
+          <button type="button"
             onClick={() => {
               if (onHubPatch) {
                 const patch: any = {};

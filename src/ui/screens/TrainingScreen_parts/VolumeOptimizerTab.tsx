@@ -53,6 +53,8 @@ import {
   PerMuscleList,
   VolumeConveyorCard,
 } from './volume-optimizer-parts';
+import { isCapacitorNative } from '../../../core/app-platform';
+import { saveTextFile } from '../../../core/native-bridge';
 
 const ACCENT = '#00e68a';
 const DIM_ = '#fff';
@@ -463,7 +465,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
   const weekTabs = [];
   for (let w = 1; w <= mesoWeeks; w++) {
     weekTabs.push(
-      <button
+      <button type="button"
         key={w}
         onClick={() => setActiveWeek(w)}
         style={{
@@ -537,7 +539,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
         </div>
         <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', paddingBottom: 2, flexWrap: 'wrap' }}>
           {weekTabs}
-          <button
+          <button type="button"
             onClick={() => setActiveWeek('all')}
             style={{
               padding: '4px 10px',
@@ -552,7 +554,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
           >
             Все
           </button>
-          <button
+          <button type="button"
             onClick={generateProgression}
             style={{
               padding: '6px 12px',
@@ -632,7 +634,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
                     onChange={(v) => upd(row.id, 'exerciseId', v)}
                   />
                 </div>
-                <button
+                <button type="button"
                   onClick={() => delRow(row.id)}
                   style={{
                     padding: '6px 10px',
@@ -734,7 +736,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
             </div>
           );
         })}
-        <button
+        <button type="button"
           onClick={addRow}
           style={{
             width: '100%',
@@ -1016,7 +1018,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
             <div style={{ marginTop: 10 }}>
               <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
                 {(['hypertrophy', 'strength'] as const).map((g) => (
-                  <button
+                  <button type="button"
                     key={g}
                     onClick={() => setSfrGoal(g)}
                     aria-pressed={sfrGoal === g}
@@ -1071,7 +1073,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
                         <span style={{ ...BADGE('#22c55e') }}>SFR {opt.sfr.toFixed(2)}</span>
                         <span style={{ fontSize: 10, color: DIM_ }}>{opt.reason}</span>
                         {i === 0 && (
-                          <button
+                          <button type="button"
                             onClick={() => applySwap(s.currentExerciseId, opt.exerciseId)}
                             style={{
                               marginLeft: 'auto',
@@ -1246,25 +1248,30 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
           },
           onHtml: () => {
             try {
+              const html = buildVolumeHtml(
+                rows.map((r) => ({
+                  exerciseId: r.exerciseId,
+                  day: r.day,
+                  week: r.week,
+                  weight: r.weight,
+                  reps: r.reps,
+                  sets: r.sets,
+                  rpe: r.rpe,
+                })),
+                { level },
+              );
+              if (isCapacitorNative()) {
+                saveTextFile(`volume-${Date.now()}.html`, html)
+                  .then((ok) => setFlash(ok ? '📥 HTML сохранён / Share' : '⚠ Не удалось сохранить HTML'))
+                  .catch(() => setFlash('⚠ Не удалось сохранить HTML'));
+                return;
+              }
               const w = window.open('', '_blank');
               if (!w) {
                 setFlash('🖨 Всплывающие окна заблокированы');
                 return;
               }
-              w.document.write(
-                buildVolumeHtml(
-                  rows.map((r) => ({
-                    exerciseId: r.exerciseId,
-                    day: r.day,
-                    week: r.week,
-                    weight: r.weight,
-                    reps: r.reps,
-                    sets: r.sets,
-                    rpe: r.rpe,
-                  })),
-                  { level },
-                ),
-              );
+              w.document.write(html);
               w.document.close();
               w.print();
             } catch {
@@ -1289,7 +1296,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
           <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
             🔗 Применить к планировщику: целевой объём (MAV) по группам мышц.
           </div>
-          <button
+          <button type="button"
             onClick={() => {
               const sets: Record<string, number> = {};
               analysis.perMuscle.forEach((m) => {

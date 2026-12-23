@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { EXERCISE_CATALOG, getExerciseById } from '../../../core/exercise-catalog';
+import { copyOrShareText } from '../../../core/apk-share';
 import { PopupSelect, PopupNumber, MetricCard } from '../SRCBBScreen_parts/TrainingPopups';
 import { PRILEPIN_TABLE, tonnageRowResult, inolScopeVerdict, estimatedMpv } from '../../../engines/tonnage-prilepin.engine';
 import type { ProExerciseRow } from '../../../engines/volume-optimizer-pro.engine';
@@ -138,12 +139,12 @@ export const TonnageCalcTab: React.FC<TonnageCalcTabProps> = ({ sharedRows, onSh
 
       <div style={CARD}>
         <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-          <button onClick={addRow} style={{ flex: 1, padding: 8, borderRadius: 8, border: '1px solid rgba(0,230,138,0.3)', background: 'rgba(0,230,138,0.06)', color: ACCENT, cursor: 'pointer', fontWeight: 700, fontSize: 11 }}>＋ Добавить упражнение</button>
+          <button type="button" onClick={addRow} style={{ flex: 1, padding: 8, borderRadius: 8, border: '1px solid rgba(0,230,138,0.3)', background: 'rgba(0,230,138,0.06)', color: ACCENT, cursor: 'pointer', fontWeight: 700, fontSize: 11 }}>＋ Добавить упражнение</button>
         </div>
         {maxWeek > 1 && (
           <div style={{ display: 'flex', gap: 4, marginBottom: 8, flexWrap: 'wrap' }}>
             {(['all', ...Array.from({ length: maxWeek }, (_, i) => i + 1)] as Array<'all' | number>).map(w => (
-              <button key={String(w)} onClick={() => setActiveWeek(w)}
+              <button type="button" key={String(w)} onClick={() => setActiveWeek(w)}
                 style={{ padding: '6px 10px', borderRadius: 6, border: activeWeek === w ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.10)', background: activeWeek === w ? 'rgba(0,230,138,0.10)' : 'transparent', color: activeWeek === w ? ACCENT : '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', minHeight: 36 }}>
                 {w === 'all' ? 'Все' : `Н${w}`}
               </button>
@@ -169,7 +170,7 @@ export const TonnageCalcTab: React.FC<TonnageCalcTabProps> = ({ sharedRows, onSh
             <div style={{ flex: '1 1 72px', minWidth: 72 }}>
               <PopupNumber label="1ПМ" value={row.oneRM ?? 0} min={0} suffix=" кг" hint="0 = общий 1ПМ" onChange={v => upd(row.id, 'oneRM', v === 0 ? undefined : v)} />
             </div>
-            <button onClick={() => delRow(row.id)} style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444', borderRadius: 8, cursor: 'pointer', fontSize: 12, padding: '9px 10px', minHeight: 38, alignSelf: 'flex-end' }}>✕</button>
+            <button type="button" onClick={() => delRow(row.id)} style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444', borderRadius: 8, cursor: 'pointer', fontSize: 12, padding: '9px 10px', minHeight: 38, alignSelf: 'flex-end' }}>✕</button>
             {(() => {
               const res = memo.rowResults[row.id];
               if (!res) return null;
@@ -265,12 +266,12 @@ export const TonnageCalcTab: React.FC<TonnageCalcTabProps> = ({ sharedRows, onSh
       </div>
 
       <div style={CARD}>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={handleSave} style={{ flex: 1, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, opacity: saved ? 0.4 : 1, transition: 'all 0.2s' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={handleSave} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, opacity: saved ? 0.4 : 1, transition: 'all 0.2s' }}>
             {saved ? '✓ Сохранено' : '💾 Сохранить'}
           </button>
-          <button onClick={handleLoad} style={{ flex: 1, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#3b82f6,#2563eb)', color: '#fff', fontWeight: 800, fontSize: 12 }}>📂 Загрузить</button>
-          <button onClick={() => {
+          <button type="button" onClick={handleLoad} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#3b82f6,#2563eb)', color: '#fff', fontWeight: 800, fontSize: 12 }}>📂 Загрузить</button>
+          <button type="button" onClick={() => {
             const lines = rows.map(r => {
               const res = memo.rowResults[r.id];
               const ex = getExerciseById(r.exerciseId);
@@ -278,11 +279,23 @@ export const TonnageCalcTab: React.FC<TonnageCalcTabProps> = ({ sharedRows, onSh
               return res?.inol !== null && res?.inol !== undefined ? `${base} · INOL ${res.inol.toFixed(2)} (${res.zone!.id})` : base;
             });
             lines.push(`Итого: ${memo.totalTonnage.toLocaleString()} кг·повт · INOL ${memo.totalInol.toFixed(2)}`);
-            navigator.clipboard?.writeText(lines.join('\n')).catch(() => {});
+            void copyOrShareText(lines.join('\n'), 'Сводка INOL');
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-          }} style={{ flex: 1, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 12 }}>📋 {copied ? 'Скопировано' : 'Сводка INOL'}</button>
+          }} style={{ flex: 1, minHeight: 44, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 12 }}>📋 {copied ? 'Скопировано' : 'Сводка INOL'}</button>
         </div>
+        {rows.length > 0 && (() => {
+          const avgSets = Math.max(1, rows.reduce((s, r) => s + (r.sets || 0), 0));
+          const perSetTon = memo.totalTonnage / avgSets;
+          const perSetInol = memo.totalInol / avgSets;
+          return (
+            <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.22)', fontSize: 10, color: '#fff', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+              <span>🔮 Симулятор ±2 сета:</span>
+              <span style={{ color: '#93c5fd', fontWeight: 700 }}>−2 сет. → {Math.max(0, Math.round(memo.totalTonnage - perSetTon * 2)).toLocaleString('ru-RU')} кг (INOL {Math.max(0, memo.totalInol - perSetInol * 2).toFixed(2)})</span>
+              <span style={{ color: '#fbbf24', fontWeight: 700 }}>+2 сет. → {Math.round(memo.totalTonnage + perSetTon * 2).toLocaleString('ru-RU')} кг (INOL {(memo.totalInol + perSetInol * 2).toFixed(2)})</span>
+            </div>
+          );
+        })()}
         <div style={{ fontSize: 10, color: '#fff', marginTop: 6, lineHeight: 1.45 }}>
           Тоннаж в сеты не конвертируется (разные метрики): строки объёма ведутся во вкладке «Объём» — сюда попадает только сводка. Стан scores: становая судится со скидкой ×0.75, аксессуары — ориентиром.
         </div>

@@ -1,4 +1,4 @@
-﻿/** StrengthAnalyticsCard.tsx — аналитика силы: процентили (sex-aware), соотношения, MEV/MAV/MRV, тоннаж, динамика из дневника, ACWR, валидация, прогноз.
+/** StrengthAnalyticsCard.tsx — аналитика силы: процентили (sex-aware), соотношения, MEV/MAV/MRV, тоннаж, динамика из дневника, ACWR, валидация, прогноз.
  * Питается от хаба (snapshot) — единый источник. REUSE performance-analytics + volume-landmarks + training-load + strength-diary. */
 import React, { useState, useMemo, useEffect } from 'react';
 import { localIsoDate } from '../../../core/local-date';
@@ -263,7 +263,7 @@ export const StrengthAnalyticsCard: React.FC<Props> = ({ snapshot, onHubPatch })
                     {fact.map((v, i) => <circle key={i} cx={pad + i * xStep} cy={y(v)} r={2} fill="#00e68a" />)}
                     {forecast.map((v, i) => <circle key={'f' + i} cx={pad + (fact.length - 1 + i) * xStep} cy={y(v)} r={2} fill="#f59e0b" />)}
                   </svg>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: DIM, marginTop: 2 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: DIM, marginTop: 2 }}>
                     <span>факт {fact[fact.length - 1]} кг</span>
                     <span>Holt +4: {forecast.join(' → ')} кг</span>
                   </div>
@@ -351,7 +351,7 @@ export const StrengthAnalyticsCard: React.FC<Props> = ({ snapshot, onHubPatch })
 
       <div style={{ marginTop: 6, padding: 12, borderRadius: 12, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)' }}>
         <div style={{ fontSize: 10, color: DIM, marginBottom: 8 }}>🔗 ПМ из этого расчёта используются ПЛ-планировщиком. Сохраните текущие значения в профиль — ПЛ-планер пересчитает веса автоматически.</div>
-        <button onClick={savePM} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44 }}>{saved ? '✓ ПМ сохранены в профиль' : '💾 Сохранить ПМ в профиль'}</button>
+        <button type="button" onClick={savePM} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44 }}>{saved ? '✓ ПМ сохранены в профиль' : '💾 Сохранить ПМ в профиль'}</button>
       </div>
     </div>
   );

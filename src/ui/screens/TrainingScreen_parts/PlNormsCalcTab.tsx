@@ -289,10 +289,31 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
         })()}
         {disc === 'total' && (
           <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.16)' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#a855f7' }}>
-              <input type="checkbox" checked={showLifts} onChange={e => setShowLifts(e.target.checked)} style={{ accentColor: '#a855f7' }} />
-              🏋️ Режим «по движениям» — ввести присед/жим/тягу отдельно
-            </label>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showLifts}
+              onClick={() => setShowLifts(v => !v)}
+              style={{
+                width: '100%',
+                minHeight: 44,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '6px 8px',
+                borderRadius: 8,
+                border: `1px solid ${showLifts ? 'rgba(168,85,247,0.5)' : 'rgba(255,255,255,0.12)'}`,
+                background: showLifts ? 'rgba(168,85,247,0.16)' : 'rgba(255,255,255,0.03)',
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 700,
+                color: showLifts ? '#d8b4fe' : '#fff',
+                textAlign: 'left',
+              }}
+            >
+              <span style={{ display: 'inline-flex', width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center', background: showLifts ? '#a855f7' : 'rgba(255,255,255,0.12)', color: '#fff', fontSize: 11 }}>{showLifts ? '✓' : ''}</span>
+              <span>🏋️ Режим «по движениям» — ввести присед/жим/тягу отдельно</span>
+            </button>
             {showLifts ? (
               <div style={{ marginTop: 8, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                 <PopupNumber label="Присед, кг" value={squat} min={0} suffix=" кг" onChange={handleSquatChange} />
@@ -316,10 +337,32 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
           <PopupNumber label="Δ веса (сгонка/набор), кг" value={bwDelta} min={-5} max={5} step={0.5} suffix=" кг" hint="-5…+5 кг к текущему весу" onChange={setBwDelta} />
           <PopupNumber label="Возраст (McCulloch 40+)" value={ageNum} min={12} max={90} suffix=" лет" onChange={setAgeNum} />
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#f472b6', marginTop: 8 }}>
-          <input type="checkbox" checked={mcOn} onChange={e => setMcOn(e.target.checked)} style={{ accentColor: '#f472b6' }} />
-          McCulloch-поправка DOTS (только 40+)
-        </label>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={mcOn}
+          onClick={() => setMcOn(v => !v)}
+          style={{
+            width: '100%',
+            minHeight: 44,
+            marginTop: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '6px 8px',
+            borderRadius: 8,
+            border: `1px solid ${mcOn ? 'rgba(244,114,182,0.5)' : 'rgba(255,255,255,0.12)'}`,
+            background: mcOn ? 'rgba(244,114,182,0.14)' : 'rgba(255,255,255,0.03)',
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
+            color: mcOn ? '#f9a8d4' : '#fff',
+            textAlign: 'left',
+          }}
+        >
+          <span style={{ display: 'inline-flex', width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center', background: mcOn ? '#ec4899' : 'rgba(255,255,255,0.12)', color: '#fff', fontSize: 11 }}>{mcOn ? '✓' : ''}</span>
+          <span>McCulloch-поправка DOTS (только 40+)</span>
+        </button>
         {(() => {
           if (!table) return null;
           const bw2 = Math.max(30, Math.min(250, bw + bwDelta));
@@ -363,7 +406,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
                 <div style={{ height: '100%', width: `${Math.min(100, Math.max(2, progress))}%`, borderRadius: 6, background: displayResult.kgToNext === 0 ? '#22c55e' : 'linear-gradient(90deg,#60a5fa,#a855f7)', transition: 'width 0.35s', opacity: displayResult.kgToNext === 0 ? 0.9 : 1 }} />
               </div>
             </div>
-            {table.sourceNote && <div style={{ fontSize: 9, color: '#fff', marginTop: 6 }}>{table.sourceNote}</div>}
+            {table.sourceNote && <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>{table.sourceNote}</div>}
           </div>
 
           <div style={{ ...CARD, background: 'rgba(59,130,246,0.05)', borderColor: 'rgba(59,130,246,0.16)' }}>
@@ -386,7 +429,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
                 <>
                   <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
                     {(['safe', 'standard', 'record'] as AttemptGoal[]).map(g => (
-                      <button key={g} onClick={() => setAttemptGoal(g)} style={{ flex: 1, padding: 8, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700, border: attemptGoal === g ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.08)', background: attemptGoal === g ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)', color: attemptGoal === g ? '#00e68a' : '#fff' }}>
+                      <button type="button" key={g} onClick={() => setAttemptGoal(g)} style={{ flex: 1, padding: 8, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700, border: attemptGoal === g ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.08)', background: attemptGoal === g ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)', color: attemptGoal === g ? '#00e68a' : '#fff' }}>
                         {g === 'safe' ? '🛡 Надёжная' : g === 'record' ? '🔥 На рекорд' : '⚖️ Стандарт'}
                       </button>
                     ))}
@@ -453,7 +496,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
           </div>
 
           <div style={CARD}>
-            <div style={SECTION}>🏆 Очки относительной силы — сравнение вне категорий ({sex === 'female' ? '♀ женские коэффициенты' : '♂ мужские коэффициенты'}) <span style={{ fontSize: 9, color: '#f59e0b', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.18)', borderRadius: 6, padding: '2px 6px', marginLeft: 6 }}>{fedBadge.label}</span></div>
+            <div style={SECTION}>🏆 Очки относительной силы — сравнение вне категорий ({sex === 'female' ? '♀ женские коэффициенты' : '♂ мужские коэффициенты'}) <span style={{ fontSize: 10, color: '#f59e0b', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.18)', borderRadius: 6, padding: '2px 6px', marginLeft: 6 }}>{fedBadge.label}</span></div>
             <div style={{ fontSize: 10, color: '#f59e0b', marginBottom: 6 }}>{fedBadge.desc} {sex === 'female' ? 'Glossbrenner скрыт.' : 'Wilks — устарел (до 2019), смотрите DOTS/IPF GL.'}</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               {points.map(p => (
@@ -461,7 +504,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa' }}>{p.label}</div>
                     <div style={{ fontSize: 10, color: '#fff' }}>{p.scale}</div>
-                    <div style={{ fontSize: 9, color: '#fff', marginTop: 2, lineHeight: 1.3 }}>{p.hint}</div>
+                    <div style={{ fontSize: 10, color: '#fff', marginTop: 2, lineHeight: 1.3 }}>{p.hint}</div>
                   </div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#60a5fa', marginLeft: 8 }}>{p.value}</div>
                 </div>
@@ -497,7 +540,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
                   <div key={l.key} style={{ marginBottom: 10 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
                       <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{label} {weak ? '← слабейшее' : ''}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: weak ? '#f59e0b' : '#fff' }}>{l.rs}× <span style={{ fontSize: 9, color: '#fff' }}>({cls})</span> — {l.value} кг {weak ? '⚠️' : ''}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: weak ? '#f59e0b' : '#fff' }}>{l.rs}× <span style={{ fontSize: 10, color: '#fff' }}>({cls})</span> — {l.value} кг {weak ? '⚠️' : ''}</span>
                     </div>
                     <div style={{ height: 8, borderRadius: 5, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.04)' }}>
                       <div style={{ height: '100%', width: `${barPct}%`, borderRadius: 5, background: `linear-gradient(90deg, ${clr}88, ${clr})`, transition: 'width 0.3s' }} />
@@ -512,7 +555,7 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
           )}
 
           <div style={CARD}>
-            <button onClick={() => setShowAllCats(v => !v)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <button type="button" onClick={() => setShowAllCats(v => !v)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>
               <span style={SECTION}>🗂️ Все категории федерации — полный обзор {showAllCats ? '▲' : '▼'}</span>
               <span style={{ fontSize: 11, color: ACCENT }}>{showAllCats ? 'Свернуть' : 'Развернуть все категории'}</span>
             </button>
@@ -577,9 +620,9 @@ export const PlNormsCalcTab: React.FC<Props> = ({ snapshot, onSnapshotChange }) 
       <div style={{ marginTop: 8, padding: 12, borderRadius: 12, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)' }}>
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>🔗 Применить тотал ({displayTotal} кг) к планировщику как целевые ПМ:</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => { const sq = showLifts && disc === 'total' ? squat : Math.round(displayTotal * 0.44), bn = showLifts && disc === 'total' ? bench : Math.round(displayTotal * 0.26), dl = showLifts && disc === 'total' ? dead : displayTotal - sq - bn; applyToPlanner({ kind: 'pm', label: 'Норматив: тотал ' + displayTotal + ' кг', data: { squat: sq, bench: bn, dead: dl } }); }} style={{ flex: 1, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44 }}>🛠 Применить ПМ к планировщику</button>
+          <button type="button" onClick={() => { const sq = showLifts && disc === 'total' ? squat : Math.round(displayTotal * 0.44), bn = showLifts && disc === 'total' ? bench : Math.round(displayTotal * 0.26), dl = showLifts && disc === 'total' ? dead : displayTotal - sq - bn; applyToPlanner({ kind: 'pm', label: 'Норматив: тотал ' + displayTotal + ' кг', data: { squat: sq, bench: bn, dead: dl } }); }} style={{ flex: 1, padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44 }}>🛠 Применить ПМ к планировщику</button>
           {showLifts && disc === 'total' && (
-            <button onClick={() => { const weak = [...liftsRs].sort((a,b)=>a.rs-b.rs)[0]; const g = weak.key === 'squat' ? 'legs' : weak.key === 'bench' ? 'chest' : 'back'; const ru = weak.key === 'squat' ? 'Присед→ноги' : weak.key === 'bench' ? 'Жим→грудь' : 'Тяга→спина'; applyToPlanner({ kind: 'weakpoints', label: 'Слабейшая группа: ' + ru, data: { groups: [g], lift: weak.key } }); }} style={{ flex: 1, padding: 12, borderRadius: 10, border: '1px solid rgba(168,85,247,0.3)', cursor: 'pointer', background: 'rgba(168,85,247,0.1)', color: '#a855f7', fontWeight: 800, fontSize: 12, minHeight: 44 }}>🎯 Слабейшая → планировщик</button>
+            <button type="button" onClick={() => { const weak = [...liftsRs].sort((a,b)=>a.rs-b.rs)[0]; const g = weak.key === 'squat' ? 'legs' : weak.key === 'bench' ? 'chest' : 'back'; const ru = weak.key === 'squat' ? 'Присед→ноги' : weak.key === 'bench' ? 'Жим→грудь' : 'Тяга→спина'; applyToPlanner({ kind: 'weakpoints', label: 'Слабейшая группа: ' + ru, data: { groups: [g], lift: weak.key } }); }} style={{ flex: 1, padding: 12, borderRadius: 10, border: '1px solid rgba(168,85,247,0.3)', cursor: 'pointer', background: 'rgba(168,85,247,0.1)', color: '#a855f7', fontWeight: 800, fontSize: 12, minHeight: 44 }}>🎯 Слабейшая → планировщик</button>
           )}
         </div>
       </div>

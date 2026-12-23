@@ -34,7 +34,7 @@ export const RelStrengthTab: React.FC<Props> = ({ snapshot }) => {
           <div key={c.label} style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.15)' }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: c.color }}>{c.label}</div>
             <div style={{ fontSize: 20, fontWeight: 800, color: '#fff' }}>{c.value}</div>
-            <div style={{ fontSize: 9, color: '#fff', marginTop: 2, lineHeight: 1.3 }}>{c.hint}</div>
+            <div style={{ fontSize: 10, color: '#fff', marginTop: 2, lineHeight: 1.3 }}>{c.hint}</div>
           </div>
         ))}
       </div>
