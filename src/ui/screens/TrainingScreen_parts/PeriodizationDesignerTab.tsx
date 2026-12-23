@@ -55,7 +55,61 @@ import {
   phaseDistribution,
 } from '../../../engines/pro/mesocycle-progression.engine';
 import { useDataLink } from '../../../core/data-link';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import { ruCount, RU_BLOCKS, RU_WEEKS } from '../../../engines/ru-plural';
+
+const HIGH_STRESS_PHASES = new Set<PhaseKey>([
+  'accumulation_hypertrophy',
+  'accumulation_strength',
+  'intensification',
+  'peaking',
+  'power',
+]);
+const RECOVERY_PHASES = new Set<PhaseKey>(['deload', 'transition']);
+
+interface QuickMesoTemplate {
+  id: string;
+  label: string;
+  weeks: number;
+  hint: string;
+  pl: PhaseKey[];
+  bb: PhaseKey[];
+}
+
+const QUICK_MESO_TEMPLATES: QuickMesoTemplate[] = [
+  {
+    id: 'linear_12',
+    label: 'Линейная 12 нед.',
+    weeks: 12,
+    hint: 'GPP → Накопление → Интенсиф. → Разгрузка',
+    pl: ['gpp', 'accumulation_strength', 'intensification', 'deload'],
+    bb: ['gpp', 'accumulation_hypertrophy', 'intensification', 'deload'],
+  },
+  {
+    id: 'dup_8',
+    label: 'Волновая DUP 8 нед.',
+    weeks: 8,
+    hint: 'Чередование объёма и интенсивности с разгрузкой',
+    pl: ['accumulation_strength', 'power', 'intensification', 'deload'],
+    bb: ['accumulation_hypertrophy', 'accumulation_strength', 'conditioning', 'deload'],
+  },
+  {
+    id: 'block_12',
+    label: 'Блоковая 12 нед.',
+    weeks: 12,
+    hint: 'Накопление → Техника/сила → Пик → Разгрузка',
+    pl: ['accumulation_strength', 'technique', 'peaking', 'deload'],
+    bb: ['accumulation_hypertrophy', 'intensification', 'peaking', 'deload'],
+  },
+  {
+    id: 'peak_10',
+    label: 'Сопряжённая / Пик 10 нед.',
+    weeks: 10,
+    hint: 'Мощность/интенсив. → Пик → Переход',
+    pl: ['power', 'intensification', 'peaking', 'transition'],
+    bb: ['intensification', 'conditioning', 'peaking', 'transition'],
+  },
+];
 
 const ACCENT = '#00e68a';
 const ACCENT_PL = '#3b82f6';
@@ -336,9 +390,90 @@ export const PeriodizationDesignerTab: React.FC<{
       saveDesign(preset);
       refresh();
       setCurrentId(preset.id);
+      notifyIntelUpdated();
     },
     [refresh],
   );
+
+  const handleLoadQuickTemplate = useCallback(
+    (tpl: QuickMesoTemplate) => {
+      let d = createEmptyDesignForDiscipline(effectiveDiscipline, `${tpl.label} (${effectiveDiscipline === 'pl' ? 'ПЛ' : 'ББ'})`);
+      d.totalWeeks = tpl.weeks;
+      const allowed = new Set<PhaseKey>(getAllowedPhaseKeysForDiscipline(effectiveDiscipline));
+      const seq = (effectiveDiscipline === 'pl' ? tpl.pl : tpl.bb).filter((k) => allowed.has(k));
+      if (seq.length === 0) return;
+      const hasRecoveryAtEnd = RECOVERY_PHASES.has(seq[seq.length - 1]);
+      const deloadWeeks = hasRecoveryAtEnd ? 1 : 0;
+      const workSeq = hasRecoveryAtEnd ? seq.slice(0, -1) : seq;
+      const workWeeks = Math.max(1, tpl.weeks - deloadWeeks);
+      let cursor = 1;
+      workSeq.forEach((pk, idx) => {
+        const remainingSlots = workSeq.length - idx;
+        const remainingWeeks = workWeeks - (cursor - 1);
+        const dur = Math.max(1, Math.round(remainingWeeks / remainingSlots));
+        if (cursor <= tpl.weeks) {
+          d = addBlockToDesign(d, pk, cursor);
+          const lastIdx = d.blocks.length - 1;
+          if (lastIdx >= 0) {
+            const end = Math.min(tpl.weeks, cursor + dur - 1);
+            d = resizeBlockInDesign(d, d.blocks[lastIdx].id, end);
+            cursor = end + 1;
+          }
+        }
+      });
+      if (hasRecoveryAtEnd && cursor <= tpl.weeks) {
+        d = addBlockToDesign(d, seq[seq.length - 1], cursor);
+        const lastIdx = d.blocks.length - 1;
+        if (lastIdx >= 0) d = resizeBlockInDesign(d, d.blocks[lastIdx].id, tpl.weeks);
+      }
+      saveDesign(d);
+      refresh();
+      setCurrentId(d.id);
+      notifyIntelUpdated();
+    },
+    [effectiveDiscipline, refresh],
+  );
+
+  const volumeConflict = useMemo(() => {
+    if (!current || current.blocks.length === 0) return { maxRun: 0, runEndWeek: 0, overlapWeeks: 0, hasConflict: false };
+    const weeksStress = new Array<boolean>(current.totalWeeks + 1).fill(false);
+    const weeksRecovery = new Array<boolean>(current.totalWeeks + 1).fill(false);
+    for (const b of current.blocks) {
+      for (let w = Math.max(1, b.startWeek); w <= Math.min(current.totalWeeks, b.endWeek); w++) {
+        if (RECOVERY_PHASES.has(b.phaseKey)) weeksRecovery[w] = true;
+        else if (HIGH_STRESS_PHASES.has(b.phaseKey)) weeksStress[w] = true;
+      }
+    }
+    let curRun = 0;
+    let maxRun = 0;
+    let runEndWeek = 0;
+    for (let w = 1; w <= current.totalWeeks; w++) {
+      if (weeksStress[w] && !weeksRecovery[w]) {
+        curRun++;
+        if (curRun > maxRun) {
+          maxRun = curRun;
+          runEndWeek = w;
+        }
+      } else {
+        curRun = 0;
+      }
+    }
+    const overlapWeeks = stats?.overlapWeeks ?? 0;
+    return {
+      maxRun,
+      runEndWeek,
+      overlapWeeks,
+      hasConflict: maxRun >= 6 || overlapWeeks > 0,
+    };
+  }, [current, stats]);
+
+  const handleInsertDeloadAtConflict = useCallback(() => {
+    if (!current) return;
+    const targetWeek = Math.min(current.totalWeeks, Math.max(1, volumeConflict.runEndWeek + 1));
+    const updated = addBlockToDesign(current, 'deload', targetWeek);
+    commitDesign(updated);
+    notifyIntelUpdated();
+  }, [current, volumeConflict.runEndWeek, commitDesign]);
 
   const handleNewDesign = useCallback(() => {
     let d = createEmptyDesignForDiscipline(activeDiscipline);
@@ -1008,6 +1143,105 @@ export const PeriodizationDesignerTab: React.FC<{
                 {viewMode === 'timeline' ? '📋 Список' : '🗓 Таймлайн'}
               </button>
             </div>
+            {/* Галерея шаблонов мезоциклов (1 клик) */}
+            <div
+              data-testid="meso-template-gallery"
+              style={{
+                marginTop: 10,
+                padding: 10,
+                borderRadius: 10,
+                background: 'rgba(56,189,248,0.06)',
+                border: '1px solid rgba(56,189,248,0.2)',
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 6 }}>
+                ⚡ Шаблоны мезоциклов в 1 клик ({effectiveDiscipline === 'pl' ? 'ПЛ' : 'ББ'})
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 6 }}>
+                {QUICK_MESO_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleLoadQuickTemplate(tpl)}
+                    style={{
+                      ...btn,
+                      minHeight: 44,
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      background: 'rgba(24,24,27,0.55)',
+                      borderColor: 'rgba(56,189,248,0.28)',
+                      color: '#fff',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 2,
+                    }}
+                  >
+                    <span style={{ fontSize: 11, fontWeight: 800, color: '#7dd3fc' }}>{tpl.label}</span>
+                    <span style={{ fontSize: 10, color: '#fff', opacity: 0.78 }}>{tpl.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {/* Детектор конфликта объёма и интенсивности */}
+            {volumeConflict.hasConflict && (
+              <div
+                role="alert"
+                data-testid="meso-conflict-detector"
+                style={{
+                  marginTop: 10,
+                  padding: 10,
+                  borderRadius: 10,
+                  background: 'rgba(245,158,11,0.1)',
+                  border: '1px solid rgba(245,158,11,0.35)',
+                  fontSize: 11,
+                  lineHeight: 1.45,
+                }}
+              >
+                <div style={{ fontWeight: 800, color: '#fbbf24', marginBottom: 4 }}>
+                  ⚠️ Детектор конфликта объёма и интенсивности
+                </div>
+                <div style={{ color: '#fff', fontSize: 10, marginBottom: 6 }}>
+                  {volumeConflict.maxRun >= 6
+                    ? `Обнаружено ${volumeConflict.maxRun} нед. подряд высокой нагрузки без разгрузки (до нед. ${volumeConflict.runEndWeek}). `
+                    : ''}
+                  {volumeConflict.overlapWeeks > 0
+                    ? `Наложений блоков: ${volumeConflict.overlapWeeks} нед. — возможен двойной стресс.`
+                    : ''}
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {volumeConflict.maxRun >= 6 && (
+                    <button
+                      type="button"
+                      onClick={handleInsertDeloadAtConflict}
+                      style={{
+                        ...btn,
+                        minHeight: 44,
+                        background: 'rgba(0,230,138,0.16)',
+                        borderColor: 'rgba(0,230,138,0.45)',
+                        color: ACCENT,
+                      }}
+                    >
+                      ＋ Вставить разгрузку
+                    </button>
+                  )}
+                  {volumeConflict.overlapWeeks > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleResolveOverlaps}
+                      style={{
+                        ...btn,
+                        minHeight: 44,
+                        background: 'rgba(244,63,94,0.16)',
+                        borderColor: 'rgba(244,63,94,0.45)',
+                        color: '#fda4af',
+                      }}
+                    >
+                      🔧 Устранить наложения
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 11, color: DIM, fontWeight: 700 }}>🔗 К программе:</span>
               <div style={{ flex: 1, minWidth: 180 }}>

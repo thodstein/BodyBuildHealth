@@ -19,6 +19,123 @@ import { JointJsiCalculatorCard } from './JointJsiCalculatorCard';
 import { ExerciseSafetyPanel } from '../SRCBBScreen_parts/ExerciseSafetyPanel';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
+import { localIsoDate } from '../../../core/local-date';
+
+const PAIN_LOG_KEY = 'he_joint_pain_log_v1';
+type PainLogEntry = { date: string; pain: number };
+function readPainLog(): Record<string, PainLogEntry[]> {
+  try {
+    const raw = localStorage.getItem(PAIN_LOG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed as Record<string, PainLogEntry[]>;
+    }
+  } catch { /* ignore */ }
+  return {};
+}
+
+const JointPainTrendCard: React.FC<{ joint: JointId; jointLabel: string; onHighPain?: () => void }> = ({ joint, jointLabel, onHighPain }) => {
+  const [logMap, setLogMap] = useState<Record<string, PainLogEntry[]>>(() => readPainLog());
+  const [draftPain, setDraftPain] = useState<number>(2);
+  const entries = useMemo(() => {
+    const arr = Array.isArray(logMap[joint]) ? logMap[joint] : [];
+    return [...arr].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+  }, [logMap, joint]);
+
+  const handleSavePain = () => {
+    const today = localIsoDate();
+    const prev = Array.isArray(logMap[joint]) ? logMap[joint] : [];
+    const filtered = prev.filter((e) => e.date !== today);
+    const nextArr = [...filtered, { date: today, pain: draftPain }]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-14);
+    const nextMap = { ...logMap, [joint]: nextArr };
+    setLogMap(nextMap);
+    try {
+      localStorage.setItem(PAIN_LOG_KEY, JSON.stringify(nextMap));
+      notifyIntelUpdated();
+    } catch { /* ignore */ }
+    if (draftPain >= 6 && onHighPain) onHighPain();
+  };
+
+  const latest = entries[entries.length - 1] ?? null;
+  const weekRef = entries.length >= 2 ? entries[Math.max(0, entries.length - 7)] : null;
+  const delta7 = latest && weekRef ? latest.pain - weekRef.pain : 0;
+  const alertHigh = (latest !== null && latest.pain >= 6) || delta7 >= 2;
+  const painColor = (p: number) => (p >= 6 ? '#f43f5e' : p >= 3 ? '#f59e0b' : '#4ade80');
+
+  const W = 240;
+  const H = 56;
+  const PAD = 8;
+  const pts = entries.map((e, i) => {
+    const x = entries.length <= 1 ? W / 2 : PAD + (i / (entries.length - 1)) * (W - PAD * 2);
+    const y = H - PAD - (Math.max(0, Math.min(10, e.pain)) / 10) * (H - PAD * 2);
+    return { x, y, ...e };
+  });
+  const line = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+  return (
+    <div style={{ padding: 12, borderRadius: 14, background: 'rgba(24,24,27,0.42)', border: `1px solid ${alertHigh ? 'rgba(244,63,94,0.4)' : 'rgba(255,255,255,0.07)'}`, borderLeft: `3px solid ${alertHigh ? '#f43f5e' : '#38bdf8'}`, marginTop: 8, backdropFilter: 'blur(12px)' as any }} data-testid="joint-pain-trend">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: alertHigh ? '#fda4af' : '#38bdf8' }}>
+          📈 Тренд боли за 14 дней (0–10) — {jointLabel}
+        </div>
+        {latest && (
+          <span style={{ fontSize: 10, fontWeight: 800, color: painColor(latest.pain) }}>
+            {latest.pain}/10{weekRef && entries.length >= 2 ? ` (${delta7 > 0 ? '+' : ''}${delta7})` : ''}
+          </span>
+        )}
+      </div>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+        {[0, 2, 4, 6, 8].map((val) => {
+          const on = draftPain === val;
+          const col = painColor(val);
+          return (
+            <button
+              key={val}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setDraftPain(val)}
+              style={{
+                minHeight: 44, minWidth: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 800,
+                border: on ? `1px solid ${col}` : '1px solid rgba(255,255,255,0.12)',
+                background: on ? `${col}26` : 'rgba(255,255,255,0.04)',
+                color: on ? col : '#fff',
+              }}
+            >
+              {val}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={handleSavePain}
+          style={{ minHeight: 44, padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 800, border: '1px solid rgba(0,230,138,0.45)', background: 'rgba(0,230,138,0.16)', color: '#00e68a', marginLeft: 'auto' }}
+        >
+          ＋ Записать сегодня
+        </button>
+      </div>
+      {entries.length > 0 ? (
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ display: 'block', background: 'rgba(255,255,255,0.03)', borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <line x1={PAD} y1={H - PAD - (6 / 10) * (H - PAD * 2)} x2={W - PAD} y2={H - PAD - (6 / 10) * (H - PAD * 2)} stroke="rgba(244,63,94,0.35)" strokeDasharray="3 3" strokeWidth={1} />
+          {pts.length >= 2 && <polyline points={line} fill="none" stroke="#38bdf8" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+          {pts.map((p) => (
+            <circle key={p.date} cx={p.x} cy={p.y} r={3.5} fill={painColor(p.pain)} stroke="#09090b" strokeWidth={1} />
+          ))}
+        </svg>
+      ) : (
+        <div style={{ fontSize: 10, color: '#fff', opacity: 0.7, padding: '6px 0' }}>
+          Отметьте уровень боли (0–10) и нажмите «Записать сегодня», чтобы отслеживать динамику за 14 дней.
+        </div>
+      )}
+      {alertHigh && (
+        <div role="alert" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(244,63,94,0.14)', border: '1px solid rgba(244,63,94,0.35)', fontSize: 10, fontWeight: 700, color: '#fda4af', lineHeight: 1.4 }}>
+          🚨 Рост боли: переключитесь на фазу 1 «Разгрузка» и −40% объёма
+        </div>
+      )}
+    </div>
+  );
+};
 
 const SNAP_KEY = 'he_joint_master_snap_v1';
 const CARD: React.CSSProperties = { padding: 12, borderRadius: 14, background: 'rgba(24,24,27,0.42)', border: '1px solid rgba(255,255,255,0.07)', marginTop: 8, backdropFilter: 'blur(12px)' as any };
@@ -627,6 +744,13 @@ export const JointMasterCard: React.FC = () => {
               })}
             </div>
           </div>
+
+          {/* 4d Тренд боли за 14 дней (0–10) */}
+          <JointPainTrendCard
+            joint={joint}
+            jointLabel={diag.joint.label}
+            onHighPain={() => setPhasePain(joint)}
+          />
 
           {/* 5 видео гид */}
           <section id="sec-video" ref={(el) => { sectionRefs.current['sec-video'] = el; }} style={{ scrollMarginTop: 56 }}>

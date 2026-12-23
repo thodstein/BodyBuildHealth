@@ -780,6 +780,14 @@ export const LiftMasterCard: React.FC<{
   const [perLift, setPerLift] = useState<MasterState['perLift']>(initial.perLift);
   const [asymL, setAsymL] = useState(initial.asymL);
   const [triageFlags, setTriageFlags] = useState<{ cns: boolean; joint: boolean; tech: boolean }>({ cns: false, joint: false, tech: false });
+  const [techSnaps, setTechSnaps] = useState<Record<string, Array<{ id: string; date: string; lift: string; issuesCount: number; phase: string; note: string }>>>(() => {
+    try {
+      const raw = localStorage.getItem('he_lift_tech_snaps_v1');
+      if (raw) return JSON.parse(raw);
+    } catch { /* ignore */ }
+    return {};
+  });
+  const [techNote, setTechNote] = useState('');
   const [asymR, setAsymR] = useState(initial.asymR);
   const asymDiag = useMemo(()=>{
     const l = parseFloat(asymL), r = parseFloat(asymR);
@@ -2065,6 +2073,91 @@ export const LiftMasterCard: React.FC<{
           </div>
         )}
       </div>
+      {/* Снимки техники: До / После */}
+      {(() => {
+        const list = Array.isArray(techSnaps[lift]) ? techSnaps[lift] : [];
+        const curIssues = issues.length + redFlags.length;
+        const first = list.length >= 2 ? list[0] : null;
+        const last = list.length >= 2 ? list[list.length - 1] : null;
+        const delta = first && last ? last.issuesCount - first.issuesCount : 0;
+        const saveSnap = () => {
+          const entry = {
+            id: `snap_${Date.now()}`,
+            date: localIsoDate(),
+            lift,
+            issuesCount: curIssues,
+            phase: phase || 'не задана',
+            note: techNote.trim(),
+          };
+          const nextList = [...list, entry].slice(-10);
+          const nextMap = { ...techSnaps, [lift]: nextList };
+          setTechSnaps(nextMap);
+          setTechNote('');
+          try {
+            localStorage.setItem('he_lift_tech_snaps_v1', JSON.stringify(nextMap));
+          } catch { /* ignore */ }
+        };
+        const clearSnaps = () => {
+          const nextMap = { ...techSnaps };
+          delete nextMap[lift];
+          setTechSnaps(nextMap);
+          try {
+            localStorage.setItem('he_lift_tech_snaps_v1', JSON.stringify(nextMap));
+          } catch { /* ignore */ }
+        };
+        return (
+          <div style={{ ...CARD, border:'1px solid rgba(56,189,248,0.22)', background:'rgba(56,189,248,0.05)' }} data-testid="lift-before-after">
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:6, marginBottom:6, flexWrap:'wrap' }}>
+              <div style={{ fontSize:11, fontWeight:800, color:'#38bdf8' }}>
+                📸 Снимки техники: До / После ({list.length}/10)
+              </div>
+              <span style={{ fontSize:10, color:'#fff', opacity:0.85 }}>
+                Сейчас замечаний: <b>{curIssues}</b> · фаза: <b>{phase || '—'}</b>
+              </span>
+            </div>
+            <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
+              <input
+                type="text"
+                aria-label="Заметка к снимку техники"
+                placeholder="Короткая заметка (например: шире хват)…"
+                value={techNote}
+                onChange={(e) => setTechNote(e.target.value)}
+                style={{
+                  flex:1, minWidth:160, minHeight:44, padding:'8px 10px', borderRadius:8,
+                  border:'1px solid rgba(255,255,255,0.12)', background:'rgba(24,24,27,0.65)',
+                  color:'#fff', fontSize:11, outline:'none',
+                }}
+              />
+              <button
+                type="button"
+                onClick={saveSnap}
+                style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', fontSize:10, fontWeight:800, border:'1px solid rgba(0,230,138,0.45)', background:'rgba(0,230,138,0.16)', color:ACCENT }}
+              >
+                💾 Сохранить снимок
+              </button>
+              {list.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearSnaps}
+                  style={{ minHeight:44, padding:'6px 10px', borderRadius:8, cursor:'pointer', fontSize:10, fontWeight:700, border:'1px solid rgba(255,255,255,0.14)', background:'rgba(255,255,255,0.04)', color:'#fff' }}
+                >
+                  Очистить
+                </button>
+              )}
+            </div>
+            {first && last && (
+              <div style={{ marginTop:8, padding:'8px 10px', borderRadius:8, background:'rgba(24,24,27,0.55)', border:`1px solid ${delta <= 0 ? 'rgba(0,230,138,0.35)' : 'rgba(245,158,11,0.4)'}`, fontSize:10, color:'#fff', lineHeight:1.45 }}>
+                <b>До ({first.date})</b> → <b>После ({last.date})</b>: замечаний{' '}
+                <b>{first.issuesCount} → {last.issuesCount}</b>{' '}
+                <span style={{ fontWeight:800, color: delta <= 0 ? '#4ade80' : '#fbbf24' }}>
+                  ({delta > 0 ? `+${delta} ⚠️` : `${delta} ✅`})
+                </span>
+                {last.note ? <div style={{ opacity:0.85, marginTop:2 }}>Заметка: {last.note}</div> : null}
+              </div>
+            )}
+          </div>
+        );
+      })()}
       {/* Поиск по блокам: 14 свёрнутых секций — глазами по ленте их не найти. */}
       <div style={{ ...CARD, border:'1px solid rgba(56,189,248,0.18)', background:'rgba(56,189,248,0.05)' }}>
         <div style={{ display:'flex', gap:6, alignItems:'center' }}>
