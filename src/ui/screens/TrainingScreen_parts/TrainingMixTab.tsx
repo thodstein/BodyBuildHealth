@@ -122,13 +122,34 @@ const SaveResultPopup: React.FC<{
             <div style={row}><span>📓</span><span><b>Дневник тренировок</b> — запись «Микс: {count} веществ» с составом и дозами.</span></div>
             <div style={row}><span>⭐</span><span><b>Избранное БАД</b> — добавятся вещества набора (без дублей).</span></div>
             <div style={row}><span>💊</span><span><b>Рекомендации</b> — анализ препаратов: дозы, предупреждения, мониторинг, конфликты. Сохранятся в избранном БАД.</span></div>
-            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '10px 0', padding: 10, borderRadius: 8, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)', cursor: 'pointer', fontSize: 12, color: '#fff' }}>
-              <input type="checkbox" checked={popup.toPlan} onChange={e => onToPlanChange(e.target.checked)} style={{ marginTop: 2 }} />
+            <button
+              type="button"
+              role="switch"
+              aria-checked={popup.toPlan}
+              onClick={() => onToPlanChange(!popup.toPlan)}
+              style={{
+                width: '100%',
+                minHeight: 44,
+                display: 'flex',
+                gap: 8,
+                alignItems: 'flex-start',
+                margin: '10px 0',
+                padding: 10,
+                borderRadius: 8,
+                background: popup.toPlan ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
+                border: `1px solid ${popup.toPlan ? 'rgba(0,230,138,0.4)' : 'rgba(255,255,255,0.12)'}`,
+                cursor: 'pointer',
+                fontSize: 12,
+                color: '#fff',
+                textAlign: 'left',
+              }}
+            >
+              <span style={{ display: 'inline-flex', width: 20, height: 20, flexShrink: 0, borderRadius: 6, alignItems: 'center', justifyContent: 'center', background: popup.toPlan ? '#00e68a' : 'rgba(255,255,255,0.12)', color: '#000', fontSize: 11, fontWeight: 800, marginTop: 2 }}>{popup.toPlan ? '✓' : ''}</span>
               <span>🧮 <b>Внести в план поддержки</b> — вещества попадут в калькулятор поддержки: расчёт рисков, дозировок и карточка «Тренировочные миксы и пресеты здоровья».</span>
-            </label>
+            </button>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={onClose} style={btn('rgba(255,255,255,0.08)', '#fff', true)}>Отмена</button>
-              <button onClick={onConfirm} style={btn('linear-gradient(135deg,#00e68a,#00c853)', '#000', true)}>Сохранить</button>
+              <button type="button" onClick={onClose} style={btn('rgba(255,255,255,0.08)', '#fff', true)}>Отмена</button>
+              <button type="button" onClick={onConfirm} style={btn('linear-gradient(135deg,#00e68a,#00c853)', '#000', true)}>Сохранить</button>
             </div>
           </>
         ) : (
@@ -145,7 +166,7 @@ const SaveResultPopup: React.FC<{
               <div style={row}><span>🎯</span><span><b>Комплект сохранён в Избранное</b> — вкладка «🎯 Миксы» блока БАД.</span></div>
             )}
             <div style={{ marginTop: 12 }}>
-              <button onClick={onClose} style={{ width: '100%', ...btn('linear-gradient(135deg,#00e68a,#00c853)', '#000') }}>Готово</button>
+              <button type="button" onClick={onClose} style={{ width: '100%', ...btn('linear-gradient(135deg,#00e68a,#00c853)', '#000') }}>Готово</button>
             </div>
           </>
         )}
@@ -426,10 +447,40 @@ export const TrainingMixTab: React.FC = () => {
           <div style={{ fontSize: 12, color: '#fff', marginBottom: 4 }}>
             ⚖️ Вес тела: <b style={{ color: '#fff' }}>{bw} кг</b>
             {isOnCycle ? <span style={{ color: '#a78bfa', marginLeft: 6 }}>🔥 Курс (дозы по весу, без ×-наценки)</span> : ''}
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, cursor: 'pointer', fontSize: 12 }}>
-              <input type="checkbox" checked={caffeineSensitive} onChange={e => setCaffeineSensitive(e.target.checked)} style={{ width: 18, height: 18 }} aria-label="Чувствительность к кофеину" />
+            <button
+              type="button"
+              role="switch"
+              aria-checked={caffeineSensitive}
+              aria-label="Чувствительность к кофеину"
+              onClick={() => setCaffeineSensitive(v => !v)}
+              style={{
+                width: '100%',
+                minHeight: 44,
+                display: 'flex',
+                gap: 8,
+                alignItems: 'center',
+                marginTop: 6,
+                padding: '6px 10px',
+                borderRadius: 8,
+                border: `1px solid ${caffeineSensitive ? 'rgba(245,158,11,0.5)' : 'rgba(255,255,255,0.12)'}`,
+                background: caffeineSensitive ? 'rgba(245,158,11,0.14)' : 'rgba(255,255,255,0.03)',
+                cursor: 'pointer',
+                fontSize: 12,
+                color: '#fff',
+                textAlign: 'left',
+              }}
+            >
+              <span style={{ display: 'inline-flex', width: 20, height: 20, flexShrink: 0, borderRadius: 6, alignItems: 'center', justifyContent: 'center', background: caffeineSensitive ? '#f59e0b' : 'rgba(255,255,255,0.12)', color: '#000', fontSize: 11, fontWeight: 800 }}>{caffeineSensitive ? '✓' : ''}</span>
               <span>☕ Чувствительность к кофеину (начну с малой дозы)</span>
-            </label>
+            </button>
+            <div style={{ marginTop: 6, padding: '6px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.22)', fontSize: 10, color: '#fff', lineHeight: 1.4 }}>
+              💡 Кофеин по весу ({bw} кг): рабочая вилка <b>{Math.round(bw * 3)}–{Math.round(bw * (caffeineSensitive ? 3 : 6))} мг</b> (3–{caffeineSensitive ? '3' : '6'} мг/кг).{' '}
+              {new Date().getHours() >= 17 && (
+                <span style={{ color: '#fbbf24', fontWeight: 700 }}>
+                  🌙 Позднее окно тренировки ({new Date().getHours()}:00) — стимуляторы могут ухудшить сон и восстановление (выбирайте non-stim предтрен).
+                </span>
+              )}
+            </div>
             {(gateCtx.hasHypertension || gateCtx.isPregnant || gateCtx.isTeen || gateCtx.takesAnticoagulant) && (
               <div style={{ fontSize: 11, color: '#f59e0b', marginTop: 4 }}>
                 Профиль: {[gateCtx.hasHypertension && 'АГ', gateCtx.isPregnant && 'беременность/лактация', gateCtx.isTeen && 'подросток', gateCtx.takesAnticoagulant && 'антикоагулянт'].filter(Boolean).join(' · ')} — гейты ниже учтены.
@@ -451,7 +502,7 @@ export const TrainingMixTab: React.FC = () => {
             {mixDrugGLP1 && <span style={chip(true)}>💊 ГПП-1</span>}
           </div>
           <div style={{ marginTop: 8 }}>
-            <button onClick={() => { setMixInsulin(0); setMixDrugIGF(0); setMixDrugGH(0); setMixDrugMGF(0); setMixDrugGLP1(false); }}
+            <button type="button" onClick={() => { setMixInsulin(0); setMixDrugIGF(0); setMixDrugGH(0); setMixDrugMGF(0); setMixDrugGLP1(false); }}
               style={{ fontSize: 12, color: '#ef4444', cursor: 'pointer', background: 'none', border: 'none', textDecoration: 'underline', padding: 0 }}>✕ Очистить фарму</button>
           </div>
         </div>
@@ -469,7 +520,7 @@ export const TrainingMixTab: React.FC = () => {
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 24, fontWeight: 800, color: score.color }}>{score.compositeScore}</div>
               <div style={{ fontSize: 12, color: score.color }}>{score.label}</div>
-              <div style={{ fontSize: 9, color: '#fff', marginTop: 2, maxWidth: 120 }}>ориентир покрытия, не прогноз кг/ватт</div>
+              <div style={{ fontSize: 10, color: '#fff', marginTop: 2, maxWidth: 120 }}>ориентир покрытия, не прогноз кг/ватт</div>
             </div>
           </div>
 
@@ -523,9 +574,9 @@ export const TrainingMixTab: React.FC = () => {
               ))}
               {(mixInsulin > 0) && <div style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>⛔ С инсулином — только врач + глюкометр + быстрые угли. Хаб не дозирует инсулин.</div>}
               {appliedRecipeId === recipe.recipe.id ? (
-                <button onClick={() => setAppliedRecipeId(null)} style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(139,92,246,0.4)', background: 'rgba(139,92,246,0.15)', color: '#c4b5fd', fontWeight: 700, fontSize: 12, cursor: 'pointer', minHeight: 44 }}>✕ Убрать коктейль из стека</button>
+                <button type="button" onClick={() => setAppliedRecipeId(null)} style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(139,92,246,0.4)', background: 'rgba(139,92,246,0.15)', color: '#c4b5fd', fontWeight: 700, fontSize: 12, cursor: 'pointer', minHeight: 44 }}>✕ Убрать коктейль из стека</button>
               ) : (
-                <button onClick={() => setAppliedRecipeId(recipe.recipe.id)} style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer', minHeight: 44 }}>➕ Добавить коктейль в стек ({recipe.items.length})</button>
+                <button type="button" onClick={() => setAppliedRecipeId(recipe.recipe.id)} style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer', minHeight: 44 }}>➕ Добавить коктейль в стек ({recipe.items.length})</button>
               )}
             </div>
           )}
@@ -540,11 +591,11 @@ export const TrainingMixTab: React.FC = () => {
           )}
 
           <div style={{ display: 'flex', gap: 4 }}>
-            <button onClick={() => {
+            <button type="button" onClick={() => {
               if (planSubstances.length === 0) return;
               setSavePopup({ step: 'confirm', toPlan: false, result: null });
             }} style={{ flex: 1, padding: '8px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600, background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.15)', color: '#a78bfa' }}>💾 Сохранить в дневник и избранное</button>
-            <button onClick={() => {
+            <button type="button" onClick={() => {
               const kit = {
                 id: Date.now(), type: 'mix',
                 goal: mixGoal, timing: mixTiming, workoutType: mixWorkoutType, timeOfDay: mixTimeOfDay,
@@ -561,7 +612,7 @@ export const TrainingMixTab: React.FC = () => {
               } catch { /* ignore */ }
             }} style={{ padding: '8px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600, background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.15)', color: '#00e68a' }}>💾 Комплект</button>
           </div>
-          <button onClick={() => {
+          <button type="button" onClick={() => {
             const ids = fullStack.filter(sItem => sItem.mg > 0 && sItem.id).map(sItem => sItem.id as string);
             const n = pushSubsToPlan(ids, 'mix', `Микс: ${mixGoal} (${mixTiming === 'pre' ? 'пред' : mixTiming === 'intra' ? 'интра' : 'пост'})`);
             if (n > 0) { setMixPushed(true); setTimeout(() => setMixPushed(false), 1800); }
@@ -602,7 +653,7 @@ export const TrainingMixTab: React.FC = () => {
         <div style={CARD}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <h4 style={{ margin: 0, fontSize: 13, color: '#fff' }}>📂 История ({mixHistory.length})</h4>
-            <button onClick={() => { setMixHistory([]); localStorage.setItem('he_training_mixes', '[]'); }}
+            <button type="button" onClick={() => { setMixHistory([]); localStorage.setItem('he_training_mixes', '[]'); }}
               style={{ fontSize: 12, color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>✕ Очистить</button>
           </div>
           {mixHistory.slice(0, 10).map((h, i) => (

@@ -101,7 +101,7 @@ export const MixDiarySection: React.FC<{ hasTrainingToday?: boolean }> = ({ hasT
     <div className="train-mixdiary" style={CARD}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: '#a78bfa' }}>💊 Тренировочные миксы и пресеты ({records.length})</div>
-        <button className="mx-expand" onClick={() => setExpanded(e => !e)} style={{ fontSize: 11, color:'#fff', background: 'none', border: 'none', cursor: 'pointer' }}>
+        <button type="button" className="mx-expand" onClick={() => setExpanded(e => !e)} style={{ fontSize: 11, color:'#fff', background: 'none', border: 'none', cursor: 'pointer' }}>
           {expanded ? 'Свернуть ▲' : 'Все ▼'}
         </button>
       </div>
@@ -135,9 +135,9 @@ export const MixDiarySection: React.FC<{ hasTrainingToday?: boolean }> = ({ hasT
                 );
               })()}
             </div>
-            <button onClick={() => { scheduleMixReminder(r.title, 30, r.id); setReminderMsg({ id: r.id, text: `🔔 Напоминание «${r.title}» активно 30 мин` }); setTimeout(() => setReminderMsg(null), 3000); }}
+            <button type="button" onClick={() => { scheduleMixReminder(r.title, 30, r.id); setReminderMsg({ id: r.id, text: `🔔 Напоминание «${r.title}» активно 30 мин` }); setTimeout(() => setReminderMsg(null), 3000); }}
               title="Напомнить принять через 30 мин" aria-label={`Напомнить принять ${r.title}`} style={{ fontSize: 11, background: 'none', border: 'none', cursor: 'pointer', padding: '3px 6px', minWidth: 44, minHeight: 44 }}>🔔</button>
-            <button onClick={() => { deleteDiaryMix(r.id); setRecords(readSafeRecords()); }}
+            <button type="button" onClick={() => { deleteDiaryMix(r.id); setRecords(readSafeRecords()); }}
               style={{ fontSize: 10, color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: '3px 6px' }}>🗑</button>
           </div>
           {phases.length > 0 && (
@@ -146,8 +146,8 @@ export const MixDiarySection: React.FC<{ hasTrainingToday?: boolean }> = ({ hasT
                 const meta = PHASE_META[p];
                 const active = !!taken[p];
                 return (
-                  <button key={p} onClick={() => { toggleMixPhaseIntake(today, r.id, p); setIntakeTick(t => t + 1); }} style={{
-                    padding: '4px 9px', borderRadius: 8, cursor: 'pointer', fontSize: 9, border: 'none',
+                  <button type="button" key={p} onClick={() => { toggleMixPhaseIntake(today, r.id, p); setIntakeTick(t => t + 1); }} style={{
+                    padding: '4px 9px', borderRadius: 8, cursor: 'pointer', fontSize: 10, border: 'none',
                     background: active ? 'rgba(139,92,246,0.25)' : 'rgba(255,255,255,0.05)',
                     color: active ? '#c4b5fd' : '#fff', fontWeight: active ? 700 : 400,
                   }}>
@@ -171,11 +171,11 @@ export const MixDiarySection: React.FC<{ hasTrainingToday?: boolean }> = ({ hasT
           {r.substances.length > 0 && (
             <div style={{ display: 'flex', gap: 2, flexWrap: 'wrap', marginTop: 4 }}>
               {r.substances.slice(0, 6).map((s, i) => (
-                <span key={i} style={{ fontSize: 9, padding: '2px 6px', borderRadius: 8, background: 'rgba(139,92,246,0.12)', color: '#c4b5fd', border: '1px solid rgba(139,92,246,0.25)' }}>
+                <span key={i} style={{ fontSize: 10, padding: '2px 6px', borderRadius: 8, background: 'rgba(139,92,246,0.12)', color: '#c4b5fd', border: '1px solid rgba(139,92,246,0.25)' }}>
                   {s.name} · {s.mg >= 1000 ? `${(s.mg / 1000).toFixed(1)} г` : `${s.mg} мг`}
                 </span>
               ))}
-              {r.substances.length > 6 && <span style={{ fontSize: 9, color: '#fff' }}>+{r.substances.length - 6}</span>}
+              {r.substances.length > 6 && <span style={{ fontSize: 10, color: '#fff' }}>+{r.substances.length - 6}</span>}
             </div>
           )}
           {r.recommendations && r.recommendations.interactions.length > 0 && (

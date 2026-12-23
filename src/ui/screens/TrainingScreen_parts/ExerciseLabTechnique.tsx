@@ -258,7 +258,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 3 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{ex.name}</span>
-            <button
+            <button type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 toggleFav(ex.id);
@@ -275,7 +275,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
               {isFav ? '★' : '☆'}
             </button>
             {onSelectForCompare && (
-              <button
+              <button type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectForCompare(ex.id);
@@ -400,13 +400,13 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
         <code>he_elab_fav</code>.
       </div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <button onClick={() => setViewMode('subregion')} style={filterBtn(viewMode === 'subregion')}>
+        <button type="button" onClick={() => setViewMode('subregion')} style={filterBtn(viewMode === 'subregion')}>
           📐 По подрегионам
         </button>
-        <button onClick={() => setViewMode('list')} style={filterBtn(viewMode === 'list')}>
+        <button type="button" onClick={() => setViewMode('list')} style={filterBtn(viewMode === 'list')}>
           📋 Списком
         </button>
-        <button onClick={() => setShowFavOnly((v) => !v)} style={filterBtn(showFavOnly)}>
+        <button type="button" onClick={() => setShowFavOnly((v) => !v)} style={filterBtn(showFavOnly)}>
           ⭐ Избранное ({favorites.length})
         </button>
       </div>
@@ -460,13 +460,13 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10, alignItems: 'center' }}>
           <span style={{ fontSize: 10, color: DIM, fontWeight: 600, marginRight: 2 }}>Тип:</span>
           {(['all', 'compound', 'isolation'] as const).map((t) => (
-            <button key={t} onClick={() => setFilterType(t)} style={filterBtn(filterType === t)}>
+            <button type="button" key={t} onClick={() => setFilterType(t)} style={filterBtn(filterType === t)}>
               {t === 'all' ? 'Все' : TYPE_RU[t]}
             </button>
           ))}
           <span style={{ fontSize: 10, color: DIM, fontWeight: 600, marginLeft: 8, marginRight: 2 }}>Уровень:</span>
           {(['all', 'beginner', 'intermediate', 'advanced'] as const).map((d) => (
-            <button key={d} onClick={() => setFilterDiff(d)} style={filterBtn(filterDiff === d)}>
+            <button type="button" key={d} onClick={() => setFilterDiff(d)} style={filterBtn(filterDiff === d)}>
               {d === 'all' ? 'Все' : d === 'beginner' ? 'Новичок' : d === 'advanced' ? 'Продв.' : 'Средний'}
             </button>
           ))}
@@ -563,7 +563,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                   </div>
                 </div>
                 <div style={{ textAlign: 'center', marginTop: 8 }}>
-                  <button
+                  <button type="button"
                     style={{
                       padding: '3px 12px',
                       borderRadius: 14,
@@ -651,7 +651,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                               flexWrap: 'wrap',
                             }}
                           >
-                            <button
+                            <button type="button"
                               onClick={() => toggleExpandEx(ex.id)}
                               style={{
                                 padding: '3px 14px',
@@ -668,7 +668,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                             </button>
                             {isExpanded && (
                               <>
-                                <button
+                                <button type="button"
                                   onClick={() => printExercise(ex.id, printId)}
                                   style={{
                                     padding: '3px 10px',
@@ -683,7 +683,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                                 >
                                   🖨 Печать
                                 </button>
-                                <button
+                                <button type="button"
                                   onClick={() => {
                                     navigator.clipboard.writeText(document.getElementById(printId)?.innerText || '');
                                   }}
@@ -850,7 +850,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                       flexWrap: 'wrap',
                     }}
                   >
-                    <button
+                    <button type="button"
                       onClick={() => toggleExpandEx(ex.id)}
                       style={{
                         padding: '3px 14px',
@@ -867,7 +867,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                     </button>
                     {isExpanded && (
                       <>
-                        <button
+                        <button type="button"
                           onClick={() => printExercise(ex.id, printId)}
                           style={{
                             padding: '3px 10px',
@@ -882,7 +882,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                         >
                           🖨 Печать
                         </button>
-                        <button
+                        <button type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(document.getElementById(printId)?.innerText || '');
                           }}
@@ -973,7 +973,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
           🔗 Применить целевую группу «{GROUP_RU[group]}» к планировщику как приоритет (доп. объём + ↓RIR).
         </div>
-        <button
+        <button type="button"
           onClick={() =>
             applyToPlanner({
               kind: 'weakpoints',

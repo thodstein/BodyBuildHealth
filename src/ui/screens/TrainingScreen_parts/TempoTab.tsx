@@ -147,9 +147,25 @@ export const TempoTab: React.FC = () => {
   const [bridgeMode, setBridgeMode] = useState<TempoApplyMode>(persisted?.mode ?? 'all');
   const [snapInfo, setSnapInfo] = useState(loadTempoPrevSnapshot);
 
-  // Живой темпо-метроном (pacer)
+  // Живой темпо-метроном (pacer) + аудио/вибро сигнал + таймер отдыха
   const [pacerRunning, setPacerRunning] = useState(false);
   const [pacerSec, setPacerSec] = useState(0);
+  const [soundOn, setSoundOn] = useState(false);
+  const [restLeft, setRestLeft] = useState(0);
+  const audioCtxRef = React.useRef<AudioContext | null>(null);
+  const lastPhaseKeyRef = React.useRef<string>('');
+
+  React.useEffect(() => {
+    if (restLeft <= 0) return;
+    const id = window.setInterval(() => setRestLeft((prev) => Math.max(0, prev - 1)), 1000);
+    return () => window.clearInterval(id);
+  }, [restLeft]);
+
+  React.useEffect(() => {
+    return () => {
+      try { audioCtxRef.current?.close(); } catch { /* ignore */ }
+    };
+  }, []);
 
   React.useEffect(() => {
     try {
@@ -200,6 +216,47 @@ export const TempoTab: React.FC = () => {
     }
     return { rep: repIndex, phase: 'eccentric' as keyof TempoPhase, left: 1, total: 1, inRep };
   }, [pacerSec, totalRepTime, customTempo]);
+
+  // Аудио + вибро сигнал при смене фазы темпа
+  React.useEffect(() => {
+    if (!pacerRunning || !pacerState) {
+      lastPhaseKeyRef.current = '';
+      return;
+    }
+    const key = `${pacerState.rep}-${pacerState.phase}`;
+    if (key === lastPhaseKeyRef.current) return;
+    lastPhaseKeyRef.current = key;
+    if (soundOn) {
+      try {
+        const AudioCtor = (window as any).AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtor) {
+          if (!audioCtxRef.current) audioCtxRef.current = new AudioCtor();
+          const ctx = audioCtxRef.current!;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const freq =
+            pacerState.phase === 'concentric'
+              ? explosive ? 660 : 587
+              : pacerState.phase === 'eccentric'
+                ? 330
+                : pacerState.phase === 'bottomPause'
+                  ? 262
+                  : 440;
+          osc.frequency.value = freq;
+          gain.gain.value = 0.08;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.12);
+        }
+      } catch { /* ignore */ }
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pacerState.phase === 'concentric' && explosive ? 60 : 30);
+        }
+      } catch { /* ignore */ }
+    }
+  }, [pacerRunning, pacerState, soundOn, explosive]);
 
   const tutCalc = useMemo(() => {
     if (totalRepTime <= 0) return null;
@@ -482,7 +539,26 @@ export const TempoTab: React.FC = () => {
               </div>
             )}
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              aria-pressed={soundOn}
+              aria-label="Звуковой и вибро-сигнал фаз"
+              onClick={() => setSoundOn((v) => !v)}
+              style={{
+                padding: '8px 10px',
+                minHeight: 44,
+                borderRadius: 8,
+                border: '1px solid ' + (soundOn ? '#38bdf8' : 'rgba(255,255,255,0.14)'),
+                background: soundOn ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.04)',
+                color: soundOn ? '#7dd3fc' : '#fff',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {soundOn ? '🔊 Звук' : '🔇 Тихо'}
+            </button>
             <button
               type="button"
               data-testid="tempo-pacer-toggle"
@@ -515,6 +591,51 @@ export const TempoTab: React.FC = () => {
               {pacerRunning ? '⏹ Стоп' : '▶ Старт'}
             </button>
           </div>
+        </div>
+        {/* Быстрый таймер отдыха между сетами */}
+        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', fontWeight: 700 }}>
+            ⏳ Отдых{restLeft > 0 ? `: ${Math.floor(restLeft / 60)}:${String(restLeft % 60).padStart(2, '0')}` : ':'}
+          </span>
+          {[60, 90, 120, 180].map((sec) => (
+            <button
+              key={sec}
+              type="button"
+              onClick={() => setRestLeft(sec)}
+              style={{
+                minHeight: 44,
+                padding: '6px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.12)',
+                background: restLeft > 0 ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.04)',
+                color: '#fff',
+                fontSize: 10,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {sec}с
+            </button>
+          ))}
+          {restLeft > 0 && (
+            <button
+              type="button"
+              onClick={() => setRestLeft(0)}
+              style={{
+                minHeight: 44,
+                padding: '6px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(239,68,68,0.35)',
+                background: 'rgba(239,68,68,0.14)',
+                color: '#f87171',
+                fontSize: 10,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Сброс
+            </button>
+          )}
         </div>
       </div>
 

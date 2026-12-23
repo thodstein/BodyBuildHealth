@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { localIsoDate } from '../../../core/local-date';
-import { saveTextFileApk, printHtmlApk } from '../../../core/apk-share';
+import { saveTextFileApk, printHtmlApk, copyOrShareText } from '../../../core/apk-share';
 import {
   taperPlan, warmupSequence, taperWeeksForFatigue,
   type AttemptStrategy, type Lift, type TaperPlan,
@@ -437,10 +437,10 @@ export const TaperPlannerTab: React.FC = () => {
 
       {/* ── PL / BB переключатель ── */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <button onClick={() => setKind('pl')} style={{ ...BTN_GHOST, flex: 1, border: kind === 'pl' ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.08)', background: kind === 'pl' ? 'rgba(0,230,138,0.12)' : 'transparent', color: kind === 'pl' ? ACCENT : DIM }}>
+        <button type="button" onClick={() => setKind('pl')} style={{ ...BTN_GHOST, flex: 1, border: kind === 'pl' ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.08)', background: kind === 'pl' ? 'rgba(0,230,138,0.12)' : 'transparent', color: kind === 'pl' ? ACCENT : DIM }}>
           🏋️ PL: Тапер + Соревнование
         </button>
-        <button onClick={() => setKind('bb')} style={{ ...BTN_GHOST, flex: 1, border: kind === 'bb' ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.08)', background: kind === 'bb' ? 'rgba(0,230,138,0.12)' : 'transparent', color: kind === 'bb' ? ACCENT : DIM }}>
+        <button type="button" onClick={() => setKind('bb')} style={{ ...BTN_GHOST, flex: 1, border: kind === 'bb' ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.08)', background: kind === 'bb' ? 'rgba(0,230,138,0.12)' : 'transparent', color: kind === 'bb' ? ACCENT : DIM }}>
           🏆 BB: Шоу-пик
         </button>
       </div>
@@ -463,13 +463,13 @@ export const TaperPlannerTab: React.FC = () => {
               <div style={{ marginTop: 6, padding: 8, borderRadius: 8, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.12)', fontSize: 10, color: DIM }}>
                 <b style={{ color: ACCENT }}>{selectedPlCycleData.meta.title}</b> · {selectedPlCycleData.meta.direction} · {selectedPlCycleData.meta.weeks} нед · {selectedPlCycleData.meta.level} · {selectedPlCycleData.meta.weeks} нед цикл → тейпер {adjustedTaperWeeks} нед (база {baseTaperWeeks} + возраст {AGE_GROUPS.find(a=>a.id===taperAgeGroup)?.label.split(' ')[0]}) {ageTaperNote ? '· ' + ageTaperNote.split('—')[0] : ''}.
                 <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
-                  <button onClick={applyProfilePMs} style={{ padding: '6px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700, cursor: 'pointer', background: 'rgba(0,230,138,0.14)', border: '1px solid rgba(0,230,138,0.3)', color: ACCENT }}>📥 Подставить ПМ из профиля (LMS → taper)</button>
+                  <button type="button" onClick={applyProfilePMs} style={{ padding: '6px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700, cursor: 'pointer', background: 'rgba(0,230,138,0.14)', border: '1px solid rgba(0,230,138,0.3)', color: ACCENT }}>📥 Подставить ПМ из профиля (LMS → taper)</button>
                 </div>
               </div>
             )}
             {!selectedPlCycleData && (
               <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
-                <button onClick={applyProfilePMs} style={{ padding: '6px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700, cursor: 'pointer', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: DIM }}>📥 Подставить ПМ из профиля</button>
+                <button type="button" onClick={applyProfilePMs} style={{ padding: '6px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700, cursor: 'pointer', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: DIM }}>📥 Подставить ПМ из профиля</button>
               </div>
             )}
             {pmAutoNote && (
@@ -508,16 +508,16 @@ export const TaperPlannerTab: React.FC = () => {
               <div style={{ fontWeight: 700, color: ACCENT, marginBottom: 4 }}>✓ Соответствие: пиковый цикл → канон ПЛ-авто</div>
               <div style={{ color: DIM }}>Из цикла «{plPeakCycleId}»: объём финальной нед {Math.round(peakCycleCurve[peakCycleCurve.length-1].volumePct*100)}% · Инт. {Math.round(peakCycleCurve[peakCycleCurve.length-1].intensityPct*100)}% · Канон {canonicalCurve[canonicalCurve.length-1].label}: объём {Math.round(canonicalCurve[canonicalCurve.length-1].volumePct*100)}% — оба используют <b style={{ color: '#fff' }}>lms-taper.engine</b> (один источник).</div>
               <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
-                <button
+                <button type="button"
                   onClick={() => {
                     try {
                       const txt = `Пиковый цикл ${plPeakCycleId}: ${peakCycleCurve.map(p=>`нед ${p.week} объём×${p.volumePct} int ${Math.round(p.intensityPct*100)}%`).join(' | ')} | Канон: ${canonicalCurve.map(p=>`нед ${p.week} объём×${p.volumePct}`).join(' | ')}`;
-                      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt);
+                      void copyOrShareText(txt, `Пиковый цикл ${plPeakCycleId}`);
                     } catch {}
                   }}
                   style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(0,230,138,0.3)', background: 'rgba(0,230,138,0.1)', color: ACCENT, fontSize: 10, cursor: 'pointer' }}
                 >📋 Скопировать соответствие</button>
-                <button
+                <button type="button"
                   onClick={() => {
                     applyToPlanner({ kind: 'peak', label: `Тапер из пикового цикла ${plPeakCycleId}: объём×${peakCycleCurve[peakCycleCurve.length-1].volumePct}`, data: { volumeMult: peakCycleCurve[peakCycleCurve.length-1].volumePct, rirTarget: peakCycleCurve[peakCycleCurve.length-1].rirTarget ?? 0, peakCycleId: plPeakCycleId } } as any);
                   }}
@@ -817,10 +817,10 @@ export const TaperPlannerTab: React.FC = () => {
               🔗 Применить ПМ ({squat1RM}/{bench1RM}/{deadlift1RM} кг) и taper-план (канон: объём ×{canonicalCurve?.[canonicalCurve.length - 1]?.volumePct ?? 0.5}{canonicalCurve?.[canonicalCurve.length - 1]?.rirTarget != null ? `, RIR→${canonicalCurve?.[canonicalCurve.length - 1]?.rirTarget}` : ''}) к планировщику.
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => applyToPlanner({ kind: 'pm', label: 'ПМ taper: ' + squat1RM + '/' + bench1RM + '/' + deadlift1RM + ' кг', data: { squat: squat1RM, bench: bench1RM, dead: deadlift1RM } })} style={{ ...BTN, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000' }}>
+              <button type="button" onClick={() => applyToPlanner({ kind: 'pm', label: 'ПМ taper: ' + squat1RM + '/' + bench1RM + '/' + deadlift1RM + ' кг', data: { squat: squat1RM, bench: bench1RM, dead: deadlift1RM } })} style={{ ...BTN, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000' }}>
                 🛠 Применить ПМ
               </button>
-              <button onClick={() => {
+              <button type="button" onClick={() => {
                 const canon = canonicalCurve?.[canonicalCurve.length-1];
                 const vol = canon?.volumePct ?? plan.taperCurve[plan.taperCurve.length - 1]?.volumePctOfPeak ?? 0.5;
                 const rir = canon?.rirTarget ?? 0;
@@ -830,7 +830,7 @@ export const TaperPlannerTab: React.FC = () => {
               </button>
             </div>
           </div>
-          <button onClick={handleSave} disabled={saved} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: saved ? 'not-allowed' : 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, marginTop: 8, opacity: saved ? 0.4 : 1 }}>
+          <button type="button" onClick={handleSave} disabled={saved} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: saved ? 'not-allowed' : 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, marginTop: 8, opacity: saved ? 0.4 : 1 }}>
             {saved ? '✓ Сценарий сохранён' : '📸 Сохранить сценарий пика'}
           </button>
         </>)}
@@ -858,7 +858,7 @@ export const TaperPlannerTab: React.FC = () => {
               <PopupNumber label="Тапер, нед" value={taperWeeksBB} min={1} max={4} onChange={v => setTaperWeeksBB(Math.min(4, Math.max(1, Math.round(v) || 2)))} />
               <PopupSelect label="Загрузка" value={carbStratBB} options={[{ id: 'front', label: 'Front (ранняя)' }, { id: 'moderate', label: 'Moderate' }, { id: 'back', label: 'Back (поздняя)' }]} onChange={v => setCarbStratBB(v as any)} />
             </div>
-            <button
+            <button type="button"
               onClick={() => {
                 try {
                   const s: any = (() => { try { return (getProfile().settings as any) || {}; } catch { return {}; } })();
@@ -921,14 +921,14 @@ export const TaperPlannerTab: React.FC = () => {
               <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
                 🔗 Применить BB шоу-пик к планировщику (карб-загрузка, водная манипуляция, памп).
               </div>
-              <button onClick={() => {
+              <button type="button" onClick={() => {
                 const vol = bb.storedPlan?.taper.volumeProfile?.slice(-1)[0] ?? 0.6;
                 applyToPlanner({ kind: 'peak', label: `BB шоу-пик ${showDate}: объём ×${vol}, RIR 2–4${bb.dose != null ? `, доза trial ${bb.dose} г/кг` : ''}`, data: { volumeMult: vol, rirTarget: 2, showDate, carbDoseGPerKg: bb.dose ?? undefined, postShowTrack: bb.storedPlan?.postShowTrack ?? 'recovery', peakWeek: bb.storedPlan?.peakWeek ?? undefined } } as any);
               }} style={{ width: '100%', ...BTN, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000' }}>
                 🛠 Применить шоу-пик к планировщику
               </button>
             </div>
-            <button onClick={handleSave} disabled={saved} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: saved ? 'not-allowed' : 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, marginTop: 8, opacity: saved ? 0.4 : 1 }}>
+            <button type="button" onClick={handleSave} disabled={saved} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: saved ? 'not-allowed' : 'pointer', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 12, marginTop: 8, opacity: saved ? 0.4 : 1 }}>
               {saved ? '✓ Сценарий сохранён' : '📸 Сохранить сценарий пика'}
             </button>
           </>
@@ -948,7 +948,7 @@ export const TaperPlannerTab: React.FC = () => {
             </div>
             {kind === 'pl' ? (
               <div style={{ display: 'flex', gap: 8 }}>
-                <button
+                <button type="button"
                   onClick={() => {
                     setFatigueRaw(adaptive.suggest);
                     if (adaptive.suggest === 'high') setFatigueNum(9);
@@ -972,6 +972,82 @@ export const TaperPlannerTab: React.FC = () => {
       </div>
 
       {/* P5: сценарии пика (⇄ сравнить) + экспорт */}
+      {/* Banister Fitness-Fatigue симулятор пика формы */}
+      <div style={CARD} data-testid="taper-banister-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>📈 Симулятор пика формы (Banister Fitness–Fatigue)</span>
+          <button
+            type="button"
+            onClick={() => {
+              const start = new Date();
+              const pad = (n: number) => String(n).padStart(2, '0');
+              const fmt = (d: Date) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+              const peakDay = new Date(start.getTime() + 14 * 86400000);
+              const ics = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//BodyBuildHealth//Taper//RU',
+                'BEGIN:VEVENT',
+                `UID:taper-${Date.now()}@bodybuildhealth`,
+                `DTSTAMP:${fmt(start)}T080000Z`,
+                `DTSTART;VALUE=DATE:${fmt(peakDay)}`,
+                `DTEND;VALUE=DATE:${fmt(new Date(peakDay.getTime() + 86400000))}`,
+                'SUMMARY:Пик формы / Старт (тапер завершён)',
+                'DESCRIPTION:Снижение объёма по кривой Banister для максимальной готовности.',
+                'END:VEVENT',
+                'END:VCALENDAR',
+              ].join('\r\n');
+              void saveTextFileApk(`taper-peak-${fmt(peakDay)}.ics`, ics, 'text/calendar;charset=utf-8');
+            }}
+            style={{
+              minHeight: 44,
+              padding: '6px 10px',
+              borderRadius: 8,
+              border: '1px solid rgba(59,130,246,0.35)',
+              background: 'rgba(59,130,246,0.12)',
+              color: '#93c5fd',
+              fontSize: 10,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            📅 Экспорт .ics
+          </button>
+        </div>
+        {(() => {
+          const days = 14;
+          const pts: Array<{ d: number; fit: number; fat: number; perf: number }> = [];
+          let fit = 100;
+          let fat = 90;
+          for (let d = 0; d <= days; d++) {
+            const load = d < 10 ? Math.max(25, 85 - d * 6) : 20;
+            fit = fit * Math.exp(-1 / 42) + load * (1 - Math.exp(-1 / 42));
+            fat = fat * Math.exp(-1 / 12) + load * (1 - Math.exp(-1 / 12));
+            pts.push({ d, fit, fat, perf: fit - 0.65 * fat });
+          }
+          const peak = pts.reduce((best, cur) => (cur.perf > best.perf ? cur : best), pts[0]);
+          const minY = Math.min(...pts.map(p => p.perf)) - 5;
+          const maxY = Math.max(...pts.map(p => p.perf)) + 5;
+          const px = (d: number) => 20 + (d / days) * 280;
+          const py = (v: number) => 70 - ((v - minY) / Math.max(1, maxY - minY)) * 52;
+          const poly = pts.map(p => `${px(p.d).toFixed(1)},${py(p.perf).toFixed(1)}`).join(' ');
+          return (
+            <>
+              <svg width="100%" height="84" viewBox="0 0 320 84" role="img" aria-label="Кривая готовности Banister">
+                <polyline fill="none" stroke="#00e68a" strokeWidth={2.5} points={poly} />
+                <circle cx={px(peak.d)} cy={py(peak.perf)} r={4.5} fill="#fbbf24" />
+                <text x={20} y={81} fill="#fff" fontSize={10}>Д0</text>
+                <text x={150} y={81} fill="#fff" fontSize={10}>Д7</text>
+                <text x={286} y={81} fill="#fbbf24" fontSize={10}>Д14</text>
+              </svg>
+              <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                Прогноз пика готовности: <b style={{ color: '#fbbf24' }}>день {peak.d}</b> подводки (τ₁=42д форма, τ₂=12д усталость).
+              </div>
+            </>
+          );
+        })()}
+      </div>
+
       <div style={CARD}>
         <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 6 }}>📸 Сценарии пика {scenarios.length > 0 ? `(${scenarios.length}/6)` : ''}</div>
         {scenarios.length === 0 ? (
@@ -982,9 +1058,28 @@ export const TaperPlannerTab: React.FC = () => {
               const checked = compareIds.includes(sc.id);
               return (
                 <div key={sc.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', fontSize: 10 }}>
-                  <input type="checkbox" aria-label={`Сравнить ${sc.label}`} checked={checked} onChange={() => setCompareIds(prev => prev.includes(sc.id) ? prev.filter(x => x !== sc.id) : [...prev, sc.id].slice(-2))} style={{ width: 20, height: 20 }} />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={checked}
+                    aria-label={`Сравнить ${sc.label}`}
+                    onClick={() => setCompareIds(prev => prev.includes(sc.id) ? prev.filter(x => x !== sc.id) : [...prev, sc.id].slice(-2))}
+                    style={{
+                      width: 36,
+                      minHeight: 44,
+                      borderRadius: 8,
+                      border: `1px solid ${checked ? '#a855f7' : 'rgba(255,255,255,0.18)'}`,
+                      background: checked ? 'rgba(168,85,247,0.22)' : 'rgba(255,255,255,0.04)',
+                      color: checked ? '#d8b4fe' : '#fff',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {checked ? '✓' : ''}
+                  </button>
                   <span style={{ flex: 1, color: '#fff', lineHeight: 1.4 }}>{sc.label}</span>
-                  <button onClick={() => setScenarios(removeTaperScenario(sc.id))} aria-label={`Удалить ${sc.label}`} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: DIM, fontSize: 10, cursor: 'pointer', minHeight: 32 }}>✕</button>
+                  <button type="button" onClick={() => setScenarios(removeTaperScenario(sc.id))} aria-label={`Удалить ${sc.label}`} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: DIM, fontSize: 10, cursor: 'pointer', minHeight: 44, minWidth: 44 }}>✕</button>
                 </div>
               );
             })}
@@ -998,7 +1093,7 @@ export const TaperPlannerTab: React.FC = () => {
               );
             })()}
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-              <button
+              <button type="button"
                 onClick={async () => {
                   try {
                     const rows = kind === 'pl' && plan && canonicalCurve
@@ -1012,7 +1107,7 @@ export const TaperPlannerTab: React.FC = () => {
                 }}
                 style={{ ...BTN_GHOST, flex: 1, minHeight: 44 }}
               >📥 CSV</button>
-              <button
+              <button type="button"
                 onClick={async () => {
                   try {
                     const dt = (kind === 'pl' ? meetDate : showDate).replace(/-/g, '');
@@ -1024,7 +1119,7 @@ export const TaperPlannerTab: React.FC = () => {
                 }}
                 style={{ ...BTN_GHOST, flex: 1, minHeight: 44 }}
               >📅 ICS</button>
-              <button
+              <button type="button"
                 onClick={async () => {
                   try {
                     const title = kind === 'pl' ? `Тапер ПЛ к ${meetDate}` : `Шоу-пик ББ ${showDate}`;
@@ -1053,7 +1148,7 @@ export const TaperPlannerTab: React.FC = () => {
             <div key={r.key} title={r.hint} style={{ padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: '#fff' }}>{r.label}</div>
               <div style={{ fontSize: 12, fontWeight: 800, color: ACCENT }}>{r.days}</div>
-              <div style={{ fontSize: 9, color: DIM, marginTop: 2, lineHeight: 1.35 }}>{r.hint}</div>
+              <div style={{ fontSize: 10, color: DIM, marginTop: 2, lineHeight: 1.35 }}>{r.hint}</div>
             </div>
           ))}
         </div>

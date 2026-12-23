@@ -548,7 +548,7 @@ export const PeriodizationDesignerTab: React.FC<{
 
         {/* Сегмент ПЛ / ББ */}
         <div className="pd-segment" role="tablist" aria-label="Дисциплина периодизации">
-          <button
+          <button type="button"
             role="tab"
             aria-selected={effectiveDiscipline === 'pl'}
             onClick={() => handleDisciplineSwitch('pl')}
@@ -558,7 +558,7 @@ export const PeriodizationDesignerTab: React.FC<{
             🏋️ ПЛ{' '}
             <span style={{ opacity: effectiveDiscipline === 'pl' ? 0.9 : 0.6, fontWeight: 600 }}>Пауэрлифтинг</span>
           </button>
-          <button
+          <button type="button"
             role="tab"
             aria-selected={effectiveDiscipline === 'bb'}
             onClick={() => handleDisciplineSwitch('bb')}
@@ -574,7 +574,7 @@ export const PeriodizationDesignerTab: React.FC<{
             : 'Периоды ББ: GPP → Накопление (гипертрофия) → Накопление (сила) → Интенсификация → Кондиционный/памп → Пик → Разгрузка → Переход. Без техники/скоростных блоков ПЛ.'}
         </div>
         <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-          <button
+          <button type="button"
             onClick={() => setShowHelp((v) => !v)}
             style={{
               ...btn,
@@ -637,7 +637,7 @@ export const PeriodizationDesignerTab: React.FC<{
         className="pd-header-row"
       >
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }} className="pd-header-actions">
-          <button
+          <button type="button"
             onClick={() => handleNewDesignForDiscipline(effectiveDiscipline)}
             style={{ ...btn, background: accent + '14', borderColor: accent + '55', color: accent, minHeight: 44 }}
           >
@@ -662,7 +662,7 @@ export const PeriodizationDesignerTab: React.FC<{
             />
           </div>
           {current && (
-            <button onClick={handleDeleteDesign} style={{ ...btn, color: '#ef4444', minHeight: 44, minWidth: 44 }}>
+            <button type="button" onClick={handleDeleteDesign} style={{ ...btn, color: '#ef4444', minHeight: 44, minWidth: 44 }}>
               🗑
             </button>
           )}
@@ -691,13 +691,13 @@ export const PeriodizationDesignerTab: React.FC<{
               : 'ББ использует гипертрофию и кондиционный памп — техника/скоростные блоки ПЛ исключены.'}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <button
+            <button type="button"
               onClick={() => handleNewDesignForDiscipline(effectiveDiscipline)}
               style={{ ...btn, background: accent + '16', borderColor: accent + '55', color: accent, minHeight: 44 }}
             >
               ➕ Пустой {effectiveDiscipline === 'pl' ? 'ПЛ' : 'ББ'} дизайн
             </button>
-            <button
+            <button type="button"
               onClick={() => {
                 const first = getPresetsForDiscipline(effectiveDiscipline)[0];
                 if (first) handleAddPreset(first);
@@ -720,7 +720,7 @@ export const PeriodizationDesignerTab: React.FC<{
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 8 }}>
               {getPresetsForDiscipline(effectiveDiscipline).map((p) => (
-                <button
+                <button type="button"
                   key={p.name}
                   onClick={() => handleAddPreset(p)}
                   style={{
@@ -763,7 +763,7 @@ export const PeriodizationDesignerTab: React.FC<{
               ))}
             </div>
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
-              <button
+              <button type="button"
                 onClick={() => {
                   const all = [...getPLPresetDesigns(), ...getBBPresetDesigns()];
                   all.forEach((p) => saveDesign(p));
@@ -823,14 +823,14 @@ export const PeriodizationDesignerTab: React.FC<{
               </span>
             </div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-              <button
+              <button type="button"
                 onClick={undo}
                 disabled={pastRef.current.length === 0}
                 style={{ ...btn, minHeight: 44, opacity: pastRef.current.length > 0 ? 1 : 0.4, flex: 1 }}
               >
                 ↶ Отменить
               </button>
-              <button
+              <button type="button"
                 onClick={redo}
                 disabled={futureRef.current.length === 0}
                 style={{ ...btn, minHeight: 44, opacity: futureRef.current.length > 0 ? 1 : 0.4, flex: 1 }}
@@ -917,7 +917,7 @@ export const PeriodizationDesignerTab: React.FC<{
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                 {[12, 16, 24, 32, 52].map((w) => (
-                  <button
+                  <button type="button"
                     key={w}
                     onClick={() => handleSetTotalWeeks(w)}
                     style={{
@@ -984,17 +984,17 @@ export const PeriodizationDesignerTab: React.FC<{
               </div>
             )}
             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-              <button onClick={handleDuplicate} style={{ ...btn, fontSize: 11, minHeight: 44 }}>
+              <button type="button" onClick={handleDuplicate} style={{ ...btn, fontSize: 11, minHeight: 44 }}>
                 📋 Дублировать дизайн
               </button>
-              <button
+              <button type="button"
                 onClick={handleResolveOverlaps}
                 disabled={!stats || stats.overlapWeeks === 0}
                 style={{ ...btn, fontSize: 11, minHeight: 44, opacity: stats && stats.overlapWeeks > 0 ? 1 : 0.4 }}
               >
                 🧹 Компакт
               </button>
-              <button
+              <button type="button"
                 onClick={() => setViewMode((m) => (m === 'timeline' ? 'list' : 'timeline'))}
                 style={{
                   ...btn,
@@ -1023,7 +1023,7 @@ export const PeriodizationDesignerTab: React.FC<{
                   onChange={(v) => setLinkProgramId(v)}
                 />
               </div>
-              <button
+              <button type="button"
                 onClick={handleLinkToProgram}
                 disabled={!linkProgramId}
                 style={{
@@ -1063,7 +1063,7 @@ export const PeriodizationDesignerTab: React.FC<{
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ fontSize: 10, color: DIM }}>{allowedKeys.length} фаз</span>
                 {isMobile && (
-                  <button
+                  <button type="button"
                     onClick={() => setPaletteCollapsed((v) => !v)}
                     style={{
                       ...btn,
@@ -1138,7 +1138,7 @@ export const PeriodizationDesignerTab: React.FC<{
             )}
           </div>
           {isMobile && paletteCollapsed && (
-            <button
+            <button type="button"
               onClick={() => setPaletteCollapsed(false)}
               aria-label="Развернуть палитру"
               style={{
@@ -1167,7 +1167,7 @@ export const PeriodizationDesignerTab: React.FC<{
           {/* ── Фазы и подбор сплитов/циклов — отдельная кнопка/панель ── */}
           <div className="constructor-surface pd-card-mobile" style={{ ...CARD, borderLeft: `3px solid ${accent}` }}>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-              <button
+              <button type="button"
                 onClick={() => setActivePanel('phases')}
                 style={{
                   ...btn,
@@ -1181,7 +1181,7 @@ export const PeriodizationDesignerTab: React.FC<{
               >
                 ⚙️ Фазы {disciplineLabel}
               </button>
-              <button
+              <button type="button"
                 onClick={() => setActivePanel('splits')}
                 style={{
                   ...btn,
@@ -1249,7 +1249,7 @@ export const PeriodizationDesignerTab: React.FC<{
                         <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.35 }}>{tmpl.description}</div>
                         <div
                           style={{
-                            fontSize: 9,
+                            fontSize: 10,
                             color: accent,
                             background: accent + '12',
                             border: `1px solid ${accent}22`,
@@ -1269,7 +1269,7 @@ export const PeriodizationDesignerTab: React.FC<{
                           <span>· {tmpl.frequencyDays} дн/нед</span>
                           <span>· {tmpl.focus}</span>
                         </div>
-                        <button
+                        <button type="button"
                           onClick={() => {
                             const nextWeek = current
                               ? Math.max(1, current.blocks.reduce((m, b) => Math.max(m, b.endWeek), 0) + 1)
@@ -1420,7 +1420,7 @@ export const PeriodizationDesignerTab: React.FC<{
                                 {r.cycle.meta.weeks} нед · скор {r.score}
                               </div>
                             </div>
-                            <button
+                            <button type="button"
                               onClick={() => {
                                 // Мост «Периодизация → ПЛ-авто»: payload kind 'cycle' + переключение
                                 // трека (как CycleCatalog для арм/SS). SRCBBScreen применит свежий
@@ -1456,7 +1456,7 @@ export const PeriodizationDesignerTab: React.FC<{
                           </div>
                         ))}
                     </div>
-                    <button
+                    <button type="button"
                       onClick={() => setPlShowCompare((v) => !v)}
                       style={{
                         ...btn,
@@ -1636,7 +1636,7 @@ export const PeriodizationDesignerTab: React.FC<{
                               {r.score} · {r.rationale[0] || ''}
                             </div>
                           </div>
-                          <button
+                          <button type="button"
                             onClick={() =>
                               applyToPlanner({
                                 kind: 'split',
@@ -1657,7 +1657,7 @@ export const PeriodizationDesignerTab: React.FC<{
                         </div>
                       ))}
                     </div>
-                    <button
+                    <button type="button"
                       onClick={() => setBbShowCompare((v) => !v)}
                       style={{
                         ...btn,
@@ -1747,8 +1747,8 @@ export const PeriodizationDesignerTab: React.FC<{
                               <div style={{ textAlign: 'center' }}>{a.direction || 'both'}</div>
                               <div style={{ textAlign: 'center' }}>{b.direction || 'both'}</div>
                               <div style={{ color: DIM }}>Уровни</div>
-                              <div style={{ textAlign: 'center', fontSize: 9 }}>{a.level.join('/')}</div>
-                              <div style={{ textAlign: 'center', fontSize: 9 }}>{b.level.join('/')}</div>
+                              <div style={{ textAlign: 'center', fontSize: 10 }}>{a.level.join('/')}</div>
+                              <div style={{ textAlign: 'center', fontSize: 10 }}>{b.level.join('/')}</div>
                             </div>
                           );
                         })()}
@@ -1814,7 +1814,7 @@ export const PeriodizationDesignerTab: React.FC<{
                 { id: 'tracker', icon: '📊', label: 'Трекер' },
                 { id: 'taper', icon: '🔻', label: 'Тейпер' },
               ].map((tab) => (
-                <button
+                <button type="button"
                   key={tab.id}
                   onClick={() => setUnifiedMode(tab.id as any)}
                   style={{
@@ -1928,7 +1928,7 @@ export const PeriodizationDesignerTab: React.FC<{
                       </div>
                     )}
                     <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-                      <button
+                      <button type="button"
                         onClick={() => {
                           const seq = current.blocks
                             .map(
@@ -2116,7 +2116,7 @@ export const PeriodizationDesignerTab: React.FC<{
                         оптимально.
                       </div>
                       {sched.deloadWeeks.length > 0 && (
-                        <button
+                        <button type="button"
                           onClick={() =>
                             applyToPlanner({
                               kind: 'deload',
@@ -2225,11 +2225,11 @@ export const PeriodizationDesignerTab: React.FC<{
                                 minWidth: 22,
                               }}
                             >
-                              <div style={{ fontSize: 9, color: p.intensityPct > 0.85 ? '#ef4444' : DIM }}>
+                              <div style={{ fontSize: 10, color: p.intensityPct > 0.85 ? '#ef4444' : DIM }}>
                                 {Math.round(p.intensityPct * 100)}%
                               </div>
                               <div style={{ width: 14, height: h, borderRadius: 3, background: col }} />
-                              <div style={{ fontSize: 9, color: col, fontWeight: 700 }}>{p.week}</div>
+                              <div style={{ fontSize: 10, color: col, fontWeight: 700 }}>{p.week}</div>
                             </div>
                           );
                         })}
@@ -2237,7 +2237,7 @@ export const PeriodizationDesignerTab: React.FC<{
                       <div style={{ fontSize: 10, color: DIM, textAlign: 'center', marginTop: 4 }}>
                         ▮ Объём · %1RM вверху
                       </div>
-                      <button
+                      <button type="button"
                         onClick={() =>
                           applyToPlanner({
                             kind: 'pri',
@@ -2412,7 +2412,7 @@ export const PeriodizationDesignerTab: React.FC<{
                   }}
                   className="pd-quarter-nav"
                 >
-                  <button
+                  <button type="button"
                     aria-label="Предыдущий квартал"
                     onClick={() => setViewQuarter(Math.max(0, viewQuarter - 1))}
                     disabled={viewQuarter === 0}
@@ -2441,7 +2441,7 @@ export const PeriodizationDesignerTab: React.FC<{
                       onChange={(v) => setViewQuarter(Number(v))}
                     />
                   </div>
-                  <button
+                  <button type="button"
                     aria-label="Следующий квартал"
                     onClick={() => setViewQuarter(Math.min(quarterCount - 1, viewQuarter + 1))}
                     disabled={quarterEnd >= (current?.totalWeeks || 52)}
@@ -2612,7 +2612,7 @@ export const PeriodizationDesignerTab: React.FC<{
                             </span>
                           </span>
                           <div style={{ display: 'flex', gap: 2, alignItems: 'center', flexShrink: 0 }}>
-                            <button
+                            <button type="button"
                               aria-label={`Сдвинуть ${PHASE_LABELS_RU[block.phaseKey]} влево`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -2645,7 +2645,7 @@ export const PeriodizationDesignerTab: React.FC<{
                             >
                               {block.endWeek - block.startWeek + 1}н
                             </div>
-                            <button
+                            <button type="button"
                               aria-label={`Сдвинуть ${PHASE_LABELS_RU[block.phaseKey]} вправо`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -2670,7 +2670,7 @@ export const PeriodizationDesignerTab: React.FC<{
                             >
                               ▶
                             </button>
-                            <button
+                            <button type="button"
                               aria-label={`Удалить блок ${PHASE_LABELS_RU[block.phaseKey]}`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -2807,7 +2807,7 @@ export const PeriodizationDesignerTab: React.FC<{
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <div style={{ display: 'flex', gap: 4 }}>
-                            <button
+                            <button type="button"
                               aria-label="Влево"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -2817,7 +2817,7 @@ export const PeriodizationDesignerTab: React.FC<{
                             >
                               ◀
                             </button>
-                            <button
+                            <button type="button"
                               aria-label="Вправо"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -2832,7 +2832,7 @@ export const PeriodizationDesignerTab: React.FC<{
                               ▶
                             </button>
                           </div>
-                          <button
+                          <button type="button"
                             aria-label="Удалить"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -2848,7 +2848,7 @@ export const PeriodizationDesignerTab: React.FC<{
                   })}
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-                <button
+                <button type="button"
                   onClick={() => setViewMode('timeline')}
                   style={{
                     ...btn,
@@ -2928,7 +2928,7 @@ export const PeriodizationDesignerTab: React.FC<{
                     </span>
                     {PHASE_LABELS_RU[editBlock.phaseKey]} · {editBlock.endWeek - editBlock.startWeek + 1} нед
                   </span>
-                  <button
+                  <button type="button"
                     onClick={() => setEditBlockId(null)}
                     aria-label="Закрыть"
                     style={{
@@ -3007,7 +3007,7 @@ export const PeriodizationDesignerTab: React.FC<{
                         Действия
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        <button
+                        <button type="button"
                           onClick={() => handleDuplicateBlock(editBlock.id)}
                           style={{
                             ...btn,
@@ -3020,7 +3020,7 @@ export const PeriodizationDesignerTab: React.FC<{
                         >
                           📋 Дублировать
                         </button>
-                        <button
+                        <button type="button"
                           onClick={() => {
                             handleDeleteBlock(editBlock.id);
                             setEditBlockId(null);
@@ -3101,7 +3101,7 @@ export const PeriodizationDesignerTab: React.FC<{
                       Длительность — точная настройка
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <button
+                      <button type="button"
                         onClick={() => handleResize(editBlock.id, Math.max(editBlock.startWeek, editBlock.endWeek - 1))}
                         style={{
                           ...btn,
@@ -3122,7 +3122,7 @@ export const PeriodizationDesignerTab: React.FC<{
                         onChange={(e) => handleResize(editBlock.id, editBlock.startWeek + parseInt(e.target.value) - 1)}
                         style={{ flex: 1, accentColor: accent }}
                       />
-                      <button
+                      <button type="button"
                         onClick={() => handleResize(editBlock.id, Math.min(current!.totalWeeks, editBlock.endWeek + 1))}
                         style={{
                           ...btn,
@@ -3172,7 +3172,7 @@ export const PeriodizationDesignerTab: React.FC<{
                       Стартовая неделя — точно, без перетаскивания
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <button
+                      <button type="button"
                         onClick={() => handleMoveBlock(editBlock.id, Math.max(1, editBlock.startWeek - 1))}
                         aria-label="Старт на неделю раньше"
                         style={{
@@ -3203,7 +3203,7 @@ export const PeriodizationDesignerTab: React.FC<{
                           }}
                         />
                       </div>
-                      <button
+                      <button type="button"
                         onClick={() => {
                           const len = editBlock.endWeek - editBlock.startWeek;
                           handleMoveBlock(editBlock.id, Math.min(current!.totalWeeks - len, editBlock.startWeek + 1));
@@ -3224,7 +3224,7 @@ export const PeriodizationDesignerTab: React.FC<{
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6, marginTop: 8 }}>
                       {[-4, -2, -1, 1, 2, 4].map((delta) => (
-                        <button
+                        <button type="button"
                           key={delta}
                           onClick={() => {
                             const newStart = Math.max(
@@ -3399,7 +3399,7 @@ export const PeriodizationDesignerTab: React.FC<{
                         border: '1px solid rgba(255,255,255,0.2)',
                       }}
                     />
-                    <span style={{ fontSize: 8, color: DIM, lineHeight: 1 }}>{pt.week}</span>
+                    <span style={{ fontSize: 10, color: DIM, lineHeight: 1 }}>{pt.week}</span>
                   </div>
                 ))}
               </div>
@@ -3427,7 +3427,7 @@ export const PeriodizationDesignerTab: React.FC<{
                 <div style={{ fontSize: 11, color: '#fff', marginBottom: 6, lineHeight: 1.45 }}>
                   🔴 Перекрытие блоков: {stats.overlapWeeks} нед. Недели с перекрытием получат непредсказуемую фазу при
                   применении.
-                  <button
+                  <button type="button"
                     onClick={handleResolveOverlaps}
                     style={{
                       ...btn,
@@ -3490,7 +3490,7 @@ export const PeriodizationDesignerTab: React.FC<{
                 🔗 Применить первый блок «{PHASE_LABELS_RU[fb.phaseKey] || fb.phaseKey}» к планировщику. Полная
                 последовательность: {seq}.
               </div>
-              <button
+              <button type="button"
                 onClick={() => applyToPlanner({ kind: r.kind, label: 'Периодизация: ' + seq, data: r.data })}
                 style={{
                   width: '100%',
@@ -3512,7 +3512,7 @@ export const PeriodizationDesignerTab: React.FC<{
                 📥 Весь дизайн ({current.blocks.length} бл · {current.totalWeeks} нед) в ручной планировщик как новая
                 программа.
               </div>
-              <button
+              <button type="button"
                 onClick={async () => {
                   const ok = await confirm({
                     title: 'Применить весь дизайн?',
@@ -3551,7 +3551,7 @@ export const PeriodizationDesignerTab: React.FC<{
               >
                 📥 В новую программу (скелет) — {disciplineIcon}
               </button>
-              <button
+              <button type="button"
                 onClick={async () => {
                   const ok = await confirm({
                     title: 'Применить дизайн с упражнениями?',

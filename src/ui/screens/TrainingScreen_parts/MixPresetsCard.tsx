@@ -179,7 +179,7 @@ export const MixPresetsCard: React.FC = () => {
               <div style={{ fontSize: 12, color: presetScore.color, fontWeight: 800 }}>
                 Скор покрытия: {presetScore.compositeScore} · {presetScore.label}
               </div>
-              <div style={{ fontSize: 9, color: '#fff' }}>ориентир покрытия, не прогноз эффекта</div>
+              <div style={{ fontSize: 10, color: '#fff' }}>ориентир покрытия, не прогноз эффекта</div>
             </div>
           )}
           {presetGates.length > 0 && (
@@ -211,11 +211,11 @@ export const MixPresetsCard: React.FC = () => {
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
           Сохранение пресета: запись в дневник тренировок + вещества в избранное БАД + рекомендации. Также можно отправить все вещества пресета «{presetTitle}» напрямую в план поддержки.
         </div>
-        <button onClick={() => { if (planSubstances.length > 0) setSavePopup({ step: 'confirm', toPlan: false, result: null }); }}
+        <button type="button" onClick={() => { if (planSubstances.length > 0) setSavePopup({ step: 'confirm', toPlan: false, result: null }); }}
           style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44, marginBottom: 8 }}>
           💾 Сохранить в дневник и избранное
         </button>
-        <button onClick={onPush} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: pushed ? 'rgba(0,230,138,0.9)' : 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 13, minHeight: 44 }}>
+        <button type="button" onClick={onPush} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: pushed ? 'rgba(0,230,138,0.9)' : 'linear-gradient(135deg,#8b5cf6,#7c3aed)', color: '#fff', fontWeight: 800, fontSize: 13, minHeight: 44 }}>
           {pushed ? '✓ Добавлено в план поддержки' : '📋 В план поддержки'}
         </button>
       </div>
@@ -229,13 +229,34 @@ export const MixPresetsCard: React.FC = () => {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>📓</span><span><b>Дневник тренировок</b> — запись с составом ({planSubstances.length} веществ) и дозами.</span></div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>⭐</span><span><b>Избранное БАД</b> — добавятся вещества набора (без дублей).</span></div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>💊</span><span><b>Рекомендации</b> — анализ препаратов: дозы, предупреждения, мониторинг, конфликты. Сохранятся в избранном БАД.</span></div>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '10px 0', padding: 10, borderRadius: 8, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)', cursor: 'pointer', fontSize: 12, color: '#fff' }}>
-                  <input type="checkbox" checked={savePopup.toPlan} onChange={e => setSavePopup(prev => prev ? { ...prev, toPlan: e.target.checked } : prev)} style={{ marginTop: 2 }} />
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={savePopup.toPlan}
+                  onClick={() => setSavePopup(prev => prev ? { ...prev, toPlan: !prev.toPlan } : prev)}
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    display: 'flex',
+                    gap: 8,
+                    alignItems: 'flex-start',
+                    margin: '10px 0',
+                    padding: 10,
+                    borderRadius: 8,
+                    background: savePopup.toPlan ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
+                    border: `1px solid ${savePopup.toPlan ? 'rgba(0,230,138,0.4)' : 'rgba(255,255,255,0.12)'}`,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    color: '#fff',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', width: 20, height: 20, flexShrink: 0, borderRadius: 6, alignItems: 'center', justifyContent: 'center', background: savePopup.toPlan ? '#00e68a' : 'rgba(255,255,255,0.12)', color: '#000', fontSize: 11, fontWeight: 800, marginTop: 2 }}>{savePopup.toPlan ? '✓' : ''}</span>
                   <span>🧮 <b>Внести в план поддержки</b> — вещества попадут в калькулятор поддержки: расчёт рисков, дозировок и карточка «Тренировочные миксы и пресеты здоровья».</span>
-                </label>
+                </button>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button onClick={() => setSavePopup(null)} style={{ flex: 1, padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: 'rgba(255,255,255,0.08)', color: '#fff', minHeight: 44 }}>Отмена</button>
-                  <button onClick={() => {
+                  <button type="button" onClick={() => setSavePopup(null)} style={{ flex: 1, padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: 'rgba(255,255,255,0.08)', color: '#fff', minHeight: 44 }}>Отмена</button>
+                  <button type="button" onClick={() => {
                     try {
                       const input = {
                         title: `Пресет: ${presetTitle}`,
@@ -261,7 +282,7 @@ export const MixPresetsCard: React.FC = () => {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>⭐</span><span>В <b>избранное БАД</b> добавлено{savePopup.result && savePopup.result.addedFavCount > 0 ? ` новых веществ: +${savePopup.result.addedFavCount}` : ' новых веществ: 0 (уже в избранном)'}.</span></div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>💊</span><span><b>Рекомендации сохранены</b>: {savePopup.result ? savePopup.result.rec.substances.length : 0} препаратов проанализировано.</span></div>
                 {savePopup.toPlan && <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: '#fff', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}><span>🧮</span><span>Внесено в <b>план поддержки</b> — карточка «Тренировочные миксы и пресеты здоровья» в калькуляторе.</span></div>}
-                <button onClick={() => setSavePopup(null)} style={{ marginTop: 12, width: '100%', padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', minHeight: 44 }}>Готово</button>
+                <button type="button" onClick={() => setSavePopup(null)} style={{ marginTop: 12, width: '100%', padding: '10px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', minHeight: 44 }}>Готово</button>
               </>
             )}
           </div>

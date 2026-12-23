@@ -28,6 +28,7 @@ import {
   getRiskColor,
 } from './ExerciseLabShared';
 import { calculatePlates } from '../../../engines/gym-competition.engine';
+import { copyOrShareText } from '../../../core/apk-share';
 import { estimate1RMConsensus } from '../../../engines/pro/estimate1rm.engine';
 import { velocityForPct, pctForVelocity, estimate1RMFromVelocity } from '../../../engines/pro/vbt.engine';
 import { tempoFor, tutForSet, REST_BY_CHARACTER } from '../../../engines/bb/bb-tempo-rest';
@@ -639,7 +640,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
         `Прогноз 1ПМ: ${oneRMProjection.projected} кг (+${oneRMProjection.pctGain}%) через ${oneRMProjection.progressionWeeks} нед`,
       );
     lines.push('--- Единый инструмент: ПРО+Замена в Шаге 3 ---');
-    navigator.clipboard?.writeText(lines.join('\n')).catch(() => {});
+    void copyOrShareText(lines.join('\n'), 'Предписание упражнения');
   };
 
   return (
@@ -863,7 +864,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
 
       {/* Toggles */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-        <button
+        <button type="button"
           onClick={() => setWeakToggle((v) => !v)}
           style={{
             padding: '6px 12px',
@@ -1002,7 +1003,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                 {labProfile?.source === 'estimated' && (
                   <span
                     style={{
-                      fontSize: 9,
+                      fontSize: 10,
                       color: '#fff',
                       background: 'rgba(255,255,255,0.05)',
                       padding: '2px 6px',
@@ -1014,7 +1015,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                 )}
               </div>
               {labDx.inPlan && (
-                <div style={{ fontSize: 9, color: ACCENT, marginBottom: 4 }}>
+                <div style={{ fontSize: 10, color: ACCENT, marginBottom: 4 }}>
                   в плане · диагноз с учётом сетов/темпа и покрытия
                 </div>
               )}
@@ -1059,7 +1060,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                         ⚠ {labCorrections[0].beginnerNote}
                       </div>
                     )}
-                    <button
+                    <button type="button"
                       onClick={() => applyLabCorrection(labCorrections[0])}
                       style={{
                         marginTop: 6,
@@ -1079,7 +1080,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                     </button>
                   </div>
                   {labCorrections.length > 1 && (
-                    <button
+                    <button type="button"
                       onClick={() => setLabShowAll((v) => !v)}
                       style={{
                         marginTop: 6,
@@ -1117,7 +1118,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                             Δ на плане: {labDeltas.get(i + 1)}
                           </div>
                         )}
-                        <button
+                        <button type="button"
                           onClick={() => applyLabCorrection(a)}
                           style={{
                             marginTop: 4,
@@ -1145,7 +1146,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                       </summary>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                         {labHistory.map((h) => (
-                          <button
+                          <button type="button"
                             key={h.exId}
                             onClick={() => {
                               const found = EXERCISE_CATALOG_FULL.find((e) => e.id === h.exId);
@@ -1240,7 +1241,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
             >
               <div style={{ fontSize: 11, fontWeight: 700, color: resistanceProfile.color, marginBottom: 4 }}>
                 📐 Профиль сопротивления{' '}
-                {resistanceProfile.estimated && <span style={{ fontSize: 9, color: '#fff' }}>(ориентир)</span>}
+                {resistanceProfile.estimated && <span style={{ fontSize: 10, color: '#fff' }}>(ориентир)</span>}
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                 <div style={{ fontSize: 26, fontWeight: 800, color: resistanceProfile.color }}>
@@ -1490,7 +1491,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}
                 >
                   <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT }}>🧮 1RM — консенсус 7 формул</div>
-                  <button
+                  <button type="button"
                     onClick={() => setShow1RMTable((v) => !v)}
                     style={{
                       padding: '3px 8px',
@@ -1614,7 +1615,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                             {p}%
                           </div>
                           <div style={{ fontWeight: 700 }}>{w} кг</div>
-                          <div style={{ color: DIM, fontSize: 9 }}>~{repsEst} повт</div>
+                          <div style={{ color: DIM, fontSize: 10 }}>~{repsEst} повт</div>
                         </div>
                       );
                     })}
@@ -1635,7 +1636,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                 <div style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center' }}>
                   <span style={{ fontSize: 10, color: DIM }}>Гриф</span>
                   {[15, 20].map((w) => (
-                    <button
+                    <button type="button"
                       key={w}
                       onClick={() => setPlateBar(w)}
                       style={{
@@ -1873,14 +1874,14 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                           <div style={{ fontWeight: 800, fontSize: 13, color: '#f59e0b' }}>
                             {volumeLoad.toLocaleString()} кг
                           </div>
-                          <div style={{ color: DIM, fontSize: 9 }}>сеты×репы×вес</div>
+                          <div style={{ color: DIM, fontSize: 10 }}>сеты×репы×вес</div>
                         </div>
                         <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 6, padding: '6px 4px' }}>
                           <div style={{ color: DIM }}>КПШ</div>
                           <div style={{ fontWeight: 800, fontSize: 13 }}>
                             {presc.sets * (parseInt(presc.reps) || 5)}
                           </div>
-                          <div style={{ color: DIM, fontSize: 9 }}>подъёмов</div>
+                          <div style={{ color: DIM, fontSize: 10 }}>подъёмов</div>
                         </div>
                         <div
                           style={{
@@ -1892,7 +1893,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                         >
                           <div style={{ color: DIM }}>УОИ</div>
                           <div style={{ fontWeight: 800, fontSize: 13, color: zoneColor }}>{pct}%</div>
-                          <div style={{ color: zoneColor, fontSize: 9 }}>{zoneLabel}</div>
+                          <div style={{ color: zoneColor, fontSize: 10 }}>{zoneLabel}</div>
                         </div>
                       </div>
                       <div
@@ -1968,7 +1969,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
 
           {ex && presc && (
             <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-              <button
+              <button type="button"
                 onClick={saveCalc}
                 style={{
                   padding: '6px 12px',
@@ -1983,7 +1984,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
               >
                 💾 Сохранить расчёт
               </button>
-              <button
+              <button type="button"
                 onClick={exportText}
                 style={{
                   padding: '6px 12px',
@@ -1998,7 +1999,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
               >
                 📋 Копировать отчёт
               </button>
-              <button
+              <button type="button"
                 onClick={() => setHistoryOpen((v) => !v)}
                 style={{
                   padding: '6px 12px',
@@ -2050,7 +2051,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                   <span style={{ color: DIM }}>
                     {s.date} · {s.sets}×{s.reps} · RIR {s.rir} · {s.weight} кг
                   </span>
-                  <button
+                  <button type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       try {

@@ -41,9 +41,9 @@ describe('MixPresetsCard — попап сохранения', () => {
 
   it('по согласию вносит вещества в очередь плана поддержки', async () => {
     await openPopup();
-    const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
-    fireEvent.click(checkbox);
-    expect(checkbox.checked).toBe(true);
+    const toggle = screen.getByRole('switch');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByText('Сохранить'));
     await waitFor(() => expect(screen.getByText('✅ Сохранено')).toBeTruthy());
     const queue = JSON.parse(localStorage.getItem(PLAN_QUEUE_KEY) || '[]');
