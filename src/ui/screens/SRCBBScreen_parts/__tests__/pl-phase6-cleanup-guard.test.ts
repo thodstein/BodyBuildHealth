@@ -62,7 +62,8 @@ describe('P2-11: превью чек-ина подписано днём', () => 
   });
 
   it('план передаёт день, с которого откроется плеер', () => {
-    expect(view).toContain('previewDayLabel={playerDays?.[0]?.label ?? null}');
+    expect(view).toContain('const activeDay = playerDays?.[activeDayIdx];');
+    expect(view).toContain('previewDayLabel={activeDay?.label ?? null}');
   });
 });
 
@@ -135,6 +136,7 @@ describe('P3: скрытые мины PL/BB-слоя', () => {
 
   it('множитель топ-сета при faithful:false не применяется дважды', () => {
     const builder = read('src/engines/lms/lms-builder.engine.ts');
-    expect(builder).toContain('baseWeight * (faithful ? arTopMult : 1) * dupWtMult');
+    expect(builder).toContain('const effTopMult = allowSourceMut ? (faithful ? arTopMult : 1) : 1;');
+    expect(builder).toContain('baseWeight * effTopMult * dupWtMult');
   });
 });

@@ -37,7 +37,12 @@ describe('P1-9: длина цикла не перетирается катало
   it('длина цикла сохраняется в he_pl_session', () => {
     const persistStart = src.indexOf('plPeakLayout: peakLayout,');
     expect(persistStart).toBeGreaterThan(0);
-    const persistBlock = src.slice(src.lastIndexOf('JSON.stringify({', persistStart), persistStart);
+    const blockStart = Math.max(
+      src.lastIndexOf('const payloadObj', persistStart),
+      src.lastIndexOf('JSON.stringify({', persistStart),
+    );
+    expect(blockStart).toBeGreaterThan(0);
+    const persistBlock = src.slice(blockStart, persistStart);
     expect(persistBlock).toContain('cycleWeeks,');
   });
 });

@@ -4,13 +4,15 @@
  * меняется только объём UI и число шагов; safety-гейты, провенанс и валидация одинаковы.
  */
 import React from 'react';
+import { AthIcon } from '../../kit/athletic-ui';
+import type { NativeIconName } from '../../native/NativeIcons';
 
 export type BBWorkMode = 'quick' | 'normal' | 'pro';
 
-const MODES: Array<{ id: BBWorkMode; label: string; hint: string }> = [
-  { id: 'quick', label: '⚡ Быстрый', hint: '1 экран · 2 клика' },
-  { id: 'normal', label: 'Обычный', hint: 'пошаговый мастер' },
-  { id: 'pro', label: 'Про', hint: 'полные настройки' },
+const MODES: Array<{ id: BBWorkMode; label: string; hint: string; icon: NativeIconName }> = [
+  { id: 'quick', label: 'Быстрый', hint: '1 экран · 2 клика', icon: 'zap' },
+  { id: 'normal', label: 'Обычный', hint: 'пошаговый мастер', icon: 'sliders' },
+  { id: 'pro', label: 'Про', hint: 'полные настройки', icon: 'cpu' },
 ];
 
 const GOALS: Array<[string, string]> = [
@@ -47,35 +49,55 @@ export const BbWorkModeBar: React.FC<{
     data-bb="workmode-bar"
     role="group"
     aria-label="Режим работы"
-    style={{
-      display: 'flex',
-      gap: 6,
-      flexWrap: 'wrap',
-      marginBottom: 10,
-      padding: 6,
-      borderRadius: 12,
-      background: 'var(--surface-subtle, rgba(255,255,255,0.04))',
-      border: '1px solid var(--border, rgba(255,255,255,0.1))',
-    }}
+    className="ath-segmented"
+    style={{ marginBottom: 10 }}
   >
-    {MODES.map((m) => (
-      <button
-        key={m.id}
-        type="button"
-        data-bb={`workmode-${m.id}`}
-        aria-pressed={workMode === m.id}
-        onClick={() => onChange(m.id)}
-        title={m.hint}
-        style={{
-          ...chipStyle(workMode === m.id),
-          flex: '1 1 110px',
-          textAlign: 'left',
-        }}
-      >
-        <div>{m.label}</div>
-        <div style={{ fontSize: 10.5, fontWeight: 500, opacity: 0.8 }}>{m.hint}</div>
-      </button>
-    ))}
+    {MODES.map((m) => {
+      const active = workMode === m.id;
+      return (
+        <button
+          key={m.id}
+          type="button"
+          data-bb={`workmode-${m.id}`}
+          aria-pressed={active}
+          onClick={() => onChange(m.id)}
+          title={m.hint}
+          className={`ath-segmented__item${active ? ' ath-segmented__item--active' : ''}`}
+          style={{
+            flex: '1 1 100px',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            padding: '8px 10px',
+            gap: 2,
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              fontSize: 12.5,
+              fontWeight: active ? 800 : 700,
+              color: active ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)',
+            }}
+          >
+            <AthIcon name={m.icon} size={14} />
+            <span>{m.label}</span>
+          </span>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 500,
+              color: 'var(--text-dim, rgba(248,250,252,0.68))',
+              lineHeight: 1.25,
+            }}
+          >
+            {m.hint}
+          </span>
+        </button>
+      );
+    })}
   </div>
 );
 

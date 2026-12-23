@@ -43,6 +43,7 @@ import { PopupNumber, PopupSelect, ExpandableCard } from './TrainingPopups';
 import { AutoRegModeSwitch } from './AutoRegModeSwitch';
 import { TaperCoachCard } from './TaperCoachCard';
 import { PLMeetDayModal } from './PLMeetDayModal';
+import { AthIcon } from '../../kit/athletic-ui';
 import { usePLTaper } from './taper-state';
 import { getPeakCycles } from '../../../engines/lms/pl-peak-cycle-taper.engine';
 import { plNormsSnapshot, PL_GEAR_LABEL } from '../../../engines/lms/pl-norms-bridge.engine';
@@ -1624,7 +1625,8 @@ export const PLCompetitionTab: React.FC<{ api: PLCompetitionTabApi }> = ({ api }
           onClick={() => setMeetDayOpen(true)}
           style={{ width: '100%' }}
         >
-          Режим помоста (Live Meet-Day) — подходы и разминка
+          <AthIcon name="award" size={16} />
+          <span>Режим помоста (Live Meet-Day) — подходы и разминка</span>
         </button>
       </div>
       {/* 🧠 ТРЕНЕР: авто-подбор схемы + вердикт по готовности к старту */}

@@ -142,7 +142,9 @@ html.app-native[data-theme='amoled'] {
   padding: 14px;
   box-shadow: var(--ath-shadow-card);
   box-sizing: border-box;
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
 }
 
 .ath-card--elevated {
@@ -257,7 +259,11 @@ html.app-native[data-theme='amoled'] {
   gap: 6px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.12s ease;
 }
 
 .ath-step-pill:hover {
@@ -373,7 +379,10 @@ html.app-native[data-theme='amoled'] {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    border-color 0.14s ease;
 }
 
 .ath-segmented__item:hover {
@@ -410,7 +419,11 @@ html.app-native[data-theme='amoled'] {
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--text);
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease, opacity 0.14s ease;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.1s ease,
+    opacity 0.14s ease;
   box-sizing: border-box;
 }
 
@@ -547,6 +560,214 @@ html.app-native[data-theme='amoled'] {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+/* ==========================================================================
+   Section Headings & Parameter Popup Cards (PopupXxx.tsx)
+   Reusable across BB-Auto, PL-Auto, and future app-wide .ath-scope rollout.
+   ========================================================================== */
+.ath-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.01em;
+  margin: 14px 0 8px;
+}
+
+.ath-section-head__icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line, rgba(0, 230, 138, 0.35));
+  color: var(--accent, #00e68a);
+}
+
+.ath-popup-btn {
+  width: 100%;
+  height: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text);
+  box-shadow: none;
+  box-sizing: border-box;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.12s ease;
+}
+
+.ath-popup-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+
+.ath-popup-btn:active {
+  transform: scale(0.985);
+}
+
+.ath-popup-btn:focus-visible {
+  outline: 2px solid var(--accent, #00e68a);
+  outline-offset: 1px;
+}
+
+.ath-popup-btn--active {
+  background: var(--accent-soft);
+  border-color: var(--accent-line, rgba(0, 230, 138, 0.45));
+}
+
+.ath-popup-label {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.ath-popup-val {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ath-popup-btn--active .ath-popup-val,
+.ath-popup-val--accent {
+  color: var(--accent, #00e68a);
+}
+
+.ath-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 25000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 8, 12, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 12px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.ath-popup-sheet {
+  width: 100%;
+  max-width: 400px;
+  max-height: 82dvh;
+  overflow-y: auto;
+  border-radius: var(--ath-radius-lg);
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--ath-shadow-elevated);
+  padding-bottom: 16px;
+}
+
+.ath-popup-option {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  margin-bottom: 5px;
+  border-radius: var(--ath-radius-sm);
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.ath-popup-option:hover {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.ath-popup-option--selected {
+  background: var(--accent-soft);
+  border-color: var(--accent-line, rgba(0, 230, 138, 0.45));
+  color: var(--accent, #00e68a);
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   Unified .ath-scope Harmonization for BB-Auto & PL-Auto Sub-Screens
+   Upgrades legacy PlannerStepNav & inner cards automatically without
+   breaking any data-* hooks or APK markers.
+   ========================================================================== */
+.ath-scope [data-bb='step-nav'] {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--ath-radius) !important;
+  padding: 6px !important;
+  box-shadow: var(--ath-shadow-card) !important;
+  gap: 6px !important;
+}
+
+.ath-scope [data-bb='step-nav'] button {
+  min-height: 44px !important;
+  border-radius: var(--ath-radius-sm) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.ath-scope [data-bb='step-nav'] button:not([aria-current='step']) {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--text-dim) !important;
+}
+
+.ath-scope [data-bb='step-nav'] button:not([aria-current='step']):hover {
+  background: var(--surface-3) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text) !important;
+}
+
+.ath-scope [data-bb='step-nav'] button[aria-current='step'] {
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  color: var(--accent, #00e68a) !important;
+  font-weight: 800 !important;
+}
+
+.ath-scope .bb-auto-topbar.ath-planner-head {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--ath-radius) !important;
+  padding: 10px 12px !important;
+  box-shadow: var(--ath-shadow-card) !important;
+}
+
+.ath-scope .ath-section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+  align-items: stretch;
 }
 
 @media (max-width: 420px) {

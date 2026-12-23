@@ -3348,15 +3348,17 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       {mainTab === 'pl' && subView === 'settings' && (
         <div style={{ minWidth: 0, maxWidth: '100%' }}>
           {renderMacroEditBanner()}
-          <div style={H}>1 ⚙️ Настройки (+💉 ПЕД + 🥗 питание)</div>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-              gap: 8,
-              minWidth: 0,
-            }}
-          >
+          <section className="ath-card" style={{ marginBottom: 10 }}>
+            <div className="ath-section-head" style={{ marginTop: 0 }}>
+              <span className="ath-section-head__icon" aria-hidden="true">
+                <AthIcon name="sliders" size={14} />
+              </span>
+              <span>Настройки цикла, PED и питания</span>
+            </div>
+            <div
+              className="ath-section-grid"
+              style={{ minWidth: 0 }}
+            >
             <PopupSelect
               label="Уровень спортсмена"
               value={level}
@@ -3396,7 +3398,14 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             <PopupNumber label="Дней в неделю" value={days} min={2} max={7} suffix="" onChange={(v) => setDays(v)} />
             <PopupNumber label="Вес тела" value={bw} min={40} max={200} suffix=" кг" onChange={(v) => setBw(v)} />
           </div>
-          <div style={H}>💪 Предельные максимумы (ПМ) по упражнениям цикла</div>
+          </section>
+          <section className="ath-card" style={{ marginBottom: 10 }}>
+            <div className="ath-section-head" style={{ marginTop: 0 }}>
+              <span className="ath-section-head__icon" aria-hidden="true">
+                <AthIcon name="dumbbell" size={14} />
+              </span>
+              <span>Предельные максимумы (ПМ) по упражнениям цикла</span>
+            </div>
           {(() => {
             const tpl = getCycleById(selectedCycleId);
             if (!tpl) return null;
@@ -3548,6 +3557,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               </>
             );
           })()}
+          </section>
           <PlPreBuildPreviewBar
             template={getCycleById(selectedCycleId)}
             pmSquat={pmSquat}

@@ -798,6 +798,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                   type="button"
                   role="option"
                   aria-selected={active}
+                  data-value={c.cycle.meta.id}
                   onClick={() => {
                     const next = { ...selections, [idx]: c.cycle.meta.id };
                     setSelections(next);
@@ -917,6 +918,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                           type="button"
                           role="option"
                           aria-selected={active}
+                          data-value={cyc.meta.id}
                           onClick={() => {
                             const next = { ...compSelections, [seg.meetId]: cyc.meta.id };
                             setCompSelections(next);

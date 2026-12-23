@@ -80,7 +80,7 @@ describe('PLSeasonBuilder', () => {
     seedSeasonMode('season');
     render(<PLSeasonBuilder {...props()} />);
     fireEvent.click(screen.getByText('👆 Выбрать вручную'));
-    expect(screen.getAllByRole('combobox').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByRole('listbox').length).toBeGreaterThanOrEqual(4);
   });
 
   it('«Собрать сезон» → onBuilt с планом + переход к плану (с согласием на изменения)', () => {
@@ -146,8 +146,10 @@ describe('PLSeasonBuilder', () => {
     // выбираем 12-нед цикл в 8-нед окно → бейдж «⬇ предлагается сжать» → после согласия «⬇ сжат по согласию».
     const manualBtns = screen.getAllByText('👆 Выбрать вручную');
     fireEvent.click(manualBtns[manualBtns.length - 1]);
-    const gapSelect = screen.getByLabelText(/пролёта к «Старт 2»/);
-    fireEvent.change(gapSelect, { target: { value: 'cycle-01' } });
+    const gapList = screen.getByLabelText(/пролёта к «Старт 2»/);
+    const cycle01Opt = gapList.querySelector('[data-value="cycle-01"]');
+    expect(cycle01Opt).not.toBeNull();
+    fireEvent.click(cycle01Opt!);
     // После смены цикла появляется новое предложение — даём согласие снова
     screen.queryAllByText(/Согласен, применить/).forEach((btn) => fireEvent.click(btn));
     expect(screen.getAllByText(/сжат по согласию|предлагается сжать/).length).toBeGreaterThan(0);
@@ -215,8 +217,9 @@ describe('PLSeasonBuilder', () => {
     );
     render(<PLSeasonBuilder {...props()} />);
     expect(screen.getAllByText('👆 Выбрать вручную').length).toBeGreaterThan(0);
-    const slotSelect = screen.getByLabelText(/Выбор цикла для периода «Выносливость»/);
-    expect((slotSelect as HTMLSelectElement).value).toBe('cycle-01');
+    const slotList = screen.getByLabelText(/Выбор цикла для периода «Выносливость»/);
+    const selectedOpt = slotList.querySelector('[role="option"][aria-selected="true"]');
+    expect(selectedOpt?.getAttribute('data-value')).toBe('cycle-01');
   });
 
   it('P2-4: правка «Недель в периоде» сразу пишется в he_pl_session (не теряется при F5)', () => {

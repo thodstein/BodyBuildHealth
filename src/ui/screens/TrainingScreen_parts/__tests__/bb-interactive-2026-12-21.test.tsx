@@ -14,7 +14,7 @@ describe('Интерактив: BbWorkModeBar / BbQuickModePanel', () => {
   it('клик по режиму вызывает onChange; быстрый экран вызывает onBuild и меняет фокус разовой', () => {
     const onChange = vi.fn();
     render(<BbWorkModeBar workMode="normal" onChange={onChange} />);
-    fireEvent.click(screen.getByText('⚡ Быстрый'));
+    fireEvent.click(screen.getByText('Быстрый'));
     expect(onChange).toHaveBeenCalledWith('quick');
     fireEvent.click(screen.getByText('Про'));
     expect(onChange).toHaveBeenCalledWith('pro');

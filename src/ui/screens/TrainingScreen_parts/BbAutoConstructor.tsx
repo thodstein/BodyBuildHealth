@@ -315,7 +315,7 @@ import { BbSplitStep } from './bb-step-split';
 import { BbPedWorkMaxStep } from './bb-step-ped';
 import { BbWeightsStep } from './bb-step-weights';
 import { BbExSwapModal } from './bb-step-ex-swap';
-import { AthIcon } from '../../kit/athletic-ui';
+import { AthButton, AthIcon } from '../../kit/athletic-ui';
 import { BbAdjustStep } from './bb-step-adjust';
 import { BbPrepCycleStep } from './bb-step-prep-cycle';
 import { BbParamsStep } from './bb-step-params';
@@ -8319,16 +8319,21 @@ export const BbAutoConstructor: React.FC = () => {
 
   return (
     <div className="bb-auto-root ath-scope">
-      {/* Заголовок ББ-авто + кнопка «Начать заново» (как в ПЛ-авто) */}
-      <div className="bb-auto-topbar ath-planner-head" style={PLANNER_HEAD_BAR}>
-        <span style={{ ...PLANNER_HEAD_TITLE, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+      {/* Единая шапка ББ-авто (.ath-planner-head) */}
+      <div className="bb-auto-topbar ath-planner-head">
+        <div className="ath-planner-head__title">
           <span className="ath-card__icon" aria-hidden="true">
             <AthIcon name="dumbbell" size={16} />
           </span>
-          <span>ББ-авто</span>
-        </span>
-        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-          <button
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>ББ-авто</div>
+            <div className="ath-planner-head__meta">Сплиты · объём · качество · коррекция</div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+          <AthButton
+            variant={prepMode ? 'primary' : 'ghost'}
+            icon="award"
             onClick={() => {
               setPrepMode(true);
               setPrepResult(null);
@@ -8336,39 +8341,20 @@ export const BbAutoConstructor: React.FC = () => {
             }}
             title="Отдельный режим подготовки к соревнованиям: категория, акценты/минимум, сплит 4-26 нед, тапер, даты"
             aria-label="Prep-цикл"
-            style={{
-              padding: '5px 10px',
-              borderRadius: 8,
-              fontSize: 11,
-              fontWeight: 800,
-              cursor: 'pointer',
-              border: '1px solid rgba(236,72,153,0.4)',
-              background: prepMode ? 'linear-gradient(135deg,var(--accent-pink, #ec4899),var(--bb-tint-be185d, #be185d))' : 'rgba(236,72,153,0.1)',
-              color: prepMode ? 'var(--text, #fff)' : 'var(--accent-pink, #ec4899)',
-              minHeight: 44,
-            }}
+            style={{ padding: '8px 12px', fontSize: 12 }}
           >
-            🏁 Prep-цикл
-          </button>
-          <button
+            Prep-цикл
+          </AthButton>
+          <AthButton
+            variant="danger"
+            icon="trash"
             onClick={() => setResetAsk(true)}
             title="Сбросить сборку и начать заново"
             aria-label="Начать заново"
-            style={{
-              padding: '5px 10px',
-              borderRadius: 8,
-              fontSize: 11,
-              fontWeight: 700,
-              cursor: 'pointer',
-              border: '1px solid rgba(244,63,94,0.35)',
-              background: 'rgba(244,63,94,0.08)',
-              color: 'var(--bb-tint-fb7185, #fb7185)',
-              minHeight: 44,
-              flexShrink: 0,
-            }}
+            style={{ padding: '8px 12px', fontSize: 12 }}
           >
-            🔄 Начать заново
-          </button>
+            Начать заново
+          </AthButton>
         </div>
       </div>
       {/* Глобальное уведомление (flash) — видно на ВСЕХ шагах и в Prep-режиме */}

@@ -5,6 +5,8 @@
  */
 import React, { useMemo } from 'react';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
+import { AthIcon } from '../../kit/athletic-ui';
+import type { NativeIconName } from '../../native/NativeIcons';
 
 export interface BbPreBuildPreviewBarProps {
   bbDays: number;
@@ -24,10 +26,10 @@ const PREVIEW_MUSCLES: Array<{ id: string; label: string }> = [
   { id: 'triceps', label: 'Трицепс' },
 ];
 
-const SPEC_PRESETS: Array<{ id: string; label: string; targets: string[] }> = [
-  { id: 'arms_delts', label: '💪 Руки + Дельты', targets: ['biceps', 'shoulders'] },
-  { id: 'upper_chest_back', label: '🔥 Грудь + Спина', targets: ['chest', 'back'] },
-  { id: 'glutes_hams', label: '🍑 Ягодицы + ББ', targets: ['glutes', 'hamstrings'] },
+const SPEC_PRESETS: Array<{ id: string; label: string; icon: NativeIconName; targets: string[] }> = [
+  { id: 'arms_delts', label: 'Руки + Дельты', icon: 'dumbbell', targets: ['biceps', 'shoulders'] },
+  { id: 'upper_chest_back', label: 'Грудь + Спина', icon: 'zap', targets: ['chest', 'back'] },
+  { id: 'glutes_hams', label: 'Ягодицы + Бицепс б.', icon: 'target', targets: ['glutes', 'hamstrings'] },
 ];
 
 export const BbPreBuildPreviewBar: React.FC<BbPreBuildPreviewBarProps> = ({
@@ -56,46 +58,32 @@ export const BbPreBuildPreviewBar: React.FC<BbPreBuildPreviewBarProps> = ({
   }, [bbDays, bbLevel, bbGoal, activeTargets]);
 
   return (
-    <div
+    <section
       data-bb="prebuild-volume-preview"
-      style={{
-        marginTop: 8,
-        marginBottom: 8,
-        padding: 10,
-        borderRadius: 12,
-        background: 'var(--card-bg, rgba(24,24,27,0.45))',
-        border: '1px solid var(--border, rgba(255,255,255,0.1))',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-      }}
+      className="ath-card"
+      style={{ margin: '8px 0 10px' }}
     >
-      <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--info, #38bdf8)' }}>
-        📊 Прогноз недельного объёма (до сборки · {bbDays} дн/нед)
+      <div className="ath-card__head" style={{ marginBottom: 8 }}>
+        <span className="ath-card__icon" aria-hidden="true">
+          <AthIcon name="chart" size={16} />
+        </span>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="ath-card__title">Прогноз недельного объёма</div>
+          <div className="ath-card__sub">До сборки · {bbDays} дн/нед · ориентир подходов к MRV</div>
+        </div>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
         {rows.map((r) => {
-          const color =
+          const tone =
             r.proj > r.mrv
-              ? 'var(--danger, #fda4af)'
+              ? 'ath-badge--danger'
               : r.proj < r.mev
-                ? 'var(--warning, #fbbf24)'
+                ? 'ath-badge--warn'
                 : r.isSpec
-                  ? 'var(--accent, #00e68a)'
-                  : 'var(--info, #7dd3fc)';
+                  ? 'ath-badge--accent'
+                  : 'ath-badge--info';
           return (
-            <span
-              key={r.id}
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                padding: '3px 7px',
-                borderRadius: 8,
-                background: 'var(--surface-subtle, rgba(255,255,255,0.04))',
-                border: `1px solid ${color}`,
-                color,
-              }}
-            >
+            <span key={r.id} className={`ath-badge ath-num ${tone}`}>
               {r.isSpec ? '★ ' : ''}
               {r.label}: ~{r.proj}/{r.mrv}
             </span>
@@ -107,23 +95,15 @@ export const BbPreBuildPreviewBar: React.FC<BbPreBuildPreviewBarProps> = ({
           <button
             key={p.id}
             type="button"
+            className="ath-btn"
             onClick={() => onApplySpecPreset(p.targets, p.label)}
-            style={{
-              minHeight: 44,
-              padding: '6px 10px',
-              borderRadius: 10,
-              cursor: 'pointer',
-              fontSize: 10,
-              fontWeight: 800,
-              border: '1px solid var(--border, rgba(255,255,255,0.16))',
-              background: 'var(--surface-subtle, rgba(255,255,255,0.05))',
-              color: 'var(--text, #fff)',
-            }}
+            style={{ fontSize: 12, padding: '8px 12px' }}
           >
-            {p.label}
+            <AthIcon name={p.icon} size={14} />
+            <span>{p.label}</span>
           </button>
         ))}
       </div>
-    </div>
+    </section>
   );
 };
