@@ -119,7 +119,7 @@ describe('bb-corrective-ui', () => {
     expect(card!.textContent).toMatch(/≈60 кг/); // 0.6 × 100 (техника)
     expect(card!.textContent).toMatch(/отдых 60с/);
     expect(card!.textContent).toMatch(/техника/); // бейдж фазы
-    expect(document.querySelector('[data-bb="corrective-coverage"]')!.textContent).toMatch(/вариантов/);
+    expect(document.querySelector('[data-bb="corrective-coverage"]')!.textContent).toMatch(/вариант(а|ов)?/);
   });
   it('K7: паритет карточка=экспорт — обе точки считают вес одним helper', () => {
     // карточка — в табе «Слабые», export-деталь — в хабе

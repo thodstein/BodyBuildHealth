@@ -33,6 +33,7 @@
     "sync-hero-webp": "node scripts/sync-hero-webp.mjs",
     "verify:apk-design": "node scripts/check-apk-markers.mjs",
     "verify:apk-ci": "node scripts/check-apk-workflow.mjs",
+    "verify:bb-ci": "node scripts/verify-bb-ci.mjs",
     "e2e:bb-auto": "node e2e/bb-auto-smoke.mjs",
     "e2e:support-hub": "node e2e/support-hub-smoke.mjs",
     "e2e:support-a11y": "node e2e/support-a11y-audit.mjs",
