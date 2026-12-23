@@ -73,9 +73,9 @@ function normalizeWorkSet(
   const autoVol = manual?.sets ? 1 : finite(autoReg?.volumeMultiplier, 1);
   const autoTop = manual?.weight ? 1 : finite(autoReg?.topSetPctMultiplier, 1);
   const sets = scaleSetCount(ws.sets, {
-    volumeMultiplier,
+    volumeMultiplier: manual?.sets ? 1 : volumeMultiplier,
     autoVolumeMultiplier: autoVol,
-    deload: !!autoReg?.deload,
+    deload: manual?.sets ? false : !!autoReg?.deload,
   });
   const weight = Math.round(ws.weight * autoTop * 10) / 10;
   const rir = Math.max(
@@ -125,13 +125,18 @@ function applyDay(day: LMSPlanDay, week: number, dayIndex: number, opts: PLEffec
         edited.weight = edit.weight;
         if (exercise.pm && exercise.pm > 0) edited.pct = Math.round((edit.weight / exercise.pm) * 1000) / 1000;
       }
-      if (edit?.reps != null) edited.reps = edit.reps;
-      if (edit?.sets != null) edited.sets = Math.max(1, Math.round(edit.sets));
-      if (edit?.rir != null) edited.rir = Math.max(0, Math.min(6, edit.rir));
+      if (edit?.reps != null && Number.isFinite(edit.reps)) edited.reps = Math.max(1, Math.round(edit.reps));
+      if (edit?.sets != null && Number.isFinite(edit.sets)) edited.sets = Math.max(1, Math.round(edit.sets));
+      if (edit?.rir != null && Number.isFinite(edit.rir)) edited.rir = Math.max(0, Math.min(6, edit.rir));
       // Авторегуляция не должна перемасштабировать то, что человек ввёл руками
-      // (edit.weight/edit.pct). Дневниковая авторегуляция остаётся отдельной осью —
+      // (edit.weight/edit.pct/edit.sets). Дневниковая авторегуляция остаётся отдельной осью —
       // её множители по готовности применяются как раньше.
-      const manual = { weight: edit?.weight != null || (edit?.pct != null && edit.pct > 0), sets: false };
+      const manual = {
+        weight:
+          (edit?.weight != null && Number.isFinite(edit.weight)) ||
+          (edit?.pct != null && Number.isFinite(edit.pct) && edit.pct > 0),
+        sets: edit?.sets != null && Number.isFinite(edit.sets),
+      };
       return normalizeWorkSet(
         edited,
         opts.autoReg,

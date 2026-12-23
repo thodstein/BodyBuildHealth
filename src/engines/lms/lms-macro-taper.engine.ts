@@ -15,7 +15,7 @@
  */
 import { buildPLTaperCurve, type TaperCurvePoint, type TaperMode, type TaperWeightGoal } from './lms-taper.engine';
 import { buildPLPeakBlockLayout, dateWeeksForward } from './lms-peak-block.engine';
-import { computeMeetAttemptsFromPmRow, type LMSPlanWeek } from './lms-builder.engine';
+import { computeMeetAttemptsFromPmRow, isCompetitionMainLift, type LMSPlanWeek } from './lms-builder.engine';
 import { workWeight } from './lms-progression.engine';
 import { calcSessionMetrics, type SRExercise } from './lms-metrics.engine';
 import { norm } from '../norm';
@@ -53,7 +53,7 @@ export interface MacroTaperResult {
   notes: string[];
 }
 
-const isMain = (e: { load?: string }) => e.load === 'main' || e.load === 'Тяжелая';
+const isMain = (e: { name?: string; load?: string; group?: string }) => isCompetitionMainLift(e);
 
 /** Пересчёт метрик сессии после трансформации сетов. */
 function remeasure(day: LMSPlanWeek['days'][number]): LMSPlanWeek['days'][number] {
@@ -84,19 +84,25 @@ function applyCurvePoint(wk: LMSPlanWeek, pt: TaperCurvePoint, strategy: MeetStr
           ];
           return { ...e, rir: pt.rirTarget ?? 0, workSets: warmup };
         }
-        const pct = pt.intensityMode === 'set_pct' && pt.intensityPct > 0 ? pt.intensityPct : (e.workSets[0]?.pct ?? 1);
-        const reps = pt.singles ? 1 : (e.workSets[0]?.reps ?? 1);
-        const weight = Math.round(workWeight(e.pm, pct) * 10) / 10;
+        const hasTopWorkSet = e.workSets.length > 1 && e.workSets.some((s) => s.pct >= 0.75);
         return {
           ...e,
           rir: pt.rirTarget != null ? pt.rirTarget : e.rir + pt.rirShift,
-          workSets: e.workSets.map((ws) => ({
-            ...ws,
-            pct,
-            reps,
-            weight,
-            rir: pt.rirTarget != null ? pt.rirTarget : ws.rir + pt.rirShift,
-          })),
+          workSets: e.workSets.map((ws) => {
+            const isWarmupSet = hasTopWorkSet && ws.pct <= 0.6;
+            const pct = !isWarmupSet && pt.intensityMode === 'set_pct' && pt.intensityPct > 0 ? pt.intensityPct : ws.pct;
+            const reps = !isWarmupSet && pt.singles ? 1 : ws.reps;
+            const weight = Math.round(workWeight(e.pm, pct) * 10) / 10;
+            const sets = isWarmupSet ? ws.sets : Math.max(1, Math.round(ws.sets * pt.volumePct));
+            return {
+              ...ws,
+              sets,
+              pct,
+              reps,
+              weight,
+              rir: pt.rirTarget != null && !isWarmupSet ? pt.rirTarget : ws.rir + (isWarmupSet ? 0 : pt.rirShift),
+            };
+          }),
         };
       }
       return {
@@ -259,6 +265,7 @@ export function applyMacroTaperToPLWeeks(weeks: LMSPlanWeek[], opts?: MacroTaper
           meetWeek: true,
           postMeet: opts?.postMeet,
           wholeWindowAsTaper: opts?.wholeWindowAsTaper,
+          peakCycleId: opts?.peakCycleId,
         })
       : null;
   const curve = layout
@@ -312,10 +319,16 @@ export function applyMacroTaperToPLWeeks(weeks: LMSPlanWeek[], opts?: MacroTaper
       );
     }
 
-    // ── 3. Mock meet: неделя ЗА (applyCount+1) до старта (последняя перед peak-блоком) ──
+    // ── 3. Mock meet: между ramp и глубоким тапером (согласовано с appendPLTaperWeeks),
+    //    либо перед peak-блоком, если явный taperWeeks короче applyCount. ──
     if (opts?.mockMeet) {
-      const mockIdx = ci - applyCount - 1;
-      if (mockIdx >= 0 && !alreadyMarked(out[mockIdx]) && out[mockIdx].macroPhase !== 'competition') {
+      const mockOffset = Math.min(Math.max(1, taperWeeks), applyCount);
+      const candidateIdx = ci - mockOffset - 1;
+      const mockIdx =
+        candidateIdx >= 0 && out[candidateIdx]?.macroPhase !== 'competition' && !out[candidateIdx]?.meetWeek
+          ? candidateIdx
+          : ci - applyCount - 1;
+      if (mockIdx >= 0 && !out[mockIdx].mockMeet && !out[mockIdx].meetWeek && !out[mockIdx].postMeet && out[mockIdx].macroPhase !== 'competition') {
         const mock = toAttemptsWeek(out[mockIdx], 'mock', strategy, opts?.autoRegMult);
         if (mock) {
           out[mockIdx] = mock;
@@ -353,6 +366,8 @@ export interface PLSeasonPeaksOpts extends Omit<MacroTaperOpts, 'taperWeeksPerBl
   windowWeeks?: number;
   /** Дата начала сезона (ISO) — календарная разметка всех недель плана вперёд. */
   seasonStart?: string;
+  /** Сохранять полную длину базового сезона, даже если она больше последнего старта (например 34 нед при 1 старте на 8 нед). */
+  preserveBaseLength?: boolean;
 }
 
 export interface PLSeasonPeaksResult {
@@ -379,20 +394,20 @@ export function buildPLSeasonPeaks(
 
   const postW = opts?.postMeet ? 1 : 0;
   const maxWeek = Math.max(...sorted.map((m) => m.weeksToStart));
-  // Неделя соревнования уже входит в maxWeek (compIdx = weeksToStart - 1), поэтому
-  // +1 сверху давал «фантомную» неделю после последнего старта: без macroPhase,
-  // без прикидов и тапера (P2-14). Длина = неделя последнего старта (+1 на пост-старт).
-  const total = maxWeek + postW;
+  // По умолчанию уважаем контракт P2-14 (maxWeek + postW), но для многоблочных сезонов
+  // (assembleSeasonPlan) передаём preserveBaseLength: true, чтобы не обрезать 34 нед до 9.
+  const total = opts?.preserveBaseLength ? Math.max(base.length, maxWeek + postW) : maxWeek + postW;
 
   // Продлеваем базовые недели до длины сезона (повтор последней как наполнитель).
-  // ВАЖНО: копии НЕ наследуют пик-разметку — иначе уже размеченные недели
-  // (taperWeek/meetWeek/mockMeet/postMeet/rampWeek/taperNote) воспринимаются
-  // ниже как «обработанные» (alreadyMarked) и пик-блок сезона молча исчезает
-  // (аудит P0: сезон строился, но тапера/прикидов не было вовсе).
+  // Сохраняем macroPhase исходных недель (раньше молча сбрасывалась в undefined).
   const out: LMSPlanWeek[] = [];
   for (let i = 0; i < total; i++) {
     const src = base[i] ?? base[base.length - 1];
-    const wk: LMSPlanWeek = { ...src, week: i + 1, macroPhase: undefined };
+    const wk: LMSPlanWeek = {
+      ...src,
+      week: i + 1,
+      macroPhase: i < base.length ? src.macroPhase : undefined,
+    };
     delete (wk as { meetAttempts?: unknown }).meetAttempts;
     delete (wk as { taperWeek?: unknown }).taperWeek;
     delete (wk as { meetWeek?: unknown }).meetWeek;
@@ -405,10 +420,17 @@ export function buildPLSeasonPeaks(
   }
 
   // Отмечаем недели соревнований и их peak-окна.
-  for (const m of sorted) {
+  // Для 2+ стартов без явного windowWeeks ограничиваем окно межсоревновательным интервалом (≤ 4 нед),
+  // чтобы второй старт не перезаписывал предыдущий тренировочный блок.
+  for (let mi = 0; mi < sorted.length; mi++) {
+    const m = sorted[mi];
+    const prevMeetWeek = mi > 0 ? sorted[mi - 1].weeksToStart : 0;
+    const gap = m.weeksToStart - prevMeetWeek - 1;
     const compIdx = m.weeksToStart - 1;
     out[compIdx] = { ...out[compIdx], macroPhase: 'competition' };
-    const win = Math.max(1, opts?.windowWeeks ?? m.weeksToStart);
+    const defaultWin = sorted.length >= 2 ? Math.min(4, Math.max(1, gap)) : Math.min(m.weeksToStart - 1, 8);
+    const rawWin = opts?.windowWeeks != null ? opts.windowWeeks : defaultWin;
+    const win = Math.max(1, sorted.length >= 2 && opts?.windowWeeks == null ? Math.min(rawWin, Math.max(1, gap)) : rawWin);
     for (let w = 1; w <= win; w++) {
       const idx = compIdx - w;
       if (idx >= 0 && out[idx].macroPhase !== 'competition') out[idx] = { ...out[idx], macroPhase: 'peak' };

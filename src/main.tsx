@@ -39,6 +39,7 @@ import { optimizeDBSpace } from './core/performance-optimizer';
 import { runStorageMigrations } from './core/storage-migration';
 import { ensureAdmin } from './core/auth-manager';
 import './styles.css';
+import './styles-athletic.css';
 // styles-native*.css — ТОЛЬКО APK: грузятся динамическим import ниже отдельным
 // чанком и в TG/web-бандл не попадают вообще (было ~60КБ мёртвого груза).
 import * as React from 'react';

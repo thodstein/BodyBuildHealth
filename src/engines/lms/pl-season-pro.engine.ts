@@ -22,7 +22,7 @@
  *
  * Все функции чистые (без UI/storage), вход не мутируется.
  */
-import type { LMSBuildOutput, LMSPlanWeek } from './lms-builder.engine';
+import { isCompetitionMainLift, type LMSBuildOutput, type LMSPlanWeek } from './lms-builder.engine';
 import { ruCount, RU_SESSIONS } from '../ru-plural';
 import { meetDayFromWeeksToStart } from './pl-meet-registry.engine';
 import type { WorkoutLog } from '../../core/types';
@@ -563,7 +563,7 @@ export function plIntensityAdvisory(plan: LMSBuildOutput, opts?: { sessions?: Wo
     for (const d of w.days)
       for (const e of d.exercises) {
         if (/^(отдых|тест\s*:)/i.test((e.name || '').trim())) continue;
-        const isMain = e.load === 'Тяжелая' || e.load === 'main';
+        const isMain = isCompetitionMainLift(e);
         if (!isMain) continue;
         for (const ws of e.workSets) {
           mainSets += ws.sets;

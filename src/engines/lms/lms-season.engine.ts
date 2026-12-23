@@ -188,10 +188,14 @@ export function fitCycleToWeeks(cycle: SRCycleTemplate, targetWeeks: number, opt
     };
   }
   if (t > orig) {
-    // Растяжение: убираем явные недели (если были) — buildLMSPlan с weeksOverride
-    // использует week1-шаблон + прогрессию correctionPct (логика цикла сохранена).
+    // Растяжение: сохраняем волновую структуру weeks[] (циклически дублируем, если она есть),
+    // вместо сброса derived.weeks = undefined — требует явного согласия пользователя.
     const derived = cloneCycleTemplate(cycle);
-    derived.weeks = undefined;
+    if (Array.isArray(cycle.weeks) && cycle.weeks.length > 0) {
+      derived.weeks = Array.from({ length: t }, (_, i) =>
+        cycle.weeks![i % cycle.weeks!.length].map(cloneCycleDay),
+      );
+    }
     derived.meta.weeks = t;
     return {
       cycle: derived,
@@ -199,7 +203,7 @@ export function fitCycleToWeeks(cycle: SRCycleTemplate, targetWeeks: number, opt
       mode: 'proposed_extend',
       needsConsent: true,
       notes: [
-        `цикл растянут с ${orig} до ${t} нед — та же раскладка, темп прогрессии ${(cycle.meta.correctionPct * 100).toFixed(2)}%/нед (требует согласия)`,
+        `цикл растянут с ${orig} до ${t} нед — волновая раскладка сохранена, темп прогрессии ${(cycle.meta.correctionPct * 100).toFixed(2)}%/нед (требует согласия)`,
       ],
     };
   }
@@ -638,10 +642,11 @@ export function assembleSeasonPlan(plan: PLSeasonPlan, opts: AssembleSeasonOptio
   const allWeeks: LMSPlanWeek[] = [];
   const outputs: LMSBuildOutput[] = [];
   let weekCursor = 1;
+  let runningPmMap: Record<string, number> = { ...opts.pmMap };
   for (const seg of activeSegments) {
     const out = buildLMSPlan({
       template: seg.fit.cycle,
-      pmMap: opts.pmMap,
+      pmMap: runningPmMap,
       fallbackPm: opts.fallbackPm,
       mode: opts.mode,
       courseIntensity: opts.courseIntensity,
@@ -677,6 +682,8 @@ export function assembleSeasonPlan(plan: PLSeasonPlan, opts: AssembleSeasonOptio
       ...(opts.recovery ?? {}),
     });
     outputs.push(out);
+    const lastPmRow = out.weeks[out.weeks.length - 1]?.pmRow;
+    if (lastPmRow) runningPmMap = { ...runningPmMap, ...lastPmRow };
     const renumbered = out.weeks.map((w, i) => ({ ...w, week: weekCursor + i, macroPhase: seg.slot.period }));
     allWeeks.push(...renumbered);
     weekCursor += seg.weeks;
@@ -684,7 +691,7 @@ export function assembleSeasonPlan(plan: PLSeasonPlan, opts: AssembleSeasonOptio
   let weeks = allWeeks;
   const notes: string[] = [...plan.notes];
   if (opts.meets && opts.meets.length > 0 && weeks.length > 0) {
-    const res = buildPLSeasonPeaks(weeks, opts.meets, opts.taper ?? {});
+    const res = buildPLSeasonPeaks(weeks, opts.meets, { ...(opts.taper ?? {}), preserveBaseLength: true });
     weeks = res.weeks;
     notes.push(...res.notes);
   }

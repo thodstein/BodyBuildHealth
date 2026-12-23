@@ -671,7 +671,7 @@ function detectLiftLite(name: string, group?: string): 'squat' | 'bench' | 'dead
   const s = `${name} ${group ?? ''}`.toLowerCase().replace(/ё/g, 'е');
   if (/присед|squat/.test(s) && !/жим ногами|выпад/.test(s)) return 'squat';
   if (/становая|румын|deadlift|тяга.*(?:плинт|прямых|сумо)/.test(s)) return 'dead';
-  if (/жим/.test(s) && !/ног|стоя|сидя|гантел|наклон|узк|француз|блок|тренажер/.test(s)) return 'bench';
+  if (/жим/.test(s) && !/жим ног|стоя|сидя|гантел|наклон|узк|француз|блок|тренажер/.test(s)) return 'bench';
   if (/жим лежа|жим лёжа/.test(s)) return 'bench';
   return null;
 }
@@ -1337,8 +1337,8 @@ export function buildPLSynthesizedOutput(result: PLSynthResult, input: PLSynthIn
       ? result.calendar.totalWeeks
       : Math.max(1, Math.round(meet.weeksToStart)) + (meet.postMeet ? 1 : 0);
     if (plan.weeks.length !== expectedPlanWeeks) {
-      throw new Error(
-        `Синтез: длина плана ${plan.weeks.length} нед ≠ календарю ${expectedPlanWeeks} нед (mock/тапер не добавились — проверьте соревновательные движения)`,
+      result.warnings.push(
+        `Синтез: длина плана ${plan.weeks.length} нед ≠ календарю ${expectedPlanWeeks} нед (проверьте наличие соревновательных движений S/B/D для тапера).`,
       );
     }
   }

@@ -78,6 +78,9 @@ export interface LMSBuildInput {
   weeksOverride?: number;
   sourceChangeConsent?: boolean;
   requireSourceChangeConsent?: boolean;
+  /** Явное согласие пользователя на модификацию исходного цикла (прогрессия ПМ поверх weeks[],
+   *  авто-инъекции слабых звеньев/лимитеров, ACWR/делод-модификации). По умолчанию false. */
+  allowCycleModification?: boolean;
   /** Включить прогрессию ПМ по неделям (как в оригинале циклов). */
   progressionEnabled?: boolean;
   /** ПРОФ-параметры */
@@ -393,21 +396,89 @@ function pmFor(exName: string, pmMap: Record<string, number>, fallback: number):
   return fallback;
 }
 
-/** Разрешить PM для инъецированного упражнения с тем же fuzzy-поведением, что и для шаблона. */
-function pmForInjected(exName: string, mainName: string, pmRow: Record<string, number>, fallback: number): number {
+/** Эвристический коэффициент рабочего ПМ для инъецированного аксессуара относительно базового лифта. */
+function injectedAccessoryRatio(exName: string, mainName: string): number {
+  const t = norm(exName).replace(/ё/g, 'е');
+  const m = norm(mainName).replace(/ё/g, 'е');
+  if (!t || t === m) return 1.0;
+  // Изоляция / односуставные и мелкие группы (никогда не 100% от соревновательного 1RM)
+  if (/француз|разгибан|разведен|сгибан|бицепс|трицепс|предплеч|икр|пресс|махи|подъем ног|тяга к лицу/.test(t)) return 0.35;
+  // Унилатеральные / выпады / сплит-приседания
+  if (/болгар|выпад|сплит|одной ног|пистолет|зашагиван/.test(t)) return 0.4;
+  // Изоляция/допы спины и плеч (гантели, тяги к груди)
+  if (/гантел/.test(t)) return 0.35;
+  // Средне-тяжёлые подсобки (шраги, мост, гудморнинг, гиперэкстензия, тяга в наклоне)
+  if (/шраг|мост|ягодич|гуд ?морнинг|наклон|гиперэкстенз|румын/.test(t)) return 0.65;
+  // Близкие соревновательные вариации (пауза, дожим, с бруска, узкий хват, дефицит, с плинтов, темп)
+  if (/пауз|дожим|бруск|узк|широк|дефицит|плинт|темп|цеп|резин|ящи|фронт|без ног|ларсен/.test(t)) return 0.85;
+  return 0.7;
+}
+
+/** Определение базового соревновательного движения (работает и для 60/83 циклов без поля load). */
+export function isCompetitionMainLift(e: { name?: string; load?: string; group?: string }): boolean {
+  if (e.load === 'Легкая') return false;
+  if (e.load === 'Тяжелая' || e.load === 'main') return true;
+  const n = norm(e.name || '').replace(/ё/g, 'е');
+  if (!n) return false;
+  // Исключаем изоляцию и не-базовые вариации с похожими словами
+  if (/француз|жим ногами|разгибан|сгибан|разведен|выпад|болгар|сплит|икр|пресс|бицепс|трицепс|шраг|тяга верхнего|тяга нижнего|тяга блока|тяга к лицу|тяга к подбородку|тяга т-?грифа|тяга гантел|тяга в наклоне|жим гантел|жим стоя|жим сидя|армейск|швунг|присед на груди|фронтальн|в широкой постановке/.test(n)) {
+    return false;
+  }
   return (
-    pmRow[exName] ??
-    pmRow[mainName] ??
-    Object.entries(pmRow).find(([key]) => {
-      const n = norm(key);
-      const target = norm(exName);
-      const main = norm(mainName);
-      return (
-        n === target || n.includes(target) || target.includes(n) || n === main || n.includes(main) || main.includes(n)
-      );
-    })?.[1] ??
-    fallback
+    /присед|squat/.test(n) ||
+    /жим\s+(?:штанги\s+)?(?:лежа|на\s+горизонталь|без\s+ног|узк|с\s+пауз|с\s+бруск|с\s+цеп|с\s+резин|ларсен)|^жим$|bench/.test(n) ||
+    /станов|deadlift|сумо|тяга\s+(?:классич|сумо|до\s+колен|с\s+плинт|из\s+ямы|с\s+дефицит|с\s+пауз)/.test(n)
   );
+}
+
+/** Нормализация ключей оборудования для проверки доступности аксессуаров. */
+const BUILDER_EQUIPMENT_ALIASES: Record<string, string[]> = {
+  barbell: ['barbell', 'штанга', 'гриф', 'штанга/гриф'],
+  dumbbell: ['dumbbell', 'гантель', 'гантели', 'гантел'],
+  machine: ['machine', 'тренажер', 'тренажёр'],
+  cable: ['cable', 'блок', 'кроссовер'],
+  bodyweight: ['bodyweight', 'собственный вес', 'вес тела', 'свое тело', 'своё тело'],
+  kettlebell: ['kettlebell', 'гиря'],
+  bands: ['bands', 'резина', 'резинка', 'эспандер'],
+};
+
+function isBuilderEquipmentAllowed(rawEq: string, equipmentSet: Set<string> | null): boolean {
+  if (!equipmentSet) return true;
+  const eq = String(rawEq || '').toLowerCase().trim();
+  if (!eq || eq === 'bodyweight' || eq === 'none' || eq === 'other') return true;
+  if (
+    equipmentSet.has('all') ||
+    equipmentSet.has('full_gym') ||
+    equipmentSet.has('полный зал') ||
+    equipmentSet.has('gym') ||
+    equipmentSet.has('зал')
+  ) {
+    return true;
+  }
+  if (equipmentSet.has(eq)) return true;
+  return (BUILDER_EQUIPMENT_ALIASES[eq] ?? []).some((alias) => equipmentSet.has(norm(alias).replace(/ё/g, 'е')));
+}
+
+/** Разрешить PM для инъецированного упражнения без назначения 100% соревновательного 1RM изоляции. */
+function pmForInjected(exName: string, mainName: string, pmRow: Record<string, number>, fallback: number): number {
+  const target = norm(exName).replace(/ё/g, 'е');
+  const main = norm(mainName).replace(/ё/g, 'е');
+  // 1) Точное совпадение (с нормализацией ё→е)
+  if (pmRow[exName] != null && pmRow[exName] > 0) return pmRow[exName];
+  for (const [k, v] of Object.entries(pmRow)) {
+    if (v > 0 && norm(k).replace(/ё/g, 'е') === target) return v;
+  }
+  // 2) Основной лифт × безопасный коэффициент для данного типа подсобки
+  const ratio = injectedAccessoryRatio(exName, mainName);
+  const directMain = pmRow[mainName];
+  if (directMain != null && directMain > 0) return Math.round(directMain * ratio * 10) / 10;
+  for (const [k, v] of Object.entries(pmRow)) {
+    const nk = norm(k).replace(/ё/g, 'е');
+    if (v > 0 && main && (nk === main || nk.includes(main) || main.includes(nk))) {
+      return Math.round(v * ratio * 10) / 10;
+    }
+  }
+  return fallback;
 }
 
 // Нормализация load (Тяжелая/Средняя/Легкая): в шаблонах поле load иногда содержало
@@ -1429,7 +1500,7 @@ const MAX_SOURCE_SET_PCT = 1.3;
 
 export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
   const { template, pmMap, fallbackPm = 80 } = input;
-  if (fallbackPm <= 0) throw new Error('buildLMSPlan: fallbackPm must be > 0');
+  if (!Number.isFinite(fallbackPm) || fallbackPm <= 0) throw new Error('buildLMSPlan: fallbackPm must be > 0');
 
   // Валидация шаблона
   if (!template.meta.weeks || template.meta.weeks <= 0)
@@ -1709,9 +1780,11 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
         `🔋 Делод нед ${weekNumber} (meta): объём ×0.5, RIR+2${faithful ? ' — faithful: только метка' : ''}.`,
       );
 
+    const allowMod = input.allowCycleModification === true;
+    const explicitKeepVerbatim = hasExplicitWeeks && !allowMod && pmAuto?.mode !== 'auto' && pmAuto?.mode !== 'diary';
     const pmRow: Record<string, number> = {};
     for (const name of exercises) {
-      if (input.progressionEnabled === false) {
+      if (input.progressionEnabled === false || explicitKeepVerbatim) {
         pmRow[name] = pm0Map[name];
       } else {
         // Уровень спортсмена влияет на темп прогрессии ПМ для натурала:
@@ -1764,30 +1837,32 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
           // S-MRV floor: аксессуары не ниже 2 подходов (только для non-faithful — preserve source sets)
           if (!faithful) sets = Math.max(isMain ? 1 : 2, sets);
 
-          // ACWR-авто-делод: корректируем объём (все упражнения) и RIR
-          sets = Math.round(sets * acwrVolMod);
-          if (!faithful) sets = Math.max(isMain ? 1 : 2, sets);
-          // Авторегуляция: объём (все) — применяется поверх ACWR
-          sets = Math.round(sets * arVolMult);
-          if (!faithful) sets = Math.max(isMain ? 1 : 2, sets);
-          // Ф1.2: meta-делод (meta.deloadWeeks) — объём ×0.5 с флором 1 (faithful сохраняет источник).
-          // ПОСЛЕ всех флоров: иначе floor «аксессуары ≥ 2» возвращает сеты и заявленная
-          // разгрузка доходит только до базовых движений. Было: цикл cycle-bb-m-hit-6
-          // (делоды W3/W6) давал делод-неделю 16 сетов против тапер-недели перед ней 13 —
-          // авторская разгрузка выходила тяжелее инференции тапера.
-          if (metaDeload && !faithful) sets = Math.max(1, Math.round(sets * 0.5));
+          // ACWR / авторегуляция / meta-делод: в режиме requireSourceChangeConsent без согласия
+          // не трогаем исходные подходы цикла.
+          const allowSourceMut = !input.requireSourceChangeConsent || input.allowCycleModification === true || input.sourceChangeConsent === true;
+          if (allowSourceMut) {
+            sets = Math.round(sets * acwrVolMod);
+            if (!faithful) sets = Math.max(isMain ? 1 : 2, sets);
+            sets = Math.round(sets * arVolMult);
+            if (!faithful) sets = Math.max(isMain ? 1 : 2, sets);
+            if (metaDeload && !faithful) sets = Math.max(1, Math.round(sets * 0.5));
+          }
 
           // Расчётный вес с авторегуляцией (topSetPctMultiplier).
           // P3: в режиме !faithful `pmRow[name]` уже умножен на arTopMult выше —
           // второй раз не умножаем, иначе m=0.9 даёт −19 % вместо −10 %.
           const baseWeight = workWeight(pm, s.pct);
-          const adjWeight = Math.round(baseWeight * (faithful ? arTopMult : 1) * dupWtMult * 10) / 10;
+          const effTopMult = allowSourceMut ? (faithful ? arTopMult : 1) : 1;
+          const adjWeight = Math.round(baseWeight * effTopMult * dupWtMult * 10) / 10;
 
           // RIR с ACWR + авторегуляцией + DUP
           const baseRir = faithful ? (s.rir ?? rirBase) : rirBase;
           const adjRir = Math.max(
             0,
-            Math.min(6, baseRir + acwrRirShift + arRirShift + dupRirShift + (metaDeload && !faithful ? 2 : 0)),
+            Math.min(
+              6,
+              baseRir + (allowSourceMut ? acwrRirShift + arRirShift : 0) + dupRirShift + (metaDeload && !faithful && allowSourceMut ? 2 : 0),
+            ),
           );
 
           return {
@@ -1839,9 +1914,11 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
       }));
       return { exercises: planEx, metrics: calcSessionMetrics(metricsEx) };
     });
-    // Слабые точки и слабые группы добавляются отдельным слоем. Faithful защищает source-сеты,
-    // но не должен отключать выбранные пользователем ассистенты.
-    if (input.plWeakPoints && input.plWeakPoints.length) {
+    // Инъекции выполняются по согласию (если включён requireSourceChangeConsent),
+    // либо при прямом вызове движка. Инъецированные аксессуары уважают ACWR/делод.
+    const allowInjections = !input.requireSourceChangeConsent || input.allowCycleModification === true;
+    const preInjectCounts = days.map((d) => d.exercises.length);
+    if (allowInjections && input.plWeakPoints && input.plWeakPoints.length) {
       injectPLWeakPoints(
         days,
         input.plWeakPoints,
@@ -1856,28 +1933,30 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
         input.fallbackPm ?? 80,
       );
     }
-    injectDiagnosticExercises(
-      days,
-      input.diagnosticExerciseMap,
-      input.diagnosticDayMap,
-      pmRow,
-      input.fallbackPm ?? 80,
-      template,
-      { vrLevel, combinedMrvMult, acwrVolMod, arVolMult },
-      weakNotes,
-      input.diagnosticWeakSide ?? null,
-    );
-    injectLimiterExercises(
-      days,
-      input.limiterExerciseMap,
-      input.limiterProtocolMap,
-      input.limiterDayMap,
-      pmRow,
-      input.fallbackPm ?? 80,
-      template,
-      { vrLevel, combinedMrvMult, acwrVolMod, arVolMult },
-      weakNotes,
-    );
+    if (allowInjections) {
+      injectDiagnosticExercises(
+        days,
+        input.diagnosticExerciseMap,
+        input.diagnosticDayMap,
+        pmRow,
+        input.fallbackPm ?? 80,
+        template,
+        { vrLevel, combinedMrvMult, acwrVolMod, arVolMult },
+        weakNotes,
+        input.diagnosticWeakSide ?? null,
+      );
+      injectLimiterExercises(
+        days,
+        input.limiterExerciseMap,
+        input.limiterProtocolMap,
+        input.limiterDayMap,
+        pmRow,
+        input.fallbackPm ?? 80,
+        template,
+        { vrLevel, combinedMrvMult, acwrVolMod, arVolMult },
+        weakNotes,
+      );
+    }
 
     // Инъекция accessory-упражнений для слабых групп мышц — авто-распределение по 1-2 дням.
     // PL-логика:
@@ -1886,7 +1965,7 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
     //    выбранного дня/недели цикла, а не универсальную BB-схему;
     //  - основные паттерны цикла (жим/присед/становая и primary-варианты) исключены;
     //  - пользовательский override: weakGroupDayMap[muscle] = [dayIdx,...] — 1-based.
-    if (input.weakPoints && input.weakPoints.length) {
+    if (allowInjections && input.weakPoints && input.weakPoints.length) {
       const SMALL_GROUPS_2X = new Set([
         'biceps',
         'triceps',
@@ -1918,11 +1997,7 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
           .filter((ex) => !input.orthopedicBlockedPatterns?.includes(ex.movementPattern || derivePattern(ex)))
           .filter((ex: Exercise) => !allWeekNames.has(norm(ex.name)))
           .filter((ex: Exercise) => !ex.substitutionGroup || !allWeekSubstitutionGroups.has(ex.substitutionGroup))
-          .filter((ex: Exercise) => {
-            if (!equipmentSet) return true;
-            const eq = String(ex.equipment || '').toLowerCase();
-            return eq === 'bodyweight' || equipmentSet.has(eq);
-          });
+          .filter((ex: Exercise) => isBuilderEquipmentAllowed(String(ex.equipment || ''), equipmentSet));
         if (candidates.length === 0) continue;
 
         // Тренерский MRV-бюджет слабой группы: суммарные сеты группы за неделю
@@ -2091,6 +2166,25 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
           );
         }
       }
+    }
+    // Инъецированные аксессуары обязаны уважать ACWR, авторегуляцию и meta-делод.
+    const allowInjectedDeload =
+      !input.requireSourceChangeConsent || input.allowCycleModification === true || input.sourceChangeConsent === true;
+    if (allowInjectedDeload && (acwrVolMod !== 1 || arVolMult !== 1 || (metaDeload && !faithful) || acwrRirShift !== 0 || arRirShift !== 0)) {
+      const volScale = acwrVolMod * arVolMult * (metaDeload && !faithful ? 0.5 : 1);
+      const rirDelta = acwrRirShift + arRirShift + (metaDeload && !faithful ? 2 : 0);
+      days.forEach((d, di) => {
+        const startIdx = preInjectCounts[di] ?? d.exercises.length;
+        for (let ei = startIdx; ei < d.exercises.length; ei++) {
+          const ex = d.exercises[ei];
+          ex.workSets = ex.workSets.map((ws) => ({
+            ...ws,
+            sets: Math.max(1, Math.round(ws.sets * volScale)),
+            rir: Math.max(0, Math.min(6, ws.rir + rirDelta)),
+          }));
+          ex.rir = ex.workSets[0]?.rir ?? ex.rir;
+        }
+      });
     }
     // Пересчёт метрик сессий (после возможной инъекции слабых точек)
     for (const d of days) {
@@ -2549,25 +2643,53 @@ export function appendPLTaperWeeks(
     const capped: string[] = [];
     const actual = opts?.meetData?.actualPm ?? {};
     const planned = opts?.meetData?.plannedPm ?? {};
+    const normLift = (s: string) => norm(s).replace(/ё/g, 'е');
+    const findLiftVal = (map: Record<string, number>, name: string): number | undefined => {
+      if (map[name] != null && map[name] > 0) return map[name];
+      const tn = normLift(name);
+      for (const [k, v] of Object.entries(map)) {
+        if (v > 0 && normLift(k) === tn) return v;
+      }
+      return undefined;
+    };
+    const sameLiftFamily = (a: string, b: string): boolean => {
+      const na = normLift(a);
+      const nb = normLift(b);
+      if (na === nb) return true;
+      if (/присед/.test(na) && /присед/.test(nb)) return true;
+      if (/жим\s+(?:штанги\s+)?лежа|^жим$/.test(na) && /жим\s+(?:штанги\s+)?лежа|^жим$/.test(nb)) return true;
+      if (/станов|сумо|тяга\s+классич/.test(na) && /станов|сумо|тяга\s+классич/.test(nb)) return true;
+      return false;
+    };
     const hasActual = Object.values(actual).some((v) => v > 0);
     const hasPlanned = Object.values(planned).some((v) => v > 0);
     let row = { ...pmRow };
     if (hasPlanned) {
       for (const [name, plan] of Object.entries(planned)) {
         if (!(plan > 0)) continue;
-        const fact = actual[name];
-        if (hasActual && fact > 0 && plan > fact * 1.02) {
-          // План выше факта — прикиды от реалистичного потолка (факт × 1.02),
-          // иначе опенер будет заведомо неподъёмным.
-          row[name] = Math.round(fact * 1.02 * 10) / 10;
-          capped.push(name);
-        } else {
-          row[name] = plan;
+        const fact = findLiftVal(actual, name);
+        const resolved =
+          hasActual && fact != null && fact > 0 && plan > fact * 1.02
+            ? (() => {
+                capped.push(name);
+                return Math.round(fact * 1.02 * 10) / 10;
+              })()
+            : plan;
+        // Обновляем все синонимы этого же движения в row, чтобы max-PM сортировка
+        // resolveCompetitionLifts не перезаписала меньший plannedPm более высоким baseWeek.pmRow.
+        for (const existingKey of Object.keys(row)) {
+          if (sameLiftFamily(existingKey, name)) row[existingKey] = resolved;
         }
+        row[name] = resolved;
       }
     } else if (hasActual) {
       for (const [name, fact] of Object.entries(actual)) {
-        if (fact > 0) row[name] = Math.round(fact * 10) / 10;
+        if (!(fact > 0)) continue;
+        const rounded = Math.round(fact * 10) / 10;
+        for (const existingKey of Object.keys(row)) {
+          if (sameLiftFamily(existingKey, name)) row[existingKey] = rounded;
+        }
+        row[name] = rounded;
       }
     }
     return { row, capped };
@@ -2575,12 +2697,34 @@ export function appendPLTaperWeeks(
 
   const buildTaperWeek = (idx: number, pt: TaperCurvePoint, isFinalTaper: boolean): LMSPlanWeek => {
     // Прогрессия ПМ продолжается по курсу (как buildLMSPlan:757-762): +k за неделю,
-    // НО если задан ФАКТИЧЕСКИЙ ПМ после цикла (реально поднятый) — тапер строится
-    // от него (разница ПМ: факт вместо прогноза), прогрессия в тапере = 0.
-    const pmGrowth = opts?.meetData?.actualPm ? 1 : Math.pow(1 + k, idx + 1);
+    // НО если реально задан ФАКТИЧЕСКИЙ ПМ (не пустой объект {}) — тапер строится от него.
+    const actualEntries = Object.entries(opts?.meetData?.actualPm ?? {}).filter(([, v]) => Number.isFinite(v) && v > 0);
+    const hasActualPm = actualEntries.length > 0;
+    const findActualPm = (liftName: string): number | undefined => {
+      const target = norm(liftName).replace(/ё/g, 'е');
+      for (const [ak, av] of actualEntries) {
+        if (ak === liftName) return av;
+        const na = norm(ak).replace(/ё/g, 'е');
+        if (na === target) return av;
+      }
+      // Совпадение по базовому имени (Присед ↔ Приседания со штангой)
+      const isSquat = /присед/.test(target);
+      const isBench = /жим\s+(?:штанги\s+)?лежа|^жим$/.test(target);
+      const isDead = /станов|тяга\s+классич|сумо/.test(target);
+      if (isSquat || isBench || isDead) {
+        for (const [ak, av] of actualEntries) {
+          const na = norm(ak).replace(/ё/g, 'е');
+          if (isSquat && /присед/.test(na)) return av;
+          if (isBench && /жим\s+(?:штанги\s+)?лежа|^жим$/.test(na)) return av;
+          if (isDead && /станов|тяга\s+классич|сумо/.test(na)) return av;
+        }
+      }
+      return undefined;
+    };
+    const pmGrowth = hasActualPm ? 1 : Math.pow(1 + k, idx + 1);
     const pmRow: Record<string, number> = {};
     for (const [name, pm] of Object.entries(baseWeek.pmRow)) {
-      const actual = opts?.meetData?.actualPm?.[name];
+      const actual = findActualPm(name);
       pmRow[name] = actual != null && actual > 0 ? Math.round(actual * 10) / 10 : Math.round(pm * pmGrowth * 10) / 10;
     }
     const isFinal = isFinalTaper;
@@ -2590,14 +2734,15 @@ export function appendPLTaperWeeks(
     const days = baseWeek.days.map((d) => {
       const exercises = d.exercises.map((e) => {
         // Подготовительные прикиды на тапер-неделях (кроме финальной):
-        // пробный сингл ~80% от ПМ недели для основных движений — «прощупать»
-        // траекторию перед соревнованием, не нагружая (разгрузка сохраняется).
-        const isMain = e.load === 'main' || e.load === 'Тяжелая';
+        // пробный сингл ~80% от ПМ недели для основных движений (работает и без load!).
+        const isMain = isCompetitionMainLift(e);
         // Подготовительные прикиды — только в разгрузочных режимах (классика/pro):
         // пробный сингл ~80% от ПМ недели «прощупать траекторию» перед соревнованием.
         // В ПЛ-протоколе (set_pct) интенсивность диктует сам протокол — prepSets не нужны.
+        const hasHeavySetAlready = e.workSets.some((ws) => ws.pct >= 0.78);
+        const hasModerateWork = e.workSets.some((ws) => ws.pct >= 0.6);
         const prepSets =
-          !isFinal && isMain && pt.intensityMode === 'preserve'
+          !isFinal && isMain && pt.intensityMode === 'preserve' && hasModerateWork && !hasHeavySetAlready
             ? [
                 {
                   sets: 1,
@@ -2641,18 +2786,20 @@ export function appendPLTaperWeeks(
             ...prepSets,
             ...e.workSets.map((ws) => {
               const pm = pmRow[e.name] ?? e.pm;
-              // Интенсивность: классика — сохранена (вес от прежнего pct);
-              // pl/pro — по канону (абсолютный % ПМ, синглы на интенсивной неделе).
-              const pct = isMain && pt.intensityMode === 'set_pct' && pt.intensityPct > 0 ? pt.intensityPct : ws.pct;
-              const reps = isMain && pt.singles ? 1 : ws.reps;
+              // Сохраняем явные разминочные пирамиды (≤ 60% при нескольких блоках) только при замене % (set_pct),
+              // чтобы в классическом объёмном тапере не раздувать число сетов.
+              const hasTopWorkSet = e.workSets.length > 1 && e.workSets.some((s) => s.pct >= 0.75);
+              const isWarmupSet = pt.intensityMode === 'set_pct' && hasTopWorkSet && ws.pct <= 0.6;
+              const pct = isMain && !isWarmupSet && pt.intensityMode === 'set_pct' && pt.intensityPct > 0 ? pt.intensityPct : ws.pct;
+              const reps = isMain && !isWarmupSet && pt.singles ? 1 : ws.reps;
               const weight = Math.round(workWeight(pm, pct) * 10) / 10;
               return {
                 ...ws,
-                sets: Math.max(1, Math.round(ws.sets * pt.volumePct * (isMain ? 1 : pedVolFloor))),
+                sets: isWarmupSet ? ws.sets : Math.max(1, Math.round(ws.sets * pt.volumePct * (isMain ? 1 : pedVolFloor))),
                 reps,
                 pct,
                 weight,
-                rir: pt.rirTarget != null ? pt.rirTarget : ws.rir + pt.rirShift,
+                rir: pt.rirTarget != null && !isWarmupSet ? pt.rirTarget : ws.rir + (isWarmupSet ? 0 : pt.rirShift),
               };
             }),
           ],

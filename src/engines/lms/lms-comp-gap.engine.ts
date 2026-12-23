@@ -128,7 +128,9 @@ export function planBetweenCompetitions(meets: PLSeasonMeet[], opts: CompGapBuil
     .slice()
     .sort((a, b) => a.weeksToStart - b.weeksToStart);
   const taper = opts.taper ?? {};
-  const taperW = Math.max(1, Math.round(taper.windowWeeks ?? taper.taperWeeksPerBlock ?? 2));
+  const rawTaperW = Math.max(1, Math.round(taper.windowWeeks ?? taper.taperWeeksPerBlock ?? 2));
+  const minMeetW = sorted.length > 0 ? sorted[0].weeksToStart : rawTaperW;
+  const taperW = Math.max(1, Math.min(rawTaperW, Math.max(1, minMeetW - 2)));
   const postW = taper.postMeet ? 1 : 0;
   const floor = Math.max(1, Math.round(opts.minCycleFloor ?? 4));
   const notes: string[] = [];
@@ -314,6 +316,7 @@ export function planBetweenCompetitions(meets: PLSeasonMeet[], opts: CompGapBuil
 
   // Предварительная сборка плана каждого пролёта ОДИН раз (детерминизм, без повторов).
   const segOutputs = new Map<number, LMSPlanWeek[]>();
+  let runningPmMap: Record<string, number> = { ...opts.pmMap };
   segments.forEach((seg, j) => {
     if (
       !seg.fittedCycle ||
@@ -325,7 +328,7 @@ export function planBetweenCompetitions(meets: PLSeasonMeet[], opts: CompGapBuil
       return;
     const out = buildLMSPlan({
       template: seg.fittedCycle,
-      pmMap: opts.pmMap,
+      pmMap: runningPmMap,
       fallbackPm: opts.fallbackPm,
       mode: opts.progressionMode,
       courseIntensity: opts.courseIntensity,
@@ -360,6 +363,8 @@ export function planBetweenCompetitions(meets: PLSeasonMeet[], opts: CompGapBuil
       periodization: opts.periodization,
       ...(opts.recovery ?? {}),
     });
+    const lastPmRow = out.weeks[out.weeks.length - 1]?.pmRow;
+    if (lastPmRow) runningPmMap = { ...runningPmMap, ...lastPmRow };
     segOutputs.set(j, out.weeks.length > 0 ? out.weeks : [placeholder(1, segReasonOf(seg))]);
   });
 

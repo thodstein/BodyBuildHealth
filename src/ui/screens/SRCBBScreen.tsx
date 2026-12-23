@@ -2757,7 +2757,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       const k = wk.days.reduce((s, d) => s + d.metrics.kpsh, 0);
       const uoi = k > 0 ? wk.days.reduce((s, d) => s + d.metrics.uoi * d.metrics.kpsh, 0) / k : 0;
       const relInt = k > 0 ? wk.days.reduce((s, d) => s + d.metrics.relIntensity * d.metrics.kpsh, 0) / k : 0;
-      const intFB = k > 0 ? wk.days.reduce((s, d) => s + d.metrics.intFB * d.metrics.kpsh, 0) / k : 0;
+      const intFB = wk.days.reduce((s, d) => s + d.metrics.intFB, 0);
       return {
         week: wk.week,
         tonnage: Math.round(t),
