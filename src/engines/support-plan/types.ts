@@ -476,6 +476,9 @@ export interface CalculatorResult {
     reason: string;
     trigger: string;
     category: string;
+    /** Rx-статус вещества (медицинское обрамление; логика/дозы не меняются). */
+    rx?: boolean;
+    prescriptionOnly?: boolean;
   }>;
   protocolWarnings?: string[];
   /**
@@ -616,8 +619,18 @@ export const SYNERGY_ID_SUBSTANCES: Record<SynergyId, string[]> = {
 
 export const TITRATION_RULES: Record<string, { doses: number[]; conditions: string[] }> = {
   telmisartan: { doses: [40, 80], conditions: ['BP>130/80 (Rx — врач)', 'BP>140/90 (Rx — врач, макс. 80 мг/сут)'] },
-  nebivolol: { doses: [2.5, 5, 7.5], conditions: ['ЧСС>80 + АД (Rx — врач)', 'ЧСС>90 (Rx — врач)', 'ЧСС>100 (Rx — врач)'] },
-  anastrozole: { doses: [0.25, 0.5, 1.0], conditions: ['E2>45 пг/мл при высокой ароматизации (Rx — врач)', 'E2>60 пг/мл (0.5 мг/нед, Rx)', 'E2>80 пг/мл (0.5 мг 2р/нед, Rx)'] },
+  nebivolol: {
+    doses: [2.5, 5, 7.5],
+    conditions: ['ЧСС>80 + АД (Rx — врач)', 'ЧСС>90 (Rx — врач)', 'ЧСС>100 (Rx — врач)'],
+  },
+  anastrozole: {
+    doses: [0.25, 0.5, 1.0],
+    conditions: [
+      'E2>45 пг/мл при высокой ароматизации (Rx — врач)',
+      'E2>60 пг/мл (0.5 мг/нед, Rx)',
+      'E2>80 пг/мл (0.5 мг 2р/нед, Rx)',
+    ],
+  },
   cabergoline: {
     doses: [0.25, 0.5],
     conditions: ['Пролактин>25 нг/мл подтверждённый (0.25 мг/нед, Rx)', 'Пролактин>40 нг/мл (0.25 мг 2р/нед, Rx)'],
@@ -632,8 +645,16 @@ export const TITRATION_RULES: Record<string, { doses: number[]; conditions: stri
  * предупреждением, а не молчаливым капом (решение прохода 13).
  */
 export const PLAN_DOSED_NUTRIENTS = [
-  'magnesium', 'zinc', 'vitamin_d3', 'selenium', 'vitamin_c', 'omega3',
-  'alpha_lipoic', 'coq10', 'glycine', 'potassium',
+  'magnesium',
+  'zinc',
+  'vitamin_d3',
+  'selenium',
+  'vitamin_c',
+  'omega3',
+  'alpha_lipoic',
+  'coq10',
+  'glycine',
+  'potassium',
 ] as const;
 
 // ═══════════════════════════════════════════════════════════════
@@ -678,6 +699,19 @@ export interface PlanSubstance {
    * Показывается рядом с числом, чтобы «40 мг» не читалось как рецепт.
    */
   doseDisclaimer?: string;
+  /** Rx — только по назначению врача (из `getSupportMedicalMeta`). */
+  prescriptionOnly?: boolean;
+  /** Медицинское обрамление вещества (показание/противопоказания/мониторинг/источник). */
+  medicalFields?: {
+    indication?: string;
+    contraindications?: string;
+    monitoring?: string;
+    evidence?: string;
+    source?: string;
+    disclaimer?: string;
+  };
+  /** Полный медицинский текстовый блок (доза/схема + обрамление). */
+  medicalSummary?: string;
 }
 
 export interface PlanMechanism {
@@ -784,7 +818,14 @@ export interface PlanResult {
     message: string;
   };
   /** Mandatory-назначения (hCG, AI, caber, TUDCA, NAC и т.д.) */
-  phaseAssignedDrugs?: Array<{ id: string; reason: string; trigger: string; category: string }>;
+  phaseAssignedDrugs?: Array<{
+    id: string;
+    reason: string;
+    trigger: string;
+    category: string;
+    rx?: boolean;
+    prescriptionOnly?: boolean;
+  }>;
   protocolWarnings?: string[];
   /** D1 (audit): ошибка расчёта — честный сигнал для UI (тост/баннер), не только console.error. */
   error?: string;

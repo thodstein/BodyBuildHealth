@@ -14,6 +14,7 @@ import { isCuratedSupport, isSupportSubstanceId } from '../../../data/support-db
 import type { RecommendedSub } from '../../../engines/tz-mapper-engine';
 import { GLASS } from './Calc.types';
 import { substanceLimitView } from './Calc.substanceUl';
+import { medicalStatusLabel, MEDICAL_DISCLAIMER_RU } from '../../../data/medical-protocol-meta';
 
 interface Props {
   sub: RecommendedSub;
@@ -37,6 +38,17 @@ interface Props {
   planEvidence?: { level?: string; refs?: string[] };
   /** Доза — формула приложения, а не назначение врача. */
   doseDisclaimer?: string;
+  /** Rx — только по назначению врача (медицинский статус вещества плана). */
+  prescriptionOnly?: boolean;
+  /** Медицинское обрамление из реестров: показание/противопоказания/мониторинг/источник/дисклеймер. */
+  medicalFields?: {
+    indication?: string;
+    contraindications?: string;
+    monitoring?: string;
+    evidence?: string;
+    source?: string;
+    disclaimer?: string;
+  };
 }
 
 export const CalcSubstanceDetail: React.FC<Props> = ({
@@ -51,6 +63,8 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
   safetyNote,
   planEvidence,
   doseDisclaimer,
+  prescriptionOnly,
+  medicalFields,
 }) => {
   const [expanded, setExpanded] = useState(false);
 
@@ -148,6 +162,25 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
         }}
       >
         <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)' }}>{name}</span>
+        {prescriptionOnly && (
+          <span
+            data-substance-rx
+            title="Только по назначению врача: доза/схема — справочно, не назначение"
+            style={{
+              fontSize: 10,
+              fontWeight: 800,
+              color: '#fca5a5',
+              background: 'rgba(239,68,68,0.14)',
+              border: '1px solid rgba(239,68,68,0.35)',
+              borderRadius: 4,
+              padding: '1px 5px',
+              whiteSpace: 'nowrap',
+              letterSpacing: '0.2px',
+            }}
+          >
+            💊 Rx
+          </span>
+        )}
         {doseMg !== null && (
           <span
             style={{ fontSize: 10, fontWeight: 700, color: isTitrated ? '#f59e0b' : '#00e68a', whiteSpace: 'nowrap' }}
@@ -158,7 +191,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
         {showElemental && (
           <span
             title="Масса соли с этикетки приведена к фактическому количеству минерала — именно эта величина сравнивается с UL"
-            style={{ fontSize: 9, fontWeight: 600, color:'rgba(255,255,255,0.72)', whiteSpace: 'nowrap' }}
+            style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.72)', whiteSpace: 'nowrap' }}
           >
             ≈ {Math.round(elementalDose * 10) / 10} мг элементарного
           </span>
@@ -259,9 +292,50 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
       {doseDisclaimer && (
         <div
           data-substance-dose-note
-          style={{ margin: '0 12px 8px', fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.4 }}
+          style={{ margin: '0 12px 8px', fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}
         >
           {doseDisclaimer}
+        </div>
+      )}
+      {medicalFields && (
+        <div
+          data-substance-medical
+          style={{
+            margin: '0 12px 8px',
+            padding: '5px 8px',
+            borderRadius: 6,
+            fontSize: 9,
+            lineHeight: 1.45,
+            color: 'rgba(255,255,255,0.78)',
+            background: 'rgba(245,158,11,0.06)',
+            border: '1px solid rgba(245,158,11,0.18)',
+          }}
+        >
+          <div style={{ fontWeight: 700, color: '#fbbf24', marginBottom: 2 }}>
+            {prescriptionOnly ? '💊 ' : ''}Медицинский статус: {medicalStatusLabel(prescriptionOnly)}
+          </div>
+          {medicalFields.indication && (
+            <div>
+              <b>Показание:</b> {medicalFields.indication}
+            </div>
+          )}
+          {medicalFields.contraindications && (
+            <div>
+              <b>Противопоказания:</b> {medicalFields.contraindications}
+            </div>
+          )}
+          {medicalFields.monitoring && (
+            <div>
+              <b>Мониторинг:</b> {medicalFields.monitoring}
+            </div>
+          )}
+          {(medicalFields.evidence || medicalFields.source) && (
+            <div>
+              <b>Доказательность/источник:</b>{' '}
+              {[medicalFields.evidence, medicalFields.source].filter(Boolean).join(' · ')}
+            </div>
+          )}
+          <div style={{ marginTop: 2, color: '#fcd34d' }}>{medicalFields.disclaimer || MEDICAL_DISCLAIMER_RU}</div>
         </div>
       )}
 

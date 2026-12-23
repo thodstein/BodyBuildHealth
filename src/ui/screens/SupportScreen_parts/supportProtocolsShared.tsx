@@ -5,6 +5,12 @@
  */
 import React from 'react';
 import { NUTRIENT_LIMITS_V2 } from '../../../engines/support-limits';
+import {
+  MEDICAL_DISCLAIMER_RU,
+  MEDICAL_NOT_PRESCRIPTION_SHORT,
+  isRxProtocolText,
+  medicalRowNote,
+} from '../../../data/medical-protocol-meta';
 
 const baseCard: React.CSSProperties = {
   background: 'rgba(24,24,27,0.55)',
@@ -153,10 +159,49 @@ export const DoseUlBadge: React.FC<{ name?: string; dose?: string }> = ({ name, 
   );
 };
 
-export const ItemRow: React.FC<{ name: string; dose: string; timing: string; note: string; color: string }> = ({ name, dose, timing, note, color }) => (
+// ── Медицинское обрамление строк протоколов (2026-12-23) ──────────────────
+// Дозы/схемы/примечания НЕ удаляются: каждая строка получает Rx-бейдж и
+// медицинскую строку «справочно/ Rx — только по назначению врача» + доказательность,
+// если она уже явно стоит в примечании ([A]/[B]/[C]/[D]); иначе — ничего не выдумываем.
+
+/** Авто-Rx: явный rx важнее; иначе 💊 в имени или рецептурный термин в имени/примечании. */
+export function isRxItem(name?: string, note?: string, rx?: boolean): boolean {
+  if (rx != null) return !!rx;
+  return /💊/.test(String(name || '')) || isRxProtocolText(`${name || ''} ${note || ''}`);
+}
+
+/** Уровень доказательности из явной метки в примечании ([A]/[B]/[C]/[D]); иначе undefined. */
+export function evidenceLevelFromNote(note?: string): string | undefined {
+  const m = String(note || '').match(/\[([ABCD])(?=[\s\]—–-])/);
+  return m ? `уровень ${m[1]} (см. примечание)` : undefined;
+}
+
+/** Строка мед-обрамления позиции: Rx/справочно + врач + доказательность только из явной метки. */
+export function medicalLineFor(
+  name?: string,
+  note?: string,
+  opts?: { rx?: boolean; evidence?: string; source?: string },
+): string {
+  const rx = isRxItem(name, note, opts?.rx);
+  const evidence = opts?.evidence ?? evidenceLevelFromNote(note);
+  const source = opts?.source ?? '';
+  return medicalRowNote({ name, note, rx, evidence, source });
+}
+
+/** Компактный бейдж рецептурной позиции; для не-рецептурных возвращает null. */
+export const RxBadge: React.FC<{ name?: string; note?: string; rx?: boolean }> = ({ name, note, rx }) => {
+  if (!isRxItem(name, note, rx)) return null;
+  return (
+    <span data-rx-badge title="Рецептурный препарат: только по назначению врача после осмотра и анализов" style={{ fontSize: 10, fontWeight: 800, color: '#fca5a5', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.28)', borderRadius: 20, padding: '2px 7px', whiteSpace: 'nowrap' }}>
+      💊 Rx — только по назначению врача
+    </span>
+  );
+};
+
+export const ItemRow: React.FC<{ name: string; dose: string; timing: string; note: string; color: string; rx?: boolean; evidence?: string; source?: string }> = ({ name, dose, timing, note, color, rx, evidence, source }) => (
   <div className="sup-itemrow" style={{ padding: '10px 12px', borderRadius: 12, marginBottom: 6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-      <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', minWidth: 0 }}>{name}</span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', minWidth: 0, display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{name}<RxBadge name={name} note={note} rx={rx} /></span>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color }}>{dose}</span>
         <DoseUlBadge name={name} dose={dose} />
@@ -164,6 +209,7 @@ export const ItemRow: React.FC<{ name: string; dose: string; timing: string; not
       </div>
     </div>
     <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, marginTop: 4 }}>{note}</div>
+    <div data-medical-note style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4, marginTop: 4 }}>{medicalLineFor(name, note, { rx, evidence, source })}</div>
   </div>
 );
 
@@ -182,10 +228,10 @@ export const phaseBadge = (phase: string) => {
   return <span style={{ fontSize: 10, fontWeight: 800, padding: '3px 7px', borderRadius: 20, background: (colors[phase] || '#888') + '18', color: colors[phase] || '#888', border: `1px solid ${(colors[phase] || '#888')}25`, marginLeft: 6 }}>{phase === 'blast' ? 'Курс' : phase === 'cruise' ? 'Крейсер' : phase === 'pct' ? 'ПКТ' : phase === 'bridge' ? 'Мост' : phase === 'trt' ? 'TRT' : phase}</span>;
 };
 
-export const ItemRowTriage: React.FC<{ name: string; dose: string; timing: string; note: string; color: string; tier?: 'ess' | 'rec' | 'opt'; phase?: string }> = ({ name, dose, timing, note, color, tier, phase }) => (
+export const ItemRowTriage: React.FC<{ name: string; dose: string; timing: string; note: string; color: string; tier?: 'ess' | 'rec' | 'opt'; phase?: string; rx?: boolean; evidence?: string; source?: string }> = ({ name, dose, timing, note, color, tier, phase, rx, evidence, source }) => (
   <div style={{ padding: '10px 12px', borderRadius: 12, marginBottom: 6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-      <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>{name}{tier ? triageBadge(tier) : null}{phase ? phaseBadge(phase) : null}</span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>{name}<RxBadge name={name} note={note} rx={rx} />{tier ? triageBadge(tier) : null}{phase ? phaseBadge(phase) : null}</span>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <span style={{ fontSize: 12, fontWeight: 800, color }}>{dose}</span>
         <DoseUlBadge name={name} dose={dose} />
@@ -193,18 +239,20 @@ export const ItemRowTriage: React.FC<{ name: string; dose: string; timing: strin
       </div>
     </div>
     <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, marginTop: 4 }}>{note}</div>
+    <div data-medical-note style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4, marginTop: 4 }}>{medicalLineFor(name, note, { rx, evidence, source })}</div>
   </div>
 );
 
 export const renderRow = (x: any, i: number, color: string) => (
   <div key={i} style={{ padding: '10px 12px', borderRadius: 12, marginBottom: 6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{x.n}</span>
+      <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{x.n}<RxBadge name={x.n} note={x.o} rx={x.rx} /></span>
       {x.d ? <span style={{ fontSize: 11, fontWeight: 700, color, background: `${color}14`, padding: '2px 7px', borderRadius: 20, border: `1px solid ${color}22` }}>{x.d}</span> : null}
       <DoseUlBadge name={x.n} dose={x.d} />
       <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>· {x.t}</span>
     </div>
     {x.o ? <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 4, padding: '6px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', borderLeft: `3px solid ${color}55` }}>💡 {x.o}</div> : null}
+    <div data-medical-note style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4, marginTop: 4 }}>{medicalLineFor(x.n, x.o, { rx: x.rx, evidence: x.evidence, source: x.source })}</div>
   </div>
 );
 
@@ -217,12 +265,13 @@ export const renderPhase = (p: any, i: number) => (
     {p.items.map((x: any, xi: number) => (
       <div key={xi} style={{ padding: '9px 10px', borderRadius: 10, marginBottom: 6, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{x.name}</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{x.name}<RxBadge name={x.name} note={x.note} rx={x.rx} /></span>
           <span style={{ fontSize: 11, color: p.color, fontWeight: 800, background: `${p.color}14`, padding: '2px 7px', borderRadius: 20, border: `1px solid ${p.color}22` }}>{x.dose}</span>
           <DoseUlBadge name={x.name} dose={x.dose} />
           <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>· {x.timing}</span>
         </div>
         <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 4, lineHeight: 1.4 }}>{x.note}</div>
+        <div data-medical-note style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4, marginTop: 4 }}>{medicalLineFor(x.name, x.note, { rx: x.rx, evidence: x.evidence, source: x.source })}</div>
       </div>
     ))}
   </div>
@@ -277,6 +326,15 @@ export const PROTOCOL_DISCLAIMER_TEXT = 'Справочник, а не назн�
 export const ProtocolDisclaimer: React.FC = () => (
   <div style={{ borderRadius: 14, padding: '12px 14px', background: 'rgba(148,163,184,0.08)', border: '1px solid rgba(148,163,184,0.25)' }}>
     <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', lineHeight: 1.5 }}>📋 {PROTOCOL_DISCLAIMER_TEXT}</div>
+  </div>
+);
+
+/** Медицинская рамка для каждого протокола: справочник + не назначение + легенда Rx (2026-12-23). */
+export const ProtocolMedicalDiscipline: React.FC = () => (
+  <div data-medical-discipline style={{ borderRadius: 14, padding: '12px 14px', background: 'rgba(148,163,184,0.08)', border: '1px solid rgba(148,163,184,0.25)' }}>
+    <div style={{ fontSize: 11, fontWeight: 800, color: '#fca5a5', marginBottom: 4, lineHeight: 1.45 }}>💊 Rx = рецептурный; дозы/схемы — справочные ориентиры, не назначение</div>
+    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', lineHeight: 1.5 }}>📋 {PROTOCOL_DISCLAIMER_TEXT}</div>
+    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5, marginTop: 4 }}>{MEDICAL_DISCLAIMER_RU}</div>
   </div>
 );
 

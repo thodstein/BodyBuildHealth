@@ -127,6 +127,7 @@ import {
   groupRecipeItemsByTiming,
 } from '../../engines/training-mix-scoring.engine';
 import { loadSRPESessions } from '../../engines/pro/srpe-store';
+import { MedicalDisclaimer } from './SupportScreen_parts/MedicalDisclaimer';
 import {
   drainExternalSubsQueue,
   subscribeExternalSubs,
@@ -6613,6 +6614,9 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
             <div data-sup="calc">
               <div data-sup="content">
                 <InfoErrorBoundary label="Калькулятор поддержки">
+                  <div style={{ marginBottom: 8 }}>
+                    <MedicalDisclaimer compact />
+                  </div>
                   <AutoCalculator
                     embedded
                     courseWeek={courseWeekState}

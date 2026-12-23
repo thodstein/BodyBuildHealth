@@ -1585,6 +1585,15 @@ export const RISKS_DB: Risk[] = [
 ];
 
 // ── FROM: recommendations.ts ──
+import {
+  appendMedicalFrame,
+  isRxProtocolText,
+  MEDICAL_DISCLAIMER_RU,
+  MEDICAL_INDIVIDUAL,
+  MEDICAL_NO_DATA,
+  MEDICAL_SOURCE_NONE,
+} from './medical-protocol-meta';
+
 export interface Recommendation {
   recId: string;
   type: string;
@@ -1592,34 +1601,70 @@ export interface Recommendation {
   level: string;
   title: string;
   text: string;
+  /** Медицинское обрамление: статус Rx, показание, противопоказания, мониторинг, доказательность/источник, дисклеймер. */
+  rx?: boolean;
+  indication?: string;
+  contraindications?: string;
+  monitoring?: string;
+  evidence?: string;
+  source?: string;
+  disclaimer?: string;
+}
+
+/**
+ * Рекомендация с медицинским обрамлением (2026-12-23): доза/схема/числа в `core` сохраняются дословно,
+ * а структурированные поля дублируют мед-блок, который добавляется в `text` через `appendMedicalFrame`.
+ */
+function recommendationWithMedicalFrame(
+  base: Pick<Recommendation, 'recId' | 'type' | 'riskId' | 'level' | 'title'>,
+  core: string,
+  options: { rx?: boolean } = {},
+): Recommendation {
+  const rx = options.rx ?? isRxProtocolText(core);
+  const frame = {
+    indication: `риск/состояние «${base.title}» (профиль RECOMMENDATIONS_DB: ${base.riskId})`,
+    rx,
+    contraindications: MEDICAL_INDIVIDUAL,
+    monitoring: MEDICAL_INDIVIDUAL,
+    evidence: MEDICAL_NO_DATA,
+    source: MEDICAL_SOURCE_NONE,
+    disclaimer: MEDICAL_DISCLAIMER_RU,
+  };
+  return { ...base, text: appendMedicalFrame(core, frame), ...frame };
 }
 
 export const RECOMMENDATIONS_DB: Recommendation[] = [
   // === ПЕЧЕНЬ ===
-  {
-    recId: 'REC_LIVER_FATTY_LOW',
-    type: 'RISK',
-    riskId: 'LIVER_FATTY',
-    level: 'LOW',
-    title: 'Лёгкий стеатоз',
-    text: 'Уменьши сахар и фастфуд, добавь регулярную ходьбу.',
-  },
-  {
-    recId: 'REC_LIVER_FATTY_MED',
-    type: 'RISK',
-    riskId: 'LIVER_FATTY',
-    level: 'MEDIUM',
-    title: 'Стеатоз средней степени',
-    text: 'Убери сахар, обсуди с врачом поддержку печени, контролируй вес.',
-  },
-  {
-    recId: 'REC_LIVER_FATTY_HIGH',
-    type: 'RISK',
-    riskId: 'LIVER_FATTY',
-    level: 'HIGH',
-    title: 'Выраженный стеатоз',
-    text: 'Срочно снижать углеводы, добавить силовые; терапию обсуди с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_LIVER_FATTY_LOW',
+      type: 'RISK',
+      riskId: 'LIVER_FATTY',
+      level: 'LOW',
+      title: 'Лёгкий стеатоз',
+    },
+    'Уменьши сахар и фастфуд, добавь 20–30 минут ходьбы.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_LIVER_FATTY_MED',
+      type: 'RISK',
+      riskId: 'LIVER_FATTY',
+      level: 'MEDIUM',
+      title: 'Стеатоз средней степени',
+    },
+    'Убери сахар, добавь омега-3 и NAC, контролируй вес.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_LIVER_FATTY_HIGH',
+      type: 'RISK',
+      riskId: 'LIVER_FATTY',
+      level: 'HIGH',
+      title: 'Выраженный стеатоз',
+    },
+    'Срочно снижать углеводы, добавить силовые, омега-3, УДХК.',
+  ),
   {
     recId: 'REC_LIVER_NASH_LOW',
     type: 'RISK',
@@ -1628,14 +1673,16 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Начало воспаления печени',
     text: 'Убери алкоголь, добавь куркумин и омега-3.',
   },
-  {
-    recId: 'REC_LIVER_NASH_MED',
-    type: 'RISK',
-    riskId: 'LIVER_NASH',
-    level: 'MEDIUM',
-    title: 'НАСГ средней тяжести',
-    text: 'Обсуди с врачом поддержку печени и контроль веса.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_LIVER_NASH_MED',
+      type: 'RISK',
+      riskId: 'LIVER_NASH',
+      level: 'MEDIUM',
+      title: 'НАСГ средней тяжести',
+    },
+    'Добавь NAC, витамин E, контроль веса.',
+  ),
   {
     recId: 'REC_LIVER_NASH_HIGH',
     type: 'RISK',
@@ -1652,14 +1699,16 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Лёгкий холестаз',
     text: 'Добавь таурин и артишок.',
   },
-  {
-    recId: 'REC_LIVER_CHOLESTASIS_MED',
-    type: 'RISK',
-    riskId: 'LIVER_CHOLESTASIS',
-    level: 'MEDIUM',
-    title: 'Холестаз',
-    text: 'Убери жирное; терапию и контроль ферментов обсуди с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_LIVER_CHOLESTASIS_MED',
+      type: 'RISK',
+      riskId: 'LIVER_CHOLESTASIS',
+      level: 'MEDIUM',
+      title: 'Холестаз',
+    },
+    'Убери жирное, добавь УДХК (урсосан).',
+  ),
   {
     recId: 'REC_LIVER_CHOLESTASIS_HIGH',
     type: 'RISK',
@@ -1668,40 +1717,49 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Выраженный холестаз',
     text: 'Нужна медикаментозная терапия и контроль ферментов.',
   },
-  {
-    recId: 'REC_LIVER_ENZYMES_LOW',
-    type: 'RISK',
-    riskId: 'LIVER_ENZYMES_HIGH',
-    level: 'LOW',
-    title: 'Повышенные АЛТ/АСТ',
-    text: 'Обсудите с врачом контроль ферментов и безопасное наблюдение; не добавляйте препараты самостоятельно.',
-  },
-  {
-    recId: 'REC_LIVER_ENZYMES_MED',
-    type: 'RISK',
-    riskId: 'LIVER_ENZYMES_HIGH',
-    level: 'MEDIUM',
-    title: 'Умеренный цитолиз',
-    text: 'Обсудите с врачом снижение нагрузки на печень и контроль ферментов; не добавляйте препараты самостоятельно.',
-  },
-  {
-    recId: 'REC_LIVER_ENZYMES_HIGH',
-    type: 'RISK',
-    riskId: 'LIVER_ENZYMES_HIGH',
-    level: 'HIGH',
-    title: 'Выраженный цитолиз',
-    text: 'Срочно обсудите с врачом отмену гепатотоксичного препарата; не меняйте схему самостоятельно.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_LIVER_ENZYMES_LOW',
+      type: 'RISK',
+      riskId: 'LIVER_ENZYMES_HIGH',
+      level: 'LOW',
+      title: 'Повышенные АЛТ/АСТ',
+    },
+    'Контроль ферментов через 2 недели, добавить NAC.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_LIVER_ENZYMES_MED',
+      type: 'RISK',
+      riskId: 'LIVER_ENZYMES_HIGH',
+      level: 'MEDIUM',
+      title: 'Умеренный цитолиз',
+    },
+    'Снизить дозу ААС, добавить гепатопротекторы, контроль через 1 неделю.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_LIVER_ENZYMES_HIGH',
+      type: 'RISK',
+      riskId: 'LIVER_ENZYMES_HIGH',
+      level: 'HIGH',
+      title: 'Выраженный цитолиз',
+    },
+    'Немедленно снизить дозу или отменить гепатотоксичный препарат.',
+  ),
 
   // === ПОЧКИ ===
-  {
-    recId: 'REC_KIDNEY_CKD_LOW',
-    type: 'RISK',
-    riskId: 'KIDNEY_CKD',
-    level: 'LOW',
-    title: 'Снижение функции почек',
-    text: 'Пей воду; лекарства — только по назначению врача.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_KIDNEY_CKD_LOW',
+      type: 'RISK',
+      riskId: 'KIDNEY_CKD',
+      level: 'LOW',
+      title: 'Снижение функции почек',
+    },
+    'Пей воду, убери НПВС.',
+    { rx: true },
+  ),
   {
     recId: 'REC_KIDNEY_CKD_MED',
     type: 'RISK',
@@ -1726,14 +1784,16 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Риск камней',
     text: 'Пей воду, добавь магний.',
   },
-  {
-    recId: 'REC_KIDNEY_STONES_MED',
-    type: 'RISK',
-    riskId: 'KIDNEY_STONES',
-    level: 'MEDIUM',
-    title: 'Камни',
-    text: 'Убери оксалаты; терапию обсуди с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_KIDNEY_STONES_MED',
+      type: 'RISK',
+      riskId: 'KIDNEY_STONES',
+      level: 'MEDIUM',
+      title: 'Камни',
+    },
+    'Убери оксалаты, добавь цитрат калия.',
+  ),
   {
     recId: 'REC_KIDNEY_STONES_HIGH',
     type: 'RISK',
@@ -1742,14 +1802,16 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Крупные камни',
     text: 'Требуется УЗИ и терапия.',
   },
-  {
-    recId: 'REC_KIDNEY_PROTEINURIA_LOW',
-    type: 'RISK',
-    riskId: 'KIDNEY_PROTEINURIA',
-    level: 'LOW',
-    title: 'Следы белка',
-    text: 'Увеличьте потребление воды, обсудите с врачом норму белка и нагрузку.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_KIDNEY_PROTEINURIA_LOW',
+      type: 'RISK',
+      riskId: 'KIDNEY_PROTEINURIA',
+      level: 'LOW',
+      title: 'Следы белка',
+    },
+    'Увеличь потребление воды, снизь белок до 2г/кг.',
+  ),
   {
     recId: 'REC_KIDNEY_PROTEINURIA_MED',
     type: 'RISK',
@@ -1808,48 +1870,59 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Атеросклероз',
     text: 'Контроль липидов, добавить CoQ10.',
   },
-  {
-    recId: 'REC_HEART_ATHEROSCLEROSIS_HIGH',
-    type: 'RISK',
-    riskId: 'HEART_ATHEROSCLEROSIS',
-    level: 'HIGH',
-    title: 'Выраженный атеросклероз',
-    text: 'Обсудите с врачом терапию и контроль липидов.',
-  },
-  {
-    recId: 'REC_HEART_THROMBOSIS_LOW',
-    type: 'RISK',
-    riskId: 'HEART_THROMBOSIS',
-    level: 'LOW',
-    title: 'Риск тромбоза',
-    text: 'Обсудите с врачом контроль показателей крови и факторов риска; не принимайте препараты самостоятельно.',
-  },
-  {
-    recId: 'REC_HEART_THROMBOSIS_MED',
-    type: 'RISK',
-    riskId: 'HEART_THROMBOSIS',
-    level: 'MEDIUM',
-    title: 'Умеренный риск тромбоза',
-    text: 'Обсудите с врачом контроль HCT и факторов риска; процедуры — только по назначению врача.',
-  },
-  {
-    recId: 'REC_HEART_THROMBOSIS_HIGH',
-    type: 'RISK',
-    riskId: 'HEART_THROMBOSIS',
-    level: 'HIGH',
-    title: 'Высокий риск тромбоза',
-    text: 'Обсудите с врачом контроль HCT и факторов риска; кровопускание и препараты — только по назначению врача.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEART_ATHEROSCLEROSIS_HIGH',
+      type: 'RISK',
+      riskId: 'HEART_ATHEROSCLEROSIS',
+      level: 'HIGH',
+      title: 'Выраженный атеросклероз',
+    },
+    'Требуется терапия статинами.',
+    { rx: true },
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEART_THROMBOSIS_LOW',
+      type: 'RISK',
+      riskId: 'HEART_THROMBOSIS',
+      level: 'LOW',
+      title: 'Риск тромбоза',
+    },
+    'Аспирин 100 мг/день, обильное питьё.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEART_THROMBOSIS_MED',
+      type: 'RISK',
+      riskId: 'HEART_THROMBOSIS',
+      level: 'MEDIUM',
+      title: 'Умеренный риск тромбоза',
+    },
+    'Сдача крови, контроль HCT, омега-3.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEART_THROMBOSIS_HIGH',
+      type: 'RISK',
+      riskId: 'HEART_THROMBOSIS',
+      level: 'HIGH',
+      title: 'Высокий риск тромбоза',
+    },
+    'HCT >54% (♀ >52%) — кровопускание, антикоагулянты.',
+  ),
 
   // === НЕРВНАЯ СИСТЕМА ===
-  {
-    recId: 'REC_NEURO_INSOMNIA_LOW',
-    type: 'RISK',
-    riskId: 'NEURO_INSOMNIA',
-    level: 'LOW',
-    title: 'Лёгкая бессонница',
-    text: 'Обсудите с врачом гигиену сна и безопасные методы коррекции; препараты — только по назначению врача.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_NEURO_INSOMNIA_LOW',
+      type: 'RISK',
+      riskId: 'NEURO_INSOMNIA',
+      level: 'LOW',
+      title: 'Лёгкая бессонница',
+    },
+    'Магний L-треонат, мелатонин 0.5 мг.',
+  ),
   {
     recId: 'REC_NEURO_INSOMNIA_MED',
     type: 'RISK',
@@ -1874,22 +1947,26 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Раздражительность',
     text: 'Медитация, L-теанин.',
   },
-  {
-    recId: 'REC_NEURO_AGRESSION_MED',
-    type: 'RISK',
-    riskId: 'NEURO_AGRESSION',
-    level: 'MEDIUM',
-    title: 'Агрессия',
-    text: 'Обсудите с врачом снижение нагрузки и контроль эстрадиола; не меняйте схему самостоятельно.',
-  },
-  {
-    recId: 'REC_NEURO_AGRESSION_HIGH',
-    type: 'RISK',
-    riskId: 'NEURO_AGRESSION',
-    level: 'HIGH',
-    title: 'Выраженная агрессия',
-    text: 'Срочная консультация психиатра; изменение схемы — только по назначению врача.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_NEURO_AGRESSION_MED',
+      type: 'RISK',
+      riskId: 'NEURO_AGRESSION',
+      level: 'MEDIUM',
+      title: 'Агрессия',
+    },
+    'Снизить дозу, добавить антиоксиданты, проверить эстрадиол.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_NEURO_AGRESSION_HIGH',
+      type: 'RISK',
+      riskId: 'NEURO_AGRESSION',
+      level: 'HIGH',
+      title: 'Выраженная агрессия',
+    },
+    'Немедленно снизить дозу, консультация психиатра.',
+  ),
   {
     recId: 'REC_NEURO_ANXIETY_LOW',
     type: 'RISK',
@@ -1930,64 +2007,78 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Депрессия на ПКТ',
     text: '5-HTP, дофаминовые предшественники, контроль гормонов.',
   },
-  {
-    recId: 'REC_NEURO_DEPRESSION_HIGH',
-    type: 'RISK',
-    riskId: 'NEURO_DEPRESSION',
-    level: 'HIGH',
-    title: 'Тяжёлая депрессия',
-    text: 'Консультация психиатра; терапию обсудите с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_NEURO_DEPRESSION_HIGH',
+      type: 'RISK',
+      riskId: 'NEURO_DEPRESSION',
+      level: 'HIGH',
+      title: 'Тяжёлая депрессия',
+    },
+    'Консультация психиатра, антидепрессанты.',
+  ),
 
   // === ЭНДОКРИННАЯ СИСТЕМА ===
-  {
-    recId: 'REC_ENDO_HPG_LOW',
-    type: 'RISK',
-    riskId: 'ENDO_HPG_SUPPRESSION',
-    level: 'LOW',
-    title: 'Лёгкое подавление ГГГ',
-    text: 'Обсудите с врачом контроль ЛГ/ФСГ и тактику восстановления; препараты — только по назначению врача.',
-  },
-  {
-    recId: 'REC_ENDO_HPG_MED',
-    type: 'RISK',
-    riskId: 'ENDO_HPG_SUPPRESSION',
-    level: 'MEDIUM',
-    title: 'Умеренное подавление ГГГ',
-    text: 'Обсудите с врачом контроль тестостерона, эстрадиола и тактику восстановления; препараты — только по назначению врача.',
-  },
-  {
-    recId: 'REC_ENDO_HPG_HIGH',
-    type: 'RISK',
-    riskId: 'ENDO_HPG_SUPPRESSION',
-    level: 'HIGH',
-    title: 'Выраженное подавление ГГГ',
-    text: 'Консультация эндокринолога; тактику восстановления и препараты обсудите с врачом.',
-  },
-  {
-    recId: 'REC_ENDO_GYNECO_LOW',
-    type: 'RISK',
-    riskId: 'ENDO_GYNECOMASTIA',
-    level: 'LOW',
-    title: 'Риск гинекомастии',
-    text: 'Контроль эстрадиола; терапию обсудите с врачом.',
-  },
-  {
-    recId: 'REC_ENDO_GYNECO_MED',
-    type: 'RISK',
-    riskId: 'ENDO_GYNECOMASTIA',
-    level: 'MEDIUM',
-    title: 'Гинекомастия',
-    text: 'Обсудите с врачом контроль эстрадиола и безопасную тактику; не принимайте препараты самостоятельно.',
-  },
-  {
-    recId: 'REC_ENDO_GYNECO_HIGH',
-    type: 'RISK',
-    riskId: 'ENDO_GYNECOMASTIA',
-    level: 'HIGH',
-    title: 'Выраженная гинекомастия',
-    text: 'Хирургическая консультация; терапию обсудите с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_ENDO_HPG_LOW',
+      type: 'RISK',
+      riskId: 'ENDO_HPG_SUPPRESSION',
+      level: 'LOW',
+      title: 'Лёгкое подавление ГГГ',
+    },
+    'ХГЧ 500 МЕ 2р/нед (схема 3/1), контроль ЛГ/ФСГ.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_ENDO_HPG_MED',
+      type: 'RISK',
+      riskId: 'ENDO_HPG_SUPPRESSION',
+      level: 'MEDIUM',
+      title: 'Умеренное подавление ГГГ',
+    },
+    'ХГЧ (500 МЕ 2р/нед, 3/1) + Кломид, контроль тестостерона и эстрадиола.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_ENDO_HPG_HIGH',
+      type: 'RISK',
+      riskId: 'ENDO_HPG_SUPPRESSION',
+      level: 'HIGH',
+      title: 'Выраженное подавление ГГГ',
+    },
+    'Длительная ПКТ (Кломид + Тамоксифен), эндокринолог.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_ENDO_GYNECO_LOW',
+      type: 'RISK',
+      riskId: 'ENDO_GYNECOMASTIA',
+      level: 'LOW',
+      title: 'Риск гинекомастии',
+    },
+    'Контроль эстрадиола, при ↑ — АИ.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_ENDO_GYNECO_MED',
+      type: 'RISK',
+      riskId: 'ENDO_GYNECOMASTIA',
+      level: 'MEDIUM',
+      title: 'Гинекомастия',
+    },
+    'Анастрозол 0.25-0.5 мг, контроль E2.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_ENDO_GYNECO_HIGH',
+      type: 'RISK',
+      riskId: 'ENDO_GYNECOMASTIA',
+      level: 'HIGH',
+      title: 'Выраженная гинекомастия',
+    },
+    'Хирургическая консультация, тамоксифен.',
+  ),
 
   // === КРОВЕТВОРНАЯ СИСТЕМА ===
   {
@@ -1998,72 +2089,88 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Лёгкий эритроцитоз',
     text: 'Обильное питьё, контроль HCT.',
   },
-  {
-    recId: 'REC_HEMA_POLYCYTHEMIA_MED',
-    type: 'RISK',
-    riskId: 'HEMA_POLYCYTHEMIA',
-    level: 'MEDIUM',
-    title: 'Эритроцитоз',
-    text: 'Обсудите с врачом контроль HCT и факторов риска; процедуры и препараты — только по назначению врача.',
-  },
-  {
-    recId: 'REC_HEMA_POLYCYTHEMIA_HIGH',
-    type: 'RISK',
-    riskId: 'HEMA_POLYCYTHEMIA',
-    level: 'HIGH',
-    title: 'Опасный эритроцитоз',
-    text: 'Обсудите с врачом контроль HCT и факторов риска; кровопускание и препараты — только по назначению врача.',
-  },
-  {
-    recId: 'REC_HEMA_THROMBOSIS_LOW',
-    type: 'RISK',
-    riskId: 'HEMA_THROMBOSIS_RISK',
-    level: 'LOW',
-    title: 'Риск тромбоза',
-    text: 'Обсудите с врачом контроль показателей крови и факторов риска; не принимайте препараты самостоятельно.',
-  },
-  {
-    recId: 'REC_HEMA_THROMBOSIS_MED',
-    type: 'RISK',
-    riskId: 'HEMA_THROMBOSIS_RISK',
-    level: 'MEDIUM',
-    title: 'Умеренный риск',
-    text: 'Обсудите с врачом контроль D-димера и факторов риска; не принимайте препараты самостоятельно.',
-  },
-  {
-    recId: 'REC_HEMA_THROMBOSIS_HIGH',
-    type: 'RISK',
-    riskId: 'HEMA_THROMBOSIS_RISK',
-    level: 'HIGH',
-    title: 'Высокий риск тромбоза',
-    text: 'Обсудите с врачом контроль свёртываемости и снижение нагрузки; терапию не меняйте самостоятельно.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEMA_POLYCYTHEMIA_MED',
+      type: 'RISK',
+      riskId: 'HEMA_POLYCYTHEMIA',
+      level: 'MEDIUM',
+      title: 'Эритроцитоз',
+    },
+    'Кровопускание 450 мл, аспирин.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEMA_POLYCYTHEMIA_HIGH',
+      type: 'RISK',
+      riskId: 'HEMA_POLYCYTHEMIA',
+      level: 'HIGH',
+      title: 'Опасный эритроцитоз',
+    },
+    'HCT >54% (♀ >52%) — немедленное кровопускание, антикоагулянты.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEMA_THROMBOSIS_LOW',
+      type: 'RISK',
+      riskId: 'HEMA_THROMBOSIS_RISK',
+      level: 'LOW',
+      title: 'Риск тромбоза',
+    },
+    'Аспирин 100 мг, омега-3.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEMA_THROMBOSIS_MED',
+      type: 'RISK',
+      riskId: 'HEMA_THROMBOSIS_RISK',
+      level: 'MEDIUM',
+      title: 'Умеренный риск',
+    },
+    'Аспирин, контроль D-димера.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_HEMA_THROMBOSIS_HIGH',
+      type: 'RISK',
+      riskId: 'HEMA_THROMBOSIS_RISK',
+      level: 'HIGH',
+      title: 'Высокий риск тромбоза',
+    },
+    'Антикоагулянты, снижение дозы ААС.',
+  ),
 
   // === РЕПРОДУКТИВНАЯ СИСТЕМА ===
-  {
-    recId: 'REC_REPO_ATROPHY_LOW',
-    type: 'RISK',
-    riskId: 'REPRO_TESTICULAR_ATROPHY',
-    level: 'LOW',
-    title: 'Лёгкая атрофия яичек',
-    text: 'Обсудите с врачом тактику восстановления и контроль гормонов; препараты — только по назначению врача.',
-  },
-  {
-    recId: 'REC_REPO_ATROPHY_MED',
-    type: 'RISK',
-    riskId: 'REPRO_TESTICULAR_ATROPHY',
-    level: 'MEDIUM',
-    title: 'Атрофия яичек',
-    text: 'Обсудите с врачом контроль объёма и тактику восстановления; препараты — только по назначению врача.',
-  },
-  {
-    recId: 'REC_REPO_ATROPHY_HIGH',
-    type: 'RISK',
-    riskId: 'REPRO_TESTICULAR_ATROPHY',
-    level: 'HIGH',
-    title: 'Выраженная атрофия',
-    text: 'Срочная консультация андролога; тактику восстановления обсудите с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_REPO_ATROPHY_LOW',
+      type: 'RISK',
+      riskId: 'REPRO_TESTICULAR_ATROPHY',
+      level: 'LOW',
+      title: 'Лёгкая атрофия яичек',
+    },
+    'ХГЧ 500 МЕ 2×/нед, 3 нед через 1.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_REPO_ATROPHY_MED',
+      type: 'RISK',
+      riskId: 'REPRO_TESTICULAR_ATROPHY',
+      level: 'MEDIUM',
+      title: 'Атрофия яичек',
+    },
+    'ХГЧ 500 МЕ 2×/нед, 3 нед через 1, контроль объёма.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_REPO_ATROPHY_HIGH',
+      type: 'RISK',
+      riskId: 'REPRO_TESTICULAR_ATROPHY',
+      level: 'HIGH',
+      title: 'Выраженная атрофия',
+    },
+    'Экстренная ПКТ, консультация андролога.',
+  ),
   {
     recId: 'REC_REPO_PROSTATE_LOW',
     type: 'RISK',
@@ -2072,22 +2179,26 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Риск гиперплазии простаты',
     text: 'Контроль ПСА, пальцевое исследование.',
   },
-  {
-    recId: 'REC_REPO_PROSTATE_MED',
-    type: 'RISK',
-    riskId: 'REPRO_PROSTATE',
-    level: 'MEDIUM',
-    title: 'Гиперплазия простаты',
-    text: 'Обсудите с врачом контроль ПСА в динамике и тактику лечения; не принимайте препараты самостоятельно.',
-  },
-  {
-    recId: 'REC_REPO_PROSTATE_HIGH',
-    type: 'RISK',
-    riskId: 'REPRO_PROSTATE',
-    level: 'HIGH',
-    title: 'Выраженная гиперплазия',
-    text: 'Срочно к урологу; объём обследования и биопсию обсудите с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_REPO_PROSTATE_MED',
+      type: 'RISK',
+      riskId: 'REPRO_PROSTATE',
+      level: 'MEDIUM',
+      title: 'Гиперплазия простаты',
+    },
+    'Финастерид, контроль ПСА каждые 3 месяца.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_REPO_PROSTATE_HIGH',
+      type: 'RISK',
+      riskId: 'REPRO_PROSTATE',
+      level: 'HIGH',
+      title: 'Выраженная гиперплазия',
+    },
+    'Уролог, биопсия при ПСА >4.',
+  ),
 
   // === ОПОРНО-ДВИГАТЕЛЬНАЯ ===
   {
@@ -2098,22 +2209,26 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Риск сухожилий',
     text: 'Ограничь рабочий вес, добавь коллаген.',
   },
-  {
-    recId: 'REC_JOINT_TENDON_MED',
-    type: 'RISK',
-    riskId: 'JOINT_TENDON_RISK',
-    level: 'MEDIUM',
-    title: 'Боль в сухожилиях',
-    text: 'Снизь нагрузку, обсуди с врачом восстановление и безопасную реабилитацию.',
-  },
-  {
-    recId: 'REC_JOINT_TENDON_HIGH',
-    type: 'RISK',
-    riskId: 'JOINT_TENDON_RISK',
-    level: 'HIGH',
-    title: 'Высокий риск разрыва',
-    text: 'Полный отдых, МРТ, консультация ортопеда; терапию обсуди с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_JOINT_TENDON_MED',
+      type: 'RISK',
+      riskId: 'JOINT_TENDON_RISK',
+      level: 'MEDIUM',
+      title: 'Боль в сухожилиях',
+    },
+    'Снизь объём, добавить BPC-157, MSM.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_JOINT_TENDON_HIGH',
+      type: 'RISK',
+      riskId: 'JOINT_TENDON_RISK',
+      level: 'HIGH',
+      title: 'Высокий риск разрыва',
+    },
+    'Полный отдых, МРТ, BPC-157, консультация ортопеда.',
+  ),
 
   // === МЕТАБОЛИЗМ ===
   {
@@ -2132,14 +2247,16 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Метаболический синдром',
     text: 'Низкоуглеводная диета, омега-3, контроль HOMA-IR.',
   },
-  {
-    recId: 'REC_METABOLIC_SYNDROME_HIGH',
-    type: 'RISK',
-    riskId: 'METABOLIC_SYNDROME',
-    level: 'HIGH',
-    title: 'Выраженный метаболический синдром',
-    text: 'Эндокринолог, строгая диета; терапию обсудите с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_METABOLIC_SYNDROME_HIGH',
+      type: 'RISK',
+      riskId: 'METABOLIC_SYNDROME',
+      level: 'HIGH',
+      title: 'Выраженный метаболический синдром',
+    },
+    'Эндокринолог, метформин, строгая диета.',
+  ),
   {
     recId: 'REC_METABOLIC_INSULIN_LOW',
     type: 'RISK',
@@ -2156,14 +2273,16 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Инсулинорезистентность',
     text: 'Низкий ГИ, хром, контроль HOMA-IR.',
   },
-  {
-    recId: 'REC_METABOLIC_INSULIN_HIGH',
-    type: 'RISK',
-    riskId: 'METABOLIC_INSULIN_RESISTANCE',
-    level: 'HIGH',
-    title: 'Выраженная инсулинорезистентность',
-    text: 'Эндокринолог; терапию обсудите с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_METABOLIC_INSULIN_HIGH',
+      type: 'RISK',
+      riskId: 'METABOLIC_INSULIN_RESISTANCE',
+      level: 'HIGH',
+      title: 'Выраженная инсулинорезистентность',
+    },
+    'Эндокринолог, метформин.',
+  ),
 
   // === НЕЙРОТОКСИЧНОСТЬ ===
   {
@@ -2174,22 +2293,26 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Дофаминовый дисбаланс',
     text: 'L-тирозин, витамин B6.',
   },
-  {
-    recId: 'REC_NEUROTOX_DOPAMINE_MED',
-    type: 'RISK',
-    riskId: 'NEUROTOX_DOPAMINE',
-    level: 'MEDIUM',
-    title: 'Дофаминовая дисрегуляция',
-    text: 'Обсудите с врачом снижение нагрузки на ЦНС и контроль состояния; не меняйте схему самостоятельно.',
-  },
-  {
-    recId: 'REC_NEUROTOX_DOPAMINE_HIGH',
-    type: 'RISK',
-    riskId: 'NEUROTOX_DOPAMINE',
-    level: 'HIGH',
-    title: 'Выраженная дофаминовая токсичность',
-    text: 'Срочно обсудите с врачом отмену препарата и консультацию психиатра; не меняйте схему самостоятельно.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_NEUROTOX_DOPAMINE_MED',
+      type: 'RISK',
+      riskId: 'NEUROTOX_DOPAMINE',
+      level: 'MEDIUM',
+      title: 'Дофаминовая дисрегуляция',
+    },
+    'Снизить дозу тренболона, добавить антиоксиданты.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_NEUROTOX_DOPAMINE_HIGH',
+      type: 'RISK',
+      riskId: 'NEUROTOX_DOPAMINE',
+      level: 'HIGH',
+      title: 'Выраженная дофаминовая токсичность',
+    },
+    'Немедленно отменить тренболон, консультация психиатра.',
+  ),
   {
     recId: 'REC_NEUROTOX_GABA_LOW',
     type: 'RISK',
@@ -2198,14 +2321,16 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Лёгкая ГАМК-дисфункция',
     text: 'Магний, L-теанин, глицин.',
   },
-  {
-    recId: 'REC_NEUROTOX_GABA_MED',
-    type: 'RISK',
-    riskId: 'NEUROTOX_GABA',
-    level: 'MEDIUM',
-    title: 'ГАМК-дисфункция',
-    text: 'Обсудите с врачом безопасную поддержку нервной системы; препараты — только по назначению врача.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_NEUROTOX_GABA_MED',
+      type: 'RISK',
+      riskId: 'NEUROTOX_GABA',
+      level: 'MEDIUM',
+      title: 'ГАМК-дисфункция',
+    },
+    'Магний L-треонат, фенибут (не более 2 недель).',
+  ),
   {
     recId: 'REC_NEUROTOX_GABA_HIGH',
     type: 'RISK',
@@ -2224,22 +2349,27 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
     title: 'Лёгкая эндотелиальная дисфункция',
     text: 'Омега-3, L-аргинин, витамин C.',
   },
-  {
-    recId: 'REC_VESSELS_ENDOTHELIUM_MED',
-    type: 'RISK',
-    riskId: 'VESSELS_ENDOTHELIUM',
-    level: 'MEDIUM',
-    title: 'Эндотелиальная дисфункция',
-    text: 'Обсудите с врачом контроль ЛПНП/ЛПВП и безопасную поддержку; не принимайте препараты самостоятельно.',
-  },
-  {
-    recId: 'REC_VESSELS_ENDOTHELIUM_HIGH',
-    type: 'RISK',
-    riskId: 'VESSELS_ENDOTHELIUM',
-    level: 'HIGH',
-    title: 'Выраженная эндотелиальная дисфункция',
-    text: 'Кардиолог, ЭХО-КГ; терапию обсудите с врачом.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_VESSELS_ENDOTHELIUM_MED',
+      type: 'RISK',
+      riskId: 'VESSELS_ENDOTHELIUM',
+      level: 'MEDIUM',
+      title: 'Эндотелиальная дисфункция',
+    },
+    'Омега-3 3г/день, CoQ10, контроль ЛПНП/ЛПВП.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_VESSELS_ENDOTHELIUM_HIGH',
+      type: 'RISK',
+      riskId: 'VESSELS_ENDOTHELIUM',
+      level: 'HIGH',
+      title: 'Выраженная эндотелиальная дисфункция',
+    },
+    'Статины, кардиолог, ЭХО-КГ.',
+    { rx: true },
+  ),
 
   // === МЕХАНИЗМЫ (общие) ===
   {
@@ -2276,22 +2406,27 @@ export const RECOMMENDATIONS_DB: Recommendation[] = [
   },
 
   // === ОРГАНЫ (общие) ===
-  {
-    recId: 'REC_ORGAN_LIVER',
-    type: 'ORGAN',
-    riskId: 'LIVER',
-    level: 'MEDIUM',
-    title: 'Печень нагружена',
-    text: 'Убери алкоголь, обсуди с врачом поддержку печени.',
-  },
-  {
-    recId: 'REC_ORGAN_KIDNEYS',
-    type: 'ORGAN',
-    riskId: 'KIDNEYS',
-    level: 'MEDIUM',
-    title: 'Почки нагружены',
-    text: 'Пей воду; лекарства — только по назначению врача.',
-  },
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_ORGAN_LIVER',
+      type: 'ORGAN',
+      riskId: 'LIVER',
+      level: 'MEDIUM',
+      title: 'Печень нагружена',
+    },
+    'Убери алкоголь, добавь NAC.',
+  ),
+  recommendationWithMedicalFrame(
+    {
+      recId: 'REC_ORGAN_KIDNEYS',
+      type: 'ORGAN',
+      riskId: 'KIDNEYS',
+      level: 'MEDIUM',
+      title: 'Почки нагружены',
+    },
+    'Пей воду, убери НПВС.',
+    { rx: true },
+  ),
   {
     recId: 'REC_ORGAN_HEART',
     type: 'ORGAN',

@@ -72,5 +72,34 @@ describe('карточка вещества: безопасность, дока�
     expect(container.querySelector('[data-substance-safety]')).toBeNull();
     expect(container.querySelector('[data-substance-dose-evidence]')).toBeNull();
     expect(container.querySelector('[data-substance-dose-note]')).toBeNull();
+    expect(container.querySelector('[data-substance-rx]')).toBeNull();
+    expect(container.querySelector('[data-substance-medical]')).toBeNull();
+  });
+
+  it('Rx-бейдж и медицинский блок показываются при prescriptionOnly/medicalFields', () => {
+    const { container } = renderCard({
+      prescriptionOnly: true,
+      medicalFields: {
+        indication: 'test indication',
+        contraindications: 'test contra',
+        monitoring: 'test monitoring',
+        evidence: 'уровень A',
+        source: 'FDA label',
+        disclaimer: 'тестовый дисклеймер',
+      },
+    });
+    const rx = container.querySelector('[data-substance-rx]');
+    expect(rx).not.toBeNull();
+    expect(rx!.textContent).toContain('Rx');
+    const block = container.querySelector('[data-substance-medical]');
+    expect(block).not.toBeNull();
+    const txt = block!.textContent || '';
+    expect(txt).toContain('test indication');
+    expect(txt).toContain('test contra');
+    expect(txt).toContain('test monitoring');
+    expect(txt).toContain('уровень A');
+    expect(txt).toContain('FDA label');
+    expect(txt).toContain('тестовый дисклеймер');
+    expect(txt).toMatch(/только по назначению врача/);
   });
 });

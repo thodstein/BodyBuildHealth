@@ -45,4 +45,18 @@ describe('«расчёт, не назначение» у формульных д
   it('обычный нутриент без пометки', () => {
     expect(byId('magnesium').doseDisclaimer).toBeUndefined();
   });
+
+  it('остальные Rx-вещества получают Rx-подпись «только по назначению врача» и мед-поля', () => {
+    for (const id of ['hcg', 'tamoxifen', 'metformin', 'aspirin']) {
+      const sub = byId(id);
+      expect(sub.prescriptionOnly, id).toBe(true);
+      expect(sub.doseDisclaimer, id).toMatch(/только по назначению врача/i);
+      expect(sub.medicalFields?.indication, id).toBeTruthy();
+      expect(sub.medicalFields?.disclaimer, id).toMatch(/не медицинская рекомендация/i);
+      expect(sub.medicalSummary, id).toContain(sub.doseDisplay);
+    }
+    const hcg = byId('hcg');
+    expect(hcg.medicalFields?.source).toMatch(/FDA|AUA/i);
+    expect(hcg.medicalFields?.contraindications).toContain('Тромбоэмболия');
+  });
 });

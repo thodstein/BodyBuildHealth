@@ -7,6 +7,8 @@ export interface AASProtocol {
   monitoring: string[];
   warnings: string[];
   source: string;
+  /** Протокол только по назначению врача (Rx). */
+  prescriptionOnly?: boolean;
 }
 
 export const AAS_PROTOCOLS: AASProtocol[] = [
@@ -58,6 +60,7 @@ export const AAS_PROTOCOLS: AASProtocol[] = [
     ],
     source:
       'Grant 2026 PMID 42696286; Smit 2026 PMID 42644333; Rahnema 2014 PMID 24636400; Huijben 2022 PMID 34933414; Hohl 2025 PMID 41066380',
+    prescriptionOnly: true,
   },
   {
     id: 'pct-hcg-bridge',
@@ -72,6 +75,7 @@ export const AAS_PROTOCOLS: AASProtocol[] = [
       'Не совмещать с кломифеном без врача; риск гинекомастии',
     ],
     source: 'Grant 2026 PMID 42696286; Smit 2026 PMID 42644333; одобренные показания HCG — гипогонадизм/фертильность',
+    prescriptionOnly: true,
   },
   {
     id: 'insulin-management',
@@ -86,6 +90,7 @@ export const AAS_PROTOCOLS: AASProtocol[] = [
     monitoring: ['глюкоза натощак', 'HbA1c', 'фруктозамин', 'кетоны'],
     warnings: ['Гипогликемия <3.9 ммоль/л — 15 г углеводов; кетоацидоз — экстренная помощь'],
     source: 'ADA Standards of Care 2024; инсулинотерапия при ААС — косвенные данные',
+    prescriptionOnly: true,
   },
   {
     id: 'female-virilization-monitoring',

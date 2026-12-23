@@ -3,7 +3,9 @@
  * Проверяет текстовые инварианты безопасности прямо по исходникам протоколов:
  * дозы-капы, гейты назначений, кросс-лимиты, вес UDCA, лестницу эзетимиб→RYR.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DRUG_INTERACTIONS } from '../../data/drug-interactions';
@@ -14,11 +16,9 @@ import {
   EVIDENCE_LEGEND,
 } from '../../ui/screens/SupportScreen_parts/supportProtocolsShared';
 
-const P = (f: string) =>
-  readFileSync(
-    resolve(process.cwd(), 'src/ui/screens/SupportScreen_parts', f),
-    'utf8',
-  );
+const P = (f: string) => readFileSync(resolve(process.cwd(), 'src/ui/screens/SupportScreen_parts', f), 'utf8');
+
+afterEach(cleanup);
 
 describe('support-protocol-audit: аспирин-гейт (P0-1)', () => {
   it('кардио: доза 75-100 мг + ссылка на USPSTF/ESC + ИПП', () => {
@@ -75,9 +75,7 @@ describe('support-protocol-audit: эстрадиол (P0-3)', () => {
     expect(P('supportProtocolE2.tsx')).toContain('2-4 нед');
   });
   it('матрица взаимодействий фиксирует исключение', () => {
-    const rows = DRUG_INTERACTIONS.filter(
-      (x) => x.a === 'anastrozole' && x.b === 'tamoxifen',
-    );
+    const rows = DRUG_INTERACTIONS.filter((x) => x.a === 'anastrozole' && x.b === 'tamoxifen');
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((x) => /2-4 нед|острая/i.test(x.action))).toBe(true);
   });
@@ -93,11 +91,7 @@ describe('support-protocol-audit: RAAS-гард (P0-4/P0-5)', () => {
     expect(raas).toContain('FDA');
   });
   it('эплеренон: без дублей + K/СКФ-мониторинг везде', () => {
-    for (const f of [
-      'supportProtocolRAAS.tsx',
-      'supportProtocolMetabolic.tsx',
-      'supportProtocolElectrolytes.tsx',
-    ]) {
+    for (const f of ['supportProtocolRAAS.tsx', 'supportProtocolMetabolic.tsx', 'supportProtocolElectrolytes.tsx']) {
       const t = P(f);
       expect(t).toContain('НЕ дублировать');
       expect(t).toContain('K⁺ >5.0');
@@ -132,11 +126,7 @@ describe('support-protocol-audit: P1-лестницы и гейты', () => {
     expect(pc).toContain('НЕ ступень');
   });
   it('NAC: кросс-лимит ≤4000 во всех назначающих модулях', () => {
-    for (const f of [
-      'supportProtocolCardio.tsx',
-      'supportProtocolHemato.tsx',
-      'supportProtocolRenal.tsx',
-    ]) {
+    for (const f of ['supportProtocolCardio.tsx', 'supportProtocolHemato.tsx', 'supportProtocolRenal.tsx']) {
       expect(P(f)).toContain('≤4000 мг/сут');
     }
   });
@@ -214,9 +204,7 @@ describe('support-protocol-audit: реестр доз синхронен с пр
     expect(SUPPORT_DOSING.aspirin.warnings.join(' ')).toContain('ppi_mandatory');
     expect(SUPPORT_DOSING.nac.warnings.join(' ')).toContain('cross_module_cap_4000');
     expect(SUPPORT_DOSING.berberine.warnings.join(' ')).toContain('max_1500_mg_day');
-    expect(SUPPORT_DOSING.red_yeast_rice.warnings.join(' ')).toContain(
-      'not_a_ladder_step_no_cv_benefit',
-    );
+    expect(SUPPORT_DOSING.red_yeast_rice.warnings.join(' ')).toContain('not_a_ladder_step_no_cv_benefit');
     expect(SUPPORT_DOSING.red_yeast_rice.evidenceLevel).toBe('C');
   });
   it('мелатонин: старт 0.5, кап 5 без врача', () => {
@@ -256,9 +244,7 @@ describe('support-protocol-audit: раунд SUPPORT-PROTOCOLS-AUDIT-PLAN (P1-P6
     expect(t).toContain('только стационар');
   });
   it('shared: единые гейты экспортируются', async () => {
-    const shared = await import(
-      '../../ui/screens/SupportScreen_parts/supportProtocolsShared'
-    );
+    const shared = await import('../../ui/screens/SupportScreen_parts/supportProtocolsShared');
     expect(shared.PROTOCOL_DISCLAIMER_TEXT).toContain('Фазы 3–4 — только врач');
     expect(typeof shared.ProtocolDisclaimer).toBe('function');
     expect(typeof shared.Phase34RxGate).toBe('function');
@@ -381,18 +367,10 @@ describe('support-protocol-audit: раунд-2 (гармонизация + ге�
     expect(t).toContain('DILI');
   });
   it('гейты смонтированы: ProtocolDisclaimer ×3, IvStationaryGate ×3', () => {
-    for (const f of [
-      'supportProtocolWomen.tsx',
-      'supportProtocolThyroid.tsx',
-      'supportProtocolAcne.tsx',
-    ]) {
+    for (const f of ['supportProtocolWomen.tsx', 'supportProtocolThyroid.tsx', 'supportProtocolAcne.tsx']) {
       expect(P(f)).toContain('ProtocolDisclaimer');
     }
-    for (const f of [
-      'supportProtocolImmune.tsx',
-      'supportProtocolHepatic.tsx',
-      'supportProtocolElectrolytes.tsx',
-    ]) {
+    for (const f of ['supportProtocolImmune.tsx', 'supportProtocolHepatic.tsx', 'supportProtocolElectrolytes.tsx']) {
       expect(P(f)).toContain('IvStationaryGate');
     }
   });
@@ -449,7 +427,7 @@ describe('support-protocol-audit: волна 2 (фактические поро�
   it('E2: единый порог 60 + целевой 20-40 + канон единиц пг/мл', () => {
     const t = P('supportProtocolE2.tsx');
     expect(t).toContain('20-40 пг/мл');
-    expect(t).not.toContain('ТОЛЬКО при E2 {\'>\'}80');
+    expect(t).not.toContain("ТОЛЬКО при E2 {'>'}80");
     expect(t).toContain('3.67');
     expect(t).toContain('LC-MS/MS');
   });
@@ -481,18 +459,14 @@ describe('support-protocol-audit: волна 2 (фактические поро�
       expect(P(f)).toContain('1-2 мг');
     }
     expect(P('supportProtocolImmune.tsx')).toContain('8-12 нед');
-    expect(SUPPORT_DOSING.zinc.warnings.join(' ')).toContain(
-      'copper_1_2mg_mandatory_at_25mg',
-    );
+    expect(SUPPORT_DOSING.zinc.warnings.join(' ')).toContain('copper_1_2mg_mandatory_at_25mg');
   });
   it('B6: 10-25 мг база, кап 100 мг, нейропатия >200 мг', () => {
     const t = P('supportProtocolProlactin.tsx');
     expect(t).toContain('10-25 мг');
     expect(t).toContain('100 мг');
     expect(t).toContain('нейропати');
-    expect(SUPPORT_DOSING.vitamin_b6.warnings.join(' ')).toContain(
-      'cap_100mg_short_course',
-    );
+    expect(SUPPORT_DOSING.vitamin_b6.warnings.join(' ')).toContain('cap_100mg_short_course');
   });
   it('флеботомия: интервалы вместо «вплоть до ежедневно»', () => {
     const t = P('supportProtocolCardio.tsx');
@@ -515,12 +489,8 @@ describe('support-protocol-audit: волна 2 (фактические поро�
     expect(SUPPORT_DOSING.copper.doseRange.max).toBe(2);
     expect(SUPPORT_DOSING.creatine.doseRange.max).toBe(5);
     expect(SUPPORT_DOSING.biotin.warnings.join(' ')).toContain('pause_72h');
-    expect(SUPPORT_DOSING.tudca.warnings.join(' ')).toContain(
-      'not_contraindicated_at_alt_5x_uln_but_udca_preferred',
-    );
-    expect(SUPPORT_DOSING.ashwagandha.warnings.join(' ')).toContain(
-      'lowers_tsh_not_raises',
-    );
+    expect(SUPPORT_DOSING.tudca.warnings.join(' ')).toContain('not_contraindicated_at_alt_5x_uln_but_udca_preferred');
+    expect(SUPPORT_DOSING.ashwagandha.warnings.join(' ')).toContain('lowers_tsh_not_raises');
   });
   it('кросс-капы: медь и B6 добавлены, предупреждение «Zn без Cu»', () => {
     const t = P('supportProtocolsShared.tsx');
@@ -592,11 +562,7 @@ describe('support-protocol-audit: волна 3 (остаточные едини�
     expect(t).not.toContain('При длительном приёме Zn >50 мг');
   });
   it('ферритин: единая цель 40-100 (донации 40-70), острофазность', () => {
-    for (const f of [
-      'supportProtocolHemato.tsx',
-      'supportProtocolHepatic.tsx',
-      'supportProtocolNeuro.tsx',
-    ]) {
+    for (const f of ['supportProtocolHemato.tsx', 'supportProtocolHepatic.tsx', 'supportProtocolNeuro.tsx']) {
       expect(P(f), f).toContain('40-100');
     }
     expect(P('supportProtocolHair.tsx')).not.toContain("action:'{'<'}70 — дефицит железа. Ассоциирован");
@@ -608,5 +574,116 @@ describe('support-protocol-audit: волна 3 (остаточные едини�
   });
   it('мито/стеатоз: омега-3 >4 г не превышать вслепую', () => {
     expect(P('supportProtocolSteatosis.tsx')).toContain('риск ФП');
+  });
+});
+
+describe('support-protocol-audit: медицинское обрамление строк (2026-12-23)', () => {
+  it('shared: RxBadge, ProtocolMedicalDiscipline и авто-Rx экспортируются', async () => {
+    const shared = await import('../../ui/screens/SupportScreen_parts/supportProtocolsShared');
+    expect(typeof shared.RxBadge).toBe('function');
+    expect(typeof shared.ProtocolMedicalDiscipline).toBe('function');
+    expect(typeof shared.isRxItem).toBe('function');
+    expect(shared.isRxItem('Телмисартан 20-40 мг 💊')).toBe(true);
+    expect(shared.isRxItem('Магний глицинат 400 мг')).toBe(false);
+    expect(shared.evidenceLevelFromNote('... [A]')).toBe('уровень A (см. примечание)');
+    expect(shared.evidenceLevelFromNote('без метки')).toBeUndefined();
+  });
+
+  it('шелл: ProtocolMedicalDiscipline смонтирован в детальном виде', () => {
+    const t = P('SupportProtocols.tsx');
+    expect(t).toContain('ProtocolMedicalDiscipline');
+    expect(t).toContain('<ProtocolMedicalDiscipline />');
+  });
+
+  it('ItemRow сохраняет дозу и добавляет мед-строку; Rx-бейдж только у рецептурных', async () => {
+    const { ItemRow } = await import('../../ui/screens/SupportScreen_parts/supportProtocolsShared');
+    const plain = render(
+      React.createElement(ItemRow, {
+        name: 'Креатин моногидрат',
+        dose: '3-5 г',
+        timing: 'Ежедневно',
+        note: 'База [B]',
+        color: '#22c55e',
+      }),
+    );
+    expect(plain.container.textContent).toContain('3-5 г');
+    expect(plain.container.querySelector('[data-rx-badge]')).toBeNull();
+    const plainMed = plain.container.querySelector('[data-medical-note]')?.textContent || '';
+    expect(plainMed).toContain('Справочно, не назначение.');
+    expect(plainMed).toContain('Дозу/схему, противопоказания и мониторинг определяет врач.');
+    expect(plainMed).toContain('Доказательность/источник: уровень B (см. примечание).');
+    plain.unmount();
+
+    const rx = render(
+      React.createElement(ItemRow, {
+        name: 'Телмисартан 20-40 мг 💊',
+        dose: '20-40 мг',
+        timing: 'Утро',
+        note: 'ARB. Беременность — противопоказан (FDA D)',
+        color: '#f59e0b',
+      }),
+    );
+    expect(rx.container.textContent).toContain('20-40 мг');
+    expect(rx.container.querySelector('[data-rx-badge]')?.textContent).toContain('💊 Rx — только по назначению врача');
+    const rxMed = rx.container.querySelector('[data-medical-note]')?.textContent || '';
+    expect(rxMed).toContain('Rx — только по назначению врача.');
+    expect(rxMed).not.toContain('Доказательность/источник');
+    rx.unmount();
+  });
+
+  it('renderRow и renderPhase сохраняют дозы и добавляют мед-строку', async () => {
+    const { renderRow, renderPhase } = await import('../../ui/screens/SupportScreen_parts/supportProtocolsShared');
+    const row = render(
+      React.createElement(
+        'div',
+        null,
+        renderRow(
+          {
+            n: 'Магний 400-600 мг',
+            d: '400-600 мг',
+            t: 'Вечер',
+            o: 'Снижает тонус [B]',
+          },
+          0,
+          '#22c55e',
+        ),
+      ),
+    );
+    expect(row.container.textContent).toContain('400-600 мг');
+    expect(row.container.querySelector('[data-medical-note]')?.textContent).toContain(
+      'Доказательность/источник: уровень B (см. примечание).',
+    );
+    row.unmount();
+
+    const phase = render(
+      React.createElement(
+        'div',
+        null,
+        renderPhase(
+          {
+            phase: 'ФАЗА 1',
+            label: 'База',
+            color: '#22c55e',
+            condition: 'условие',
+            desc: 'описание',
+            items: [{ name: 'Креатин моногидрат', dose: '3-5 г', timing: 'Ежедневно', note: 'База' }],
+          },
+          0,
+        ),
+      ),
+    );
+    expect(phase.container.textContent).toContain('3-5 г');
+    expect(phase.container.querySelector('[data-medical-note]')?.textContent).toContain('Справочно, не назначение.');
+    phase.unmount();
+  });
+
+  it('ProtocolMedicalDiscipline содержит единый дисклеймер, мед-дисклеймер и Rx-легенду', async () => {
+    const shared = await import('../../ui/screens/SupportScreen_parts/supportProtocolsShared');
+    const { container } = render(React.createElement(shared.ProtocolMedicalDiscipline));
+    const root = container.querySelector('[data-medical-discipline]');
+    expect(root).not.toBeNull();
+    expect(root!.textContent).toContain(shared.PROTOCOL_DISCLAIMER_TEXT);
+    expect(root!.textContent).toContain('Справочная информация, не медицинская рекомендация и не назначение');
+    expect(root!.textContent).toContain('Rx = рецептурный; дозы/схемы — справочные ориентиры, не назначение');
   });
 });

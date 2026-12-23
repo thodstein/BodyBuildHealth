@@ -3243,6 +3243,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       safetyNote={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(effectiveSub.substanceId))?.safetyNote}
                       planEvidence={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(effectiveSub.substanceId))?.evidence}
                       doseDisclaimer={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(effectiveSub.substanceId))?.doseDisclaimer}
+                      prescriptionOnly={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(effectiveSub.substanceId))?.prescriptionOnly}
+                      medicalFields={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(effectiveSub.substanceId))?.medicalFields}
                     />
                   </div>
                 );

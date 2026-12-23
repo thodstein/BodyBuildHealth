@@ -68,6 +68,9 @@ describe('протокол «Гематология»: женские порог
 describe('стеатоз и предкурсовой чеклист: те же нормы', () => {
   const steatosis = read('supportProtocolSteatosis.tsx');
   const shared = read('supportProtocolsShared.tsx');
+  // Prettier может переносить длинные объекты чеклиста на строки — значения
+  // сверяем по нормализованным пробелам, чтобы перенос не ломал проверку.
+  const sharedFlat = shared.replace(/\s+/g, ' ');
 
   it('стеатоз: АЛТ/АСТ с женским порогом, ГГТ и ЩФ по нормам приложения', () => {
     expect(steatosis).toContain('♂ <40 / ♀ <31 Ед/л');
@@ -77,16 +80,16 @@ describe('стеатоз и предкурсовой чеклист: те же �
   });
 
   it('предкурсовой чеклист: билирубин и ЩФ по нормам приложения', () => {
-    expect(shared).toContain(`билирубин', target:`);
-    expect(shared).toContain(
+    expect(sharedFlat).toContain(`билирубин', target:`);
+    expect(sharedFlat).toContain(
       `билирубин', target:'АЛТ/АСТ <40 (♀ <31) · ГГТ <55 (♀ <31) · ЩФ <${ucum.ALP.uln} · бил <${ucum.BIL.uln} мкмоль/л'`,
     );
-    expect(shared).not.toContain('бил <21 мкмоль/л');
+    expect(sharedFlat).not.toContain('бил <21 мкмоль/л');
   });
 
   it('предкурсовой чеклист: пролактин = ULN экрана «Анализы», не 28 нг/мл', () => {
-    expect(shared).toContain(`PRL <320 мМЕ/л (<${ucum.PRL.uln} нг/мл)`);
-    expect(shared).not.toContain('<28 нг/мл');
+    expect(sharedFlat).toContain(`PRL <320 мМЕ/л (<${ucum.PRL.uln} нг/мл)`);
+    expect(sharedFlat).not.toContain('<28 нг/мл');
   });
 });
 

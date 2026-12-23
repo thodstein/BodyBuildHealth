@@ -23,6 +23,7 @@ import { checkContraindications } from '../../data/substance-contraindications';
 import { checkInteractions } from '../../data/drug-interactions';
 import { resolveInteractionId } from '../../data/support-interactions-db';
 import { resolvePlanDose } from './substances';
+import { getSupportMedicalMeta } from '../../data/support-medical-meta';
 import { findSupportDbPairs } from './support-pairs';
 import { resolvePlan } from '../tz-mapper-engine';
 import type { SupportLevel } from '../tz-bridge-mechanism';
@@ -99,6 +100,8 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
       reason: string;
       trigger: string;
       category: string;
+      rx?: boolean;
+      prescriptionOnly?: boolean;
     };
     const phaseAssignedDrugs: PhaseDrug[] = [];
     const protocolWarnings: string[] = [];
@@ -898,7 +901,16 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
       safetyFlags: Object.keys(safetyFlags).length > 0 ? safetyFlags : undefined,
       planTrim,
       dailyLoad: Object.keys(dailyLoad).length > 0 ? dailyLoad : undefined,
-      phaseAssignedDrugs: phaseAssignedDrugs.length > 0 ? phaseAssignedDrugs : undefined,
+      phaseAssignedDrugs: phaseAssignedDrugs.length > 0
+        ? phaseAssignedDrugs.map((p) => {
+            try {
+              const meta = getSupportMedicalMeta(p.id);
+              return { ...p, rx: meta.rx, prescriptionOnly: meta.rx };
+            } catch {
+              return p;
+            }
+          })
+        : undefined,
       protocolWarnings: protocolWarnings.length > 0 ? protocolWarnings : undefined,
       tzSpecResult: tzResultFinal,
       riskStatus,

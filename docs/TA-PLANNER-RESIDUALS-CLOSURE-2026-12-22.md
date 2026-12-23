@@ -186,10 +186,8 @@
     `useCallback([locale])`, wizard-эффекты переподписаны по `L`; `shareOutcomeLabel(out, locale)` в export/season-
     controller; `attemptCardLine(input, locale)` в `TaReferencePanel`/`PlanWlMeetCard`; `ss-i18n` расширен до
     **14 тестов** (стабильность `L`, локальные исходы, канонический персист Constructor).
-- **PED-12 (остаток `RECOMMENDATIONS_DB`):** переписаны `text` у 46 из 86 риск-рекомендаций (убраны препараты,
-  дозы, интервалы, пороги, кровопускание с объёмом, «HCT >54%»/«ПСА >4»/«2г/кг» и т.п.) → врач-направленные
-  формулировки; `recId`/`riskId`/`level`/`title`/порядок сохранены; добавлены 2 теста в
-  `pharma-layer-ped12.test.ts` (35 → **37**), `src/data` — 40 файлов/486 тестов passed.
+- **PED-12 (пересмотрено 23.12.2026, см. §9):** в `/max`-проходе `RECOMMENDATIONS_DB` был почищен от
+  препаратов/доз; по уточнению пользователя дозы/схемы восстановлены дословно и оформлены медицински (§9).
 - **Гейты /max-прохода:** `npm run type-check` → **EXIT 0** (121–133 с, в т.ч. после правок ревью);
   `npm run test:ta` (333 файла, `--maxForks=1`, финальный прогон после правок ревью, лог
   `%TEMP%\opencode\ta-pass5b-testta.log`) → **333 passed / 4232 tests passed, EXIT 0** (643 с); таргетно после
@@ -197,3 +195,24 @@
   errors); визуальный QA 390×844/1440×900 → `ok: true`, 6 скриншотов, overflow 0, `pageErrors: 0`,
   `fatalConsole: 0`; `verify:apk-design`/`verify:apk-ci` → OK; Prettier (57 файлов) clean; `git diff --check` → 0;
   `reviewer` — P0/P1 нет, P2/P3 исправлены; `verifier` — **PASS**.
+
+## 9. Мед-форма доз и схем (23.12.2026) — пересмотр PED-12
+
+- **Политика пользователя:** дозы/схемы не удалять — они остаются в справочном/калькуляторном слое, но в корректном
+  медицинском виде: показание, статус (Rx — только по назначению врача или «справочно, не назначение»),
+  противопоказания, мониторинг, доказательность/источник, дисклеймер. Новые факты/числа/PMID не выдумывались;
+  где в реестрах нет данных — честные «нет данных в реестре приложения»/«индивидуально, определяет врач».
+- **`RECOMMENDATIONS_DB`:** 46 из 86 ранее очищенных `text` восстановлены дословно (дозы/схемы на месте) +
+  `appendMedicalFrame`; 28 Rx / 18 справочных; опциональные поля `Recommendation`; `RiskOverview` — блок
+  `data-rec-medical`; `pharma-layer-ped12` — 43 теста, `risk-recommendations-fix` — 4.
+- **Протоколы поддержки:** `supportProtocolsShared` — `RxBadge`, `data-medical-note` в `ItemRow`/`ItemRowTriage`/
+  `renderRow`/`renderPhase`, `ProtocolMedicalDiscipline`; `SupportProtocols` монтирует её; 30 модулей и их дозы/
+  пороги не изменены.
+- **Калькулятор поддержки:** `support-medical-meta.ts` (из существующих реестров), `prescriptionOnly`/Rx-флаги,
+  `PlanSubstance`/`phaseAssignedDrugs` медицинские поля, `doseDisclaimer` для Rx/medicine, бейдж `data-substance-rx`
+  и блок `data-substance-medical` в `CalcSubstanceDetail`, `MedicalDisclaimer` в `SupportScreen`.
+- **Гейты:** `type-check` EXIT 0; `src/data` 42/503; `engines` support-набор 56/1162; UI-набор 194/1627;
+  `e2e/support-hub-smoke.mjs` OK; `e2e/support-a11y-audit.mjs` ok/0 findings; `verify:apk-design`/`ci` OK;
+  `git diff --check` 0; Prettier clean для 20/25 (5 legacy-компактных файлов не были Prettier и на HEAD —
+  правки минимальные). Детали — `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md` §2.8–§2.10, §4;
+  `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md` §10.

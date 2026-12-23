@@ -35,6 +35,8 @@ export interface EvidenceDosage {
   };
   titration?: number[];
   contraindications: string[];
+  /** Явный рецептурный статус (если требуется поверх категории/эвристик). */
+  prescriptionOnly?: boolean;
 }
 
 export type DosageId = string;

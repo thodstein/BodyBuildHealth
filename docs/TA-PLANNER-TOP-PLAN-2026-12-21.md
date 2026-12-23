@@ -583,8 +583,11 @@ T-3/F-9/F-15/PAR-7, CV/LLM/wearable.
   `TechniqueCard`/`MeetDay`/`ProgramCatalogScreen`. Справочно-данные слои (`params-schema`, `wizard-nav`,
   `StrengthUI` label-maps, `StrengthGlossaryCard`/`CyclesGuideCard`, helpers/engine-строки) — RU (честная граница,
   data/oracle-контракты не менялись).
-- **PED-12** — `RECOMMENDATIONS_DB`: 46/86 текстов переписаны без препаратов/доз/интервалов/порогов; 37 тестов
-  `pharma-layer-ped12`; `src/data` 40/486.
+- **PED-12 (пересмотрено 23.12.2026)** — дозы/схемы остаются: 46 текстов `RECOMMENDATIONS_DB` восстановлены
+  дословно + мед-обрамление (показание/Rx/противопоказания/мониторинг/доказательность/источник/дисклеймер, 28 Rx /
+  18 справочных); протоколы поддержки и калькулятор получили общий мед-слой (`medical-protocol-meta`,
+  `support-medical-meta`, `RxBadge`, `data-medical-note`, `ProtocolMedicalDiscipline`, `data-substance-medical`,
+  `MedicalDisclaimer`) без изменения доз/расчётов; 43 теста `pharma-layer-ped12`; `src/data` 42/503.
 - **Гейты** — type-check EXIT 0; `test:ta` 333 файла/4232 теста EXIT 0 (после правок ревью); e2e smoke EXIT 0;
   визуальный QA ok (6 скриншотов, overflow 0); verify:apk-design/ci OK; reviewer/verifier PASS; commit+push (см.
   отчёт §9).

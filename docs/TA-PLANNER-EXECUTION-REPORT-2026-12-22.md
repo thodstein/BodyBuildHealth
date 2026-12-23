@@ -321,8 +321,9 @@
   Остаточная граница (не data/UI-хром): `strength-sport-params-schema`, `strength-sport-wizard-nav`,
   `StrengthUI` label-maps, `StrengthGlossaryCard`/`StrengthCyclesGuideCard`, `strength-sport-input-summary`, helpers
   и строки движков/рационале — RU (честно, без выдуманных EN-переводов справочных данных).
-- **PED-12:** `RECOMMENDATIONS_DB` — 46/86 `text` без препаратов/доз/интервалов/порогов, +2 теста в
-  `pharma-layer-ped12.test.ts` (37); `src/data` 40/486 passed; не тронуты `recId`/`riskId`/`level`/`title`/порядок.
+- **PED-12 (пересмотрено 23.12.2026 — см. §10):** в `/max`-проходе `RECOMMENDATIONS_DB` — 46/86 `text` были
+  переписаны без препаратов/доз; по уточнению пользователя это отменено: дозы/схемы восстановлены дословно и
+  оформлены медицински (§10). `recId`/`riskId`/`level`/`title`/порядок не менялись.
 - **По ревью pass-5 (исправлено):** персист `plan.rationale`/`adaptations`/`nut.note` возвращён к каноническому
   RU (EN на рендере); EN-утечки Constructor закрыты через `SS_WM_LABEL_EN`/`SS_MODE_EN`/`SS_GOAL_EN`/`SS_LEVEL_EN`/
   `SS_MOBILITY_EN` и `L(ruLabel(ZONE_RU, zone))`; `useSsT().L` стабилизирован `useCallback([locale])`, wizard-
@@ -340,3 +341,43 @@
   `pharma-layer-ped12.test.ts`, `PHARMA-LAYER-PED12-AUDIT`, TA-доки); чужие WIP (TrainingScreen-зона, `.opencode/*`,
   `AGENTS.md`, `docs/AGENTS-MEMORY.md`, `planner-bridge.ts`, `tsc-out.txt` и т.п.) не включались; коммит поверх
   актуального `origin/main`, push fast-forward без force; хэш — `git log -1`.
+
+## 10. Мед-форма доз и схем (23.12.2026) — пересмотр PED-12 по уточнению пользователя
+
+> Пользователь: «дозировки и схемы должны остаться, остаться, но быть в правильном медицинском виде» (выбран
+> объём «Везде»: `RECOMMENDATIONS_DB` + протоколы поддержки + калькулятор поддержки + реестры). Документы:
+> `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md` §2.8–§2.10, §4.
+
+- **Единый медицинский формат:** `src/data/medical-protocol-meta.ts` — `MedicalFrame` (показание, статус
+  Rx/справочно, противопоказания, мониторинг, доказательность, источник, дисклеймер), `appendMedicalFrame`,
+  `formatMedicalFrame`, `medicalRowNote`, `isRxProtocolText`; fallback-значения честные («нет данных в реестре
+  приложения», «индивидуально, определяет врач», «источник/доказательность не указаны») — без выдуманных фактов;
+  5 тестов.
+- **`RECOMMENDATIONS_DB`:** все 46 ранее вычищенных `text` восстановлены дословно (дозы/схемы на месте) +
+  мед-обрамление `appendMedicalFrame`; 28 Rx / 18 справочных; опциональные поля `Recommendation`
+  (`rx`/`indication`/`contraindications`/`monitoring`/`evidence`/`source`/`disclaimer`); `RiskOverview` рендерит
+  `data-rec-medical` под каждой рекомендацией; `pharma-layer-ped12` — **43 теста**; `risk-recommendations-fix` — 4.
+- **Протоколы поддержки:** `supportProtocolsShared.tsx` — `RxBadge` (`data-rx-badge`), `data-medical-note` в
+  `ItemRow`/`ItemRowTriage`/`renderRow`/`renderPhase` (Rx/справочно + «дозу/схему, противопоказания и мониторинг
+  определяет врач» + доказательность только из явной метки), `ProtocolMedicalDiscipline` (`data-medical-discipline`);
+  `SupportProtocols.tsx` монтирует её в детальном виде; 30 модулей и их дозы/схемы/пороги не менялись.
+- **Калькулятор поддержки и реестры:** `support-medical-meta.ts` (`getSupportMedicalMeta` из существующих
+  `SUPPORT_DOSING`/`EVIDENCE_DOSAGES`/`SUPPORT_CATALOG_DATA`/`DEFAULT_DOSAGES`), `prescriptionOnly`/`isPrescriptionSupportId`
+  в `support-dosing.ts`, флаги `prescriptionOnly` в `aas-support-protocols.ts` (pct/insulin) и `evidence-dosage-db.ts`;
+  `PlanSubstance`/`phaseAssignedDrugs` получают `prescriptionOnly`/`medicalFields`/`medicalSummary`/`rx`;
+  `buildSubstances` добавляет `doseDisclaimer` всем Rx/medicine; `CalcSubstanceDetail` — бейдж `data-substance-rx`
+  и блок `data-substance-medical`; `Calc.mapper` прокидывает поля; `SupportScreen` рендерит `MedicalDisclaimer`.
+- **Проверки:** `npm run type-check` → **EXIT 0**; `src/data` → **42 файла / 503 теста passed**;
+  `src/engines/__tests__` + `support-plan` (support/pharma/ped/interaction/female/calc/risk) → **56 файлов /
+  1162 теста passed**; UI-набор (`src/data`, `support-plan`, `support-hub`, `SupportScreen_parts/__tests__`,
+  `Calculator`, `RiskScreen_parts`, `risk-recommendations-fix`) → **194 файла / 1627 тестов passed** (после фикса
+  `fontSize: 8→10` нового Rx-бейджа); `node e2e/support-hub-smoke.mjs` → **OK** (vite preview, 390×844, docScroll
+  390/390); `node e2e/support-a11y-audit.mjs` → **`ok: true`, 0 findings**; `verify:apk-design`/`verify:apk-ci` → OK;
+  `git diff --check` → 0. Prettier: 20/25 файлов clean; 5 изменённых legacy-компактных файлов
+  (`engine.ts`, `Calc.mapper.tsx`, `RiskOverview.tsx`, `SupportProtocols.tsx`, `supportProtocolsShared.tsx`) были
+  не-Prettier и на HEAD — правки внесены минимально (без переформатирования, суммарно +109/−13 строк).
+- **Честные границы:** живые PubMed/DailyMed из среды недоступны (DNS) — новые PMID/источники не добавлялись;
+  противопоказания/мониторинг/источник берутся только из существующих реестров, при отсутствии — честные fallback;
+  модули протоколов с собственным inline-рендером получают общий мед-блок в шелле и существующие гейты, а не
+  per-row бейдж; алерты/ответы ассистента (`pharma-interactions.engine.ts`, `assistant.engine.ts`, `ped-class-matrix.ts`)
+  остаются врач-направленными без дозовых протоколов (не протоколы поддержки/калькулятор).

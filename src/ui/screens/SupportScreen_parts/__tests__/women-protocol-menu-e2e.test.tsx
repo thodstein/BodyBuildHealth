@@ -28,6 +28,7 @@ describe('women-protocol-menu-e2e (этап D)', () => {
   it('клик по карточке «Женщины и ААС» открывает протокол с новыми табами', () => {
     const { container, getByText } = render(<Shell />);
     fireEvent.click(getByText('Женщины и ААС'));
+    expect(container.querySelector('[data-medical-discipline]')).not.toBeNull();
     expect(container.textContent).toContain('♀️ Женский цикл и ААС');
     // Новые табы доступны и рендерятся
     fireEvent.click(getByText('⚖️ Дозы веществ'));

@@ -23,6 +23,8 @@ export interface DosingRecord {
   lastUpdated: string;
   protocolRefs: string[];
   riskThresholdKey?: string;
+  /** Явный рецептурный статус (если требуется поверх категории/эвристик). */
+  prescriptionOnly?: boolean;
 }
 
 export const SUPPORT_DOSING: Record<string, DosingRecord> = {
@@ -1468,4 +1470,50 @@ export function getProtocolRefs(id: string): string[] {
 
 export function getAllDosingIds(): string[] {
   return Object.keys(SUPPORT_DOSING);
+}
+
+/**
+ * Рецептурные вещества поддержки: категория `pharma`, явный флаг `prescriptionOnly`
+ * или известные Rx-id/алиасы (включая `clomi` и инсулины). Используется только для
+ * медицинского статуса/подписи — дозы и схемы не меняет.
+ */
+const RX_SUPPORT_IDS = new Set<string>([
+  'hcg',
+  'clomiphene',
+  'clomi',
+  'tamoxifen',
+  'anastrozole',
+  'letrozole',
+  'exemestane',
+  'enclomiphene',
+  'cabergoline',
+  'metformin',
+  'telmisartan',
+  'nebivolol',
+  'amlodipine',
+  'ezetimibe',
+  'atorvastatin',
+  'rosuvastatin',
+  'simvastatin',
+  'lovastatin',
+  'pravastatin',
+  'aspirin',
+  'finasteride',
+  'warfarin',
+  'enoxaparin',
+  'dipyridamole',
+  'sulodexide',
+  'pentoxifylline',
+]);
+
+export function isPrescriptionSupportId(id: string): boolean {
+  const key = String(id || '')
+    .trim()
+    .toLowerCase();
+  if (!key) return false;
+  const cid = canonId(key);
+  if (RX_SUPPORT_IDS.has(key) || RX_SUPPORT_IDS.has(cid)) return true;
+  if (key.startsWith('insulin') || cid.startsWith('insulin')) return true;
+  const rec = SUPPORT_DOSING[cid] || SUPPORT_DOSING[key];
+  return rec?.prescriptionOnly === true || rec?.category === 'pharma';
 }

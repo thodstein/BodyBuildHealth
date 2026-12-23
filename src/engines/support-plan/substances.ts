@@ -10,6 +10,8 @@ import { canonId } from './shared-constants';
 import { getBrandName, getSubstancePriorityAny } from '../../data/lab-priority-map';
 import { getEvidenceLevel, getProtocolRefs } from '../../data/support-dosing';
 import { getEvidenceDosage } from '../../data/evidence-dosage-db';
+import { getSupportMedicalMeta } from '../../data/support-medical-meta';
+import { medicalRowNote } from '../../data/medical-protocol-meta';
 
 // ═══════════════════════════════════════════════════════════════
 //  WEIGHT_BASED_DOSING — дозировки, зависящие от веса тела
@@ -177,7 +179,9 @@ function planDoseParts(
   def?: { mg: number; timing: string };
   catalogDose?: number;
 } {
-  const rawKey = String(id || '').trim().toLowerCase();
+  const rawKey = String(id || '')
+    .trim()
+    .toLowerCase();
   const cid = canonId(id);
   const e = catalogEntry(id);
   // Для УДХК сохраняем собственную запись DEFAULT_DOSAGES['udca'] и весовую дозу,
@@ -188,13 +192,9 @@ function planDoseParts(
   // Weight-based dosing — считается в МГ (таблица выше в мг).
   const wbd = WEIGHT_BASED_DOSING[rawKey] || WEIGHT_BASED_DOSING[cid];
   const rawWbdMg =
-    wbd && weight && weight > 0
-      ? Math.max(wbd.minMg, Math.min(wbd.maxMg, weight * wbd.mgPerKg))
-      : undefined;
+    wbd && weight && weight > 0 ? Math.max(wbd.minMg, Math.min(wbd.maxMg, weight * wbd.mgPerKg)) : undefined;
   const wbdMg =
-    rawWbdMg !== undefined
-      ? (rawKey === 'udca' ? Math.round(rawWbdMg / 250) * 250 : Math.round(rawWbdMg))
-      : undefined;
+    rawWbdMg !== undefined ? (rawKey === 'udca' ? Math.round(rawWbdMg / 250) * 250 : Math.round(rawWbdMg)) : undefined;
   // Микрограммовые нутриенты (D3, Se) — отдельная таблица в мкг.
   const wbdMcgRule = WEIGHT_BASED_DOSING_MCG[cid];
   const wbdMcg =
@@ -285,10 +285,16 @@ function capPlanDoseAtUl(id: string, natural: number): number {
 
 /** Препараты, чья доза в плане — формула приложения, а не назначение. */
 const FORMULA_DOSED_MEDS = new Set([
-  'telmisartan', 'nebivolol', 'anastrozole', 'cabergoline',
+  'telmisartan',
+  'nebivolol',
+  'anastrozole',
+  'cabergoline',
   // Рецептурные препараты из DEFAULT_DOSAGES: доза в плане — таблица/формула
   // приложения, а не назначение. Подпись та же, чтобы «40 мг» не читалось рецептом.
-  'tadalafil', 'spironolactone', 'hydrochlorothiazide', 'indapamide',
+  'tadalafil',
+  'spironolactone',
+  'hydrochlorothiazide',
+  'indapamide',
 ]);
 const FORMULA_DOSE_NOTE = 'Расчёт приложения, не назначение: дозу препарата определяет врач.';
 
@@ -325,11 +331,7 @@ export function resolvePlanDose(id: string, weight?: number, titrationFactors?: 
  * Доза для ЭКРАНА: та же база и тот же лаб-множитель, но с UL-капом.
  * Один вызов для карточки, расписания и экспортов «Копировать»/«Врачу».
  */
-export function resolvePlanDoseDisplay(
-  id: string,
-  weight?: number,
-  titrationFactors?: Map<string, number>,
-): number {
+export function resolvePlanDoseDisplay(id: string, weight?: number, titrationFactors?: Map<string, number>): number {
   return capPlanDoseAtUl(id, resolvePlanDose(id, weight, titrationFactors));
 }
 
@@ -368,11 +370,21 @@ export function buildSubstances(
     const doseMg = capPlanDoseAtUl(id, planDoseWithTitration(parts.doseMg, titrationFactorOf(titrationFactors, id)));
     const doseDisplay = foundation?.dose || (doseMg > 0 ? formatDefaultDose(cid, doseMg) : 'по инструкции');
     const evidence = evidenceFor(id, cid);
+    const displayName = foundation?.name || e?.nameRu || e?.name || id;
+    // Медицинское обрамление из реестров (не меняет дозу/схему; только статус и подписи).
+    const med = getSupportMedicalMeta(id, doseDisplay);
+    const isFormula = FORMULA_DOSED_MEDS.has(cid);
+    const rx = med.rx || isFormula;
+    const rxNote = medicalRowNote({ name: displayName, rx: true });
+    const doseDisclaimer = isFormula ? `${FORMULA_DOSE_NOTE} ${rxNote}` : rx ? rxNote : undefined;
     const entry = {
       id,
-      name: foundation?.name || e?.nameRu || e?.name || id,
+      name: displayName,
       evidence,
-      doseDisclaimer: FORMULA_DOSED_MEDS.has(cid) ? FORMULA_DOSE_NOTE : undefined,
+      doseDisclaimer,
+      prescriptionOnly: rx,
+      medicalFields: med.fields,
+      medicalSummary: med.summary,
       doseMg,
       doseDisplay,
       timing: foundation?.timing || parts.def?.timing || e?.dosage?.timing || e?.forms?.[0]?.dose || 'с едой',

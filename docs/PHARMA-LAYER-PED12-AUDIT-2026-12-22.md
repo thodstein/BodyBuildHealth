@@ -149,31 +149,61 @@
   «дневник самонаблюдения»; тест-гард расширен проверкой `PHARMA_DETAILS` AAS/ПКТ записей
   (`support-category-data.ts`) и запретом «ежедневно» в `conditional`/`assayWarnings` (числовые `N р/сут` уже
   ловятся `NUMERIC_ADVICE_RE`).
-- `/max` добор (23.12.2026): `RECOMMENDATIONS_DB` в `support-category-data.ts` — переписаны `text` у 46 из 86
-  записей (все, где были препараты/дозы/интервалы/пороги: NAC, УДХК, аспирин, ХГЧ, анастрозол, кломифен, финастерид,
-  фенибут, мелатонин, L-треонат, омега-3 с дозой, кровопускание с объёмом, «HCT >54%», «ПСА >4», «2г/кг» и т.п.)
-  → врач-направленные/безопасные формулировки без доз и протоколов; `recId`/`riskId`/`level`/`title`/порядок и
-  остальные массивы не менялись. Обычные БАД/лайфстайл-упоминания без доз (витамины, магний, омега-3) сохранены.
+- **Пересмотр 23.12.2026 (уточнение пользователя: дозы/схемы должны ОСТАТЬСЯ в правильном медицинском виде):**
+  `RECOMMENDATIONS_DB` — все 46 ранее «очищенных» `text` восстановлены дословно (дозы/схемы/числа на месте:
+  Аспирин 100 мг/день, ХГЧ 500 МЕ 2р/нед (3/1), Анастрозол 0.25-0.5 мг, Кровопускание 450 мл, Финастерид/ПСА и т.д.)
+  и дополнены медицинским обрамлением через новый `src/data/medical-protocol-meta.ts` (`appendMedicalFrame`):
+  показание, статус (Rx — только по назначению врача / справочно), противопоказания, мониторинг, доказательность,
+  источник, дисклеймер «не назначение; самолечение опасно». 28 записей получили Rx-статус, 18 — справочный;
+  `recId`/`riskId`/`level`/`title`/порядок и остальные 40 записей не менялись. В `Recommendation` добавлены
+  опциональные поля `rx`/`indication`/`contraindications`/`monitoring`/`evidence`/`source`/`disclaimer`;
+  `RiskOverview` рендерит под каждой рекомендацией блок `data-rec-medical` с тем же мед-обрамлением.
 
 ### 2.9. Новый тест-гард
 
-`src/data/__tests__/pharma-layer-ped12.test.ts` (**37 тестов**): запрет строк «сустав/коллаген» и `COLLAGEN_SYNTHESIS`
-у нандролона, «экстремальн»/недоказанных интервалов у тренболона, `caberg` не synergy/conflict; `trena.name`
-содержит `Turinabol` и `resolvePedAlias('turinabol') === 'trena'`; уровни `C` + маркеры для 8 ПКТ-препаратов;
-`pct-serm`/`pct-hcg-bridge` уровень `C` и PMID; `EVIDENCE_DOSAGES` off-label/низкое качество; `PED_CLASS_MATRIX`
-без «каждые N нед»/`PRL >25`/`HCT >54%`/числовых порогов; 19-нор и boldenone+trenbolone алерты без
-доз/интервалов/порогов; классовые инструкции нандролона/тренболона без «суставов/коллагена» и PRL-интервалов;
-anastrozole+statin без «каждые 4 нед»; описания/инструкции всех записей `PHARMA_DB` без
-`T½~`/«Курс до N нед»/«>100 Ед/л»; все `checkDrugInteractions`/`getClassInstructions`/`getCourseRecommendations`
-на мульти-курсах и ответы `assistant.engine` без доз/интервалов/порогов; `support-category-data` AAS/ПКТ записи
-без collagen/joint/T½/доз-режимов; `RECOMMENDATIONS_DB` (86 записей) без доз/единиц/интервалов/порогов/«ежедневно»
-и без конкретных рецептурных препаратов/протоколов (2 теста); PMID в изменённых источниках — только из
-верифицированного списка §8.
+`src/data/__tests__/pharma-layer-ped12.test.ts` (**43 теста**): прежние тесты по §2.1–2.7 сохранены (запрет
+«сустав/коллаген», «экстремальный рост», алиас `turinabol`, уровни `C`/маркеры ПКТ, `EVIDENCE_DOSAGES`,
+`PHARMA_DB`-описания, алерты/ассистент без числовых доз-протоколов, PMID только из §8); блок `RECOMMENDATIONS_DB`
+переписан под новое требование: 86 записей/порядок/уровни сохранены; все 46 восстановленных ядер содержат исходные
+дозы/схемы; у всех 46 есть `Показание/Статус/Противопоказания/Мониторинг/Доказательность/Источник/Дисклеймер`,
+  28 Rx / 18 справочных; структурированные поля совпадают с `text`; 40 остальных записей не раздуты; source-guard
+`RiskOverview` на `data-rec-medical`. Плюс `src/data/__tests__/medical-protocol-meta.test.ts` (5 тестов) на
+`isRxProtocolText`/`formatMedicalFrame`/`appendMedicalFrame`/`medicalRowNote`.
+
+### 2.10. Медицинское обрамление протоколов поддержки и калькулятора (23.12.2026)
+
+- `src/data/medical-protocol-meta.ts` (новый): единый формат `MedicalFrame` — показание, статус Rx/справочно,
+  противопоказания, мониторинг, доказательность, источник, дисклеймер; fallback-значения честные (`нет данных в
+  реестре приложения`, `индивидуально, определяет врач`, `источник/доказательность не указаны`), без выдуманных
+  фактов/чисел.
+- `src/data/support-medical-meta.ts` (новый): `getSupportMedicalMeta(id, doseText?)` собирает метаданные ТОЛЬКО из
+  существующих реестров (`SUPPORT_DOSING`, `EVIDENCE_DOSAGES`, `SUPPORT_CATALOG_DATA`, `DEFAULT_DOSAGES`): Rx,
+  показания, противопоказания, мониторинг, уровень доказательности, references; при отсутствии — честные fallback.
+  `support-dosing.ts` — `DosingRecord.prescriptionOnly?` + `isPrescriptionSupportId`; `aas-support-protocols.ts` —
+  `AASProtocol.prescriptionOnly` у `pct-serm`/`pct-hcg-bridge`/`insulin-management` (дозы/мониторинг/warnings/source
+  не менялись); `evidence-dosage-db.ts` — `EvidenceDosage.prescriptionOnly?`.
+- Калькулятор поддержки: `PlanSubstance` (`support-plan/types.ts`) получил `prescriptionOnly`/`medicalFields`/
+  `medicalSummary`; `buildSubstances` (`substances.ts`) прикрепляет их и `doseDisclaimer` для всех Rx/medicine
+  (формульные препараты сохраняют прежнюю подпись + Rx-статус); `engine.ts` добавляет `rx`/`prescriptionOnly` к
+  `phaseAssignedDrugs` (причины/триггеры/математика не менялись); `CalcSubstanceDetail.tsx` показывает бейдж
+  `💊 Rx` (`data-substance-rx`) и блок `data-substance-medical` (показание/противопоказания/мониторинг/
+  доказательность+источник/дисклеймер); `Calc.mapper.tsx` прокидывает поля; `SupportScreen.tsx` рендерит
+  `<MedicalDisclaimer compact />` у главного калькулятора.
+- Протоколы поддержки: `supportProtocolsShared.tsx` — `isRxItem`/`evidenceLevelFromNote`/`medicalLineFor`,
+  `RxBadge` (`data-rx-badge`), `data-medical-note` в `ItemRow`/`ItemRowTriage`/`renderRow`/`renderPhase`,
+  `ProtocolMedicalDiscipline` (`data-medical-discipline`: справочник + не назначение + `MEDICAL_DISCLAIMER_RU` +
+  легенда Rx); `SupportProtocols.tsx` монтирует `ProtocolMedicalDiscipline` в детальном виде. Все 30 модулей
+  протоколов и их дозы/схемы/пороги/тексты не менялись; Rx-бейдж/мед-строка добавляются общими рендерерами
+  (модули с собственным inline-рендером получают общий мед-блок в шелле и существующие гейты/дисклеймеры).
 
 ## 3. Проверки
 
-- `npx vitest run src/data/__tests__/pharma-layer-ped12.test.ts` → **35 passed** (37 после `/max`-добора
-  `RECOMMENDATIONS_DB` 23.12.2026); `src/data` — **40 файлов / 484 теста passed** (486 после добора).
+- `npx vitest run src/data/__tests__/pharma-layer-ped12.test.ts` → **35 passed** (37 после `/max`-добора, **43** после
+  пересмотра 23.12.2026); `src/data` — **42 файла / 503 теста passed**; `src/engines/__tests__` + `support-plan`
+  (56 файлов поддержки/фармы/рисков) → **1162 passed**; UI-набор (`src/data`, `support-plan`, `support-hub`,
+  `SupportScreen_parts/__tests__`, `Calculator`, `RiskScreen_parts`, `risk-recommendations-fix`) → **194 файла /
+  1627 тестов** (после фикса `fontSize: 8→10` в новом Rx-бейдже); `e2e/support-hub-smoke.mjs` → OK (vite preview,
+  390×844, docScroll 390/390); `e2e/support-a11y-audit.mjs` → `ok: true`, 0 findings; `npm run type-check` → EXIT 0.
 - `npx vitest run` по 16 связанным файлам (`pharma-catalog-audit`, `e2-one-scale`, `evidence-dosage-ul-refs`,
   `support-dose-source-debt`, `interactions-calculator`, `support-protocol-audit`, `support-dose-evidence`,
   `support-calc-e2e`, `support-calc-ped-e2e`, `support-phase-labs`, `ped-catalog-audit`, `mapper-female-aas`,
@@ -209,12 +239,17 @@ anastrozole+statin без «каждые 4 нед»; описания/инстр
   Кодовые пороги-триггеры (`doseValue > 500`, `totalDose > 1000` и т.п.) сохранены намеренно как условия
   срабатывания алертов. В `pharma-interactions.engine.ts`/`assistant.engine.ts`/`ped-class-matrix.ts`/
   `support-category-data.ts` (AAS/ПКТ) доз/интервалов/порогов-рекомендаций больше нет.
-- **`RECOMMENDATIONS_DB`** (используется `RiskScreen`/`master-db`) — `/max`-добором 23.12.2026 переписаны 46/86
-  `text` без препаратов/доз/интервалов/порогов (см. §2.8), добавлен 2-тестовый гард; остаточные легаси-дозы в
-  других фарм-экранах/движках вне PED-12 (напр. `SupportScreen_parts`, `FertilityPCTScreen`, `recommendation-engine`,
-  `system-mechanisms`, `support-stacks-*`, `support-plan`) не входят в зону планировщика ТА/стронга и не правились —
-  отдельная фарм-волна `aas-medicine`. В `drug-interactions.ts` остаются общие интервалы мониторинга для
-  лекарственных пар вне AAS/ПКТ (варфарин/МНО, K⁺/АД, тиазиды).
+- **Пересмотр политики 23.12.2026 (пользователь):** дозы/схемы НЕ удаляются — они восстановлены в
+  `RECOMMENDATIONS_DB` (46 текстов дословно) и сопровождаются медицинским обрамлением; протоколы поддержки и
+  калькулятор получили единый медицинский слой (§2.10) при сохранении всех доз/схем/расчётов. Там, где в реестрах
+  нет противопоказаний/мониторинга/источника, интерфейс честно пишет «нет данных в реестре приложения» /
+  «индивидуально, определяет врач» / «источник не указан» — без выдуманных фактов (живые PubMed/DailyMed из среды
+  недоступны: DNS, см. ниже). Ранее переписанные алерты/ответы ассистента (`pharma-interactions.engine.ts`,
+  `assistant.engine.ts`, `ped-class-matrix.ts`) остаются врач-направленными без дозовых протоколов (это не
+  справочные протоколы поддержки/калькулятор; возврат дозовых ориентиров туда — отдельное решение). Легаси-дозы в
+  прочих фарм-экранах (`FertilityPCTScreen`, `recommendation-engine`, `system-mechanisms`, `support-stacks-*`) не
+  правились — отдельная фарм-волна `aas-medicine`. В `drug-interactions.ts` остаются общие интервалы мониторинга
+  для лекарственных пар вне AAS/ПКТ (варфарин/МНО, K⁺/АД, тиазиды).
 - **Живой PubMed/DailyMed** 22.12.2026 недоступен (DNS) — верификация опирается на уже проверенный список §8
   (`TA-PLANNER-PED-LAYER-2026-12-21.md`, проверено 21.12.2026).
 - Уровень `C` у ПКТ-препаратов в `support-dosing.ts` относится к применению по ПКТ/контролю E2/пролактина;

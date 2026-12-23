@@ -23,6 +23,15 @@ import {
 import { getSmartAssistantResponse, queryAssistant } from '../../engines/assistant.engine';
 import { DRUG_INTERACTIONS } from '../drug-interactions';
 import { PHARMA_DETAILS, RECOMMENDATIONS_DB } from '../support-category-data';
+import {
+  appendMedicalFrame,
+  isRxProtocolText,
+  MEDICAL_DISCLAIMER_RU,
+  MEDICAL_INDIVIDUAL,
+  MEDICAL_NO_DATA,
+  MEDICAL_SOURCE_NONE,
+  medicalStatusLabel,
+} from '../medical-protocol-meta';
 
 const ALLOWED_PMIDS = [
   '42696286', // Grant 2026, Society for Endocrinology position statement
@@ -444,67 +453,302 @@ describe('PED-12 follow-up: фарм-советы без конкретных д
   });
 });
 
-// PED-12 follow-up: RECOMMENDATIONS_DB — только безопасные/врач-направленные советы,
-// без доз/интервалов/порогов и назначений конкретных препаратов/протоколов.
-const RECOMMENDATIONS_NUMERIC_RE = new RegExp(
-  [
-    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:мг|мкг|г|мл|л|МЕ|Ед|IU|мин|сек|%|табл\\.?)(?![А-Яа-яЁё])',
-    '(?:каждые|каждую|раз в)\\s+\\d+',
-    '\\d+\\s*раз(?:а)?\\s+в',
-    '[<>≥≤]\\s*\\d+',
-    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:нед[а-яё]*|дн[а-яё]*|сут[а-яё]*|час[а-яё]*|ч(?![А-Яа-яЁё])|мес[а-яё]*)',
-    '\\d+(?:\\s*[-–—]\\s*\\d+)?\\s*(?:р|×|x)\\s*/\\s*(?:нед[а-яё]*|сут[а-яё]*|день|дн[а-яё]*)',
-    '\\d+\\s*/\\s*\\d+',
-    'не более\\s+\\d+',
-    'ежедневно',
-  ].join('|'),
-  'i',
-);
+// 2026-12-23 (новая вводная): дозы/схемы в RECOMMENDATIONS_DB возвращены, но каждая
+// восстановленная запись несёт медицинское обрамление (показание / статус Rx / противопоказания /
+// мониторинг / доказательность / источник / дисклеймер). Числа — только из исходного текста.
+const RESTORED_CORES: Record<string, string> = {
+  REC_LIVER_FATTY_LOW: 'Уменьши сахар и фастфуд, добавь 20–30 минут ходьбы.',
+  REC_LIVER_FATTY_MED: 'Убери сахар, добавь омега-3 и NAC, контролируй вес.',
+  REC_LIVER_FATTY_HIGH: 'Срочно снижать углеводы, добавить силовые, омега-3, УДХК.',
+  REC_LIVER_NASH_MED: 'Добавь NAC, витамин E, контроль веса.',
+  REC_LIVER_CHOLESTASIS_MED: 'Убери жирное, добавь УДХК (урсосан).',
+  REC_LIVER_ENZYMES_LOW: 'Контроль ферментов через 2 недели, добавить NAC.',
+  REC_LIVER_ENZYMES_MED: 'Снизить дозу ААС, добавить гепатопротекторы, контроль через 1 неделю.',
+  REC_LIVER_ENZYMES_HIGH: 'Немедленно снизить дозу или отменить гепатотоксичный препарат.',
+  REC_KIDNEY_CKD_LOW: 'Пей воду, убери НПВС.',
+  REC_KIDNEY_STONES_MED: 'Убери оксалаты, добавь цитрат калия.',
+  REC_KIDNEY_PROTEINURIA_LOW: 'Увеличь потребление воды, снизь белок до 2г/кг.',
+  REC_HEART_ATHEROSCLEROSIS_HIGH: 'Требуется терапия статинами.',
+  REC_HEART_THROMBOSIS_LOW: 'Аспирин 100 мг/день, обильное питьё.',
+  REC_HEART_THROMBOSIS_MED: 'Сдача крови, контроль HCT, омега-3.',
+  REC_HEART_THROMBOSIS_HIGH: 'HCT >54% (♀ >52%) — кровопускание, антикоагулянты.',
+  REC_NEURO_INSOMNIA_LOW: 'Магний L-треонат, мелатонин 0.5 мг.',
+  REC_NEURO_AGRESSION_MED: 'Снизить дозу, добавить антиоксиданты, проверить эстрадиол.',
+  REC_NEURO_AGRESSION_HIGH: 'Немедленно снизить дозу, консультация психиатра.',
+  REC_NEURO_DEPRESSION_HIGH: 'Консультация психиатра, антидепрессанты.',
+  REC_ENDO_HPG_LOW: 'ХГЧ 500 МЕ 2р/нед (схема 3/1), контроль ЛГ/ФСГ.',
+  REC_ENDO_HPG_MED: 'ХГЧ (500 МЕ 2р/нед, 3/1) + Кломид, контроль тестостерона и эстрадиола.',
+  REC_ENDO_HPG_HIGH: 'Длительная ПКТ (Кломид + Тамоксифен), эндокринолог.',
+  REC_ENDO_GYNECO_LOW: 'Контроль эстрадиола, при ↑ — АИ.',
+  REC_ENDO_GYNECO_MED: 'Анастрозол 0.25-0.5 мг, контроль E2.',
+  REC_ENDO_GYNECO_HIGH: 'Хирургическая консультация, тамоксифен.',
+  REC_HEMA_POLYCYTHEMIA_MED: 'Кровопускание 450 мл, аспирин.',
+  REC_HEMA_POLYCYTHEMIA_HIGH: 'HCT >54% (♀ >52%) — немедленное кровопускание, антикоагулянты.',
+  REC_HEMA_THROMBOSIS_LOW: 'Аспирин 100 мг, омега-3.',
+  REC_HEMA_THROMBOSIS_MED: 'Аспирин, контроль D-димера.',
+  REC_HEMA_THROMBOSIS_HIGH: 'Антикоагулянты, снижение дозы ААС.',
+  REC_REPO_ATROPHY_LOW: 'ХГЧ 500 МЕ 2×/нед, 3 нед через 1.',
+  REC_REPO_ATROPHY_MED: 'ХГЧ 500 МЕ 2×/нед, 3 нед через 1, контроль объёма.',
+  REC_REPO_ATROPHY_HIGH: 'Экстренная ПКТ, консультация андролога.',
+  REC_REPO_PROSTATE_MED: 'Финастерид, контроль ПСА каждые 3 месяца.',
+  REC_REPO_PROSTATE_HIGH: 'Уролог, биопсия при ПСА >4.',
+  REC_JOINT_TENDON_MED: 'Снизь объём, добавить BPC-157, MSM.',
+  REC_JOINT_TENDON_HIGH: 'Полный отдых, МРТ, BPC-157, консультация ортопеда.',
+  REC_METABOLIC_SYNDROME_HIGH: 'Эндокринолог, метформин, строгая диета.',
+  REC_METABOLIC_INSULIN_HIGH: 'Эндокринолог, метформин.',
+  REC_NEUROTOX_DOPAMINE_MED: 'Снизить дозу тренболона, добавить антиоксиданты.',
+  REC_NEUROTOX_DOPAMINE_HIGH: 'Немедленно отменить тренболон, консультация психиатра.',
+  REC_NEUROTOX_GABA_MED: 'Магний L-треонат, фенибут (не более 2 недель).',
+  REC_VESSELS_ENDOTHELIUM_MED: 'Омега-3 3г/день, CoQ10, контроль ЛПНП/ЛПВП.',
+  REC_VESSELS_ENDOTHELIUM_HIGH: 'Статины, кардиолог, ЭХО-КГ.',
+  REC_ORGAN_LIVER: 'Убери алкоголь, добавь NAC.',
+  REC_ORGAN_KIDNEYS: 'Пей воду, убери НПВС.',
+};
 
-const RECOMMENDATIONS_PRESCRIPTION_RE = new RegExp(
-  [
-    'ХГЧ|\\bhCG\\b',
-    'анастрозол',
-    'кломид|кломифен',
-    'каберголин',
-    'финастерид',
-    'аспирин',
-    '\\bNAC\\b',
-    'фенибут',
-    'мелатонин',
-    'L-треонат',
-    'гепатопротектор',
-    'антикоагулянт',
-    'УДХК|урсосан',
-    'тамоксифен',
-    'статин',
-    'метформин',
-    'антидепрессант',
-    'BPC-157',
-    'цитрат калия',
-    'НПВС',
-    '(?:^|[^А-Яа-яЁё])АИ(?:$|[^А-Яа-яЁё])',
-    'сдача крови',
-    '(?:длительная|экстренная)\\s+пкт',
-    'омега-3\\s*\\d',
-    'кровопускание[^.;]{0,20}\\d',
-    '(?:снизить|снизь|снижение)\\s+доз',
-    'отменить\\s+(?:тренболон|препарат|курс)',
-  ].join('|'),
-  'i',
-);
+// isRxProtocolText не ловит «НПВС»/«статинами» из-за \b с кириллицей — явный Rx в записях.
+const RESTORED_RX_EXPLICIT = new Set([
+  'REC_KIDNEY_CKD_LOW',
+  'REC_ORGAN_KIDNEYS',
+  'REC_HEART_ATHEROSCLEROSIS_HIGH',
+  'REC_VESSELS_ENDOTHELIUM_HIGH',
+]);
 
-describe('PED-12 follow-up: RECOMMENDATIONS_DB без доз/интервалов/порогов и назначений препаратов', () => {
-  it('все 86 записей: title+text без доз/единиц/интервалов/порогов/ежедневно', () => {
+const RESTORED_RX_IDS = new Set([
+  'REC_LIVER_FATTY_HIGH',
+  'REC_LIVER_CHOLESTASIS_MED',
+  'REC_LIVER_ENZYMES_MED',
+  'REC_KIDNEY_CKD_LOW',
+  'REC_HEART_ATHEROSCLEROSIS_HIGH',
+  'REC_HEART_THROMBOSIS_LOW',
+  'REC_HEART_THROMBOSIS_HIGH',
+  'REC_NEURO_DEPRESSION_HIGH',
+  'REC_ENDO_HPG_LOW',
+  'REC_ENDO_HPG_MED',
+  'REC_ENDO_HPG_HIGH',
+  'REC_ENDO_GYNECO_MED',
+  'REC_ENDO_GYNECO_HIGH',
+  'REC_HEMA_POLYCYTHEMIA_MED',
+  'REC_HEMA_POLYCYTHEMIA_HIGH',
+  'REC_HEMA_THROMBOSIS_LOW',
+  'REC_HEMA_THROMBOSIS_MED',
+  'REC_HEMA_THROMBOSIS_HIGH',
+  'REC_REPO_ATROPHY_LOW',
+  'REC_REPO_ATROPHY_MED',
+  'REC_REPO_PROSTATE_MED',
+  'REC_JOINT_TENDON_MED',
+  'REC_JOINT_TENDON_HIGH',
+  'REC_METABOLIC_SYNDROME_HIGH',
+  'REC_METABOLIC_INSULIN_HIGH',
+  'REC_NEUROTOX_GABA_MED',
+  'REC_VESSELS_ENDOTHELIUM_HIGH',
+  'REC_ORGAN_KIDNEYS',
+]);
+
+const RESTORED_NON_RX_IDS = new Set([
+  'REC_LIVER_FATTY_LOW',
+  'REC_LIVER_FATTY_MED',
+  'REC_LIVER_NASH_MED',
+  'REC_LIVER_ENZYMES_LOW',
+  'REC_LIVER_ENZYMES_HIGH',
+  'REC_KIDNEY_STONES_MED',
+  'REC_KIDNEY_PROTEINURIA_LOW',
+  'REC_HEART_THROMBOSIS_MED',
+  'REC_NEURO_INSOMNIA_LOW',
+  'REC_NEURO_AGRESSION_MED',
+  'REC_NEURO_AGRESSION_HIGH',
+  'REC_ENDO_GYNECO_LOW',
+  'REC_REPO_ATROPHY_HIGH',
+  'REC_REPO_PROSTATE_HIGH',
+  'REC_NEUROTOX_DOPAMINE_MED',
+  'REC_NEUROTOX_DOPAMINE_HIGH',
+  'REC_VESSELS_ENDOTHELIUM_MED',
+  'REC_ORGAN_LIVER',
+]);
+
+describe('2026-12-23: RECOMMENDATIONS_DB — дозы/схемы сохранены в медицинском обрамлении', () => {
+  it('86 записей: recId уникальны, порядок и ключевые recId/level сохранены', () => {
     expect(RECOMMENDATIONS_DB).toHaveLength(86);
-    for (const r of RECOMMENDATIONS_DB) {
-      expect(`${r.title} ${r.text}`, r.recId).not.toMatch(RECOMMENDATIONS_NUMERIC_RE);
+    expect(new Set(RECOMMENDATIONS_DB.map((r) => r.recId)).size).toBe(86);
+    expect(RECOMMENDATIONS_DB[0]!.recId).toBe('REC_LIVER_FATTY_LOW');
+    expect(RECOMMENDATIONS_DB[0]!.level).toBe('LOW');
+    expect(RECOMMENDATIONS_DB[RECOMMENDATIONS_DB.length - 1]!.recId).toBe('REC_ORGAN_BRAIN');
+    const byId = new Map(RECOMMENDATIONS_DB.map((r) => [r.recId, r]));
+    const known: Array<[string, string]> = [
+      ['REC_LIVER_FATTY_LOW', 'LOW'],
+      ['REC_LIVER_ENZYMES_HIGH', 'HIGH'],
+      ['REC_HEART_THROMBOSIS_HIGH', 'HIGH'],
+      ['REC_ENDO_HPG_MED', 'MEDIUM'],
+      ['REC_ENDO_GYNECO_MED', 'MEDIUM'],
+      ['REC_HEMA_POLYCYTHEMIA_HIGH', 'HIGH'],
+      ['REC_REPO_PROSTATE_MED', 'MEDIUM'],
+      ['REC_JOINT_TENDON_HIGH', 'HIGH'],
+      ['REC_METABOLIC_INSULIN_HIGH', 'HIGH'],
+      ['REC_VESSELS_ENDOTHELIUM_HIGH', 'HIGH'],
+      ['REC_ORGAN_LIVER', 'MEDIUM'],
+      ['REC_ORGAN_BRAIN', 'MEDIUM'],
+    ];
+    for (const [id, level] of known) {
+      expect(byId.get(id), id).toBeDefined();
+      expect(byId.get(id)!.level, id).toBe(level);
+    }
+    const order = RECOMMENDATIONS_DB.map((r) => r.recId);
+    expect(order.indexOf('REC_LIVER_FATTY_LOW')).toBeLessThan(order.indexOf('REC_HEART_THROMBOSIS_HIGH'));
+    expect(order.indexOf('REC_HEART_THROMBOSIS_HIGH')).toBeLessThan(order.indexOf('REC_ORGAN_BRAIN'));
+  });
+
+  it('46 восстановленных записей: исходное ядро с дозами/схемами/числами сохранено дословно', () => {
+    expect(Object.keys(RESTORED_CORES)).toHaveLength(46);
+    expect(RESTORED_RX_IDS.size + RESTORED_NON_RX_IDS.size).toBe(46);
+    const byId = new Map(RECOMMENDATIONS_DB.map((r) => [r.recId, r]));
+    for (const [id, core] of Object.entries(RESTORED_CORES)) {
+      const r = byId.get(id);
+      expect(r, id).toBeDefined();
+      expect(r!.text.startsWith(core), `${id}: ${r!.text}`).toBe(true);
     }
   });
 
-  it('все записи: title+text без конкретных препаратов и протоколов (ХГЧ/анастрозол/кломид/аспирин/NAC/... )', () => {
-    for (const r of RECOMMENDATIONS_DB) {
-      expect(`${r.title} ${r.text}`, r.recId).not.toMatch(RECOMMENDATIONS_PRESCRIPTION_RE);
+  it('ключевые дозы/схемы/числа возвращены (Аспирин 100 мг/день, ХГЧ 500 МЕ 2р/нед, Анастрозол 0.25-0.5 мг, Кровопускание 450 мл, ...)', () => {
+    const textOf = (id: string) => RECOMMENDATIONS_DB.find((r) => r.recId === id)!.text;
+    expect(textOf('REC_LIVER_FATTY_LOW')).toContain('20–30 минут ходьбы');
+    expect(textOf('REC_LIVER_FATTY_MED')).toContain('омега-3 и NAC');
+    expect(textOf('REC_LIVER_FATTY_HIGH')).toContain('УДХК');
+    expect(textOf('REC_LIVER_NASH_MED')).toContain('NAC, витамин E');
+    expect(textOf('REC_LIVER_CHOLESTASIS_MED')).toContain('УДХК (урсосан)');
+    expect(textOf('REC_LIVER_ENZYMES_LOW')).toContain('Контроль ферментов через 2 недели, добавить NAC');
+    expect(textOf('REC_LIVER_ENZYMES_MED')).toContain('Снизить дозу ААС');
+    expect(textOf('REC_LIVER_ENZYMES_MED')).toContain('контроль через 1 неделю');
+    expect(textOf('REC_LIVER_ENZYMES_HIGH')).toContain('отменить гепатотоксичный препарат');
+    expect(textOf('REC_KIDNEY_CKD_LOW')).toContain('убери НПВС');
+    expect(textOf('REC_KIDNEY_PROTEINURIA_LOW')).toContain('снизь белок до 2г/кг');
+    expect(textOf('REC_HEART_ATHEROSCLEROSIS_HIGH')).toContain('терапия статинами');
+    expect(textOf('REC_HEART_THROMBOSIS_LOW')).toContain('Аспирин 100 мг/день, обильное питьё');
+    expect(textOf('REC_HEART_THROMBOSIS_MED')).toContain('Сдача крови, контроль HCT, омега-3');
+    expect(textOf('REC_HEART_THROMBOSIS_HIGH')).toContain('HCT >54% (♀ >52%) — кровопускание, антикоагулянты');
+    expect(textOf('REC_NEURO_INSOMNIA_LOW')).toContain('Магний L-треонат, мелатонин 0.5 мг');
+    expect(textOf('REC_NEURO_DEPRESSION_HIGH')).toContain('антидепрессанты');
+    expect(textOf('REC_ENDO_HPG_LOW')).toContain('ХГЧ 500 МЕ 2р/нед (схема 3/1)');
+    expect(textOf('REC_ENDO_HPG_MED')).toContain('ХГЧ (500 МЕ 2р/нед, 3/1) + Кломид');
+    expect(textOf('REC_ENDO_HPG_HIGH')).toContain('Кломид + Тамоксифен');
+    expect(textOf('REC_ENDO_GYNECO_MED')).toContain('Анастрозол 0.25-0.5 мг, контроль E2');
+    expect(textOf('REC_ENDO_GYNECO_HIGH')).toContain('тамоксифен');
+    expect(textOf('REC_HEMA_POLYCYTHEMIA_MED')).toContain('Кровопускание 450 мл, аспирин');
+    expect(textOf('REC_HEMA_POLYCYTHEMIA_HIGH')).toContain(
+      'HCT >54% (♀ >52%) — немедленное кровопускание, антикоагулянты',
+    );
+    expect(textOf('REC_HEMA_THROMBOSIS_LOW')).toContain('Аспирин 100 мг, омега-3');
+    expect(textOf('REC_HEMA_THROMBOSIS_MED')).toContain('Аспирин, контроль D-димера');
+    expect(textOf('REC_HEMA_THROMBOSIS_HIGH')).toContain('Антикоагулянты, снижение дозы ААС');
+    expect(textOf('REC_REPO_ATROPHY_LOW')).toContain('ХГЧ 500 МЕ 2×/нед, 3 нед через 1');
+    expect(textOf('REC_REPO_ATROPHY_MED')).toContain('ХГЧ 500 МЕ 2×/нед, 3 нед через 1, контроль объёма');
+    expect(textOf('REC_REPO_PROSTATE_MED')).toContain('Финастерид, контроль ПСА каждые 3 месяца');
+    expect(textOf('REC_REPO_PROSTATE_HIGH')).toContain('биопсия при ПСА >4');
+    expect(textOf('REC_JOINT_TENDON_MED')).toContain('BPC-157');
+    expect(textOf('REC_JOINT_TENDON_HIGH')).toContain('BPC-157');
+    expect(textOf('REC_METABOLIC_SYNDROME_HIGH')).toContain('метформин');
+    expect(textOf('REC_METABOLIC_INSULIN_HIGH')).toContain('метформин');
+    expect(textOf('REC_NEUROTOX_DOPAMINE_MED')).toContain('Снизить дозу тренболона');
+    expect(textOf('REC_NEUROTOX_DOPAMINE_HIGH')).toContain('отменить тренболон');
+    expect(textOf('REC_NEUROTOX_GABA_MED')).toContain('фенибут (не более 2 недель)');
+    expect(textOf('REC_VESSELS_ENDOTHELIUM_MED')).toContain('Омега-3 3г/день');
+    expect(textOf('REC_VESSELS_ENDOTHELIUM_HIGH')).toContain('Статины, кардиолог, ЭХО-КГ');
+    expect(textOf('REC_ORGAN_LIVER')).toContain('добавь NAC');
+    expect(textOf('REC_ORGAN_KIDNEYS')).toContain('убери НПВС');
+  });
+
+  it('все 46 восстановленных: в text есть мед-блок (Показание/Статус/Противопоказания/Мониторинг/Доказательность/Источник/Дисклеймер)', () => {
+    const byId = new Map(RECOMMENDATIONS_DB.map((r) => [r.recId, r]));
+    for (const id of Object.keys(RESTORED_CORES)) {
+      const r = byId.get(id)!;
+      for (const label of [
+        'Показание:',
+        'Статус:',
+        'Противопоказания:',
+        'Мониторинг:',
+        'Доказательность:',
+        'Источник:',
+        'Дисклеймер:',
+      ]) {
+        expect(r.text, `${id}: ${label}`).toContain(label);
+      }
+      expect(r.text, id).toMatch(/не назначение|самолечение/);
+      expect(r.text, id).toContain(MEDICAL_DISCLAIMER_RU);
+      if (r.rx) {
+        expect(r.text, id).toContain('Rx — только по назначению врача');
+      } else {
+        expect(r.text, id).toContain('Справочно, не назначение');
+      }
     }
+  });
+
+  it('Rx-статус: рецептурные препараты/процедуры помечены Rx, остальные — справочно', () => {
+    const byId = new Map(RECOMMENDATIONS_DB.map((r) => [r.recId, r]));
+    expect(RESTORED_RX_IDS.size).toBe(28);
+    expect(RESTORED_NON_RX_IDS.size).toBe(18);
+    for (const id of RESTORED_RX_IDS) {
+      const r = byId.get(id)!;
+      expect(r.rx, id).toBe(true);
+      expect(r.text, id).toContain('Rx — только по назначению врача');
+    }
+    for (const id of RESTORED_NON_RX_IDS) {
+      const r = byId.get(id)!;
+      expect(r.rx, id).toBe(false);
+      expect(r.text, id).toContain('Справочно, не назначение');
+      expect(r.text, id).not.toContain('Rx — только по назначению врача');
+    }
+  });
+
+  it('структурированные поля восстановленных записей совпадают с мед-блоком text; без выдуманных фактов', () => {
+    const byId = new Map(RECOMMENDATIONS_DB.map((r) => [r.recId, r]));
+    for (const [id, core] of Object.entries(RESTORED_CORES)) {
+      const r = byId.get(id)!;
+      expect(r.indication, id).toContain(`«${r.title}»`);
+      expect(r.indication, id).toContain(r.riskId);
+      expect(r.rx, id).toBeTypeOf('boolean');
+      expect(r.rx, id).toBe(RESTORED_RX_EXPLICIT.has(id) || isRxProtocolText(core));
+      expect(r.contraindications, id).toBe(MEDICAL_INDIVIDUAL);
+      expect(r.monitoring, id).toBe(MEDICAL_INDIVIDUAL);
+      expect(r.evidence, id).toBe(MEDICAL_NO_DATA);
+      expect(r.source, id).toBe(MEDICAL_SOURCE_NONE);
+      expect(r.disclaimer, id).toBe(MEDICAL_DISCLAIMER_RU);
+      expect(r.text, id).toContain(`Показание: ${r.indication}`);
+      expect(r.text, id).toContain(`Статус: ${medicalStatusLabel(r.rx)}`);
+      expect(r.text, id).toContain(`Противопоказания: ${r.contraindications}`);
+      expect(r.text, id).toContain(`Мониторинг: ${r.monitoring}`);
+      expect(r.text, id).toContain(`Доказательность: ${r.evidence}`);
+      expect(r.text, id).toContain(`Источник: ${r.source}`);
+      expect(r.text, id).toContain(`Дисклеймер: ${r.disclaimer}`);
+      expect(r.text, id).toBe(
+        appendMedicalFrame(core, {
+          indication: r.indication,
+          rx: r.rx,
+          contraindications: r.contraindications,
+          monitoring: r.monitoring,
+          evidence: r.evidence,
+          source: r.source,
+          disclaimer: r.disclaimer,
+        }),
+      );
+    }
+  });
+
+  it('остальные 40 записей: text не раздут мед-суффиксом (блок даёт UI), мед-поля опциональны', () => {
+    const restored = new Set(Object.keys(RESTORED_CORES));
+    const rest = RECOMMENDATIONS_DB.filter((r) => !restored.has(r.recId));
+    expect(rest).toHaveLength(40);
+    for (const r of rest) {
+      expect(r.text, r.recId).not.toContain('Показание:');
+      expect(r.text.length, r.recId).toBeLessThan(250);
+    }
+  });
+
+  it('RiskOverview: под rec.text рендерится data-rec-medical через formatMedicalFrame с дефолтами', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/RiskScreen_parts/RiskOverview.tsx'), 'utf8');
+    expect(src).toContain('data-rec-medical');
+    expect(src).toContain('formatMedicalFrame(');
+    expect(src).toContain('isRxProtocolText(rec.text)');
+    expect(src).toContain('MEDICAL_INDIVIDUAL');
+    expect(src).toContain('MEDICAL_NO_DATA');
+    expect(src).toContain('MEDICAL_SOURCE_NONE');
+    expect(src).toContain('MEDICAL_DISCLAIMER_RU');
   });
 });

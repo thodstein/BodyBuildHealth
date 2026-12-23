@@ -219,10 +219,14 @@
   сводка — `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §4–§7.
 - **`/max`-проход (23.12.2026, 09:00):** F-15 RU/EN доведён до 50 из 65 UI-файлов (2564 `L()`, словарь 243 ключа,
   реактивный `SsWhyNodeView`, переведены Constructor/PlanView/хуки/22 карточки/runner/log/audit/technique/meet-day/
-  program-catalog; справочные data-слои остаются RU — честная граница); PED-12 — `RECOMMENDATIONS_DB` 46/86 `text`
-  без препаратов/доз/интервалов/порогов + 2 гарда (37 тестов, `src/data` 40/486). По ревью: канонический RU в
+  program-catalog; справочные data-слои остаются RU — честная граница); PED-12 — **пересмотрено 23.12.2026**:
+  дозы/схемы в `RECOMMENDATIONS_DB` (46 текстов) восстановлены и оформлены медицински (показание/Rx/противопоказания/
+  мониторинг/доказательность/источник/дисклеймер), протоколы поддержки и калькулятор получили общий мед-слой
+  (`medical-protocol-meta`, `support-medical-meta`, Rx-бейджи, `data-medical-note`, `data-substance-medical`,
+  `MedicalDisclaimer`), 43 теста `pharma-layer-ped12`, `src/data` 42/503. По ревью: канонический RU в
   персисте, EN-подписи ПМ/режима/мобильности/ACWR, стабильный `L`, locale в `shareOutcomeLabel`/`attemptCardLine`.
   Гейты: type-check EXIT 0, `test:ta` 333 файла/4232 теста EXIT 0 (финальный прогон после правок ревью), e2e smoke
   EXIT 0, визуальный QA ok (6 скриншотов, overflow 0), verify:apk-* OK; reviewer P0/P1 нет (P2/P3 закрыты),
   verifier PASS.
-  Сводка — `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md` §9.
+  Сводка — `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md` §9; пересмотр доз/схем — §10
+  (`docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md` §2.8–§2.10).

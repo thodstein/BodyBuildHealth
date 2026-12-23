@@ -10,6 +10,14 @@ import type { AggregatedRisk } from '../../../engines/risk.engine';
 import type { WeeklyRiskDynamics } from '../../../engines/weekly-risk-dynamics.engine';
 import { WeeklyRiskChart } from './WeeklyRiskChart';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
+import {
+  formatMedicalFrame,
+  isRxProtocolText,
+  MEDICAL_DISCLAIMER_RU,
+  MEDICAL_INDIVIDUAL,
+  MEDICAL_NO_DATA,
+  MEDICAL_SOURCE_NONE,
+} from '../../../data/medical-protocol-meta';
 
 function mapRiskSystem(riskSystem: string): string { return RISK_SYSTEM_MAP[riskSystem] || riskSystem; }
 function getSystemLabel(sys: string): string { return SYSTEM_INFO[sys]?.label || sys; }
@@ -257,11 +265,26 @@ export const RiskOverview: React.FC<{
       <Section id="recs" icon="check" title="Рекомендации">
         {recommendations.length > 0 ? (
           <div style={{ display:'grid', gap:8 }}>
-            {recommendations.map((rec: any, i: number) => (
-              <div key={i} style={{ padding:'12px', borderRadius:12, background:rec.priority==='high'?'rgba(239,68,68,0.10)':rec.priority==='medium'?'rgba(234,179,8,0.10)':'rgba(34,197,94,0.10)', border:'1px solid rgba(255,255,255,0.07)', fontSize:12, fontWeight:600, color:'#fff', lineHeight:1.5 }}>
-                {rec.text}
-              </div>
-            ))}
+            {recommendations.map((rec: any, i: number) => {
+              const rx = typeof rec.rx === 'boolean' ? rec.rx : isRxProtocolText(rec.text);
+              const medicalFrame = formatMedicalFrame({
+                indication: rec.indication,
+                rx,
+                contraindications: rec.contraindications || MEDICAL_INDIVIDUAL,
+                monitoring: rec.monitoring || MEDICAL_INDIVIDUAL,
+                evidence: rec.evidence || MEDICAL_NO_DATA,
+                source: rec.source || MEDICAL_SOURCE_NONE,
+                disclaimer: rec.disclaimer || MEDICAL_DISCLAIMER_RU,
+              });
+              return (
+                <div key={i} style={{ padding:'12px', borderRadius:12, background:rec.priority==='high'?'rgba(239,68,68,0.10)':rec.priority==='medium'?'rgba(234,179,8,0.10)':'rgba(34,197,94,0.10)', border:'1px solid rgba(255,255,255,0.07)', fontSize:12, fontWeight:600, color:'#fff', lineHeight:1.5 }}>
+                  <div>{rec.text}</div>
+                  <div data-rec-medical={rx ? 'rx' : 'reference'} style={{ marginTop:8, paddingTop:8, borderTop:'1px solid rgba(255,255,255,0.12)', fontSize:11, fontWeight:500, color:'rgba(255,255,255,0.78)', lineHeight:1.5 }}>
+                    {medicalFrame}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : <div style={{ color:'#fff', textAlign:'center', padding:14, fontSize:13 }}>Нет специфических рекомендаций</div>}
       </Section>
