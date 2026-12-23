@@ -178,6 +178,13 @@ export function applyClosedLoopToRuntime<T extends { days?: any[] }>(
 
   const hasDeload = recommendations.some((r) => r.kind === 'deload_trigger');
   const hasVolumeDown = recommendations.some((r) => r.kind === 'volume_down');
+  const volumeDownTargets = new Set(
+    recommendations
+      .filter((r) => r.kind === 'volume_down')
+      .flatMap((r) => r.targetMuscles || [])
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
   const weightUpTargets = new Set(
     recommendations
       .filter((r) => r.kind === 'weight_up')
@@ -190,6 +197,7 @@ export function applyClosedLoopToRuntime<T extends { days?: any[] }>(
     if (!Array.isArray(day?.exercises)) continue;
     for (const ex of day.exercises) {
       const exName = String(ex?.name || ex?.exerciseName || '').toLowerCase();
+      const exMuscle = String(ex?.muscle || ex?.muscleGroup || '').trim().toLowerCase();
       if (hasDeload) {
         if (typeof ex.sets === 'number' && ex.sets > 1) {
           ex.sets = Math.max(1, Math.round(ex.sets * 0.65));
@@ -210,7 +218,9 @@ export function applyClosedLoopToRuntime<T extends { days?: any[] }>(
         continue;
       }
 
-      if (hasVolumeDown) {
+      const appliesVolumeDown =
+        hasVolumeDown && (volumeDownTargets.size === 0 || (exMuscle !== '' && volumeDownTargets.has(exMuscle)));
+      if (appliesVolumeDown) {
         if (typeof ex.sets === 'number' && ex.sets > 2) ex.sets -= 1;
         if (typeof ex.rir === 'number') ex.rir = Math.min(5, ex.rir + 1);
         if (Array.isArray(ex.targetSets) && ex.targetSets.length > 2) {

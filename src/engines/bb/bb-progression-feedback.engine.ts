@@ -584,7 +584,18 @@ export function autoUpdateWeakPoints(
 
   // Группируем сессии по дате и ведём отдельные серии по КАЖДОМУ упражнению мышцы,
   // чтобы сравнение шло внутри одного движения (а не жим ногами → разгибания).
-  const sorted = [...sessions].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  // Окно давности 90 дней: не сравниваем с устаревшей базой прошлого года.
+  const latestDateStr = [...sessions].map((s) => String(s.date || '').slice(0, 10)).filter(Boolean).sort().pop() || '';
+  const cutoffMs = latestDateStr ? Date.parse(`${latestDateStr}T00:00:00Z`) - 90 * 86400_000 : NaN;
+  const windowed = Number.isFinite(cutoffMs)
+    ? sessions.filter((s) => {
+        const d = String(s.date || '').slice(0, 10);
+        if (!d) return true;
+        const ms = Date.parse(`${d}T00:00:00Z`);
+        return !Number.isFinite(ms) || ms >= cutoffMs;
+      })
+    : sessions;
+  const sorted = [...(windowed.length >= 4 ? windowed : sessions)].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const muscleExSeries: Record<string, Record<string, number[]>> = {};
 
   for (const s of sorted) {
@@ -603,13 +614,30 @@ export function autoUpdateWeakPoints(
     }
   }
 
+  const mapSubregion = (m: string): string[] => {
+    const low = m.toLowerCase();
+    if (low.startsWith('chest')) return [m, 'chest'];
+    if (low.startsWith('delt') || low.startsWith('shoulder')) return [m, 'shoulders'];
+    if (low.startsWith('back') || low.startsWith('lat')) return [m, 'back'];
+    if (low.startsWith('bicep')) return [m, 'biceps'];
+    if (low.startsWith('tricep')) return [m, 'triceps'];
+    if (low.startsWith('quad')) return [m, 'quads'];
+    if (low.startsWith('ham')) return [m, 'hamstrings'];
+    if (low.startsWith('glut')) return [m, 'glutes'];
+    if (low.startsWith('calv') || low.startsWith('calf')) return [m, 'calves'];
+    return [m];
+  };
+
   const pickBestMuscleSeries = (muscle: string): number[] | null => {
-    const byEx = muscleExSeries[muscle];
-    if (!byEx) return null;
-    const candidates = Object.values(byEx).filter(arr => arr.length >= 4);
-    if (!candidates.length) return null;
-    candidates.sort((a, b) => b.length - a.length);
-    return candidates[0];
+    for (const key of mapSubregion(muscle)) {
+      const byEx = muscleExSeries[key];
+      if (!byEx) continue;
+      const candidates = Object.values(byEx).filter(arr => arr.length >= 4);
+      if (!candidates.length) continue;
+      candidates.sort((a, b) => b.length - a.length);
+      return candidates[0];
+    }
+    return null;
   };
 
   const changes: string[] = [];

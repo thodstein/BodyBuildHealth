@@ -596,7 +596,7 @@ export function replanBBMesoFromFact(
     bodyweightCapability: snap.bodyweightCapability,
     availablePlates: Array.isArray(snap.availablePlates) ? snap.availablePlates : undefined,
     previousPlan,
-    previousPlans: [previousPlan],
+    previousPlans: [],
     planStartWeek: tailStartWeek,
   } as BBBuilderInput;
   const input: BBBuilderInput = opts.overrides
@@ -615,7 +615,8 @@ export function replanBBMesoFromFact(
   let rebuilt: BBPlan;
   try {
     rebuilt = buildBBPlan(input);
-  } catch {
+  } catch (err) {
+    console.warn('[bb-replan] buildBBPlan failed:', err);
     return null;
   }
   if (!rebuilt || !Array.isArray(rebuilt.weeks) || rebuilt.weeks.length === 0) return null;

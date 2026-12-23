@@ -33,6 +33,8 @@ export interface MesocycleProgression {
    * результату при меньшем RPE; страх перетрена без потери гипертрофии).
    */
   rirEscalation: number;
+  /** Кол-во подряд мезоциклов, в которых встречалось упражнение (нормализованное имя → счётчик). */
+  exerciseStaleness?: Record<string, number>;
 }
 
 /** Волна-3.14: эскалация RIR из прошлого плана (последние 2 рабочие недели, primary). */
@@ -136,13 +138,41 @@ export function extractMesocycleProgression(
   // Volume progression: +1-2 сета per muscle (зависит от level и goal)
   const baseDelta = goal === 'cut' ? 0 : goal === 'maintenance' ? 0 : level === 'beginner' ? 1 : level === 'enhanced' ? 2 : 1;
   // G10: кумулятивная дельта по серии мезоциклов + предохранитель по коридору
-  // (MRV-MEV). Пустая серия = ровно прежнее поведение (baseDelta один раз).
-  const series = [previousPlan, ...(Array.isArray(priorPlans) ? priorPlans : [])]
-    .filter((p): p is BBPlan => !!p && Array.isArray(p.weeks))
-    .slice(0, 12);
+  // (MRV-MEV). Дедуплицируем по ссылке/подписи, чтобы previousPlan не считался дважды.
+  const planSig = (p: BBPlan): string => {
+    const id = (p as any).id || (p as any).savedAt || '';
+    const firstNames = (p.weeks?.[0]?.sessions || []).flatMap((s) => (s.exercises || []).map((e) => e.name)).slice(0, 6).join('|');
+    return `${id}:${p.weeks?.length || 0}:${firstNames}`;
+  };
+  const seenSigs = new Set<string>();
+  const series: BBPlan[] = [];
+  for (const p of [previousPlan, ...(Array.isArray(priorPlans) ? priorPlans : [])]) {
+    if (!p || !Array.isArray(p.weeks)) continue;
+    if (series.includes(p)) continue;
+    const sig = planSig(p);
+    if (sig !== ':0:' && seenSigs.has(sig)) continue;
+    seenSigs.add(sig);
+    series.push(p);
+    if (series.length >= 12) break;
+  }
   const mesoTrained = (muscle: string): number => series.reduce((n, p) => (
     p.weeks.some(w => (w.sessions || []).some(s => (s.exercises || []).some(e => e.muscle === muscle))) ? n + 1 : n
   ), 0);
+  const exerciseStaleness: Record<string, number> = {};
+  const allExNamesInPrev = new Set(previousExercises.map((x) => (x || '').trim().toLowerCase()).filter(Boolean));
+  for (const exNorm of allExNamesInPrev) {
+    let run = 0;
+    for (const p of series) {
+      const has = p.weeks.some((w) =>
+        (w.sessions || []).some((s) =>
+          (s.exercises || []).some((e) => (e.exerciseName || e.name || '').trim().toLowerCase() === exNorm),
+        ),
+      );
+      if (has) run += 1;
+      else break;
+    }
+    if (run > 0) exerciseStaleness[exNorm] = run;
+  }
   for (const muscle of Object.keys(previousVolume)) {
     let delta = baseDelta * Math.max(1, mesoTrained(muscle));
     try {
@@ -183,6 +213,7 @@ export function extractMesocycleProgression(
     needsDeload,
     weightProgression,
     rirEscalation: rirEscalationFromPreviousPlan(previousPlan),
+    exerciseStaleness,
   };
 }
 
@@ -227,13 +258,17 @@ export function wasInPreviousMeso(exerciseName: string, progression: MesocyclePr
  * @param muscle — целевая мышца
  * @param baseTarget — базовый target volume (из volume-landmarks)
  * @param progression — данные из предыдущего мезо
+ * @param mrvCap — опциональный верхний потолок (MRV)
  * @returns скорректированный target volume
  */
 export function applyVolumeProgression(
   muscle: string,
   baseTarget: number,
   progression: MesocycleProgression,
+  mrvCap?: number,
 ): number {
   const delta = progression.volumeDelta[muscle] || 0;
-  return Math.round(baseTarget + delta);
+  const raw = Math.round(baseTarget + delta);
+  const nonNeg = Math.max(0, raw);
+  return typeof mrvCap === 'number' && Number.isFinite(mrvCap) && mrvCap > 0 ? Math.min(nonNeg, Math.round(mrvCap)) : nonNeg;
 }

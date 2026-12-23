@@ -4965,7 +4965,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   /** Ландмарк с учётом калибровки (personal > популяционный), внутри капов. */
   const lmFor = (m: string, rd: number): MuscleVolumeLandmarks | null => calibratedLandmarksFor(level, m, rd, mevCal);
   const workMax = mesoProgression ? applyWeightProgression(inputWorkMax, mesoProgression) : inputWorkMax;
-  const weakPoints = input.weakPoints || [];
+  let weakPoints = [...(input.weakPoints || [])];
   const focusGroup = input.focusGroup;
   // Единый резолвер акцентов: focus/weak/specialization больше не складываются
   // (1.2 × 1.3 = 1.56), top-2 специализации — канонические, specialization без
@@ -6700,7 +6700,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       deload: !!base.deload || !!extra.deload,
     };
   };
-  const effAutoReg = input.autoRegResult ? mergeAutoReg(input.autoRegResult, vbtReg) : input.autoRegResult;
+  const effAutoReg = input.autoRegResult ? mergeAutoReg(input.autoRegResult, vbtReg) : vbtReg || undefined;
   // Применяем пост-обработку (техники/фидеры/авто-делод/загрузка/авторег) внутри buildBBPlan,
   // чтобы оба вызывающих пути (BbAutoConstructor и TrainingConstructor) получали результат.
   // Условие покрывает ВСЕ признаки, а не только technique/weakPoints — иначе loadStrategy
@@ -7116,10 +7116,15 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       };
       let weekSets = 0;
       for (const s of wk1.sessions) for (const e of s.exercises) if (countsAs(e)) weekSets += e.sets;
-      const lm = getVolumeLandmarks(normLvl, m);
+      const lm = lmFor(m, 0) || getVolumeLandmarks(normLvl, m);
       if (!lm) continue;
       const isIgnoredBudget = IGNORE_BUDGET_MUSCLES.has(collapseKey(m)) || IGNORE_BUDGET_MUSCLES.has(m);
-      const targetMEV = Math.round(lm.mev * (isIgnoredBudget ? 1.0 : effectiveMrvMult));
+      const cutScale = input.goal === 'cut' ? 0.72 : 1.0;
+      const personalScale = Math.max(0.5, cutScale * recoveryMult * planAgeMult * (cycVolFactor < 1 ? cycVolFactor : 1));
+      const targetMEV = Math.max(
+        2,
+        Math.round(lm.mev * (isIgnoredBudget ? 1.0 : effectiveMrvMult) * personalScale),
+      );
       if (!isDeltHead && weekSets >= targetMEV) continue;
       // Проверяем разрыв по каждой неделе отдельно (включая W2+, даже если W1 уложилась).
       // Найти ближайший день с этой мышцей (или совместимый тег)
@@ -7570,6 +7575,9 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     //    канал `regressedMuscles` — падающая мышца получает РАЗГРУЗКУ, а не
     //    максимальный объём «слабой группы» (инверсия профессиональной логики).
     const weakUpdate = autoUpdateWeakPoints(weakPoints, workoutSessions, workMax);
+    if (Array.isArray(weakUpdate.weakPoints)) {
+      weakPoints = [...weakUpdate.weakPoints];
+    }
     if (weakUpdate.changes.length > 0) {
       rationale.push(...weakUpdate.changes);
     }
@@ -8243,10 +8251,10 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
           // только не-hard; нечего безопасного — скип (добивка опциональна).
           if (iso && !isPoolAllowed(level, iso)) {
             const levelIso: any = optMatches.find((ex) => isPoolAllowed(level, ex));
-            if (!levelIso) break;
+            if (!levelIso) continue;
             iso = levelIso;
           }
-          if (!iso) break;
+          if (!iso) continue;
           const wm = workMax[cw] || defaultWorkMax(cw);
           const weight = Math.round((wm || 40) * 0.6 * 10) / 10;
           const workSets = Array.from({ length: 3 }, () => ({
@@ -8280,7 +8288,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
             warmupSets: [],
             rationale: 'Optional: слабая группа +20% (без расходования капа других мышц)',
           });
-          break;
+          continue;
         }
       }
     }

@@ -5,7 +5,7 @@
 import { calcExerciseEffect, type BBExerciseEffect } from './bb-exercise-effect.engine';
 import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
 import { ANGLE_CLASSES, STRICT_EXERCISE_GROUPS } from './bb-exercise-selection.engine';
-import { SUBREGION_DEFS } from '../../ui/screens/TrainingScreen_parts/ExerciseLabShared';
+import { SUBREGION_DEFS } from '../pro/exercise-lab-core';
 import { granularZoneOf, canonicalOfZone, type GranularZone } from './bb-granular-zone.engine';
 
 export interface PlanMuscleBucket {

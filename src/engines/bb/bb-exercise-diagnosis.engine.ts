@@ -3,7 +3,7 @@
  * 14 базовых флагов + 7 «стимул в цель» (wrongHead/setupRisk/resistanceLineGap/romShort/stabilityGap/rirMismatch/synergistTakeover).
  */
 import { calcExerciseEffect, type BBExerciseEffect } from './bb-exercise-effect.engine';
-import { calcTechniqueScore } from '../../ui/screens/TrainingScreen_parts/ExerciseLabShared';
+import { calcTechniqueScore } from '../pro/exercise-lab-core';
 import { isMobilityRestricted } from './bb-mobility.engine';
 import { diagnoseExecutionProf } from './bb-execution-prof.engine';
 import { derivePattern } from '../movement-pattern';
