@@ -164,7 +164,7 @@ export function buildBBDiagnosticsHtml(report: BBDiagnosticsReport, meta?: { dat
         exerciseSection = `<h2>Упражнения → эффект (максимально)</h2><div style="font-size:11px;color:#666">SFR средний ${audit.avgSfr ?? '—'}/5 · lengthened ${(audit.lengthenedRatio * 100).toFixed(0)}% · unilateral ${(audit.unilateralRatio * 100).toFixed(0)}% · усталость ${audit.fatigueDensity.toFixed(2)} · ${audit.totalExercises} упр · ${ruCount(audit.totalSets, RU_SETS)}</div>${flagsEx}<table><tr><th>Мышца</th><th>Упражнение</th><th>SFR</th><th>Профиль</th><th>Угол</th><th>Строгая</th><th>Сустав</th><th>Uni</th><th>Сеты</th><th>Score</th><th>Прим.</th></tr>${rowsEx || '<tr><td colspan="11">— нет упражнений</td></tr>'}</table>`;
       }
     }
-  } catch {}
+  } catch (bbErr) { console.warn('[bb-engine:bb-diagnostics-export.engine]', bbErr); }
   // fallback если план не передан — пробуем localStorage (как раньше hub делал)
   if (!exerciseSection) {
     try {
@@ -180,7 +180,7 @@ export function buildBBDiagnosticsHtml(report: BBDiagnosticsReport, meta?: { dat
           }
         }
       }
-    } catch {}
+    } catch (bbErr) { console.warn('[bb-engine:bb-diagnostics-export.engine]', bbErr); }
   }
 
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>ББ-диагностика ${esc(date)}</title>
@@ -466,7 +466,7 @@ export function buildBBDiagnosticsCsv(
         }
       }
     }
-  } catch {}
+  } catch (bbErr) { console.warn('[bb-engine:bb-diagnostics-export.engine]', bbErr); }
   return lines.join('\n');
 }
 

@@ -168,7 +168,7 @@ export function diagnoseExercise(
         }
       }
     }
-  } catch {}
+  } catch (bbErr) { console.warn('[bb-engine:bb-exercise-diagnosis.engine]', bbErr); }
 
   // 9 tempoMismatch
   const expectedTempo = (() => {
@@ -211,7 +211,7 @@ export function diagnoseExercise(
     if (bio && bio.techniqueCues && bio.techniqueCues.length) {
       // флаг если упражнение в weakZone но нет mindMuscle cue в плане — упростим не флаг
     }
-  } catch {}
+  } catch (bbErr) { console.warn('[bb-engine:bb-exercise-diagnosis.engine]', bbErr); }
 
   // 12 mindMuscleGap: weakZone есть а упражнение не из weakZone angle
   if (muscle && isWeakFor(muscle, ctx.weakZones, ctx.weakMusclesCanonical)) {

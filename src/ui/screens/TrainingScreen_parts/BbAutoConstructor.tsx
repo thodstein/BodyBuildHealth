@@ -26,7 +26,6 @@ import { isMobilityRestricted } from '../../../engines/bb/bb-mobility.engine';
 import { isPoolAllowed } from '../../../engines/bb/bb-exercise-levels.engine';
 import { normalizeEquipmentIds } from '../../../engines/bb/bb-equipment';
 import { trueMuscleOf } from '../../../engines/movement-pattern';
-import { SubstitutionPopup } from './SubstitutionPopup';
 import { SPLIT_PATTERNS, loadCustomSplitPatterns, type SplitPattern } from '../../../engines/bb/bb-split-patterns';
 import { applySupersetPairsToSession } from '../../../engines/bb/bb-fatigue.engine';
 import { adaptWeekForTravel } from '../../../engines/bb/bb-gym-profiles.engine';
@@ -316,6 +315,7 @@ import { BbSplitStep } from './bb-step-split';
 import { BbPedWorkMaxStep } from './bb-step-ped';
 import { BbWeightsStep } from './bb-step-weights';
 import { BbExSwapModal } from './bb-step-ex-swap';
+import { AthIcon } from '../../kit/athletic-ui';
 import { BbAdjustStep } from './bb-step-adjust';
 import { BbPrepCycleStep } from './bb-step-prep-cycle';
 import { BbParamsStep } from './bb-step-params';
@@ -8318,10 +8318,15 @@ export const BbAutoConstructor: React.FC = () => {
   );
 
   return (
-    <div className="bb-auto-root">
+    <div className="bb-auto-root ath-scope">
       {/* Заголовок ББ-авто + кнопка «Начать заново» (как в ПЛ-авто) */}
-      <div className="bb-auto-topbar" style={PLANNER_HEAD_BAR}>
-        <span style={PLANNER_HEAD_TITLE}>💪 ББ-авто</span>
+      <div className="bb-auto-topbar ath-planner-head" style={PLANNER_HEAD_BAR}>
+        <span style={{ ...PLANNER_HEAD_TITLE, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span className="ath-card__icon" aria-hidden="true">
+            <AthIcon name="dumbbell" size={16} />
+          </span>
+          <span>ББ-авто</span>
+        </span>
         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
           <button
             onClick={() => {
@@ -8528,11 +8533,37 @@ export const BbAutoConstructor: React.FC = () => {
               const ses = wk?.sessions[subTarget.sessionIdx];
               const ex = ses?.exercises[subTarget.exIdx];
               return ex ? (
-                <SubstitutionPopup
-                  exerciseName={ex.name}
-                  group={ex.muscle || ''}
-                  onSelect={applyBbSubstitution}
-                  onClose={() => setSubTarget(null)}
+                <BbExSwapModal
+                  builtPlan={effectivePlan}
+                  exSwapModal={{
+                    si: subTarget.sessionIdx,
+                    ei: subTarget.exIdx,
+                    muscle: ex.muscle || '',
+                    currentName: ex.name,
+                  }}
+                  exSwapSearch={exSwapSearch}
+                  setExSwapSearch={setExSwapSearch}
+                  dialogRef={exSwapDialogRef}
+                  equipment={bbEquipment}
+                  avoidAxialLoad={avoidAxialLoadUi || prof.avoidAxialLoad || false}
+                  mobilityRestrictions={mobilityRestrictions}
+                  level={bbLevel}
+                  excludedExercises={bbExclEx}
+                  injuredMuscles={injuries
+                    .filter((i) => {
+                      if (i.exclude === false) return false;
+                      const refIso = isoAddDays(planAnchorIso(), Math.max(0, (bbWeekSel - 1) * 7));
+                      return (!i.from || i.from <= refIso) && (!i.to || i.to >= refIso);
+                    })
+                    .map((i) => i.muscle)}
+                  onReplace={(_si, _ei, newName) => {
+                    applyBbSubstitution(newName);
+                    setSubTarget(null);
+                  }}
+                  onClose={() => {
+                    setSubTarget(null);
+                    setExSwapSearch('');
+                  }}
                 />
               ) : null;
             })()}

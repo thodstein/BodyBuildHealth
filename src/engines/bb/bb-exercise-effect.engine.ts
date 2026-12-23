@@ -69,7 +69,7 @@ function jointFor(ex: any): 'low' | 'med' | 'high' | null {
       if (levels.includes('medium') as any || levels.includes('med' as any)) return 'med';
       return 'low';
     }
-  } catch {}
+  } catch (bbErr) { console.warn('[bb-engine:bb-exercise-effect.engine]', bbErr); }
   return null;
 }
 
@@ -80,7 +80,7 @@ function angleClassFor(ex: { id?: string; name?: string }, muscle?: string | nul
   for (const ac of classes) {
     try {
       if (ac.match(ex as any)) return ac.name;
-    } catch {}
+    } catch (bbErr) { console.warn('[bb-engine:bb-exercise-effect.engine]', bbErr); }
   }
   // fallback по имени каталога
   const cat = findCatalog(ex);
@@ -88,7 +88,7 @@ function angleClassFor(ex: { id?: string; name?: string }, muscle?: string | nul
     for (const ac of classes) {
       try {
         if (ac.match(cat as any)) return ac.name;
-      } catch {}
+      } catch (bbErr) { console.warn('[bb-engine:bb-exercise-effect.engine]', bbErr); }
     }
   }
   return null;

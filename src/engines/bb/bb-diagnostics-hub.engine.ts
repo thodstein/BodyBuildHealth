@@ -108,7 +108,7 @@ export function buildBBDiagnosticsReport(input: BBDiagnosticsHubInput): BBDiagno
         angleGaps += strictGaps;
       }
     }
-  } catch {}
+  } catch (bbErr) { console.warn('[bb-engine:bb-diagnostics-hub.engine]', bbErr); }
 
   // volume issues для scoring
   // ВАЖНО: volumeExceeding — это мышцы ВЫШЕ MRV (реальный перегруз). Раньше сюда подавался

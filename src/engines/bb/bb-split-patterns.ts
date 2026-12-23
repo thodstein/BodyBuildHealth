@@ -738,4 +738,4 @@ export function validateSplitPatterns(): string[] {
 try {
   const errs = validateSplitPatterns();
   if (errs.length > 0) console.warn(`[bb-split-patterns] Инвариант нарушен:\n` + errs.join('\n'));
-} catch {}
+} catch (bbErr) { console.warn('[bb-engine:bb-split-patterns]', bbErr); }

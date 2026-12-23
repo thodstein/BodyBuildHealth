@@ -1056,7 +1056,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     <>
       {tab === 'runtime' && (
         <InfoErrorBoundary label="Тренировка">
-          <div className="hub-exec" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="hub-exec ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {/* ── Сейчас / пропущено / далее — над масштабами ── */}
             <ExecSessionBlocks
               buckets={buckets}

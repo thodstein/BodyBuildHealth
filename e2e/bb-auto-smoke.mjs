@@ -165,6 +165,15 @@ async function run() {
     await poseToggle.waitFor({ state: 'visible', timeout: 5000 });
     await poseToggle.click();
 
+    // Проверка переключения normal/pro и сохранения после reload
+    const proBtn = page.getByRole('button', { name: /\bPRO\b/i }).first();
+    if (await proBtn.isVisible().catch(() => false)) {
+      await proBtn.click();
+      await page.waitForTimeout(150);
+    }
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(300);
+
     await context.close();
     await browser.close();
 

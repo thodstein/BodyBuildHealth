@@ -112,7 +112,7 @@ function rankSubstituteCandidates(
     // bonus если canReplace
     try {
       if (curId && canReplace(curId, c.id)) score += 6;
-    } catch {}
+    } catch (bbErr) { console.warn('[bb-engine:bb-exercise-correction.engine]', bbErr); }
     // bonus если профиль lengthened для hypertrophy
     const goal = String(ctx.goal || 'hypertrophy').toLowerCase();
     if ((goal.includes('hypertroph') || goal.includes('mass')) && c.stretchPhase) score += 4;
@@ -226,7 +226,7 @@ export function prescribeCorrections(
     try {
       const spec = tempoFor(character as any, undefined, undefined, ex.name);
       if (spec && typeof spec.notation === 'string' && spec.notation) expected = spec.notation;
-    } catch {}
+    } catch (bbErr) { console.warn('[bb-engine:bb-exercise-correction.engine]', bbErr); }
     out.push({
       type: 'modifyTempo',
       tempo: expected,

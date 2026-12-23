@@ -302,6 +302,6 @@ export function loadActiveBBPlan(): BBPlan | null {
       if (Array.isArray(arr) && arr[0]?.plan?.weeks) return arr[0].plan as BBPlan;
       if (Array.isArray(arr) && arr[0]?.weeks) return arr[0] as BBPlan;
     }
-  } catch {}
+  } catch (bbErr) { console.warn('[bb-engine:bb-diary-feedback.engine]', bbErr); }
   return null;
 }

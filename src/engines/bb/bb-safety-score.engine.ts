@@ -419,7 +419,7 @@ export function calculatePlanSafetyScore(
         try { return jointLoadDiagnosis({ joint: jid, injuries: injuriesToHistory(options.injuries as any), mobilityRestrictions: options.mobilityRestrictions || [], currentPain: options.currentPain || [], jointLimitations: buildJointLimitations(options.injuries as any, options.mobilityRestrictions||[]) as any }); } catch { return null as any; }
       }).filter(Boolean);
       if (jointDiagnoses.length===0) {
-        try { jointDiagnoses = [jointLoadDiagnosis({ joint: 'spine', injuries: [], mobilityRestrictions: options.mobilityRestrictions||[], currentPain: [] } as any)]; } catch {}
+        try { jointDiagnoses = [jointLoadDiagnosis({ joint: 'spine', injuries: [], mobilityRestrictions: options.mobilityRestrictions||[], currentPain: [] } as any)]; } catch (bbErr) { console.warn('[bb-engine:bb-safety-score.engine]', bbErr); }
       }
     } catch { jointDiagnoses = []; }
 

@@ -10676,7 +10676,7 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
               tempo: (ex as any).tempoSpec,
               restSeconds: ex.restSeconds,
             } as any);
-          } catch {}
+          } catch (bbErr) { console.warn('[bb-engine:bb-finalize.engine]', bbErr); }
         }
         const prof: any = (ex as any).executionProfile;
         // Дополняем comment полной инструкцией, даже если уже есть короткий feeder/GVT комментарий
