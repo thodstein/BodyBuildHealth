@@ -117,11 +117,27 @@ export const PlPreBuildPreviewBar: React.FC<{
           <span>80–90% ({pct(stats.z80_90)}%)</span>
           <span>90%+ ({pct(stats.gt90)}%)</span>
         </div>
-        <div style={{ display: 'flex', height: 8, borderRadius: 999, overflow: 'hidden', background: 'var(--surface-3, rgba(255,255,255,0.08))' }}>
-          <div style={{ width: `${pct(stats.lt70)}%`, background: 'var(--accent-cyan, #38bdf8)' }} />
-          <div style={{ width: `${pct(stats.z70_80)}%`, background: 'var(--accent, #00e68a)' }} />
-          <div style={{ width: `${pct(stats.z80_90)}%`, background: 'var(--warning, #ffa502)' }} />
-          <div style={{ width: `${pct(stats.gt90)}%`, background: 'var(--danger, #ff4757)' }} />
+        <div
+          style={{
+            display: 'flex',
+            height: 8,
+            borderRadius: 999,
+            overflow: 'hidden',
+            background: 'var(--surface-3, rgba(255,255,255,0.08))',
+          }}
+        >
+          {stats.lt70 > 0 && (
+            <div style={{ flexGrow: stats.lt70, flexBasis: 0, background: 'var(--accent-cyan, #38bdf8)' }} />
+          )}
+          {stats.z70_80 > 0 && (
+            <div style={{ flexGrow: stats.z70_80, flexBasis: 0, background: 'var(--accent, #00e68a)' }} />
+          )}
+          {stats.z80_90 > 0 && (
+            <div style={{ flexGrow: stats.z80_90, flexBasis: 0, background: 'var(--warning, #ffa502)' }} />
+          )}
+          {stats.gt90 > 0 && (
+            <div style={{ flexGrow: stats.gt90, flexBasis: 0, background: 'var(--danger, #ff4757)' }} />
+          )}
         </div>
       </div>
     </div>

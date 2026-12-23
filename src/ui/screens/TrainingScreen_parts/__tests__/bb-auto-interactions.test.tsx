@@ -20,6 +20,7 @@ import {
   readBbAutoState,
   writeBbAutoState,
 } from '../bb-auto-state-store';
+import { normalizeBbUiMode } from '../useBbPlannerState';
 
 beforeEach(() => {
   try {
@@ -134,5 +135,7 @@ describe('BB-Auto state store persistence (normal / pro toggle)', () => {
     const loaded = readBbAutoState();
     expect(loaded?.uiMode).toBe('pro');
     expect(loaded?.step).toBe('params');
+    expect(normalizeBbUiMode(loaded?.uiMode)).toBe('pro');
+    expect(normalizeBbUiMode('invalid')).toBe('normal');
   });
 });

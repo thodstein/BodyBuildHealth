@@ -56,7 +56,7 @@ import {
   BbCard,
 } from './TrainingScreen_parts/training-ui';
 import { PedInputPanel, PedAdaptationCard } from './TrainingScreen_parts/PedCoursePanel';
-import { AthBadge, AthButton, AthConsentBanner } from '../kit/athletic-ui';
+import { AthBadge, AthButton, AthConsentBanner, AthIcon, AthStepNav } from '../kit/athletic-ui';
 
 import { PLCompetitionTab } from './SRCBBScreen_parts/PLCompetitionTab';
 import { PlPreBuildPreviewBar } from './SRCBBScreen_parts/PlPreBuildPreviewBar';
@@ -297,14 +297,14 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const [mainTab, setMainTab] = useState<Mode>(track === 'bb' ? 'bb' : track === 'pl' ? 'pl' : 'manual');
   const subViewList: Record<Mode, { key: string; label: string }[]> = {
     pl: [
-      ['settings', '1 ⚙️ Настройки'],
-      ['diagnostics', '2 🔧 Корректор движений'],
-      ['plan', '3 📋 План'],
-      ['charts', '4 📊 Графики'],
-      ['reference', '5 📚 Справка и отчёты'],
-      ['competition', '🏁 Соревнования'],
-      ['macro', '🗓 Годовой план'],
-      ['tools', '🔧 Инструменты'],
+      ['settings', 'Настройки'],
+      ['diagnostics', 'Корректор движений'],
+      ['plan', 'План'],
+      ['charts', 'Графики'],
+      ['reference', 'Справка и отчёты'],
+      ['competition', 'Соревнования'],
+      ['macro', 'Годовой план'],
+      ['tools', 'Инструменты'],
     ].map(([k, l]) => ({ key: k, label: l })),
     // Фаза 2: BB/manual/bridge/peak_bb/methods/analytics/prometrics-ветки удалены —
     // SRCBBScreen монтируется только как track='pl' (PlannerPlAuto); ББ живёт в BbAutoConstructor.
@@ -3253,45 +3253,28 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       }}
     >
       {/* Заголовок текущего режима планирования (выбор режима — в навигации блока) */}
-      <div
-        style={{
-          marginBottom: 10,
-          padding: '8px 12px',
-          borderRadius: 12,
-          background: 'var(--accent-dim)',
-          border: '1px solid var(--accent-glow)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)' }}>
-          {mainTab === 'pl'
-            ? '🏆 Силовой цикл (ПЛ)'
-            : mainTab === 'bb'
-              ? '💪 Бодибилдинг (ББ)'
-              : '🛠 Ручной конструктор'}
-        </span>
-        <button type="button"
+      <div className="ath-planner-head">
+        <div className="ath-planner-head__title">
+          <span className="ath-card__icon" aria-hidden="true">
+            <AthIcon name={mainTab === 'pl' ? 'award' : mainTab === 'bb' ? 'dumbbell' : 'sliders'} size={16} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
+              {mainTab === 'pl' ? 'ПЛ-авто · Силовой цикл' : mainTab === 'bb' ? 'Бодибилдинг (ББ)' : 'Ручной конструктор'}
+            </div>
+            <div className="ath-planner-head__meta">Циклы · защита исходника · тапер · помост</div>
+          </div>
+        </div>
+        <AthButton
+          variant="danger"
+          icon="trash"
           onClick={() => setResetAsk(true)}
           title="Сбросить сборку и начать заново"
           aria-label="Начать заново"
-          style={{
-            padding: '5px 10px',
-            borderRadius: 8,
-            fontSize: 11,
-            fontWeight: 700,
-            cursor: 'pointer',
-            border: '1px solid rgba(244,63,94,0.35)',
-            background: 'rgba(244,63,94,0.08)',
-            color: '#fb7185',
-            minHeight: 30,
-            flexShrink: 0,
-          }}
+          style={{ flexShrink: 0, padding: '8px 12px', fontSize: 12 }}
         >
-          🔄 Начать заново
-        </button>
+          Начать заново
+        </AthButton>
       </div>
       {applyPayload && (
         <div data-pl="planner-bridge-consent">
@@ -3334,60 +3317,31 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           {methodNote}
         </div>
       )}
-      {/* sub-view pill nav for PL/BB — компактно, современно */}
+      {/* sub-view step nav for PL/BB — единый компонент AthStepNav с векторными SVG */}
       {mainTab !== 'manual' &&
         subViewList[mainTab].length > 0 &&
         (() => {
-          const list = subViewList[mainTab];
-          const groups: Record<string, string[]> = {
-            СБОРКА: ['settings', 'diagnostics', 'plan'],
-            АНАЛИЗ: ['charts', 'reference'],
-            СИСТЕМА: ['competition', 'macro', 'tools'],
+          const ICON_BY_STEP: Record<string, any> = {
+            settings: 'sliders',
+            diagnostics: 'activity',
+            plan: 'notebook',
+            charts: 'chart',
+            reference: 'bookOpen',
+            competition: 'award',
+            macro: 'clock',
+            tools: 'grid',
           };
-          const groupEndKeys = new Set(
-            Object.values(groups)
-              .map((arr) => (arr as string[])[(arr as string[]).length - 1])
-              .filter(Boolean) as string[],
-          );
           return (
-            <div
-              style={{
-                background: 'linear-gradient(135deg, rgba(24,24,27,0.65), rgba(18,18,22,0.85))',
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: 14,
-                padding: '8px',
-                marginBottom: 12,
-                display: 'flex',
-                gap: 6,
-                overflowX: 'auto' as const,
-                scrollbarWidth: 'none' as const,
-                WebkitOverflowScrolling: 'touch' as const,
-                alignItems: 'center',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.04)',
-              }}
-            >
-              {list.map(({ key, label }) => (
-                <span key={key} style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 as const }}>
-                  <button type="button" style={{ ...PILL(subView === key), flexShrink: 0 as const }} onClick={() => setSubView(key)}>
-                    {label}
-                  </button>
-                  {groupEndKeys.has(key) && key !== list[list.length - 1].key && (
-                    <span
-                      style={{
-                        width: 1,
-                        height: 18,
-                        background: 'linear-gradient(to bottom, transparent, rgba(255,255,255,0.08), transparent)',
-                        flexShrink: 0 as const,
-                        margin: '0 2px',
-                        alignSelf: 'center',
-                      }}
-                    />
-                  )}
-                </span>
-              ))}
-            </div>
+            <AthStepNav
+              ariaLabel="Разделы ПЛ-авто"
+              active={subView}
+              onSelect={setSubView}
+              steps={subViewList[mainTab].map(({ key, label }) => ({
+                id: key,
+                label,
+                icon: ICON_BY_STEP[key] ?? 'dot',
+              }))}
+            />
           );
         })()}
 
@@ -3567,8 +3521,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-                    gap: 6,
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
+                    gap: 8,
+                    alignItems: 'stretch',
                     boxSizing: 'border-box',
                   }}
                 >
@@ -3577,7 +3532,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     const isMain =
                       n.includes('присед') || n.includes('жим') || n.includes('становая') || n.includes('тяга');
                     return (
-                      <div key={e} style={isMain ? { gridColumn: 'span 1' } : {}}>
+                      <div key={e} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
                         <PopupNumber
                           label={e}
                           value={exercisePMs[e] ?? (isMain ? 80 : 0)}

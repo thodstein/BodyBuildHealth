@@ -6,6 +6,7 @@
  * - Live projected Total & DOTS
  */
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   meetAttemptsFor,
   warmupToOpener,
@@ -73,7 +74,7 @@ export const PLMeetDayModal: React.FC<{
 
   if (!open) return null;
 
-  return (
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
@@ -82,18 +83,25 @@ export const PLMeetDayModal: React.FC<{
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 12000,
-        background: 'rgba(6, 8, 12, 0.86)',
+        zIndex: 25000,
+        background: 'rgba(6, 8, 12, 0.88)',
         backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',
-        padding: 12,
+        padding: '12px 12px calc(20px + env(safe-area-inset-bottom, 0px))',
       }}
     >
       <div
         className="ath-card ath-card--elevated"
-        style={{ width: '100%', maxWidth: 520, maxHeight: '90vh', overflowY: 'auto' }}
+        style={{
+          width: '100%',
+          maxWidth: 520,
+          maxHeight: 'calc(100dvh - 32px)',
+          overflowY: 'auto',
+          paddingBottom: 18,
+        }}
       >
         <div className="ath-card__head">
           <span className="ath-card__icon" aria-hidden="true">
@@ -204,4 +212,6 @@ export const PLMeetDayModal: React.FC<{
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };
