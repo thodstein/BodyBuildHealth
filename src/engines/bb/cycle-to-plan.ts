@@ -2031,6 +2031,11 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
         courseIntensity,
         volumeRegime,
       }).maxWorkingSets,
+      equipment: (input as any).equipment,
+      mobilityRestrictions: (input as any).mobilityRestrictions,
+      injuries: (input as any).injuries,
+      excludedExercises: (input as any).excludedExercises,
+      avoidAxialLoad: (input as any).avoidAxialLoad,
     });
   }
   (finalized as any).trainingVolumeMode = (input as any).trainingVolumeMode || 'standard';
@@ -3987,6 +3992,11 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
       onCourse: programOnCourse,
       caps: expandCapsProgram,
       maxWorkingSets: programSessionLimits.maxWorkingSets,
+      equipment: (opts as any).equipment,
+      mobilityRestrictions: (opts as any).mobilityRestrictions,
+      injuries: (opts as any).injuries,
+      excludedExercises: (opts as any).excludedExercises,
+      avoidAxialLoad: (opts as any).avoidAxialLoad,
     });
   }
   (finalized as any).trainingVolumeMode = (opts as any).trainingVolumeMode || 'standard';

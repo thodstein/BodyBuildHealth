@@ -2841,6 +2841,8 @@ export interface BuildSessionParams {
   isPPL?: boolean;
   /** Волна-1.4: accessory-имена в cooldown-окне (жёсткий фильтр пула при наличии альтернатив). */
   cooldownNames?: string[];
+  /** Кол-во подряд мезоциклов на упражнение (штраф за застой ≥2 мезо). */
+  stalenessMap?: Record<string, number>;
   /** Волна-2.7: per-muscle сессионный MRV-потолок (min(perSessionMuscleCap, challengeMrv/freq×tol)). */
   mrvRotByMuscle?: Record<string, number>;
   /** Волна-3.14: эскалация стартового RIR из прошлого мезо (0/1). */
@@ -2920,6 +2922,7 @@ function buildSession(
   tempoProfile?: TempoProfile,
   peds?: string[],
   estradiolPgMl?: number,
+  stalenessMap?: Record<string, number>,
 ): BBSession {
   const character = sched.character as DayCharacter;
   // Интенсивность тренинга → множитель отдыха (плотность/восстановление).
@@ -3479,6 +3482,14 @@ function buildSession(
     // P9-фолбэки и «добор»). Применяется только если альтернатив достаточно
     // (≥ count) — иначе лучше повтор, чем пустая сессия (pool-исчерпание).
     // Primary не трогаем: база стабильна по фазе (контракт bb-rotation).
+    if (stalenessMap && Object.keys(stalenessMap).length > 0) {
+      pool = pool
+        .map((e: any) => {
+          const runs = stalenessMap[String(e.name || '').trim().toLowerCase()] ?? 0;
+          return runs >= 2 ? { ...e, _score: (e._score || 0) - Math.min(12, 4 * (runs - 1)) } : e;
+        })
+        .sort((a: any, b: any) => (b._score || 0) - (a._score || 0));
+    }
     if (cooldownNames.length > 0 && role === 'accessory') {
       const fresh = pool.filter((e) => !cooldownNames.includes(e.name));
       if (fresh.length >= Math.max(2, exerciseCount)) pool = fresh;
@@ -4683,6 +4694,7 @@ export function buildSessionWithParams(p: BuildSessionParams): BBSession {
     p.tempoProfile,
     p.peds,
     p.estradiolPgMl,
+    p.stalenessMap,
   );
 }
 
@@ -5862,6 +5874,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
           .toLowerCase()
           .includes('ppl'),
         cooldownNames,
+        stalenessMap: mesoProgression?.exerciseStaleness,
         rirEscalation: mesoProgression?.rirEscalation ?? 0,
         goal: input.goal,
         volumeRegime,

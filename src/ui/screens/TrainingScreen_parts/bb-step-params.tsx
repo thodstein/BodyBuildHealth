@@ -721,7 +721,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
         desc="Генерик-сплит — полная авто-генерация по вашим параметрам. Программы — готовый цикл/программа из библиотеки: «точно» (дословно) или «адаптировать» под профиль."
       >
         <div style={{ display: 'flex', gap: 6 }}>
-          <button
+          <button type="button"
             onClick={() => setPlanMode('generic_split')}
             style={{
               flex: 1,
@@ -737,7 +737,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           >
             🧩 Генерик-сплит (авто-генерация)
           </button>
-          <button
+          <button type="button"
             onClick={() => setPlanMode('programs')}
             style={{
               flex: 1,
@@ -758,7 +758,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
         {isPrograms && (
           <>
             <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-              <button
+              <button type="button"
                 onClick={() => setBbSource('cycle')}
                 style={{
                   flex: 1,
@@ -774,7 +774,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               >
                 📋 ПРОФ-цикл
               </button>
-              <button
+              <button type="button"
                 onClick={() => setBbSource('program')}
                 style={{
                   flex: 1,
@@ -932,7 +932,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 🔒 Режим конвертации программы
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
-                <button
+                <button type="button"
                   onClick={() => setBbAdaptMode('faithful')}
                   style={{
                     flex: 1,
@@ -948,7 +948,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 >
                   🎯 Точно по программе
                 </button>
-                <button
+                <button type="button"
                   onClick={() => setBbAdaptMode('adapt')}
                   style={{
                     flex: 1,
@@ -1034,7 +1034,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           📊 Откалибровать MEV по дневнику (8 нед)
         </button>
         {!mevCal ? (
-          <button style={{ ...BTN, width: '100%' }} onClick={startMEVCalibration}>
+          <button type="button" style={{ ...BTN, width: '100%' }} onClick={startMEVCalibration}>
             🧪 Запустить калибровку MEV
           </button>
         ) : (
@@ -1090,14 +1090,14 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                     ⚠ Сигнал деградации — MEV зафиксируется на прошлой неделе (если это 2-я подряд).
                   </div>
                 )}
-                <button style={{ ...BTN, width: '100%' }} onClick={commitMEVWeek}>
+                <button type="button" style={{ ...BTN, width: '100%' }} onClick={commitMEVWeek}>
                   📈 Записать неделю
                 </button>
               </div>
             )}
             <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
               {!isMEVCalibrationComplete(mevCal) && (
-                <button
+                <button type="button"
                   style={{ ...BTN_GHOST, flex: 1, fontSize: 10 }}
                   onClick={() => {
                     const r = resolveMEVAfterCalibration(mevCal);
@@ -1109,7 +1109,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   ✅ Завершить сейчас
                 </button>
               )}
-              <button style={{ ...BTN_GHOST, flex: 1, fontSize: 10 }} onClick={resetMEVCalibration}>
+              <button type="button" style={{ ...BTN_GHOST, flex: 1, fontSize: 10 }} onClick={resetMEVCalibration}>
                 🗑 Сбросить
               </button>
             </div>
@@ -1259,7 +1259,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               </span>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
-              <button
+              <button type="button"
                 onClick={() => setTrainingVolumeMode('standard')}
                 style={{
                   flex: 1,
@@ -1275,7 +1275,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               >
                 Обычный
               </button>
-              <button
+              <button type="button"
                 onClick={() => {
                   if (bbLevel === 'beginner' && peds.length === 0)
                     flash(
@@ -1360,7 +1360,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 : ''}
             </div>
             {isGeneric && setVolumeWave ? (
-              <button
+              <button type="button"
                 onClick={() => setVolumeWave((v) => !v)}
                 style={{
                   ...NOTE,
@@ -1738,7 +1738,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 {WEAK_GROUPS.map(([id, l]) => {
                   const on = dupMuscles.includes(id);
                   return (
-                    <button
+                    <button type="button"
                       key={id}
                       onClick={() => setDupMuscles(on ? dupMuscles.filter((x) => x !== id) : [...dupMuscles, id])}
                       style={{
@@ -1921,7 +1921,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 style={{ width: 55, ...IN }}
               />
             </label>
-            <button
+            <button type="button"
               onClick={() => {
                 setLabMultOverride(null);
                 setRecoveryOverride(null);
@@ -2193,7 +2193,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             ).map(([id, label]) => {
               const on = bbEquipment.includes(id);
               return (
-                <button
+                <button type="button"
                   key={id}
                   onClick={() =>
                     setBbEquipment((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -2229,7 +2229,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
               {PLATE_SET_PRESETS.map((p) => (
-                <button
+                <button type="button"
                   key={p.id}
                   onClick={() => setPlatePreset(p.id)}
                   style={{
@@ -2497,7 +2497,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               {WEAK_GROUPS.map(([id, l]) => {
                 const on = rehabMuscles.includes(id);
                 return (
-                  <button
+                  <button type="button"
                     key={id}
                     onClick={() => setRehabMuscles(on ? rehabMuscles.filter((x) => x !== id) : [...rehabMuscles, id])}
                     style={{
@@ -2572,7 +2572,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               ).map((r) => {
                 const active = mobilityRestrictions.includes(r.id);
                 return (
-                  <button
+                  <button type="button"
                     key={r.id}
                     onClick={() =>
                       setMobilityRestrictions((prev) => (active ? prev.filter((x) => x !== r.id) : [...prev, r.id]))

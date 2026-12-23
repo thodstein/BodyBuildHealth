@@ -177,7 +177,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
               <span style={{ color: 'var(--text, #fff)' }}>{label}</span>
               <div style={{ display: 'flex', gap: 3 }}>
                 {[1, 2, 3, 4, 5].map((v) => (
-                  <button
+                  <button type="button"
                     key={v}
                     onClick={() => setTestRatings((r: any) => ({ ...r, [key]: v }))}
                     style={{
@@ -207,7 +207,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
             onCommit={setTestWeightDelta}
             style={{ width: 70, ...IN }}
           />
-          <button
+          <button type="button"
             style={{
               ...BTN_GHOST,
               borderColor: 'var(--accent-purple, #a855f7)',
@@ -417,7 +417,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                   <span>Наполненность (1=плоско):</span>
                   <span style={{ display: 'flex', gap: 3 }}>
                     {[1, 2, 3, 4, 5].map((v) => (
-                      <button
+                      <button type="button"
                         key={v}
                         onClick={() => setLiveFull(v)}
                         style={{
@@ -438,7 +438,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                   <span>Вода ушла (5=ушла):</span>
                   <span style={{ display: 'flex', gap: 3 }}>
                     {[1, 2, 3, 4, 5].map((v) => (
-                      <button
+                      <button type="button"
                         key={v}
                         onClick={() => setLiveWater(v)}
                         style={{
@@ -488,7 +488,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                         ['spill', '💧 Залило'],
                       ] as const
                     ).map(([v, label]) => (
-                      <button
+                      <button type="button"
                         key={v}
                         onClick={() => {
                           setLiveVisual(v);
@@ -510,7 +510,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                         {label}
                       </button>
                     ))}
-                    <button
+                    <button type="button"
                       data-bb="recarb-apply"
                       onClick={() => {
                         try {
@@ -556,7 +556,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                       🔄 Пересчитать load-дни
                     </button>
                     {prepPlan.peakWeek.visualAdjust && (
-                      <button
+                      <button type="button"
                         data-bb="recarb-reset"
                         onClick={() => {
                           try {
@@ -635,7 +635,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
         {/* 🧠 PRO-3 Э12: прайминг D-2/D-1 */}
         {prepApplied && builtPlan && (
           <div style={{ marginBottom: 10 }}>
-            <button
+            <button type="button"
               data-bb="peak-prime"
               onClick={() => {
                 try {
@@ -968,7 +968,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
             {(weightAdvice.adjustCalories !== 0 || weightAdvice.adjustCardioMin !== 0) && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                 {weightAdvice.adjustCalories !== 0 && (
-                  <button
+                  <button type="button"
                     style={{ ...BTN_GHOST, borderColor: 'var(--info, #60a5fa)', color: 'var(--info, #60a5fa)' }}
                     onClick={() => handleApplyWeightAdjustment(weightAdvice.adjustCalories, 0)}
                   >
@@ -978,7 +978,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                   </button>
                 )}
                 {weightAdvice.adjustCardioMin !== 0 && (
-                  <button
+                  <button type="button"
                     style={{ ...BTN_GHOST, borderColor: 'var(--success, #34d399)', color: 'var(--success, #34d399)' }}
                     onClick={() => handleApplyWeightAdjustment(0, weightAdvice.adjustCardioMin)}
                   >
@@ -1042,7 +1042,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
           {PREP_CHECKIN_ITEMS.map((label: any, i: any) => {
             const checked = !!prepCheckin[`${isoToday()}_${i}`];
             return (
-              <button
+              <button type="button"
                 key={label}
                 onClick={() => togglePrepCheckin(i)}
                 style={{
@@ -1097,7 +1097,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                 ).map(([track, label, sub]) => {
                   const active = (prepPlan.postShowTrack ?? 'recovery') === track;
                   return (
-                    <button
+                    <button type="button"
                       key={track}
                       onClick={() => {
                         const next = { ...prepPlan, postShowTrack: track, updatedAt: new Date().toISOString() };
@@ -1255,11 +1255,11 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
               }}
             >
               <span>Нед:</span>
-              <button style={BTN_GHOST} onClick={() => setPostLogWeek((w: any) => Math.max(1, w - 1))}>
+              <button type="button" style={BTN_GHOST} onClick={() => setPostLogWeek((w: any) => Math.max(1, w - 1))}>
                 −
               </button>
               <b style={{ minWidth: 18, textAlign: 'center' }}>{postLogWeek}</b>
-              <button style={BTN_GHOST} onClick={() => setPostLogWeek((w: any) => Math.min(12, w + 1))}>
+              <button type="button" style={BTN_GHOST} onClick={() => setPostLogWeek((w: any) => Math.min(12, w + 1))}>
                 +
               </button>
               <input
@@ -1281,7 +1281,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
               <span>Голод:</span>
               <span style={{ display: 'flex', gap: 3 }}>
                 {[1, 2, 3, 4, 5].map((v) => (
-                  <button
+                  <button type="button"
                     key={v}
                     onClick={() => setPostLogHunger(v)}
                     style={{
@@ -1318,7 +1318,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                 onChange={(e) => setPostLogStrength(e.target.value)}
                 style={{ width: 64, ...IN }}
               />
-              <button
+              <button type="button"
                 style={{ ...BTN_GHOST, borderColor: 'var(--success, #22c55e)', color: 'var(--success, #4ade80)' }}
                 onClick={() => {
                   savePostShowEntry(prepPlan.id, {
@@ -1345,7 +1345,7 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                 {entries.map((e) => (
                   <span key={e.week} style={{ marginRight: 8 }}>
                     Н{e.week}: {e.weightKg ? `${e.weightKg} кг` : '—'}
-                    <button
+                    <button type="button"
                       onClick={() => {
                         removePostShowEntry(prepPlan.id, e.week);
                         setPostLogTick((t: any) => t + 1);
@@ -1560,43 +1560,43 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
       )}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-        <button style={BTN_GHOST} onClick={() => handleExtendPrep(1)}>
+        <button type="button" style={BTN_GHOST} onClick={() => handleExtendPrep(1)}>
           ➕ Неделя подготовки
         </button>
-        <button style={BTN_GHOST} onClick={() => handleExtendPrep(-1)}>
+        <button type="button" style={BTN_GHOST} onClick={() => handleExtendPrep(-1)}>
           ➖ Неделя подготовки
         </button>
-        <button
+        <button type="button"
           style={{ ...BTN_GHOST, borderColor: 'var(--success, #22c55e)', color: 'var(--success, #22c55e)' }}
           onClick={handlePrintPrepSummary}
         >
           🖨 Сводка prep (PDF)
         </button>
-        <button
+        <button type="button"
           style={{ ...BTN_GHOST, borderColor: 'var(--info, #60a5fa)', color: 'var(--info, #60a5fa)' }}
           onClick={handleExportPrepIcs}
         >
           📅 Фазы (.ics)
         </button>
-        <button
+        <button type="button"
           style={{ ...BTN_GHOST, borderColor: 'var(--accent-purple, #a78bfa)', color: 'var(--accent-purple, #a78bfa)' }}
           onClick={handleExportPrepJson}
         >
           📥 JSON тренеру
         </button>
-        <button
+        <button type="button"
           style={{ ...BTN_GHOST, borderColor: 'var(--warning, #f59e0b)', color: 'var(--warning, #f59e0b)' }}
           onClick={handleExportWeeklyReport}
         >
           📥 Отчёт тренеру
         </button>
-        <button
+        <button type="button"
           style={{ ...BTN_GHOST, borderColor: 'var(--warning, #f59e0b)', color: 'var(--warning, #f59e0b)' }}
           onClick={handleExportCheckinsCsv}
         >
           📥 Чек-ины (CSV)
         </button>
-        <button
+        <button type="button"
           style={{ ...BTN_GHOST, borderColor: 'var(--accent-pink, #ec4899)', color: 'var(--accent-pink, #ec4899)' }}
           onClick={() => setStep('adjust')}
         >

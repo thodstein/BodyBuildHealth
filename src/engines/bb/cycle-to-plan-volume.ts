@@ -17,6 +17,8 @@ import {
 } from './bb-volume.engine';
 import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
 import { trueMuscleOf } from '../movement-pattern';
+import { isMobilityRestricted, resolveInjurySyndromeFilters } from './bb-mobility.engine';
+import { isAxialLoadExercise } from '../exercise-selector.engine';
 
 export const COMPOSITE_TARGET_KEYS: ReadonlySet<string> = new Set(['shoulders', 'arms', 'legs', 'core', 'delts']);
 
@@ -171,11 +173,43 @@ export function expandPlanToTargets(
     onCourse?: boolean;
     maxWorkingSets?: number;
     caps?: Record<string, number>;
+    equipment?: string[];
+    mobilityRestrictions?: string[];
+    injuries?: any[];
+    excludedExercises?: string[];
+    avoidAxialLoad?: boolean;
   },
 ): void {
   const yrs = opts.trainingYears ?? 0;
   const onCourse = !!opts.onCourse;
   const caps = opts.caps || {};
+  const snap: any = (plan as any).inputSnapshot || {};
+  const baseMob: string[] = Array.isArray(opts.mobilityRestrictions)
+    ? opts.mobilityRestrictions
+    : Array.isArray(snap.mobilityRestrictions)
+      ? snap.mobilityRestrictions
+      : [];
+  const rawInjuries: any[] = Array.isArray(opts.injuries)
+    ? opts.injuries
+    : Array.isArray(snap.injuries)
+      ? snap.injuries
+      : [];
+  const baseDate = String((plan as any).planStartWeek || snap.planStartWeek || '2026-01-01').slice(0, 10);
+  const synFilters = resolveInjurySyndromeFilters(rawInjuries, baseDate, baseMob);
+  const effMob = synFilters.mobilityRestrictions;
+  const bannedNeedles = synFilters.syndromeBannedNeedles.map((s) => s.toLowerCase());
+  const effAvoidAxial = Boolean(opts.avoidAxialLoad ?? snap.avoidAxialLoad ?? synFilters.avoidAxialLoad) || synFilters.avoidAxialLoad;
+  const exclIds = new Set<string>(
+    [
+      ...(Array.isArray(opts.excludedExercises) ? opts.excludedExercises : []),
+      ...(Array.isArray(snap.excludedExercises) ? snap.excludedExercises : []),
+    ].map((x) => String(x || '').trim().toLowerCase()),
+  );
+  const exclMuscles = new Set<string>(
+    rawInjuries
+      .filter((inj: any) => inj && inj.exclude !== false && (!inj.to || String(inj.to) >= baseDate))
+      .map((inj: any) => String(inj.muscle || '').trim().toLowerCase()),
+  );
   for (const week of plan.weeks) {
     const w = week as any;
     if (
@@ -206,13 +240,19 @@ export function expandPlanToTargets(
       );
       if (!exs.length) {
         // Автодобор пропущенной мышцы (если в исходной программе не было ни одного слота для неё).
-        if (!COMPOSITE_TARGET_KEYS.has(muscle) && week.sessions.length > 0) {
-          const eqFilter = Array.isArray((opts as any).equipment) ? (opts as any).equipment.map((x: any) => String(x).toLowerCase()) : [];
+        if (!COMPOSITE_TARGET_KEYS.has(muscle) && !exclMuscles.has(muscle) && week.sessions.length > 0) {
+          const eqFilter = Array.isArray(opts.equipment) ? opts.equipment.map((x: any) => String(x).toLowerCase()) : [];
           const pick = (EXERCISE_CATALOG as any[]).find((c) => {
             if (!c || !c.name) return false;
             const tm = String(trueMuscleOf(c) || c.group || '').toLowerCase();
             if (tm !== muscle && String(c.group || '').toLowerCase() !== muscle) return false;
             if (String(c.jointStress || '') === 'high') return false;
+            const cId = String(c.id || '').trim().toLowerCase();
+            const cNameLow = String(c.name || '').trim().toLowerCase();
+            if ((cId && exclIds.has(cId)) || (cNameLow && exclIds.has(cNameLow))) return false;
+            if (effAvoidAxial && isAxialLoadExercise(c)) return false;
+            if (effMob.length > 0 && isMobilityRestricted(c, effMob)) return false;
+            if (bannedNeedles.length > 0 && bannedNeedles.some((needle) => cNameLow.includes(needle))) return false;
             if (eqFilter.length > 0) {
               const cEq = Array.isArray(c.equipment) ? c.equipment : [String(c.equipment || '')];
               const ok = cEq.some((q: string) => q === 'bodyweight' || eqFilter.includes(String(q).toLowerCase()));

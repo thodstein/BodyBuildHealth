@@ -207,7 +207,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
           const labels = ['1 Атлет', '2 Кондиция', '3 Стратегии', '4 Trial', '5 Preview'] as const;
           const active = contestWizard === n;
           return (
-            <button
+            <button type="button"
               key={n}
               onClick={() => setContestWizard(n as any)}
               style={{
@@ -391,25 +391,25 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Опыт (лет):</span>
-              <button style={BTN_GHOST} onClick={() => setPrepExperience(Math.max(0, (prepExperience ?? 0) - 1))}>
+              <button type="button" style={BTN_GHOST} onClick={() => setPrepExperience(Math.max(0, (prepExperience ?? 0) - 1))}>
                 −
               </button>
               <b style={{ fontSize: 13, color: 'var(--text, #fff)', minWidth: 18, textAlign: 'center' }}>
                 {prepExperience ?? 0}
               </b>
-              <button style={BTN_GHOST} onClick={() => setPrepExperience(Math.min(10, (prepExperience ?? 0) + 1))}>
+              <button type="button" style={BTN_GHOST} onClick={() => setPrepExperience(Math.min(10, (prepExperience ?? 0) + 1))}>
                 +
               </button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Гликоген (1-10):</span>
-              <button style={BTN_GHOST} onClick={() => setPrepGlycogenLevel(Math.max(1, (prepGlycogenLevel ?? 5) - 1))}>
+              <button type="button" style={BTN_GHOST} onClick={() => setPrepGlycogenLevel(Math.max(1, (prepGlycogenLevel ?? 5) - 1))}>
                 −
               </button>
               <b style={{ fontSize: 13, color: 'var(--text, #fff)', minWidth: 18, textAlign: 'center' }}>
                 {prepGlycogenLevel ?? 5}
               </b>
-              <button
+              <button type="button"
                 style={BTN_GHOST}
                 onClick={() => setPrepGlycogenLevel(Math.min(10, (prepGlycogenLevel ?? 5) + 1))}
               >
@@ -470,7 +470,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
                         : '1px solid rgba(255,255,255,0.06)',
                   }}
                 >
-                  <button
+                  <button type="button"
                     onClick={() => setPrepMainCompetitionId(c.id === prepMainCompetitionId ? undefined : c.id)}
                     style={{
                       fontSize: 12,
@@ -534,7 +534,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
                       fontSize: 10,
                     }}
                   />
-                  <button
+                  <button type="button"
                     onClick={() => {
                       setPrepCompetitions((prev: any) => (prev || []).filter((x: any) => x.id !== c.id));
                       if (c.id === prepMainCompetitionId) setPrepMainCompetitionId(undefined);
@@ -559,7 +559,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               Одно шоу — дата выше. Добавьте старты для мульти-пика A/B/C.
             </div>
           )}
-          <button
+          <button type="button"
             onClick={() =>
               setPrepCompetitions((prev: any) => [
                 ...(prev || []),
@@ -596,7 +596,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
         <div style={{ display: contestWizard === 3 ? 'block' : 'none' }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
             <span style={{ ...SMALL }}>Недели подготовки:</span>
-            <button
+            <button type="button"
               style={BTN_GHOST}
               onClick={() =>
                 prepPlan ? handleExtendPrep(-1) : setPrepWeeks((w: number) => Math.max(1, (w || 12) - 1))
@@ -607,7 +607,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
             <b style={{ fontSize: 15, color: 'var(--text, #fff)', minWidth: 28, textAlign: 'center' }}>
               {prepPlan ? prepPlan.preparation.weeks : prepWeeks}
             </b>
-            <button
+            <button type="button"
               style={BTN_GHOST}
               onClick={() =>
                 prepPlan ? handleExtendPrep(1) : setPrepWeeks((w: number) => Math.min(52, (w || 12) + 1))
@@ -616,13 +616,13 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               +
             </button>
             <span style={{ ...SMALL, marginLeft: 10 }}>Недели taper (1-4):</span>
-            <button style={BTN_GHOST} onClick={() => setPrepTaperWeeks((w: any) => Math.max(1, w - 1))}>
+            <button type="button" style={BTN_GHOST} onClick={() => setPrepTaperWeeks((w: any) => Math.max(1, w - 1))}>
               −
             </button>
             <b style={{ fontSize: 15, color: 'var(--text, #fff)', minWidth: 24, textAlign: 'center' }}>
               {prepTaperWeeks}
             </b>
-            <button style={BTN_GHOST} onClick={() => setPrepTaperWeeks((w: any) => Math.min(4, w + 1))}>
+            <button type="button" style={BTN_GHOST} onClick={() => setPrepTaperWeeks((w: any) => Math.min(4, w + 1))}>
               +
             </button>
           </div>
@@ -669,7 +669,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
                 </div>
               )}
               <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                <button style={BTN_GHOST} onClick={handleApplyAdaptiveTaper}>
+                <button type="button" style={BTN_GHOST} onClick={handleApplyAdaptiveTaper}>
                   Применить: {adaptiveTaper.rec.weeksOut} нед{adaptiveTaper.rec.volumeMult < 1 ? ' · ×0.85' : ''}
                 </button>
               </div>
@@ -683,7 +683,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               <div style={{ ...SMALL, marginBottom: 4 }}>💧 Вода</div>
               <div style={{ display: 'flex', gap: 6 }}>
                 {(['stable', 'tapered', 'high'] as WaterStrategy[]).map((m) => (
-                  <button
+                  <button type="button"
                     key={m}
                     onClick={() => setPrepWaterMode(m)}
                     style={{
@@ -706,7 +706,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               <div style={{ ...SMALL, marginBottom: 4 }}>🧂 Натрий</div>
               <div style={{ display: 'flex', gap: 6 }}>
                 {(['stable', 'tapered'] as SodiumStrategy[]).map((m) => (
-                  <button
+                  <button type="button"
                     key={m}
                     onClick={() => setPrepSodiumMode(m)}
                     style={{
@@ -725,7 +725,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               <div style={{ ...SMALL, marginBottom: 4 }}>🍚 Карб-загрузка</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {(['back', 'moderate', 'front', 'undulating', 'linear', 'direct'] as CarbLoadStrategy[]).map((m) => (
-                  <button
+                  <button type="button"
                     key={m}
                     onClick={() => setPrepCarbMode(m)}
                     data-bb={`carb-${m}`}
@@ -800,7 +800,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               <div style={{ ...SMALL, marginBottom: 4 }}>🏋️ Протокол (Библиотека)</div>
               <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
                 {(['bb', 'classic', 'pl'] as PeakingProtocol[]).map((m) => (
-                  <button
+                  <button type="button"
                     key={m}
                     onClick={() => setPrepTrainingProtocol(m)}
                     style={{
@@ -835,7 +835,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               <div style={{ ...SMALL, marginBottom: 4 }}>🏋️ Режим подготовки</div>
               <div style={{ display: 'flex', gap: 6 }}>
                 {([1.0, 0.85] as number[]).map((m) => (
-                  <button
+                  <button type="button"
                     key={m}
                     onClick={() => setPrepVolumeMode(m)}
                     style={{
@@ -918,7 +918,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
           расширяется автоматически — при необходимости добавьте недели подготовки.
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
+          <button type="button"
             style={{
               ...BTN,
               flex: 1,
@@ -930,10 +930,10 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
           >
             {prepBusy ? 'Собираю…' : prepApplied ? '🔄 Пересобрать и применить' : '🏁 Собрать contest prep и применить'}
           </button>
-          <button style={BTN_GHOST} onClick={() => assembleContestPrep(false)} disabled={prepBusy || !builtPlan}>
+          <button type="button" style={BTN_GHOST} onClick={() => assembleContestPrep(false)} disabled={prepBusy || !builtPlan}>
             💾 Только сохранить настройки
           </button>
-          <button style={BTN_GHOST} onClick={() => setStep('adjust')}>
+          <button type="button" style={BTN_GHOST} onClick={() => setStep('adjust')}>
             Пропустить →
           </button>
         </div>
@@ -959,7 +959,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
             Сначала настройте параметры на шагах 1–3 и нажмите «🏁 Собрать contest prep и применить» — после сборки
             откроются кривая тапера, пик-неделя, пробный прогон и экспорт.
           </div>
-          <button style={BTN_GHOST} onClick={() => setContestWizard(1 as any)}>
+          <button type="button" style={BTN_GHOST} onClick={() => setContestWizard(1 as any)}>
             ← Перейти к шагу 1 (Параметры)
           </button>
         </div>
@@ -1529,7 +1529,7 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
               {(() => {
                 const on = prepPlan.preparation.refeedPattern === '2d';
                 return (
-                  <button
+                  <button type="button"
                     data-bb="refeed-2d"
                     aria-pressed={on}
                     onClick={() => {
@@ -1845,7 +1845,7 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                     ['na', 'н/п'],
                   ] as const
                 ).map(([v, l]) => (
-                  <button
+                  <button type="button"
                     key={v}
                     data-bb="wk-cycle"
                     onClick={() => setWkCycle(wkCycle === v ? '' : v)}
@@ -1874,7 +1874,7 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
               onChange={(e) => setWkNote(e.target.value)}
               style={{ flex: '1 1 120px', ...IN }}
             />
-            <button style={BTN_GHOST} onClick={handleSaveWeekCheckin}>
+            <button type="button" style={BTN_GHOST} onClick={handleSaveWeekCheckin}>
               💾 Чек-ин
             </button>
           </div>

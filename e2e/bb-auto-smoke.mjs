@@ -147,6 +147,12 @@ async function run() {
     // Сборка плана → Шаг 4
     await page.getByText('Собрать план', { exact: false }).first().click();
     await page.getByText('Шаг 4: План', { exact: false }).first().waitFor({ state: 'visible', timeout: 20000 });
+    // Проверяем, что план реально содержит карточки дней с упражнениями
+    await page.locator('[data-bb="start-day-0"]').first().waitFor({ state: 'visible', timeout: 10000 });
+    const hasSavedPlan = await page.evaluate(() => Boolean(localStorage.getItem('he_bb_auto_state_v1')));
+    if (!hasSavedPlan) {
+      throw new Error('Expected he_bb_auto_state_v1 to be persisted after building plan');
+    }
 
     // Contest Prep → Визуальный чек-ин и переключатель BlazePose
     await page.getByText('Contest prep', { exact: false }).first().click();
