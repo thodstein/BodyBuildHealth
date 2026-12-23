@@ -82,7 +82,7 @@ async function main() {
     await dismissIntroIfPresent(page);
 
     // 1. Переключаемся на экран «Питание» и открываем «Мой рацион»
-    await page.getByText('Питание', { exact: false }).first().click();
+    await page.locator('[data-tab="nutrition"]').first().click();
     await dismissIntroIfPresent(page);
 
     const rationCard = page.getByText('Мой рацион', { exact: false }).first();

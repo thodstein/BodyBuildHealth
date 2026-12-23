@@ -111,7 +111,7 @@ formatLogProgressText(report): string
 Если `logs` не переданы, карточка читает `loadSessionLog()` (в `try/catch`) и перечитывает по кнопке
 «🔄 Обновить» (`data-ss="log-progress-refresh"`); `onOpenRunner` показывает кнопку «🏋 К тренировке»
 (`data-ss="log-progress-open-runner"`). `SectionCard` с `collapsible`, `lazyBody`, `defaultOpen=undefined→false`;
-корень `data-ss="log-progress"`, summary `${сетов} сетов · make ${%}` / `журнал пуст`.
+корень `data-ss="log-progress"`, summary `${сетов} сетов · make ${pct}%` / `журнал пуст`.
 
 Блоки: `log-progress-empty` (`role=status`), `log-progress-total` (`role=status`), `log-progress-7d`,
 `log-progress-bands`/`log-progress-band[data-band]`, `log-progress-lifts`/`log-progress-lift[data-ex]`,
