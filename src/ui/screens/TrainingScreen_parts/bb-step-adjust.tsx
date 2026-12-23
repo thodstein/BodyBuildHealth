@@ -1502,14 +1502,21 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   border: '1px solid rgba(56,189,248,0.22)',
                 }}
               >
-                <div style={{ fontSize: 10, fontWeight: 800, color: '#7dd3fc', marginBottom: 4 }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--info, #7dd3fc)', marginBottom: 4 }}>
                   📊 Живой объём недели {safeWeekSel} (сеты / MRV)
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                   {items.map(([m, sets]) => {
                     const mrv = Number(mrvMap[m]) || 20;
                     const ratio = mrv > 0 ? sets / mrv : 0;
-                    const col = ratio > 1.0 ? '#fda4af' : ratio >= 0.8 ? '#7dd3fc' : ratio >= 0.45 ? '#4ade80' : '#fcd34d';
+                    const col =
+                      ratio > 1.0
+                        ? 'var(--danger, #fda4af)'
+                        : ratio >= 0.8
+                          ? 'var(--info, #7dd3fc)'
+                          : ratio >= 0.45
+                            ? 'var(--success, #4ade80)'
+                            : 'var(--warning, #fcd34d)';
                     return (
                       <span
                         key={m}
@@ -1519,7 +1526,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                           padding: '3px 7px',
                           borderRadius: 8,
                           background: 'rgba(255,255,255,0.04)',
-                          border: `1px solid ${col}55`,
+                          border: `1px solid ${col}`,
                           color: col,
                         }}
                       >
@@ -2066,9 +2073,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, technique: on ? 'none' : tid } })}
                                   style={{
                                     minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700,
-                                    border: on ? '1px solid #c084fc' : '1px solid rgba(255,255,255,0.12)',
+                                    border: on ? '1px solid var(--accent-purple, #c084fc)' : '1px solid rgba(255,255,255,0.12)',
                                     background: on ? 'rgba(192,132,252,0.22)' : 'rgba(255,255,255,0.04)',
-                                    color: on ? '#f3e8ff' : '#fff',
+                                    color: on ? 'var(--text, #f3e8ff)' : 'var(--text, #fff)',
                                   }}
                                 >
                                   {lbl}
@@ -2087,9 +2094,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, supersetWith: on ? 'none' : nextName } })}
                                   style={{
                                     minHeight: 44, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 10, fontWeight: 700,
-                                    border: on ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.12)',
+                                    border: on ? '1px solid var(--accent, #00e68a)' : '1px solid rgba(255,255,255,0.12)',
                                     background: on ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.04)',
-                                    color: on ? '#00e68a' : '#fff',
+                                    color: on ? 'var(--accent, #00e68a)' : 'var(--text, #fff)',
                                   }}
                                 >
                                   🔗 Суперсет ↓

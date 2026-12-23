@@ -138,20 +138,12 @@ export function extractMesocycleProgression(
   // Volume progression: +1-2 сета per muscle (зависит от level и goal)
   const baseDelta = goal === 'cut' ? 0 : goal === 'maintenance' ? 0 : level === 'beginner' ? 1 : level === 'enhanced' ? 2 : 1;
   // G10: кумулятивная дельта по серии мезоциклов + предохранитель по коридору
-  // (MRV-MEV). Дедуплицируем по ссылке/подписи, чтобы previousPlan не считался дважды.
-  const planSig = (p: BBPlan): string => {
-    const id = (p as any).id || (p as any).savedAt || '';
-    const firstNames = (p.weeks?.[0]?.sessions || []).flatMap((s) => (s.exercises || []).map((e) => e.name)).slice(0, 6).join('|');
-    return `${id}:${p.weeks?.length || 0}:${firstNames}`;
-  };
-  const seenSigs = new Set<string>();
+  // (MRV-MEV). Дедуплицируем строго по ссылке, чтобы повторный previousPlan не
+  // считался дважды, но отдельные планы-мезоциклы (даже с одинаковым шаблоном) суммировались.
   const series: BBPlan[] = [];
   for (const p of [previousPlan, ...(Array.isArray(priorPlans) ? priorPlans : [])]) {
     if (!p || !Array.isArray(p.weeks)) continue;
     if (series.includes(p)) continue;
-    const sig = planSig(p);
-    if (sig !== ':0:' && seenSigs.has(sig)) continue;
-    seenSigs.add(sig);
     series.push(p);
     if (series.length >= 12) break;
   }
