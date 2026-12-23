@@ -8,8 +8,7 @@ import {
   cardioCycleSummary, buildCardioSummaryText, cardioCycleToUserProgram, CARDIO_GOAL_LABELS,
   buildCardioTcx, buildCardioZwo, cardioCtlSeries,
   loadCardioCycles, cardioYearPlan, buildCardioYearText,
-  type CardioCycle, type CardioScenario,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle, type CardioScenario } from '../../../engines/lms/cardio.engine';
 import { publishCardioKcalContract } from '../../../engines/lms/cardio-nutrition-contract.engine';
 import { SPORT_LABELS, type CardioLink, type CardioLinkSport } from '../../../engines/lms/cardio-bridge';
 import { applyToPlanner } from './planner-bridge';
@@ -25,8 +24,7 @@ import type { ApkShareOutcome } from '../../../core/apk-share';
 const GOAL_COLOR: Record<string, string> = {
   health: '#22c55e', mass: '#3b82f6', cut: '#f59e0b', recomp: '#a78bfa',
   maintenance: '#8b5cf6', recovery: '#71717a',
-  bb_prep: '#ec4899', pl_prep: '#06b6d4', bb_taper: '#ef4444',
-};
+  bb_prep: '#ec4899', pl_prep: '#06b6d4', bb_taper: '#ef4444' };
 
 export const CardioManageStep: React.FC<{
   cycle: CardioCycle | null;
@@ -204,7 +202,7 @@ export const CardioManageStep: React.FC<{
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <SectionCard title="🔗 Силовой план (ссылка, не копия)">
             {cycle && (
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>
+              <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
                 Активный цикл: <b style={{ color: '#4ade80' }}>{cycle.name}</b> — подключается к конструкторам.
               </div>
             )}
@@ -254,16 +252,16 @@ export const CardioManageStep: React.FC<{
                   if (!c) return <div key={blockKey} style={{ fontSize: 11, color: '#f87171' }}>⚠ Блок {blockKey}: цикл {cycleId} не найден</div>;
                   const cs = cardioCycleSummary(c);
                   return (
-                    <div key={blockKey} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))', border: '1px solid rgba(255,255,255,0.08)', borderLeft: `3px solid ${GOAL_COLOR[c.goal] ?? 'rgba(255,255,255,0.16)'}`, borderRadius: 11, padding: '9px 11px', fontVariantNumeric: 'tabular-nums' }}>
-                      <span style={{ fontSize: 11.5, fontWeight: 800, color: GOAL_COLOR[c.goal] ?? '#fff', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{c.name}</span>
-                      <Badge bg="rgba(255,255,255,0.06)" border="rgba(255,255,255,0.10)" color="rgba(255,255,255,0.72)">{CARDIO_GOAL_LABELS[c.goal]} · {c.totalWeeks} нед</Badge>
-                      <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)', whiteSpace: 'nowrap' }}>{cs.avgMinutesPerWeek} мин · {cs.avgKcalPerWeek} ккал</span>
+                    <div key={blockKey} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderLeft: `3px solid ${GOAL_COLOR[c.goal] ?? 'rgba(255,255,255,0.16)'}`, borderRadius: 11, padding: '9px 11px', fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 800, color: GOAL_COLOR[c.goal] ?? 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{c.name}</span>
+                      <Badge bg="var(--surface-2)" border="rgba(255,255,255,0.10)" color="var(--text-dim)">{CARDIO_GOAL_LABELS[c.goal]} · {c.totalWeeks} нед</Badge>
+                      <span style={{ fontSize: 11, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{cs.avgMinutesPerWeek} мин · {cs.avgKcalPerWeek} ккал</span>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1.5 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
                 Кардио-циклы года не собраны: постройте макроцикл в ПЛ/ББ-авто, затем соберите кардио по блокам.
               </div>
             )}
@@ -272,9 +270,9 @@ export const CardioManageStep: React.FC<{
           <SectionCard title="📆 Год кардио (до 4 циклов)">
             {yearPlan ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', gap: 2, height: 20, borderRadius: 8, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)' }}>
+                <div style={{ display: 'flex', gap: 2, height: 20, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-subtle)' }}>
                   {yearPlan.blocks.map(b => (
-                    <div key={b.cycle.id} title={`${b.cycle.name}: нед ${b.startWeek}-${b.startWeek + b.totalWeeks - 1}`} style={{ flex: b.totalWeeks, background: GOAL_COLOR[b.cycle.goal] ?? '#888', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff' }}>
+                    <div key={b.cycle.id} title={`${b.cycle.name}: нед ${b.startWeek}-${b.startWeek + b.totalWeeks - 1}`} style={{ flex: b.totalWeeks, background: GOAL_COLOR[b.cycle.goal] ?? '#888', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: 'var(--text)' }}>
                       {b.totalWeeks >= 8 ? `${b.startWeek}` : ''}
                     </div>
                   ))}
@@ -284,18 +282,18 @@ export const CardioManageStep: React.FC<{
                     <div key={b.cycle.id} style={ROW}>
                       <span style={{ width: 48, fontSize: 11, fontWeight: 800, color: GOAL_COLOR[b.cycle.goal] ?? '#888' }}>нед {b.startWeek}</span>
                       <span style={{ flex: 1, fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.cycle.name}</span>
-                      <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>{CARDIO_GOAL_LABELS[b.cycle.goal]} · {b.summary.avgMinutesPerWeek} мин</span>
+                      <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{CARDIO_GOAL_LABELS[b.cycle.goal]} · {b.summary.avgMinutesPerWeek} мин</span>
                     </div>
                   ))}
                 </div>
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
                   Итого: {yearPlan.totalWeeks} нед · {yearPlan.avgMinutesPerWeek} мин/нед · {yearPlan.avgKcalPerWeek} ккал/нед
                 </div>
                 {(() => {
                   try {
                     const f = forecastYearCtl(yearPlan.blocks.map(b => b.cycle));
                     if (!f) return null;
-                    return <div style={{ fontSize: 11, color: '#fff' }}>🔮 Прогноз года: CTL {f.ctl} · ATL {f.atl} · TSB {f.tsb > 0 ? '+' : ''}{f.tsb} — {f.verdict}</div>;
+                    return <div style={{ fontSize: 11, color: 'var(--text)' }}>🔮 Прогноз года: CTL {f.ctl} · ATL {f.atl} · TSB {f.tsb > 0 ? '+' : ''}{f.tsb} — {f.verdict}</div>;
                   } catch { return null; }
                 })()}
                 {(() => {
@@ -323,7 +321,7 @@ export const CardioManageStep: React.FC<{
           ) : (
             <>
               <SectionCard title="📤 Поделиться">
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>Сводки и заметки — в буфер обмена</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Сводки и заметки — в буфер обмена</div>
                 <div style={ROW}>
                   <button style={BTN} onClick={copySummary}>📋 Сводка цикла</button>
                   <button style={{ ...BTN, border: '1px solid rgba(250,204,21,0.32)', color: '#facc15' }} onClick={sendToNutrition}>{nutriFlash ? '✅ Расход передан' : '🍽 В питание'}</button>
@@ -331,7 +329,7 @@ export const CardioManageStep: React.FC<{
                 </div>
               </SectionCard>
               <SectionCard title="📁 Файлы">
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>Календарь и тренировочные файлы</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Календарь и тренировочные файлы</div>
                 <div style={ROW}>
                   <button style={BTN} onClick={() => onExport(cycle)}>📅 Календарь .ics</button>
                   <button style={BTN} onClick={downloadTcx}>📤 Тренировка .tcx</button>
@@ -340,9 +338,9 @@ export const CardioManageStep: React.FC<{
                 </div>
               </SectionCard>
               <SectionCard title="📦 В программу">
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>Откройте кардио как отдельную программу в ручном конструкторе</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Откройте кардио как отдельную программу в ручном конструкторе</div>
                 <button style={{ ...BTN_CTA, alignSelf: 'flex-start' }} onClick={sendToProgram}>📦 Открыть как программу</button>
-                {progFlash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)', borderLeft: '3px solid #f59e0b', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="alert" data-cardio="manage-program-error">{progFlash}</div>}
+                {progFlash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.28)', borderLeft: '3px solid #f59e0b', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="alert" data-cardio="manage-program-error">{progFlash}</div>}
               </SectionCard>
               {/* P1-аудит: одно сообщение на все действия раздела «Поделиться» —
                   раньше 4 кнопки делили булев флаг и показывали чужой «✅». */}
@@ -350,11 +348,10 @@ export const CardioManageStep: React.FC<{
                 <div data-cardio="manage-flash" role="status"
                   style={{
                     fontSize: 11.5, fontWeight: 750, color: flash.startsWith('⚠') ? '#fbbf24' : '#4ade80',
-                    background: flash.startsWith('⚠') ? 'rgba(245,158,11,0.08)' : 'rgba(0,230,138,0.08)',
+                    background: flash.startsWith('⚠') ? 'var(--warn-soft)' : 'var(--accent-soft)',
                     border: `1px solid ${flash.startsWith('⚠') ? 'rgba(245,158,11,0.28)' : 'rgba(0,230,138,0.28)'}`,
                     borderLeft: `3px solid ${flash.startsWith('⚠') ? '#f59e0b' : '#00e68a'}`,
-                    borderRadius: 10, padding: '8px 11px', lineHeight: 1.5,
-                  }}>{flash}</div>
+                    borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }}>{flash}</div>
               )}
             </>
           )}
@@ -380,11 +377,11 @@ export const CardioManageStep: React.FC<{
           {library.length === 0 && <EmptyState icon="📚" title="Пока пусто" desc="Соберите первый цикл на шаге Предпросмотр." />}
           {library.length > 0 && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <input value={libraryFilter} onChange={e => { setLibraryFilter(e.target.value); setLibraryPage(0); }} placeholder="🔍 Поиск: имя/цель" aria-label="Поиск по библиотеке" style={{ flex: '1 1 170px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.13)', borderRadius: 11, padding: '11px 13px', color: '#fff', fontSize: 16, minHeight: 48, outline: 'none', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.20)' }} />
-              <button onClick={() => setLibrarySort('date')} style={librarySort === 'date' ? { ...BTN_SMALL, background: 'rgba(0,230,138,0.18)', border: '1px solid rgba(0,230,138,0.4)', color: '#00e68a' } : BTN_SMALL}>📅 Дата</button>
-              <button onClick={() => setLibrarySort('weeks')} style={librarySort === 'weeks' ? { ...BTN_SMALL, background: 'rgba(0,230,138,0.18)', border: '1px solid rgba(0,230,138,0.4)', color: '#00e68a' } : BTN_SMALL}>⏱ Нед</button>
-              <button onClick={() => setLibrarySort('kcal')} style={librarySort === 'kcal' ? { ...BTN_SMALL, background: 'rgba(0,230,138,0.18)', border: '1px solid rgba(0,230,138,0.4)', color: '#00e68a' } : BTN_SMALL}>🔥 Ккал</button>
-              {filteredLibrary.length > LIB_PAGE_SIZE && <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{libraryPage + 1}/{libraryPages}</span>}
+              <input value={libraryFilter} onChange={e => { setLibraryFilter(e.target.value); setLibraryPage(0); }} placeholder="🔍 Поиск: имя/цель" aria-label="Поиск по библиотеке" style={{ flex: '1 1 170px', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 11, padding: '11px 13px', color: 'var(--text)', fontSize: 16, minHeight: 48, outline: 'none' }} />
+              <button onClick={() => setLibrarySort('date')} style={librarySort === 'date' ? { ...BTN_SMALL, background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#00e68a' } : BTN_SMALL}>📅 Дата</button>
+              <button onClick={() => setLibrarySort('weeks')} style={librarySort === 'weeks' ? { ...BTN_SMALL, background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#00e68a' } : BTN_SMALL}>⏱ Нед</button>
+              <button onClick={() => setLibrarySort('kcal')} style={librarySort === 'kcal' ? { ...BTN_SMALL, background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#00e68a' } : BTN_SMALL}>🔥 Ккал</button>
+              {filteredLibrary.length > LIB_PAGE_SIZE && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{libraryPage + 1}/{libraryPages}</span>}
               {libraryPage > 0 && <button style={BTN_SMALL} onClick={() => setLibraryPage(p => Math.max(0, p - 1))}>‹</button>}
               {libraryPage + 1 < libraryPages && <button style={BTN_SMALL} onClick={() => setLibraryPage(p => p + 1)}>›</button>}
             </div>
@@ -394,12 +391,12 @@ export const CardioManageStep: React.FC<{
               const s = cardioCycleSummary(c);
               const active = cycle?.id === c.id;
               return (
-                <div key={c.id} data-active={active} className="ck-libcard" style={{ padding: 12, borderRadius: 14, background: active ? 'linear-gradient(180deg, rgba(0,230,138,0.12), rgba(0,230,138,0.04))' : 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015))', border: active ? '1px solid rgba(0,230,138,0.42)' : '1px solid rgba(255,255,255,0.08)', borderTop: `2px solid ${active ? '#00e68a' : (GOAL_COLOR[c.goal] ?? 'rgba(255,255,255,0.20)')}`, display: 'flex', flexDirection: 'column', gap: 9, boxShadow: active ? '0 0 18px rgba(0,230,138,0.16), inset 0 1px 0 rgba(255,255,255,0.06)' : '0 2px 10px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.04)' }}>
+                <div key={c.id} data-active={active} className="ck-libcard" style={{ padding: 12, borderRadius: 14, background: active ? 'var(--accent-soft)' : 'var(--surface-2)', border: active ? '1px solid rgba(0,230,138,0.42)' : '1px solid var(--border-subtle)', borderTop: `2px solid ${active ? '#00e68a' : (GOAL_COLOR[c.goal] ?? 'rgba(255,255,255,0.20)')}`, display: 'flex', flexDirection: 'column', gap: 9, boxShadow: active ? '0 0 18px rgba(0,230,138,0.16), inset 0 1px 0 rgba(255,255,255,0.06)' : '0 2px 10px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.04)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: 13.5, fontWeight: 850, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', letterSpacing: -0.1 }}>{active ? '⭐ ' : ''}{c.name}</span>
                   </div>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    <Badge bg={GOAL_COLOR[c.goal] ? GOAL_COLOR[c.goal] + '22' : 'rgba(255,255,255,0.06)'} border={GOAL_COLOR[c.goal] ? GOAL_COLOR[c.goal] + '44' : 'rgba(255,255,255,0.12)'} color={GOAL_COLOR[c.goal] ?? '#fff'}>{CARDIO_GOAL_LABELS[c.goal]}</Badge>
+                    <Badge bg={GOAL_COLOR[c.goal] ? GOAL_COLOR[c.goal] + '22' : 'var(--surface-2)'} border={GOAL_COLOR[c.goal] ? GOAL_COLOR[c.goal] + '44' : 'rgba(255,255,255,0.12)'} color={GOAL_COLOR[c.goal] ?? 'var(--text)'}>{CARDIO_GOAL_LABELS[c.goal]}</Badge>
                     <Badge>{c.totalWeeks} нед</Badge>
                     <Badge>{s.avgMinutesPerWeek} мин/нед</Badge>
                   </div>
@@ -436,10 +433,10 @@ export const CardioManageStep: React.FC<{
             {scenarios.map(sc => {
               const s = cardioCycleSummary(sc.cycle);
               return (
-                <div key={sc.id} style={{ padding: 10, borderRadius: 12, background: 'linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01))', border: '1px solid rgba(255,255,255,0.07)', borderLeft: '3px solid rgba(167,139,250,0.55)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div key={sc.id} style={{ padding: 10, borderRadius: 12, background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid rgba(167,139,250,0.55)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={ROW}>
                     <span style={{ fontSize: 13, fontWeight: 800, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sc.name}</span>
-                    <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{new Date(sc.savedAt).toLocaleDateString('ru-RU')}</span>
+                    <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{new Date(sc.savedAt).toLocaleDateString('ru-RU')}</span>
                   </div>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                     <Badge>{sc.cycle.totalWeeks} нед</Badge>

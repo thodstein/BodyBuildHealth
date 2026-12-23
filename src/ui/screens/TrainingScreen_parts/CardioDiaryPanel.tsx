@@ -26,8 +26,7 @@ import {
   loadCardioWellness,
   wellnessReadiness,
   type CardioLogEntry,
-  type CardioLogFieldWarnings,
-} from '../../../engines/lms/cardio-diary.engine';
+  type CardioLogFieldWarnings } from '../../../engines/lms/cardio-diary.engine';
 import { cardioWeekAdherence } from '../../../engines/lms/cardio-diary.engine';
 import {
   cardioWeightAdvice,
@@ -35,8 +34,7 @@ import {
   cardioCoachHints,
   type CardioCycle,
   type CardioType,
-  type CardioCoachHint,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCoachHint } from '../../../engines/lms/cardio.engine';
 import { getWeightLog } from '../../../engines/profile-store';
 import {
   CARD,
@@ -51,15 +49,13 @@ import {
   CHIP_ACTIVE,
   Badge,
   TYPE_COLOR,
-  EmptyState,
-} from './CardioUI';
+  EmptyState } from './CardioUI';
 import { saveTextFileApk, saveCsvApk, copyOrShareText, shareOutcomeLabel } from '../../../core/apk-share';
 import {
   loadCardioKcalContract,
   setCardioKcalInclude,
   publishCardioKcalContract,
-  type CardioKcalContract,
-} from '../../../engines/lms/cardio-nutrition-contract.engine';
+  type CardioKcalContract } from '../../../engines/lms/cardio-nutrition-contract.engine';
 import { ruCount, RU_SESSIONS } from '../../../engines/ru-plural';
 
 const TYPES: CardioType[] = ['zone2', 'miss', 'hiit', 'recovery'];
@@ -93,8 +89,7 @@ function readCardioRaw(key: string): string | null {
 function snapshotCardioPanelStorage(): CardioPanelUndoSnapshot {
   return {
     liveRaw: readCardioRaw(CARDIO_LOG_KEY),
-    archiveRaw: readCardioRaw(CARDIO_LOG_ARCHIVE_KEY),
-  };
+    archiveRaw: readCardioRaw(CARDIO_LOG_ARCHIVE_KEY) };
 }
 
 /** Атомарно возвращает live+архив к raw-снимку с read-back и откатом при сбое. */
@@ -285,8 +280,7 @@ export const CardioDiaryPanel: React.FC<{
       doneMin,
       pctSessions: planned > 0 ? Math.round((doneSessions / planned) * 100) : null,
       pctMinutes: plannedMin > 0 ? Math.round((doneMin / plannedMin) * 100) : null,
-      weeksDone: pastWeeks.length,
-    };
+      weeksDone: pastWeeks.length };
   }, [cycle, log]);
 
   const add = () => {
@@ -332,8 +326,7 @@ export const CardioDiaryPanel: React.FC<{
       // Sprint 5.2/5.3: дисциплина + provenance — иначе TID смешивает
       // бег и вело (разная калибровка пульса), а правка неотличима от импорта.
       sport: sanitizeCardioSport(sport),
-      source: 'manual',
-    };
+      source: 'manual' };
     const snapshot = snapshotCardioPanelStorage();
     const next = saveCardioLogEntryChecked(entry);
     if (!next) {
@@ -394,9 +387,9 @@ export const CardioDiaryPanel: React.FC<{
       <div style={ROW}>
         <span style={{ ...LABEL, fontSize: 12.5 }}>📓 Дневник выполнения кардио</span>
         <Badge
-          bg={streak.current >= 3 ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.06)'}
-          border={streak.current >= 3 ? 'rgba(0,230,138,0.32)' : 'rgba(255,255,255,0.08)'}
-          color={streak.current >= 3 ? '#4ade80' : '#fff'}
+          bg={streak.current >= 3 ? 'rgba(0,230,138,0.15)' : 'var(--surface-2)'}
+          border={streak.current >= 3 ? 'rgba(0,230,138,0.32)' : 'var(--surface-3)'}
+          color={streak.current >= 3 ? '#4ade80' : 'var(--text)'}
         >
           🔥 стрик {streak.current}д · макс {streak.best}д
         </Badge>
@@ -435,13 +428,12 @@ export const CardioDiaryPanel: React.FC<{
             fontSize: 11.5,
             fontWeight: 750,
             color: '#4ade80',
-            background: 'rgba(0,230,138,0.08)',
-            border: '1px solid rgba(0,230,138,0.28)',
+            background: 'var(--accent-soft)',
+            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
             borderLeft: '3px solid #00e68a',
             borderRadius: 10,
             padding: '8px 11px',
-            lineHeight: 1.5,
-          }}
+            lineHeight: 1.5 }}
           role="status"
         >
           {flash}
@@ -457,7 +449,7 @@ export const CardioDiaryPanel: React.FC<{
         ))}
       </div>
       <div style={{ ...ROW, gap: 6 }}>
-        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.82)', fontWeight: 700 }}>Дисциплина:</span>
+        <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 700 }}>Дисциплина:</span>
         {CARDIO_SPORTS.map((s) => (
           <button
             key={s}
@@ -565,11 +557,10 @@ export const CardioDiaryPanel: React.FC<{
           style={{
             fontSize: 11,
             color: '#f87171',
-            background: 'rgba(239,68,68,0.08)',
+            background: 'var(--danger-soft)',
             border: '1px solid rgba(239,68,68,0.3)',
             borderRadius: 8,
-            padding: '6px 8px',
-          }}
+            padding: '6px 8px' }}
           role="alert"
         >
           ⚠ {[warnings.rpe, warnings.hr, warnings.km, warnings.minutes].filter(Boolean).join(' · ')}
@@ -580,15 +571,14 @@ export const CardioDiaryPanel: React.FC<{
         <div
           style={{
             fontSize: 11.5,
-            color: '#fff',
+            color: 'var(--text)',
             background: 'rgba(0,230,138,0.06)',
-            border: '1px solid rgba(0,230,138,0.22)',
+            border: '1px solid var(--border-subtle)',
             borderLeft: '3px solid #00e68a',
             borderRadius: 10,
             padding: '8px 11px',
             fontVariantNumeric: 'tabular-nums',
-            lineHeight: 1.5,
-          }}
+            lineHeight: 1.5 }}
         >
           Неделя {adherence.week}: выполнено {adherence.doneSessions}/{adherence.plannedSessions} сессий ·{' '}
           {adherence.doneMinutes}/{adherence.plannedMinutes} мин ({adherence.pctMinutes}%)
@@ -598,14 +588,13 @@ export const CardioDiaryPanel: React.FC<{
         <div
           style={{
             fontSize: 11.5,
-            color: HINT_COLOR[weekHint.kind] ?? '#fff',
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.09)',
+            color: HINT_COLOR[weekHint.kind] ?? 'var(--text)',
+            background: 'var(--surface-2)',
+            border: '1px solid var(--border-subtle)',
             borderLeft: `3px solid ${HINT_COLOR[weekHint.kind] ?? 'rgba(255,255,255,0.2)'}`,
             borderRadius: 10,
             padding: '8px 11px',
-            lineHeight: 1.5,
-          }}
+            lineHeight: 1.5 }}
         >
           {HINT_ICON[weekHint.kind] ?? '💡'} {weekHint.text}
         </div>
@@ -614,15 +603,14 @@ export const CardioDiaryPanel: React.FC<{
         <div
           style={{
             fontSize: 11.5,
-            color: '#fff',
-            background: 'rgba(59,130,246,0.07)',
+            color: 'var(--text)',
+            background: 'var(--info-soft)',
             border: '1px solid rgba(59,130,246,0.24)',
             borderLeft: '3px solid #60a5fa',
             borderRadius: 10,
             padding: '8px 11px',
             fontVariantNumeric: 'tabular-nums',
-            lineHeight: 1.5,
-          }}
+            lineHeight: 1.5 }}
         >
           📊 Цикл: {cycleStats.weeksDone} пройденных нед · сессий {cycleStats.doneSessions}/{cycleStats.planned} (
           {cycleStats.pctSessions ?? 0}%) · минут {cycleStats.doneMin}/{cycleStats.plannedMin} (
@@ -632,14 +620,13 @@ export const CardioDiaryPanel: React.FC<{
       <div
         style={{
           fontSize: 11.5,
-          color: '#fff',
-          background: 'rgba(255,255,255,0.03)',
-          border: '1px solid rgba(255,255,255,0.07)',
+          color: 'var(--text)',
+          background: 'var(--surface-subtle)',
+          border: '1px solid var(--border-subtle)',
           borderRadius: 10,
           padding: '8px 11px',
           fontVariantNumeric: 'tabular-nums',
-          lineHeight: 1.6,
-        }}
+          lineHeight: 1.6 }}
       >
         7д: {ruCount(stats7.sessions, RU_SESSIONS)} · {stats7.minutes} мин{stats7.km > 0 ? ` · ${stats7.km} км` : ''}
         {stats7.avgPace ? ` · ${stats7.avgPace}` : ''}
@@ -655,15 +642,14 @@ export const CardioDiaryPanel: React.FC<{
           data-cardio="interval-adherence"
           style={{
             fontSize: 11.5,
-            color: '#fff',
+            color: 'var(--text)',
             background: 'rgba(245,158,11,0.07)',
             border: '1px solid rgba(245,158,11,0.22)',
             borderLeft: '3px solid #f59e0b',
             borderRadius: 10,
             padding: '8px 11px',
             fontVariantNumeric: 'tabular-nums',
-            lineHeight: 1.5,
-          }}
+            lineHeight: 1.5 }}
         >
           🔁 Интервалы 14д: {intervals14.done} из {intervals14.planned} подходов ({intervals14.pct}%)
           {intervals14.shortSessions > 0
@@ -687,14 +673,13 @@ export const CardioDiaryPanel: React.FC<{
               style={{
                 fontSize: 11,
                 color: '#fbbf24',
-                background: 'rgba(245,158,11,0.08)',
+                background: 'var(--warn-soft)',
                 border: '1px solid rgba(245,158,11,0.25)',
                 borderRadius: 8,
                 padding: '6px 8px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 6,
-              }}
+                gap: 6 }}
               role="status"
             >
               <div>⚖️ {wa.reason}</div>
@@ -719,11 +704,10 @@ export const CardioDiaryPanel: React.FC<{
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
-          background: 'linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))',
-          border: '1px solid rgba(255,255,255,0.08)',
+          background: 'var(--surface-2)',
+          border: '1px solid var(--border-subtle)',
           borderRadius: 13,
-          padding: 12,
-        }}
+          padding: 12 }}
       >
         <div style={{ ...LABEL, fontSize: 11.5 }}>🧘 Wellness (POMS) — готовность {wellnessReadiness(wellness)}/10</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px,1fr))', gap: 7 }}>
@@ -739,21 +723,19 @@ export const CardioDiaryPanel: React.FC<{
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 5,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--surface-subtle)',
+                border: '1px solid var(--border-subtle)',
                 borderRadius: 10,
-                padding: '8px 9px',
-              }}
+                padding: '8px 9px' }}
             >
-              <span style={{ fontSize: 10.5, color: '#fff', fontWeight: 700 }}>{f.label}</span>
+              <span style={{ fontSize: 10.5, color: 'var(--text)', fontWeight: 700 }}>{f.label}</span>
               <div style={ROW}>
                 <button
                   style={{ ...BTN_SMALL, minWidth: 44 }}
                   onClick={() =>
                     setWellness((v) => ({
                       ...v,
-                      [f.k]: Math.max(1, (v as unknown as Record<string, number>)[f.k] - 1),
-                    }))
+                      [f.k]: Math.max(1, (v as unknown as Record<string, number>)[f.k] - 1) }))
                   }
                   aria-label={`${f.label} уменьшить`}
                 >
@@ -765,8 +747,7 @@ export const CardioDiaryPanel: React.FC<{
                     textAlign: 'center',
                     fontWeight: 850,
                     fontSize: 15,
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
+                    fontVariantNumeric: 'tabular-nums' }}
                 >
                   {(wellness as unknown as Record<string, number>)[f.k]}
                 </span>
@@ -775,8 +756,7 @@ export const CardioDiaryPanel: React.FC<{
                   onClick={() =>
                     setWellness((v) => ({
                       ...v,
-                      [f.k]: Math.min(5, (v as unknown as Record<string, number>)[f.k] + 1),
-                    }))
+                      [f.k]: Math.min(5, (v as unknown as Record<string, number>)[f.k] + 1) }))
                   }
                   aria-label={`${f.label} увеличить`}
                 >
@@ -801,11 +781,10 @@ export const CardioDiaryPanel: React.FC<{
             style={{
               fontSize: 11,
               color: '#f87171',
-              background: 'rgba(239,68,68,0.08)',
+              background: 'var(--danger-soft)',
               border: '1px solid rgba(239,68,68,0.28)',
               borderRadius: 8,
-              padding: '6px 8px',
-            }}
+              padding: '6px 8px' }}
             role="alert"
           >
             ⚠ Готовность {wellnessReadiness(wellness)}/10 — низкая: автотюн снизит объём/уберёт HIIT, восстановитесь
@@ -832,15 +811,14 @@ export const CardioDiaryPanel: React.FC<{
                 flexWrap: 'wrap',
                 alignItems: 'center',
                 gap: 7,
-                background: 'linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012))',
-                border: '1px solid rgba(255,255,255,0.07)',
+                background: 'var(--surface-2)',
+                border: '1px solid var(--border-subtle)',
                 borderLeft: `3px solid ${TYPE_COLOR[e.type] ?? 'rgba(255,255,255,0.16)'}`,
                 borderRadius: 11,
                 padding: '9px 11px',
-                fontVariantNumeric: 'tabular-nums',
-              }}
+                fontVariantNumeric: 'tabular-nums' }}
             >
-              <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', minWidth: 82, fontWeight: 700 }}>
+              <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', minWidth: 82, fontWeight: 700 }}>
                 {e.date}
               </span>
               <span
@@ -848,13 +826,12 @@ export const CardioDiaryPanel: React.FC<{
                   fontSize: 11,
                   minWidth: 68,
                   fontWeight: 800,
-                  color: TYPE_COLOR[e.type] ?? '#fff',
-                  background: `${TYPE_COLOR[e.type] ?? '#fff'}14`,
-                  border: `1px solid ${TYPE_COLOR[e.type] ?? '#fff'}28`,
+                  color: TYPE_COLOR[e.type] ?? 'var(--text)',
+                  background: `${TYPE_COLOR[e.type] ?? 'var(--text)'}14`,
+                  border: `1px solid ${TYPE_COLOR[e.type] ?? 'var(--text)'}28`,
                   borderRadius: 20,
                   padding: '3px 9px',
-                  textAlign: 'center',
-                }}
+                  textAlign: 'center' }}
               >
                 {TYPE_LABEL[e.type]}
               </span>
@@ -864,12 +841,11 @@ export const CardioDiaryPanel: React.FC<{
                 style={{
                   fontSize: 10.5,
                   fontWeight: 700,
-                  color: '#fff',
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.14)',
+                  color: 'var(--text)',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 20,
-                  padding: '3px 9px',
-                }}
+                  padding: '3px 9px' }}
               >
                 {CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)]}
               </span>
@@ -883,8 +859,7 @@ export const CardioDiaryPanel: React.FC<{
                     background: 'rgba(59,130,246,0.10)',
                     border: '1px solid rgba(59,130,246,0.28)',
                     borderRadius: 20,
-                    padding: '3px 9px',
-                  }}
+                    padding: '3px 9px' }}
                 >
                   импорт
                 </span>
@@ -893,16 +868,16 @@ export const CardioDiaryPanel: React.FC<{
                 {e.completed === false ? (
                   <span style={{ fontSize: 11.5, color: '#f87171', fontWeight: 800 }}>⏭ пропущена</span>
                 ) : (
-                  <span style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>{e.durationMin} мин</span>
+                  <span style={{ fontSize: 12, color: 'var(--text)', fontWeight: 800 }}>{e.durationMin} мин</span>
                 )}
                 {e.completed !== false && e.rpe != null && (
-                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>RPE {e.rpe}</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>RPE {e.rpe}</span>
                 )}
                 {e.completed !== false && e.avgHr != null && (
-                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>{e.avgHr} уд</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{e.avgHr} уд</span>
                 )}
                 {e.completed !== false && e.calories != null && e.calories > 0 && (
-                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>{e.calories} ккал</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{e.calories} ккал</span>
                 )}
                 {e.completed !== false && !!e.intervalsPlanned && (
                   <span
@@ -916,18 +891,17 @@ export const CardioDiaryPanel: React.FC<{
                       fontSize: 10.5,
                       fontWeight: 800,
                       color: (e.intervalsDone ?? 0) >= e.intervalsPlanned ? '#4ade80' : '#fbbf24',
-                      background: 'rgba(245,158,11,0.10)',
+                      background: 'var(--warn-soft)',
                       border: '1px solid rgba(245,158,11,0.28)',
                       borderRadius: 20,
-                      padding: '3px 8px',
-                    }}
+                      padding: '3px 8px' }}
                   >
                     🔁 {e.intervalsDone ?? 0}/{e.intervalsPlanned}
                   </span>
                 )}
                 {e.completed !== false && e.distanceKm != null && e.distanceKm > 0 && (
                   <>
-                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>{e.distanceKm} км</span>
+                    <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{e.distanceKm} км</span>
                     <span style={{ fontSize: 11, color: '#4ade80', fontWeight: 800 }}>
                       {cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin)}
                     </span>
@@ -998,11 +972,10 @@ const KcalContractCard: React.FC<{ cycle: CardioCycle | null }> = ({ cycle }) =>
         display: 'flex',
         flexDirection: 'column',
         gap: 7,
-        background: 'linear-gradient(180deg, rgba(96,165,250,0.08), rgba(96,165,250,0.02))',
+        background: 'var(--info-soft)',
         border: '1px solid rgba(96,165,250,0.26)',
         borderRadius: 13,
-        padding: 12,
-      }}
+        padding: 12 }}
     >
       <div style={{ ...LABEL, fontSize: 11.5 }}>
         🍽 Питание видит кардио: {c.weeklyKcal} ккал/нед · уверенность {pct}%

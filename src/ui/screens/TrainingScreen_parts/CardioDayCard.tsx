@@ -47,7 +47,7 @@ export const CardioDayCard: React.FC<{ cycle?: CardioCycle | null; onOpen?: () =
     <div className="train-cardioday" style={{ ...CARD, gap: 11 }}>
       <div style={ROW}>
         <span style={{ ...LABEL, fontSize: 12.5 }}>📅 Кардио и нагрузка дня</span>
-        <Badge bg="rgba(255,255,255,0.06)" border="rgba(255,255,255,0.10)" color="#fff">{today.slice(5)}</Badge>
+        <Badge bg="var(--surface-2)" border="rgba(255,255,255,0.10)" color="var(--text)">{today.slice(5)}</Badge>
         <span style={{ flex: 1 }} />
         <button
           style={{ ...BTN_PRIMARY, minHeight: 44, padding: '8px 14px', fontSize: 12 }}
@@ -60,9 +60,9 @@ export const CardioDayCard: React.FC<{ cycle?: CardioCycle | null; onOpen?: () =
 
       {cycle ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#fff' }}>План на сегодня</div>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text)' }}>План на сегодня</div>
           {load.planned.length === 0 ? (
-            <div style={{ fontSize: 12, color: '#fff', background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.10)', borderRadius: 11, padding: '9px 11px' }}>Кардио не запланировано — отдых.</div>
+            <div style={{ fontSize: 12, color: 'var(--text)', background: 'var(--surface-subtle)', border: '1px dashed rgba(255,255,255,0.10)', borderRadius: 11, padding: '9px 11px' }}>Кардио не запланировано — отдых.</div>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {load.planned.map((s, i) => (
@@ -78,7 +78,7 @@ export const CardioDayCard: React.FC<{ cycle?: CardioCycle | null; onOpen?: () =
       )}
 
       {legDay?.isLegDay && (
-        <div style={{ fontSize: 11.5, background: load.planned.some(s => s.type !== 'recovery') ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.10)', border: `1px solid ${load.planned.some(s => s.type !== 'recovery') ? 'rgba(239,68,68,0.38)' : 'rgba(245,158,11,0.38)'}`, borderLeft: `3px solid ${load.planned.some(s => s.type !== 'recovery') ? '#ef4444' : '#f59e0b'}`, borderRadius: 11, padding: '8px 11px', color: load.planned.some(s => s.type !== 'recovery') ? '#f87171' : '#fbbf24', lineHeight: 1.5 }} role="status">
+        <div style={{ fontSize: 11.5, background: load.planned.some(s => s.type !== 'recovery') ? 'var(--danger-soft)' : 'var(--warn-soft)', border: `1px solid ${load.planned.some(s => s.type !== 'recovery') ? 'rgba(239,68,68,0.38)' : 'rgba(245,158,11,0.38)'}`, borderLeft: `3px solid ${load.planned.some(s => s.type !== 'recovery') ? '#ef4444' : '#f59e0b'}`, borderRadius: 11, padding: '8px 11px', color: load.planned.some(s => s.type !== 'recovery') ? '#f87171' : '#fbbf24', lineHeight: 1.5 }} role="status">
           {load.planned.some(s => s.type !== 'recovery')
             ? `🦵 День тяжёлых ног: на сегодня запланировано интенсивное кардио (${load.planned.filter(s => s.type !== 'recovery').map(s => TYPE_LABEL[s.type]).join(', ')}) — лучше перенести его или заменить на recovery.`
             : load.planned.length > 0
@@ -88,18 +88,18 @@ export const CardioDayCard: React.FC<{ cycle?: CardioCycle | null; onOpen?: () =
       )}
 
       {weekHint && (
-        <div style={{ fontSize: 11, color: HINT_COLOR[weekHint.kind] ?? '#fff', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '7px 10px', lineHeight: 1.45 }}>
+        <div style={{ fontSize: 11, color: HINT_COLOR[weekHint.kind] ?? 'var(--text)', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '7px 10px', lineHeight: 1.45 }}>
           {HINT_ICON[weekHint.kind] ?? '💡'} <b>Нед {weekHint.week}:</b> {weekHint.text}
         </div>
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>Факт:</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>Факт:</div>
         {load.done.length === 0 ? (
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.60)' }}>кардио не записано.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>кардио не записано.</div>
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <Badge bg="rgba(0,230,138,0.12)" border="rgba(0,230,138,0.24)" color="#4ade80">{load.done.length} сесс · {load.cardioMinutes}м</Badge>
+            <Badge bg="var(--accent-soft)" border="var(--accent-soft)" color="#4ade80">{load.done.length} сесс · {load.cardioMinutes}м</Badge>
             {load.done.some(e => e.distanceKm) && <Badge>{doneKm.toFixed(1)} км</Badge>}
             {intensity && <Badge>{intensity}</Badge>}
             {load.done.some(e => e.rpe != null) && <Badge>RPE {(load.done.filter(e => e.rpe != null).reduce((s, e) => s + (e.rpe ?? 0), 0) / load.done.filter(e => e.rpe != null).length).toFixed(1)}</Badge>}
@@ -111,13 +111,13 @@ export const CardioDayCard: React.FC<{ cycle?: CardioCycle | null; onOpen?: () =
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7, background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.18)', borderLeft: '3px solid #f59e0b', borderRadius: 11, padding: '9px 11px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: '#fbbf24', fontWeight: 800 }}>
             <span>🔥 Нагрузка дня</span>
-            <span style={{ fontSize: 11.5, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>кардио {load.cardioLoad} · сила {load.strengthLoad} · итого {totalLoad}</span>
+            <span style={{ fontSize: 11.5, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>кардио {load.cardioLoad} · сила {load.strengthLoad} · итого {totalLoad}</span>
           </div>
-          <div style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'rgba(255,255,255,0.09)', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.25)' }}>
-            <div style={{ width: cardioPct + '%', background: 'linear-gradient(90deg,#00e68a,#00c8a0)', transition: 'width 0.3s ease', boxShadow: '0 0 8px rgba(0,230,138,0.4)' }} title={`кардио ${cardioPct}%`} />
+          <div style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'var(--surface-3)' }}>
+            <div style={{ width: cardioPct + '%', background: 'linear-gradient(90deg,#00e68a,#00c8a0)', transition: 'width 0.3s ease' }} title={`кардио ${cardioPct}%`} />
             <div style={{ width: strengthPct + '%', background: '#f59e0b', transition: 'width 0.3s ease' }} title={`сила ${strengthPct}%`} />
           </div>
-          <div style={{ display: 'flex', gap: 9, fontSize: 10.5, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ display: 'flex', gap: 9, fontSize: 10.5, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
             <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: '#00e68a', marginRight: 5 }} />кардио {load.cardioMinutes}м</span>
             <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: '#f59e0b', marginRight: 5 }} />сила {load.strengthSessions} сесс</span>
           </div>

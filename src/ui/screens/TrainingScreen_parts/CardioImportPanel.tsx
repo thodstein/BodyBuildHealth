@@ -153,8 +153,7 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
       decouplingPct: fit?.decouplingPct ?? undefined,
       sport: src.sport,               // спринт 5: одиночная сессия тоже помнит дисциплину
       source: 'import',               // это импорт, даже если тип/дату выбрал пользователь
-      notes: `импорт ${preview.fileName}`,
-    });
+      notes: `импорт ${preview.fileName}` });
     setPreview(null);
     setFit(null);
     say('💾 Импортированная сессия сохранена в дневник');
@@ -181,8 +180,7 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
         sport: src.sport,               // спринт 5: дисциплина из файла не теряется
         source: 'import',               // чип «Импорт» в журнале
         updatedAt: toLocalIso(new Date()),
-        notes: `импорт ${preview.fileName}`,
-      })),
+        notes: `импорт ${preview.fileName}` })),
     );
     say(`✅ Импортировано ${ruCount(n, RU_TRAININGS)}`, 3000);
     setPreview(null);
@@ -202,7 +200,7 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
         <span style={HINT_SM}>GPX · TCX · Apple export.zip · CSV · JSON · FIT → факт в дневник</span>
         <button style={{ ...BTN_SMALL, marginLeft: 'auto' }} onClick={stravaSync} title="Скоро: OAuth Strava/Garmin">🔗 Strava sync (скоро)</button>
       </div>
-      {flash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#4ade80', background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.28)', borderLeft: '3px solid #00e68a', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="status">{flash}</div>}
+      {flash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#4ade80', background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', borderLeft: '3px solid #00e68a', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="status">{flash}</div>}
       <div style={ROW}>
         <label style={{ ...BTN_SMALL, minHeight: 44, padding: '10px 14px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
           📂 Выбрать файл
@@ -212,8 +210,8 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
       </div>
       {busy && <div style={HINT_SM} role="status">⏳ Разбираем файл…</div>}
       {preview && preview.entries.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.26)', borderLeft: '3px solid #60a5fa', borderRadius: 11, padding: 12 }}>
-          <div style={{ fontSize: 12, color: '#fff', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.26)', borderLeft: '3px solid #60a5fa', borderRadius: 11, padding: 12 }}>
+          <div style={{ fontSize: 12, color: 'var(--text)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
             Предпросмотр: <b>{preview.entries.length}</b> · {cardioImportFormatLabel(preview.format)} · {preview.fileName}
           </div>
           {preview.warnings.length > 0 && (
@@ -229,7 +227,7 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
                 if (total === 0) return null;
                 const labels = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
                 return (
-                  <div style={{ fontSize: 11, color: '#fff', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
                     Пульс-зоны:{' '}
                     {fit.hist!.counts.map((c, i) => (
                       <span key={labels[i]} style={{ marginRight: 8 }}>{labels[i]} {Math.round((c / total) * 100)}%</span>
@@ -239,7 +237,7 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
                 );
               })()}
               {!fit.hist && (
-                <div style={{ fontSize: 11, color: '#fff', opacity: 0.8 }}>Зоны не заданы в параметрах цикла (LTHR/возраст) — гистограмма пульса недоступна.</div>
+                <div style={{ fontSize: 11, color: 'var(--text)', opacity: 0.8 }}>Зоны не заданы в параметрах цикла (LTHR/возраст) — гистограмма пульса недоступна.</div>
               )}
               {fit.decouplingPct != null && (
                 <div style={{ fontSize: 11, color: fit.decouplingPct < 5 ? '#4ade80' : fit.decouplingPct <= 10 ? '#fbbf24' : '#f87171', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
@@ -255,7 +253,7 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
           )}
           {single ? (
             <>
-              <div style={{ fontSize: 12, color: '#fff', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
+              <div style={{ fontSize: 12, color: 'var(--text)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
                 <b>{single.durationMin} мин</b>{single.distanceKm != null ? ` · ${single.distanceKm} км` : ''}{single.avgHr != null ? ` · HR ${single.avgHr}` : ''}
               </div>
               <div style={ROW}>
@@ -265,7 +263,7 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
                 ))}
               </div>
               <div style={ROW}>
-                <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.13)', borderRadius: 11, padding: '11px 13px', color: '#fff', fontSize: 16, minHeight: 48, outline: 'none' }} aria-label="Дата импорта" />
+                <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{ background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 11, padding: '11px 13px', color: 'var(--text)', fontSize: 16, minHeight: 48, outline: 'none' }} aria-label="Дата импорта" />
                 <button style={{ ...BTN_CTA, minHeight: 48 }} onClick={saveSingle}>💾 Сохранить как {type.toUpperCase()}</button>
               </div>
             </>
@@ -273,7 +271,7 @@ export const CardioImportPanel: React.FC<{ onImported?: () => void; cycle?: Card
             <>
               <div style={{ maxHeight: 180, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {preview.entries.slice(0, 30).map((en, i) => (
-                  <div key={en.id ?? i} style={{ fontSize: 11.5, color: '#fff', display: 'flex', gap: 8, fontVariantNumeric: 'tabular-nums' }}>
+                  <div key={en.id ?? i} style={{ fontSize: 11.5, color: 'var(--text)', display: 'flex', gap: 8, fontVariantNumeric: 'tabular-nums' }}>
                     <span style={{ opacity: 0.8, minWidth: 82 }}>{en.date}</span>
                     <span style={{ minWidth: 52 }}>{en.type.toUpperCase()}</span>
                     <span>{en.durationMin} мин</span>

@@ -11,8 +11,7 @@ import {
   dailyPmcSeries, tssRampRate, interpretTsb,
   aerobicDecoupling, heatAltitudeHrAdd, cardioInterferenceV2,
   dailyTrimpMap, dailyTrimpFromLogEntry, maxHrByFormula, cardioEntryLoad,
-  cardioAnemiaSignals, cardioRestingHrSignal, durabilityTrend, powerTss,
-} from '../../../engines/lms/cardio.engine';
+  cardioAnemiaSignals, cardioRestingHrSignal, durabilityTrend, powerTss } from '../../../engines/lms/cardio.engine';
 import { dateDaysAgo } from '../../../engines/lms/cardio-diary.engine';
 import { getProfile } from '../../../core/profile-manager';
 import type { CardioCycle } from '../../../engines/lms/cardio.engine';
@@ -35,8 +34,7 @@ export const CardioAnalyticsDashboard: React.FC<{ cycle: CardioCycle | null; log
     return {
       maxHr: maxHrByFormula(age, cycle?.config?.sex, (cycle?.config as { maxHrFormula?: 'classic' | 'tanaka' | 'gulati' }).maxHrFormula),
       restHr: cycle?.config?.restingHr,
-      sex: cycle?.config?.sex ?? 'male' as 'male' | 'female',
-    };
+      sex: cycle?.config?.sex ?? 'male' as 'male' | 'female' };
   }, [cycle]);
 
   // TRIMP 7д — канон dailyTrimpMap (Banister при HR+ЧСС покоя, иначе фактор).
@@ -85,8 +83,7 @@ export const CardioAnalyticsDashboard: React.FC<{ cycle: CardioCycle | null; log
         maxHr: cfgHr.maxHr,
         sex: cycle?.config?.sex,
         referenceIso: ref,
-        days: 42,
-      });
+        days: 42 });
       if (series.length === 0) return null;
       return series[series.length - 1];
     } catch { return null; }
@@ -228,8 +225,7 @@ export const CardioAnalyticsDashboard: React.FC<{ cycle: CardioCycle | null; log
       const labs = {
         ferritin: pick(['FERRITIN']),
         hemoglobin: pick(['HGB', 'HB', 'HEMOGLOBIN']),
-        hct: pick(['HCT', 'HEMATOCRIT']),
-      };
+        hct: pick(['HCT', 'HEMATOCRIT']) };
       if (labs.ferritin == null && labs.hemoglobin == null && labs.hct == null) return null;
       return cardioAnemiaSignals(labs, cycle?.config?.sex);
     } catch { return null; }
@@ -257,7 +253,7 @@ export const CardioAnalyticsDashboard: React.FC<{ cycle: CardioCycle | null; log
     <div className="train-cardiostats" style={CARD}>
       <div style={ROW}>
         <span style={LABEL}>Аналитика 7д / 28д</span>
-        <Badge bg={delta >= 10 ? 'rgba(239,68,68,0.12)' : delta <= -10 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.06)'} border={delta >= 10 ? 'rgba(239,68,68,0.24)' : delta <= -10 ? 'rgba(34,197,94,0.24)' : 'rgba(255,255,255,0.08)'} color={delta >= 10 ? '#f87171' : delta <= -10 ? '#4ade80' : '#fff'}>{delta > 0 ? '+' + delta + '%' : delta + '%'} к 28д</Badge>
+        <Badge bg={delta >= 10 ? 'var(--danger-soft)' : delta <= -10 ? 'rgba(34,197,94,0.12)' : 'var(--surface-2)'} border={delta >= 10 ? 'rgba(239,68,68,0.24)' : delta <= -10 ? 'rgba(34,197,94,0.24)' : 'var(--surface-3)'} color={delta >= 10 ? '#f87171' : delta <= -10 ? '#4ade80' : 'var(--text)'}>{delta > 0 ? '+' + delta + '%' : delta + '%'} к 28д</Badge>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <StatTile label="7Д МИН" value={String(s7.minutes)} color="#22c55e" sub={s7.sessions + ' сесс' + (s7.avgPace ? ' · ' + s7.avgPace : '')} />
@@ -266,54 +262,54 @@ export const CardioAnalyticsDashboard: React.FC<{ cycle: CardioCycle | null; log
         <StatTile label="HR в зоне" value={hr?.inZonePct != null ? hr.inZonePct + '%' : '—'} color={hr?.inZonePct != null && hr.inZonePct >= 70 ? '#4ade80' : '#fbbf24'} sub={hr?.avgDelta != null ? (hr.avgDelta > 0 ? '+' : '') + hr.avgDelta + ' уд' : ''} />
         {polarized && <StatTile label="80/20" value={polarized.pct + '%'} color={polarized.ok ? '#4ade80' : '#fbbf24'} sub={polarized.label} />}
         {tid && tid.pi != null && <StatTile label="POL-IDX" value={String(tid.pi)} color={tid.model === 'polarized' ? '#4ade80' : tid.model === 'pyramidal' ? '#60a5fa' : '#fbbf24'} sub={tid.model} />}
-        {pmc && <StatTile label="TSB" value={(pmc.tsb > 0 ? '+' : '') + pmc.tsb} color={pmc.tsb > 15 || pmc.tsb < -10 ? '#f87171' : pmc.tsb > 5 ? '#4ade80' : '#fff'} sub={`CTL ${pmc.ctl}`} />}
+        {pmc && <StatTile label="TSB" value={(pmc.tsb > 0 ? '+' : '') + pmc.tsb} color={pmc.tsb > 15 || pmc.tsb < -10 ? '#f87171' : pmc.tsb > 5 ? '#4ade80' : 'var(--text)'} sub={`CTL ${pmc.ctl}`} />}
         {durability && <StatTile label="DECOUPL" value={durability.decouplingPct + '%'} color={durability.level === 'strong' ? '#4ade80' : durability.level === 'moderate' ? '#fbbf24' : '#f87171'} sub={durability.level} />}
         {interference && <StatTile label="INTERF." value={String(interference.score)} color={interference.level === 'low' ? '#4ade80' : interference.level === 'mid' ? '#fbbf24' : '#f87171'} sub={interference.level} />}
       </div>
-      {hr?.advice && <div style={{ fontSize: 11.5, color: '#fff', background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.08)', borderLeft: '3px solid rgba(255,255,255,0.25)', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }}>{hr.advice}</div>}
-      {polarized && !polarized.ok && <div style={{ fontSize: 11.5, color: '#fbbf24', background: 'rgba(245,158,11,0.09)', border: '1px solid rgba(245,158,11,0.26)', borderLeft: '3px solid #f59e0b', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }}>⚠ Поляризация {polarized.pct}% интенсива — по Seiler держите ≤20% HIIT/MISS, остальное Zone2.</div>}
+      {hr?.advice && <div style={{ fontSize: 11.5, color: 'var(--text)', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid rgba(255,255,255,0.25)', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }}>{hr.advice}</div>}
+      {polarized && !polarized.ok && <div style={{ fontSize: 11.5, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.26)', borderLeft: '3px solid #f59e0b', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }}>⚠ Поляризация {polarized.pct}% интенсива — по Seiler держите ≤20% HIIT/MISS, остальное Zone2.</div>}
       {monotony && (
         <div style={{ fontSize: 11.5, color: monotony.warn ? '#f87171' : '#4ade80', background: monotony.warn ? 'rgba(239,68,68,0.09)' : 'rgba(0,230,138,0.09)', border: `1px solid ${monotony.warn ? 'rgba(239,68,68,0.28)' : 'rgba(0,230,138,0.28)'}`, borderLeft: `3px solid ${monotony.warn ? '#ef4444' : '#00e68a'}`, borderRadius: 10, padding: '8px 11px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
           {monotony.warn ? '⚠' : '✓'} Monotony {monotony.monotony} · Strain {monotony.strain} {monotony.warn ? '— варьируйте нагрузку (Foster)' : '— вариативность в норме'}
         </div>
       )}
       {factCtl && (
-        <div style={{ fontSize: 11.5, color: Math.abs(factCtl.tsb) > 10 ? '#f87171' : factCtl.tsb > 5 ? '#4ade80' : '#fff', background: 'rgba(96,165,250,0.09)', border: '1px solid rgba(96,165,250,0.28)', borderLeft: '3px solid #60a5fa', borderRadius: 10, padding: '8px 11px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 11.5, color: Math.abs(factCtl.tsb) > 10 ? '#f87171' : factCtl.tsb > 5 ? '#4ade80' : 'var(--text)', background: 'rgba(96,165,250,0.09)', border: '1px solid rgba(96,165,250,0.28)', borderLeft: '3px solid #60a5fa', borderRadius: 10, padding: '8px 11px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
           📈 Факт CTL {factCtl.ctl} · ATL {factCtl.atl} · TSB {factCtl.tsb > 0 ? '+' : ''}{factCtl.tsb} {factCtl.tsb > 15 ? '— пик формы, снизьте объём' : factCtl.tsb < -10 ? '— перегруз, восстановитесь' : '— баланс'}
         </div>
       )}
-      {hrDriftNote && <div style={{ fontSize: 11, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.22)', borderRadius: 8, padding: '6px 8px' }}>⚠ {hrDriftNote}</div>}
-      {tid && <div style={{ fontSize: 11, color: '#fff', background: 'rgba(96,165,250,0.07)', border: '1px solid rgba(96,165,250,0.22)', borderRadius: 8, padding: '6px 8px' }}>🧬 TID {tid.pct.z1}/{tid.pct.z2}/{tid.pct.z3} · PI {tid.pi ?? '—'} — {tid.label}. Новичкам — pyramidal, продвинутым к старту — polarized (PYR→POL).</div>}
-      {tidFact && <div style={{ fontSize: 11, color: '#fff', background: tidFact.comparable ? (tidFact.drift > 12 ? 'rgba(239,68,68,0.08)' : 'rgba(74,222,128,0.07)') : 'rgba(255,255,255,0.02)', border: `1px solid ${tidFact.comparable ? (tidFact.drift > 12 ? 'rgba(239,68,68,0.24)' : 'rgba(74,222,128,0.22)') : 'rgba(255,255,255,0.06)'}`, borderRadius: 8, padding: '6px 8px' }}>📊 TID по факту (HR дневника) {tidFact.fact.pct.z1}/{tidFact.fact.pct.z2}/{tidFact.fact.pct.z3} против плана {tidFact.planned.pct.z1}/{tidFact.planned.pct.z2}/{tidFact.planned.pct.z3} — расхождение {tidFact.drift} п.п. {tidFact.verdict}</div>}
+      {hrDriftNote && <div style={{ fontSize: 11, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.22)', borderRadius: 8, padding: '6px 8px' }}>⚠ {hrDriftNote}</div>}
+      {tid && <div style={{ fontSize: 11, color: 'var(--text)', background: 'rgba(96,165,250,0.07)', border: '1px solid rgba(96,165,250,0.22)', borderRadius: 8, padding: '6px 8px' }}>🧬 TID {tid.pct.z1}/{tid.pct.z2}/{tid.pct.z3} · PI {tid.pi ?? '—'} — {tid.label}. Новичкам — pyramidal, продвинутым к старту — polarized (PYR→POL).</div>}
+      {tidFact && <div style={{ fontSize: 11, color: 'var(--text)', background: tidFact.comparable ? (tidFact.drift > 12 ? 'var(--danger-soft)' : 'rgba(74,222,128,0.07)') : 'var(--surface-subtle)', border: `1px solid ${tidFact.comparable ? (tidFact.drift > 12 ? 'rgba(239,68,68,0.24)' : 'rgba(74,222,128,0.22)') : 'var(--surface-2)'}`, borderRadius: 8, padding: '6px 8px' }}>📊 TID по факту (HR дневника) {tidFact.fact.pct.z1}/{tidFact.fact.pct.z2}/{tidFact.fact.pct.z3} против плана {tidFact.planned.pct.z1}/{tidFact.planned.pct.z2}/{tidFact.planned.pct.z3} — расхождение {tidFact.drift} п.п. {tidFact.verdict}</div>}
       {tidFact && tidFact.bySport.length > 1 && (
-        <div style={{ fontSize: 11, color: '#fff', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '6px 8px' }}>
+        <div style={{ fontSize: 11, color: 'var(--text)', background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>
           🚴 Разбивка факта по дисциплинам:{' '}
           {tidFact.bySport.map(b => `${CARDIO_SPORT_RU[b.sport as CardioSport] ?? b.sport} ${b.fact.pct.z1}/${b.fact.pct.z2}/${b.fact.pct.z3} (${b.fact.totalMin} мин${b.ownRef ? ', свой пульс' : ''})`).join(' · ')}
           {tidFact.mixed && !tidFact.hasPerSportRef ? ' — эталон пульса общий, зоны между дисциплинами несопоставимы' : ''}
         </div>
       )}
-      {pmc && <div style={{ fontSize: 11, color: '#fff', background: 'rgba(167,139,250,0.07)', border: '1px solid rgba(167,139,250,0.22)', borderRadius: 8, padding: '6px 8px' }}>📊 PMC daily: CTL {pmc.ctl} · ATL {pmc.atl} · TSB {pmc.tsb > 0 ? '+' : ''}{pmc.tsb} — {pmc.interp}{pmc.rampPct != null ? ` · Рампа ${pmc.rampPct}%/нед` : ''}{pmc.rampWarn ? ` · ⚠ ${pmc.rampWarn}` : ''}</div>}
-      {durability && <div style={{ fontSize: 11, color: durability.level === 'strong' ? '#4ade80' : durability.level === 'moderate' ? '#fbbf24' : '#f87171', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '6px 8px' }}>🏃 Durability decoupling {durability.decouplingPct}% ({durability.level}) — {durability.advice}</div>}
+      {pmc && <div style={{ fontSize: 11, color: 'var(--text)', background: 'rgba(167,139,250,0.07)', border: '1px solid rgba(167,139,250,0.22)', borderRadius: 8, padding: '6px 8px' }}>📊 PMC daily: CTL {pmc.ctl} · ATL {pmc.atl} · TSB {pmc.tsb > 0 ? '+' : ''}{pmc.tsb} — {pmc.interp}{pmc.rampPct != null ? ` · Рампа ${pmc.rampPct}%/нед` : ''}{pmc.rampWarn ? ` · ⚠ ${pmc.rampWarn}` : ''}</div>}
+      {durability && <div style={{ fontSize: 11, color: durability.level === 'strong' ? '#4ade80' : durability.level === 'moderate' ? '#fbbf24' : '#f87171', background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>🏃 Durability decoupling {durability.decouplingPct}% ({durability.level}) — {durability.advice}</div>}
       {durabilityTr && (
-        <div style={{ fontSize: 11, color: durabilityTr.trend === 'improving' ? '#4ade80' : durabilityTr.trend === 'worsening' ? '#f87171' : '#fff', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '6px 8px' }} data-autotune="durability-trend">
+        <div style={{ fontSize: 11, color: durabilityTr.trend === 'improving' ? '#4ade80' : durabilityTr.trend === 'worsening' ? '#f87171' : 'var(--text)', background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }} data-autotune="durability-trend">
           📊 Тренд durability (FIT-замеры): {durabilityTr.delta != null ? `${durabilityTr.delta > 0 ? '+' : ''}${durabilityTr.delta} п.п.` : '—'} — {durabilityTr.note}
         </div>
       )}
-      {safety && <div style={{ fontSize: 11, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.22)', borderRadius: 8, padding: '6px 8px' }}>🌡 Жара/высота: +{safety.addBpm} уд/мин к зонам — {safety.notes.join(' ')}</div>}
-      {interfV2 && interfV2.level !== 'low' && <div style={{ fontSize: 11, color: '#93c5fd', background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.22)', borderRadius: 8, padding: '6px 8px' }}>🔬 Interference v2 {interfV2.score}/10 ({interfV2.level}) — {interfV2.advice}</div>}
-      {interference && interference.level !== 'low' && <div style={{ fontSize: 11, color: interference.level === 'high' ? '#f87171' : '#fbbf24', background: interference.level === 'high' ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)', border: `1px solid ${interference.level === 'high' ? 'rgba(239,68,68,0.24)' : 'rgba(245,158,11,0.24)'}`, borderRadius: 8, padding: '6px 8px' }}>⚡ Interference {interference.score}/10 ({interference.level}) — {interference.advice}</div>}
+      {safety && <div style={{ fontSize: 11, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.22)', borderRadius: 8, padding: '6px 8px' }}>🌡 Жара/высота: +{safety.addBpm} уд/мин к зонам — {safety.notes.join(' ')}</div>}
+      {interfV2 && interfV2.level !== 'low' && <div style={{ fontSize: 11, color: '#93c5fd', background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.22)', borderRadius: 8, padding: '6px 8px' }}>🔬 Interference v2 {interfV2.score}/10 ({interfV2.level}) — {interfV2.advice}</div>}
+      {interference && interference.level !== 'low' && <div style={{ fontSize: 11, color: interference.level === 'high' ? '#f87171' : '#fbbf24', background: interference.level === 'high' ? 'var(--danger-soft)' : 'var(--warn-soft)', border: `1px solid ${interference.level === 'high' ? 'rgba(239,68,68,0.24)' : 'rgba(245,158,11,0.24)'}`, borderRadius: 8, padding: '6px 8px' }}>⚡ Interference {interference.score}/10 ({interference.level}) — {interference.advice}</div>}
       {anemia && anemia.warnings.length > 0 && (
-        <div style={{ fontSize: 11, color: anemia.hbLow ? '#f87171' : '#fbbf24', background: anemia.hbLow ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)', border: `1px solid ${anemia.hbLow ? 'rgba(239,68,68,0.22)' : 'rgba(245,158,11,0.22)'}`, borderRadius: 8, padding: '6px 8px' }} data-autotune="anemia">
+        <div style={{ fontSize: 11, color: anemia.hbLow ? '#f87171' : '#fbbf24', background: anemia.hbLow ? 'var(--danger-soft)' : 'var(--warn-soft)', border: `1px solid ${anemia.hbLow ? 'rgba(239,68,68,0.22)' : 'rgba(245,158,11,0.22)'}`, borderRadius: 8, padding: '6px 8px' }} data-autotune="anemia">
           🩸 {anemia.warnings.join(' ')}{anemia.hbLow ? ' Объём кардио −10%.' : ''}
         </div>
       )}
       {!anemia && (
-        <div style={{ fontSize: 11, color: '#fff', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '6px 8px' }}>
+        <div style={{ fontSize: 11, color: 'var(--text)', background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>
           🩸 Анализов (ферритин/Hb/HCT) в профиле нет — железодефицит оценить нечем. При ферритине &lt;30 мкг/л — железо 18 мг + витамин C, контроль Hb.
         </div>
       )}
       {restHr && (restHr.warning || restHr.deltaPct != null) && (
-        <div style={{ fontSize: 11, color: restHr.warning ? '#f87171' : '#fff', background: restHr.warning ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.02)', border: `1px solid ${restHr.warning ? 'rgba(239,68,68,0.22)' : 'rgba(255,255,255,0.06)'}`, borderRadius: 8, padding: '6px 8px' }}>
+        <div style={{ fontSize: 11, color: restHr.warning ? '#f87171' : 'var(--text)', background: restHr.warning ? 'var(--danger-soft)' : 'var(--surface-subtle)', border: `1px solid ${restHr.warning ? 'rgba(239,68,68,0.22)' : 'var(--surface-2)'}`, borderRadius: 8, padding: '6px 8px' }}>
           💓 ЧСС покоя (АД, утро): 7д {restHr.avg7 != null ? restHr.avg7.toFixed(0) : '—'} · 21д {restHr.avg21 != null ? restHr.avg21.toFixed(0) : '—'} уд/мин{restHr.deltaPct != null ? ` (${restHr.deltaPct > 0 ? '+' : ''}${restHr.deltaPct.toFixed(1)}%)` : ''}{restHr.warning ? ` — ${restHr.warning}` : ''}
         </div>
       )}

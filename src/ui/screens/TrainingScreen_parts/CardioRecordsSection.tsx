@@ -7,8 +7,7 @@ import React, { useState } from 'react';
 import {
   loadCardioRecords, saveCardioRecord, removeCardioRecord, bestCardioRecord,
   predictRunningTime, billatPaceFrom6Min, formatCardioTime,
-  CARDIO_RECORD_LABELS, type CardioRecordKind, type CardioRecord,
-} from '../../../engines/lms/cardio-records.engine';
+  CARDIO_RECORD_LABELS, type CardioRecordKind, type CardioRecord } from '../../../engines/lms/cardio-records.engine';
 import { CARD, ROW, LABEL, BTN, BTN_PRIMARY, BTN_DANGER, BTN_SMALL, Badge, HINT_SM, EmptyState, NumberInput, SelectInput } from './CardioUI';
 
 const KINDS = Object.keys(CARDIO_RECORD_LABELS) as CardioRecordKind[];
@@ -50,7 +49,7 @@ const RecordTrend: React.FC<{ kind: CardioRecordKind; list: CardioRecord[] }> = 
           return <circle key={p.id} cx={x} cy={y} r="2.2" fill={better ? '#22c55e' : '#f59e0b'} />;
         })}
       </svg>
-      <span style={{ fontSize: 11, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+      <span style={{ fontSize: 11, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
         {fmtVal(kind, vals[0])} → {fmtVal(kind, vals[vals.length - 1])} {better ? '▲' : '▼'}
       </span>
     </div>
@@ -106,21 +105,21 @@ export const CardioRecordsSection: React.FC = () => {
               <div key={r.id} style={ROW}>
                 <Badge>{CARDIO_RECORD_LABELS[r.kind]}</Badge>
                 <span style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{fmtVal(r.kind, r.value)}</span>
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{r.date}</span>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{r.date}</span>
                 <span style={{ flex: 1 }} />
                 <button style={{ ...BTN_DANGER, minHeight: 44, minWidth: 44, padding: '4px 10px' }} onClick={() => { removeCardioRecord(r.id); refresh(); }} aria-label={`Удалить рекорд ${CARDIO_RECORD_LABELS[r.kind]}`}>✕</button>
               </div>
             ))}
           </div>
         )}
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginTop: 4 }}>Лучшие:</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>Лучшие:</div>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {KINDS.map(k => {
             const b = bestCardioRecord(k);
             return <Badge key={k}>{CARDIO_RECORD_LABELS[k]}: {b ? fmtVal(k, b.value) : '—'}</Badge>;
           })}
         </div>
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginTop: 4 }}>Динамика:</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>Динамика:</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {KINDS.map(k => <RecordTrend key={k} kind={k} list={list} />)}
         </div>
@@ -148,7 +147,7 @@ export const CardioRecordsSection: React.FC = () => {
             options={(['run5k', 'run10k', 'runHalf'] as CardioRecordKind[]).map(k => ({ value: k, label: CARDIO_RECORD_LABELS[k] }))} />
           <NumberInput label="Цель, м" value={predDist} onChange={setPredDist} min={1000} max={42195} step={500} placeholder="10000" ariaLabel="Целевая дистанция" width={110} suffix="м" />
         </div>
-        <div style={{ fontSize: 13, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+        <div style={{ fontSize: 13, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
           {pred ? `Прогноз: ${formatCardioTime(pred.t)} на ${(pred.d2 / 1000).toFixed(1)} км` : 'Нет базы для прогноза — добавьте рекорд бега.'}
         </div>
         <div style={HINT_SM}>Riegel t₂=t₁×(d₂/d₁)^1.06 — ориентир, не обещание.</div>
@@ -158,7 +157,7 @@ export const CardioRecordsSection: React.FC = () => {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <NumberInput label="6-мин тест" value={sixMin} onChange={setSixMin} min={500} max={5000} step={10} placeholder="1720" ariaLabel="Дистанция 6-мин теста" width={110} suffix="м" />
         </div>
-        <div style={{ fontSize: 13, color: '#fff' }}>{billat != null ? `Жёсткие 30 с — по ${billat} м (дистанция/12).` : 'Введите дистанцию 6-мин теста.'}</div>
+        <div style={{ fontSize: 13, color: 'var(--text)' }}>{billat != null ? `Жёсткие 30 с — по ${billat} м (дистанция/12).` : 'Введите дистанцию 6-мин теста.'}</div>
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
         <button style={BTN} onClick={refresh}>↻ Обновить</button>

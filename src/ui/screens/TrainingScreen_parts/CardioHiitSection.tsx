@@ -25,8 +25,7 @@ export const CardioHiitSection: React.FC<{
   const weekNum = Math.max(1, Math.min(totalWeeks ?? 1, Number(week) || 1));
   const opts = () => ({
     hrMax: Number(hrMax) >= 120 && Number(hrMax) <= 220 ? Math.round(Number(hrMax)) : undefined,
-    sixMinDistanceM: Number(sixMin) > 500 && Number(sixMin) < 5000 ? Math.round(Number(sixMin)) : undefined,
-  });
+    sixMinDistanceM: Number(sixMin) > 500 && Number(sixMin) < 5000 ? Math.round(Number(sixMin)) : undefined });
   const blocked = !!blockReason;
   return (
     <div style={CARD} data-cardio="hiit-section" data-blocked={blocked ? 'true' : 'false'}>
@@ -36,10 +35,10 @@ export const CardioHiitSection: React.FC<{
         <div
           role="status"
           data-cardio="hiit-block"
-          style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.32)', borderLeft: '3px solid #f87171', color: '#fca5a5', fontSize: 12.5, fontWeight: 700, lineHeight: 1.5 }}
+          style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--danger-soft)', border: '1px solid rgba(239,68,68,0.32)', borderLeft: '3px solid #f87171', color: '#fca5a5', fontSize: 12.5, fontWeight: 700, lineHeight: 1.5 }}
         >
           ⛔ {blockReason}
-          <div style={{ color: '#fff', fontWeight: 400, marginTop: 4 }}>
+          <div style={{ color: 'var(--text)', fontWeight: 400, marginTop: 4 }}>
             Протоколы скрыты: только Zone 2 / recovery до очной консультации врача. Скрининг, не диагноз.
           </div>
         </div>
@@ -55,10 +54,10 @@ export const CardioHiitSection: React.FC<{
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 8 }}>
             {CARDIO_INTERVAL_PRESETS.map(p => (
-              <div key={p.id} style={{ padding: 10, borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div key={p.id} style={{ padding: 10, borderRadius: 12, background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ fontSize: 13, fontWeight: 800 }}>{p.title}</div>
-                <div style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.5 }}>{p.protocol}</div>
-                <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.5 }}>{p.calibration} · {p.frequency}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text)', lineHeight: 1.5 }}>{p.protocol}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--text)', lineHeight: 1.5 }}>{p.calibration} · {p.frequency}</div>
                 <div style={ROW}>
                   <button style={{ ...BTN_PRIMARY, minHeight: 44, flex: 1 }} disabled={disabled} onClick={() => onAdd(p.id, opts(), weekNum)}
                     aria-label={`Добавить ${p.title} в неделю ${weekNum}`}>＋ В неделю {weekNum}</button>

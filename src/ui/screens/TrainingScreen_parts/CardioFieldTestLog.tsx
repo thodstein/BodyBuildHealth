@@ -7,8 +7,7 @@ import React, { useMemo, useState } from 'react';
 import {
   loadFieldTestLog, saveFieldTestLogEntry, removeFieldTestLogEntry, responderFromLog, recommendFieldTest,
   latestFieldTestMetrics, personalZones,
-  type FieldTestLogEntry,
-} from '../../../engines/lms/cardio.engine';
+  type FieldTestLogEntry } from '../../../engines/lms/cardio.engine';
 import { SectionCard, ROW, LABEL, BTN, BTN_PRIMARY, BTN_DANGER, Badge, EmptyState, NumberInput, HINT_SM } from './CardioUI';
 
 type Kind = FieldTestLogEntry['kind'];
@@ -17,8 +16,7 @@ const KIND_META: Record<Kind, { label: string; hint: string }> = {
   aet60: { label: "AeT 60'", hint: "Steady 60' @~75%FTP: drift и decoupling %" },
   lthr30: { label: 'LTHR 30\'', hint: "Friel: средняя ЧСС последних 20'" },
   ftp20: { label: 'FTP 20\'', hint: "Средняя мощность 20' (FTP = ×0.95)" },
-  talk: { label: 'Talk-test', hint: 'Потолок Z2 — ЧСС разговорного темпа' },
-};
+  talk: { label: 'Talk-test', hint: 'Потолок Z2 — ЧСС разговорного темпа' } };
 
 /** Подписи источника персональных зон (personalZones.source). */
 const ZONE_SOURCE_LABEL: Record<string, string> = {
@@ -27,8 +25,7 @@ const ZONE_SOURCE_LABEL: Record<string, string> = {
   cp: 'CP 3\'/12\'',
   vdot: 'VDOT (Daniels)',
   talk: 'talk-test',
-  age: 'возраст',
-};
+  age: 'возраст' };
 
 function todayIso(): string {
   const d = new Date();
@@ -76,8 +73,7 @@ export const CardioFieldTestLog: React.FC<{
         age: cycle?.config?.age,
         restingHr: cycle?.config?.restingHr,
         sex: cycle?.config?.sex,
-        formula: cycle?.config?.maxHrFormula,
-      });
+        formula: cycle?.config?.maxHrFormula });
     } catch { return null; }
   }, [log, cycle]);
 
@@ -132,7 +128,7 @@ export const CardioFieldTestLog: React.FC<{
     <SectionCard
       title="🔬 Контрольные замеры"
       right={responder && responder.responder != null
-        ? <Badge bg={responder.responder ? 'rgba(0,230,138,0.12)' : 'rgba(245,158,11,0.12)'} border={responder.responder ? 'rgba(0,230,138,0.28)' : 'rgba(245,158,11,0.28)'} color={responder.responder ? '#4ade80' : '#fbbf24'}>{responder.responder ? 'Responder' : 'Non-responder'}</Badge>
+        ? <Badge bg={responder.responder ? 'var(--accent-soft)' : 'var(--warn-soft)'} border={responder.responder ? 'rgba(0,230,138,0.28)' : 'rgba(245,158,11,0.28)'} color={responder.responder ? '#4ade80' : '#fbbf24'}>{responder.responder ? 'Responder' : 'Non-responder'}</Badge>
         : undefined}
     >
       <div style={ROW}>
@@ -143,20 +139,20 @@ export const CardioFieldTestLog: React.FC<{
             aria-label={`Замер: ${KIND_META[k].label}`}
             aria-pressed={kind === k}
             style={kind === k
-              ? { ...BTN, minHeight: 44, border: '1px solid rgba(0,230,138,0.55)', color: '#4ade80', background: 'rgba(0,230,138,0.14)', boxShadow: '0 0 10px rgba(0,230,138,0.16)', fontWeight: 800 }
+              ? { ...BTN, minHeight: 44, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#4ade80', background: 'var(--accent-soft)', fontWeight: 800 }
               : { ...BTN, minHeight: 44 }}
           >
             {KIND_META[k].label}
           </button>
         ))}
       </div>
-      <div style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.5 }}>{KIND_META[kind].hint}</div>
+      <div style={{ fontSize: 11.5, color: 'var(--text)', lineHeight: 1.5 }}>{KIND_META[kind].hint}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, color: '#fff', fontWeight: 800 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, color: 'var(--text)', fontWeight: 800 }}>
           Дата
           <input
             type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="Дата замера"
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.13)', borderRadius: 11, padding: '11px 13px', color: '#fff', fontSize: 16, minHeight: 48, outline: 'none' }}
+            style={{ background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 11, padding: '11px 13px', color: 'var(--text)', fontSize: 16, minHeight: 48, outline: 'none' }}
           />
         </label>
         {kind === 'aet60' && (
@@ -170,15 +166,15 @@ export const CardioFieldTestLog: React.FC<{
         {kind === 'talk' && <NumberInput label="Потолок Z2" value={talk} onChange={setTalk} min={80} max={200} step={1} placeholder="145" ariaLabel="Talk-test" width={100} suffix="уд/мин" />}
         <button style={{ ...BTN_PRIMARY, minHeight: 48 }} onClick={save}>💾 Сохранить замер</button>
       </div>
-      {err && <div style={{ fontSize: 11.5, color: '#f87171', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.30)', borderLeft: '3px solid #ef4444', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="alert">⚠ {err}</div>}
+      {err && <div style={{ fontSize: 11.5, color: '#f87171', background: 'var(--danger-soft)', border: '1px solid rgba(239,68,68,0.30)', borderLeft: '3px solid #ef4444', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="alert">⚠ {err}</div>}
       {responder && responder.responder == null && log.length > 0 && (
-        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.62)' }}>{responder.note}</div>
+        <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>{responder.note}</div>
       )}
       {responder && responder.responder != null && (
         <div style={{ fontSize: 11, color: responder.responder ? '#4ade80' : '#fbbf24' }}>{responder.note}</div>
       )}
       {zones && (
-        <div style={{ fontSize: 11, color: '#fff', background: 'rgba(96,165,250,0.07)', border: '1px solid rgba(59,130,246,0.24)', borderLeft: '3px solid #60a5fa', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} data-fieldtest="zones">
+        <div style={{ fontSize: 11, color: 'var(--text)', background: 'rgba(96,165,250,0.07)', border: '1px solid rgba(59,130,246,0.24)', borderLeft: '3px solid #60a5fa', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} data-fieldtest="zones">
           <div style={{ fontWeight: 800, marginBottom: 3 }}>
             🎯 Ваши зоны сейчас · источник: {ZONE_SOURCE_LABEL[zones.source]}
           </div>
@@ -202,10 +198,10 @@ export const CardioFieldTestLog: React.FC<{
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {[...log].reverse().map(e => (
-            <div key={`${e.date}|${e.kind}`} style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 12, background: 'linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012))', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 11, padding: '9px 11px', fontVariantNumeric: 'tabular-nums' }}>
-              <span style={{ color: '#fff', minWidth: 88, fontWeight: 700 }}>{e.date}</span>
+            <div key={`${e.date}|${e.kind}`} style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 12, background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 11, padding: '9px 11px', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ color: 'var(--text)', minWidth: 88, fontWeight: 700 }}>{e.date}</span>
               <Badge>{KIND_META[e.kind].label}</Badge>
-              <span style={{ flex: 1, color: '#fff' }}>{metricOf(e)}</span>
+              <span style={{ flex: 1, color: 'var(--text)' }}>{metricOf(e)}</span>
               <button style={{ ...BTN_DANGER, minHeight: 44, minWidth: 44, padding: '8px 11px' }} onClick={() => remove(e.date, e.kind)} aria-label={`Удалить замер ${e.date} ${KIND_META[e.kind].label}`}>✕</button>
             </div>
           ))}

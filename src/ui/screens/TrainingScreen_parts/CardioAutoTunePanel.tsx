@@ -10,8 +10,7 @@ import {
   saveCardioCycleVersion, latestCardioCycleVersion, restoreCardioCycleVersion,
   lthrZones, runningVdot, estimateLTHRFrom30Min, cyclingPowerZones, menstrualPhaseForDate, cardioCyclePeriodAware,
   cardioFactHrAdjustment,
-  type CardioCycle, type CardioTuneChange,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle, type CardioTuneChange } from '../../../engines/lms/cardio.engine';
 import { loadCardioLog, cardioHrCompliance, loadCardioWellness, wellnessReadiness } from '../../../engines/lms/cardio-diary.engine';
 import { ruCount, RU_CHANGES, RU_CORRECTIONS } from '../../../engines/ru-plural';
 import { CARD, ROW, LABEL, HINT_SM, BTN, BTN_SMALL, BTN_PRIMARY, BTN_DANGER, NumberInput, Badge, Accordion } from './CardioUI';
@@ -256,21 +255,21 @@ export const CardioAutoTunePanel: React.FC<{
         </button>
         {hasVersion && <button style={{ ...BTN, minHeight: 44 }} onClick={undoVersion} title="Отменить последнюю авто-подстройку/правку">↩ Вернуть версию</button>}
       </div>
-      {flash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#4ade80', background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.28)', borderLeft: '3px solid #00e68a', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="status">{flash}</div>}
+      {flash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#4ade80', background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', borderLeft: '3px solid #00e68a', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="status">{flash}</div>}
 
-      <div style={{ fontSize: 11, color: '#fff', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '7px 10px' }} data-autotune="wellness">
+      <div style={{ fontSize: 11, color: 'var(--text)', background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '7px 10px' }} data-autotune="wellness">
         🧘 Готовность сегодня: {wellnessR != null ? `${wellnessR}/10` : 'нет отметки'} — {wellnessR != null ? (wellnessR < 4 ? 'низкая: автотюн снизит минуты и уберёт HIIT' : 'в норме: автотюн решает по дневнику') : 'отметьте в дневнике кардио (Wellness), учтём при подстройке'}
       </div>
 
       {pending && (
-        <div style={{ background: 'rgba(59,130,246,0.09)', border: '1px solid rgba(59,130,246,0.32)', borderLeft: '3px solid #60a5fa', borderRadius: 11, padding: 11, display: 'flex', flexDirection: 'column', gap: 7 }}>
+        <div style={{ background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.32)', borderLeft: '3px solid #60a5fa', borderRadius: 11, padding: 11, display: 'flex', flexDirection: 'column', gap: 7 }}>
           <div style={{ fontSize: 11.5, color: '#93c5fd', fontWeight: 800 }}>Предпросмотр изменений ({pending.changes.length})</div>
           {pending.changes.map((c, i) => (
-            <div key={i} style={{ fontSize: 11.5, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+            <div key={i} style={{ fontSize: 11.5, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
               Нед {c.week}: <b>{c.label}</b> — {c.from} → {c.to}
             </div>
           ))}
-          <div style={{ fontSize: 11, color: '#fff' }}>{pending.reason}</div>
+          <div style={{ fontSize: 11, color: 'var(--text)' }}>{pending.reason}</div>
           <div style={ROW}>
             <button style={BTN_PRIMARY} onClick={applyTune}>✓ Применить</button>
             <button style={BTN_DANGER} onClick={() => setPending(null)}>✕ Отменить</button>
@@ -279,7 +278,7 @@ export const CardioAutoTunePanel: React.FC<{
       )}
 
       {today && (
-        <div style={{ fontSize: 11, color: '#fff' }}>
+        <div style={{ fontSize: 11, color: 'var(--text)' }}>
           🔔 Сегодня (нед {today.week.week}, {today.week.phase}):{' '}
           {today.sessions.length === 0 ? 'кардио по плану нет' : today.sessions.map(s => `${s.type.toUpperCase()} ${s.durationMin} мин`).join(' · ')}
         </div>
@@ -291,12 +290,12 @@ export const CardioAutoTunePanel: React.FC<{
         </div>
       )}
 
-      <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 8, background: ble.connected ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)', border: `1px solid ${ble.connected ? 'rgba(0,230,138,0.28)' : 'rgba(255,255,255,0.08)'}`, borderRadius: 10, padding: 10 }}>
+      <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 8, background: ble.connected ? 'var(--accent-soft)' : 'var(--surface-subtle)', border: `1px solid ${ble.connected ? 'rgba(0,230,138,0.28)' : 'var(--surface-3)'}`, borderRadius: 10, padding: 10 }}>
         <div style={ROW}>
           <span style={LABEL}>📡 BLE HR</span>
           <button style={ble.connected ? BTN_PRIMARY : BTN} onClick={handleBleConnect} title="Подключить Polar H10 / Garmin HRM через Web Bluetooth">{ble.connected ? `🟢 ${ble.deviceName ?? 'HR'} ${bleHr ? bleHr + ' уд/мин' : ''} — Отключить` : '📡 Подключить HR-датчик'}</button>
           {ble.error && <span style={{ fontSize: 11, color: '#f87171' }}>{ble.error}</span>}
-          {bleHr && !ble.connected && <Badge bg="rgba(0,230,138,0.12)" border="rgba(0,230,138,0.24)" color="#4ade80">{bleHr} уд/мин live</Badge>}
+          {bleHr && !ble.connected && <Badge bg="var(--accent-soft)" border="var(--accent-soft)" color="#4ade80">{bleHr} уд/мин live</Badge>}
         </div>
         <div style={HINT_SM}>Polar H10 / Garmin HRM — живой пульс и подсветка зоны в браузере (Web Bluetooth, Chrome/Edge). В APK-Bluetooth недоступен: пульс вводится вручную или импортом из часов.</div>
       </div>
@@ -313,7 +312,7 @@ export const CardioAutoTunePanel: React.FC<{
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {zones.map(z => (
-            <div key={z.zone} title={z.purpose} style={{ fontSize: 11, padding: '7px 10px', borderRadius: 9, background: z.zone === 2 ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.04)', border: z.zone === 2 ? '1px solid rgba(0,230,138,0.40)' : '1px solid rgba(255,255,255,0.08)', color: z.zone === 2 ? '#4ade80' : '#fff', fontWeight: z.zone === 2 ? 800 : 500, fontVariantNumeric: 'tabular-nums', boxShadow: z.zone === 2 ? '0 0 8px rgba(0,230,138,0.14)' : 'none' }}>
+            <div key={z.zone} title={z.purpose} style={{ fontSize: 11, padding: '7px 10px', borderRadius: 9, background: z.zone === 2 ? 'rgba(0,230,138,0.15)' : 'var(--surface-2)', border: z.zone === 2 ? '1px solid rgba(0,230,138,0.40)' : '1px solid var(--border-subtle)', color: z.zone === 2 ? '#4ade80' : 'var(--text)', fontWeight: z.zone === 2 ? 800 : 500, fontVariantNumeric: 'tabular-nums', boxShadow: z.zone === 2 ? '0 0 8px rgba(0,230,138,0.14)' : 'none' }}>
               {z.label}: {z.bpmMin}–{z.bpmMax}
             </div>
           ))}
@@ -337,7 +336,7 @@ export const CardioAutoTunePanel: React.FC<{
             <button key={p.l} style={BTN_SMALL} onClick={() => { setVdotKm(p.km); setVdotMin(p.min); }} title={`Пресет ${p.l}`}>{p.l}</button>
           ))}
         </div>
-        {vdot && <div style={{ fontSize: 11, color: '#fff', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '6px 8px' }}>Темпы: {vdot.pacesKm.map(p => `${p.label} ${p.minPerKm}`).join(' · ')}</div>}
+        {vdot && <div style={{ fontSize: 11, color: 'var(--text)', background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>Темпы: {vdot.pacesKm.map(p => `${p.label} ${p.minPerKm}`).join(' · ')}</div>}
         <div style={HINT_SM}>Любая дистанция/время → VDOT → темпы Daniels (70/81/88/97.5/105% VDOT).</div>
       </Accordion>
 
@@ -346,7 +345,7 @@ export const CardioAutoTunePanel: React.FC<{
           <NumberInput value={cooperKm} onChange={setCooperKm} min={0.5} max={5} step={0.05} placeholder="2.4" ariaLabel="Дистанция Cooper км" width={80} suffix="км за 12мин" />
           {cooperVdot && <Badge bg="rgba(96,165,250,0.13)" border="rgba(96,165,250,0.26)" color="#60a5fa">VDOT {cooperVdot.vdot}</Badge>}
         </div>
-        {cooperVdot && <div style={{ fontSize: 11, color: '#fff', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '6px 8px' }}>Темпы Cooper: {cooperVdot.pacesKm.map(p => `${p.label} ${p.minPerKm}`).join(' · ')}</div>}
+        {cooperVdot && <div style={{ fontSize: 11, color: 'var(--text)', background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '6px 8px' }}>Темпы Cooper: {cooperVdot.pacesKm.map(p => `${p.label} ${p.minPerKm}`).join(' · ')}</div>}
         <div style={HINT_SM}>Cooper: 12 мин максимально → VDOT.</div>
       </Accordion>
 
@@ -358,7 +357,7 @@ export const CardioAutoTunePanel: React.FC<{
         {ftpWatts && Number(ftpWatts) > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {cyclingPowerZones(Number(ftpWatts)).slice(0, 5).map(z => (
-              <div key={z.zone} style={{ fontSize: 10, padding: '5px 9px', borderRadius: 8, background: z.zone === 2 ? 'rgba(250,204,21,0.14)' : 'rgba(255,255,255,0.04)', border: z.zone === 2 ? '1px solid rgba(250,204,21,0.35)' : '1px solid rgba(255,255,255,0.07)', color: z.zone === 2 ? '#facc15' : '#fff' }}>
+              <div key={z.zone} style={{ fontSize: 10, padding: '5px 9px', borderRadius: 8, background: z.zone === 2 ? 'rgba(250,204,21,0.14)' : 'var(--surface-2)', border: z.zone === 2 ? '1px solid rgba(250,204,21,0.35)' : '1px solid var(--border-subtle)', color: z.zone === 2 ? '#facc15' : 'var(--text)' }}>
                 Z{z.zone} {z.wattsMin}-{z.wattsMax}Вт · {z.purpose}
               </div>
             ))}
@@ -369,13 +368,13 @@ export const CardioAutoTunePanel: React.FC<{
 
       <Accordion title="Менструальный цикл" icon="🌸" defaultOpen={false}>
         <div style={ROW}>
-          <input type="date" value={periodStart} onChange={e => setPeriodStart(e.target.value)} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, padding: '7px 10px', color: '#fff', fontSize: 12 }} aria-label="Дата начала цикла" />
+          <input type="date" value={periodStart} onChange={e => setPeriodStart(e.target.value)} style={{ background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 10px', color: 'var(--text)', fontSize: 12 }} aria-label="Дата начала цикла" />
           <NumberInput value={periodLen} onChange={setPeriodLen} min={21} max={35} step={1} placeholder="28" ariaLabel="Длина цикла" width={70} suffix="дн" />
         </div>
         {periodInfo && (
-          <div style={{ fontSize: 11, padding: '7px 10px', borderRadius: 8, background: periodInfo.phase === 'luteal' ? 'rgba(239,68,68,0.08)' : 'rgba(0,230,138,0.07)', border: `1px solid ${periodInfo.phase === 'luteal' ? 'rgba(239,68,68,0.24)' : 'rgba(0,230,138,0.18)'}`, color: periodInfo.phase === 'luteal' ? '#f87171' : '#4ade80' }}>
+          <div style={{ fontSize: 11, padding: '7px 10px', borderRadius: 8, background: periodInfo.phase === 'luteal' ? 'var(--danger-soft)' : 'rgba(0,230,138,0.07)', border: `1px solid ${periodInfo.phase === 'luteal' ? 'rgba(239,68,68,0.24)' : 'var(--accent-soft)'}`, color: periodInfo.phase === 'luteal' ? '#f87171' : '#4ade80' }}>
             День {periodInfo.cycleDay} · {periodInfo.phase === 'follicular' ? 'Фолликулярная' : periodInfo.phase === 'ovulatory' ? 'Овуляция' : 'Лютеиновая'} — {periodInfo.note}
-            {periodInfo.phase === 'luteal' && <div style={{ marginTop: 4, fontSize: 10, color: '#fff' }}>HIIT/MISS → zone2.</div>}
+            {periodInfo.phase === 'luteal' && <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text)' }}>HIIT/MISS → zone2.</div>}
           </div>
         )}
         <div style={ROW}>

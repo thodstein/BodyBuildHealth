@@ -17,8 +17,7 @@ import {
   loadCardioCycles, saveCardioCycle, setActiveCardioCycle, adaptCardioToStrength,
   cardioSessionsForDate, cardioNextSession, cardioEquipmentLabel, legDaysFromBBPlan,
   compareCardioCycles, formatCardioComparison, saveCardioCycleVersion,
-  type CardioCycle, type CardioType,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle, type CardioType } from '../../../engines/lms/cardio.engine';
 import { cardioDayLoad, loadCardioLog } from '../../../engines/lms/cardio-diary.engine';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { acuteChronicRatio, toDailyLoads } from '../../../engines/pro/training-load.engine';
@@ -100,8 +99,7 @@ export const CardioLinkCard: React.FC<{ onOpenCardio?: () => void }> = ({ onOpen
     setPendingDiff({
       before: c, after: adapted, acwr, legDaysNote,
       diffText: formatCardioComparison(cmp),
-      unchanged,
-    });
+      unchanged });
     // Идентичные сценарии сохранять не нужно — сразу сообщаем.
     if (unchanged) flashMsg(acwr != null
       ? `✅ Кардио уже соответствует ACWR ${acwr.toFixed(2)} — изменений нет${legDaysNote}`
@@ -126,18 +124,18 @@ export const CardioLinkCard: React.FC<{ onOpenCardio?: () => void }> = ({ onOpen
         <span style={LABEL}>❤️ Кардио</span>
         {link ? (
           <>
-            <Badge bg="rgba(0,230,138,0.12)" border="rgba(0,230,138,0.24)" color="#4ade80">Подключено: {cycleName ?? link.cycleId}</Badge>
-            <Badge bg="rgba(255,255,255,0.06)" border="rgba(255,255,255,0.10)" color="#fff">{SPORT_LABELS[link.sport]}</Badge>
+            <Badge bg="var(--accent-soft)" border="var(--accent-soft)" color="#4ade80">Подключено: {cycleName ?? link.cycleId}</Badge>
+            <Badge bg="var(--surface-2)" border="rgba(255,255,255,0.10)" color="var(--text)">{SPORT_LABELS[link.sport]}</Badge>
           </>
         ) : (
-          <Badge bg="rgba(255,255,255,0.04)" border="rgba(255,255,255,0.08)" color="#fff">Не подключено</Badge>
+          <Badge bg="var(--surface-2)" border="var(--surface-3)" color="var(--text)">Не подключено</Badge>
         )}
       </div>
-      {flash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#4ade80', background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.28)', borderLeft: '3px solid #00e68a', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="status">{flash}</div>}
+      {flash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#4ade80', background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', borderLeft: '3px solid #00e68a', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="status">{flash}</div>}
       {pendingDiff && !pendingDiff.unchanged && (
-        <div style={{ fontSize: 11, color: '#fff', background: 'rgba(96,165,250,0.09)', border: '1px solid rgba(96,165,250,0.36)', borderLeft: '3px solid #60a5fa', borderRadius: 11, padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ fontSize: 11, color: 'var(--text)', background: 'rgba(96,165,250,0.09)', border: '1px solid rgba(96,165,250,0.36)', borderLeft: '3px solid #60a5fa', borderRadius: 11, padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontWeight: 800, color: '#93c5fd', fontSize: 11.5 }}>🔄 Пересчёт под ACWR{pendingDiff.acwr != null ? ` (${pendingDiff.acwr.toFixed(2)})` : ''}{pendingDiff.legDaysNote} — что изменится:</div>
-          <div style={{ color: '#fff', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }} role="status">{pendingDiff.diffText}</div>
+          <div style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }} role="status">{pendingDiff.diffText}</div>
           <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
             <button style={{ ...BTN_PRIMARY, minHeight: 44 }} onClick={applyRecalc} aria-label="Применить пересчёт кардио">✅ Применить</button>
             <button style={{ ...BTN, minHeight: 44 }} onClick={() => setPendingDiff(null)} aria-label="Отменить пересчёт кардио">✕ Отмена</button>
@@ -152,16 +150,16 @@ export const CardioLinkCard: React.FC<{ onOpenCardio?: () => void }> = ({ onOpen
         </div>
       )}
       {nextText && (
-        <div style={{ fontSize: 11.5, color: '#fff', background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 11, padding: '8px 11px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 11.5, color: 'var(--text)', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 11, padding: '8px 11px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
           ⏭ Следующая сессия: {nextText}
         </div>
       )}
       {dayLoad && (dayLoad.cardioMinutes > 0 || dayLoad.strengthSessions > 0) && (
         <div style={{ fontSize: 11.5, color: '#fbbf24', background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.18)', borderLeft: '3px solid #f59e0b', borderRadius: 11, padding: '8px 11px', display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontVariantNumeric: 'tabular-nums' }}>
           <span style={{ fontWeight: 800 }}>🔥 Нагрузка дня:</span>
-          <Badge bg="rgba(0,230,138,0.10)" border="rgba(0,230,138,0.20)" color="#4ade80">кардио {dayLoad.cardioMinutes} мин</Badge>
-          <Badge bg="rgba(245,158,11,0.10)" border="rgba(245,158,11,0.20)" color="#f59e0b">сила {dayLoad.strengthSessions} сесс</Badge>
-          <Badge bg="rgba(255,255,255,0.06)" border="rgba(255,255,255,0.10)" color="#fff">итого {dayLoad.totalLoad}</Badge>
+          <Badge bg="var(--accent-soft)" border="rgba(0,230,138,0.20)" color="#4ade80">кардио {dayLoad.cardioMinutes} мин</Badge>
+          <Badge bg="var(--warn-soft)" border="rgba(245,158,11,0.20)" color="#f59e0b">сила {dayLoad.strengthSessions} сесс</Badge>
+          <Badge bg="var(--surface-2)" border="rgba(255,255,255,0.10)" color="var(--text)">итого {dayLoad.totalLoad}</Badge>
         </div>
       )}
       <div style={ROW}>

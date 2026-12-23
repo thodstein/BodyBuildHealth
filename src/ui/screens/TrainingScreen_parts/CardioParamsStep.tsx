@@ -10,8 +10,7 @@ import {
   cardioFitnessForecast, cardioTaperRecommendation,
   CARDIO_PERIODIZATION_LABELS,
   timeInZones, polarizationIndex, classifyTid,
-  type CardioCycle, type CardioGoal, type CardioLevel, type CardioEquipment, type CardioPeriodizationModel, type CardioTaperModel,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle, type CardioGoal, type CardioLevel, type CardioEquipment, type CardioPeriodizationModel, type CardioTaperModel } from '../../../engines/lms/cardio.engine';
 import { finishCardioCycle } from '../../../engines/lms/cardio-templates.engine';
 import { CARDIO_SPORTS, CARDIO_SPORT_RU } from '../../../engines/lms/cardio-diary.engine';
 import { parsePaceText } from '../../../engines/lms/cardio-personal-zones.engine';
@@ -20,23 +19,18 @@ import type { CardioCompetitionRef, CardioPhase } from '../../../engines/lms/car
 import {
   ROW, LABEL, HINT_SM, BTN_SMALL, CHIP, CHIP_ACTIVE, PHASE_COLOR, TYPE_COLOR,
   SectionCard, StatTile, SectionNav, InfoBanner, Accordion, Badge,
-  NumberInput, Stepper, CARD_HERO, DraftNumberInput,
-} from './CardioUI';
+  NumberInput, Stepper, CARD_HERO, DraftNumberInput } from './CardioUI';
 
 const GOAL_CARD: React.CSSProperties = {
-  flex: '1 1 150px', padding: '11px 13px', borderRadius: 13, cursor: 'pointer', textAlign: 'left',
-  border: '1px solid rgba(255,255,255,0.10)', background: 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02))', color: '#fff',
-  transition: 'all 0.15s ease', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-};
+  flex: '1 1 150px', padding: '11px 13px', borderRadius: 12, cursor: 'pointer', textAlign: 'left',
+  border: '1px solid var(--border-subtle)', background: 'var(--surface-2)', color: 'var(--text)',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease' };
 const GOAL_CARD_ACTIVE: React.CSSProperties = {
-  ...GOAL_CARD, border: '1px solid rgba(0,230,138,0.55)', background: 'linear-gradient(180deg, rgba(0,230,138,0.16), rgba(0,230,138,0.06))', color: '#fff',
-  boxShadow: '0 0 16px rgba(0,230,138,0.20), inset 0 1px 0 rgba(255,255,255,0.07)',
-};
+  ...GOAL_CARD, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', background: 'var(--accent-soft, rgba(0,230,138,0.14))' };
 const PRESET: React.CSSProperties = {
-  flex: '0 0 160px', padding: '11px 13px', borderRadius: 13, cursor: 'pointer', textAlign: 'left',
-  border: '1px solid rgba(255,255,255,0.10)', background: 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02))', color: '#fff',
-  transition: 'all 0.15s ease', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-};
+  flex: '0 0 160px', padding: '11px 13px', borderRadius: 12, cursor: 'pointer', textAlign: 'left',
+  border: '1px solid var(--border-subtle)', background: 'var(--surface-2)', color: 'var(--text)',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease' };
 
 const GOAL_DESC: Record<CardioGoal, string> = {
   health: '3-4× Zone 2, аэробная база для здоровья ССС',
@@ -47,14 +41,12 @@ const GOAL_DESC: Record<CardioGoal, string> = {
   recovery: 'Лёгкое кардио 2-3× для кровотока и мобильности',
   bb_prep: 'Прогрессия Zone 2 + MISS/HIIT на дефиците — подготовка ББ к шоу',
   pl_prep: 'Умеренный Zone 2 + MISS, без HIIT — не утомлять ЦНС к старту',
-  bb_taper: '4 нед плавного снижения объёма (0.85→0.4) — тапер ББ к шоу',
-};
+  bb_taper: '4 нед плавного снижения объёма (0.85→0.4) — тапер ББ к шоу' };
 
 const DATE_INPUT: React.CSSProperties = {
-  minHeight: 44, padding: '9px 12px', borderRadius: 11, border: '1px solid rgba(255,255,255,0.16)',
-  background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: 13, fontWeight: 750,
-  colorScheme: 'dark', fontVariantNumeric: 'tabular-nums',
-};
+  minHeight: 44, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border-subtle)',
+  background: 'var(--surface-2)', color: 'var(--text)', fontSize: 13, fontWeight: 700,
+  fontVariantNumeric: 'tabular-nums' };
 
 export interface PhaseSplitState { auto: boolean; base: number; build: number; maintenance: number }
 
@@ -196,8 +188,7 @@ export function useCardioParamsPreview(m: CardioParamsModel): {
         redFlags: redFlags && redFlags.length > 0 ? [...redFlags] : undefined,
         tidSwitchWeek,
         durabilitySession,
-        source: 'auto',
-      });
+        source: 'auto' });
       if (daysAvailable > 0 && daysAvailable < 7) {
         const cutWeeks = cycle.weeks.filter(w => w.rationale.some(r => r.includes('сессии урезаны')));
         if (cutWeeks.length > 0) {
@@ -213,8 +204,7 @@ export function useCardioParamsPreview(m: CardioParamsModel): {
         easyPaceSec: parsePaceText(easyPace) ?? undefined,
         tempoPaceSec: parsePaceText(tempoPace) ?? undefined,
         intervalPaceSec: parsePaceText(intervalPace) ?? undefined,
-        ftpWatts: ftpNum,
-      });
+        ftpWatts: ftpNum });
       // Честность: если слой запросили, но не применился — говорим об этом
       // (раньше стамп врал, а пользователь видел «мезо включено»).
       const note = (finished.config as { finishNote?: string } | undefined)?.finishNote;
@@ -268,21 +258,21 @@ export const CardioGoalHorizonSection: React.FC<{
   return (
     <>
       {/* ── 2. Цель + пресеты — открыто ── */}
-      <Accordion id="sec-goal" title="Цель цикла и быстрые старты" icon="🎯" defaultOpen badge={<Badge bg={TYPE_COLOR[goal] ? TYPE_COLOR[goal] + '22' : undefined} border={TYPE_COLOR[goal] ? TYPE_COLOR[goal] + '44' : undefined} color={TYPE_COLOR[goal] ?? '#fff'}>{CARDIO_GOAL_LABELS[goal]}</Badge>}>
+      <Accordion id="sec-goal" title="Цель цикла и быстрые старты" icon="🎯" defaultOpen badge={<Badge bg={TYPE_COLOR[goal] ? TYPE_COLOR[goal] + '22' : undefined} border={TYPE_COLOR[goal] ? TYPE_COLOR[goal] + '44' : undefined} color={TYPE_COLOR[goal] ?? 'var(--text)'}>{CARDIO_GOAL_LABELS[goal]}</Badge>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(148px, 1fr))', gap: 8 }}>
           {(Object.keys(CARDIO_GOAL_LABELS) as CardioGoal[]).map(g => (
             <div key={g} style={goal === g ? GOAL_CARD_ACTIVE : GOAL_CARD} onClick={() => setGoal(g)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setGoal(g); } }} aria-pressed={goal === g} aria-label={`Цель: ${CARDIO_GOAL_LABELS[g]}`}>
               <div style={{ fontSize: 12, fontWeight: 850, letterSpacing: -0.1 }}>{CARDIO_GOAL_LABELS[g]}</div>
-              <div style={{ fontSize: 10, marginTop: 4, lineHeight: 1.4, color: 'rgba(255,255,255,0.62)' }}>{GOAL_DESC[g]}</div>
+              <div style={{ fontSize: 10, marginTop: 4, lineHeight: 1.4, color: 'var(--text-dim)' }}>{GOAL_DESC[g]}</div>
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginTop: 4 }}>⚡ Быстрые старты</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>⚡ Быстрые старты</div>
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, scrollbarWidth: 'thin' }}>
           {CARDIO_PRESETS.map(p => (
             <div key={p.id} style={PRESET} onClick={() => applyPreset(p.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyPreset(p.id); } }} aria-label={`Пресет: ${p.name}`}>
               <div style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>{p.icon} {p.name}</div>
-              <div style={{ fontSize: 10, marginTop: 3, color: 'rgba(255,255,255,0.62)', lineHeight: 1.35 }}>{p.desc}</div>
+              <div style={{ fontSize: 10, marginTop: 3, color: 'var(--text-dim)', lineHeight: 1.35 }}>{p.desc}</div>
             </div>
           ))}
         </div>
@@ -312,7 +302,7 @@ export const CardioGoalHorizonSection: React.FC<{
               />
               <button style={iso === today ? CHIP_ACTIVE : CHIP} onClick={() => setStartDate(today)}>Сегодня</button>
               <button style={iso === monday ? CHIP_ACTIVE : CHIP} onClick={() => setStartDate(monday)}>С понедельника</button>
-              <span style={{ flexBasis: '100%', fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1.45 }}>
+              <span style={{ flexBasis: '100%', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.45 }}>
                 Неделя 1 начинается с этой даты. Прошлую дату можно ставить задним числом — недели и дневник посчитаются от неё.
               </span>
             </div>
@@ -364,7 +354,7 @@ export const CardioGoalHorizonSection: React.FC<{
         {taperEnabled && (() => {
           const rec = cardioTaperRecommendation({ taperWeeks, taperModel, acwr: null, wellnessReadiness: previewFactors?.sleepHours != null && previewFactors.sleepHours < 6 ? 3 : null, sleepHours: previewFactors?.sleepHours });
           if (rec.sleepHygiene && taperWeeks < 3) {
-            return <div style={{ fontSize: 11, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)', borderRadius: 8, padding: '6px 8px' }} role="status">⚠ {rec.reason} Нажмите “3 нед + exponential”.</div>;
+            return <div style={{ fontSize: 11, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.28)', borderRadius: 8, padding: '6px 8px' }} role="status">⚠ {rec.reason} Нажмите “3 нед + exponential”.</div>;
           }
           return null;
         })()}
@@ -388,14 +378,14 @@ export const CardioGoalHorizonSection: React.FC<{
               const available = Math.max(0, totalWeeks - compWeeks);
               if (sum > available) {
                 return (
-                  <div style={{ fontSize: 11, color: '#f87171', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '6px 8px' }} role="alert">
+                  <div style={{ fontSize: 11, color: '#f87171', background: 'var(--danger-soft)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '6px 8px' }} role="alert">
                     ⚠ Сумма фаз ({sum} нед) &gt; доступно {available} нед{compWeeks > 0 ? `, из них ${compWeeks} нед taper/пик` : ''} — сократите фазы или увеличьте горизонт.
                   </div>
                 );
               }
               if (sum < available && available > 0) {
                 return (
-                  <div style={{ fontSize: 11, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8, padding: '6px 8px' }} role="status">
+                  <div style={{ fontSize: 11, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8, padding: '6px 8px' }} role="status">
                     Распределено {sum} нед из {available} — оставшиеся {available - sum} нед поддержание.
                   </div>
                 );
@@ -416,7 +406,7 @@ const WeightInput: React.FC<{ value: number; onChange: (n: number) => void }> = 
     <span style={LABEL}>Вес (кг)</span>
     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
       <DraftNumberInput value={value} min={30} max={300} step={0.5} onCommit={onChange} ariaLabel="Вес" width={100} placeholder="80" />
-      <span style={{ fontSize: 11, color: '#fff' }}>кг</span>
+      <span style={{ fontSize: 11, color: 'var(--text)' }}>кг</span>
     </div>
   </div>
 );
@@ -454,11 +444,11 @@ export const CardioAthleteSection: React.FC<{
 }> = ({ age, setAge, bodyWeight, setBodyWeight, bodyFatPct, setBodyFatPct, maxHrFormula = 'classic', restingHr, setRestingHr, sex, setSex, level, setLevel, recoveryLow, setRecoveryLow, lthr = '', setLthr, lthrBySport = {}, setLthrBySport, ftpWatts = '', setFtpWatts, talkHr = '', setTalkHr, tempC = '', setTempC, humidityPct = '', setHumidityPct, altitudeM = '', setAltitudeM, easyPace = '', setEasyPace, tempoPace = '', setTempoPace, intervalPace = '', setIntervalPace, onFromProfile, onSaveProfile, onFromDiaryHr, onFromLog, wizardMode = 'pro' }) => (
   <>
     {/* ── 1. Пользователь — открыт ── */}
-    <Accordion id="sec-user" title="Параметры пользователя" icon="👤" defaultOpen badge={<span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>{age}л · {bodyWeight}кг · {CARDIO_LEVEL_LABELS[level]}</span>}>
+    <Accordion id="sec-user" title="Параметры пользователя" icon="👤" defaultOpen badge={<span style={{ fontSize: 11, color: 'var(--text)', fontWeight: 700 }}>{age}л · {bodyWeight}кг · {CARDIO_LEVEL_LABELS[level]}</span>}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         <button style={BTN_SMALL} onClick={onFromProfile} title="Загрузить из профиля">📋 Из профиля</button>
         <button style={BTN_SMALL} onClick={onFromDiaryHr} title="ЧСС покоя из дневника АД">❤️ Из АД</button>
-        <button style={{ ...BTN_SMALL, border: '1px solid rgba(0,230,138,0.45)', color: '#00e68a' }} onClick={onSaveProfile} title="Сохранить в профиль">💾 В профиль</button>
+        <button style={{ ...BTN_SMALL, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#00e68a' }} onClick={onSaveProfile} title="Сохранить в профиль">💾 В профиль</button>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
         <NumberInput label="Возраст" value={age} onChange={setAge} min={12} max={90} step={1} placeholder="30" ariaLabel="Возраст" width={90} suffix="лет" />
@@ -490,7 +480,7 @@ export const CardioAthleteSection: React.FC<{
     </Accordion>
 
     {wizardMode === 'pro' && (setLthr || setFtpWatts || setTalkHr) && (
-      <Accordion id="sec-field" title="PRO: полевые тесты и среда" icon="🔬" badge={lthr ? <Badge bg="rgba(0,230,138,0.13)" border="rgba(0,230,138,0.28)" color="#4ade80">LTHR {lthr}</Badge> : undefined}>
+      <Accordion id="sec-field" title="PRO: полевые тесты и среда" icon="🔬" badge={lthr ? <Badge bg="var(--accent-soft)" border="rgba(0,230,138,0.28)" color="#4ade80">LTHR {lthr}</Badge> : undefined}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {onFromLog && <button style={BTN_SMALL} onClick={onFromLog} title="Взять LTHR/FTP/talk из журнала контрольных замеров">🔬 Из журнала замеров</button>}
         </div>
@@ -520,7 +510,7 @@ export const CardioAthleteSection: React.FC<{
                 <span style={LABEL}>{f.label}</span>
                 <input value={f.value} onChange={e => f.set!(e.target.value)} placeholder={f.ph} aria-label={f.hint}
                   inputMode="numeric"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.13)', borderRadius: 11, padding: '11px 13px', color: '#fff', fontSize: 16, minHeight: 48, width: 110, outline: 'none' }} />
+                  style={{ background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 11, padding: '11px 13px', color: 'var(--text)', fontSize: 16, minHeight: 48, width: 110, outline: 'none' }} />
               </label>
             ))}
           </div>
@@ -555,7 +545,7 @@ export const CardioLoadSection: React.FC<{
     <>
       {/* ── 4. Оборудование и дни ног — в простом режиме скрыто ── */}
       {wizardMode === 'pro' && <SectionCard title="🏃 Оборудование и ограничения" id="sec-equip">
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>Оборудование</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)' }}>Оборудование</div>
         <div style={ROW}>
           {CARDIO_EQUIPMENT_OPTIONS.map(e => (
             <button key={e.id} style={equipment.includes(e.id) ? CHIP_ACTIVE : { ...CHIP, opacity: lowImpact && e.impact === 'high' ? 0.35 : 1 }} onClick={() => toggleEquipment(e.id)} disabled={lowImpact && e.impact === 'high'} aria-label={`Оборудование: ${e.label}`}>
@@ -567,8 +557,8 @@ export const CardioLoadSection: React.FC<{
           {lowImpact ? '🦴 Щадить суставы: вкл' : 'Щадить суставы: выкл'}
         </button>
         <div style={HINT_SM}>Низкоударный режим убирает бег и меняет ккал/мин (ходьба ×0.44, вело ×0.77).</div>
-        <div style={{ height: 1, background: 'rgba(255,255,255,0.06)' }} />
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>🦵 Дни тяжёлых ног</div>
+        <div style={{ height: 1, background: 'var(--surface-2)' }} />
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)' }}>🦵 Дни тяжёлых ног</div>
         <div style={ROW}>
           {DAY_LABELS_RU.map((d, i) => (
             <button key={d} style={legDays.includes(i) ? CHIP_ACTIVE : CHIP} onClick={() => setLegDays(legDays.includes(i) ? legDays.filter(x => x !== i) : [...legDays, i])} aria-label={`Ноги: ${d}`}>
@@ -589,7 +579,7 @@ export const CardioLoadSection: React.FC<{
           <button style={factorsOn.joints ? CHIP_ACTIVE : CHIP} onClick={() => onToggleFactor('joints')} aria-label="Фактор: суставы">🦴 Суставы</button>
         </div>
         {factorsSummary.length > 0 && (
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)', lineHeight: 1.6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-dim)', lineHeight: 1.6, background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '8px 10px' }}>
             {factorsSummary.map((sm, i) => <div key={i}>• {sm}</div>)}
           </div>
         )}
@@ -613,7 +603,7 @@ export const CardioParamsPreviewHero: React.FC<{
 }> = ({ preview, s, tidPreview, totalWeeks, goal, taperEnabled, taperWeeks, peakWeek, onReset }) => (
   <div style={CARD_HERO} id="sec-preview">
     <div style={ROW}>
-      <span style={{ fontSize: 13, fontWeight: 900, color: '#fff' }}>👁 Предпросмотр цикла</span>
+      <span style={{ fontSize: 13, fontWeight: 900, color: 'var(--text)' }}>👁 Предпросмотр цикла</span>
       <span style={{ flex: 1 }} />
       <button style={BTN_SMALL} onClick={onReset} aria-label="Сбросить параметры">⟲ Сбросить</button>
     </div>
@@ -633,14 +623,14 @@ export const CardioParamsPreviewHero: React.FC<{
         )}
       </div>
     ) : (
-      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.62)' }}>Заполните параметры — появится сводка.</div>
+      <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>Заполните параметры — появится сводка.</div>
     )}
     {preview.cycle && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={ROW}>
           <span style={LABEL}>🗺 Фазы по неделям</span>
           <span style={{ flex: 1 }} />
-          <span style={{ fontSize: 11, color: taperEnabled ? '#eab308' : 'rgba(255,255,255,0.72)', fontWeight: 800 }}>
+          <span style={{ fontSize: 11, color: taperEnabled ? '#eab308' : 'var(--text-dim)', fontWeight: 800 }}>
             {taperEnabled ? `📉 taper ${taperWeeks} нед${peakWeek ? ' + пик' : ''}` : 'без taper'}
           </span>
         </div>
@@ -651,13 +641,13 @@ export const CardioParamsPreviewHero: React.FC<{
         </div>
         <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
           {PHASE_ORDER.filter(p => (s?.phaseWeeks[p.phase] ?? 0) > 0).map(p => (
-            <span key={p.phase} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'rgba(255,255,255,0.78)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+            <span key={p.phase} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--text-secondary)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
               <span style={{ width: 9, height: 9, borderRadius: 3, background: PHASE_COLOR[p.phase], boxShadow: `0 0 6px ${PHASE_COLOR[p.phase]}88` }} />
               {p.label} · {s?.phaseWeeks[p.phase]}
             </span>
           ))}
         </div>
-        <div style={{ fontSize: 11, color: 'rgba(96,165,250,0.9)', lineHeight: 1.45, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.14)', borderRadius: 8, padding: '6px 8px' }}>
+        <div style={{ fontSize: 11, color: 'rgba(96,165,250,0.9)', lineHeight: 1.45, background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.14)', borderRadius: 8, padding: '6px 8px' }}>
           📈 Прогноз адаптации: +{cardioFitnessForecast(preview.cycle).vo2GainPct}% VO2max за {cardioFitnessForecast(preview.cycle).effectiveWeeks} рабочих нед — Прогноз адаптации VO2max
         </div>
       </div>
@@ -793,8 +783,7 @@ export const CardioParamsStep: React.FC<{
         tempC: tempNum,
         altitudeM: altNum,
         humidityPct: humNum,
-        source: 'auto',
-      });
+        source: 'auto' });
       if (daysAvailable > 0 && daysAvailable < 7) {
         const cutWeeks = cycle.weeks.filter(w => w.rationale.some(r => r.includes('сессии урезаны')));
         if (cutWeeks.length > 0) {
@@ -851,11 +840,11 @@ export const CardioParamsStep: React.FC<{
       )}
 
       {/* ── 1. Пользователь — открыт ── */}
-      <Accordion id="sec-user" title="Параметры пользователя" icon="👤" defaultOpen badge={<span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>{age}л · {bodyWeight}кг · {CARDIO_LEVEL_LABELS[level]}</span>}>
+      <Accordion id="sec-user" title="Параметры пользователя" icon="👤" defaultOpen badge={<span style={{ fontSize: 11, color: 'var(--text)', fontWeight: 700 }}>{age}л · {bodyWeight}кг · {CARDIO_LEVEL_LABELS[level]}</span>}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button style={BTN_SMALL} onClick={onFromProfile} title="Загрузить из профиля">📋 Из профиля</button>
           <button style={BTN_SMALL} onClick={onFromDiaryHr} title="ЧСС покоя из дневника АД">❤️ Из АД</button>
-          <button style={{ ...BTN_SMALL, border: '1px solid rgba(0,230,138,0.45)', color: '#00e68a' }} onClick={onSaveProfile} title="Сохранить в профиль">💾 В профиль</button>
+          <button style={{ ...BTN_SMALL, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#00e68a' }} onClick={onSaveProfile} title="Сохранить в профиль">💾 В профиль</button>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
           <NumberInput label="Возраст" value={age} onChange={setAge} min={12} max={90} step={1} placeholder="30" ariaLabel="Возраст" width={90} suffix="лет" />
@@ -884,7 +873,7 @@ export const CardioParamsStep: React.FC<{
       </Accordion>
 
       {wizardMode === 'pro' && (setLthr || setFtpWatts || setTalkHr) && (
-        <Accordion id="sec-field" title="PRO: полевые тесты и среда" icon="🔬" badge={lthr ? <Badge bg="rgba(0,230,138,0.13)" border="rgba(0,230,138,0.28)" color="#4ade80">LTHR {lthr}</Badge> : undefined}>
+        <Accordion id="sec-field" title="PRO: полевые тесты и среда" icon="🔬" badge={lthr ? <Badge bg="var(--accent-soft)" border="rgba(0,230,138,0.28)" color="#4ade80">LTHR {lthr}</Badge> : undefined}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {onFromLog && <button style={BTN_SMALL} onClick={onFromLog} title="Взять LTHR/FTP/talk из журнала контрольных замеров">🔬 Из журнала замеров</button>}
           </div>
@@ -902,21 +891,21 @@ export const CardioParamsStep: React.FC<{
       )}
 
       {/* ── 2. Цель + пресеты — открыто ── */}
-      <Accordion id="sec-goal" title="Цель цикла и быстрые старты" icon="🎯" defaultOpen badge={<Badge bg={TYPE_COLOR[goal] ? TYPE_COLOR[goal] + '22' : undefined} border={TYPE_COLOR[goal] ? TYPE_COLOR[goal] + '44' : undefined} color={TYPE_COLOR[goal] ?? '#fff'}>{CARDIO_GOAL_LABELS[goal]}</Badge>}>
+      <Accordion id="sec-goal" title="Цель цикла и быстрые старты" icon="🎯" defaultOpen badge={<Badge bg={TYPE_COLOR[goal] ? TYPE_COLOR[goal] + '22' : undefined} border={TYPE_COLOR[goal] ? TYPE_COLOR[goal] + '44' : undefined} color={TYPE_COLOR[goal] ?? 'var(--text)'}>{CARDIO_GOAL_LABELS[goal]}</Badge>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(148px, 1fr))', gap: 8 }}>
           {(Object.keys(CARDIO_GOAL_LABELS) as CardioGoal[]).map(g => (
             <div key={g} style={goal === g ? GOAL_CARD_ACTIVE : GOAL_CARD} onClick={() => setGoal(g)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setGoal(g); } }} aria-pressed={goal === g} aria-label={`Цель: ${CARDIO_GOAL_LABELS[g]}`}>
               <div style={{ fontSize: 12, fontWeight: 850, letterSpacing: -0.1 }}>{CARDIO_GOAL_LABELS[g]}</div>
-              <div style={{ fontSize: 10, marginTop: 4, lineHeight: 1.4, color: 'rgba(255,255,255,0.62)' }}>{GOAL_DESC[g]}</div>
+              <div style={{ fontSize: 10, marginTop: 4, lineHeight: 1.4, color: 'var(--text-dim)' }}>{GOAL_DESC[g]}</div>
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginTop: 4 }}>⚡ Быстрые старты</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>⚡ Быстрые старты</div>
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, scrollbarWidth: 'thin' }}>
           {CARDIO_PRESETS.map(p => (
             <div key={p.id} style={PRESET} onClick={() => applyPreset(p.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyPreset(p.id); } }} aria-label={`Пресет: ${p.name}`}>
               <div style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>{p.icon} {p.name}</div>
-              <div style={{ fontSize: 10, marginTop: 3, color: 'rgba(255,255,255,0.62)', lineHeight: 1.35 }}>{p.desc}</div>
+              <div style={{ fontSize: 10, marginTop: 3, color: 'var(--text-dim)', lineHeight: 1.35 }}>{p.desc}</div>
             </div>
           ))}
         </div>
@@ -946,7 +935,7 @@ export const CardioParamsStep: React.FC<{
               />
               <button style={iso === today ? CHIP_ACTIVE : CHIP} onClick={() => setStartDate(today)}>Сегодня</button>
               <button style={iso === monday ? CHIP_ACTIVE : CHIP} onClick={() => setStartDate(monday)}>С понедельника</button>
-              <span style={{ flexBasis: '100%', fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1.45 }}>
+              <span style={{ flexBasis: '100%', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.45 }}>
                 Неделя 1 начинается с этой даты. Прошлую дату можно ставить задним числом — недели и дневник посчитаются от неё.
               </span>
             </div>
@@ -998,7 +987,7 @@ export const CardioParamsStep: React.FC<{
         {taperEnabled && (() => {
           const rec = cardioTaperRecommendation({ taperWeeks, taperModel, acwr: null, wellnessReadiness: previewFactors?.sleepHours != null && previewFactors.sleepHours < 6 ? 3 : null, sleepHours: previewFactors?.sleepHours });
           if (rec.sleepHygiene && taperWeeks < 3) {
-            return <div style={{ fontSize: 11, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)', borderRadius: 8, padding: '6px 8px' }} role="status">⚠ {rec.reason} Нажмите “3 нед + exponential”.</div>;
+            return <div style={{ fontSize: 11, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.28)', borderRadius: 8, padding: '6px 8px' }} role="status">⚠ {rec.reason} Нажмите “3 нед + exponential”.</div>;
           }
           return null;
         })()}
@@ -1022,14 +1011,14 @@ export const CardioParamsStep: React.FC<{
               const available = Math.max(0, totalWeeks - compWeeks);
               if (sum > available) {
                 return (
-                  <div style={{ fontSize: 11, color: '#f87171', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '6px 8px' }} role="alert">
+                  <div style={{ fontSize: 11, color: '#f87171', background: 'var(--danger-soft)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '6px 8px' }} role="alert">
                     ⚠ Сумма фаз ({sum} нед) &gt; доступно {available} нед{compWeeks > 0 ? `, из них ${compWeeks} нед taper/пик` : ''} — сократите фазы или увеличьте горизонт.
                   </div>
                 );
               }
               if (sum < available && available > 0) {
                 return (
-                  <div style={{ fontSize: 11, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8, padding: '6px 8px' }} role="status">
+                  <div style={{ fontSize: 11, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8, padding: '6px 8px' }} role="status">
                     Распределено {sum} нед из {available} — оставшиеся {available - sum} нед поддержание.
                   </div>
                 );
@@ -1043,7 +1032,7 @@ export const CardioParamsStep: React.FC<{
 
       {/* ── 4. Оборудование и дни ног — в простом режиме скрыто ── */}
       {wizardMode === 'pro' && <SectionCard title="🏃 Оборудование и ограничения" id="sec-equip">
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>Оборудование</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)' }}>Оборудование</div>
         <div style={ROW}>
           {CARDIO_EQUIPMENT_OPTIONS.map(e => (
             <button key={e.id} style={equipment.includes(e.id) ? CHIP_ACTIVE : { ...CHIP, opacity: lowImpact && e.impact === 'high' ? 0.35 : 1 }} onClick={() => toggleEquipment(e.id)} disabled={lowImpact && e.impact === 'high'} aria-label={`Оборудование: ${e.label}`}>
@@ -1055,8 +1044,8 @@ export const CardioParamsStep: React.FC<{
           {lowImpact ? '🦴 Щадить суставы: вкл' : 'Щадить суставы: выкл'}
         </button>
         <div style={HINT_SM}>Низкоударный режим убирает бег и меняет ккал/мин (ходьба ×0.44, вело ×0.77).</div>
-        <div style={{ height: 1, background: 'rgba(255,255,255,0.06)' }} />
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>🦵 Дни тяжёлых ног</div>
+        <div style={{ height: 1, background: 'var(--surface-2)' }} />
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)' }}>🦵 Дни тяжёлых ног</div>
         <div style={ROW}>
           {DAY_LABELS_RU.map((d, i) => (
             <button key={d} style={legDays.includes(i) ? CHIP_ACTIVE : CHIP} onClick={() => setLegDays(legDays.includes(i) ? legDays.filter(x => x !== i) : [...legDays, i])} aria-label={`Ноги: ${d}`}>
@@ -1077,7 +1066,7 @@ export const CardioParamsStep: React.FC<{
           <button style={factorsOn.joints ? CHIP_ACTIVE : CHIP} onClick={() => onToggleFactor('joints')} aria-label="Фактор: суставы">🦴 Суставы</button>
         </div>
         {factorsSummary.length > 0 && (
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)', lineHeight: 1.6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-dim)', lineHeight: 1.6, background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '8px 10px' }}>
             {factorsSummary.map((sm, i) => <div key={i}>• {sm}</div>)}
           </div>
         )}
@@ -1087,7 +1076,7 @@ export const CardioParamsStep: React.FC<{
       {/* ── Hero Итог — всегда открыт ── */}
       <div style={CARD_HERO} id="sec-preview">
         <div style={ROW}>
-          <span style={{ fontSize: 13, fontWeight: 900, color: '#fff' }}>👁 Предпросмотр цикла</span>
+          <span style={{ fontSize: 13, fontWeight: 900, color: 'var(--text)' }}>👁 Предпросмотр цикла</span>
           <span style={{ flex: 1 }} />
           <button style={BTN_SMALL} onClick={onReset} aria-label="Сбросить параметры">⟲ Сбросить</button>
         </div>
@@ -1107,14 +1096,14 @@ export const CardioParamsStep: React.FC<{
             )}
           </div>
         ) : (
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.62)' }}>Заполните параметры — появится сводка.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>Заполните параметры — появится сводка.</div>
         )}
         {preview.cycle && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={ROW}>
               <span style={LABEL}>🗺 Фазы по неделям</span>
               <span style={{ flex: 1 }} />
-              <span style={{ fontSize: 11, color: taperEnabled ? '#eab308' : 'rgba(255,255,255,0.72)', fontWeight: 800 }}>
+              <span style={{ fontSize: 11, color: taperEnabled ? '#eab308' : 'var(--text-dim)', fontWeight: 800 }}>
                 {taperEnabled ? `📉 taper ${taperWeeks} нед${peakWeek ? ' + пик' : ''}` : 'без taper'}
               </span>
             </div>
@@ -1125,13 +1114,13 @@ export const CardioParamsStep: React.FC<{
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {PHASE_ORDER.filter(p => (s?.phaseWeeks[p.phase] ?? 0) > 0).map(p => (
-                <span key={p.phase} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'rgba(255,255,255,0.72)', fontWeight: 600 }}>
+                <span key={p.phase} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--text-dim)', fontWeight: 600 }}>
                   <span style={{ width: 8, height: 8, borderRadius: 2, background: PHASE_COLOR[p.phase] }} />
                   {p.label} · {s?.phaseWeeks[p.phase]}
                 </span>
               ))}
             </div>
-            <div style={{ fontSize: 11, color: 'rgba(96,165,250,0.9)', lineHeight: 1.45, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.14)', borderRadius: 8, padding: '6px 8px' }}>
+            <div style={{ fontSize: 11, color: 'rgba(96,165,250,0.9)', lineHeight: 1.45, background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.14)', borderRadius: 8, padding: '6px 8px' }}>
               📈 Прогноз адаптации: +{cardioFitnessForecast(preview.cycle).vo2GainPct}% VO2max за {cardioFitnessForecast(preview.cycle).effectiveWeeks} рабочих нед — Прогноз адаптации VO2max
             </div>
           </div>

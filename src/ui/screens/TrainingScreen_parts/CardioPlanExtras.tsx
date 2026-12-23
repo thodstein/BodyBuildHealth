@@ -47,7 +47,7 @@ export const CardioValidationCard: React.FC<{
       </div>
       <ProgressBar value={v.qualityScore} color={color} height={8} />
       {v.issues.slice(0, 8).map((i, k) => (
-        <div key={k} style={{ fontSize: 12, lineHeight: 1.4, color: i.level === 'error' ? '#f87171' : i.level === 'warn' ? '#fbbf24' : 'rgba(255,255,255,0.72)' }}>
+        <div key={k} style={{ fontSize: 12, lineHeight: 1.4, color: i.level === 'error' ? '#f87171' : i.level === 'warn' ? '#fbbf24' : 'var(--text-dim)' }}>
           {i.level === 'error' ? '⛔ ' : i.level === 'warn' ? '⚠ ' : '💡 '}{i.text}
         </div>
       ))}
@@ -71,12 +71,12 @@ export const CardioMesoRow: React.FC<{
   <div style={CARD}>
     <div style={ROW}>
       <span style={LABEL}>🔗 Кросс-мезо</span>
-      <button style={on ? { ...BTN_SMALL, background: 'rgba(0,230,138,0.18)', border: '1px solid rgba(0,230,138,0.4)', color: '#00e68a' } : BTN_SMALL}
+      <button style={on ? { ...BTN_SMALL, background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#00e68a' } : BTN_SMALL}
         onClick={onToggle} aria-pressed={on} aria-label="Стартовать от прошлого цикла">
         {on ? `Вкл ×${mult}` : 'Выкл'}
       </button>
     </div>
-    <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>{advice}</div>
+    <div style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5 }}>{advice}</div>
     {on && mult <= 1 && <div style={HINT_SM}>Прошлый цикл без роста — множитель ×1, сборка не изменится.</div>}
   </div>
 );

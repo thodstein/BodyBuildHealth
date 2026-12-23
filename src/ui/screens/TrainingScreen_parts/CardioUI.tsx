@@ -8,25 +8,25 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 
-// ─── Токены дизайна v4 TOP (уровень флагманов: стекло + кромки + glow) ───
-export const ACCENT = '#00e68a';
-export const ACCENT_SOFT = 'rgba(0,230,138,0.14)';
-export const ACCENT_BORDER = 'rgba(0,230,138,0.45)';
-export const ACCENT_HOVER = 'rgba(0,230,138,0.22)';
-export const ACCENT_GRAD = 'linear-gradient(135deg,#00e68a 0%,#00c8a0 60%,#06b6d4 100%)';
-export const GLASS_BG = 'linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02))';
-export const GLASS_BORDER = 'rgba(255,255,255,0.09)';
-export const SURFACE_0 = 'rgba(255,255,255,0.02)';
-export const SURFACE_1 = 'rgba(255,255,255,0.045)';
-export const SURFACE_2 = 'linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.025))';
-export const TEXT_1 = '#ffffff';
-export const TEXT_2 = '#FFFFFF';
-export const TEXT_3 = '#FFFFFF';
-export const RADIUS_LG = 18;
-export const RADIUS_MD = 12;
-export const SHADOW_CARD = '0 8px 28px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.06)';
-export const SHADOW_ACCENT = '0 6px 26px rgba(0,230,138,0.16), inset 0 1px 0 rgba(255,255,255,0.07)';
-export const EDGE_TOP = 'inset 0 1px 0 rgba(255,255,255,0.07)';
+// ─── Токены Athletic Precision (.ath-*) — единый слой с ББ-авто / ПЛ-авто ───
+export const ACCENT = 'var(--accent, #00e68a)';
+export const ACCENT_SOFT = 'var(--accent-soft, rgba(0,230,138,0.14))';
+export const ACCENT_BORDER = 'var(--accent-line, rgba(0,230,138,0.45))';
+export const ACCENT_HOVER = 'var(--surface-hover, rgba(255,255,255,0.075))';
+export const ACCENT_GRAD = 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))';
+export const GLASS_BG = 'var(--surface-1)';
+export const GLASS_BORDER = 'var(--border-subtle)';
+export const SURFACE_0 = 'var(--surface-subtle)';
+export const SURFACE_1 = 'var(--surface-2)';
+export const SURFACE_2 = 'var(--surface-3)';
+export const TEXT_1 = 'var(--text, #f8fafc)';
+export const TEXT_2 = 'var(--text-secondary, rgba(248,250,252,0.82))';
+export const TEXT_3 = 'var(--text-dim, rgba(248,250,252,0.68))';
+export const RADIUS_LG = 14;
+export const RADIUS_MD = 10;
+export const SHADOW_CARD = 'var(--ath-shadow-card)';
+export const SHADOW_ACCENT = 'var(--ath-shadow-card)';
+export const EDGE_TOP = 'none';
 /** Табличные цифры — метрики не «прыгают» при смене значений. */
 export const TABULAR: React.CSSProperties = { fontVariantNumeric: 'tabular-nums' as const };
 /** Нажатие-кнопка: лёгкий press вместо плоского hover (тач-экраны). */
@@ -37,87 +37,69 @@ export const PRESSABLE = 'ck-press';
 export const CARD: React.CSSProperties = {
   background: GLASS_BG,
   border: `1px solid ${GLASS_BORDER}`,
-  borderRadius: RADIUS_LG, padding: 15, display: 'flex', flexDirection: 'column', gap: 12,
+  borderRadius: RADIUS_LG, padding: 14, display: 'flex', flexDirection: 'column', gap: 12,
   boxShadow: SHADOW_CARD,
-  backdropFilter: 'blur(10px)',
-  position: 'relative',
-};
+  position: 'relative' };
 export const CARD_ACCENT: React.CSSProperties = {
   ...CARD,
   // Полный `border` вместо `borderColor`: базовый CARD уже несёт `1px solid`,
   // а микс шорткат+лонгхенд заставляет React на каждом рендере «удалять»
   // borderColor из DOM (warning + лишний стиль-чоунс). Визуал идентичен.
   border: `1px solid ${ACCENT_BORDER}`,
-  background: 'linear-gradient(180deg, rgba(0,230,138,0.13), rgba(0,230,138,0.04))',
-  boxShadow: SHADOW_ACCENT,
-};
+  background: 'linear-gradient(180deg, var(--accent-soft, rgba(0,230,138,0.14)), var(--surface-1))',
+  boxShadow: SHADOW_ACCENT };
 export const CARD_SOFT: React.CSSProperties = {
   ...CARD,
-  background: SURFACE_0,
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-};
+  background: 'var(--surface-2)',
+  boxShadow: 'none' };
 export const CARD_HERO: React.CSSProperties = {
-  background: 'linear-gradient(135deg, rgba(0,230,138,0.16) 0%, rgba(6,182,212,0.09) 55%, rgba(139,92,246,0.07) 100%)',
-  border: '1px solid rgba(0,230,138,0.32)',
-  borderRadius: RADIUS_LG, padding: 15, display: 'flex', flexDirection: 'column', gap: 12,
-  boxShadow: '0 10px 32px rgba(0,0,0,0.34), 0 0 24px rgba(0,230,138,0.08), inset 0 1px 0 rgba(255,255,255,0.08)',
-  backdropFilter: 'blur(10px)',
-};
+  background: 'linear-gradient(180deg, var(--surface-2), var(--surface-1))',
+  border: '1px solid var(--border-strong)',
+  borderRadius: RADIUS_LG, padding: 14, display: 'flex', flexDirection: 'column', gap: 12,
+  boxShadow: SHADOW_CARD };
 export const ROW: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' };
 export const ROW_TIGHT: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' };
 export const COL: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8 };
-export const LABEL: React.CSSProperties = { fontSize: 11, color: TEXT_1, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5, lineHeight: 1 };
-export const LABEL_SM: React.CSSProperties = { fontSize: 10, color: TEXT_1, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 };
-export const HINT: React.CSSProperties = { fontSize: 12, color: TEXT_2, lineHeight: 1.55 };
-export const HINT_SM: React.CSSProperties = { fontSize: 11, color: TEXT_3, lineHeight: 1.5 };
+export const LABEL: React.CSSProperties = { fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, lineHeight: 1 };
+export const LABEL_SM: React.CSSProperties = { fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 };
+export const HINT: React.CSSProperties = { fontSize: 12, color: TEXT_3, lineHeight: 1.55 };
+export const HINT_SM: React.CSSProperties = { fontSize: 11, color: 'var(--text-muted, rgba(248,250,252,0.58))', lineHeight: 1.5 };
 export const BTN: React.CSSProperties = {
-  padding: '10px 15px', borderRadius: 11, fontSize: 12.5, fontWeight: 750, cursor: 'pointer',
-  border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.055)',
+  padding: '10px 14px', borderRadius: 10, fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+  border: '1px solid var(--border-strong)',
+  background: 'var(--surface-2)',
   color: TEXT_1, minHeight: 44, whiteSpace: 'nowrap',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07), 0 2px 8px rgba(0,0,0,0.22)',
-  transition: 'all 0.15s ease',
-};
-export const BTN_PRIMARY: React.CSSProperties = { ...BTN, background: 'linear-gradient(180deg, rgba(0,230,138,0.30), rgba(0,230,138,0.16))', border: `1px solid ${ACCENT_BORDER}`, color: '#4ade80', fontWeight: 800, boxShadow: '0 0 16px rgba(0,230,138,0.22), inset 0 1px 0 rgba(255,255,255,0.09)' };
-export const BTN_CTA: React.CSSProperties = {
-  ...BTN, background: ACCENT_GRAD, border: 'none', color: '#06281c', fontWeight: 850, fontSize: 13,
-  boxShadow: '0 6px 20px rgba(0,230,138,0.35), inset 0 1px 0 rgba(255,255,255,0.25)',
-};
-export const BTN_GHOST: React.CSSProperties = { ...BTN, background: 'transparent', border: '1px solid rgba(255,255,255,0.09)', color: TEXT_1 };
-export const BTN_DANGER: React.CSSProperties = { ...BTN, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.34)', color: '#f87171' };
-export const BTN_SMALL: React.CSSProperties = { ...BTN, minHeight: 44, padding: '8px 13px', fontSize: 11.5, borderRadius: 10 };
+  transition: 'background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease, opacity 0.14s ease' };
+export const BTN_PRIMARY: React.CSSProperties = { ...BTN, background: ACCENT_GRAD, border: '1px solid transparent', color: 'var(--accent-contrast, #06281c)', fontWeight: 800 };
+export const BTN_CTA: React.CSSProperties = { ...BTN_PRIMARY, fontWeight: 850, fontSize: 13 };
+export const BTN_GHOST: React.CSSProperties = { ...BTN, background: 'transparent', border: `1px solid ${ACCENT_BORDER}`, color: ACCENT };
+export const BTN_DANGER: React.CSSProperties = { ...BTN, background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid rgba(255,71,87,0.4)', color: 'var(--danger, #ff4757)' };
+export const BTN_SMALL: React.CSSProperties = { ...BTN, minHeight: 44, padding: '8px 12px', fontSize: 11.5, borderRadius: 10 };
 /** Компактная кнопка для плотных строк: 40px — осознанное исключение из 44px-нормы. */
 export const BTN_XS: React.CSSProperties = { ...BTN, minHeight: 40, padding: '6px 10px', fontSize: 11, borderRadius: 8 };
 export const INPUT: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.13)',
+  background: 'var(--surface-2)', border: '1px solid var(--border-subtle)',
   borderRadius: 10, padding: '11px 12px', color: TEXT_1, fontSize: 16,
-  boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.20)', outline: 'none', minHeight: 48,
-};
+  outline: 'none', minHeight: 48 };
 export const CHIP: React.CSSProperties = {
-  padding: '8px 14px', borderRadius: 11, fontSize: 12.5, fontWeight: 650, cursor: 'pointer',
-  border: '1px solid rgba(255,255,255,0.10)', background: SURFACE_1,
-  color: TEXT_1, whiteSpace: 'nowrap', minHeight: 44,
-  transition: 'all 0.15s ease', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-};
+  padding: '8px 12px', borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
+  border: '1px solid var(--border-subtle)', background: 'var(--surface-2)',
+  color: TEXT_2, whiteSpace: 'nowrap', minHeight: 44,
+  transition: 'background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease' };
 export const CHIP_ACTIVE: React.CSSProperties = {
   ...CHIP,
-  border: `1px solid ${ACCENT_BORDER}`, background: ACCENT_SOFT, color: TEXT_1, fontWeight: 800,
-  boxShadow: '0 0 12px rgba(0,230,138,0.20), inset 0 1px 0 rgba(255,255,255,0.07)',
-};
+  border: `1px solid ${ACCENT_BORDER}`, background: ACCENT_SOFT, color: TEXT_1, fontWeight: 750 };
 export const CHIP_MUTED: React.CSSProperties = {
-  ...CHIP, opacity: 0.5, cursor: 'not-allowed',
-};
+  ...CHIP, opacity: 0.5, cursor: 'not-allowed' };
 
 export const PHASE_COLOR: Record<string, string> = {
-  base: '#22c55e', build: '#3b82f6', maintenance: '#8b5cf6', contest_prep: '#f59e0b', taper: '#eab308', peak: '#ef4444', transition: '#64748b',
-};
+  base: '#22c55e', build: '#3b82f6', maintenance: '#8b5cf6', contest_prep: '#f59e0b', taper: '#eab308', peak: '#ef4444', transition: '#64748b' };
 export const PHASE_BG: Record<string, string> = {
-  base: 'rgba(34,197,94,0.14)', build: 'rgba(59,130,246,0.14)', maintenance: 'rgba(139,92,246,0.14)', contest_prep: 'rgba(245,158,11,0.14)', taper: 'rgba(234,179,8,0.14)', peak: 'rgba(239,68,68,0.14)', transition: 'rgba(100,116,139,0.14)',
-};
+  base: 'rgba(34,197,94,0.14)', build: 'rgba(59,130,246,0.14)', maintenance: 'rgba(139,92,246,0.14)', contest_prep: 'rgba(245,158,11,0.14)', taper: 'rgba(234,179,8,0.14)', peak: 'rgba(239,68,68,0.14)', transition: 'rgba(100,116,139,0.14)' };
 export const TYPE_COLOR: Record<string, string> = { zone2: '#4ade80', miss: '#60a5fa', hiit: '#a78bfa', recovery: '#94a3b8' };
 export const GOAL_COLOR: Record<string, string> = {
   health: '#22c55e', mass: '#3b82f6', cut: '#f59e0b', recomp: '#a78bfa',
-  maintenance: '#8b5cf6', recovery: '#71717a', bb_prep: '#ec4899', pl_prep: '#06b6d4', bb_taper: '#ef4444',
-};
+  maintenance: '#8b5cf6', recovery: '#71717a', bb_prep: '#ec4899', pl_prep: '#06b6d4', bb_taper: '#ef4444' };
 export const CK_COLORS = { phase: PHASE_COLOR, goal: GOAL_COLOR, type: TYPE_COLOR };
 
 // ─── Компоненты ───
@@ -133,7 +115,7 @@ export const SectionCard: React.FC<{
   <div className="ck-card kit-section" data-accent={accent ? '1' : undefined} style={accent ? CARD_ACCENT : CARD} id={id}>
     {title != null && (
       <div style={ROW}>
-        <span style={{ fontSize: 13.5, fontWeight: 850, color: '#fff', letterSpacing: 0.1 }}>{title}</span>
+        <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', letterSpacing: 0.1 }}>{title}</span>
         <span style={{ flex: 1 }} />
         {right}
       </div>
@@ -143,28 +125,28 @@ export const SectionCard: React.FC<{
   </div>
 );
 
-export const StatTile: React.FC<{ label: string; value: string; color?: string; sub?: string }> = ({ label, value, color = '#94a3b8', sub }) => (
-  <div className="ck-tile kit-stat" style={{ flex: '1 1 104px', padding: '11px 12px 10px', borderRadius: 13, background: 'linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))', border: '1px solid rgba(255,255,255,0.09)', borderTop: `2px solid ${color}`, display: 'flex', flexDirection: 'column', gap: 3, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 2px 10px rgba(0,0,0,0.18)' }}>
-    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.60)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 800 }}>{label}</span>
-    <span style={{ fontSize: 20, fontWeight: 900, color, lineHeight: 1, ...TABULAR }}>{value}</span>
-    {sub && <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', ...TABULAR }}>{sub}</span>}
+export const StatTile: React.FC<{ label: string; value: string; color?: string; sub?: string }> = ({ label, value, color = 'var(--accent, #00e68a)', sub }) => (
+  <div className="ck-tile kit-stat" style={{ flex: '1 1 104px', padding: '10px 10px 9px', borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderTop: `2px solid ${color}`, display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+    <span style={{ fontSize: 19, fontWeight: 800, color: 'var(--text)', lineHeight: 1.15, ...TABULAR }}>{value}</span>
+    {sub && <span style={{ fontSize: 10, color: 'var(--text-dim)', ...TABULAR }}>{sub}</span>}
   </div>
 );
 
 export const NoteList: React.FC<{ items: string[]; color?: string }> = ({ items, color }) => (
-  <div style={{ fontSize: 10, color: color ?? '#fff', lineHeight: 1.5 }}>
+  <div style={{ fontSize: 11, color: color ?? 'var(--text-dim)', lineHeight: 1.5 }}>
     {items.map((it, i) => <div key={i}>• {it}</div>)}
   </div>
 );
 
 export const InfoBanner: React.FC<{ tone?: 'ok' | 'warn' | 'info'; children: React.ReactNode }> = ({ tone = 'info', children }) => {
   const palette = tone === 'warn'
-    ? { color: '#fbbf24', bg: 'rgba(245,158,11,0.09)', border: 'rgba(245,158,11,0.30)', bar: '#f59e0b', icon: '⚠' }
+    ? { color: 'var(--text)', bg: 'var(--warn-soft, rgba(255,165,2,0.14))', border: 'rgba(255,165,2,0.35)', bar: 'var(--warning, #ffa502)', icon: '⚠' }
     : tone === 'ok'
-      ? { color: '#4ade80', bg: 'rgba(0,230,138,0.08)', border: 'rgba(0,230,138,0.30)', bar: '#00e68a', icon: '✓' }
-      : { color: '#93c5fd', bg: 'rgba(59,130,246,0.09)', border: 'rgba(59,130,246,0.30)', bar: '#60a5fa', icon: 'ℹ' };
+      ? { color: 'var(--text)', bg: 'var(--accent-soft, rgba(0,230,138,0.14))', border: 'var(--accent-line, rgba(0,230,138,0.45))', bar: 'var(--accent, #00e68a)', icon: '✓' }
+      : { color: 'var(--text)', bg: 'var(--info-soft, rgba(56,189,248,0.14))', border: 'rgba(56,189,248,0.35)', bar: 'var(--accent-cyan, #38bdf8)', icon: 'ℹ' };
   return (
-    <div role="status" style={{ fontSize: 11.5, color: palette.color, background: palette.bg, border: `1px solid ${palette.border}`, borderLeft: `3px solid ${palette.bar}`, borderRadius: 10, padding: '8px 11px', lineHeight: 1.5, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>
+    <div role="status" style={{ fontSize: 12, color: palette.color, background: palette.bg, border: `1px solid ${palette.border}`, borderLeft: `3px solid ${palette.bar}`, borderRadius: 10, padding: '9px 11px', lineHeight: 1.5 }}>
       {children}
     </div>
   );
@@ -185,8 +167,11 @@ export const SectionNav: React.FC<{ items: { id: string; label: string }[] }> = 
 };
 
 export const GroupHeading: React.FC<{ icon: string; text: string; desc?: string }> = ({ icon, text, desc }) => (
-  <div className="ck-group-head kit-grouphead" style={{ display: 'flex', flexDirection: 'column', gap: 3, paddingTop: 6, borderLeft: `3px solid ${ACCENT}`, paddingLeft: 10, borderRadius: 4, background: 'linear-gradient(90deg, rgba(0,230,138,0.06), transparent)' }}>
-    <span style={{ fontSize: 13, fontWeight: 850, color: ACCENT, letterSpacing: 0.1 }}>{icon} {text}</span>
+  <div className="ck-group-head kit-grouphead" style={{ display: 'flex', flexDirection: 'column', gap: 3, paddingTop: 2 }}>
+    <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6 }}>
+      <span aria-hidden="true">{icon}</span>
+      {text}
+    </span>
     {desc && <span style={HINT_SM}>{desc}</span>}
   </div>
 );
@@ -220,8 +205,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   disabled,
   suffix,
   width,
-  error,
-}) => {
+  error }) => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     // Allow empty, negative (during typing), and decimal points
@@ -288,13 +272,12 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           style={{
             ...INPUT,
             width: width ?? 100,
-              border: `1px solid ${error ? '#ef4444' : 'rgba(255,255,255,0.12)'}`,
-            background: error ? 'rgba(239,68,68,0.05)' : 'rgba(255,255,255,0.05)',
-          }}
+            border: `1px solid ${error ? 'var(--danger, #ff4757)' : 'var(--border-subtle)'}`,
+            background: error ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--surface-2)' }}
         />
-        {suffix && <span style={{ fontSize: 11, color: '#fff' }}>{suffix}</span>}
+        {suffix && <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{suffix}</span>}
       </div>
-      {error && <span style={{ fontSize: 10, color: '#f87171' }}>⚠ {error}</span>}
+      {error && <span style={{ fontSize: 10, color: 'var(--danger, #ff4757)' }}>⚠ {error}</span>}
     </div>
   );
 };
@@ -328,8 +311,7 @@ export interface DraftNumberInputProps {
  */
 export const DraftNumberInput: React.FC<DraftNumberInputProps> = ({
   value, min, max, onCommit, ariaLabel, step = 1, width = 100,
-  placeholder, style, disabled, allowEmpty, onCommitEmpty,
-}) => {
+  placeholder, style, disabled, allowEmpty, onCommitEmpty }) => {
   const [draft, setDraft] = useState(value === '' ? '' : String(value));
   const focused = useRef(false);
   useEffect(() => {
@@ -409,8 +391,7 @@ export interface SelectInputProps {
  * с опциями 52px. Замена точечная: значение/onChange/aria-label — 1-в-1.
  */
 export const CardioSelectSheet: React.FC<SelectInputProps> = ({
-  label, value, onChange, options, ariaLabel, disabled, width,
-}) => {
+  label, value, onChange, options, ariaLabel, disabled, width }) => {
   const [open, setOpen] = React.useState(false);
   const current = options.find(o => o.value === value);
   // АПК: системная «назад» закрывает лист выбора, а не уводит с экрана.
@@ -442,17 +423,16 @@ export const CardioSelectSheet: React.FC<SelectInputProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          background: 'rgba(255,255,255,0.05)',
-          border: '1px solid rgba(255,255,255,0.12)',
-          color: '#fff',
+          background: 'var(--surface-2)',
+          border: '1px solid var(--border-subtle)',
+          color: 'var(--text)',
           cursor: disabled ? 'not-allowed' : 'pointer',
-          opacity: disabled ? 0.55 : 1,
-        }}
+          opacity: disabled ? 0.55 : 1 }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {current?.label ?? value ?? '—'}
         </span>
-        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)' }}>▾</span>
+        <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>▾</span>
       </button>
       {open && typeof document !== 'undefined' && createPortal(
         <div
@@ -460,9 +440,8 @@ export const CardioSelectSheet: React.FC<SelectInputProps> = ({
           onClick={() => setOpen(false)}
           style={{
             position: 'fixed', inset: 0, zIndex: 9999,
-            background: 'rgba(0,0,0,0.6)',
-            display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-          }}
+            background: 'rgba(6,8,12,0.82)',
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
         >
           <div
             role="dialog"
@@ -471,18 +450,17 @@ export const CardioSelectSheet: React.FC<SelectInputProps> = ({
             onClick={e => e.stopPropagation()}
             style={{
               width: '100%', maxWidth: 520,
-              background: 'linear-gradient(180deg, #1c1c21, #131317)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderTop: '2px solid rgba(0,230,138,0.55)',
+              background: 'var(--surface-1)',
+              border: '1px solid var(--border-strong)',
+              borderTop: '2px solid var(--accent, #00e68a)',
               borderRadius: '20px 20px 0 0',
               padding: '10px 12px calc(14px + env(safe-area-inset-bottom, 0px))',
-              maxHeight: '82vh', overflowY: 'auto',
-            }}
+              maxHeight: '82vh', overflowY: 'auto' }}
           >
             <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: 8 }}>
-              <span style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.22)' }} />
+              <span style={{ width: 40, height: 4, borderRadius: 4, background: 'var(--border-strong)' }} />
             </div>
-            {label && <div style={{ fontSize: 12.5, fontWeight: 800, padding: '2px 4px 8px' }}>{label}</div>}
+            {label && <div style={{ fontSize: 12.5, fontWeight: 800, padding: '2px 4px 8px', color: 'var(--text)' }}>{label}</div>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {options.map(opt => {
                 const sel = opt.value === value;
@@ -498,15 +476,14 @@ export const CardioSelectSheet: React.FC<SelectInputProps> = ({
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
                       textAlign: 'left', padding: '10px 13px',
                       fontSize: 12.5, fontWeight: sel ? 800 : 600,
-                      color: '#fff',
-                      background: sel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
-                      border: sel ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
-                      borderRadius: 13,
-                      cursor: 'pointer',
-                    }}
+                      color: 'var(--text)',
+                      background: sel ? ACCENT_SOFT : 'var(--surface-2)',
+                      border: sel ? `1px solid ${ACCENT_BORDER}` : '1px solid var(--border-subtle)',
+                      borderRadius: 12,
+                      cursor: 'pointer' }}
                   >
                     <span>{opt.label}</span>
-                    {sel && <span style={{ fontSize: 13, color: '#00e68a' }}>✓</span>}
+                    {sel && <span style={{ fontSize: 13, color: 'var(--accent, #00e68a)' }}>✓</span>}
                   </button>
                 );
               })}
@@ -517,10 +494,9 @@ export const CardioSelectSheet: React.FC<SelectInputProps> = ({
               onClick={() => setOpen(false)}
               style={{
                 marginTop: 10, width: '100%', minHeight: 52,
-                fontSize: 13, fontWeight: 800, color: '#06240f',
-                background: 'linear-gradient(180deg, #00e68a, #00c874)',
-                border: 'none', borderRadius: 14, cursor: 'pointer',
-              }}
+                fontSize: 13, fontWeight: 800, color: 'var(--accent-contrast, #06281c)',
+                background: ACCENT_GRAD,
+                border: '1px solid transparent', borderRadius: 10, cursor: 'pointer' }}
             >Готово</button>
           </div>
         </div>,
@@ -557,7 +533,7 @@ export const Stepper: React.FC<{
     >
       −
     </button>
-    <span style={{ fontSize: 16, fontWeight: 850, minWidth: width ?? 30, textAlign: 'center', ...TABULAR }}>{value}</span>
+    <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', minWidth: width ?? 30, textAlign: 'center', ...TABULAR }}>{value}</span>
     <button
       className="ck-btn ck-stepbtn"
       style={{ ...BTN_SMALL, minWidth: 44, opacity: disabled || (max !== undefined && value >= max) ? 0.4 : 1 }}
@@ -567,7 +543,7 @@ export const Stepper: React.FC<{
     >
       +
     </button>
-    {suffix && <span style={{ fontSize: 11, color: '#fff', ...TABULAR }}>{suffix}</span>}
+    {suffix && <span style={{ fontSize: 11, color: 'var(--text-dim)', ...TABULAR }}>{suffix}</span>}
   </div>
 );
 
@@ -594,48 +570,52 @@ export const ChipToggle: React.FC<{
 
 // ─── Новые примитивы v2 ───
 
-export const Badge: React.FC<{ color?: string; bg?: string; border?: string; children: React.ReactNode }> = ({ color = '#fff', bg = 'rgba(255,255,255,0.06)', border = 'rgba(255,255,255,0.12)', children }) => (
-  <span style={{ fontSize: 11, fontWeight: 750, color, background: bg, border: `1px solid ${border}`, borderRadius: 20, padding: '3px 10px', whiteSpace: 'nowrap' }}>{children}</span>
+export const Badge: React.FC<{ color?: string; bg?: string; border?: string; children: React.ReactNode }> = ({ color = 'var(--text-secondary, rgba(248,250,252,0.82))', bg = 'var(--surface-subtle)', border = 'var(--border-subtle)', children }) => (
+  <span style={{ fontSize: 11, fontWeight: 700, color, background: bg, border: `1px solid ${border}`, borderRadius: 999, padding: '3px 9px', whiteSpace: 'nowrap' }}>{children}</span>
 );
 
 export const ProgressBar: React.FC<{ value: number; max?: number; color?: string; height?: number }> = ({ value, max = 100, color = ACCENT, height = 7 }) => {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
-    <div role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} aria-label="прогресс" className="kit-progress" style={{ height, borderRadius: height / 2, background: 'rgba(255,255,255,0.09)', overflow: 'hidden', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.28)' }}>
-      <div style={{ height, borderRadius: height / 2, width: pct + '%', background: `linear-gradient(90deg, ${color}, ${color}cc)`, transition: 'width 0.35s ease', boxShadow: `0 0 10px ${color}66` }} />
+    <div role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} aria-label="прогресс" className="kit-progress" style={{ height, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden' }}>
+      <div style={{ height, borderRadius: 999, width: pct + '%', background: color, transition: 'width 0.35s ease' }} />
     </div>
   );
 };
 
-export const Divider: React.FC = () => <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: '2px 0' }} />;
+export const Divider: React.FC = () => <div style={{ height: 1, background: 'var(--border-subtle)', margin: '2px 0' }} />;
 
 export const EmptyState: React.FC<{ icon: string; title: string; desc?: string; action?: React.ReactNode; art?: React.ReactNode }> = ({ icon, title, desc, action, art }) => (
-  <div className="kit-empty" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9, padding: '24px 14px', textAlign: 'center', background: 'radial-gradient(ellipse 60% 50% at 50% 0%, rgba(0,230,138,0.07), transparent)' }}>
-    {art ?? <div style={{ fontSize: 34, filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))' }}>{icon}</div>}
-    <div style={{ fontSize: 14, fontWeight: 850, color: '#fff', letterSpacing: -0.1 }}>{title}</div>
-    {desc && <div style={{ fontSize: 11.5, color: TEXT_2, maxWidth: 360, lineHeight: 1.55 }}>{desc}</div>}
-    {action}
+  <div className="kit-empty" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '22px 14px', textAlign: 'center' }}>
+    {art ?? <div style={{ fontSize: 30 }}>{icon}</div>}
+    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', letterSpacing: -0.1 }}>{title}</div>
+    {desc && <div style={{ fontSize: 12, color: TEXT_3, maxWidth: 360, lineHeight: 1.55 }}>{desc}</div>}
+    {action && (
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, width: '100%', marginTop: 4 }}>
+        {action}
+      </div>
+    )}
   </div>
 );
 
 export const Tabs: React.FC<{ tabs: { id: string; label: string; icon?: string }[]; active: string; onChange: (id: string) => void }> = ({ tabs, active, onChange }) => (
-  <div className="kit-tabs" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 13, background: 'rgba(255,255,255,0.045)', border: '1px solid rgba(255,255,255,0.07)', overflowX: 'auto', scrollbarWidth: 'none' }}>
+  <div className="kit-tabs" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', overflowX: 'auto', scrollbarWidth: 'none' }}>
     {tabs.map(t => {
       const isActive = active === t.id;
       return (
         <button
           key={t.id}
+          type="button"
           onClick={() => onChange(t.id)}
           aria-pressed={isActive}
           className="kit-tab"
           data-active={isActive}
           style={{
-            flex: '1 0 auto', minWidth: 68, minHeight: 44, padding: '8px 13px', borderRadius: 10, fontSize: 12, fontWeight: isActive ? 800 : 600,
+            flex: '1 0 auto', minWidth: 68, minHeight: 44, padding: '8px 12px', borderRadius: 8, fontSize: 12, fontWeight: isActive ? 700 : 600,
             border: isActive ? `1px solid ${ACCENT_BORDER}` : '1px solid transparent',
-            background: isActive ? 'linear-gradient(180deg, rgba(0,230,138,0.24), rgba(0,230,138,0.10))' : 'transparent',
-            color: isActive ? '#fff' : '#fff', cursor: 'pointer', whiteSpace: 'nowrap',
-            boxShadow: isActive ? '0 0 12px rgba(0,230,138,0.18), inset 0 1px 0 rgba(255,255,255,0.08)' : 'none', transition: 'all 0.15s ease',
-          }}
+            background: isActive ? 'var(--surface-3)' : 'transparent',
+            color: isActive ? 'var(--text)' : 'var(--text-dim)', cursor: 'pointer', whiteSpace: 'nowrap',
+            transition: 'background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease' }}
         >
           {t.icon ? t.icon + ' ' : ''}{t.label}
         </button>
@@ -647,22 +627,22 @@ export const Tabs: React.FC<{ tabs: { id: string; label: string; icon?: string }
 export const Accordion: React.FC<{ id?: string; title: React.ReactNode; defaultOpen?: boolean; icon?: string; badge?: React.ReactNode; children: React.ReactNode }> = ({ id, title, defaultOpen = false, icon, badge, children }) => {
   const [open, setOpen] = React.useState(defaultOpen);
   return (
-    <div id={id} className="kit-accordion" data-open={open} style={{ ...CARD, padding: 0, overflow: 'hidden', gap: 0, scrollMarginTop: 72, border: `1px solid ${open ? 'rgba(0,230,138,0.22)' : GLASS_BORDER}` }}>
+    <div id={id} className="kit-accordion" data-open={open} style={{ ...CARD, padding: 0, overflow: 'hidden', gap: 0, scrollMarginTop: 72, border: `1px solid ${open ? ACCENT_BORDER : GLASS_BORDER}` }}>
       <button
+        type="button"
         onClick={() => setOpen(v => !v)}
         className="ck-acc-head"
         style={{
-          display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '13px 14px', minHeight: 52,
-          background: open ? 'linear-gradient(180deg, rgba(0,230,138,0.09), rgba(0,230,138,0.02))' : 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left',
-        }}
+          display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '12px 14px', minHeight: 52,
+          background: open ? 'var(--surface-2)' : 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
         aria-expanded={open}
       >
-        <span style={{ width: 26, height: 26, borderRadius: 8, background: open ? 'rgba(0,230,138,0.16)' : 'rgba(255,255,255,0.05)', border: open ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#fff', transition: 'transform 0.18s ease', transform: open ? 'rotate(0deg)' : 'rotate(-90deg)', flexShrink: 0 }}>▾</span>
-        {icon && <span style={{ fontSize: 17, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.4))' }}>{icon}</span>}
-        <span style={{ fontSize: 13.5, fontWeight: 850, color: '#fff', flex: 1 }}>{title}</span>
+        <span style={{ width: 26, height: 26, borderRadius: 8, background: open ? ACCENT_SOFT : 'var(--surface-subtle)', border: open ? `1px solid ${ACCENT_BORDER}` : '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: open ? ACCENT : 'var(--text-dim)', transition: 'transform 0.18s ease', transform: open ? 'rotate(0deg)' : 'rotate(-90deg)', flexShrink: 0 }}>▾</span>
+        {icon && <span style={{ fontSize: 16 }}>{icon}</span>}
+        <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', flex: 1 }}>{title}</span>
         {badge}
       </button>
-      {open && <div style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)', animation: 'ckFadeIn 0.18s ease' }}>{children}</div>}
+      {open && <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid var(--border-subtle)', animation: 'ckFadeIn 0.18s ease' }}>{children}</div>}
     </div>
   );
 };
@@ -672,10 +652,10 @@ export const Accordion: React.FC<{ id?: string; title: React.ReactNode; defaultO
 export const HeroCard: React.FC<{ icon?: string; title: string; subtitle?: string; right?: React.ReactNode; children?: React.ReactNode }> = ({ icon, title, subtitle, right, children }) => (
   <div className="kit-hero" style={CARD_HERO}>
     <div style={ROW}>
-      {icon && <span style={{ width: 42, height: 42, borderRadius: 12, background: 'linear-gradient(135deg,#00e68a,#06b6d4)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, boxShadow: '0 4px 16px rgba(0,230,138,0.40), inset 0 1px 0 rgba(255,255,255,0.25)', flexShrink: 0 }}>{icon}</span>}
+      {icon && <span style={{ width: 36, height: 36, borderRadius: 10, background: ACCENT_SOFT, border: `1px solid ${ACCENT_BORDER}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, flexShrink: 0 }}>{icon}</span>}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 900, color: TEXT_1, lineHeight: 1.1, letterSpacing: -0.2 }}>{title}</div>
-        {subtitle && <div style={{ fontSize: 11.5, color: TEXT_2, marginTop: 3, lineHeight: 1.45 }}>{subtitle}</div>}
+        <div style={{ fontSize: 15, fontWeight: 800, color: TEXT_1, lineHeight: 1.15, letterSpacing: -0.15 }}>{title}</div>
+        {subtitle && <div style={{ fontSize: 11.5, color: TEXT_3, marginTop: 3, lineHeight: 1.45 }}>{subtitle}</div>}
       </div>
       {right}
     </div>
@@ -703,19 +683,17 @@ export const Segmented: React.FC<{
           data-active={active}
           onClick={() => !o.disabled && onChange(o.value)}
           style={{
-            padding: '11px 13px', borderRadius: RADIUS_MD, textAlign: 'left', cursor: o.disabled ? 'not-allowed' : 'pointer',
-            border: active ? `1px solid ${ACCENT_BORDER}` : '1px solid rgba(255,255,255,0.09)',
-            background: active ? 'linear-gradient(180deg, rgba(0,230,138,0.16), rgba(0,230,138,0.06))' : SURFACE_1,
+            padding: '11px 12px', borderRadius: RADIUS_MD, textAlign: 'left', cursor: o.disabled ? 'not-allowed' : 'pointer',
+            border: active ? `1px solid ${ACCENT_BORDER}` : '1px solid var(--border-subtle)',
+            background: active ? ACCENT_SOFT : 'var(--surface-2)',
             color: TEXT_1, opacity: o.disabled ? 0.45 : 1,
-            boxShadow: active ? '0 0 14px rgba(0,230,138,0.16), inset 0 1px 0 rgba(255,255,255,0.07)' : 'inset 0 1px 0 rgba(255,255,255,0.04)',
-            transition: 'all 0.15s ease', minHeight: 48,
-          }}
+            transition: 'background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease', minHeight: 48 }}
         >
-          <div style={{ fontSize: 12.5, fontWeight: active ? 800 : 650, display: 'flex', alignItems: 'center', gap: 7 }}>
-            <span style={{ width: 9, height: 9, borderRadius: 5, background: active ? '#00e68a' : 'rgba(255,255,255,0.18)', boxShadow: active ? '0 0 8px rgba(0,230,138,0.8)' : 'none', flexShrink: 0 }} />
+          <div style={{ fontSize: 12.5, fontWeight: active ? 750 : 600, display: 'flex', alignItems: 'center', gap: 7 }}>
+            <span style={{ width: 8, height: 8, borderRadius: 999, background: active ? ACCENT : 'var(--border-strong)', flexShrink: 0 }} />
             {o.icon && <span>{o.icon}</span>}{o.label}
           </div>
-          {o.desc && <div style={{ fontSize: 10.5, color: TEXT_2, marginTop: 4, lineHeight: 1.4 }}>{o.desc}</div>}
+          {o.desc && <div style={{ fontSize: 10.5, color: TEXT_3, marginTop: 4, lineHeight: 1.4 }}>{o.desc}</div>}
         </button>
       );
     })}
@@ -749,17 +727,17 @@ export const Timeline: React.FC<{
 }> = ({ segments, markers, totalWeeks, height = 28 }) => {
   let cursor = 1;
   return (
-    <div style={{ display: 'flex', height, borderRadius: 8, overflow: 'hidden', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', position: 'relative' }}>
+    <div style={{ display: 'flex', height, borderRadius: 8, overflow: 'hidden', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', position: 'relative' }}>
       {segments.map(s => {
         const w = s.weeks;
         if (w <= 0) return null;
-        const el = <div key={s.key} title={`${s.label ?? s.key}: ${w} нед`} style={{ flex: w, background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, color: '#fff', borderLeft: cursor > 1 ? '1px solid rgba(255,255,255,0.12)' : 'none', position: 'relative' as const }}>{w >= 6 ? s.label ?? '' : ''}</div>;
+        const el = <div key={s.key} title={`${s.label ?? s.key}: ${w} нед`} style={{ flex: w, background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, color: 'var(--text)', borderLeft: cursor > 1 ? '1px solid var(--border-subtle)' : 'none', position: 'relative' as const }}>{w >= 6 ? s.label ?? '' : ''}</div>;
         cursor += w;
         return el;
       })}
       {markers?.map((m, i) => {
         const left = ((m.week - 0.5) / totalWeeks) * 100;
-        return <div key={i} title={m.label ?? `нед ${m.week}`} style={{ position: 'absolute', left: `calc(${left}% - 5px)`, top: 2, width: 10, height: 10, borderRadius: 5, background: m.color ?? '#ef4444', border: '2px solid #fff', boxShadow: '0 1px 6px rgba(0,0,0,0.4)' }} />;
+        return <div key={i} title={m.label ?? `нед ${m.week}`} style={{ position: 'absolute', left: `calc(${left}% - 5px)`, top: 2, width: 10, height: 10, borderRadius: 5, background: m.color ?? '#ef4444', border: '2px solid var(--surface-1)' }} />;
       })}
     </div>
   );
@@ -770,6 +748,6 @@ export const Field: React.FC<{ label?: string; hint?: string; error?: string; ch
     {label && <span style={LABEL}>{label}</span>}
     {children}
     {hint && !error && <span style={HINT_SM}>{hint}</span>}
-    {error && <span style={{ fontSize: 10, color: '#f87171' }}>⚠ {error}</span>}
+    {error && <span style={{ fontSize: 10, color: 'var(--danger, #ff4757)' }}>⚠ {error}</span>}
   </div>
 );

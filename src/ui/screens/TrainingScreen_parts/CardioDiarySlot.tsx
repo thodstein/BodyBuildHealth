@@ -9,8 +9,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   loadActiveCardioCycle, cardioSessionsForDate, cardioWeekForDate,
-  cardioEquipmentLabel, CARDIO_PHASE_LABELS,
-} from '../../../engines/lms/cardio.engine';
+  cardioEquipmentLabel, CARDIO_PHASE_LABELS } from '../../../engines/lms/cardio.engine';
 import { loadCardioLog, CARDIO_LOG_EVENT } from '../../../engines/lms/cardio-diary.engine';
 import { CARD, ROW, LABEL, Badge, HINT_SM, EmptyState } from './CardioUI';
 
@@ -80,14 +79,14 @@ export const CardioDiarySlot: React.FC = () => {
       ) : day && day.sessions.length > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {day.sessions.map((s, i) => (
-            <div key={i} style={{ fontSize: 12, color: '#fff' }}>
+            <div key={i} style={{ fontSize: 12, color: 'var(--text)' }}>
               {TYPE_LABEL[s.type] ?? s.type} {s.durationMin} мин{s.equipment ? ` · ${cardioEquipmentLabel(s.equipment)}` : ''}
             </div>
           ))}
-          <div style={{ fontSize: 11, color: '#fff' }}>План: {planMin} мин · факт: {factMin} мин{factKcal > 0 ? ` · ${factKcal} ккал` : ''}</div>
+          <div style={{ fontSize: 11, color: 'var(--text)' }}>План: {planMin} мин · факт: {factMin} мин{factKcal > 0 ? ` · ${factKcal} ккал` : ''}</div>
         </div>
       ) : (
-        <div style={{ fontSize: 12, color: '#fff' }}>На сегодня кардио не запланировано{log.length > 0 ? `, но записано ${factMin} мин — внеплановая активность.` : '.'}</div>
+        <div style={{ fontSize: 12, color: 'var(--text)' }}>На сегодня кардио не запланировано{log.length > 0 ? `, но записано ${factMin} мин — внеплановая активность.` : '.'}</div>
       )}
       {lifecycle === 'active' && log.length === 0 && <div style={HINT_SM}>Отметьте выполнение в дневнике кардио (шаг «Дневник» конструктора).</div>}
       <div style={HINT_SM}>{cycle.name}</div>

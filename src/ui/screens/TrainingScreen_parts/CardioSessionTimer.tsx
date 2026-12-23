@@ -14,24 +14,21 @@ import {
   cardioSessionsForDate, cardioSessionProtocol, rescheduleCardioSession,
   buildCardioIntervalPlan, cardioIntervalStepAt, cardioIntervalDoneWork,
   cardioEquipmentLabel,
-  type CardioCycle, type CardioType, type CardioEquipment, type CardioIntervalPlan, type CardioStructuredBlock,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle, type CardioType, type CardioEquipment, type CardioIntervalPlan, type CardioStructuredBlock } from '../../../engines/lms/cardio.engine';
 import { saveCardioLogEntry, loadCardioLog, estimateCardioEntryKcal, cardioExpectedDistanceHint, validateCardioLogFields, CARDIO_SPORT_RU, type CardioSport, type CardioLogFieldWarnings } from '../../../engines/lms/cardio-diary.engine';
 import { getWeightLog } from '../../../engines/profile-store';
 import { getProfile } from '../../../core/profile-manager';
 import { CARD, ROW, LABEL, HINT_SM, BTN, BTN_PRIMARY, BTN_CTA, BTN_DANGER, ProgressBar, TYPE_COLOR } from './CardioUI';
 
 const INPUT: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.13)',
-  borderRadius: 10, padding: '10px 12px', color: '#fff', fontSize: 14, width: 84, minHeight: 44,
-  outline: 'none', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.20)',
-};
+  background: 'var(--surface-2)', border: '1px solid var(--border-subtle)',
+  borderRadius: 10, padding: '10px 12px', color: 'var(--text)', fontSize: 14, width: 84, minHeight: 44,
+  outline: 'none' };
 
 const TYPE_LABEL: Record<CardioType, string> = { zone2: 'Zone 2', hiit: 'HIIT', miss: 'MISS', recovery: 'Recovery' };
 
 const STEP_COLOR: Record<'warmup' | 'work' | 'rest' | 'cooldown', string> = {
-  warmup: '#60a5fa', work: '#f59e0b', rest: '#22c55e', cooldown: '#60a5fa',
-};
+  warmup: '#60a5fa', work: '#f59e0b', rest: '#22c55e', cooldown: '#60a5fa' };
 
 function todayIso(): string {
   const d = new Date();
@@ -187,8 +184,7 @@ function readRestoredFinished(raw: unknown): FinishedSession | null {
     workSec: asNum(f.workSec),
     restSec: asNum(f.restSec),
     structureMin: asNum(f.structureMin),
-    sessionMin: asNum(f.sessionMin),
-  };
+    sessionMin: asNum(f.sessionMin) };
 }
 
 function readTimerSnapshot(): RestoredTimer | null {
@@ -202,8 +198,7 @@ function readTimerSnapshot(): RestoredTimer | null {
     const ageSec = Math.round((Date.now() - savedAt) / 1000);
     if (ageSec < -60 || ageSec > TIMER_SNAPSHOT_MAX_AGE_SEC) return null;
     const inputs: TimerInputs = {
-      rpe: asStr(p.inputs?.rpe), hr: asStr(p.inputs?.hr), km: asStr(p.inputs?.km), power: asStr(p.inputs?.power),
-    };
+      rpe: asStr(p.inputs?.rpe), hr: asStr(p.inputs?.hr), km: asStr(p.inputs?.km), power: asStr(p.inputs?.power) };
     const sport = p.sport && CARDIO_SPORTS.includes(p.sport) ? p.sport : undefined;
     if (p.mode === 'finished') {
       const finished = readRestoredFinished(p.finished);
@@ -226,9 +221,7 @@ function readTimerSnapshot(): RestoredTimer | null {
         paused: !!p.paused,
         targetHr: p.targetHr,
         equipment: p.equipment,
-        plan: (p.plan ?? null) as CardioIntervalPlan | null,
-      },
-    };
+        plan: (p.plan ?? null) as CardioIntervalPlan | null } };
   } catch { return null; }
 }
 
@@ -244,16 +237,14 @@ function writeTimerSnapshot(
       const snap: TimerSnapshot = {
         ...base, v: 2, mode: 'finished',
         type: f.type, durationMin: f.plannedMin, totalSec: 0, remainingSec: 0, paused: false,
-        plan: null, finished: f,
-      };
+        plan: null, finished: f };
       localStorage.setItem(ACTIVE_TIMER_KEY, JSON.stringify(snap));
       return;
     }
     const snap: TimerSnapshot = {
       ...base, v: 2, mode: 'active',
       type: a.type, durationMin: a.durationMin, totalSec: a.totalSec, remainingSec: a.remainingSec,
-      paused: a.paused, targetHr: a.targetHr, equipment: a.equipment, plan: a.plan,
-    };
+      paused: a.paused, targetHr: a.targetHr, equipment: a.equipment, plan: a.plan };
     localStorage.setItem(ACTIVE_TIMER_KEY, JSON.stringify(snap));
   } catch { /* ignore */ }
 }
@@ -416,8 +407,7 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
         workSec: active.plan && active.plan.blockCount === 1 ? active.plan.workSec : undefined,
         restSec: active.plan && active.plan.blockCount === 1 ? active.plan.restSec : undefined,
         structureMin: active.plan ? structureMin : undefined,
-        sessionMin: active.plan ? active.durationMin : undefined,
-      });
+        sessionMin: active.plan ? active.durationMin : undefined });
       setActive(null);
     };
     if (active.remainingSec <= 0) {
@@ -517,8 +507,7 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
       workSec: active.plan && active.plan.blockCount === 1 ? active.plan.workSec : undefined,
       restSec: active.plan && active.plan.blockCount === 1 ? active.plan.restSec : undefined,
       structureMin: active.plan ? plannedMin : undefined,
-      sessionMin: active.plan ? active.durationMin : undefined,
-    });
+      sessionMin: active.plan ? active.durationMin : undefined });
     setActive(null);
   };
 
@@ -589,8 +578,7 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
       intervalsPlanned: finished.intervalsPlanned,
       intervalsDone: finished.intervalsDone,
       workSec: finished.workSec,
-      restSec: finished.restSec,
-    });
+      restSec: finished.restSec });
     onSaved?.();
     setFinished(null);
     setRpe('');
@@ -620,8 +608,7 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
       durationMin,
       completed: false,
       sport,            // спринт 5.2: пропуск тоже принадлежит дисциплине
-      notes: 'пропущена',
-    });
+      notes: 'пропущена' });
     if (active) {
       if (timerRef.current != null) window.clearInterval(timerRef.current);
       setActive(null);
@@ -655,12 +642,12 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
           Android без нативной службы может остановить звук — отсчёт тогда досчитается по времени при возврате.
         </div>
       )}
-      {flash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#4ade80', background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.28)', borderLeft: '3px solid #00e68a', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="status">{flash}</div>}
+      {flash && <div style={{ fontSize: 11.5, fontWeight: 750, color: '#4ade80', background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', borderLeft: '3px solid #00e68a', borderRadius: 10, padding: '8px 11px', lineHeight: 1.5 }} role="status">{flash}</div>}
 
       {active && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 9, alignItems: 'center', padding: '8px 0' }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
-            <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>{TYPE_LABEL[active.type]} · {active.durationMin} мин</span>
+            <span style={{ fontSize: 11, color: 'var(--text)', fontWeight: 700 }}>{TYPE_LABEL[active.type]} · {active.durationMin} мин</span>
             {active.targetHr?.max && <span style={{ fontSize: 11, fontWeight: 800, color: '#60a5fa', background: 'rgba(96,165,250,0.14)', border: '1px solid rgba(96,165,250,0.28)', borderRadius: 20, padding: '2px 8px' }}>🎯 ЧСС {active.targetHr.min}-{active.targetHr.max}</span>}
             {active.plan && (
               <span data-cardio="intervals" style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b', background: 'rgba(245,158,11,0.14)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 20, padding: '2px 8px' }}>
@@ -676,16 +663,16 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
                   {activeStep.step.label}
                 </span>
                 {activeStep.step.note && (
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', textAlign: 'center', maxWidth: 320, lineHeight: 1.4 }}>{activeStep.step.note}</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-dim)', textAlign: 'center', maxWidth: 320, lineHeight: 1.4 }}>{activeStep.step.note}</span>
                 )}
               </div>
-              <div role="timer" aria-live="polite" aria-atomic="true" aria-label={`Осталось в шаге: ${activeStep.step.label}`} style={{ fontSize: 54, fontWeight: 900, fontVariantNumeric: 'tabular-nums', color: activeStep.stepRemainingSec <= 10 ? STEP_COLOR[activeStep.step.kind] : '#fff', lineHeight: 1, letterSpacing: -1.5, textShadow: `0 0 24px ${STEP_COLOR[activeStep.step.kind]}55` }}>{fmt(activeStep.stepRemainingSec)}</div>
+              <div role="timer" aria-live="polite" aria-atomic="true" aria-label={`Осталось в шаге: ${activeStep.step.label}`} style={{ fontSize: 54, fontWeight: 900, fontVariantNumeric: 'tabular-nums', color: activeStep.stepRemainingSec <= 10 ? STEP_COLOR[activeStep.step.kind] : 'var(--text)', lineHeight: 1, letterSpacing: -1.5, textShadow: `0 0 24px ${STEP_COLOR[activeStep.step.kind]}55` }}>{fmt(activeStep.stepRemainingSec)}</div>
               <div style={{ width: '100%', maxWidth: 340 }} role="progressbar" aria-valuenow={activeStep.stepElapsedSec} aria-valuemin={0} aria-valuemax={activeStep.step.sec} aria-label={`Шаг: ${activeStep.step.label}`}>
                 <ProgressBar value={activeStep.stepElapsedSec} max={Math.max(1, activeStep.step.sec)} color={STEP_COLOR[activeStep.step.kind]} height={8} />
                 <div style={{ marginTop: 4 }}>
                   <ProgressBar value={activeElapsed} max={Math.max(1, active.totalSec)} color="rgba(255,255,255,0.35)" height={3} />
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#fff', marginTop: 5, fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: 'var(--text)', marginTop: 5, fontVariantNumeric: 'tabular-nums' }}>
                   <span>всего {fmt(activeElapsed)}</span>
                   <span>{active.paused ? '⏸ пауза' : '▶ в процессе'}</span>
                   <span>из {fmt(active.totalSec)}</span>
@@ -713,8 +700,7 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
                             width: 9, height: 9, borderRadius: 99,
                             background: done ? '#22c55e' : isCurrent ? STEP_COLOR.work : 'rgba(255,255,255,0.16)',
                             border: isCurrent ? '2px solid #fff' : 'none',
-                            boxShadow: isCurrent ? '0 0 8px rgba(245,158,11,0.8)' : 'none',
-                          }}
+                            boxShadow: isCurrent ? '0 0 8px rgba(245,158,11,0.8)' : 'none' }}
                         />
                       );
                     })}
@@ -736,7 +722,7 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
               <div role="timer" aria-live="polite" aria-atomic="true" style={{ fontSize: 54, fontWeight: 900, fontVariantNumeric: 'tabular-nums', color: active.remainingSec < 60 ? '#ef4444' : '#00e68a', lineHeight: 1, letterSpacing: -1.5, textShadow: active.remainingSec < 60 ? '0 0 24px rgba(239,68,68,0.45)' : '0 0 24px rgba(0,230,138,0.40)' }}>{fmt(active.remainingSec)}</div>
               <div style={{ width: '100%', maxWidth: 340 }} role="progressbar" aria-valuenow={activeElapsed} aria-valuemin={0} aria-valuemax={active.totalSec} aria-label="Прогресс сессии">
                 <ProgressBar value={activeElapsed} max={active.totalSec} color={active.remainingSec < 60 ? '#ef4444' : '#00e68a'} height={8} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#fff', marginTop: 5, fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: 'var(--text)', marginTop: 5, fontVariantNumeric: 'tabular-nums' }}>
                   <span>прошло {fmt(activeElapsed)}</span>
                   <span>{active.paused ? '⏸ пауза' : '▶ в процессе'}</span>
                   <span>осталось {fmt(active.remainingSec)}</span>
@@ -751,7 +737,7 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
                 return (
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
                     {protocol.map((p, i) => (
-                      <div key={p.name} style={{ fontSize: 10, padding: '4px 8px', borderRadius: 8, border: i === activeIdx ? '1px solid rgba(0,230,138,0.5)' : '1px solid rgba(255,255,255,0.08)', background: i === activeIdx ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)', color: i === activeIdx ? '#4ade80' : '#fff' }}>
+                      <div key={p.name} style={{ fontSize: 10, padding: '4px 8px', borderRadius: 8, border: i === activeIdx ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle)', background: i === activeIdx ? 'var(--accent-soft)' : 'var(--surface-subtle)', color: i === activeIdx ? '#4ade80' : 'var(--text)' }}>
                         {i === activeIdx ? '▶ ' : ''}{p.name} {p.minutes}м
                       </div>
                     ))}
@@ -775,8 +761,8 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
       )}
 
       {finished && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: 10 }}>
-          <div style={{ fontSize: 11, color: '#fff' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: 10 }}>
+          <div style={{ fontSize: 11, color: 'var(--text)' }}>
             {finished.partial ? '⏹' : '✅'} {TYPE_LABEL[finished.type]} {finished.partial
               ? `${finished.actualMin} из ${finished.plannedMin} мин (досрочно)`
               : `${finished.actualMin} мин`} завершена — оцените сессию:
@@ -805,10 +791,9 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
                 aria-label={`Дисциплина: ${CARDIO_SPORT_RU[s]}`}
                 style={{
                   ...BTN, minHeight: 44, padding: '0 12px', fontSize: 12,
-                  border: sport === s ? '1px solid rgba(0,230,138,0.5)' : '1px solid rgba(255,255,255,0.13)',
-                  background: sport === s ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                  color: '#fff',
-                }}
+                  border: sport === s ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle)',
+                  background: sport === s ? 'var(--accent-soft)' : 'var(--surface-subtle)',
+                  color: 'var(--text)' }}
               >
                 {sport === s ? '✓ ' : ''}{CARDIO_SPORT_RU[s]}
               </button>
@@ -824,7 +809,7 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
             <button style={{ ...BTN_PRIMARY, minHeight: 44 }} onClick={save}>💾 Сохранить в дневник</button>
           </div>
           {warnings && (
-            <div style={{ fontSize: 11, color: '#f87171', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '6px 8px' }} role="alert">
+            <div style={{ fontSize: 11, color: '#f87171', background: 'var(--danger-soft)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '6px 8px' }} role="alert">
               ⚠ {[warnings.rpe, warnings.hr, warnings.km, warnings.power].filter(Boolean).join(' · ')}
             </div>
           )}
@@ -839,12 +824,12 @@ const [power, setPower] = useState(() => restored?.inputs.power ?? '');
 
       {!active && !finished && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {todaySessions.length === 0 && <div style={{ fontSize: 11, color: '#fff' }}>По плану на сегодня кардио нет.</div>}
+          {todaySessions.length === 0 && <div style={{ fontSize: 11, color: 'var(--text)' }}>По плану на сегодня кардио нет.</div>}
           {todaySessions.map((s, i) => {
             const plan = buildCardioIntervalPlan({ type: s.type, durationMin: s.durationMin, structured: s.structured });
             const doneToday = loggedToday.includes(s.type);
             return (
-              <div key={i} style={{ ...ROW, flexWrap: 'nowrap', background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))', border: '1px solid rgba(255,255,255,0.08)', borderLeft: `3px solid ${TYPE_COLOR[s.type] ?? 'rgba(255,255,255,0.16)'}`, borderRadius: 12, padding: '9px 10px', fontVariantNumeric: 'tabular-nums' }}>
+              <div key={i} style={{ ...ROW, flexWrap: 'nowrap', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderLeft: `3px solid ${TYPE_COLOR[s.type] ?? 'rgba(255,255,255,0.16)'}`, borderRadius: 12, padding: '9px 10px', fontVariantNumeric: 'tabular-nums' }}>
                 <span style={{ fontSize: 12.5, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span style={{ fontWeight: 800 }}>{TYPE_LABEL[s.type]} · {s.durationMin} мин{s.equipment ? ` · ${cardioEquipmentLabel(s.equipment as CardioEquipment)}` : ''}</span>
                   {doneToday && (

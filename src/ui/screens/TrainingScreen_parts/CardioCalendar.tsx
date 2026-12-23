@@ -6,8 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   spreadSessionsAcrossDays, DAY_LABELS_RU, CARDIO_PHASE_LABELS,
-  type CardioCycle, type CardioType, type CardioPhase,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle, type CardioType, type CardioPhase } from '../../../engines/lms/cardio.engine';
 import { CARD, ROW, LABEL, BTN, BTN_SMALL, PHASE_COLOR, PHASE_BG, TYPE_COLOR } from './CardioUI';
 import { addDaysIso, toLocalIso, todayLocalIso as todayIso, weekdayMon0Iso } from '../../../engines/lms/cardio-date-utils.engine';
 
@@ -49,7 +48,7 @@ export const CardioCalendar: React.FC<{ cycle: CardioCycle | null; defaultOpen?:
   }, [cycle, offset]);
 
   if (!cycle || !data) {
-    return <div style={CARD}><div style={{ fontSize: 12, color: '#fff' }}>Календарь появится после сборки цикла.</div></div>;
+    return <div style={CARD}><div style={{ fontSize: 12, color: 'var(--text)' }}>Календарь появится после сборки цикла.</div></div>;
   }
 
   const monthLabel = data.monthStart.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
@@ -61,7 +60,7 @@ export const CardioCalendar: React.FC<{ cycle: CardioCycle | null; defaultOpen?:
       <style>{`@media (max-width:380px){.cardio-calendar-grid{grid-template-columns:repeat(7,1fr)!important;gap:2px!important}.cardio-calendar-grid div{font-size:9px!important;padding:3px 2px!important;min-height:52px!important}}`}</style>
       <div style={ROW}>
         <span style={{ ...LABEL, fontSize: 12.5 }}>🗓 Календарь цикла</span>
-        <span style={{ fontSize: 11.5, color: '#fff', textTransform: 'capitalize', fontVariantNumeric: 'tabular-nums' }}>{monthLabel}</span>
+        <span style={{ fontSize: 11.5, color: 'var(--text)', textTransform: 'capitalize', fontVariantNumeric: 'tabular-nums' }}>{monthLabel}</span>
         <span style={{ flex: 1 }} />
         <button style={{ ...BTN_SMALL, minHeight: 44 }} onClick={() => setOpen(v => !v)} aria-expanded={open} aria-label={open ? 'Скрыть календарь' : 'Показать календарь'}>{open ? '▾ Скрыть' : '▸ Календарь'}</button>
         <button style={{ ...BTN_SMALL, minWidth: 44 }} disabled={!canPrev} onClick={() => setOffset(o => o - 1)} aria-label="Предыдущий месяц">←</button>
@@ -72,12 +71,12 @@ export const CardioCalendar: React.FC<{ cycle: CardioCycle | null; defaultOpen?:
         <>
           <div role="grid" aria-label={`Календарь ${monthLabel}`} className="cardio-calendar-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
             {DAY_LABELS_RU.map(d => (
-              <div key={d} role="columnheader" style={{ textAlign: 'center', fontSize: 10, fontWeight: 800, color: '#fff', padding: '4px 0' }}>{d}</div>
+              <div key={d} role="columnheader" style={{ textAlign: 'center', fontSize: 10, fontWeight: 800, color: 'var(--text)', padding: '4px 0' }}>{d}</div>
             ))}
         {Array.from({ length: data.rows * 7 }).map((_, idx) => {
           const dayNum = idx - data.firstDow + 1;
           const inMonth = dayNum >= 1 && dayNum <= data.daysInMonth;
-          if (!inMonth) return <div key={idx} style={{ minHeight: 62, borderRadius: 10, background: 'rgba(255,255,255,0.015)', border: '1px dashed rgba(255,255,255,0.06)' }} />;
+          if (!inMonth) return <div key={idx} style={{ minHeight: 62, borderRadius: 10, background: 'var(--surface-subtle)', border: '1px dashed rgba(255,255,255,0.06)' }} />;
           const dateIso = toLocalIso(new Date(data.monthStart.getFullYear(), data.monthStart.getMonth(), dayNum));
           const info = data.map.get(dateIso);
           const isToday = dateIso === today;
@@ -92,15 +91,14 @@ export const CardioCalendar: React.FC<{ cycle: CardioCycle | null; defaultOpen?:
               tabIndex={inMonth ? 0 : -1}
               style={{
                 minHeight: 70, borderRadius: 11, padding: '6px 6px', display: 'flex', flexDirection: 'column', gap: 3,
-                background: isToday ? 'linear-gradient(180deg, rgba(0,230,138,0.15), rgba(0,230,138,0.05))' : hasSessions ? ((PHASE_BG as Record<string, string>)[info!.phase] ?? 'rgba(255,255,255,0.03)') : 'rgba(255,255,255,0.025)',
-                border: isToday ? '1px solid rgba(0,230,138,0.50)' : isLegConflict ? '1px solid rgba(239,68,68,0.38)' : hasSessions ? `1px solid ${((PHASE_COLOR as Record<string, string>)[info!.phase] ?? 'rgba(255,255,255,0.07)')}44` : '1px solid rgba(255,255,255,0.06)',
+                background: isToday ? 'var(--accent-soft)' : hasSessions ? ((PHASE_BG as Record<string, string>)[info!.phase] ?? 'var(--surface-subtle)') : 'var(--surface-subtle)',
+                border: isToday ? '1px solid rgba(0,230,138,0.50)' : isLegConflict ? '1px solid rgba(239,68,68,0.38)' : hasSessions ? `1px solid ${((PHASE_COLOR as Record<string, string>)[info!.phase] ?? 'var(--surface-2)')}44` : '1px solid var(--border-subtle)',
                 boxShadow: isToday ? '0 0 12px rgba(0,230,138,0.20)' : 'none',
-                opacity: inMonth ? 1 : 0.3,
-              }}
+                opacity: inMonth ? 1 : 0.3 }}
               title={info ? `${dateIso} · ${(CARDIO_PHASE_LABELS as Record<string, string>)[info.phase] ?? info.phase}${info.sessions.length ? ' · ' + info.sessions.map(s => `${TYPE_LABEL[s.type]} ${s.durationMin}м`).join(', ') : ' · отдых'}` : dateIso}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ fontSize: 12, fontWeight: isToday ? 900 : 700, color: isToday ? '#4ade80' : '#fff', fontVariantNumeric: 'tabular-nums' }}>{dayNum}</span>
+                <span style={{ fontSize: 12, fontWeight: isToday ? 900 : 700, color: isToday ? '#4ade80' : 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{dayNum}</span>
                 {info?.isLegDay && <span style={{ fontSize: 9 }} title="День ног">🦵</span>}
                 {isToday && <span style={{ fontSize: 8, fontWeight: 800, color: '#00e68a', background: 'rgba(0,230,138,0.15)', borderRadius: 4, padding: '1px 4px' }}>сегодня</span>}
                 <span style={{ flex: 1 }} />
@@ -112,14 +110,14 @@ export const CardioCalendar: React.FC<{ cycle: CardioCycle | null; defaultOpen?:
                     {TYPE_LABEL[s.type]} {s.durationMin}
                   </span>
                 ))}
-                {hasSessions === false && info && <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.50)' }}>отдых</span>}
+                {hasSessions === false && info && <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>отдых</span>}
               </div>
-              {info?.weekNo && <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginTop: 'auto', fontVariantNumeric: 'tabular-nums' }}>нед {info.weekNo} · {(CARDIO_PHASE_LABELS as Record<string, string>)[info.phase] ?? info.phase}</div>}
+              {info?.weekNo && <div style={{ fontSize: 9, color: 'var(--text-muted)', marginTop: 'auto', fontVariantNumeric: 'tabular-nums' }}>нед {info.weekNo} · {(CARDIO_PHASE_LABELS as Record<string, string>)[info.phase] ?? info.phase}</div>}
             </div>
           );
         })}
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 10, color: '#fff' }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 10, color: 'var(--text)' }}>
         <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: PHASE_COLOR.base, marginRight: 4, verticalAlign: 'middle' }} />база</span>
         <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: PHASE_COLOR.build, marginRight: 4 }} />build</span>
         <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: PHASE_COLOR.taper, marginRight: 4 }} />taper</span>

@@ -18,8 +18,7 @@ import {
   bumpCardioZone2VolumeGuarded, dailyTrimpMap, maxHrByFormula,
   cardioProfileFactors, cardioNutritionNotes, CARDIO_VARIANT_LABELS, CARDIO_CYCLES_CAP,
   latestFieldTestMetrics, kcalForCardio, cardioHiitInjectGate, lthrBySportFromInput, cardioBlockWorkSec,
-  type CardioCycle, type CardioCycleInput, type CardioGoal, type CardioCompetitionRef, type CardioLevel, type CardioEquipment, type CardioVariant, type CardioScenario, type CardioSession,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle, type CardioCycleInput, type CardioGoal, type CardioCompetitionRef, type CardioLevel, type CardioEquipment, type CardioVariant, type CardioScenario, type CardioSession } from '../../../engines/lms/cardio.engine';
 import { getCardioCycleTemplateById } from '../../../data/cardio-cycles/cardio-cycle-index';
 import { newId } from '../../../engines/user-program/user-program.types';
 import { saveTextFileApk, printHtmlApk } from '../../../core/apk-share';
@@ -34,16 +33,13 @@ import { loadCardioLog } from '../../../engines/lms/cardio-diary.engine';
 import { planFromStored, type BBContestPrepPlan } from '../../../engines/bb/bb-contest-prep.engine';
 import { buildAnnualCardioCycles, type AnnualCardioBuildOptions } from '../../../engines/annual-training/annual-training-cardio.engine';
 import {
-  loadAnnualTrainingPlan, saveAnnualCardioCycles, loadAnnualCardioCycles, removeAnnualCardioCycles,
-} from '../../../engines/annual-training/annual-training-storage';
+  loadAnnualTrainingPlan, saveAnnualCardioCycles, loadAnnualCardioCycles, removeAnnualCardioCycles } from '../../../engines/annual-training/annual-training-storage';
 import {
   getCardioLink, setCardioLink, clearCardioLink, subscribeCardioLink,
-  SPORT_LABELS, type CardioLinkSport,
-} from '../../../engines/lms/cardio-bridge';
+  SPORT_LABELS, type CardioLinkSport } from '../../../engines/lms/cardio-bridge';
 import {
   deserializeMacro, serializeMacro, deserializeBbMacro, serializeBbMacro,
-  attachCardioToMacro, detachCardioFromMacro,
-} from '../../../engines/lms/macrocycle.engine';
+  attachCardioToMacro, detachCardioFromMacro } from '../../../engines/lms/macrocycle.engine';
 import { getProfile, updateSection } from '../../../core/profile-manager';
 import { getLatestBp } from '../../../core/bp-hr-data';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
@@ -52,7 +48,6 @@ import { loadSavedBBPlans } from './bb-plans-store';
 import { legDaysFromBBPlan } from '../../../engines/lms/cardio.engine';
 import { CardioGoalHorizonSection, CardioAthleteSection, CardioLoadSection, CardioParamsPreviewHero, useCardioParamsPreview } from './CardioParamsStep';
 import type { PhaseSplitState } from './CardioParamsStep';
-import { BTN, BTN_GHOST, STEP_PILL } from './training-ui';
 import { CardioCompsStep, type CompDraft } from './CardioCompsStep';
 import { CardioPreviewStep } from './CardioPreviewStep';
 import { CardioManageStep } from './CardioManageStep';
@@ -62,7 +57,7 @@ import { ConfirmDialogProvider, useConfirmDialog } from './ConfirmDialog';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { CardioHiitSection } from './CardioHiitSection';
 import { ruCount, RU_CYCLES } from '../../../engines/ru-plural';
-import { AthIcon } from '../../kit/athletic-ui';
+import { AthIcon, AthSegmentedControl } from '../../kit/athletic-ui';
 
 /**
  * Кардио-конструктор в оболочке ББ-авто (модерн): 7 мелких шагов
@@ -85,8 +80,21 @@ const STEPS: { id: CardioStep; label: string }[] = [
 const STEP_GROUPS: Record<string, CardioStep[]> = {
   'ПАРАМЕТРЫ': ['params', 'athlete', 'load', 'comps'],
   'ПЛАН': ['preview', 'manage'],
-  'ВЫДАЧА': ['diary'],
-};
+  'ВЫДАЧА': ['diary'] };
+
+const NAV_BTN_GHOST: React.CSSProperties = {
+  minHeight: 44, padding: '10px 14px', borderRadius: 10, fontSize: 12.5, fontWeight: 700,
+  cursor: 'pointer', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+  background: 'transparent', color: 'var(--accent, #00e68a)', whiteSpace: 'nowrap' };
+const NAV_BTN_PRIMARY: React.CSSProperties = {
+  minHeight: 44, padding: '10px 16px', borderRadius: 10, fontSize: 13, fontWeight: 800,
+  cursor: 'pointer', border: '1px solid transparent',
+  background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))',
+  color: 'var(--accent-contrast, #06281c)', whiteSpace: 'nowrap' };
+const GHOST_BTN: React.CSSProperties = {
+  minHeight: 44, padding: '10px 14px', borderRadius: 10, fontSize: 12.5, fontWeight: 700,
+  cursor: 'pointer', border: '1px solid var(--border-strong)',
+  background: 'var(--surface-2)', color: 'var(--text)', whiteSpace: 'nowrap' };
 
 /** Лёгкий haptic на навигации (guard — тишина вне устройства). */
 function buzzStep(): void {
@@ -203,8 +211,7 @@ function profileSettingsForNutrition(): { personal?: { weight?: number; sex?: 'm
     const s = getProfile()?.settings;
     return {
       personal: s?.personal ? { weight: s.personal.weight, sex: s.personal.sex } : undefined,
-      nutrition: s?.nutrition?.manualTargets ? { manualTargets: { kcal: s.nutrition.manualTargets.kcal } } : undefined,
-    };
+      nutrition: s?.nutrition?.manualTargets ? { manualTargets: { kcal: s.nutrition.manualTargets.kcal } } : undefined };
   } catch { return {}; }
 }
 
@@ -249,8 +256,7 @@ const CardioConstructorInner: React.FC = () => {
     auto: wizard.phaseAuto ?? true,
     base: wizard.phaseBase ?? 0,
     build: wizard.phaseBuild ?? 0,
-    maintenance: wizard.phaseMaint ?? 0,
-  });
+    maintenance: wizard.phaseMaint ?? 0 });
   const [taperWeeks, setTaperWeeks] = useState(wizard.taperWeeks ?? 2);
   const [taperModel, setTaperModel] = useState<'step' | 'exponential'>((wizard as WizardState).taperModel ?? 'step');
   const [periodizationModel, setPeriodizationModel] = useState<'linear' | 'polarized' | 'pyramidal' | 'pyramidal_polarized'>((wizard as WizardState).periodizationModel ?? 'linear');
@@ -312,15 +318,13 @@ const CardioConstructorInner: React.FC = () => {
       // нормы, а не «плохое значение». Теперь фактор включается по отклонению от ЛИЧНОЙ базы.
       hrv: hrvRecoveryMult(hrvSignalFromStore(pf.hrvMs)).mult < 1,
       ped: !!pf.enhanced,
-      joints: !!pf.jointIssues,
-    };
+      joints: !!pf.jointIssues };
     return {
       sleep: wizard.factorSleep ?? auto.sleep,
       stress: wizard.factorStress ?? auto.stress,
       hrv: wizard.factorHrv ?? auto.hrv,
       ped: wizard.factorPed ?? auto.ped,
-      joints: wizard.factorJoints ?? auto.joints,
-    };
+      joints: wizard.factorJoints ?? auto.joints };
   });
   const factorsSummary = useMemo(() => {
     const out: string[] = [];
@@ -351,8 +355,7 @@ const CardioConstructorInner: React.FC = () => {
     hrvMs: factorsOn.hrv ? pf.hrvMs : undefined,
     enhanced: factorsOn.ped ? pf.enhanced : undefined,
     autoLowImpact: factorsOn.joints ? true : undefined,
-    jointIssues: factorsOn.joints ? pf.jointIssues : undefined,
-  }), [factorsOn, pf]);
+    jointIssues: factorsOn.joints ? pf.jointIssues : undefined }), [factorsOn, pf]);
 
   // Результат и библиотека
   const [cycle, setCycle] = useState<CardioCycle | null>(null);
@@ -434,14 +437,12 @@ const CardioConstructorInner: React.FC = () => {
     easyPaceSec: parsePaceText(easyPace) ?? undefined,
     tempoPaceSec: parsePaceText(tempoPace) ?? undefined,
     intervalPaceSec: parsePaceText(intervalPace) ?? undefined,
-    ftpWatts: Number(ftpWatts) >= 30 && Number(ftpWatts) <= 800 ? Math.round(Number(ftpWatts)) : undefined,
-  });
+    ftpWatts: Number(ftpWatts) >= 30 && Number(ftpWatts) <= 800 ? Math.round(Number(ftpWatts)) : undefined });
   const finishCycle = (c: CardioCycle): CardioCycle => finishCardioCycle(c, {
     competitions: comps,
     taperEnabled,
     mesoMult: mesoMultFor(),
-    ...paceNums(),
-  });
+    ...paceNums() });
 
   /** Кросс-мезо для UI: совет + множитель от свежего прошлого цикла библиотеки. */
   const mesoInfo = useMemo(() => {
@@ -471,8 +472,7 @@ const CardioConstructorInner: React.FC = () => {
       talkZone2Hr: Number(talkHr) >= 80 && Number(talkHr) <= 200 ? Math.round(Number(talkHr)) : undefined,
       maxHrFormula,
       redFlags: redFlags.length > 0 ? [...redFlags] : undefined,
-      ...previewFactors,
-    }));
+      ...previewFactors }));
     const savedTpl = saveCardioCycle(c);
     setActiveCardioCycle(c);
     setCycle(c);
@@ -523,8 +523,7 @@ const CardioConstructorInner: React.FC = () => {
       kcalPerSession: kcalForCardio(sessType, totalMin, bodyWeight, equip, sex),
       purpose: `${preset.title}: ${preset.protocol}. Разминка 10-12 мин.`,
       equipment: equip,
-      structured: [block],
-    };
+      structured: [block] };
     const weeks = cycle.weeks.map(w => {
       if (w.week !== Math.max(1, Math.min(cycle.totalWeeks, Math.round(week)))) return w;
       const sessions = [...w.sessions, session];
@@ -532,16 +531,14 @@ const CardioConstructorInner: React.FC = () => {
         ...w,
         sessions,
         totalMinutes: sessions.reduce((s, x) => s + x.durationMin * x.weeklyFrequency, 0),
-        totalKcal: sessions.reduce((s, x) => s + x.kcalPerSession * x.weeklyFrequency, 0),
-      };
+        totalKcal: sessions.reduce((s, x) => s + x.kcalPerSession * x.weeklyFrequency, 0) };
     });
     const targetWeek = Math.max(1, Math.min(cycle.totalWeeks, Math.round(week)));
     const next: CardioCycle = {
       ...cycle,
       weeks,
       totalKcal: weeks.reduce((s, w) => s + w.totalKcal, 0),
-      rationale: [...cycle.rationale, `⚡ HIIT «${preset.title}» добавлен в неделю ${targetWeek}.`],
-    };
+      rationale: [...cycle.rationale, `⚡ HIIT «${preset.title}» добавлен в неделю ${targetWeek}.`] };
     saveCardioCycle(next);
     setActiveCardioCycle(next);
     setCycle(next);
@@ -605,8 +602,7 @@ const CardioConstructorInner: React.FC = () => {
       humidityPct: humNum,
       redFlags: redFlags.length > 0 ? [...redFlags] : undefined,
       tidSwitchWeek: tidSwitch ? Math.max(2, Math.ceil(totalWeeks / 2)) : undefined,
-      durabilitySession: durabilityOn || undefined,
-    };
+      durabilitySession: durabilityOn || undefined };
   };
 
   /**
@@ -656,8 +652,7 @@ const CardioConstructorInner: React.FC = () => {
         const ok = await confirm({
           title: 'Начать новый блок?',
           message: `«${cycle.name}» останется в библиотеке как история. Новый блок начнётся ${startDate} с теми же параметрами.`,
-          confirmLabel: 'Начать новый',
-        });
+          confirmLabel: 'Начать новый' });
         if (!ok) return;
       }
     }
@@ -747,8 +742,7 @@ const CardioConstructorInner: React.FC = () => {
       stress: cfg.stressLevel != null && cfg.stressLevel >= 7,
       hrv: cfg.hrvMs != null && cfg.hrvMs > 0 && hrvRecoveryMult(hrvSignalFromStore(cfg.hrvMs)).mult < 1,
       ped: cfg.enhanced === true,
-      joints: cfg.autoLowImpact === true,
-    });
+      joints: cfg.autoLowImpact === true });
     setPhaseSplit(cfg.phaseSplit ? { auto: false, base: cfg.phaseSplit.base ?? 0, build: cfg.phaseSplit.build ?? 0, maintenance: cfg.phaseSplit.maintenance ?? 0 } : { auto: true, base: 0, build: 0, maintenance: 0 });
     setVariant(cfg.level != null ? variantFromConfig(cfg) : 'base');
     setStep('params');
@@ -825,8 +819,7 @@ const CardioConstructorInner: React.FC = () => {
       title: 'Удалить кардио-цикл?',
       message: `«${c.name || 'без названия'}» (${c.totalWeeks} нед). Это также очистит его историю версий.`,
       confirmLabel: 'Удалить',
-      danger: true,
-    });
+      danger: true });
     if (!ok) return;
     removeCardioCycle(c.id);
     clearCardioCycleHistory(c.id);
@@ -855,8 +848,7 @@ const CardioConstructorInner: React.FC = () => {
       recoveryLow,
       legDays,
       bodyWeight,
-      redFlags: redFlags.length > 0 ? [...redFlags] : undefined,
-    };
+      redFlags: redFlags.length > 0 ? [...redFlags] : undefined };
     const outcome = buildAnnualCardioCycles(plan, opts);
     const map: Record<string, string> = {};
     for (const [blockKey, c] of Object.entries(outcome.cycles)) {
@@ -953,8 +945,7 @@ const CardioConstructorInner: React.FC = () => {
       talkZone2Hr: Number(talkHr) >= 80 && Number(talkHr) <= 200 ? Math.round(Number(talkHr)) : undefined,
       tempC: tempC !== '' && Number.isFinite(Number(tempC)) ? Number(tempC) : undefined,
       altitudeM: altitudeM !== '' && Number.isFinite(Number(altitudeM)) ? Math.round(Number(altitudeM)) : undefined,
-      redFlags: redFlags.length > 0 ? [...redFlags] : undefined,
-    });
+      redFlags: redFlags.length > 0 ? [...redFlags] : undefined });
     if (!c) { flashMsg('⚠ Не удалось собрать кардио из prep-плана'); return; }
     setGoal('bb_prep');
     setTotalWeeks(c.totalWeeks);
@@ -993,8 +984,7 @@ const CardioConstructorInner: React.FC = () => {
         bodyFatPct: Number(bodyFatPct) > 0 ? Number(bodyFatPct) : undefined,
         humidityPct: Number(humidityPct) > 0 ? Number(humidityPct) : undefined,
         lthrBySport,
-        easyPace, tempoPace, intervalPace, mesoOn, strictValidate, redFlags, tidSwitch, durabilityOn,
-      };
+        easyPace, tempoPace, intervalPace, mesoOn, strictValidate, redFlags, tidSwitch, durabilityOn };
       localStorage.setItem(WIZARD_KEY, JSON.stringify({ ...s, version: 2 }));
     } catch { /* ignore */ }
   }, [goal, totalWeeks, daysAvailable, recoveryLow, bodyWeight, taperWeeks, taperModel, periodizationModel, maxHrFormula, taperEnabled, peakWeek, startDate, phaseSplit, level, equipment, lowImpact, age, sex, restingHr, legDays, factorsOn, variant, comps, wizardMode, lthr, lthrBySport, ftpWatts, talkHr, tempC, altitudeM, bodyFatPct, humidityPct, easyPace, tempoPace, intervalPace, mesoOn, strictValidate, redFlags, tidSwitch, durabilityOn]);
@@ -1074,16 +1064,14 @@ const CardioConstructorInner: React.FC = () => {
     redFlags: redFlags.length > 0 ? [...redFlags] : undefined,
     tidSwitchWeek: tidSwitch ? Math.max(2, Math.min(totalWeeks, Math.ceil(totalWeeks / 2))) : undefined,
     durabilitySession: durabilityOn || undefined,
-    ...previewFactors,
-  }), [goal, totalWeeks, daysAvailable, recoveryLow, bodyWeight, bodyFatPct, humidityPct, comps, taperWeeks, taperEnabled, peakWeek, level, equipment, lowImpact, age, restingHr, sex, legDays, taperModel, periodizationModel, maxHrFormula, lthr, lthrBySport, ftpWatts, talkHr, tempC, humidityPct, altitudeM, redFlags, tidSwitch, durabilityOn, previewFactors]);
+    ...previewFactors }), [goal, totalWeeks, daysAvailable, recoveryLow, bodyWeight, bodyFatPct, humidityPct, comps, taperWeeks, taperEnabled, peakWeek, level, equipment, lowImpact, age, restingHr, sex, legDays, taperModel, periodizationModel, maxHrFormula, lthr, lthrBySport, ftpWatts, talkHr, tempC, humidityPct, altitudeM, redFlags, tidSwitch, durabilityOn, previewFactors]);
 
   const planVariants = useMemo(() => {
     if (step !== 'preview') return [];
     try {
       return cardioPlanVariants({
         ...planInputBase,
-        phaseSplit: phaseSplit.auto ? undefined : { base: phaseSplit.base, build: phaseSplit.build, maintenance: phaseSplit.maintenance },
-      });
+        phaseSplit: phaseSplit.auto ? undefined : { base: phaseSplit.base, build: phaseSplit.build, maintenance: phaseSplit.maintenance } });
     } catch { return []; }
   }, [step, planInputBase, phaseSplit]);
 
@@ -1091,8 +1079,7 @@ const CardioConstructorInner: React.FC = () => {
     if (!cycle || step !== 'preview') return [];
     return explainCardioChoice({
       ...planInputBase,
-      phaseSplit: phaseSplit.auto ? undefined : { base: phaseSplit.base, build: phaseSplit.build, maintenance: phaseSplit.maintenance },
-    }, cycle);
+      phaseSplit: phaseSplit.auto ? undefined : { base: phaseSplit.base, build: phaseSplit.build, maintenance: phaseSplit.maintenance } }, cycle);
   }, [cycle, step, planInputBase, phaseSplit]);
 
   // Цикл устарел относительно текущих параметров мастера (для предпросмотра).
@@ -1255,8 +1242,7 @@ const CardioConstructorInner: React.FC = () => {
         weight: Math.max(30, Math.min(300, Number(bodyWeight) || 80)),
         age: Math.max(12, Math.min(90, Number(age) || 30)),
         sex,
-        bodyFat: Number(bodyFatPct) > 0 ? Math.max(3, Math.min(70, Number(bodyFatPct))) : undefined,
-      });
+        bodyFat: Number(bodyFatPct) > 0 ? Math.max(3, Math.min(70, Number(bodyFatPct))) : undefined });
       const r = Number(restingHr) > 0 ? Number(restingHr) : 0;
       updateSection('lifestyle', { restingHR: r });
       flashMsg('💾 Параметры сохранены в профиль');
@@ -1289,8 +1275,22 @@ const CardioConstructorInner: React.FC = () => {
   }, [cycle]);
 
   const stepIdx = STEPS.findIndex(s => s.id === step);
+  const scrollWizardTop = () => {
+    try {
+      const body = document.querySelector('.training-constructor .tp-cbody') as HTMLElement | null;
+      if (body) {
+        body.scrollTop = 0;
+        return;
+      }
+      const scroller = document.scrollingElement ?? document.documentElement;
+      if (scroller) scroller.scrollTop = 0;
+    } catch {
+      /* no-op */
+    }
+  };
   const goNext = () => {
     buzzStep();
+    scrollWizardTop();
     if (step === 'preview' && !cycle) {
       build();
       // «Собрать и далее →»: собрать и сразу перейти на следующий шаг (Управление),
@@ -1300,11 +1300,11 @@ const CardioConstructorInner: React.FC = () => {
     }
     if (stepIdx < STEPS.length - 1) setStep(STEPS[stepIdx + 1].id);
   };
-  const goPrev = () => { buzzStep(); if (stepIdx > 0) setStep(STEPS[stepIdx - 1].id); };
+  const goPrev = () => { buzzStep(); scrollWizardTop(); if (stepIdx > 0) setStep(STEPS[stepIdx - 1].id); };
   // АПК: системная «назад» на шаге мастера — предыдущий шаг (на первом —
   // штатное поведение App: возврат на главную вкладку).
   useAndroidBackHandler(stepIdx > 0, goPrev);
-  const goStep = (id: CardioStep) => { buzzStep(); setStep(id); };
+  const goStep = (id: CardioStep) => { buzzStep(); scrollWizardTop(); setStep(id); };
 
   /** Живой итог параметров для hero на шагах 1-3 (тот же предпросмотр движка). */
   const paramsPreview = useCardioParamsPreview({
@@ -1316,30 +1316,36 @@ const CardioConstructorInner: React.FC = () => {
     mesoMult: mesoOn ? mesoInfo.mult : 1,
     redFlags,
     tidSwitchWeek: tidSwitch ? Math.max(2, Math.ceil(totalWeeks / 2)) : undefined,
-    durabilitySession: durabilityOn || undefined,
-  });
+    durabilitySession: durabilityOn || undefined });
 
   /** P0-аудит: мед-гейт для ручной HIIT-инъекции (единая точка движка). */
   const hiitGate = useMemo(() => cardioHiitInjectGate(cycle), [cycle]);
 
   const stepLabels: Record<CardioStep, string> = {
     params: '1 Параметры', athlete: '2 Атлет', load: '3 Нагрузка', comps: '4 Старты',
-    preview: '5 План', manage: '6 Библиотека', diary: '7 Дневник',
-  };
+    preview: '5 План', manage: '6 Библиотека', diary: '7 Дневник' };
   const renderStepNav = () => {
     const groupEndKeys = new Set(Object.values(STEP_GROUPS).map(arr => arr[arr.length - 1]).filter(Boolean));
     return (
-      <div className="ck-wiznav" style={{ background: 'rgba(24,24,27,0.60)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 13, padding: '6px', marginBottom: 8, display: 'flex', gap: 4, overflowX: 'auto' as const, scrollbarWidth: 'none' as const, WebkitOverflowScrolling: 'touch' as const, alignItems: 'center', boxShadow: '0 4px 16px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.04)' }}>
+      <div className="ck-wiznav ath-step-nav" role="navigation" aria-label="Шаги кардио-конструктора">
         {STEPS.map((s, i) => {
           const active = step === s.id;
           const done = i < stepIdx;
           return (
-            <span key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 as const }}>
-              <button onClick={() => goStep(s.id)} aria-current={active ? 'step' : undefined} data-active={active} className="ck-step-pill" style={{ ...STEP_PILL(active), flexShrink: 0 as const, opacity: !active && !done ? 0.88 : 1 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 18, height: 18, borderRadius: 9, background: active ? 'rgba(6,40,28,0.22)' : done ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.08)', fontSize: 10, fontWeight: 850, marginRight: 6 }}>{done ? '✓' : (i + 1)}</span>
+            <span key={s.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => goStep(s.id)}
+                aria-current={active ? 'step' : undefined}
+                data-active={active}
+                className={`ck-step-pill ath-step-pill${active ? ' ath-step-pill--active' : ''}`}
+              >
+                <span className="ath-step-pill__num">{done ? '✓' : i + 1}</span>
                 {stepLabels[s.id].replace(/^\d+\s/, '')}
               </button>
-              {groupEndKeys.has(s.id) && s.id !== STEPS[STEPS.length - 1].id && <span style={{ width: 1, height: 20, background: 'linear-gradient(to bottom, transparent, rgba(0,230,138,0.25), transparent)', flexShrink: 0 as const, margin: '0 3px', alignSelf: 'center' }} />}
+              {groupEndKeys.has(s.id) && s.id !== STEPS[STEPS.length - 1].id && (
+                <span aria-hidden="true" style={{ width: 1, height: 20, background: 'var(--border-subtle)', flexShrink: 0, margin: '0 2px', alignSelf: 'center' }} />
+              )}
             </span>
           );
         })}
@@ -1349,8 +1355,8 @@ const CardioConstructorInner: React.FC = () => {
   const renderGroupHint = () => {
     const group = (Object.keys(STEP_GROUPS) as string[]).find(g => (STEP_GROUPS[g] as CardioStep[]).includes(step)) ?? 'ПАРАМЕТРЫ';
     return (
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
-        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.6, color: '#00e68a', background: 'rgba(0,230,138,0.10)', border: '1px solid rgba(0,230,138,0.25)', borderRadius: 20, padding: '3px 10px' }}>{group}</span>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: 'var(--text-dim)', background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: '3px 10px' }}>{group}</span>
       </div>
     );
   };
@@ -1375,41 +1381,41 @@ const CardioConstructorInner: React.FC = () => {
               const chip: React.CSSProperties = { fontSize: 11.5, fontWeight: 700, borderRadius: 10, padding: '4px 9px', fontVariantNumeric: 'tabular-nums', border: '1px solid var(--border-subtle)', background: 'var(--surface-2)', color: 'var(--text)' };
               return (
                 <>
-                  <span style={{ ...chip, color: 'var(--info, #93c5fd)', borderColor: 'rgba(59,130,246,0.28)', background: 'rgba(59,130,246,0.12)' }} title="Средняя нагрузка цикла">{s.avgMinutesPerWeek} мин/нед</span>
-                  <span style={{ ...chip, color: 'var(--warning, #fbbf24)', borderColor: 'rgba(245,158,11,0.28)', background: 'rgba(245,158,11,0.12)' }} title="Средний расход цикла">{s.avgKcalPerWeek} ккал/нед</span>
+                  <span style={{ ...chip, color: 'var(--info, #1e90ff)', border: '1px solid rgba(59,130,246,0.35)', background: 'var(--info-soft)' }} title="Средняя нагрузка цикла">{s.avgMinutesPerWeek} мин/нед</span>
+                  <span style={{ ...chip, color: 'var(--warning, #ffa502)', border: '1px solid rgba(255,165,2,0.35)', background: 'var(--warn-soft)' }} title="Средний расход цикла">{s.avgKcalPerWeek} ккал/нед</span>
                   <span style={chip} title="Длительность цикла">{cycle.totalWeeks} нед</span>
                 </>
               );
             })()}
-            {cycle && <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)', background: 'var(--accent-soft, rgba(0,230,138,0.12))', border: '1px solid var(--accent-line, rgba(0,230,138,0.28))', borderRadius: 999, padding: '4px 10px', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={cycle.name}>⭐ {cycle.name}</div>}
+            {cycle && <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)', background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', borderRadius: 999, padding: '4px 10px', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={cycle.name}>⭐ {cycle.name}</div>}
           </div>
         </div>
         {/* Второй ряд — статусы, компактно */}
         {(autoModeOn || nextStartInfo || todayCardio || prepPlan || peakWeekInfo || (cycleLifecycle && cycleLifecycle.state !== 'active')) && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {autoModeOn && (
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa', background: 'rgba(139,92,246,0.13)', border: '1px solid rgba(139,92,246,0.30)', borderRadius: 20, padding: '4px 10px' }}>🔄 авто-режим</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: '4px 10px' }}>🔄 авто-режим</span>
             )}
             {cycleLifecycle?.state === 'finished' && (
               <button
                 onClick={() => setStep('preview')}
                 title="План закончился. На шаге «План» нажмите «🔄 Пересобрать цикл» — новый блок начнётся с сегодня, старый останется в библиотеке."
-                style={{ fontSize: 11, fontWeight: 750, color: '#fbbf24', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.30)', borderRadius: 20, padding: '5px 12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #ffa502)', background: 'var(--warn-soft)', border: '1px solid rgba(255,165,2,0.35)', borderRadius: 999, padding: '5px 11px', cursor: 'pointer', whiteSpace: 'nowrap' }}
               >
                 🏁 цикл завершён — собрать новый
               </button>
             )}
             {cycleLifecycle?.state === 'upcoming' && (
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#93c5fd', background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.28)', borderRadius: 20, padding: '4px 10px' }}>▶ старт {cycleLifecycle.start}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--info, #1e90ff)', background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.35)', borderRadius: 999, padding: '4px 10px' }}>▶ старт {cycleLifecycle.start}</span>
             )}
             {nextStartInfo && nextStartInfo.left > 0 && (
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#fbbf24', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', borderRadius: 20, padding: '4px 10px' }}>🏁 до старта {nextStartInfo.left} нед</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #ffa502)', background: 'var(--warn-soft)', border: '1px solid rgba(255,165,2,0.35)', borderRadius: 999, padding: '4px 10px' }}>🏁 до старта {nextStartInfo.left} нед</span>
             )}
             {todayCardio && todayCardio.sessions.length > 0 && (
               <button
                 onClick={() => setStep('diary')}
                 title="Перейти к дневнику и быстрому старту"
-                style={{ fontSize: 11, fontWeight: 750, color: '#4ade80', background: 'rgba(0,230,138,0.10)', border: '1px solid rgba(0,230,138,0.24)', borderRadius: 20, padding: '5px 12px', cursor: 'pointer' }}
+                style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)', background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', borderRadius: 999, padding: '5px 11px', cursor: 'pointer' }}
               >
                 ▶ Сегодня: {todayCardio.sessions.map(s => `${s.type.toUpperCase()} ${s.durationMin}м`).join(' · ')} — в дневник
               </button>
@@ -1419,13 +1425,13 @@ const CardioConstructorInner: React.FC = () => {
                 onClick={fromPrepPlan}
                 title={`Собрать кардио из prep-плана ББ: шоу ${prepPlan.showDate}, подготовка ${prepPlan.preparation.weeks} нед`}
                 aria-label="Собрать кардио из prep-плана"
-                style={{ fontSize: 11, fontWeight: 800, color: '#ec4899', background: 'rgba(236,72,153,0.12)', border: '1px solid rgba(236,72,153,0.32)', borderRadius: 20, padding: '5px 12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-pink, #f472b6)', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: '5px 11px', cursor: 'pointer', whiteSpace: 'nowrap' }}
               >
                 ⚙️ Из prep-плана ({prepPlan.preparation.weeks} нед)
               </button>
             )}
             {peakWeekInfo && (
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa', background: 'rgba(139,92,246,0.12)', border: '1px solid rgba(139,92,246,0.28)', borderRadius: 20, padding: '4px 10px' }} title="Пик-неделя кардио: только лёгкая активность">🎭 Пик-неделя: нед {peakWeekInfo.week} ({peakWeekInfo.range})</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)', background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: '4px 10px' }} title="Пик-неделя кардио: только лёгкая активность">🎭 Пик-неделя: нед {peakWeekInfo.week} ({peakWeekInfo.range})</span>
             )}
           </div>
         )}
@@ -1441,22 +1447,28 @@ const CardioConstructorInner: React.FC = () => {
       {renderStepNav()}
       {renderGroupHint()}
 
-      {flash && <div className="ck-flash" style={{ padding: '11px 14px', borderRadius: 13, background: 'linear-gradient(180deg, rgba(0,230,138,0.14), rgba(0,230,138,0.06))', border: '1px solid rgba(0,230,138,0.32)', borderLeft: '3px solid #00e68a', color: '#4ade80', fontSize: 12.5, fontWeight: 750, boxShadow: '0 4px 16px rgba(0,230,138,0.16)', lineHeight: 1.5 }} role="status">{flash}</div>}
+      {flash && <div className="ck-flash" style={{ padding: '11px 14px', borderRadius: 12, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', borderLeft: '3px solid var(--accent, #00e68a)', color: 'var(--text)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.5 }} role="status">{flash}</div>}
 
       {/* Переключатель простой/профи — только на шаге Параметры */}
       {step === 'params' && (
-        <div className="ck-mode" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 13, background: 'rgba(255,255,255,0.045)', border: '1px solid rgba(255,255,255,0.08)', alignItems: 'center' }}>
-          <button onClick={() => setWizardMode('simple')} aria-pressed={wizardMode === 'simple'} style={wizardMode === 'simple' ? { flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(0,230,138,0.5)', background: 'linear-gradient(180deg, rgba(0,230,138,0.26), rgba(0,230,138,0.12))', color: '#fff', fontSize: 12.5, fontWeight: 800, boxShadow: '0 0 12px rgba(0,230,138,0.18)' } : { flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid transparent', background: 'transparent', color: '#fff', fontSize: 12.5, fontWeight: 600 }}>✨ Простой</button>
-          <button onClick={() => setWizardMode('pro')} aria-pressed={wizardMode === 'pro'} style={wizardMode === 'pro' ? { flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(0,230,138,0.5)', background: 'linear-gradient(180deg, rgba(0,230,138,0.26), rgba(0,230,138,0.12))', color: '#fff', fontSize: 12.5, fontWeight: 800, boxShadow: '0 0 12px rgba(0,230,138,0.18)' } : { flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid transparent', background: 'transparent', color: '#fff', fontSize: 12.5, fontWeight: 600 }}>🛠 Профи</button>
-        </div>
+        <AthSegmentedControl
+          className="ck-mode"
+          ariaLabel="Режим мастера"
+          value={wizardMode}
+          onChange={setWizardMode}
+          options={[
+            { value: 'simple', label: 'Простой', icon: 'zap' },
+            { value: 'pro', label: 'Профи', icon: 'sliders' },
+          ]}
+        />
       )}
       {step === 'params' && combatCardio && (
-        <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.22)', display:'flex', flexWrap:'wrap', gap:8, alignItems:'center' }}>
-          <span style={{ fontSize:12, fontWeight:800, color:'#c4b5fd' }}>🥊 Единоборства → Кардио:</span>
-          <span style={{ fontSize:11, color:'#fff' }}>{combatCardio.zone2MinPerWeek ? `${combatCardio.zone2MinPerWeek} мин Zone2/нед` : ''} {combatCardio.hiitSessions ? `· ${combatCardio.hiitSessions} HIIT/нед` : ''} {combatCardio.totalConditioningMin ? `· всего ${combatCardio.totalConditioningMin} мин` : ''}</span>
-          {combatCardio.needsAerobicMaintenance && <span style={{ fontSize:10, color:'#fde68a', background:'rgba(245,158,11,0.12)', padding:'2px 6px', borderRadius:6 }}>нужен 1× Zone2 (кэмп 5×)</span>}
-          <button onClick={() => { setDaysAvailable(Math.max(2, Math.min(6, (combatCardio.zone2MinPerWeek ? 3 : daysAvailable)))) ; flashMsg('🥊 Zone2 из плана единоборств учтён — можно собрать'); }} style={{ marginLeft:'auto', padding:'6px 10px', borderRadius:8, background:'rgba(168,85,247,0.14)', color:'#d8b4fe', border:'1px solid rgba(168,85,247,0.28)', cursor:'pointer', fontSize:11, fontWeight:700 }}>Применить Zone2</button>
-          <button onClick={() => setCombatCardio(null)} style={{ padding:'4px 8px', borderRadius:8, background:'transparent', border:'none', color:'rgba(255,255,255,0.45)', cursor:'pointer', fontSize:11 }}>✕</button>
+        <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--surface-1)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--accent-purple, #a78bfa)', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>🥊 Единоборства → Кардио:</span>
+          <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{combatCardio.zone2MinPerWeek ? `${combatCardio.zone2MinPerWeek} мин Zone2/нед` : ''} {combatCardio.hiitSessions ? `· ${combatCardio.hiitSessions} HIIT/нед` : ''} {combatCardio.totalConditioningMin ? `· всего ${combatCardio.totalConditioningMin} мин` : ''}</span>
+          {combatCardio.needsAerobicMaintenance && <span style={{ fontSize: 10, color: 'var(--warning, #ffa502)', background: 'var(--warn-soft)', border: '1px solid rgba(255,165,2,0.3)', padding: '2px 7px', borderRadius: 6 }}>нужен 1× Zone2 (кэмп 5×)</span>}
+          <button onClick={() => { setDaysAvailable(Math.max(2, Math.min(6, (combatCardio.zone2MinPerWeek ? 3 : daysAvailable)))) ; flashMsg('🥊 Zone2 из плана единоборств учтён — можно собрать'); }} style={{ marginLeft: 'auto', minHeight: 44, padding: '8px 12px', borderRadius: 8, background: 'var(--accent-soft)', color: 'var(--text)', border: '1px solid var(--border-subtle)', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>Применить Zone2</button>
+          <button onClick={() => setCombatCardio(null)} aria-label="Скрыть подсказку единоборств" style={{ minWidth: 44, minHeight: 44, padding: '4px 8px', borderRadius: 8, background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 12 }}>✕</button>
         </div>
       )}
       {step === 'params' && (
@@ -1507,9 +1519,9 @@ const CardioConstructorInner: React.FC = () => {
           onFromProfile={fromProfile} onSaveProfile={saveToProfile} onFromDiaryHr={fromDiaryHr} onFromLog={fromFieldTestLog}
           wizardMode={wizardMode}
         />
-        <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.03)' }}>
-          <div style={{ color: '#fff', fontWeight: 700, fontSize: 13, marginBottom: 4 }}>🩺 Кардио-скрининг (честно, не диагноз)</div>
-          <div style={{ color: '#fff', fontSize: 12, marginBottom: 8 }}>Любой пункт → только Z2/recovery до врача. До 16 лет — щадящий режим всегда.</div>
+        <div style={{ marginTop: 10, padding: 14, borderRadius: 14, border: '1px solid var(--border-subtle)', background: 'var(--surface-1)' }}>
+          <div style={{ color: 'var(--text)', fontWeight: 800, fontSize: 13.5, marginBottom: 4 }}>🩺 Кардио-скрининг (честно, не диагноз)</div>
+          <div style={{ color: 'var(--text-dim)', fontSize: 12, marginBottom: 8, lineHeight: 1.5 }}>Любой пункт → только Z2/recovery до врача. До 16 лет — щадящий режим всегда.</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {CARDIO_RED_FLAGS.map(f => {
               const on = redFlags.includes(f.id);
@@ -1529,10 +1541,10 @@ const CardioConstructorInner: React.FC = () => {
                     return next;
                   })}
                   style={{
-                    minHeight: 44, padding: '8px 12px', borderRadius: 12, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#fff',
-                    border: on ? '1px solid rgba(255,80,80,0.6)' : '1px solid rgba(255,255,255,0.14)',
-                    background: on ? 'rgba(255,80,80,0.16)' : 'rgba(255,255,255,0.04)',
-                  }}
+                    minHeight: 44, padding: '8px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                    color: on ? 'var(--danger, #ff4757)' : 'var(--text-secondary)',
+                    border: on ? '1px solid rgba(255,71,87,0.45)' : '1px solid var(--border-subtle)',
+                    background: on ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--surface-2)' }}
                 >
                   {on ? '🔴 ' : '⚪ '}{f.label}
                 </button>
@@ -1552,9 +1564,9 @@ const CardioConstructorInner: React.FC = () => {
             factorsSummary={factorsSummary}
             wizardMode={wizardMode}
           />
-          <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.03)' }}>
+          <div style={{ marginTop: 10, padding: 14, borderRadius: 14, border: '1px solid var(--border-subtle)', background: 'var(--surface-1)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ color: '#fff', fontWeight: 700, fontSize: 13 }}>🔀 PYR→POL во 2-й половине</span>
+              <span style={{ color: 'var(--text)', fontWeight: 800, fontSize: 13.5 }}>🔀 PYR→POL во 2-й половине</span>
               <button
                 type="button"
                 aria-pressed={tidSwitch}
@@ -1569,19 +1581,19 @@ const CardioConstructorInner: React.FC = () => {
                   });
                 }}
                 style={{
-                  minHeight: 44, padding: '8px 14px', borderRadius: 12, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#fff',
-                  border: tidSwitch ? '1px solid rgba(0,230,138,0.55)' : '1px solid rgba(255,255,255,0.14)',
-                  background: tidSwitch ? 'rgba(0,230,138,0.16)' : 'rgba(255,255,255,0.04)',
-                }}
+                  minHeight: 44, padding: '8px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                  color: tidSwitch ? 'var(--accent, #00e68a)' : 'var(--text-secondary)',
+                  border: tidSwitch ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle)',
+                  background: tidSwitch ? 'var(--accent-soft)' : 'var(--surface-2)' }}
               >
                 {tidSwitch ? 'Вкл — поляризация со 2-й половины' : 'Выкл'}
               </button>
             </div>
-            <div style={{ color: '#fff', fontSize: 12, marginTop: 6 }}>Filipas 2021: смена PYR→POL в финале +3% к VO2max. Любителю решает объём, не модель (Rivera-2025). Объём недель не меняется — меняется только смесь MISS/HIIT.</div>
+            <div style={{ color: 'var(--text-dim)', fontSize: 12, marginTop: 6, lineHeight: 1.5 }}>Filipas 2021: смена PYR→POL в финале +3% к VO2max. Любителю решает объём, не модель (Rivera-2025). Объём недель не меняется — меняется только смесь MISS/HIIT.</div>
           </div>
-          <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.03)' }}>
+          <div style={{ marginTop: 10, padding: 14, borderRadius: 14, border: '1px solid var(--border-subtle)', background: 'var(--surface-1)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ color: '#fff', fontWeight: 700, fontSize: 13 }}>🏔 Durability-длинная 1×/нед</span>
+              <span style={{ color: 'var(--text)', fontWeight: 800, fontSize: 13.5 }}>🏔 Durability-длинная 1×/нед</span>
               <button
                 type="button"
                 aria-pressed={durabilityOn}
@@ -1596,15 +1608,15 @@ const CardioConstructorInner: React.FC = () => {
                   });
                 }}
                 style={{
-                  minHeight: 44, padding: '8px 14px', borderRadius: 12, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#fff',
-                  border: durabilityOn ? '1px solid rgba(0,230,138,0.55)' : '1px solid rgba(255,255,255,0.14)',
-                  background: durabilityOn ? 'rgba(0,230,138,0.16)' : 'rgba(255,255,255,0.04)',
-                }}
+                  minHeight: 44, padding: '8px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                  color: durabilityOn ? 'var(--accent, #00e68a)' : 'var(--text-secondary)',
+                  border: durabilityOn ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle)',
+                  background: durabilityOn ? 'var(--accent-soft)' : 'var(--surface-2)' }}
               >
                 {durabilityOn ? 'Вкл — длинная Z2 в недели ≥150 мин' : 'Выкл'}
               </button>
             </div>
-            <div style={{ color: '#fff', fontSize: 12, marginTop: 6 }}>Длинная Z2 с целью decoupling &lt;5% (Smyth 82k / Hunter 2025). Вело 3 ч / бег 100 мин. В недели &lt;150 мин не вшивается — только совет.</div>
+            <div style={{ color: 'var(--text-dim)', fontSize: 12, marginTop: 6, lineHeight: 1.5 }}>Длинная Z2 с целью decoupling &lt;5% (Smyth 82k / Hunter 2025). Вело 3 ч / бег 100 мин. В недели &lt;150 мин не вшивается — только совет.</div>
           </div>
           <CardioParamsPreviewHero
             preview={paramsPreview.preview} s={paramsPreview.s} tidPreview={paramsPreview.tidPreview}
@@ -1630,7 +1642,7 @@ const CardioConstructorInner: React.FC = () => {
             nutritionNotes={cycle ? cardioNutritionNotes(cycle, profileSettingsForNutrition()) : []}
           />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button style={BTN_GHOST} onClick={migrateFromPlan}>📦 Мигрировать недельный план</button>
+            <button style={GHOST_BTN} onClick={migrateFromPlan}>📦 Мигрировать недельный план</button>
           </div>
           <CardioValidationCard cycle={cycle} beginner={effLevel === 'beginner'} strict={strictValidate} onToggleStrict={() => setStrictValidate(v => !v)} onAddHiit={hiitGate.allowed ? () => addHiitToCycle('sit-8x20', {}, 1) : undefined} />
           <CardioMesoRow advice={mesoInfo.advice} mult={mesoInfo.mult} on={mesoOn} onToggle={() => setMesoOn(v => !v)} />
@@ -1657,11 +1669,11 @@ const CardioConstructorInner: React.FC = () => {
       )}
 
       {/* Навигация в стиле ББ-авто */}
-      <div className="ck-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: 12, borderRadius: 15, background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.02))', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 6px 20px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.05)' }}>
-        <button style={{ ...BTN_GHOST, minWidth: 110 }} onClick={goPrev} disabled={stepIdx === 0} aria-label="Назад">← Назад</button>
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, color: '#fff', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{stepIdx + 1} / {STEPS.length}</div>
+      <div className="ck-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, background: 'var(--surface-1)', border: '1px solid var(--border-subtle)', boxShadow: 'var(--ath-shadow-card)' }}>
+        <button style={{ ...NAV_BTN_GHOST, minWidth: 110, opacity: stepIdx === 0 ? 0.48 : 1 }} onClick={goPrev} disabled={stepIdx === 0} aria-label="Назад">← Назад</button>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, color: 'var(--text-dim)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{stepIdx + 1} / {STEPS.length}</div>
         {stepIdx < STEPS.length - 1 && (
-          <button style={{ ...BTN, minWidth: 170, background: 'linear-gradient(135deg,#00e68a 0%,#00c8a0 60%,#06b6d4 100%)', color: '#06281c', fontWeight: 850, border: 'none', boxShadow: '0 6px 20px rgba(0,230,138,0.35), inset 0 1px 0 rgba(255,255,255,0.25)' }} onClick={goNext} aria-label="Далее">
+          <button style={{ ...NAV_BTN_PRIMARY, minWidth: 170 }} onClick={goNext} aria-label="Далее">
             {step === 'preview' && !cycle ? '🛠 Собрать и далее →' : `Далее: ${STEPS[stepIdx + 1].label} →`}
           </button>
         )}

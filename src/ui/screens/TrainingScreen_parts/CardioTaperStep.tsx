@@ -8,8 +8,7 @@ import React, { useMemo, useState } from 'react';
 import {
   individualizedTaperPlan, applyIndividualizedTaperToCycle,
   type FatigueClass,
-  type CardioCycle,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle } from '../../../engines/lms/cardio.engine';
 import { SectionCard, ROW, LABEL, BTN, BTN_PRIMARY, HINT_SM, Badge, EmptyState, NumberInput } from './CardioUI';
 
 export const CardioTaperStep: React.FC<{
@@ -33,8 +32,7 @@ export const CardioTaperStep: React.FC<{
   const plan = useMemo(() => individualizedTaperPlan({
     overloadPct,
     fatigue,
-    sleepHours: sleepHours !== '' && Number.isFinite(Number(sleepHours)) ? Number(sleepHours) : null,
-  }), [overloadPct, fatigue, sleepHours]);
+    sleepHours: sleepHours !== '' && Number.isFinite(Number(sleepHours)) ? Number(sleepHours) : null }), [overloadPct, fatigue, sleepHours]);
 
   const preview = useMemo(() => {
     if (!cycle) return null;
@@ -61,7 +59,7 @@ export const CardioTaperStep: React.FC<{
               aria-label={`Пред-нагрузка ${v}%`}
               aria-pressed={overloadPct === v}
               style={overloadPct === v
-                ? { ...BTN, minHeight: 44, border: '1px solid rgba(0,230,138,0.55)', color: '#4ade80', background: 'rgba(0,230,138,0.14)', boxShadow: '0 0 10px rgba(0,230,138,0.16)', fontVariantNumeric: 'tabular-nums' }
+                ? { ...BTN, minHeight: 44, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#4ade80', background: 'var(--accent-soft)', fontVariantNumeric: 'tabular-nums' }
                 : { ...BTN, minHeight: 44, fontVariantNumeric: 'tabular-nums' }}
             >
               {v === 0 ? 'Норма' : `+${v}%`}
@@ -78,7 +76,7 @@ export const CardioTaperStep: React.FC<{
               aria-pressed={fatigue === f}
               title={f === 'AF' ? 'Острая усталость (обычная)' : 'Функциональное перенапряжение: нужен длиннее и глубже (Front 2024)'}
               style={fatigue === f
-                ? { ...BTN, minHeight: 44, border: '1px solid rgba(0,230,138,0.55)', color: '#4ade80', background: 'rgba(0,230,138,0.14)', boxShadow: '0 0 10px rgba(0,230,138,0.16)' }
+                ? { ...BTN, minHeight: 44, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: '#4ade80', background: 'var(--accent-soft)' }
                 : { ...BTN, minHeight: 44 }}
             >
               {f === 'AF' ? 'AF (острая)' : 'F-OR (перегруз)'}
@@ -91,23 +89,23 @@ export const CardioTaperStep: React.FC<{
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           <Badge bg="rgba(234,179,8,0.12)" border="rgba(234,179,8,0.28)" color="#eab308">{plan.durationDays}д · −{plan.reductionPct}% · exp τ={plan.tauDays}д</Badge>
-          <Badge bg="rgba(0,230,138,0.10)" border="rgba(0,230,138,0.24)" color="#4ade80">прогноз +{plan.expectedGainPct}%</Badge>
+          <Badge bg="var(--accent-soft)" border="var(--accent-soft)" color="#4ade80">прогноз +{plan.expectedGainPct}%</Badge>
           {plan.sleepHygiene && <Badge bg="rgba(96,165,250,0.12)" border="rgba(96,165,250,0.28)" color="#93c5fd">😴 + гигиена сна</Badge>}
         </div>
         {plan.reasons.map((r, i) => (
-          <div key={i} style={{ fontSize: 11, color: 'rgba(255,255,255,0.62)', lineHeight: 1.45 }}>• {r}</div>
+          <div key={i} style={{ fontSize: 11, color: 'var(--text-dim)', lineHeight: 1.45 }}>• {r}</div>
         ))}
       </SectionCard>
 
       <SectionCard title={`🔎 Изменения окна (нед ${effShowWeek}, прошлые недели не трогаются)`}>
         {changes.length === 0 ? (
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.62)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>
             {applied ? '✅ Taper применён — окно уже размечено (повтор ничего не меняет).' : 'Изменений нет: окно уже taper/peak/deload либо цикл короче окна.'}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {changes.map(c => (
-              <div key={c.week} style={{ fontSize: 12, color: '#fff', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
+              <div key={c.week} style={{ fontSize: 12, color: 'var(--text)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
                 Нед {c.week}: <b>{c.label}</b> — {c.from} → {c.to}
               </div>
             ))}

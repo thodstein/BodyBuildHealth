@@ -7,8 +7,7 @@ import {
   saveCardioCycleVersion, saveCardioCycle, setActiveCardioCycle,
   cardioWeekForDate, CARDIO_PHASE_LABELS,
   cardioYearPlan, cardioYearFactCtlSeries, maxHrByFormula, loadCardioCycles,
-  type CardioCycle,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle } from '../../../engines/lms/cardio.engine';
 import { loadCardioLog, type CardioLogEntry } from '../../../engines/lms/cardio-diary.engine';
 import { loadAnnualCardioCycles } from '../../../engines/annual-training/annual-training-storage';
 import { loadSRPESessions, type SRPESession } from '../../../engines/pro/srpe-store';
@@ -85,8 +84,7 @@ export const CardioDiaryStep: React.FC<{
       const series = cardioYearFactCtlSeries(year, log, {
         restHr: localCycle?.config?.restingHr,
         maxHr,
-        sex: localCycle?.config?.sex,
-      });
+        sex: localCycle?.config?.sex });
       if (series.length === 0) return null;
       const first = series[0], last = series[series.length - 1];
       return { first, last, blocks: year.blocks.length, weeks: year.totalWeeks };
@@ -110,7 +108,7 @@ export const CardioDiaryStep: React.FC<{
             <CardioProgressCard cycle={localCycle} log={log} />
           </div>
           {startInfo && (
-            <div style={{ fontSize: 11, color: startInfo.left === 0 ? '#f87171' : '#fbbf24', background: 'linear-gradient(180deg, rgba(245,158,11,0.10), rgba(245,158,11,0.03))', border: '1px solid rgba(245,158,11,0.3)', borderLeft: `3px solid ${startInfo.left === 0 ? '#ef4444' : '#f59e0b'}`, borderRadius: 12, padding: '10px 12px' }}>
+            <div style={{ fontSize: 11, color: startInfo.left === 0 ? '#f87171' : '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.3)', borderLeft: `3px solid ${startInfo.left === 0 ? '#ef4444' : '#f59e0b'}`, borderRadius: 12, padding: '10px 12px' }}>
               {startInfo.left === 0
                 ? `🏁 Эта неделя — старт (${CARDIO_PHASE_LABELS[startInfo.phase]}): только лёгкое кардио (recovery), без HIIT.`
                 : `🏁 Старт через ${startInfo.left} нед (нед ${startInfo.week}, ${CARDIO_PHASE_LABELS[startInfo.phase]}): taper снижает объём — HIIT уже убран; контролируйте вес (0.5-1%/нед) и сон.${startInfo.lastWeight != null ? ` Последний вес: ${startInfo.lastWeight} кг.` : ''}`}
@@ -127,7 +125,7 @@ export const CardioDiaryStep: React.FC<{
       {tab === 'analytics' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
           {yearCtl && (
-            <div style={{ fontSize: 11, color: '#fff', background: 'rgba(96,165,250,0.07)', border: '1px solid rgba(59,130,246,0.24)', borderLeft: '3px solid #60a5fa', borderRadius: 10, padding: '8px 11px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }} data-autotune="year-ctl">
+            <div style={{ fontSize: 11, color: 'var(--text)', background: 'rgba(96,165,250,0.07)', border: '1px solid rgba(59,130,246,0.24)', borderLeft: '3px solid #60a5fa', borderRadius: 10, padding: '8px 11px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }} data-autotune="year-ctl">
               📅 CTL по году кардио ({yearCtl.blocks} бл., {yearCtl.weeks} нед): {yearCtl.first.ctl} → {yearCtl.last.ctl} · ATL {yearCtl.last.atl} · TSB {(yearCtl.last.tsb > 0 ? '+' : '')}{yearCtl.last.tsb}
             </div>
           )}

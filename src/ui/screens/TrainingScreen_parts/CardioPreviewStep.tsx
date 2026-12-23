@@ -11,8 +11,7 @@ import {
   cardioFitnessForecast, cardioCoachHints, cardioWeekLegConflicts, interferenceForCycle,
   timeInZones, polarizationIndex, classifyTid, taperCutFromCycle,
   CARDIO_GOAL_LABELS, CARDIO_PHASE_LABELS, CARDIO_VARIANT_LABELS,
-  type CardioCycle, type CardioType, type CardioVariant, type CardioTuneChange,
-} from '../../../engines/lms/cardio.engine';
+  type CardioCycle, type CardioType, type CardioVariant, type CardioTuneChange } from '../../../engines/lms/cardio.engine';
 import { CardioVolumeChart } from './CardioVolumeChart';
 import { CardioProgressCard } from './CardioProgressCard';
 import { CARD, ROW, LABEL, BTN, BTN_PRIMARY, BTN_CTA, BTN_DANGER, PHASE_COLOR, TYPE_COLOR, Badge, ProgressBar, Stepper, Tabs, CARD_HERO, HINT_SM, EmptyState } from './CardioUI';
@@ -22,19 +21,15 @@ import { parseLocalIso } from '../../../engines/lms/cardio-date-utils.engine';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 
 const VARIANT_CARD: React.CSSProperties = {
-  flex: '1 1 168px', padding: '12px 14px', borderRadius: 13, cursor: 'pointer', textAlign: 'left',
-  border: '1px solid rgba(255,255,255,0.09)', background: 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02))', color: '#fff',
-  transition: 'all 0.18s ease', minHeight: 88, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-};
+  flex: '1 1 168px', padding: '12px 14px', borderRadius: 12, cursor: 'pointer', textAlign: 'left',
+  border: '1px solid var(--border-subtle)', background: 'var(--surface-2)', color: 'var(--text)',
+  transition: 'background-color 0.14s ease, border-color 0.14s ease', minHeight: 88 };
 const VARIANT_ACTIVE: React.CSSProperties = {
-  ...VARIANT_CARD, border: '1px solid rgba(0,230,138,0.55)', background: 'linear-gradient(180deg, rgba(0,230,138,0.16), rgba(0,230,138,0.06))', color: '#fff',
-  boxShadow: '0 0 18px rgba(0,230,138,0.22), inset 0 1px 0 rgba(255,255,255,0.07)',
-};
+  ...VARIANT_CARD, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', background: 'var(--accent-soft, rgba(0,230,138,0.14))' };
 const DAY_CELL: React.CSSProperties = {
-  flex: '1 1 0', minWidth: 0, borderRadius: 11, padding: '8px 4px', textAlign: 'center',
-  background: 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02))', border: '1px solid rgba(255,255,255,0.08)', fontSize: 11,
-  display: 'flex', flexDirection: 'column', gap: 3, minHeight: 68, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-};
+  flex: '1 1 0', minWidth: 0, borderRadius: 10, padding: '8px 4px', textAlign: 'center',
+  background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', fontSize: 11,
+  display: 'flex', flexDirection: 'column', gap: 3, minHeight: 68 };
 
 const TYPE_LABEL: Record<CardioType, string> = { zone2: 'Zone 2', hiit: 'HIIT', miss: 'MISS', recovery: 'Rec' };
 
@@ -95,8 +90,7 @@ export const CardioPreviewStep: React.FC<{
   const taperPlan = useMemo(() => {
     if (!cycle) return [];
     return cycle.weeks.filter(w => w.phase === 'taper' || w.phase === 'peak').map(w => ({
-      week: w.week, phase: w.phase, minutes: w.totalMinutes, hiit: w.sessions.some(s => s.type === 'hiit'), sessions: w.sessions.length,
-    }));
+      week: w.week, phase: w.phase, minutes: w.totalMinutes, hiit: w.sessions.some(s => s.type === 'hiit'), sessions: w.sessions.length }));
   }, [cycle]);
 
   // PRO: фактический срез taper в цикле → ожидаемый прирост (Bosquet/Wang)
@@ -224,18 +218,18 @@ export const CardioPreviewStep: React.FC<{
       {/* Hero сводка — всегда видна */}
       <div className="ck-planhero" style={CARD_HERO}>
         <div style={ROW}>
-          <span style={{ fontSize: 16, fontWeight: 900, color: '#fff', letterSpacing: -0.2 }}>{cycle.name}</span>
-          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', fontVariantNumeric: 'tabular-nums' }}>создан {new Date(cycle.createdAt).toLocaleDateString('ru-RU')}</span>
+          <span style={{ fontSize: 16, fontWeight: 900, color: 'var(--text)', letterSpacing: -0.2 }}>{cycle.name}</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>создан {new Date(cycle.createdAt).toLocaleDateString('ru-RU')}</span>
           <span style={{ fontSize: 11, fontWeight: 750, color: '#7dd3fc', background: 'rgba(14,165,233,0.12)', border: '1px solid rgba(14,165,233,0.28)', borderRadius: 20, padding: '3px 10px', fontVariantNumeric: 'tabular-nums' }} title="Дата начала недели 1">
             📅 старт {parseLocalIso(String(startDate ?? cycle.startDate ?? cycle.createdAt).slice(0, 10)).toLocaleDateString('ru-RU')}
           </span>
           <span style={{ flex: 1 }} />
-          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#4ade80', background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.30)', borderRadius: 20, padding: '4px 12px', fontVariantNumeric: 'tabular-nums', boxShadow: '0 0 10px rgba(0,230,138,0.14)' }}>{cycle.totalWeeks} нед · {summary.avgMinutesPerWeek} мин/нед</span>
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#4ade80', background: 'var(--accent-soft)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', borderRadius: 20, padding: '4px 12px', fontVariantNumeric: 'tabular-nums' }}>{cycle.totalWeeks} нед · {summary.avgMinutesPerWeek} мин/нед</span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
           {metrics.map(m => (
-            <div key={m.label} style={{ flex: '1 1 92px', padding: '10px 11px 9px', borderRadius: 13, background: 'linear-gradient(180deg, rgba(255,255,255,0.065), rgba(255,255,255,0.02))', border: '1px solid rgba(255,255,255,0.09)', borderTop: `2px solid ${m.color}`, backdropFilter: 'blur(4px)', boxShadow: '0 2px 10px rgba(0,0,0,0.18)' }}>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.50)', textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 800 }}>{m.label}</div>
+            <div key={m.label} style={{ flex: '1 1 92px', padding: '10px 11px 9px', borderRadius: 13, background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderTop: `2px solid ${m.color}` }}>
+              <div style={{ fontSize: 9, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 800 }}>{m.label}</div>
               <div style={{ fontSize: 19, fontWeight: 900, color: m.color, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{m.value}</div>
             </div>
           ))}
@@ -253,7 +247,7 @@ export const CardioPreviewStep: React.FC<{
           )}
         </div>
         {paramsDirty && (
-          <div style={{ fontSize: 11, color: '#fbbf24', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.32)', borderRadius: 10, padding: '8px 10px' }} role="status">
+          <div style={{ fontSize: 11, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.32)', borderRadius: 10, padding: '8px 10px' }} role="status">
             ⚠ Параметры в мастере изменены — показан последний собранный цикл. Нажмите «🔄 Пересобрать цикл», чтобы применить изменения.
           </div>
         )}
@@ -267,14 +261,14 @@ export const CardioPreviewStep: React.FC<{
           <div style={CARD}>
             <div style={LABEL}>💡 Почему этот план</div>
             {explanation.map((e, i) => (
-              <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>• {e}</div>
+              <div key={i} style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5 }}>• {e}</div>
             ))}
           </div>
           {factorsSummary.length > 0 && (
             <div style={CARD}>
               <div style={LABEL}>📊 Учтённые факторы</div>
               {factorsSummary.map((f, i) => (
-                <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>• {f}</div>
+                <div key={i} style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5 }}>• {f}</div>
               ))}
             </div>
           )}
@@ -282,7 +276,7 @@ export const CardioPreviewStep: React.FC<{
             <div style={CARD}>
               <div style={LABEL}>🍽 Питание для кардио</div>
               {nutritionNotes.map((n, i) => (
-                <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>• {n}</div>
+                <div key={i} style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5 }}>• {n}</div>
               ))}
             </div>
           )}
@@ -296,19 +290,19 @@ export const CardioPreviewStep: React.FC<{
               </div>
               <ProgressBar value={quality.score} color={quality.score >= 85 ? '#22c55e' : quality.score >= 60 ? '#f59e0b' : '#ef4444'} height={8} />
               {quality.findings.map((f, i) => (
-                <div key={i} style={{ fontSize: 12, lineHeight: 1.4, color: f.level === 'warn' ? '#fbbf24' : f.level === 'ok' ? 'rgba(74,222,128,0.85)' : 'rgba(255,255,255,0.72)' }}>
+                <div key={i} style={{ fontSize: 12, lineHeight: 1.4, color: f.level === 'warn' ? '#fbbf24' : f.level === 'ok' ? 'rgba(74,222,128,0.85)' : 'var(--text-dim)' }}>
                   {f.level === 'warn' ? '⚠ ' : f.level === 'ok' ? '✅ ' : '💡 '}{f.text}
                 </div>
               ))}
               {improve && (
-                <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {improve.changes.length === 0 ? (
-                    <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)' }}>План уже оптимален — улучшать нечего.</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>План уже оптимален — улучшать нечего.</div>
                   ) : (
                     <>
                       <div style={{ fontSize: 12, color: '#93c5fd', fontWeight: 700 }}>Авто-улучшения ({improve.changes.length}):</div>
                       {improve.changes.map((c, i) => (
-                        <div key={i} style={{ fontSize: 12, color: '#fff' }}>Нед {c.week}: <b>{c.label}</b> — {c.from} → {c.to}</div>
+                        <div key={i} style={{ fontSize: 12, color: 'var(--text)' }}>Нед {c.week}: <b>{c.label}</b> — {c.from} → {c.to}</div>
                       ))}
                       <div style={ROW}>
                         <button style={BTN_PRIMARY} onClick={applyImprove}>✓ Применить</button>
@@ -324,7 +318,7 @@ export const CardioPreviewStep: React.FC<{
             <div style={{ ...CARD, border: `1px solid ${interference.level === 'high' ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.28)'}`, background: interference.level === 'high' ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.06)' }}>
               <div style={LABEL}>⚡ Совместимость с силовой (Interference)</div>
               <div style={{ fontSize: 12, color: interference.level === 'high' ? '#f87171' : '#fbbf24', fontWeight: 700 }}>{interference.level === 'high' ? 'Высокий риск' : 'Умеренный риск'} · {interference.score}/10</div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>{interference.advice}</div>
+              <div style={{ fontSize: 11, color: 'var(--text-dim)', lineHeight: 1.5 }}>{interference.advice}</div>
             </div>
           )}
           {(() => {
@@ -334,17 +328,17 @@ export const CardioPreviewStep: React.FC<{
             return (
               <div style={{ ...CARD, border: '1px solid rgba(96,165,250,0.24)' }}>
                 <div style={LABEL}>📈 Адаптация и контроль</div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>
                   Прогноз: <b style={{ color: '#60a5fa' }}>+{forecast.vo2GainPct}% VO2max</b> за {forecast.effectiveWeeks} рабочих нед
                 </div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.62)', lineHeight: 1.5 }}>{forecast.note}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5 }}>{forecast.note}</div>
                 {tests.length > 0 && (
                   <div style={{ fontSize: 11, color: '#4ade80', background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)', borderRadius: 8, padding: '8px 10px' }}>
                     🔬 Контрольные замеры: недели {tests.map(t => t.week).join(', ')} — 30 мин комфортно, сравните пульс.
                   </div>
                 )}
                 {hints.filter(h => h.kind !== 'work').slice(0, 3).map(h => (
-                  <div key={h.week} style={{ fontSize: 11, color: 'rgba(255,255,255,0.62)', lineHeight: 1.45 }}>
+                  <div key={h.week} style={{ fontSize: 11, color: 'var(--text-dim)', lineHeight: 1.45 }}>
                     • Нед {h.week} ({CARDIO_PHASE_LABELS[h.phase]}): {h.text}
                   </div>
                 ))}
@@ -354,7 +348,7 @@ export const CardioPreviewStep: React.FC<{
           <div style={CARD}>
             <div style={LABEL}>✏️ Название цикла</div>
             <div style={ROW}>
-              <input value={nameDraft || cycle.name} onChange={e => setNameDraft(e.target.value)} style={{ flex: 1, minWidth: 140, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', color: '#fff', fontSize: 13 }} aria-label="Название цикла" />
+              <input value={nameDraft || cycle.name} onChange={e => setNameDraft(e.target.value)} style={{ flex: 1, minWidth: 140, background: 'var(--surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '10px 12px', color: 'var(--text)', fontSize: 13 }} aria-label="Название цикла" />
               <button style={BTN_PRIMARY} onClick={() => { if (nameDraft.trim()) { onRename(nameDraft.trim()); setNameDraft(''); } }}>💾 Переименовать</button>
             </div>
           </div>
@@ -368,8 +362,8 @@ export const CardioPreviewStep: React.FC<{
             {variants.map(v => (
               <div key={v.id} style={variant === v.id ? VARIANT_ACTIVE : VARIANT_CARD} onClick={() => onVariant(v.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVariant(v.id); } }} role="button" tabIndex={0} aria-pressed={variant === v.id} aria-label={`Вариант: ${v.label}`}>
                 <div style={{ fontSize: 13, fontWeight: 900 }}>{v.label}</div>
-                <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: variant === v.id ? '#00e68a' : 'rgba(255,255,255,0.72)' }}>{v.summary.avgMinutesPerWeek} мин/нед · {v.summary.hiitWeeks} HIIT</div>
-                <div style={{ fontSize: 11, marginTop: 4, color: 'rgba(255,255,255,0.55)', lineHeight: 1.35 }}>{v.desc}</div>
+                <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: variant === v.id ? '#00e68a' : 'var(--text-dim)' }}>{v.summary.avgMinutesPerWeek} мин/нед · {v.summary.hiitWeeks} HIIT</div>
+                <div style={{ fontSize: 11, marginTop: 4, color: 'var(--text-muted)', lineHeight: 1.35 }}>{v.desc}</div>
               </div>
             ))}
           </div>
@@ -381,19 +375,19 @@ export const CardioPreviewStep: React.FC<{
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={CARD}>
             <div style={LABEL}>🗂 План по фазам</div>
-            <div style={{ display: 'flex', gap: 2, height: 18, borderRadius: 8, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div style={{ display: 'flex', gap: 2, height: 18, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-subtle)' }}>
               {phasesPlan.map(p => (
-                <div key={p.phase} title={`${p.label}: ${p.weeks} нед`} style={{ flex: p.weeks, background: PHASE_COLOR[p.phase] ?? '#888', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff' }}>{p.weeks >= 4 ? p.label : ''}</div>
+                <div key={p.phase} title={`${p.label}: ${p.weeks} нед`} style={{ flex: p.weeks, background: PHASE_COLOR[p.phase] ?? '#888', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: 'var(--text)' }}>{p.weeks >= 4 ? p.label : ''}</div>
               ))}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {phasesPlan.map(p => (
                 <div key={p.phase} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, flexWrap: 'wrap' }}>
                   <span style={{ width: 130, fontWeight: 800, color: PHASE_COLOR[p.phase] ?? '#888' }}>{p.label}</span>
-                  <span style={{ width: 110, color: 'rgba(255,255,255,0.72)' }}>нед {p.first}–{p.last}</span>
-                  <span style={{ color: '#fff', fontWeight: 700 }}>{p.weeks} нед</span>
+                  <span style={{ width: 110, color: 'var(--text-dim)' }}>нед {p.first}–{p.last}</span>
+                  <span style={{ color: 'var(--text)', fontWeight: 700 }}>{p.weeks} нед</span>
                   <span style={{ flex: 1 }} />
-                  <span style={{ color: 'rgba(255,255,255,0.72)' }}>~{p.avgMin} мин/нед</span>
+                  <span style={{ color: 'var(--text-dim)' }}>~{p.avgMin} мин/нед</span>
                 </div>
               ))}
             </div>
@@ -409,8 +403,8 @@ export const CardioPreviewStep: React.FC<{
               {taperPlan.map(w => (
                 <div key={w.week} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, flexWrap: 'wrap' }}>
                   <span style={{ width: 52, fontWeight: 800, color: PHASE_COLOR[w.phase] }}>нед {w.week}</span>
-                  <span style={{ width: 90, color: 'rgba(255,255,255,0.72)' }}>{CARDIO_PHASE_LABELS[w.phase]}</span>
-                  <span style={{ color: '#fff' }}>{w.minutes} мин · {w.sessions} сесс</span>
+                  <span style={{ width: 90, color: 'var(--text-dim)' }}>{CARDIO_PHASE_LABELS[w.phase]}</span>
+                  <span style={{ color: 'var(--text)' }}>{w.minutes} мин · {w.sessions} сесс</span>
                   <span style={{ flex: 1 }} />
                   <span style={{ color: w.hiit ? '#f87171' : '#4ade80', fontWeight: 700 }}>{w.hiit ? 'HIIT' : 'без HIIT'}</span>
                 </div>
@@ -429,14 +423,14 @@ export const CardioPreviewStep: React.FC<{
                 const sess = weekDays.filter(s => s.dayOfWeek === i);
                 const isConflict = isLeg && sess.some(s => s.type !== 'recovery');
                 return (
-                  <div key={d} style={{ ...DAY_CELL, ...(isLeg ? { background: isConflict ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.08)', border: isConflict ? '1px solid rgba(239,68,68,0.36)' : '1px solid rgba(245,158,11,0.30)' } : {}) }}>
-                    <div style={{ color: isLeg ? '#fbbf24' : '#fff', fontWeight: 800, fontSize: 11 }}>{d}{isLeg ? ' 🦵' : ''}</div>
-                    {sess.length === 0 ? <div style={{ color: 'rgba(255,255,255,0.22)', marginTop: 4 }}>—</div> : sess.map((s, j) => (
+                  <div key={d} style={{ ...DAY_CELL, ...(isLeg ? { background: isConflict ? 'var(--danger-soft)' : 'var(--warn-soft)', border: isConflict ? '1px solid rgba(239,68,68,0.36)' : '1px solid rgba(245,158,11,0.30)' } : {}) }}>
+                    <div style={{ color: isLeg ? '#fbbf24' : 'var(--text)', fontWeight: 800, fontSize: 11 }}>{d}{isLeg ? ' 🦵' : ''}</div>
+                    {sess.length === 0 ? <div style={{ color: 'var(--text-faint)', marginTop: 4 }}>—</div> : sess.map((s, j) => (
                       <button
                         key={j}
                         onClick={() => setSelectedSession({ week: Math.min(cycle.totalWeeks, Math.max(1, weekNo)), dayOfWeek: i })}
                         title="Протокол"
-                        style={{ color: isConflict && s.type !== 'recovery' ? '#f87171' : '#4ade80', fontWeight: 700, lineHeight: 1.4, whiteSpace: 'nowrap', background: `${isConflict && s.type !== 'recovery' ? 'rgba(239,68,68,0.12)' : 'rgba(0,230,138,0.08)'}`, border: `1px solid ${isConflict && s.type !== 'recovery' ? 'rgba(239,68,68,0.22)' : 'rgba(0,230,138,0.16)'}`, borderRadius: 8, padding: '2px 6px', fontSize: 10, cursor: 'pointer' }}
+                        style={{ color: isConflict && s.type !== 'recovery' ? '#f87171' : '#4ade80', fontWeight: 700, lineHeight: 1.4, whiteSpace: 'nowrap', background: `${isConflict && s.type !== 'recovery' ? 'var(--danger-soft)' : 'var(--accent-soft)'}`, border: `1px solid ${isConflict && s.type !== 'recovery' ? 'rgba(239,68,68,0.22)' : 'var(--accent-soft)'}`, borderRadius: 8, padding: '2px 6px', fontSize: 10, cursor: 'pointer' }}
                         aria-label={`Протокол: ${TYPE_LABEL[s.type]} ${d}`}
                       >
                         {TYPE_LABEL[s.type]} {s.durationMin}м
@@ -452,7 +446,7 @@ export const CardioPreviewStep: React.FC<{
               </div>
             )}
             {legConflicts.length > 0 && (
-              <div style={{ fontSize: 11, color: '#f87171', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '7px 10px' }} role="alert">
+              <div style={{ fontSize: 11, color: '#f87171', background: 'var(--danger-soft)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '7px 10px' }} role="alert">
                 ⚠ Нед {Math.max(1, Math.min(cycle.totalWeeks, weekNo))}: на дне ног ({legConflicts.map(c => DAY_LABELS_RU[c.dayOfWeek]).join(', ')}) — перенесите на «Конструктор недели».
               </div>
             )}
@@ -462,11 +456,11 @@ export const CardioPreviewStep: React.FC<{
               if (!s) return null;
               const protocol = cardioSessionProtocol(s);
               return (
-                <div style={{ background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 4 }} role="status">
+                <div style={{ background: 'var(--info-soft)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 4 }} role="status">
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd' }}>📋 Протокол: {TYPE_LABEL[s.type]} {s.durationMin} мин · нед {selectedSession.week}</div>
                   {protocol.map(p => (
-                    <div key={p.name} style={{ fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>
-                      <b style={{ color: '#fff' }}>{p.name}</b> {p.minutes} мин — {p.note}{p.hrZone?.max ? ` · ЧСС ${p.hrZone.min}-${p.hrZone.max}` : ''}
+                    <div key={p.name} style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                      <b style={{ color: 'var(--text)' }}>{p.name}</b> {p.minutes} мин — {p.note}{p.hrZone?.max ? ` · ЧСС ${p.hrZone.min}-${p.hrZone.max}` : ''}
                     </div>
                   ))}
                   <button style={{ ...BTN, minHeight: 44, padding: '6px 10px', alignSelf: 'flex-start' }} onClick={() => setSelectedSession(null)}>✕ Закрыть</button>
@@ -491,12 +485,12 @@ export const CardioPreviewStep: React.FC<{
             <div style={ROW}>
               <span style={LABEL}>🗓 Недели ({cycle.totalWeeks})</span>
               <span style={{ flex: 1 }} />
-              <Badge bg="rgba(255,255,255,0.06)" border="rgba(255,255,255,0.12)" color="rgba(255,255,255,0.72)">{showAllWeeks && (cycle.totalWeeks ?? 0) > 16 ? cycle.totalWeeks : visibleWeeks.length} показано</Badge>
+              <Badge bg="var(--surface-2)" border="rgba(255,255,255,0.12)" color="var(--text-dim)">{showAllWeeks && (cycle.totalWeeks ?? 0) > 16 ? cycle.totalWeeks : visibleWeeks.length} показано</Badge>
             </div>
             {showAllWeeks && (cycle.totalWeeks ?? 0) > 16 ? (
               <div ref={virtualRef} onScroll={onVirtualScroll} style={{ height: VIEW_H, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingRight: 4, scrollbarWidth: 'thin' }}>
                 <div ref={measureRef} style={{ position: 'absolute', visibility: 'hidden', pointerEvents: 'none', width: 'calc(100% - 8px)' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)', borderLeft: '3px solid #888', borderRadius: 10, padding: '8px 10px', minHeight: 92 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid #888', borderRadius: 10, padding: '8px 10px', minHeight: 92 }}>
                     <div style={{ height: 18 }}>measure</div>
                   </div>
                 </div>
@@ -521,18 +515,17 @@ export const CardioPreviewStep: React.FC<{
                         return (
                           <div key={w.week} style={{
                             display: 'flex', flexDirection: 'column', gap: 4,
-                            background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)',
-                            borderLeft: `3px solid ${color}`, borderRadius: 10, padding: '8px 10px', minHeight: 92,
-                          }}>
+                            background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)',
+                            borderLeft: `3px solid ${color}`, borderRadius: 10, padding: '8px 10px', minHeight: 92 }}>
                             <div style={ROW}>
                               <span style={{ minWidth: 22, fontSize: 12, fontWeight: 900, color }}>{w.week}</span>
-                              <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>
                                 {CARDIO_PHASE_LABELS[w.phase]}{w.deload ? ' · делод' : ''}{w.taper ? ' · taper' : ''}
                               </span>
-                              {w.deload && <span style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 20, padding: '2px 8px' }}>🧘 делод</span>}
+                              {w.deload && <span style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 20, padding: '2px 8px' }}>🧘 делод</span>}
                               {w.taper && <span style={{ fontSize: 10, fontWeight: 700, color: '#eab308', background: 'rgba(234,179,8,0.12)', border: '1px solid rgba(234,179,8,0.3)', borderRadius: 20, padding: '2px 8px' }}>📉 taper</span>}
                               <span style={{ flex: 1 }} />
-                              <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap' }}>{w.totalMinutes} мин · {w.totalKcal} ккал</span>
+                              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap' }}>{w.totalMinutes} мин · {w.totalKcal} ккал</span>
                             </div>
                             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', paddingLeft: 22 }}>
                               {w.sessions.map((s, i) => (
@@ -562,18 +555,17 @@ export const CardioPreviewStep: React.FC<{
                   return (
                     <div key={w.week} style={{
                       display: 'flex', flexDirection: 'column', gap: 4,
-                      background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)',
-                      borderLeft: `3px solid ${color}`, borderRadius: 10, padding: '8px 10px',
-                    }}>
+                      background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)',
+                      borderLeft: `3px solid ${color}`, borderRadius: 10, padding: '8px 10px' }}>
                       <div style={ROW}>
                         <span style={{ minWidth: 22, fontSize: 12, fontWeight: 900, color }}>{w.week}</span>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>
                           {CARDIO_PHASE_LABELS[w.phase]}{w.deload ? ' · делод' : ''}{w.taper ? ' · taper' : ''}
                         </span>
-                        {w.deload && <span style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 20, padding: '2px 8px' }}>🧘 делод</span>}
+                        {w.deload && <span style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', background: 'var(--warn-soft)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 20, padding: '2px 8px' }}>🧘 делод</span>}
                         {w.taper && <span style={{ fontSize: 10, fontWeight: 700, color: '#eab308', background: 'rgba(234,179,8,0.12)', border: '1px solid rgba(234,179,8,0.3)', borderRadius: 20, padding: '2px 8px' }}>📉 taper</span>}
                         <span style={{ flex: 1 }} />
-                        <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap' }}>{w.totalMinutes} мин · {w.totalKcal} ккал</span>
+                        <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap' }}>{w.totalMinutes} мин · {w.totalKcal} ккал</span>
                       </div>
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', paddingLeft: 22 }}>
                         {w.sessions.map((s, i) => (
@@ -602,7 +594,7 @@ export const CardioPreviewStep: React.FC<{
             <div style={CARD}>
               <div style={LABEL}>💡 Обоснование цикла</div>
               {cycle.rationale.map((r, i) => (
-                <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>• {r}</div>
+                <div key={i} style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5 }}>• {r}</div>
               ))}
             </div>
           )}
