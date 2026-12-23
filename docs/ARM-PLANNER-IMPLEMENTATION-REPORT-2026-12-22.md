@@ -250,6 +250,18 @@
 | `npm run build` | EXIT=0 (1m 5s); `arm-planner-entry-DOHPj9iC.js` 745.45 kB (gzip 205.29 kB) |
 | `node e2e/arm-auto-smoke.mjs` | PASS (home/library/detail/fast/plan/why/analysis/export/pro/ped) |
 
+**Контрольный прогон 23.12.2026 14:10 (после чужих волн TR-PRO-1…7 / BB-1…4 / library / medical)**
+- ARM-код не менялся; повторные прогоны ARM-движка (180 файлов), ARM UI (98 файлов), SessionPlayer/execution/
+  workout-logger/pl-runtime и сборка/e2e — зелёные.
+- Единственный новый красный гейт после чужих коммитов — `date-canon-census` (долг 1): в
+  `TrainingIntelligenceDashboard.tsx:368` (волна TR-PRO-1) появился `new Date().toISOString().slice(0, 10)` для
+  имени файла отчёта. Заменено на `localIsoDate()` из `core/local-date`; долг снова **0**, тест
+  `date-canon-census` (9 tests) и `arm-date-canon` (4 tests) зелёные; `rest-hooks-native` зелёный.
+- Итог проверок: type-check EXIT=0; ARM engine **1034 + 852 + 682 = 2568 tests passed**; ARM UI
+  **547 + 327 = 874 tests passed**; SessionPlayer/execution/workout-logger/pl-runtime/rest-hooks **18 files /
+  337 tests passed**; `verify:apk-design` OK; Prettier OK; `git diff --check` EXIT=0; build EXIT=0 (1m 5s,
+  `arm-planner-entry-D9YE8hal.js` 745.45 kB / gzip 205.29 kB); e2e `arm-auto-smoke` PASS.
+
 **Остаточные внешние границы (после волны)**
 - Серверная ролевая модель тренера/команд и отдельная таблица планов — внешний продуктовый/бэкенд-контур:
   локальный коуч-воркспейс, экспорт/импорт и облачный `cloud-kv` (per-key LWW, без медиа/слияния планов) готовы.

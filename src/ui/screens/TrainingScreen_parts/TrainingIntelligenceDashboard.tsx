@@ -17,6 +17,7 @@ import {
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { copyOrShareText } from '../../../core/apk-share';
+import { localIsoDate } from '../../../core/local-date';
 
 const COLLAPSED_KEY = 'he_intel_dash_collapsed_v1';
 const RECENT_KEY = 'he_intel_dash_recent_v1';
@@ -365,7 +366,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
         notifyToast(msg, res === 'failed' ? 'warning' : 'success');
       } else {
         const html = buildAthleteProReportHtml(signals);
-        const fileName = `athlete-pro-report-${new Date().toISOString().slice(0, 10)}.html`;
+        const fileName = `athlete-pro-report-${localIsoDate()}.html`;
         if (isCapacitorNative()) {
           const ok = await saveTextFile(fileName, html);
           const msg = ok ? `📥 ${fileName} сохранён` : '⚠️ Не удалось сохранить отчёт';
