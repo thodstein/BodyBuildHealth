@@ -98,7 +98,7 @@ export const BBFeedbackCard: React.FC = () => {
                 <div style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Н{w.week}</div>
                 <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(255,255,255,0.7))' }}>{w.phase || ''}</div>
                 <div style={{ fontSize: 10, fontWeight: 700, color: barColor(w.adherencePct) }}>{w.adherencePct != null ? `${w.adherencePct}%` : '—'}</div>
-                <div style={{ fontSize: 9, color: 'var(--text, #fff)' }}>{w.completedSets}/{w.plannedSets}</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #fff)' }}>{w.completedSets}/{w.plannedSets}</div>
               </div>
             ))}
           </div>

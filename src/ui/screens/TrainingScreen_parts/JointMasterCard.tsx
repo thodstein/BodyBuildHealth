@@ -591,6 +591,41 @@ export const JointMasterCard: React.FC = () => {
             </div>
           </section>
 
+          {/* 4c Таймлайн возврата к нагрузке (Return-to-Load, 4 фазы) */}
+          <div style={{ ...CARD, borderLeft: '3px solid #38bdf8' }} data-testid="joint-rtl-timeline">
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 6 }}>
+              🧭 Возврат к нагрузке (4 фазы)
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+              {[
+                { key: 'acute', label: '1. Разгрузка', desc: 'Боль ≥6 · −40% объёма, стоп триггеров' },
+                { key: 'subacute', label: '2. Изометрия', desc: 'Боль 3–5 · 30–45с удержания' },
+                { key: 'chronic', label: '3. Контроль', desc: 'Боль ≤2 · медленный темп 3-1-1-0' },
+                { key: 'normal', label: '4. Возврат', desc: 'Боль 0–1 · полная нагрузка' },
+              ].map((ph) => {
+                const active = diag.phase === ph.key || (ph.key === 'normal' && diag.phase === 'stable');
+                return (
+                  <div
+                    key={ph.key}
+                    style={{
+                      padding: '6px 6px',
+                      borderRadius: 8,
+                      border: `1px solid ${active ? '#38bdf8' : 'rgba(255,255,255,0.08)'}`,
+                      background: active ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.03)',
+                    }}
+                  >
+                    <div style={{ fontSize: 10, fontWeight: 800, color: active ? '#7dd3fc' : '#fff' }}>
+                      {active ? '● ' : ''}{ph.label}
+                    </div>
+                    <div style={{ fontSize: 10, color: '#fff', opacity: 0.85, lineHeight: 1.25, marginTop: 2 }}>
+                      {ph.desc}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           {/* 5 видео гид */}
           <section id="sec-video" ref={(el) => { sectionRefs.current['sec-video'] = el; }} style={{ scrollMarginTop: 56 }}>
             <div style={{ ...CARD, borderLeft: '3px solid #f59e0b' }}>

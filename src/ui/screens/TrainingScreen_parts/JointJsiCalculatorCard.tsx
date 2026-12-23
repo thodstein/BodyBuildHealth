@@ -151,19 +151,19 @@ export const JointJsiCalculatorCard: React.FC = () => {
       <div style={CARD}>
         <div style={{ fontSize:11, fontWeight:800, color:'#f43f5e' }}>Вход: упражнение + вес/объём/темп</div>
         <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:6 }}>
-          {(Object.keys(LIFT_RU) as Lift[]).slice(0,6).map(l=>{ const on=lift===l; return <button key={l} onClick={()=>setLift(l)} style={{ minHeight:28, padding:'4px 9px', borderRadius:10, cursor:'pointer', fontSize:9, border: on?'1px solid #f43f5e':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(244,63,94,0.15)':'transparent', color:on?'#f43f5e':DIM, fontWeight:700 }}>{LIFT_RU[l]}{on?' ✓':''}</button>; })}
+          {(Object.keys(LIFT_RU) as Lift[]).slice(0,6).map(l=>{ const on=lift===l; return <button type="button" key={l} onClick={()=>setLift(l)} style={{ minHeight:28, padding:'4px 9px', borderRadius:10, cursor:'pointer', fontSize: 10, border: on?'1px solid #f43f5e':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(244,63,94,0.15)':'transparent', color:on?'#f43f5e':DIM, fontWeight:700 }}>{LIFT_RU[l]}{on?' ✓':''}</button>; })}
         </div>
         <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6, alignItems:'center' }}>
           <label style={{fontSize:10,color:DIM}}>Вес кг: <input value={weight} onChange={e=>setWeight(e.target.value)} style={{width:64,marginLeft:4,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.15)',color:'#fff',borderRadius:6,padding:'4px 6px',fontSize:11}} /></label>
           <label style={{fontSize:10,color:DIM}}>Подх: <input value={sets} onChange={e=>setSets(e.target.value)} style={{width:40,marginLeft:4,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.15)',color:'#fff',borderRadius:6,padding:'4px 6px',fontSize:11}} /></label>
           <label style={{fontSize:10,color:DIM}}>Повт: <input value={reps} onChange={e=>setReps(e.target.value)} style={{width:40,marginLeft:4,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.15)',color:'#fff',borderRadius:6,padding:'4px 6px',fontSize:11}} /></label>
           <label style={{fontSize:10,color:DIM}}>Эксц. сек: <input value={tempo} onChange={e=>setTempo(e.target.value)} style={{width:46,marginLeft:4,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.15)',color:'#fff',borderRadius:6,padding:'4px 6px',fontSize:11}} /></label>
-          <button onClick={()=>setHasBounce(v=>!v)} style={{ padding:'5px 10px', borderRadius:7, cursor:'pointer', fontSize:10, fontWeight:700, minHeight:28, border: hasBounce ? '1px solid #f43f5e' : '1px solid rgba(255,255,255,0.15)', background: hasBounce ? 'rgba(244,63,94,0.18)' : 'transparent', color: hasBounce ? '#f43f5e' : DIM }}>{hasBounce ? '✓ С отбивом' : 'Без отбива'}</button>
+          <button type="button" onClick={()=>setHasBounce(v=>!v)} style={{ padding:'5px 10px', borderRadius:7, cursor:'pointer', fontSize:10, fontWeight:700, minHeight:28, border: hasBounce ? '1px solid #f43f5e' : '1px solid rgba(255,255,255,0.15)', background: hasBounce ? 'rgba(244,63,94,0.18)' : 'transparent', color: hasBounce ? '#f43f5e' : DIM }}>{hasBounce ? '✓ С отбивом' : 'Без отбива'}</button>
         </div>
         <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:6 }}>
-          {AMPLITUDE_OPTS.map(o=>{ const on=amplitude===o.id; return <button key={o.id} onClick={()=>setAmplitude(o.id)} style={{ padding:'4px 8px', borderRadius:7, cursor:'pointer', fontSize:9, border:on?'1px solid #f43f5e':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(244,63,94,0.12)':'transparent', color:on?'#f43f5e':DIM, fontWeight:700 }}>{o.label}{on?' ✓':''}</button>; })}
+          {AMPLITUDE_OPTS.map(o=>{ const on=amplitude===o.id; return <button type="button" key={o.id} onClick={()=>setAmplitude(o.id)} style={{ padding:'4px 8px', borderRadius:7, cursor:'pointer', fontSize: 10, border:on?'1px solid #f43f5e':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(244,63,94,0.12)':'transparent', color:on?'#f43f5e':DIM, fontWeight:700 }}>{o.label}{on?' ✓':''}</button>; })}
         </div>
-        <div style={{ fontSize:9, color:DIM, marginTop:4 }}>Антр.: {profile.height?`${profile.height}см`:'—'} / размах {profile.armSpanCm??'—'} · Фарма: {pharma.length? pharma.join(', '): 'нет'} {pharma.some(s=>/stan|mast|tren/i.test(s)) && <span style={{color:'#f43f5e'}}>· сушащие 1.4-1.5×</span>}</div>
+        <div style={{ fontSize: 10, color:DIM, marginTop:4 }}>Антр.: {profile.height?`${profile.height}см`:'—'} / размах {profile.armSpanCm??'—'} · Фарма: {pharma.length? pharma.join(', '): 'нет'} {pharma.some(s=>/stan|mast|tren/i.test(s)) && <span style={{color:'#f43f5e'}}>· сушащие 1.4-1.5×</span>}</div>
       </div>
 
       {/* Геометрия */}
@@ -172,21 +172,70 @@ export const JointJsiCalculatorCard: React.FC = () => {
         {lift==='bench' || lift==='incline_press' ? (
           <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:6 }}>
             <span style={{fontSize:10,color:DIM}}>Хват:</span>
-            {(['narrow','medium','wide'] as const).map(v=>{ const on=grip===v; const ru = v==='narrow'?'Узкий': v==='wide'?'Широкий':'Средний'; return <button key={v} onClick={()=>setGrip(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize:9, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{ru}</button>; })}
+            {(['narrow','medium','wide'] as const).map(v=>{ const on=grip===v; const ru = v==='narrow'?'Узкий': v==='wide'?'Широкий':'Средний'; return <button type="button" key={v} onClick={()=>setGrip(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize: 10, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{ru}</button>; })}
             <span style={{fontSize:10,color:DIM, marginLeft:6}}>Локти:</span>
-            {([0,45,90] as const).map(v=>{ const on=elbow===v; return <button key={v} onClick={()=>setElbow(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize:9, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{v}°</button>; })}
+            {([0,45,90] as const).map(v=>{ const on=elbow===v; return <button type="button" key={v} onClick={()=>setElbow(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize: 10, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{v}°</button>; })}
             <span style={{fontSize:10,color:DIM, marginLeft:6}}>Касание:</span>
-            {(['upper_chest','lower_chest','clavicles'] as const).map(v=>{ const on=touch===v; const ru = v==='upper_chest'?'Верх груди': v==='lower_chest'?'Низ груди':'Ключицы'; return <button key={v} onClick={()=>setTouch(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize:9, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{ru}</button>; })}
-            <label style={{fontSize:10,color:DIM, display:'flex',alignItems:'center',gap:4, marginLeft:6}}><input type="checkbox" checked={wristStraight} onChange={e=>setWristStraight(e.target.checked)} /> Кисть прямая</label>
+            {(['upper_chest','lower_chest','clavicles'] as const).map(v=>{ const on=touch===v; const ru = v==='upper_chest'?'Верх груди': v==='lower_chest'?'Низ груди':'Ключицы'; return <button type="button" key={v} onClick={()=>setTouch(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize: 10, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{ru}</button>; })}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={wristStraight}
+              onClick={() => setWristStraight(v => !v)}
+              style={{
+                minHeight: 44,
+                padding: '6px 10px',
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 10,
+                fontWeight: 700,
+                border: wristStraight ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.14)',
+                background: wristStraight ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.03)',
+                color: wristStraight ? '#7dd3fc' : DIM,
+                marginLeft: 6,
+              }}
+            >{wristStraight ? '✓ ' : ''}Кисть прямая</button>
           </div>
         ) : lift==='squat' ? (
           <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:6 }}>
             <span style={{fontSize:10,color:DIM}}>Стойка:</span>
-            {(['narrow','medium','wide'] as const).map(v=>{ const on=stance===v; const ru = v==='narrow'?'Узкая': v==='wide'?'Широкая':'Средняя'; return <button key={v} onClick={()=>setStance(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize:9, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{ru}</button>; })}
+            {(['narrow','medium','wide'] as const).map(v=>{ const on=stance===v; const ru = v==='narrow'?'Узкая': v==='wide'?'Широкая':'Средняя'; return <button type="button" key={v} onClick={()=>setStance(v)} style={{ minHeight: 44, padding:'6px 10px', borderRadius:6, cursor:'pointer', fontSize:10, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{ru}</button>; })}
             <span style={{fontSize:10,color:DIM, marginLeft:6}}>Глубина:</span>
-            {(['full','parallel','partial'] as const).map(v=>{ const on=depth===v; const ru = v==='full'?'Глубоко': v==='parallel'?'Параллель':'Частично'; return <button key={v} onClick={()=>setDepth(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize:9, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{ru}</button>; })}
-            <label style={{fontSize:10,color:DIM, display:'flex',alignItems:'center',gap:4}}><input type="checkbox" checked={heelLift} onChange={e=>setHeelLift(e.target.checked)} /> Штангетки</label>
-            <label style={{fontSize:10,color:DIM, display:'flex',alignItems:'center',gap:4}}><input type="checkbox" checked={buttWink} onChange={e=>setButtWink(e.target.checked)} /> Кивок таза</label>
+            {(['full','parallel','partial'] as const).map(v=>{ const on=depth===v; const ru = v==='full'?'Глубоко': v==='parallel'?'Параллель':'Частично'; return <button type="button" key={v} onClick={()=>setDepth(v)} style={{ minHeight: 44, padding:'6px 10px', borderRadius:6, cursor:'pointer', fontSize:10, border:on?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(56,189,248,0.12)':'transparent', color:on?'#38bdf8':DIM }}>{ru}</button>; })}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={heelLift}
+              onClick={() => setHeelLift(v => !v)}
+              style={{
+                minHeight: 44,
+                padding: '6px 10px',
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 10,
+                fontWeight: 700,
+                border: heelLift ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.14)',
+                background: heelLift ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.03)',
+                color: heelLift ? '#7dd3fc' : DIM,
+              }}
+            >{heelLift ? '✓ ' : ''}Штангетки</button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={buttWink}
+              onClick={() => setButtWink(v => !v)}
+              style={{
+                minHeight: 44,
+                padding: '6px 10px',
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 10,
+                fontWeight: 700,
+                border: buttWink ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.14)',
+                background: buttWink ? 'rgba(245,158,11,0.16)' : 'rgba(255,255,255,0.03)',
+                color: buttWink ? '#fbbf24' : DIM,
+              }}
+            >{buttWink ? '✓ ' : ''}Кивок таза</button>
           </div>
         ) : <div style={{ fontSize:10, color:DIM, marginTop:4 }}>Геометрия для этого движения — через блоки JointMaster (стойка/хват).</div>}
       </div>
@@ -204,7 +253,7 @@ export const JointJsiCalculatorCard: React.FC = () => {
         </div>
         <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:6, alignItems:'center' }}>
           <span style={{fontSize:10,color:DIM}}>Мёртвая точка:</span>
-          {(['bottom','middle','top','none'] as const).map(v=>{ const on=deadPoint===v; const ru = v==='bottom'?'Внизу': v==='middle'?'Середина': v==='top'?'Вверху':'Нет'; return <button key={v} onClick={()=>setDeadPoint(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize:9, border:on?'1px solid #facc15':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(250,204,21,0.12)':'transparent', color:on?'#facc15':DIM }}>{ru}</button>; })}
+          {(['bottom','middle','top','none'] as const).map(v=>{ const on=deadPoint===v; const ru = v==='bottom'?'Внизу': v==='middle'?'Середина': v==='top'?'Вверху':'Нет'; return <button type="button" key={v} onClick={()=>setDeadPoint(v)} style={{ padding:'3px 7px', borderRadius:6, cursor:'pointer', fontSize: 10, border:on?'1px solid #facc15':'1px solid rgba(255,255,255,0.1)', background:on?'rgba(250,204,21,0.12)':'transparent', color:on?'#facc15':DIM }}>{ru}</button>; })}
         </div>
       </div>
 
@@ -214,7 +263,7 @@ export const JointJsiCalculatorCard: React.FC = () => {
         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, marginTop:6, alignItems:'center' }}>
           <div>
             <Silhouette perJoint={result.perJoint as any} />
-            <div style={{ fontSize:9, color:DIM, textAlign:'center', marginTop:4 }}>Зел→Жёл→Красн→Critical</div>
+            <div style={{ fontSize: 10, color:DIM, textAlign:'center', marginTop:4 }}>Зел→Жёл→Красн→Critical</div>
           </div>
           <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
             {JOINTS.map(j=>{
@@ -224,11 +273,11 @@ export const JointJsiCalculatorCard: React.FC = () => {
               return (
                 <div key={j} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'4px 6px', borderRadius:6, background: JSI_LEVEL_BG[lvl], border:`1px solid ${JSI_LEVEL_COLOR[lvl]}55` }}>
                   <span style={{ fontSize:10, color:'#fff' }}>{JSI_JOINT_RU[j]} {pj.jsi}</span>
-                  <span style={{ fontSize:8, color:JSI_LEVEL_COLOR[lvl], fontWeight:700 }}>{pj.level}</span>
+                  <span style={{ fontSize: 10, color:JSI_LEVEL_COLOR[lvl], fontWeight:700 }}>{pj.level}</span>
                 </div>
               );
             })}
-            <div style={{ fontSize:9, color:DIM, marginTop:4, lineHeight:1.3 }}>
+            <div style={{ fontSize: 10, color:DIM, marginTop:4, lineHeight:1.3 }}>
               Коэфф. макс-сустава: Ktempo {perJointMax(result).kTempo} · Kanat {perJointMax(result).kAnatomy} · Kpharma {perJointMax(result).kPharma} · Kpain {perJointMax(result).kPain}
             </div>
           </div>
@@ -255,9 +304,9 @@ export const JointJsiCalculatorCard: React.FC = () => {
         {result.tuning.length===0 ? <div style={{ fontSize:10, color:DIM, marginTop:4 }}>Рисков в красной зоне нет — тюнинг не требуется.</div> :
           result.tuning.map(t=>(
             <div key={t.id} style={{ marginTop:6, padding:8, borderRadius:7, background:'rgba(56,189,248,0.06)', border:'1px solid rgba(56,189,248,0.15)' }}>
-              <div style={{ fontSize:10, fontWeight:700, color:'#38bdf8' }}>{t.action} <span style={{ color:'#22c55e', fontSize:9 }}>{t.expected}</span></div>
-              <div style={{ fontSize:9, color:DIM, marginTop:2 }}>{t.alternative && <>Альтернатива: <b style={{color:'#fff'}}>{t.alternative}</b></>}</div>
-              <button onClick={()=>{
+              <div style={{ fontSize:10, fontWeight:700, color:'#38bdf8' }}>{t.action} <span style={{ color:'#22c55e', fontSize: 10 }}>{t.expected}</span></div>
+              <div style={{ fontSize: 10, color:DIM, marginTop:2 }}>{t.alternative && <>Альтернатива: <b style={{color:'#fff'}}>{t.alternative}</b></>}</div>
+              <button type="button" onClick={()=>{
                 // быстрый пресет для жима: меняем локальный стейт — снижает JSI
                 if (t.id==='tune_grip') setGrip('medium');
                 if (t.id==='tune_wrist') setWristStraight(true);
@@ -266,7 +315,7 @@ export const JointJsiCalculatorCard: React.FC = () => {
             </div>
           ))
         }
-        <div style={{ fontSize:9, color:DIM, marginTop:6 }}>Метод TUT: вес -20% + эксцентрика 4с → мышца сохранена, хрящ -25% (Schoenfeld). Замена паттерна: осевая 0 (болгарские) при красной пояснице.</div>
+        <div style={{ fontSize: 10, color:DIM, marginTop:6 }}>Метод TUT: вес -20% + эксцентрика 4с → мышца сохранена, хрящ -25% (Schoenfeld). Замена паттерна: осевая 0 (болгарские) при красной пояснице.</div>
       </div>
 
       {/* Нутрицевтики */}
@@ -276,7 +325,7 @@ export const JointJsiCalculatorCard: React.FC = () => {
           {result.nutraceutical.basket.map((b,i)=><li key={i} style={{ fontSize:10, color:DIM }}>{b}</li>)}
         </ul>
         {result.nutraceutical.labs && <div style={{ fontSize:10, color:'#f87171', marginTop:4 }}>Анализы: {result.nutraceutical.labs.join(' · ')}</div>}
-        <div style={{ fontSize:9, color:DIM, marginTop:4 }}>{result.nutraceutical.note}</div>
+        <div style={{ fontSize: 10, color:DIM, marginTop:4 }}>{result.nutraceutical.note}</div>
       </div>
     </div>
   );

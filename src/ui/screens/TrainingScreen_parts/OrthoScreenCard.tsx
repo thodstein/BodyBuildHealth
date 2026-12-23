@@ -16,6 +16,9 @@ import {
 } from '../../../engines/pro/ortho-screen.engine';
 import { applyToPlanner } from './planner-bridge';
 import { EditorPopupSelect } from './EditorPopup';
+import { isCapacitorNative } from '../../../core/app-platform';
+import { saveTextFile } from '../../../core/native-bridge';
+import { copyOrShareText } from '../../../core/apk-share';
 
 /**
  * OrthoScreenCard — единый орто-скрининг J1–J7 (скрининг, не диагноз).
@@ -221,7 +224,13 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
   const copyCsv = (): void => {
     try {
       const csv = buildOrthoCsv(result);
-      if (navigator.clipboard) void navigator.clipboard.writeText(csv);
+      if (isCapacitorNative()) {
+        saveTextFile(`ortho-screen-${Date.now()}.csv`, csv)
+          .then((ok) => set('msg', ok ? '📥 CSV сохранён / открыт Share.' : '⚠ Не удалось сохранить CSV.'))
+          .catch(() => set('msg', '⚠ Не удалось сохранить CSV.'));
+        return;
+      }
+      void copyOrShareText(csv, 'Орто-скрининг CSV');
       set('msg', '📋 CSV скопирован (с BOM).');
     } catch {
       set('msg', '⚠ Не удалось скопировать.');
@@ -231,7 +240,13 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
   const copyHtml = (): void => {
     try {
       const html = buildOrthoHtml(result);
-      if (navigator.clipboard) void navigator.clipboard.writeText(html);
+      if (isCapacitorNative()) {
+        saveTextFile(`ortho-screen-${Date.now()}.html`, html)
+          .then((ok) => set('msg', ok ? '📥 HTML сохранён / открыт Share.' : '⚠ Не удалось сохранить HTML.'))
+          .catch(() => set('msg', '⚠ Не удалось сохранить HTML.'));
+        return;
+      }
+      void copyOrShareText(html, 'Орто-скрининг HTML');
       set('msg', '🖨 HTML сводка скопирована (для печати/тренера).');
     } catch {
       set('msg', '⚠ Не удалось скопировать.');
@@ -241,6 +256,12 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
   const printHtml = (): void => {
     try {
       const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Орто-скрининг J1–J7</title></head><body>${buildOrthoHtml(result)}</body></html>`;
+      if (isCapacitorNative()) {
+        saveTextFile(`ortho-screen-${Date.now()}.html`, html)
+          .then((ok) => set('msg', ok ? '📥 HTML сохранён / открыт Share.' : '⚠ Не удалось сохранить HTML.'))
+          .catch(() => copyHtml());
+        return;
+      }
       const w = window.open('', '_blank', 'width=800,height=600');
       if (!w) {
         copyHtml();
@@ -545,7 +566,7 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
                 ['trunk', 'Наклон'],
               ] as Array<[string, string]>
             ).map(([k, label]) => (
-              <button
+              <button type="button"
                 key={k}
                 onClick={() => set(k, !(s as unknown as Record<string, boolean>)[k])}
                 aria-pressed={Boolean((s as unknown as Record<string, boolean>)[k])}
@@ -662,7 +683,7 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
       )}
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <button
+        <button type="button"
           onClick={save}
           style={{
             padding: '10px 14px',
@@ -676,7 +697,7 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
         >
           💾 В профиль + историю
         </button>
-        <button
+        <button type="button"
           onClick={copyCsv}
           style={{
             padding: '10px 14px',
@@ -690,7 +711,7 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
         >
           📋 CSV
         </button>
-        <button
+        <button type="button"
           onClick={copyHtml}
           style={{
             padding: '10px 14px',
@@ -704,7 +725,7 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
         >
           🖨 HTML
         </button>
-        <button
+        <button type="button"
           onClick={printHtml}
           style={{
             padding: '10px 14px',
@@ -718,7 +739,7 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
         >
           🖨 Печать
         </button>
-        <button
+        <button type="button"
           onClick={sendToPlan}
           style={{
             padding: '10px 14px',
@@ -738,7 +759,7 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
           {s.msg}
         </div>
       )}
-      <div style={{ fontSize: 9, color: '#fff', opacity: 0.8 }}>
+      <div style={{ fontSize: 10, color: '#fff', opacity: 0.8 }}>
         История: {loadOrthoFlags().length > 0 ? `${ruCount(loadOrthoFlags().length, RU_FLAGS)} сохранено` : 'пусто'}.
         Сохранённые флаги учитываются в профиле и плане.
       </div>
