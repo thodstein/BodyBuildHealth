@@ -82,6 +82,8 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
   const [symScore, setSymScore] = React.useState<number>(() => latest?.symmetryScore ?? 3);
   const [photoUrl, setPhotoUrl] = React.useState<string | undefined>(undefined);
   const [poseScanOpen, setPoseScanOpen] = React.useState(false);
+  const [poseView, setPoseView] = React.useState<'front' | 'side'>('front');
+  const [poseApplied, setPoseApplied] = React.useState<boolean>(() => Boolean(latest?.poseSummary));
   const [poseSummary, setPoseSummary] = React.useState<BbPoseSummary | null>(() => latest?.poseSummary ?? null);
   const [savedToast, setSavedToast] = React.useState<string | null>(null);
 
@@ -149,12 +151,12 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
               aria-pressed={active}
               onClick={() => setVal(n)}
               style={{
-                minWidth: 36,
-                minHeight: 36,
-                borderRadius: 8,
-                border: active ? '1px solid #ec4899' : '1px solid var(--border, rgba(148,163,184,0.28))',
-                background: active ? 'rgba(236,72,153,0.22)' : 'transparent',
-                color: active ? '#f472b6' : 'var(--text-secondary, #94a3b8)',
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: active ? '1px solid var(--accent, #00e68a)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: active ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)',
+                color: active ? 'var(--accent, #00e68a)' : 'var(--text-secondary, rgba(248,250,252,0.82))',
                 fontSize: 11,
                 fontWeight: active ? 800 : 600,
                 cursor: 'pointer',
@@ -173,18 +175,19 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
       data-bb="prep-visual-checkin-card"
       style={{
         marginTop: 10,
-        padding: '10px 12px',
-        borderRadius: 12,
-        border: '1px solid rgba(236,72,153,0.34)',
-        background: 'rgba(236,72,153,0.06)',
-        color: 'var(--text, #e2e8f0)',
+        padding: '12px 14px',
+        borderRadius: 'var(--ath-radius, 14px)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        background: 'var(--surface-1, #12161d)',
+        boxShadow: 'var(--ath-shadow-card, 0 8px 24px rgba(0,0,0,0.28))',
+        color: 'var(--text, #f8fafc)',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: '#f472b6' }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
           📸 Визуальный трекер и пропорции · {(CONTEST_CATEGORY_LABELS as Record<string, string>)[category] || category}
         </div>
         <div
@@ -194,8 +197,8 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
             fontWeight: 800,
             padding: '4px 8px',
             borderRadius: 8,
-            background: analysis.readinessScore >= 80 ? 'rgba(16,185,129,0.18)' : 'rgba(245,158,11,0.18)',
-            color: analysis.readinessScore >= 80 ? '#10b981' : '#fbbf24',
+            background: analysis.readinessScore >= 80 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))',
+            color: analysis.readinessScore >= 80 ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)',
           }}
         >
           Готовность: {analysis.readinessScore}/100
@@ -203,7 +206,7 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
       </div>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <label style={{ fontSize: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <label style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted, rgba(248,250,252,0.58))', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span>Вес (кг)</span>
           <input
             data-bb="visual-weight"
@@ -211,10 +214,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
             step="0.1"
             value={weightKg}
             onChange={(e) => setWeightKg(Number(e.target.value) || 0)}
-            style={{ width: 72, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border, rgba(148,163,184,0.3))', background: 'rgba(15,23,42,0.35)', color: 'var(--text, #fff)', fontSize: 11 }}
+            style={{ width: 72, minHeight: 48, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 16, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}
           />
         </label>
-        <label style={{ fontSize: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <label style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted, rgba(248,250,252,0.58))', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span>Талия (см)</span>
           <input
             data-bb="visual-waist"
@@ -223,10 +226,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
             placeholder="74"
             value={waistCm}
             onChange={(e) => setWaistCm(e.target.value)}
-            style={{ width: 68, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border, rgba(148,163,184,0.3))', background: 'rgba(15,23,42,0.35)', color: 'var(--text, #fff)', fontSize: 11 }}
+            style={{ width: 68, minHeight: 48, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 16, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}
           />
         </label>
-        <label style={{ fontSize: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <label style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted, rgba(248,250,252,0.58))', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span>Плечи (см)</span>
           <input
             data-bb="visual-shoulder"
@@ -235,10 +238,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
             placeholder="122"
             value={shoulderCm}
             onChange={(e) => setShoulderCm(e.target.value)}
-            style={{ width: 68, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border, rgba(148,163,184,0.3))', background: 'rgba(15,23,42,0.35)', color: 'var(--text, #fff)', fontSize: 11 }}
+            style={{ width: 68, minHeight: 48, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 16, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}
           />
         </label>
-        <label style={{ fontSize: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <label style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted, rgba(248,250,252,0.58))', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span>Бёдра (см)</span>
           <input
             data-bb="visual-hip"
@@ -247,10 +250,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
             placeholder="96"
             value={hipCm}
             onChange={(e) => setHipCm(e.target.value)}
-            style={{ width: 68, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border, rgba(148,163,184,0.3))', background: 'rgba(15,23,42,0.35)', color: 'var(--text, #fff)', fontSize: 11 }}
+            style={{ width: 68, minHeight: 48, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 16, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}
           />
         </label>
-        <label style={{ fontSize: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <label style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted, rgba(248,250,252,0.58))', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span>Бедро (см)</span>
           <input
             data-bb="visual-thigh"
@@ -259,10 +262,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
             placeholder="62"
             value={thighCm}
             onChange={(e) => setThighCm(e.target.value)}
-            style={{ width: 68, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border, rgba(148,163,184,0.3))', background: 'rgba(15,23,42,0.35)', color: 'var(--text, #fff)', fontSize: 11 }}
+            style={{ width: 68, minHeight: 48, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 16, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}
           />
         </label>
-        <label style={{ fontSize: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <label style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted, rgba(248,250,252,0.58))', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span>Рука (см)</span>
           <input
             data-bb="visual-arm"
@@ -271,7 +274,7 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
             placeholder="42"
             value={armCm}
             onChange={(e) => setArmCm(e.target.value)}
-            style={{ width: 64, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border, rgba(148,163,184,0.3))', background: 'rgba(15,23,42,0.35)', color: 'var(--text, #fff)', fontSize: 11 }}
+            style={{ width: 64, minHeight: 48, padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 16, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}
           />
         </label>
       </div>
@@ -290,7 +293,7 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
               <span
                 style={{
                   fontWeight: 700,
-                  color: m.status === 'on_target' ? '#10b981' : m.status === 'near_target' ? '#fbbf24' : '#f87171',
+                  color: m.status === 'on_target' ? 'var(--accent, #00e68a)' : m.status === 'near_target' ? 'var(--warning, #ffa502)' : 'var(--danger, #ff4757)',
                 }}
               >
                 {m.actual} / цель {m.target}
@@ -301,10 +304,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
       )}
 
       {analysis.trendSummary && (
-        <div style={{ fontSize: 10, color: '#93c5fd' }}>{analysis.trendSummary}</div>
+        <div style={{ fontSize: 10.5, color: 'var(--info, #38bdf8)' }}>{analysis.trendSummary}</div>
       )}
 
-      <div style={{ fontSize: 10, color: 'var(--text-secondary, #cbd5e1)', lineHeight: 1.4 }}>
+      <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.4 }}>
         {analysis.coachingNotes.map((n, i) => (
           <div key={i}>• {n}</div>
         ))}
@@ -318,10 +321,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
           style={{
             minHeight: 44,
             padding: '8px 12px',
-            borderRadius: 10,
-            border: '1px solid rgba(236,72,153,0.5)',
-            background: 'rgba(236,72,153,0.16)',
-            color: '#f472b6',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+            background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+            color: 'var(--accent, #00e68a)',
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
@@ -338,10 +341,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
             style={{
               minHeight: 44,
               padding: '8px 12px',
-              borderRadius: 10,
-              border: '1px solid rgba(16,185,129,0.5)',
-              background: 'rgba(16,185,129,0.16)',
-              color: '#10b981',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              color: 'var(--accent, #00e68a)',
               fontSize: 11,
               fontWeight: 700,
               cursor: 'pointer',
@@ -351,7 +354,7 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
           </button>
         )}
 
-        <label style={{ fontSize: 11, color: '#93c5fd', cursor: 'pointer', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
+        <label style={{ fontSize: 11, color: 'var(--info, #38bdf8)', cursor: 'pointer', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
           <span>📷 Фото позы</span>
           <input type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: 'none' }} />
         </label>
@@ -363,10 +366,10 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
           style={{
             minHeight: 44,
             padding: '8px 12px',
-            borderRadius: 10,
-            border: '1px solid rgba(56,189,248,0.45)',
-            background: 'rgba(56,189,248,0.12)',
-            color: '#38bdf8',
+            borderRadius: 'var(--ath-radius-sm, 10px)',
+            border: '1px solid var(--info, #38bdf8)',
+            background: 'var(--info-soft, rgba(56,189,248,0.14))',
+            color: 'var(--info, #38bdf8)',
             fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
@@ -379,12 +382,16 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
       {poseScanOpen && (
         <div data-bb="prep-visual-pose-panel" style={{ marginTop: 6 }}>
           <BbPoseCard
-            view="front"
-            onView={() => undefined}
+            view={poseView}
+            onView={(v) => setPoseView(v)}
             saved={poseSummary}
-            applied={!!poseSummary}
-            onResult={(s) => setPoseSummary(s)}
+            applied={poseApplied}
+            onResult={(s) => {
+              setPoseSummary(s);
+              setPoseApplied(false);
+            }}
             onApply={() => {
+              setPoseApplied(true);
               setPoseScanOpen(false);
               setSavedToast('Метрики симметрии BlazePose учтены в анализе пропорций.');
             }}
@@ -396,19 +403,19 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
         <img
           src={photoUrl}
           alt="Превью позинга"
-          style={{ maxWidth: 160, maxHeight: 160, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border, rgba(148,163,184,0.3))' }}
+          style={{ maxWidth: 160, maxHeight: 160, borderRadius: 'var(--ath-radius-sm, 10px)', objectFit: 'cover', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
         />
       )}
 
       {savedToast && (
-        <div data-bb="prep-visual-toast" style={{ fontSize: 10, color: '#10b981' }}>
+        <div data-bb="prep-visual-toast" style={{ fontSize: 11, color: 'var(--accent, #00e68a)' }}>
           {savedToast}
         </div>
       )}
 
       {history.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 2 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary, #94a3b8)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
             История визуальных чек-инов ({history.length}):
           </div>
           {history.slice(-3).reverse().map((h) => (
@@ -420,7 +427,7 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
                 type="button"
                 aria-label={`Удалить чек-ин ${h.date}`}
                 onClick={() => handleDelete(h.id)}
-                style={{ border: 'none', background: 'transparent', color: '#f87171', cursor: 'pointer', fontSize: 11, padding: '2px 6px' }}
+                style={{ border: 'none', background: 'transparent', color: 'var(--danger, #ff4757)', cursor: 'pointer', fontSize: 11, padding: '2px 8px', minHeight: 44, minWidth: 44 }}
               >
                 ✕
               </button>

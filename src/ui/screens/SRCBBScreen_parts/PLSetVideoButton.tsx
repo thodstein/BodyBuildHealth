@@ -1,14 +1,11 @@
 /**
- * PLSetVideoButton.tsx — 🎥 видео к подходу (Фаза 6, п.10).
+ * PLSetVideoButton.tsx — 🎥 видео к подходу (с разбором техники/VBT).
  *
- * Одна мини-кнопка в строке подхода:
- *  • записать ролик техники (APK) и привязать к (дата, упражнение, подход);
- *  • посмотреть уже привязанный;
- *  • убрать ссылку (файл — лучшая попытка удалить).
- *
- * В браузере запись видео физически недоступна (`Camera.recordVideo` только
- * native). Поэтому кнопка не притворяется рабочей: нажатие честно говорит, что
- * запись — в приложении, а не «видео сохранено» куда-то в пустоту.
+ * Исправления:
+ * - `persist()` перечитывает актуальный стор из localStorage перед записью,
+ *   чтобы запись в двух соседних подходах не перетирала друг друга;
+ * - кнопка «Разобрать» открывает единый `VideoAnalysisStage` (работает и на Web, и в APK)
+ *   с линиями, углами, цветной траекторией и авто-записью VBT в `he_cv_reports`.
  */
 import React from 'react';
 import {
@@ -26,13 +23,13 @@ import {
   recordSetVideo,
 } from '../../../core/native-bridge';
 import { hapticImpact } from '../../../core/telegram';
+import { VideoAnalysisStage } from '../TrainingScreen_parts/VideoAnalysisStage';
+import type { Lift } from '../../../engines/lms/weakpoint-pl';
 
 export interface PLSetVideoButtonProps {
-  /** Дата тренировки (локальная, YYYY-MM-DD). */
   date: string;
   exercise: string;
   setNumber: number;
-  /** Куда сообщать результат (плеер передаёт свою нотификацию). */
   onNote?: (msg: string) => void;
 }
 
@@ -40,15 +37,27 @@ const getStorage = (): Storage | null => {
   try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
 };
 
+function guessLift(exercise: string): Lift {
+  const s = exercise.toLowerCase();
+  if (/жим|bench|press/.test(s)) return 'bench';
+  if (/сумо|sumo/.test(s)) return 'sumo';
+  if (/тяг|dead/.test(s)) return 'deadlift';
+  return 'squat';
+}
+
 export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exercise, setNumber, onNote }) => {
   const [store, setStore] = React.useState<PLSetVideoStore>(() => readSetVideoStore(getStorage()));
   const [busy, setBusy] = React.useState(false);
+  const [analyzeOpen, setAnalyzeOpen] = React.useState(false);
   const ref = findSetVideo(store, date, exercise, setNumber);
 
-  const persist = (next: PLSetVideoStore) => {
+  const persistFresh = (mutator: (fresh: PLSetVideoStore) => { store: PLSetVideoStore; removed?: string | null }) => {
+    // Перечитываем свежий стор прямо перед записью, чтобы соседние строки не перезаписали друг друга.
+    const fresh = readSetVideoStore(getStorage());
+    const { store: next, removed } = mutator(fresh);
     const { store: pruned, droppedUris } = writeSetVideoStore(getStorage(), next);
     setStore(pruned);
-    // Файлы выброшенных ссылок — в мусор (best-effort, APK).
+    if (removed) void deleteSetVideoFile(removed);
     for (const uri of droppedUris) void deleteSetVideoFile(uri);
     return pruned;
   };
@@ -63,13 +72,14 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
     try {
       const res = await recordSetVideo();
       if (!res) { onNote?.('🎥 Запись видео отменена или камера недоступна.'); return; }
-      const { store: next, replacedUri } = upsertSetVideo(store, {
-        date, exercise, setNumber, uri: res.uri, source: 'recorded',
+      persistFresh((fresh) => {
+        const { store: next, replacedUri } = upsertSetVideo(fresh, {
+          date, exercise, setNumber, uri: res.uri, source: 'recorded',
+        });
+        return { store: next, removed: replacedUri };
       });
-      persist(next);
-      if (replacedUri) void deleteSetVideoFile(replacedUri);
       hapticImpact('light');
-      onNote?.(`🎥 Видео привязано к подходу ${setNumber} · ${exercise}. Ссылка хранится в приложении, в localStorage — только ссылка.`);
+      onNote?.(`🎥 Видео привязано к подходу ${setNumber} · ${exercise}. Ссылка хранится в приложении.`);
     } finally {
       setBusy(false);
     }
@@ -83,42 +93,96 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
   };
 
   const onRemove = () => {
-    const { store: next, removedUri } = removeSetVideo(store, date, exercise, setNumber);
-    persist(next);
-    if (removedUri) void deleteSetVideoFile(removedUri);
+    persistFresh((fresh) => {
+      const { store: next, removedUri } = removeSetVideo(fresh, date, exercise, setNumber);
+      return { store: next, removed: removedUri };
+    });
     onNote?.('🎥 Ссылка на видео снята.');
   };
 
-  if (ref) {
-    return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-        <button
-          type="button"
-          data-pl="set-video-play"
-          onClick={onPlay}
-          title={ref.source === 'gallery' ? 'Видео из галереи' : 'Записанное в приложении'}
-          style={{ minHeight: 32, padding: '4px 8px', borderRadius: 8, border: '1px solid rgba(96,165,250,0.35)', background: 'rgba(96,165,250,0.10)', color: '#60a5fa', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
-        >🎥 видео</button>
-        <button
-          type="button"
-          data-pl="set-video-remove"
-          onClick={onRemove}
-          aria-label="Убрать видео подхода"
-          style={{ minHeight: 32, width: 32, borderRadius: 8, border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: '#fff', fontSize: 11, cursor: 'pointer' }}
-        >✕</button>
-      </span>
-    );
-  }
+  const lift = guessLift(exercise);
 
   return (
-    <button
-      type="button"
-      data-pl="set-video-record"
-      onClick={onRecord}
-      disabled={busy}
-      aria-label="Записать видео подхода"
-      style={{ minHeight: 32, padding: '4px 8px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}
-    >{busy ? '…' : '🎥'}</button>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+      {ref ? (
+        <>
+          <button
+            type="button"
+            data-pl="set-video-play"
+            onClick={onPlay}
+            title={ref.source === 'gallery' ? 'Видео из галереи' : 'Записанное в приложении'}
+            style={{ minHeight: 32, padding: '4px 8px', borderRadius: 8, border: '1px solid rgba(96,165,250,0.35)', background: 'rgba(96,165,250,0.10)', color: '#60a5fa', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+          >🎥 видео</button>
+          <button
+            type="button"
+            data-pl="set-video-analyze"
+            onClick={() => setAnalyzeOpen(true)}
+            title="Разобрать технику и скорость"
+            style={{ minHeight: 32, padding: '4px 7px', borderRadius: 8, border: '1px solid rgba(34,197,94,0.35)', background: 'rgba(34,197,94,0.10)', color: '#4ade80', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+          >📐</button>
+          <button
+            type="button"
+            data-pl="set-video-remove"
+            onClick={onRemove}
+            aria-label="Убрать видео подхода"
+            style={{ minHeight: 32, width: 32, borderRadius: 8, border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: '#fff', fontSize: 11, cursor: 'pointer' }}
+          >✕</button>
+        </>
+      ) : (
+        <button
+          type="button"
+          data-pl="set-video-record"
+          onClick={onRecord}
+          disabled={busy}
+          aria-label="Записать видео подхода"
+          style={{ minHeight: 32, padding: '4px 8px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}
+        >{busy ? '…' : '🎥'}</button>
+      )}
+      {analyzeOpen && (
+        <VideoAnalysisStage
+          lift={lift}
+          title={`${exercise} · подход ${setNumber}`}
+          defaultFullscreen
+          hideControlsWhenEmpty
+          onClose={() => setAnalyzeOpen(false)}
+          onAnalyzed={(m, fileName) => {
+            try {
+              const raw = JSON.parse(localStorage.getItem('he_cv_reports') || '[]');
+              const list = Array.isArray(raw) ? raw : [];
+              list.unshift({
+                ts: Date.now(),
+                lift,
+                fileName: fileName || `${exercise}-set${setNumber}`,
+                result: {
+                  elbowAvgDeg: m.elbowAvgDeg ?? 0,
+                  gripRatio: m.gripRatio ?? 0,
+                  barVelocity: m.barVelocity ?? null,
+                  bridge: m.bridge ?? null,
+                  barXLoopCm: m.barXLoopCm ?? null,
+                  barXDriftCm: m.barXDriftCm ?? null,
+                  stickingKneeDeg: m.stickingKneeDeg ?? null,
+                  stickingElbowDeg: m.stickingElbowDeg ?? null,
+                  stickingPhase: m.stickingPhase ?? null,
+                  measured: true,
+                  note: `Подход ${setNumber} (${exercise}) — BlazePose PRO`,
+                },
+              });
+              localStorage.setItem('he_cv_reports', JSON.stringify(list.slice(0, 20)));
+            } catch {}
+            onNote?.(
+              `📐 Разбор готов: ` +
+                [
+                  m.barVelocity != null ? `vmax ${m.barVelocity.toFixed(2)} м/с` : '',
+                  m.barXLoopCm != null ? `xLoop ${m.barXLoopCm} см` : '',
+                  m.romCm != null ? `ROM ${m.romCm} см` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+            );
+          }}
+        />
+      )}
+    </span>
   );
 };
 

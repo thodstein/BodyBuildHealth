@@ -14,6 +14,9 @@ import ReactDOM from 'react-dom';
 import type { Lift } from '../../../engines/lms/weakpoint-pl';
 import { isNativeApp } from '../../../core/app-platform';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { releaseVideoElement } from '../../../engines/cv/video-frame-sampler';
+import { registerBackInterceptor } from '../../../core/native-bridge';
+import { VideoAnalysisStage } from './VideoAnalysisStage';
 
 const ACCENT = '#38bdf8';
 const DIM = '#fff';
@@ -183,11 +186,17 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
   };
 
   const closeStage = () => {
-    // Ссылку на записанное видео НЕ отзываем — иначе кнопка «Видео на весь экран» умрёт.
-    // Blob освобождается при загрузке нового файла или размонтировании карточки.
     if (stage?.kind === 'live') stopTracks();
     setStage(null);
   };
+
+  useEffect(() => {
+    if (!stage) return;
+    return registerBackInterceptor(() => {
+      closeStage();
+      return true;
+    });
+  }, [stage]);
 
   const startCam = async () => {
     setError(null);
@@ -233,8 +242,12 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
           console.warn('[video] worker failed, fallback', e);
           m = await analyzeVideoElement(vid as any, lift, { shoulderWidthCm });
         }
-        if (m && (m.elbowAvgDeg != null || m.barVelocity != null)) {
-          const realPose = m.elbowAvgDeg != null && Number.isFinite(Number(m.elbowAvgDeg));
+        if (m && (m.elbowAvgDeg != null || m.kneeAvgDeg != null || m.barVelocity != null || m.barXLoopCm != null || m.stickingKneeDeg != null)) {
+          const realPose =
+            (m.elbowAvgDeg != null && Number.isFinite(Number(m.elbowAvgDeg))) ||
+            (m.kneeAvgDeg != null && Number.isFinite(Number(m.kneeAvgDeg))) ||
+            (m.barVelocity != null && Number.isFinite(Number(m.barVelocity))) ||
+            (m.barXLoopCm != null && Number.isFinite(Number(m.barXLoopCm)));
           out = {
             elbowAvgDeg: m.elbowAvgDeg ?? 0,
             gripRatio: m.gripRatio ?? 0,
@@ -245,33 +258,37 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
             stickingKneeDeg: m.stickingKneeDeg ?? null,
             stickingElbowDeg: m.stickingElbowDeg ?? null,
             stickingPhase: m.stickingPhase ?? null,
-            // Замером считаем только распознанную позу: иначе скорость — оценка/мок.
             measured: realPose,
-            note: realPose ? 'CV-анализ BlazePose (воркер, локально, блины — по запястьям; трекинг дисков — след. шаг).' : 'Поза не распознана — использован мок.',
+            note: realPose
+              ? `CV-анализ BlazePose (${m.frames?.length ?? 0} кадров${m.reps?.length ? `, ${m.reps.length} повт.` : ''}${m.calibrationSource ? `, масштаб: ${m.calibrationSource === 'plate_45cm' ? 'диск 45 см' : m.calibrationSource === 'height' ? 'рост' : 'плечи'}` : ''}).`
+              : 'Поза не распознана — использован мок.',
           };
         }
       } catch (e) {
         console.warn('[video] pose failed', e);
       }
-      if (!out) out = { ...mockAnalyze(lift), note: 'Поза не распознана (возможно офлайн — WASM с CDN недоступен). Это оценка, не замер — повторите с сетью.' };
+      if (!out) out = { ...mockAnalyze(lift), note: 'Поза не распознана — проверьте свет и полный рост в кадре. Данные не записаны как замер.' };
       setResult(out);
       onResult?.(out);
-      // сохранить отчёт локально для истории (не в облако — тяжёлый)
-      try {
-        const raw = JSON.parse(localStorage.getItem(CV_HISTORY_KEY) || '[]');
-        const list = Array.isArray(raw) ? raw : [];
-        list.unshift({ ts: Date.now(), lift, fileName: f.name, result: out });
-        localStorage.setItem(CV_HISTORY_KEY, JSON.stringify(list.slice(0, 20)));
-        setCvHistory(loadCvReports());
-      } catch {}
+      // В историю сохраняем только реальные замеры (без загрязнения моками).
+      if (out.measured) {
+        try {
+          const raw = JSON.parse(localStorage.getItem(CV_HISTORY_KEY) || '[]');
+          const list = Array.isArray(raw) ? raw : [];
+          list.unshift({ ts: Date.now(), lift, fileName: f.name, result: out });
+          localStorage.setItem(CV_HISTORY_KEY, JSON.stringify(list.slice(0, 20)));
+          setCvHistory(loadCvReports());
+        } catch {}
+      }
     } catch (e: any) {
       setError(e?.message || 'Ошибка обработки видео');
-      const r = mockAnalyze(lift);
+      const r = { ...mockAnalyze(lift), note: 'Ошибка обработки видео — оценка не записана как замер.' };
       setResult(r);
       onResult?.(r);
     } finally {
       setAnalyzing(false);
       setProgress(0);
+      releaseVideoElement(vid);
       vid.remove();
     }
   };
@@ -364,7 +381,11 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
                 <div key={`${h.ts}-${i}`} data-vc="history-item" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 9.5, color: DIM, lineHeight: 1.4 }}>
                   <span style={{ color: '#fff', opacity: 0.6 }}>{stamp}</span>
                   <span style={{ color: measured ? '#4ade80' : '#fbbf24', fontWeight: 700 }}>{measured ? 'замер' : 'оценка'}</span>
-                  <span>локоть {h.result.elbowAvgDeg ?? '—'}° · хват {h.result.gripRatio ?? '—'} · {h.result.barVelocity ?? '—'} м/с</span>
+                  <span>
+                    {h.lift === 'squat' || h.lift === 'deadlift' || h.lift === 'sumo'
+                      ? `xLoop ${h.result.barXLoopCm ?? '—'} см · срыв ${h.result.stickingKneeDeg ?? '—'}° · ${h.result.barVelocity ?? '—'} м/с`
+                      : `локоть ${h.result.elbowAvgDeg ?? '—'}° · хват ${h.result.gripRatio ?? '—'} · ${h.result.barVelocity ?? '—'} м/с`}
+                  </span>
                 </div>
               );
             })}
@@ -391,6 +412,41 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
       {analyzing && !stage && <div style={{ marginTop: 6, fontSize: 10, color: ACCENT, background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.2)', padding: '6px 8px', borderRadius: 6 }}>⏳ Анализ видео… {progress > 0 ? `${progress}% — ` : ''}BlazePose воркер (не морозит UI) — первый раз качает WASM ~2-3с.</div>}
       {error && <div style={{ marginTop: 6, fontSize: 10, color: '#f87171', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', padding: '6px 8px', borderRadius: 6 }}>{error}</div>}
 
+      {/* PRO-плеер со скелетом, дугами углов, отвесом, цветной траекторией, 45 см и экспортом */}
+      <div style={{ marginTop: 8 }}>
+        <VideoAnalysisStage
+          lift={lift}
+          title={`PRO-разбор: ${g.title}`}
+          subtitle={g.cam}
+          shoulderWidthCm={shoulderWidthCm}
+          captureLabel="PRO-разбор с линиями и углами"
+          onAnalyzed={(m, fileName) => {
+            const out: VideoAnalysisResult = {
+              elbowAvgDeg: m.elbowAvgDeg ?? 0,
+              gripRatio: m.gripRatio ?? 0,
+              barVelocity: m.barVelocity ?? null,
+              bridge: m.bridge ?? null,
+              barXLoopCm: m.barXLoopCm ?? null,
+              barXDriftCm: m.barXDriftCm ?? null,
+              stickingKneeDeg: m.stickingKneeDeg ?? null,
+              stickingElbowDeg: m.stickingElbowDeg ?? null,
+              stickingPhase: m.stickingPhase ?? null,
+              measured: true,
+              note: `PRO-анализ BlazePose (${m.frames?.length ?? 0} кадров${m.reps?.length ? `, ${m.reps.length} повт.` : ''}${m.romCm != null ? `, ROM ${m.romCm} см` : ''}).`,
+            };
+            setResult(out);
+            onResult?.(out);
+            try {
+              const raw = JSON.parse(localStorage.getItem(CV_HISTORY_KEY) || '[]');
+              const list = Array.isArray(raw) ? raw : [];
+              list.unshift({ ts: Date.now(), lift, fileName: fileName || 'video', result: out });
+              localStorage.setItem(CV_HISTORY_KEY, JSON.stringify(list.slice(0, 20)));
+              setCvHistory(loadCvReports());
+            } catch {}
+          }}
+        />
+      </div>
+
       {/* Result */}
       {result && (
         <div style={{ marginTop: 8, padding: 8, borderRadius: 8, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.15)' }}>
@@ -399,9 +455,10 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
             {result.elbowAvgDeg > 0 && <div>Локти (средн.): <b style={{ color: '#fff' }}>{result.elbowAvgDeg}°</b> {result.elbowAvgDeg < 40 ? '— tucked' : result.elbowAvgDeg > 65 ? '— flared' : '— moderate'}</div>}
             {result.gripRatio > 0 && <div>Хват ratio: <b style={{ color: '#fff' }}>{result.gripRatio.toFixed(2)}×</b> ширины плеч</div>}
             {result.barVelocity != null && <div>Скорость (оценка): <b style={{ color: '#fff' }}>{result.barVelocity.toFixed(2)} м/с</b></div>}
+            {result.barXLoopCm != null && <div>Петля грифа (xLoop): <b style={{ color: '#fff' }}>{result.barXLoopCm} см</b></div>}
+            {result.stickingPhase && <div>Мёртвая точка: <b style={{ color: '#fff' }}>{result.stickingPhase}</b></div>}
             {result.bridge != null && <div>Мост: <b style={{ color: '#fff' }}>{result.bridge ? 'есть' : 'нет'}</b></div>}
             <div style={{ marginTop: 4, color: '#fbbf24' }}>{result.note}</div>
-            <div style={{ marginTop: 4, fontSize: 9, color: '#fff' }}>След. шаг — воркер + BlazePose: автозамер локтей/хвата/скорости и подсветка коррекции в блоке 5 мастера.</div>
           </div>
         </div>
       )}

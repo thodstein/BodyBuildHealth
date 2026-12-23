@@ -332,13 +332,14 @@ export async function recordTrajectoryWebm(inp: TrajectoryRenderInput, opts?: { 
   if (!ctx) return null;
   const stream = (canvas as unknown as { captureStream: (fps?: number) => MediaStream }).captureStream(fps);
   const MR = (window as unknown as { MediaRecorder: new (s: MediaStream, o?: { mimeType?: string }) => MediaRecorder }).MediaRecorder;
+  const container = preferredVideoMime();
   let rec: MediaRecorder;
-  try { rec = new MR(stream, { mimeType: 'video/webm' }); }
+  try { rec = new MR(stream, { mimeType: container.mime }); }
   catch { try { rec = new MR(stream); } catch { return null; } }
   const chunks: Blob[] = [];
   rec.ondataavailable = (e: BlobEvent) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
   const done = new Promise<Blob | null>((resolve) => {
-    rec.onstop = () => resolve(chunks.length ? new Blob(chunks, { type: 'video/webm' }) : null);
+    rec.onstop = () => resolve(chunks.length ? new Blob(chunks, { type: rec.mimeType || container.mime }) : null);
   });
 
   const all = [...pts, ...(inp.prevRep ?? [])];
@@ -1363,13 +1364,16 @@ export async function renderFrameWithMapping(
   try { return canvas.toDataURL('image/jpeg', 0.78); } catch { return null; }
 }
 
-/** Контейнер записи: mp4, если WebView умеет (Chrome 126+), иначе webm. */
+/** Контейнер записи: mp4 (iOS/Chrome 126+) → webm vp9/vp8 → webm. */
 export function preferredVideoMime(): { mime: string; ext: 'mp4' | 'webm' } {
   try {
     const MR = (globalThis as unknown as { MediaRecorder?: { isTypeSupported?: (t: string) => boolean } }).MediaRecorder;
     if (typeof MR?.isTypeSupported === 'function') {
       for (const mime of ['video/mp4;codecs=avc1.42E01E', 'video/mp4']) {
         try { if (MR.isTypeSupported(mime)) return { mime, ext: 'mp4' }; } catch { /* пробуем следующий */ }
+      }
+      for (const mime of ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) {
+        try { if (MR.isTypeSupported(mime)) return { mime, ext: 'webm' }; } catch { /* пробуем следующий */ }
       }
     }
   } catch { /* нет MediaRecorder — останется webm */ }
@@ -1606,6 +1610,8 @@ export async function recordVideoWithOverlay(
   video.playsInline = true;
   video.preload = 'auto';
   video.src = url;
+  let stream: MediaStream | null = null;
+  let rec: MediaRecorder | null = null;
 
   try {
     await new Promise<void>((resolve, reject) => {
@@ -1634,24 +1640,24 @@ export async function recordVideoWithOverlay(
     // Звук подхода — из исходного файла, рядом с видеодорожкой канвы. Muxer не нужен:
     // MediaRecorder пишет оба трека за один проход.
     const audioTrack = sourceAudioTrack(video);
-    let stream: MediaStream = canvasStream;
+    stream = canvasStream;
     if (audioTrack) {
       try { stream = new MediaStream([...canvasStream.getVideoTracks(), audioTrack]); }
       catch { stream = canvasStream; }
     }
     const MR = (window as unknown as { MediaRecorder?: new (s: MediaStream, o?: { mimeType?: string }) => MediaRecorder }).MediaRecorder;
     if (typeof MR !== 'function') return null;
-    let rec: MediaRecorder;
     try { rec = new MR(stream, { mimeType: container.mime }); }
     catch {
       try { rec = new MR(stream, { mimeType: container.ext === 'mp4' ? 'video/mp4' : 'video/webm' }); }
       catch { try { rec = new MR(stream); } catch { return null; } }
     }
+    const recActive = rec;
     const chunks: Blob[] = [];
-    rec.ondataavailable = (e: BlobEvent) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+    recActive.ondataavailable = (e: BlobEvent) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
     const done = new Promise<Blob | null>((resolve) => {
-      rec.onstop = () => resolve(chunks.length ? new Blob(chunks, { type: container.mime.split(';')[0] }) : null);
-      rec.onerror = () => resolve(null);
+      recActive.onstop = () => resolve(chunks.length ? new Blob(chunks, { type: container.mime.split(';')[0] }) : null);
+      recActive.onerror = () => resolve(null);
     });
 
     // Перспектива точнее единого масштаба, поэтому у неё приоритет.
@@ -1673,22 +1679,30 @@ export async function recordVideoWithOverlay(
 
     const drawn = mapped && mapped.length ? mapped : null;
 
+    const heatSegs = barSpeedHeat(pts.map((p, i) => ({ x: p.x, y: p.y, t: p.t ?? i / 30 })));
+    const drawHeatLine = (maxIdx: number, getPt: (i: number) => [number, number]) => {
+      if (maxIdx <= 0) return;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      for (let i = 1; i <= maxIdx; i++) {
+        const [x1, y1] = getPt(i - 1);
+        const [x2, y2] = getPt(i);
+        const lvl = heatSegs[i - 1]?.level ?? 'fast';
+        ctx.strokeStyle = BAR_HEAT_COLORS[lvl] || BAR_HEAT_COLORS.fast;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+    };
+
     const drawFrame = () => {
       ctx.clearRect(0, 0, w, h);
       try { ctx.drawImage(video, 0, 0, w, h); } catch { /* кадр ещё не готов */ }
       const idx = pointIndexAtTime(times, Math.max(0, video.currentTime - (inp.offsetSec ?? 0)));
       if (drawn) {
-        // Калиброванный режим: линия по грифу, без панели.
-        if (idx > 0) {
-          ctx.beginPath();
-          for (let i = 0; i <= idx; i++) {
-            const bx = drawn[i][0] * scale, by = drawn[i][1] * scale;
-            if (i === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
-          }
-          ctx.strokeStyle = BAR_HEAT_COLORS.fast;
-          ctx.lineWidth = 3;
-          ctx.stroke();
-        }
+        // Калиброванный режим: цветная траектория по скорости прямо поверх грифа.
+        drawHeatLine(idx, (i) => [drawn[i][0] * scale, drawn[i][1] * scale]);
         if (idx >= 0 && drawn[idx]) {
           ctx.fillStyle = BAR_HEAT_COLORS.slow;
           ctx.beginPath();
@@ -1705,16 +1719,7 @@ export async function recordVideoWithOverlay(
         ctx.fillStyle = '#e5e7eb';
         ctx.font = '600 13px sans-serif';
         ctx.fillText(inp.liftRu, panel.x + 10, panel.y + 20);
-        if (idx > 0) {
-          ctx.beginPath();
-          for (let i = 0; i <= idx; i++) {
-            const sx2 = px(pts[i].x), sy2 = py(pts[i].y);
-            if (i === 0) ctx.moveTo(sx2, sy2); else ctx.lineTo(sx2, sy2);
-          }
-          ctx.strokeStyle = BAR_HEAT_COLORS.fast;
-          ctx.lineWidth = 3;
-          ctx.stroke();
-        }
+        drawHeatLine(idx, (i) => [px(pts[i].x), py(pts[i].y)]);
         if (idx >= 0) {
           const head = pts[idx];
           ctx.fillStyle = BAR_HEAT_COLORS.slow;
@@ -1746,7 +1751,7 @@ export async function recordVideoWithOverlay(
         : 'скорость из видео — оценка (не LPT)', 12, h - 10);
     };
 
-    rec.start();
+    recActive.start();
     await video.play();
     await new Promise<void>((resolve) => {
       const tick = () => {
@@ -1760,7 +1765,7 @@ export async function recordVideoWithOverlay(
       };
       tick();
     });
-    rec.stop();
+    recActive.stop();
     const blob = await done;
     try { stream.getTracks().forEach((t) => t.stop()); } catch {}
     if (!blob) return null;
@@ -1768,9 +1773,12 @@ export async function recordVideoWithOverlay(
     // сообщать пользователю «mp4» по умолчанию было бы враньём.
     return { blob, mime: blob.type || container.mime, audio: audioTrack != null };
   } catch {
+    try { if (rec && rec.state !== 'inactive') rec.stop(); } catch {}
+    try { stream?.getTracks().forEach((t: MediaStreamTrack) => t.stop()); } catch {}
     return null;
   } finally {
     try { video.pause(); } catch {}
+    try { video.removeAttribute('src'); video.load(); } catch {}
     try { URLRef.revokeObjectURL(url); } catch {}
   }
 }

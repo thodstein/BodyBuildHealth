@@ -202,6 +202,7 @@ export const JointMasterCard: React.FC = () => {
   const [joint, setJoint] = useState<JointId>(init.joint);
   const [lift, setLift] = useState<Lift>(init.lift);
   const [phasePain, setPhasePain] = useState<string>(init.phasePain);
+  const [videoNote, setVideoNote] = useState<string | null>(null);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [weekGoal, setWeekGoal] = useState<'strength' | 'hypertrophy' | 'rehab'>('strength');
   const [weeklySessions, setWeeklySessions] = useState<number>(init.weeklySessions);
@@ -756,7 +757,17 @@ export const JointMasterCard: React.FC = () => {
           <section id="sec-video" ref={(el) => { sectionRefs.current['sec-video'] = el; }} style={{ scrollMarginTop: 56 }}>
             <div style={{ ...CARD, borderLeft: '3px solid #f59e0b' }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b', marginBottom: 6 }}>5 · Видео-гид ракурса</div>
-              <VideoCaptureCard lift={lift as Lift} />
+              <VideoCaptureCard
+                lift={lift as Lift}
+                onResult={(r) => {
+                  if (r.measured) {
+                    setVideoNote(
+                      `🎥 Видео разобрано: ${r.barVelocity != null ? `${r.barVelocity.toFixed(2)} м/с` : ''}${r.barXLoopCm != null ? ` · xLoop ${r.barXLoopCm} см` : ''}`,
+                    );
+                  }
+                }}
+              />
+              {videoNote && <div style={{ marginTop: 6, fontSize: 11, color: '#22c55e', fontWeight: 700 }}>{videoNote}</div>}
             </div>
           </section>
 

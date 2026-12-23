@@ -1,0 +1,740 @@
+/**
+ * video-overlay-renderer.ts — чистый Canvas 2D движок отрисовки разбора техники поверх видео.
+ *
+ * Рисует:
+ * - точный `object-fit: contain` прямоугольник видео (без сдвигов на 9:16 и 16:9);
+ * - скелет BlazePose (33 точки) с цветовой шкалой уверенности и подсветкой проблемных суставов;
+ * - дуги углов суставов с контрастными бейджами (колено, таз, наклон корпуса, локоть, плечо, голеностоп);
+ * - опорные линии: вертикальный отвес (середина стопы / старт грифа), горизонты плеч и таза;
+ * - траекторию грифа с цветовой кодировкой скорости (зелёный / янтарный / красный),
+ *   пунктиром на эксцентрике, маркером мёртвой точки и сравнением Rep 1 vs Rep N;
+ * - линейку 2-точковой калибровки (диск 45 см) с зум-лупой под палец;
+ * - компактный HUD с телеметрией и подсказками;
+ * - 4-панельную PNG-карточку ключевых фаз (Старт / Низ / Мёртвая точка / Финиш).
+ */
+import type { AnalyzedVideoFrame, PoseLandmark, RepSummary } from './pose-engine';
+import { seekVideoTo } from './video-frame-sampler';
+
+export interface ContainRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface OverlayLayerFlags {
+  skeleton: boolean;
+  angles: boolean;
+  plumb: boolean;
+  barPath: boolean;
+  compareReps: boolean;
+  hud: boolean;
+}
+
+export const DEFAULT_OVERLAY_LAYERS: OverlayLayerFlags = {
+  skeleton: true,
+  angles: true,
+  plumb: true,
+  barPath: true,
+  compareReps: false,
+  hud: true,
+};
+
+/** Основные анатомические связи MediaPipe BlazePose (33 точки). */
+export const POSE_CONNECTIONS: ReadonlyArray<[number, number]> = [
+  // Плечевой и тазовый пояса
+  [11, 12],
+  [23, 24],
+  // Торс
+  [11, 23],
+  [12, 24],
+  // Левая рука
+  [11, 13],
+  [13, 15],
+  [15, 19],
+  // Правая рука
+  [12, 14],
+  [14, 16],
+  [16, 20],
+  // Левая нога
+  [23, 25],
+  [25, 27],
+  [27, 29],
+  [27, 31],
+  [29, 31],
+  // Правая нога
+  [24, 26],
+  [26, 28],
+  [28, 30],
+  [28, 32],
+  [30, 32],
+];
+
+const C_OK = '#22c55e';
+const C_MID = '#f59e0b';
+const C_SLOW = '#ef4444';
+const C_CYAN = '#38bdf8';
+const C_PLUMB = 'rgba(248, 250, 252, 0.55)';
+const C_DARK_BG = 'rgba(10, 14, 20, 0.82)';
+
+/** Вычисляет прямоугольник видео внутри canvas с сохранением `object-fit: contain`. */
+export function computeContainRect(
+  canvasW: number,
+  canvasH: number,
+  videoW: number,
+  videoH: number,
+): ContainRect {
+  if (canvasW <= 0 || canvasH <= 0) return { x: 0, y: 0, w: 0, h: 0 };
+  if (videoW <= 0 || videoH <= 0) return { x: 0, y: 0, w: canvasW, h: canvasH };
+  const videoAspect = videoW / videoH;
+  const canvasAspect = canvasW / canvasH;
+  if (videoAspect > canvasAspect) {
+    const h = canvasW / videoAspect;
+    return { x: 0, y: (canvasH - h) / 2, w: canvasW, h };
+  }
+  const w = canvasH * videoAspect;
+  return { x: (canvasW - w) / 2, y: 0, w, h: canvasH };
+}
+
+/** Быстрый поиск ближайшего распознанного кадра по времени `t`. */
+export function findFrameAtTime(frames: AnalyzedVideoFrame[], t: number): AnalyzedVideoFrame | null {
+  if (!frames.length) return null;
+  let lo = 0;
+  let hi = frames.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (frames[mid].t < t) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo > 0 && Math.abs(frames[lo - 1].t - t) < Math.abs(frames[lo].t - t)) {
+    return frames[lo - 1];
+  }
+  return frames[lo];
+}
+
+function toPx(rect: ContainRect, p: { x: number; y: number }): { x: number; y: number } {
+  return { x: rect.x + p.x * rect.w, y: rect.y + p.y * rect.h };
+}
+
+function visOk(p: PoseLandmark | undefined, thr = 0.28): p is PoseLandmark {
+  return Boolean(p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.visibility ?? 1) >= thr);
+}
+
+/** Цвет сегмента скорости относительно пиковой скорости повтора/подхода. */
+export function velocityColor(vMs: number | null | undefined, peakMs: number): string {
+  if (vMs == null || !Number.isFinite(vMs)) return C_CYAN;
+  const absV = Math.abs(vMs);
+  if (vMs < -0.05) return 'rgba(148, 163, 184, 0.72)'; // эксцентрика (серо-голубой пунктир)
+  const denom = Math.max(0.25, peakMs);
+  const ratio = absV / denom;
+  if (ratio >= 0.7) return C_OK;
+  if (ratio >= 0.4) return C_MID;
+  return C_SLOW;
+}
+
+function drawPill(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  color: string,
+  fontSize = 11,
+): void {
+  ctx.save();
+  ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  const m = ctx.measureText(text);
+  const padX = 6;
+  const h = fontSize + 6;
+  const w = m.width + padX * 2;
+  const rx = x - w / 2;
+  const ry = y - h / 2;
+  ctx.fillStyle = C_DARK_BG;
+  ctx.beginPath();
+  roundRectPath(ctx, rx, ry, w, h, 6);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 0.5);
+  ctx.restore();
+}
+
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+/** 1. Отрисовка скелета BlazePose (33 точки). */
+export function drawSkeletonOverlay(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  landmarks: PoseLandmark[],
+  opts?: { highlightJoints?: number[]; lineWidth?: number },
+): void {
+  if (!landmarks || landmarks.length < 29) return;
+  const lw = opts?.lineWidth ?? 2.6;
+  const hiSet = new Set(opts?.highlightJoints ?? []);
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (const [aIdx, bIdx] of POSE_CONNECTIONS) {
+    const a = landmarks[aIdx];
+    const b = landmarks[bIdx];
+    if (!visOk(a, 0.25) || !visOk(b, 0.25)) continue;
+    const pa = toPx(rect, a);
+    const pb = toPx(rect, b);
+    const minVis = Math.min(a.visibility ?? 1, b.visibility ?? 1);
+    const isFaultBone = hiSet.has(aIdx) || hiSet.has(bIdx);
+
+    ctx.strokeStyle = isFaultBone
+      ? 'rgba(239, 68, 68, 0.92)'
+      : minVis >= 0.65
+        ? 'rgba(56, 189, 248, 0.9)'
+        : 'rgba(245, 158, 11, 0.72)';
+    ctx.lineWidth = isFaultBone ? lw + 1 : lw;
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+    ctx.stroke();
+  }
+
+  // Суставы
+  const major = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+  for (const idx of major) {
+    const p = landmarks[idx];
+    if (!visOk(p, 0.25)) continue;
+    const pt = toPx(rect, p);
+    const isHi = hiSet.has(idx);
+    ctx.fillStyle = isHi ? C_SLOW : '#0b0f14';
+    ctx.strokeStyle = isHi ? '#fecaca' : '#38bdf8';
+    ctx.lineWidth = isHi ? 2.5 : 1.8;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, isHi ? 5.5 : 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 2. Отрисовка дуг углов и бейджей °. */
+function drawSingleArc(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  a: PoseLandmark | undefined,
+  b: PoseLandmark | undefined,
+  c: PoseLandmark | undefined,
+  deg: number | null | undefined,
+  color: string,
+  labelOffsetX = 0,
+): void {
+  if (deg == null || !visOk(a) || !visOk(b) || !visOk(c)) return;
+  const pa = toPx(rect, a);
+  const pb = toPx(rect, b);
+  const pc = toPx(rect, c);
+  const ang1 = Math.atan2(pa.y - pb.y, pa.x - pb.x);
+  const ang2 = Math.atan2(pc.y - pb.y, pc.x - pb.x);
+  let delta = ang2 - ang1;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+
+  const r = Math.max(14, Math.min(26, Math.min(rect.w, rect.h) * 0.055));
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pb.x, pb.y);
+  ctx.arc(pb.x, pb.y, r, ang1, ang1 + delta, delta < 0);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(pb.x, pb.y, r, ang1, ang1 + delta, delta < 0);
+  ctx.stroke();
+
+  const midAng = ang1 + delta / 2;
+  const lx = pb.x + Math.cos(midAng) * (r + 16) + labelOffsetX;
+  const ly = pb.y + Math.sin(midAng) * (r + 14);
+  drawPill(ctx, `${Math.round(deg)}°`, lx, ly, color, 10.5);
+  ctx.restore();
+}
+
+export function drawAngleArcs(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  landmarks: PoseLandmark[],
+  frame: Pick<AnalyzedVideoFrame, 'kneeDeg' | 'hipDeg' | 'trunkDeg' | 'elbowDeg' | 'ankleDeg' | 'activeSide'>,
+): void {
+  if (!landmarks || landmarks.length < 33) return;
+  const right = frame.activeSide === 'right';
+  const sh = landmarks[right ? 12 : 11];
+  const el = landmarks[right ? 14 : 13];
+  const wr = landmarks[right ? 16 : 15];
+  const hp = landmarks[right ? 24 : 23];
+  const kn = landmarks[right ? 26 : 25];
+  const ak = landmarks[right ? 28 : 27];
+  const ft = landmarks[right ? 32 : 31];
+
+  const kneeCol = frame.kneeDeg != null && frame.kneeDeg <= 100 ? C_OK : C_CYAN;
+  drawSingleArc(ctx, rect, hp, kn, ak, frame.kneeDeg, kneeCol);
+  drawSingleArc(ctx, rect, sh, hp, kn, frame.hipDeg, C_MID);
+  drawSingleArc(ctx, rect, sh, el, wr, frame.elbowDeg, C_CYAN);
+  drawSingleArc(ctx, rect, kn, ak, ft, frame.ankleDeg, C_OK, 8);
+
+  if (frame.trunkDeg != null && visOk(sh) && visOk(hp)) {
+    const pHp = toPx(rect, hp);
+    const trunkCol = frame.trunkDeg > 50 ? C_SLOW : frame.trunkDeg > 35 ? C_MID : C_OK;
+    drawPill(ctx, `корп ${Math.round(frame.trunkDeg)}°`, pHp.x + (right ? -44 : 44), pHp.y - 22, trunkCol, 10);
+  }
+}
+
+/** 3. Опорные линии: вертикальный отвес (midfoot / bar start) и уровни плеч/таза. */
+export function drawReferenceLines(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  landmarks: PoseLandmark[],
+  opts?: { plumbXNorm?: number | null },
+): void {
+  ctx.save();
+  // Вертикальный отвес
+  let plumbNorm: number | null = opts?.plumbXNorm ?? null;
+  if (plumbNorm == null && landmarks?.length >= 33) {
+    const la = landmarks[27], ra = landmarks[28], lt = landmarks[31], rt = landmarks[32];
+    const pts: PoseLandmark[] = [];
+    if (visOk(la)) pts.push(la);
+    if (visOk(ra)) pts.push(ra);
+    if (visOk(lt)) pts.push(lt);
+    if (visOk(rt)) pts.push(rt);
+    if (pts.length) plumbNorm = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+  }
+  if (plumbNorm != null) {
+    const px = rect.x + plumbNorm * rect.w;
+    ctx.strokeStyle = C_PLUMB;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(px, rect.y + 8);
+    ctx.lineTo(px, rect.y + rect.h - 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+    ctx.font = '600 9.5px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ОТВЕС', px, rect.y + rect.h - 14);
+  }
+
+  // Горизонтальный уровень таза / плеч (фронтально виден перекос)
+  if (landmarks?.length >= 25) {
+    const drawLevel = (aIdx: number, bIdx: number, col: string) => {
+      const a = landmarks[aIdx], b = landmarks[bIdx];
+      if (!visOk(a) || !visOk(b)) return;
+      const dx = Math.abs(a.x - b.x);
+      if (dx < 0.08) return; // в профиль плечи/таз совпадают — уровень не информативен
+      const pa = toPx(rect, a);
+      const pb = toPx(rect, b);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(Math.min(pa.x, pb.x) - 10, (pa.y + pb.y) / 2);
+      ctx.lineTo(Math.max(pa.x, pb.x) + 10, (pa.y + pb.y) / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    drawLevel(11, 12, 'rgba(56, 189, 248, 0.45)');
+    drawLevel(23, 24, 'rgba(245, 158, 11, 0.45)');
+  }
+  ctx.restore();
+}
+
+/** 4. Траектория штанги/кисти с цветовой шкалой скорости и сравнением Rep 1 vs Rep N. */
+export function drawBarPathOverlay(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  frames: AnalyzedVideoFrame[],
+  currentTime: number,
+  opts?: { reps?: RepSummary[]; compareReps?: boolean; drawFullPath?: boolean },
+): void {
+  const valid = frames.filter((f) => f.barSmooth || f.barNorm);
+  if (valid.length < 2) return;
+
+  const peakMs = Math.max(
+    0.35,
+    ...valid.map((f) => (f.velocityMs != null && f.velocityMs > 0 ? f.velocityMs : 0)),
+  );
+  const ptOf = (f: AnalyzedVideoFrame) => toPx(rect, (f.barSmooth || f.barNorm)!);
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // При сравнении повторов — призрачная линия 1-го повтора (пунктир)
+  if (opts?.compareReps && opts.reps && opts.reps.length >= 2) {
+    const r1 = opts.reps[0];
+    const r1Frames = valid.filter((f) => f.t >= r1.startT && f.t <= r1.endT);
+    if (r1Frames.length >= 2) {
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.52)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      r1Frames.forEach((f, i) => {
+        const p = ptOf(f);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Полный «призрачный» контур (бледный) + яркий пройденный хвост до currentTime
+  const drawRange = opts?.drawFullPath ? valid : valid.filter((f) => f.t <= currentTime + 0.04);
+  if (drawRange.length >= 2) {
+    for (let i = 1; i < drawRange.length; i++) {
+      const prev = drawRange[i - 1];
+      const cur = drawRange[i];
+      const p0 = ptOf(prev);
+      const p1 = ptOf(cur);
+      ctx.strokeStyle = velocityColor(cur.velocityMs, peakMs);
+      ctx.lineWidth = cur.velocityMs != null && cur.velocityMs < -0.05 ? 2 : 3.4;
+      if (cur.velocityMs != null && cur.velocityMs < -0.05) ctx.setLineDash([4, 4]);
+      else ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  // Маркеры мёртвых точек (sticking points)
+  if (opts?.reps?.length) {
+    for (const rep of opts.reps) {
+      if (rep.stickingT == null) continue;
+      const sf = findFrameAtTime(valid, rep.stickingT);
+      if (!sf) continue;
+      const sp = ptOf(sf);
+      ctx.save();
+      ctx.fillStyle = C_SLOW;
+      ctx.strokeStyle = '#fecaca';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y - 7);
+      ctx.lineTo(sp.x + 7, sp.y);
+      ctx.lineTo(sp.x, sp.y + 7);
+      ctx.lineTo(sp.x - 7, sp.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      drawPill(ctx, `Срыв #${rep.repIndex}`, sp.x + 36, sp.y - 10, C_SLOW, 9.5);
+    }
+  }
+
+  // Текущий бегунок грифа
+  const cur = findFrameAtTime(valid, currentTime);
+  if (cur) {
+    const cp = ptOf(cur);
+    const col = velocityColor(cur.velocityMs, peakMs);
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#0b0f14';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(cp.x, cp.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 5. Линейка 2-точковой калибровки (например, диск 45 см) + опциональная лупа. */
+export function drawCalibrationRuler(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  p1Norm: { x: number; y: number } | null,
+  p2Norm: { x: number; y: number } | null,
+  knownCm = 45,
+  sourceCanvas?: HTMLVideoElement | HTMLCanvasElement | null,
+): void {
+  if (!p1Norm && !p2Norm) return;
+  ctx.save();
+  if (p1Norm) {
+    const a = toPx(rect, p1Norm);
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#0b0f14';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (p1Norm && p2Norm) {
+    const a = toPx(rect, p1Norm);
+    const b = toPx(rect, p2Norm);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawPill(ctx, `${knownCm} см`, (a.x + b.x) / 2, (a.y + b.y) / 2 - 16, '#fbbf24', 11);
+  }
+  // Зум-лупа в верхнем левом углу для точного попадания в край блина пальцем
+  const focus = p2Norm || p1Norm;
+  if (focus && sourceCanvas) {
+    const r = 38;
+    const lx = rect.x + r + 12;
+    const ly = rect.y + r + 12;
+    const sw =
+      sourceCanvas instanceof HTMLVideoElement
+        ? sourceCanvas.videoWidth || rect.w
+        : sourceCanvas.width || rect.w;
+    const sh =
+      sourceCanvas instanceof HTMLVideoElement
+        ? sourceCanvas.videoHeight || rect.h
+        : sourceCanvas.height || rect.h;
+    const cropR = Math.max(18, Math.min(sw, sh) * 0.08);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#000';
+    ctx.fillRect(lx - r, ly - r, r * 2, r * 2);
+    try {
+      ctx.drawImage(
+        sourceCanvas,
+        focus.x * sw - cropR,
+        focus.y * sh - cropR,
+        cropR * 2,
+        cropR * 2,
+        lx - r,
+        ly - r,
+        r * 2,
+        r * 2,
+      );
+    } catch { /* ignore */ }
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(lx - 10, ly);
+    ctx.lineTo(lx + 10, ly);
+    ctx.moveTo(lx, ly - 10);
+    ctx.lineTo(lx, ly + 10);
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const PHASE_RU: Record<string, string> = {
+  concentric: 'ПОДЪЁМ',
+  eccentric: 'ОПУСКАНИЕ',
+  bottom: 'НИЗ',
+  idle: 'ПАУЗА',
+};
+
+/** 6. Компактный телеметрический HUD поверх кадра. */
+export function drawHudOverlay(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  frame: AnalyzedVideoFrame | null,
+  opts?: { cue?: string | null; title?: string },
+): void {
+  if (!frame) return;
+  ctx.save();
+  const phaseLabel = PHASE_RU[frame.phase] || '';
+  const velText =
+    frame.velocityMs != null ? `${frame.velocityMs >= 0 ? '+' : ''}${frame.velocityMs.toFixed(2)} м/с` : '—';
+  const angParts: string[] = [];
+  if (frame.kneeDeg != null) angParts.push(`кол ${Math.round(frame.kneeDeg)}°`);
+  if (frame.trunkDeg != null) angParts.push(`корп ${Math.round(frame.trunkDeg)}°`);
+  if (frame.elbowDeg != null) angParts.push(`лок ${Math.round(frame.elbowDeg)}°`);
+
+  const topText = [opts?.title, phaseLabel, velText].filter(Boolean).join(' · ');
+  drawPill(ctx, topText, rect.x + rect.w / 2, rect.y + 18, frame.phase === 'concentric' ? C_OK : C_CYAN, 11);
+
+  if (angParts.length) {
+    drawPill(ctx, angParts.join(' · '), rect.x + rect.w / 2, rect.y + 42, 'rgba(148,163,184,0.8)', 10);
+  }
+  if (opts?.cue) {
+    drawPill(ctx, opts.cue, rect.x + rect.w / 2, rect.y + rect.h - 26, C_MID, 10.5);
+  }
+  ctx.restore();
+}
+
+/** Единый вызов отрисовки всех активных слоёв на canvas. */
+export function renderAnalysisOverlay(
+  ctx: CanvasRenderingContext2D,
+  canvasW: number,
+  canvasH: number,
+  videoW: number,
+  videoH: number,
+  frames: AnalyzedVideoFrame[],
+  currentTime: number,
+  layers: OverlayLayerFlags,
+  opts?: {
+    reps?: RepSummary[];
+    title?: string;
+    cue?: string | null;
+    highlightJoints?: number[];
+    calibP1?: { x: number; y: number } | null;
+    calibP2?: { x: number; y: number } | null;
+    calibCm?: number;
+    sourceEl?: HTMLVideoElement | HTMLCanvasElement | null;
+    drawFullPath?: boolean;
+  },
+): ContainRect {
+  ctx.clearRect(0, 0, canvasW, canvasH);
+  const rect = computeContainRect(canvasW, canvasH, videoW, videoH);
+  const frame = findFrameAtTime(frames, currentTime);
+
+  if (layers.plumb) {
+    const startBar = frames.find((f) => f.barSmooth || f.barNorm);
+    drawReferenceLines(ctx, rect, frame?.landmarks ?? [], {
+      plumbXNorm: startBar ? (startBar.barSmooth || startBar.barNorm)!.x : null,
+    });
+  }
+  if (layers.barPath && frames.length >= 2) {
+    drawBarPathOverlay(ctx, rect, frames, currentTime, {
+      reps: opts?.reps,
+      compareReps: layers.compareReps,
+      drawFullPath: opts?.drawFullPath,
+    });
+  }
+  if (layers.skeleton && frame?.landmarks?.length) {
+    drawSkeletonOverlay(ctx, rect, frame.landmarks, { highlightJoints: opts?.highlightJoints });
+  }
+  if (layers.angles && frame?.landmarks?.length) {
+    drawAngleArcs(ctx, rect, frame.landmarks, frame);
+  }
+  if (layers.hud && frame) {
+    drawHudOverlay(ctx, rect, frame, { title: opts?.title, cue: opts?.cue });
+  }
+  if (opts?.calibP1 || opts?.calibP2) {
+    drawCalibrationRuler(ctx, rect, opts.calibP1 ?? null, opts.calibP2 ?? null, opts.calibCm ?? 45, opts.sourceEl);
+  }
+  return rect;
+}
+
+/**
+ * 7. Генерирует 4-панельную PNG-карточку ключевых фаз (Старт / Низ / Срыв / Финиш)
+ * со скелетом, дугами углов, траекторией и метриками для сохранения/отправки.
+ */
+export async function renderKeyframesSummaryPng(
+  video: HTMLVideoElement,
+  frames: AnalyzedVideoFrame[],
+  reps: RepSummary[],
+  opts?: { title?: string; footer?: string },
+): Promise<Blob | null> {
+  if (!frames.length || !Number.isFinite(video.duration) || video.duration <= 0) return null;
+  const r0 = reps[0];
+  const keyframes: Array<{ label: string; t: number }> = r0
+    ? [
+        { label: 'Старт', t: r0.startT },
+        { label: 'Низ', t: r0.bottomT },
+        { label: 'Мёртвая точка', t: r0.stickingT ?? (r0.bottomT + r0.endT) / 2 },
+        { label: 'Финиш', t: r0.endT },
+      ]
+    : [
+        { label: 'Кадр 1', t: frames[0].t },
+        { label: 'Кадр 2', t: frames[Math.floor(frames.length * 0.33)].t },
+        { label: 'Кадр 3', t: frames[Math.floor(frames.length * 0.66)].t },
+        { label: 'Финиш', t: frames[frames.length - 1].t },
+      ];
+
+  const tileW = 360;
+  const tileH = 420;
+  const headerH = 52;
+  const footerH = 44;
+  const gap = 8;
+  const outW = tileW * 2 + gap * 3;
+  const outH = headerH + tileH * 2 + gap * 3 + footerH;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#0b0f14';
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 20px system-ui, sans-serif';
+  ctx.fillText(opts?.title || 'Видео-разбор техники', gap + 4, 34);
+
+  const prevTime = video.currentTime;
+  const vw = video.videoWidth || 360;
+  const vh = video.videoHeight || 640;
+
+  for (let i = 0; i < keyframes.length; i++) {
+    const kf = keyframes[i];
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const tx = gap + col * (tileW + gap);
+    const ty = headerH + gap + row * (tileH + gap);
+
+    // eslint-disable-next-line no-await-in-loop
+    await seekVideoTo(video, kf.t, 600);
+    ctx.save();
+    ctx.beginPath();
+    roundRectPath(ctx, tx, ty, tileW, tileH, 10);
+    ctx.clip();
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(tx, ty, tileW, tileH);
+
+    const rect = computeContainRect(tileW, tileH, vw, vh);
+    const shiftedRect = { x: tx + rect.x, y: ty + rect.y, w: rect.w, h: rect.h };
+    try {
+      ctx.drawImage(video, shiftedRect.x, shiftedRect.y, shiftedRect.w, shiftedRect.h);
+    } catch { /* ignore */ }
+
+    const frame = findFrameAtTime(frames, kf.t);
+    drawReferenceLines(ctx, shiftedRect, frame?.landmarks ?? []);
+    drawBarPathOverlay(ctx, shiftedRect, frames, kf.t, { reps, drawFullPath: i === 3 });
+    if (frame?.landmarks?.length) {
+      drawSkeletonOverlay(ctx, shiftedRect, frame.landmarks);
+      drawAngleArcs(ctx, shiftedRect, frame.landmarks, frame);
+    }
+    drawPill(ctx, `${kf.label} · ${kf.t.toFixed(2)}с`, tx + tileW / 2, ty + 20, C_CYAN, 12);
+    ctx.restore();
+  }
+
+  try { video.currentTime = prevTime; } catch { /* ignore */ }
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.fillText(opts?.footer || 'Разбор сгенерирован локально · 2D-оценка (не LPT)', gap + 4, outH - 16);
+
+  return new Promise<Blob | null>((resolve) => {
+    try {
+      canvas.toBlob((blob) => resolve(blob), 'image/png');
+    } catch {
+      resolve(null);
+    }
+  });
+}

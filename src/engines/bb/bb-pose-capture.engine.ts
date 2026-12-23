@@ -1,16 +1,14 @@
 /**
  * bb-pose-capture.engine.ts — BB-G-05: кадры видео → лендмарки BlazePose → сводка метрик.
  *
- * Один загрузчик модели на приложение (`getPoseLandmarker` из cv/pose-engine): модель
- * ~5.5 МБ + WASM грузятся один раз, второй экземпляр не создаётся.
- *
- * Разбор идёт по кадрам видеоэлемента (не по live-потоку): в АПК видео снимается
- * системной камерой через `<input capture="environment">`, затем открывается на весь
- * экран и разбирается уже готовый файл — так работает и в WebView, где getUserMedia
- * часто недоступен. Детектор можно подменить (тесты/офлайн-повтор), поэтому вся
- * геометрия проверяется без реальной модели.
+ * Использует единый `getPoseLandmarker()` + `nextPoseTimestampMs()` из `cv/pose-engine`
+ * и безопасный `sampleVideoFrames()` из `cv/video-frame-sampler`:
+ * - нет коллизий timestamp с другими хабами;
+ * - нет искажения пропорций 9:16;
+ * - нет передачи сырого HTMLVideoElement в WebView hardware texture.
  */
-import { getPoseLandmarker } from '../cv/pose-engine';
+import { getPoseLandmarker, nextPoseTimestampMs } from '../cv/pose-engine';
+import { sampleVideoFrames, waitForVideoMetadata } from '../cv/video-frame-sampler';
 import {
   summarizeBbPose,
   type BbPoseLandmark,
@@ -21,14 +19,14 @@ import {
 /** Детектор: элемент + метка времени (мс, монотонно растёт) → 33 лендмарка или null. */
 export type BbPoseDetector = (el: HTMLVideoElement | HTMLCanvasElement, tsMs: number) => BbPoseLandmark[] | null;
 
-/** Загружает модель. `null` — модель/ассеты недоступны (офлайн, нет WASM) — это не ошибка разбора. */
+/** Загружает модель. `null` — модель/ассеты недоступны (офлайн, нет WASM). */
 export async function createBbPoseDetector(): Promise<BbPoseDetector | null> {
   try {
     const lm = await getPoseLandmarker();
     if (!lm) return null;
     return (el, tsMs) => {
       try {
-        const res = lm.detectForVideo(el as any, tsMs);
+        const res = lm.detectForVideo(el as any, nextPoseTimestampMs(tsMs));
         const p = res?.landmarks?.[0];
         return Array.isArray(p) && p.length >= 33 ? (p as BbPoseLandmark[]) : null;
       } catch {
@@ -41,78 +39,106 @@ export async function createBbPoseDetector(): Promise<BbPoseDetector | null> {
 }
 
 export interface BbPoseAnalyzeOptions {
-  /** Подмена детектора (тесты). */
   detect?: BbPoseDetector;
-  /** Уже собранные кадры — пропускаем DOM целиком (live-режим, повторный расчёт). */
   frames?: BbPoseLandmark[][];
-  /** Максимум кадров на разбор (по умолчанию 32 — хватает на 5 повторов). */
   maxFrames?: number;
   onProgress?: (pct: number) => void;
+  signal?: AbortSignal;
 }
 
-let lastVideoTsMs = 0;
+export interface BbPoseDetailedResult {
+  status: 'ok' | 'noModel' | 'badVideo';
+  summary: BbPoseSummary | null;
+  frames: BbPoseLandmark[][];
+  frameTimes: number[];
+  videoSize: { w: number; h: number };
+}
 
 /**
- * Разбор видеоэлемента: семплирует кадры (≈3/с, 8–32 кадра) и считает сводку.
- * `null` — модель недоступна или видео без длительности; `summary.quality='none'` —
- * модель отработала, но позы в кадре нет (это разные сообщения для пользователя).
+ * Детальный разбор с возвратом покадровых лендмарков и таймкодов (для `<canvas>`-оверлея).
+ * Разделяет `'noModel'` и `'badVideo'`, чтобы UI не вводил пользователя в заблуждение.
  */
+export async function analyzeBbPoseVideoDetailed(
+  video: HTMLVideoElement,
+  view: BbPoseView,
+  opts: BbPoseAnalyzeOptions = {},
+): Promise<BbPoseDetailedResult> {
+  if (opts.frames?.length) {
+    opts.onProgress?.(100);
+    return {
+      status: 'ok',
+      summary: summarizeBbPose(opts.frames, view),
+      frames: opts.frames,
+      frameTimes: opts.frames.map((_, i) => i * 0.2),
+      videoSize: { w: video.videoWidth || 640, h: video.videoHeight || 480 },
+    };
+  }
+
+  const ready = await waitForVideoMetadata(video);
+  const duration = Number(video.duration);
+  if (!ready || !Number.isFinite(duration) || duration <= 0) {
+    return { status: 'badVideo', summary: null, frames: [], frameTimes: [], videoSize: { w: 0, h: 0 } };
+  }
+
+  const detect = opts.detect ?? (await createBbPoseDetector());
+  if (!detect) {
+    return { status: 'noModel', summary: null, frames: [], frameTimes: [], videoSize: { w: 0, h: 0 } };
+  }
+
+  const frames: BbPoseLandmark[][] = [];
+  const frameTimes: number[] = [];
+  let videoSize = { w: video.videoWidth || 640, h: video.videoHeight || 480 };
+
+  const sampled = await sampleVideoFrames(
+    video,
+    ({ t, width, height, canvas }) => {
+      videoSize = { w: width, h: height };
+      const tsMs = nextPoseTimestampMs();
+      const lm = detect(canvas, tsMs);
+      frames.push(lm ?? []);
+      frameTimes.push(t);
+    },
+    {
+      maxDim: 640,
+      targetFps: Math.max(3, Math.min(8, (opts.maxFrames ?? 48) / Math.max(1, duration))),
+      maxFrames: opts.maxFrames ?? 48,
+      minFrames: 8,
+      onProgress: opts.onProgress,
+      signal: opts.signal,
+    },
+  );
+
+  // Fallback для jsdom/офлайн-тестов, где 2D canvas недоступен, а детектор передан явно.
+  if (sampled.sampled === 0 && opts.detect) {
+    const count = Math.min(opts.maxFrames ?? 32, Math.max(8, Math.round(duration * 3)));
+    for (let i = 0; i < count; i++) {
+      const t = (duration * (i + 0.5)) / count;
+      try { video.currentTime = t; } catch { /* ignore */ }
+      const tsMs = nextPoseTimestampMs();
+      const lm = detect(video, tsMs);
+      frames.push(lm ?? []);
+      frameTimes.push(t);
+      opts.onProgress?.(Math.round(((i + 1) / count) * 100));
+    }
+  }
+
+  return {
+    status: 'ok',
+    summary: summarizeBbPose(frames.length ? frames : [[]], view),
+    frames,
+    frameTimes,
+    videoSize,
+  };
+}
+
+/** Обратно совместимая обёртка для существующих вызовов и тестов. */
 export async function analyzeBbPoseVideo(
   video: HTMLVideoElement,
   view: BbPoseView,
   opts: BbPoseAnalyzeOptions = {},
 ): Promise<BbPoseSummary | null> {
-  if (opts.frames?.length) {
-    opts.onProgress?.(100);
-    return summarizeBbPose(opts.frames, view);
-  }
-  const detect = opts.detect ?? (await createBbPoseDetector());
-  if (!detect) return null;
-
-  const duration = Number(video.duration);
-  if (!Number.isFinite(duration) || duration <= 0) return null;
-
-  const maxFrames = opts.maxFrames ?? 32;
-  const sampleCount = Math.min(maxFrames, Math.max(8, Math.round(duration * 3)));
-  const frames: BbPoseLandmark[][] = [];
-  const videoBaseTsMs = Math.max(lastVideoTsMs + 1, 1);
-
-  for (let i = 0; i < sampleCount; i++) {
-    const t = (duration * (i + 0.5)) / sampleCount;
-    try {
-      video.currentTime = t;
-      // eslint-disable-next-line no-await-in-loop
-      await new Promise<void>((res) => {
-        let settled = false;
-        const onSeek = () => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          video.removeEventListener('seeked', onSeek);
-          res();
-        };
-        const timer = setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          video.removeEventListener('seeked', onSeek);
-          res();
-        }, 350);
-        video.addEventListener('seeked', onSeek);
-      });
-      const tsMs = Math.max(lastVideoTsMs + 1, videoBaseTsMs + Math.round(t * 1000));
-      lastVideoTsMs = tsMs;
-      const lm = detect(video, tsMs);
-      frames.push(lm ?? []);
-    } catch {
-      frames.push([]);
-      // Битой кадр не должен ронять весь разбор — просто меньше кадров.
-    }
-    opts.onProgress?.(Math.round(((i + 1) / sampleCount) * 100));
-  }
-
-  // Кадров нет вовсе — отдаём сводку с quality:'none' и честной причиной,
-  // а не null: null зарезервирован за «модель не загрузилась».
-  return summarizeBbPose(frames.length ? frames : [[]], view);
+  const res = await analyzeBbPoseVideoDetailed(video, view, opts);
+  return res.summary;
 }
 
 /** Полный разбор по уже собранным кадрам (live-камера: кадры копятся в UI). */
@@ -121,16 +147,24 @@ export function analyzeBbPoseFrames(frames: BbPoseLandmark[][], view: BbPoseView
 }
 
 /** Гиды съёмки — те же требования, что в VIDEO_GUIDE, но по ракурсам и с «почему». */
-export const BB_POSE_VIDEO_GUIDE: Record<BbPoseView, {
-  title: string; cam: string; dist: string; height: string; markers: string[]; bad: string[];
-}> = {
+export const BB_POSE_VIDEO_GUIDE: Record<
+  BbPoseView,
+  {
+    title: string;
+    cam: string;
+    dist: string;
+    height: string;
+    markers: string[];
+    bad: string[];
+  }
+> = {
   front: {
     title: 'Присед с руками вверх — строго спереди',
     cam: 'Фронтально на уровне таза, телефон ровно (без наклона)',
     dist: '2.5–3.5 м, весь силуэт от кистей до стоп',
-    height: 'Уровень таза (≈0.8–0.9 м), штатив',
-    markers: ['Колени и стопы видны одновременно', 'Стойка шире плеч, носки чуть наружу', 'Кисти над головой в кадре'],
-    bad: ['Диагональ >15° — вальгус считается по проекции', 'Съёмка сверху/снизу — искажает ширину стойки', 'Стопы вне кадра — стойка не измеряется'],
+    height: 'Уровень таза (штатив/полка); без рук в движении',
+    markers: ['Колени над 2–3 пальцем', 'Таз горизонтально', 'Плечи не перекошены', 'Палка/руки над стопой'],
+    bad: ['Съёмка сбоку или сверху', 'Обрезаны стопы/кисти', 'Широкий угол вплотную'],
   },
   side: {
     title: 'Присед с руками вверх — строго сбоку',

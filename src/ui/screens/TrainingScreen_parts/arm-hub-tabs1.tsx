@@ -574,15 +574,17 @@ export function ArmPoseVideoCard({
     setMsg('');
     setBusy(true);
     try {
-      const { getPoseLandmarker } = await import('../../../engines/cv/pose-engine');
+      const { getPoseLandmarker, nextPoseTimestampMs } = await import('../../../engines/cv/pose-engine');
+      const { waitForVideoMetadata } = await import('../../../engines/cv/video-frame-sampler');
       const lm = await getPoseLandmarker();
       if (!lm) {
         onSummary(null);
         setMsg('Модель позы не загрузилась — не удалось распознать углы.');
         return;
       }
+      const ready = await waitForVideoMetadata(v);
       const duration = Number(v.duration);
-      if (!Number.isFinite(duration) || duration <= 0) {
+      if (!ready || !Number.isFinite(duration) || duration <= 0) {
         onSummary(null);
         setMsg('Видео ещё не готово к разбору (нет длительности) — не удалось распознать углы.');
         return;
@@ -611,7 +613,7 @@ export function ArmPoseVideoCard({
           if (!seeked) continue;
           // Страховка от «seeked пришёл, а кадр ещё старый»: сравниваем время.
           if (Math.abs(Number(v.currentTime) - t) > 0.35) continue;
-          const out = lm.detectForVideo(v, performance.now());
+          const out = lm.detectForVideo(v, nextPoseTimestampMs());
           const landmarks = out?.landmarks?.[0];
           if (Array.isArray(landmarks) && landmarks.length) frames.push(landmarks as PosePoint[]);
         } catch {
@@ -639,6 +641,7 @@ export function ArmPoseVideoCard({
         ref={fileRef}
         type="file"
         accept="video/*"
+        capture="environment"
         data-arm="pose-pick"
         tabIndex={-1}
         aria-hidden="true"

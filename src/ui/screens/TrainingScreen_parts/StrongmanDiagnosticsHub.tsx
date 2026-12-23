@@ -2113,8 +2113,8 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               <div style={{ padding:'12px 12px', borderRadius:14, background: swayCm!=null ? 'rgba(59,130,246,0.08)' : '#0a1629', border:'1px solid #1f3a5f', fontSize:12, color:'#fff' }}>Поправка Энода (Enode): было {swayCm ?? '—'} см → стало {enodeCorrected ?? '—'} см<br/><span style={{ fontSize:10, color:'#fff' }}>{swayCm ?? 0} ×1.08 −0.45 = {enodeCorrected ?? 0}</span></div>
               <div style={{ padding:'12px 12px', borderRadius:14, background:'rgba(59,130,246,0.07)', border:'1px solid rgba(59,130,246,0.16)', fontSize:12, color:'#fff' }}>Сетка: yoke 1.30/1.00<br/>farmers 1.40/1.10<br/>stone 0.45/0.30<br/>log 0.32/0.20 м/с — стоп при &lt;stopMin</div>
             </div>
-            <details style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
-              <summary style={{ padding:'12px 14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:48, display:'flex', alignItems:'center' }}>📷 Видеоуглы с телефона (съёмка → точки → таблица)</summary>
+            <details open style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
+              <summary style={{ padding:'12px 14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:48, display:'flex', alignItems:'center' }}>📷 Видеоуглы с телефона (авто-скелет и точки → таблица)</summary>
               <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column' }}>
                 <StrongmanVideoGoniometer
                   lift={state.poseLift}

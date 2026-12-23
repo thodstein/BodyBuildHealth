@@ -102,10 +102,14 @@ export function parseKinoveaCSV(csv: string): BarPoint[] | null {
   const yMin = Math.min(...rawYs), yMaxR = Math.max(...rawYs);
   // если y увеличивается со временем в первой половине (бар идёт вверх, но Kinovea y вниз) → инверсия уже? Проверим: первая точка y ~ high (t0), середина y ~ low (высокий полёт)?? У Kinovea Y вниз: внизу экрана y большой, вверху маленький. Бар внизу → y большой, вверху → y маленький — Y уменьшается при подъёме. У нас ожидается наоборот. Поэтому инвертируем: y' = (yMaxR - y) или -y.
   // Используем y' = yMaxR - y + yMin  → чтобы min → 0
-  const needsInvert = (()=> {
-    // эвристика: если y в середине меньше чем в начале (подъём) — Kinovea mode, надо инвертировать
-    const mid = raw[Math.floor(raw.length/2)]?.y ?? rawYs[0];
-    return mid < rawYs[0] && rawYs[0] - mid > 5; // >5см разница
+  const needsInvert = (() => {
+    const mid = raw[Math.floor(raw.length / 2)]?.y ?? rawYs[0];
+    const last = raw[raw.length - 1]?.y ?? rawYs[0];
+    // Подъём сначала (тяга/рывок/взятие): в Kinovea Y вниз, середина/пик МЕНЬШЕ старта.
+    if (mid < rawYs[0] && rawYs[0] - mid > 5) return true;
+    // Присед/жим (сначала вниз): в Kinovea Y вниз, середина (низ) БОЛЬШЕ старта и финиша.
+    if (mid > rawYs[0] + 5 && mid > last + 5) return true;
+    return false;
   })();
   for (const r of raw) {
     let yHeight = r.y;
@@ -126,20 +130,34 @@ export function parseKinoveaCSV(csv: string): BarPoint[] | null {
   return pts.length >= 2 ? pts : null;
 }
 
-// 12Hz Butterworth low-pass (1st order, fs ~30-60) — single pole, щадящий чтобы не резать yMax >15% (PLOS 80см→68см было)
+// Zero-phase forward-backward EMA low-pass (без фазового сдвига; щадящий fc=12Гц)
 function butterworth12Hz(points: BarPoint[], fps = 30): BarPoint[] {
   if (!points || points.length < 3) return points;
-  const fc = 12; const dt = 1/fps;
-  const RC = 1/(2*Math.PI*fc);
-  const alpha = dt/(RC+dt); // ~0.71 при 30fps
-  const out: BarPoint[] = [];
-  let prevX = points[0].x, prevY = points[0].y;
-  for (let i=0;i<points.length;i++) {
-    const rawX = points[i].x, rawY = points[i].y;
-    const fX = prevX + alpha*(rawX - prevX);
-    const fY = prevY + alpha*(rawY - prevY);
-    out.push({ x: fX, y: fY, t: points[i].t });
-    prevX = fX; prevY = fY;
+  const fc = 12;
+  const dt = 1 / Math.max(10, fps);
+  const RC = 1 / (2 * Math.PI * fc);
+  const alpha = Math.min(0.9, Math.max(0.25, dt / (RC + dt)));
+  // Прямой проход
+  const fwd: BarPoint[] = new Array(points.length);
+  let prevX = points[0].x;
+  let prevY = points[0].y;
+  for (let i = 0; i < points.length; i++) {
+    const fX = i === 0 ? points[0].x : prevX + alpha * (points[i].x - prevX);
+    const fY = i === 0 ? points[0].y : prevY + alpha * (points[i].y - prevY);
+    fwd[i] = { x: fX, y: fY, t: points[i].t };
+    prevX = fX;
+    prevY = fY;
+  }
+  // Обратный проход (компенсирует фазовый лаг)
+  const out: BarPoint[] = new Array(points.length);
+  prevX = fwd[fwd.length - 1].x;
+  prevY = fwd[fwd.length - 1].y;
+  for (let i = fwd.length - 1; i >= 0; i--) {
+    const bX = i === fwd.length - 1 ? fwd[i].x : prevX + alpha * (fwd[i].x - prevX);
+    const bY = i === fwd.length - 1 ? fwd[i].y : prevY + alpha * (fwd[i].y - prevY);
+    out[i] = { x: bX, y: bY, t: fwd[i].t };
+    prevX = bX;
+    prevY = bY;
   }
   return out;
 }
@@ -318,7 +336,7 @@ export function segmentBarReps(
     if (amplitude < prom) continue;
     const durationMs = Math.round((points[b].t - points[a].t) * 1000);
     if (!(durationMs >= minRepMs)) continue;
-    const slice = points.slice(a, b + 1);
+    const slice = filtered.slice(a, b + 1);
     const m = analyzeBarTracking(slice);
     if (!m) continue;
     // Средняя скорость концентрической фазы: амплитуда (см) / время (с) → м/с.
@@ -427,7 +445,13 @@ export function saveBarTracking(result: BarTrackingResult): void {
   try {
     const raw = localStorage.getItem(LS_KEY_BAR);
     const arr: BarTrackingResult[] = raw ? JSON.parse(raw) : [];
-    arr.push({ ...result, points: result.points.slice(0, 20) }); // кап точек
+    const maxPts = 240;
+    let pts = result.points;
+    if (pts.length > maxPts) {
+      const step = (pts.length - 1) / (maxPts - 1);
+      pts = Array.from({ length: maxPts }, (_, i) => result.points[Math.round(i * step)]);
+    }
+    arr.push({ ...result, points: pts });
     while (arr.length > 20) arr.shift();
     localStorage.setItem(LS_KEY_BAR, JSON.stringify(arr));
   } catch {}
@@ -1109,8 +1133,12 @@ export function heatSummary(points: BarPoint[]): HeatSummary | null {
   if (!segs.length) return null;
   const slow = segs.filter((s) => s.level === 'slow').length;
   const fast = segs.filter((s) => s.level === 'fast').length;
-  let worst = segs[0];
-  for (const s of segs) if (s.speed < worst.speed) worst = s;
+  // Ищем точку срыва строго внутри концентрического подъёма (y2 > y1, скорость > 5 см/с),
+  // а не в статической паузе (где speed ≈ 0).
+  const conc = segs.filter((s) => s.y2 >= s.y1 && s.speed > 5);
+  const pool = conc.length >= 3 ? conc.slice(1, conc.length - 1) : conc.length ? conc : segs;
+  let worst = pool[0];
+  for (const s of pool) if (s.speed < worst.speed) worst = s;
   return {
     segments: segs.length,
     slowPct: Math.round((slow / segs.length) * 100),

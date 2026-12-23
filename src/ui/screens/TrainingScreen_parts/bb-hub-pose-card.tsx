@@ -15,17 +15,25 @@
  *  - Состояние результата живёт в хабе (проп `saved`): переключение табов его не теряет.
  */
 import { copyOrShareText } from '../../../core/apk-share';
+import { registerBackInterceptor } from '../../../core/native-bridge';
 import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { isNativeApp } from '../../../core/app-platform';
 import {
   analyzeBbPoseFrames,
   analyzeBbPoseVideo,
+  analyzeBbPoseVideoDetailed,
   createBbPoseDetector,
   BB_POSE_STATUS_RU,
   BB_POSE_VIDEO_GUIDE,
   type BbPoseDetector,
 } from '../../../engines/bb/bb-pose-capture.engine';
+import {
+  computeContainRect,
+  drawReferenceLines,
+  drawSkeletonOverlay,
+} from '../../../engines/cv/video-overlay-renderer';
+import { releaseVideoElement } from '../../../engines/cv/video-frame-sampler';
 import {
   BB_POSE_2D_NOTE,
   BB_POSE_APPLY_NOTE,
@@ -154,6 +162,83 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
     setLive(false);
   };
 
+  const stageCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const poseFramesRef = useRef<{ frames: BbPoseLandmark[][]; times: number[]; vw: number; vh: number } | null>(null);
+
+  const drawStageOverlay = (lm?: BbPoseLandmark[] | null) => {
+    const v = stageVideoRef.current;
+    const c = stageCanvasRef.current;
+    if (!v || !c) return;
+    const box = c.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return;
+    const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+    const tw = Math.round(box.width * dpr);
+    const th = Math.round(box.height * dpr);
+    if (c.width !== tw || c.height !== th) {
+      c.width = tw;
+      c.height = th;
+    }
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, box.width, box.height);
+    const vw = v.videoWidth || poseFramesRef.current?.vw || box.width;
+    const vh = v.videoHeight || poseFramesRef.current?.vh || box.height;
+    const contain = computeContainRect(box.width, box.height, vw, vh);
+    let activeLm = lm ?? null;
+    if (!activeLm && poseFramesRef.current?.frames.length) {
+      const pf = poseFramesRef.current;
+      const t = v.currentTime || 0;
+      let best = 0;
+      let bestDiff = Infinity;
+      for (let i = 0; i < pf.times.length; i++) {
+        const diff = Math.abs(pf.times[i] - t);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = i;
+        }
+      }
+      activeLm = pf.frames[best] ?? null;
+    }
+    if (activeLm && activeLm.length >= 29) {
+      drawReferenceLines(ctx, contain, activeLm);
+      drawSkeletonOverlay(ctx, contain, activeLm);
+    }
+    ctx.restore();
+  };
+
+  useEffect(() => {
+    if (!stage) return;
+    return registerBackInterceptor(() => {
+      closeStage();
+      return true;
+    });
+  }, [stage]);
+
+  useEffect(() => {
+    if (stage !== 'file') return;
+    const v = stageVideoRef.current;
+    if (!v) return;
+    let raf = 0;
+    const loop = () => {
+      drawStageOverlay();
+      if (!v.paused) raf = requestAnimationFrame(loop);
+    };
+    const onPlay = () => loop();
+    const onSeek = () => drawStageOverlay();
+    v.addEventListener('play', onPlay);
+    v.addEventListener('seeked', onSeek);
+    v.addEventListener('pause', onSeek);
+    drawStageOverlay();
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      v.removeEventListener('play', onPlay);
+      v.removeEventListener('seeked', onSeek);
+      v.removeEventListener('pause', onSeek);
+    };
+  }, [stage]);
+
   const closeStage = () => {
     if (stage === 'live') stopLive();
     setStage(null);
@@ -162,6 +247,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
   const handleFile = (f: File | null) => {
     if (!f) return;
     setStatus('');
+    poseFramesRef.current = null;
     if (fileUrlRef.current) { try { URL.revokeObjectURL(fileUrlRef.current); } catch {} }
     const url = URL.createObjectURL(f);
     fileUrlRef.current = url;
@@ -170,13 +256,34 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
   };
 
   const runAnalysis = async () => {
-    const v = videoRef.current;
+    const v = (stage === 'file' ? stageVideoRef.current : videoRef.current) || videoRef.current || stageVideoRef.current;
     if (!v) return;
     setBusy(true);
     setProgress(0);
     setStatus(BB_POSE_STATUS_RU.busy);
     try {
-      const s = await analyzeVideo(v, view, { onProgress: (p: number) => setProgress(Math.max(0, Math.min(100, Math.round(p)))) });
+      const onProg = (p: number) => setProgress(Math.max(0, Math.min(100, Math.round(p))));
+      let s: BbPoseSummary | null = null;
+      if (props.analyzeVideo) {
+        s = await analyzeVideo(v, view, { onProgress: onProg });
+      } else {
+        const det = await analyzeBbPoseVideoDetailed(v, view, { onProgress: onProg });
+        if (det.status === 'badVideo') {
+          setStatus(BB_POSE_STATUS_RU.badVideo);
+          setToast?.(BB_POSE_STATUS_RU.badVideo);
+          return;
+        }
+        s = det.summary;
+        if (det.frames.length) {
+          poseFramesRef.current = {
+            frames: det.frames,
+            times: det.frameTimes,
+            vw: det.videoSize.w,
+            vh: det.videoSize.h,
+          };
+          drawStageOverlay();
+        }
+      }
       if (!s) {
         setStatus(BB_POSE_STATUS_RU.noModel);
         setToast?.(BB_POSE_STATUS_RU.noModel);
@@ -220,6 +327,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
         if (lm) {
           liveFramesRef.current.push(lm);
           setLivePosed(liveFramesRef.current.length);
+          drawStageOverlay(lm);
         }
       }, 300);
     } catch {
@@ -230,6 +338,8 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
   const stopLiveAndAnalyze = () => {
     const frames = liveFramesRef.current.slice();
     stopLive();
+    setStage(null);
+    releaseVideoElement(stageVideoRef.current);
     if (!frames.length) {
       setStatus(BB_POSE_STATUS_RU.noPose);
       return;
@@ -396,7 +506,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
             </div>
             <button type="button" data-bb="pose-stage-close" aria-label="Закрыть видео" onClick={closeStage} style={btn('rgba(255,255,255,0.1)', 'rgba(255,255,255,0.2)', 'var(--text, #fff)')}>✕</button>
           </div>
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <video
               ref={stageVideoRef}
               autoPlay
@@ -405,8 +515,15 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
               controls={stage === 'file'}
               style={{ width: '100%', height: '100%', objectFit: 'contain', background: 'var(--bb-tint-000, #000)' }}
             />
+            <canvas
+              ref={stageCanvasRef}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+            />
           </div>
           <div style={{ padding: 12, paddingBottom: 'max(16px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 8, background: 'linear-gradient(0deg, rgba(0,0,0,0.92), rgba(0,0,0,0))' }}>
+            {status && (
+              <div role="status" style={{ fontSize: 11.5, color: ERR, textAlign: 'center', fontWeight: 700 }}>{status}</div>
+            )}
             {stage === 'live' && (
               <button type="button" data-bb="pose-stage-stop" onClick={stopLiveAndAnalyze} style={btn('rgba(239,68,68,0.2)', 'rgba(239,68,68,0.4)', 'var(--text, #fff)')}>⏹ Стоп и разобрать</button>
             )}
@@ -414,6 +531,11 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
               <button type="button" data-bb="pose-stage-analyze" onClick={runAnalysis} disabled={busy} style={btn('rgba(0,230,138,0.2)', 'rgba(0,230,138,0.45)', 'var(--text, #fff)')}>
                 {busy ? `⏳ Разбор… ${progress}%` : '🔍 Разобрать видео'}
               </button>
+            )}
+            {lines.length > 0 && (
+              <div style={{ fontSize: 11, color: ACCENT, textAlign: 'center', lineHeight: 1.4 }}>
+                {lines.slice(0, 3).join(' · ')}
+              </div>
             )}
             <div style={{ fontSize: 10, color: 'var(--text, #fff)', textAlign: 'center', lineHeight: 1.4 }}>{guide.cam} · {guide.dist}</div>
           </div>

@@ -42,7 +42,7 @@
     "e2e:ta-planner": "node e2e/ta-planner-smoke.mjs",
     "e2e:manual": "node e2e/manual-planner-smoke.mjs",
     "release:apk": "node scripts/release-apk.mjs",
-    "postinstall": "node scripts/sync-ocr-assets.mjs"
+    "postinstall": "node scripts/sync-ocr-assets.mjs && node scripts/sync-mediapipe-assets.mjs"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.1",

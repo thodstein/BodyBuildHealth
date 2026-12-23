@@ -263,10 +263,16 @@ function frameFrontMetrics(lm: BbPoseLandmark[]): FrameFront | null {
     const inward = Math.abs(chordX - midHip.x) - Math.abs(s.knee.x - midHip.x); // px, + = колено внутрь
     return (Math.atan2(inward, Math.abs(dy)) * 180) / Math.PI;
   };
+  // Компенсация крена камеры по линии голеностопов (если телефон стоит слегка криво).
+  const rollSlope =
+    Math.abs(l.ankle.x - r.ankle.x) > 0.02
+      ? (l.ankle.y - r.ankle.y) / (l.ankle.x - r.ankle.x)
+      : 0;
+  const hipRollCorrection = rollSlope * (l.hip.x - r.hip.x);
   return {
     valgusDeg: Math.max(valgus(l), valgus(r)),
     hipShiftPct: (Math.abs(midHip.x - midAnkle.x) / stance) * 100,
-    pelvicDropPct: (Math.abs(l.hip.y - r.hip.y) / stance) * 100,
+    pelvicDropPct: (Math.abs((l.hip.y - r.hip.y) - hipRollCorrection) / stance) * 100,
     armsOverMidfoot: armsOverMidfootOk(lm, sideConfidence(lm, 'L') >= sideConfidence(lm, 'R') ? l : r),
   };
 }
@@ -325,7 +331,19 @@ export function summarizeBbPose(frames: BbPoseLandmark[][], view: BbPoseView): B
       base.trunkLevel = trunkLevelOf(deepest.trunkDeg);
     }
     const heels = perFrame.map((f) => f.heelRisePct).filter((v): v is number => v != null);
-    if (heels.length) base.heelRisePct = round1(Math.max(...heels));
+    if (heels.length) {
+      // Если есть исходная стойка (колено > 155°), вычитаем базовый наклон стопы
+      // (штангетки / смещение BlazePose), иначе берём прямой максимум (обратная совместимость).
+      const standingHeels = perFrame
+        .slice(0, Math.max(1, Math.floor(perFrame.length * 0.2)))
+        .filter((f) => f.kneeDeg > 155 && f.heelRisePct != null)
+        .map((f) => f.heelRisePct as number);
+      const baseline =
+        standingHeels.length && perFrame.some((f) => f.kneeDeg <= 140)
+          ? Math.min(...standingHeels)
+          : 0;
+      base.heelRisePct = round1(Math.max(0, Math.max(...heels) - baseline));
+    }
     perFrame.forEach((f) => pushArms(f.armsOverMidfoot));
   } else {
     const perFrame = frames.map(frameFrontMetrics).filter((x): x is FrameFront => !!x);
@@ -334,14 +352,20 @@ export function summarizeBbPose(frames: BbPoseLandmark[][], view: BbPoseView): B
       notes.push('Поза не распознана ни в одном кадре или стопы слиплись: нужен весь силуэт от плеч до стоп и стойка шире плеч.');
       return base;
     }
-    const maxOf = (f: (x: FrameFront) => number) => Math.max(...perFrame.map(f));
-    const valgus = maxOf((f) => f.valgusDeg);
+    const robustMax = (f: (x: FrameFront) => number) => {
+      const sorted = perFrame.map(f).sort((a, b) => a - b);
+      // Отбрасываем одиночный выброс кадра на длинных сериях (>= 8 кадров),
+      // на коротких сериях сохраняем строгий максимум.
+      if (sorted.length < 8) return sorted[sorted.length - 1];
+      return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+    };
+    const valgus = robustMax((f) => f.valgusDeg);
     base.valgusDeg = round1(valgus);
     base.valgusLevel = devLevelOf(valgus, BB_POSE_THRESHOLDS.valgusBorderline, BB_POSE_THRESHOLDS.valgusNotable);
-    const shift = maxOf((f) => f.hipShiftPct);
+    const shift = robustMax((f) => f.hipShiftPct);
     base.hipShiftPct = round1(shift);
     base.hipShiftLevel = devLevelOf(shift, BB_POSE_THRESHOLDS.shiftBorderline, BB_POSE_THRESHOLDS.shiftNotable);
-    const pelvic = maxOf((f) => f.pelvicDropPct);
+    const pelvic = robustMax((f) => f.pelvicDropPct);
     base.pelvicDropPct = round1(pelvic);
     base.pelvicDropLevel = devLevelOf(pelvic, BB_POSE_THRESHOLDS.pelvicBorderline, BB_POSE_THRESHOLDS.pelvicNotable);
     perFrame.forEach((f) => pushArms(f.armsOverMidfoot));

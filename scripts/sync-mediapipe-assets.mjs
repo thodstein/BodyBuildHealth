@@ -26,6 +26,7 @@ let copied = 0;
 if (copyDir(srcWasm, dstWasm)) copied++;
 
 let modelStatus = 'skipped';
+let modelMissingFatal = false;
 if (!fs.existsSync(modelPath)) {
   try {
     const res = await fetch(modelUrl);
@@ -36,12 +37,18 @@ if (!fs.existsSync(modelPath)) {
       modelStatus = 'downloaded';
     } else {
       modelStatus = 'http ' + res.status;
+      modelMissingFatal = true;
     }
   } catch (e) {
     modelStatus = 'failed: ' + (e?.message || e);
+    modelMissingFatal = true;
   }
 } else {
   modelStatus = 'up-to-date';
 }
 
 console.log(`[sync-mediapipe] wasm copied=${copied}, model=${modelStatus}`);
+if (modelMissingFatal && process.env.CI === 'true') {
+  console.error('[sync-mediapipe] ERROR: pose_landmarker_lite.task is missing in CI.');
+  process.exitCode = 1;
+}

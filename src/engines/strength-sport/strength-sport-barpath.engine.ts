@@ -76,12 +76,16 @@ export function classifyTrajectoryType(xs: number[], ys?: number[], t?: number[]
       references: [],
       evidence: EVIDENCE_BAR_PATH,
     };
+  // Центрируем X относительно старта грифа, иначе нецентрированные координаты
+  // (например x > 0.5) ложно дают 0 пересечений и всегда классифицируются как type2.
+  const x0 = xs[0];
+  const cxs = xs.map((x) => x - x0);
   let crossings = 0;
-  for (let i = 1; i < xs.length; i++) {
-    if ((xs[i - 1] < 0 && xs[i] >= 0) || (xs[i - 1] > 0 && xs[i] <= 0)) crossings++;
+  for (let i = 1; i < cxs.length; i++) {
+    if ((cxs[i - 1] < 0 && cxs[i] >= 0) || (cxs[i - 1] > 0 && cxs[i] <= 0)) crossings++;
   }
-  const allNonNegative = xs.every((x) => x >= -0.5);
-  const allNonPositive = xs.every((x) => x <= 0.5);
+  const allNonNegative = cxs.every((x) => x >= -0.5);
+  const allNonPositive = cxs.every((x) => x <= 0.5);
   // 2D анализ: y vel peak + horiz bias per 10% phase
   let yPeakVel = 0;
   let bias10: number[] = [];
@@ -221,14 +225,21 @@ export function computeBarPathMetrics(points: Array<{ x: number; y: number; t?: 
   const yMax = Math.round(yMaxRaw * 10) / 10;
   let vMax = 0;
   if (pts[0].t != null) {
+    const rawVs: number[] = [];
     for (let i = 1; i < pts.length; i++) {
       const dt = pts[i].t! - pts[i - 1].t! || 0.033;
       if (dt > 0) {
-        const v = Math.abs(pts[i].y - pts[i - 1].y) / dt / 100;
-        if (v > vMax) vMax = v;
+        rawVs.push(Math.abs(pts[i].y - pts[i - 1].y) / dt / 100);
       }
     }
-    // MA3 сглаживание vmax
+    // MA3 сглаживание вертикальной скорости против одиночного выброса кадра
+    for (let i = 0; i < rawVs.length; i++) {
+      const a = rawVs[Math.max(0, i - 1)];
+      const b = rawVs[i];
+      const c = rawVs[Math.min(rawVs.length - 1, i + 1)];
+      const smoothV = (a + b + c) / 3;
+      if (smoothV > vMax) vMax = smoothV;
+    }
     vMax = Math.round(vMax * 100) / 100;
   }
   const traj = classifyTrajectoryType(xs, ys, ts);

@@ -744,8 +744,14 @@ export async function deleteSetVideoFile(uri: string): Promise<boolean> {
   if (!isCapacitorNative() || !uri) return false;
   try {
     const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    const path = uri.replace(/^file:\/\//i, '');
-    await Filesystem.deleteFile({ path, directory: Directory.Data });
+    const clean = uri.trim();
+    if (/^content:\/\//i.test(clean)) return false;
+    if (/^file:\/\//i.test(clean) || clean.startsWith('/')) {
+      // Для абсолютного URI НЕ передаём directory: Directory.Data, иначе Capacitor склеивает путь неверно.
+      await Filesystem.deleteFile({ path: clean });
+      return true;
+    }
+    await Filesystem.deleteFile({ path: clean, directory: Directory.Data });
     return true;
   } catch {
     return false;

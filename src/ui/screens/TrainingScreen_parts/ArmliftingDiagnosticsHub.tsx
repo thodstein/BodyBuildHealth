@@ -8,6 +8,7 @@
  */
 import { localIsoDate } from '../../../core/local-date';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { VideoAnalysisStage } from './VideoAnalysisStage';
 import {
   buildArmliftingReport,
   liftTrendFromLog,
@@ -2694,7 +2695,24 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                   {painMap.unloadNote}
                 </div>
               )}
-              <div className="lift-group">Видео-разбор — углы и положение снаряда вручную</div>
+              <div className="lift-group">Видео-разбор — углы и положение снаряда</div>
+              <div style={{ marginBottom: 8 }}>
+                <VideoAnalysisStage
+                  lift="deadlift"
+                  title="Видео-разбор: армлифтинг"
+                  subtitle="Снимите тягу сбоку — авто-замер углов, скорости и траектории"
+                  captureLabel="Снять / разобрать тягу"
+                  onAnalyzed={(m) => {
+                    if (m.frames?.length) {
+                      const elbows = m.frames.map((f) => f.elbowDeg).filter((v): v is number => v != null);
+                      if (elbows.length) {
+                        const avg = Math.round(elbows.reduce((a, b) => a + b, 0) / elbows.length);
+                        setD({ videoWristDeg: String(avg) });
+                      }
+                    }
+                  }}
+                />
+              </div>
               <AdGrid cols="auto-sm">
                 <LiftNum
                   label="Угол запястья °"

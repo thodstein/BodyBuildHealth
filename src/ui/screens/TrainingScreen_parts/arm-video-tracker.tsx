@@ -194,6 +194,11 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
           const w = (v.videoWidth || cv.width) * scale,
             h = (v.videoHeight || cv.height) * scale;
           ctx.drawImage(v, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+          if (!previewImgRef.current) previewImgRef.current = document.createElement('canvas');
+          previewImgRef.current.width = cv.width;
+          previewImgRef.current.height = cv.height;
+          const pctx = previewImgRef.current.getContext('2d');
+          if (pctx) pctx.drawImage(cv, 0, 0);
         }
       }
     } catch (e: any) {
@@ -203,26 +208,58 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
     }
   };
 
+  const previewImgRef = React.useRef<HTMLCanvasElement | null>(null);
+  const redrawPreviewWithRuler = (x0Css?: number, x1Css?: number) => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    if (previewImgRef.current) {
+      ctx.drawImage(previewImgRef.current, 0, 0, cv.width, cv.height);
+    }
+    if (x0Css != null && x1Css != null) {
+      const rect = cv.getBoundingClientRect();
+      const scale = cv.width / Math.max(1, rect.width);
+      const ax = x0Css * scale;
+      const bx = x1Css * scale;
+      const midY = cv.height / 2;
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(ax, midY);
+      ctx.lineTo(bx, midY);
+      ctx.moveTo(ax, midY - 8);
+      ctx.lineTo(ax, midY + 8);
+      ctx.moveTo(bx, midY - 8);
+      ctx.lineTo(bx, midY + 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
   const onDragStart = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    dragRef.current = { x0: e.clientX - r.left, x1: e.clientX - r.left };
+    const x = e.clientX - r.left;
+    dragRef.current = { x0: x, x1: x };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    redrawPreviewWithRuler(x, x);
   };
   const onDragMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = dragRef.current;
     if (!d) return;
     const r = e.currentTarget.getBoundingClientRect();
     d.x1 = e.clientX - r.left;
+    redrawPreviewWithRuler(d.x0, d.x1);
   };
   const onDragEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
-    // drag в CSS-пикселях, а кадры/трек — в битмапе 160×90, растянутом до 260px:
-    // без пересчёта pxPerCm завышался ~1.6×. Переводим в координаты битмапа.
     const rect = e.currentTarget.getBoundingClientRect();
     const scale = e.currentTarget.width / Math.max(1, rect.width);
     const span = Math.round(Math.abs(d.x1 - d.x0) * scale * 10) / 10;
+    redrawPreviewWithRuler(d.x0, d.x1);
     setDragSpanPx(span > 2 ? span : null);
     if (span <= 2) setStatus('Отрезок слишком короткий — проведите drag по известному размеру');
   };
@@ -313,7 +350,19 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       hint="оффлайн: файл → кадры → траектория. Без CDN/поз-моделей"
       hook="video-track"
     >
-      <div className="ad-row" style={{ flexWrap: 'wrap' }}>
+      <div className="ad-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+        <label style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '8px 12px', borderRadius: 10, border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(56,189,248,0.14)', color: '#38bdf8', fontSize: 13, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer' }}>
+          📷 Снять видео
+          <input
+            type="file"
+            accept="video/*"
+            capture="environment"
+            aria-label="Снять видео схватки"
+            disabled={busy}
+            onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ''; }}
+            style={{ display: 'none' }}
+          />
+        </label>
         <input
           type="file"
           accept="video/*"

@@ -8,7 +8,8 @@ import { WL_WEAKPOINT_LABELS, WL_WEAKPOINT_CORRECTION, type WLWeakPoint } from '
 import { TA_BIOMECH, diagnoseTAWeakPoint, autoValidateAnglesFromPose, autoOHSFromPose, diagnoseJerkDip } from '../../../engines/strength-sport/strength-sport-biomechanics.engine';
 import { diagnoseBarPath, type BarPathDeviation, BAR_PATH_LABELS } from '../../../engines/strength-sport/strength-sport-diagnostics';
 import { classifyTrajectoryType, computeBarPathMetrics, diagnoseBarPathFromMetrics, isRealChange, correctEnodeHorizontal, type BarPathMetrics } from '../../../engines/strength-sport/strength-sport-barpath.engine';
-import { loadBarTracking, videoQualityForCapture } from '../../../engines/strength-sport/strength-sport-video.engine';
+import { analyzeBarTracking, loadBarTracking, saveBarTracking, videoQualityForCapture } from '../../../engines/strength-sport/strength-sport-video.engine';
+import { VideoAnalysisStage } from './VideoAnalysisStage';
 import { optimalFvSlopeForPmax, vbtEwma, TA_PEAK_VELOCITY_ZONES, taVthresNorms, computeFvR2, taZoneForVelocity, thresholdForTALift, velocityTypeForLift, diagnoseVelocityLossSS, vbtRecommendationSS } from '../../../engines/strength-sport/strength-sport-vbt.engine';
 import { applyToPlanner } from './planner-bridge';
 import { CARD, ACCENT } from './training-ui';
@@ -1963,9 +1964,39 @@ export const WLDiagnosticsHub: React.FC = () => {
 
          {tab === 'video' && (
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Bar tracking — ручной ввод метрик</div>
-            <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>Метрики траектории вносятся числами ниже. Chavda 2024: Enode вертикаль r²=0.99, горизонталь bias → correction Intercept+Slope.</div>
-            <div style={{ fontSize: 10, color: '#fff', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 8, padding: '6px 8px', marginBottom: 6 }}>Импорт Kinovea CSV убран 2026-09-27. Ранее сохранённая история трекинга (если она есть в хранилище) всё ещё читается ниже, но новых замеров из CSV больше не будет.</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Bar tracking — видео-разбор и ручные метрики</div>
+            <div style={{ marginBottom: 8 }}>
+              <VideoAnalysisStage
+                lift={state.barLift === 'clean' || state.barLift === 'jerk' || state.barLift === 'snatch' ? (state.barLift as any) : 'squat'}
+                title={`Видео-разбор: ${state.barLift === 'snatch' ? 'Рывок' : state.barLift === 'clean' ? 'Взятие' : state.barLift === 'jerk' ? 'Толчок' : 'Тяга'}`}
+                subtitle="Боковая камера 30+ fps · линии, углы тяги/подседа и цветная траектория"
+                captureLabel="Снять / разобрать подход"
+                onAnalyzed={(m) => {
+                  setState(s => ({
+                    ...s,
+                    xLoopCm: m.barXLoopCm != null ? String(m.barXLoopCm) : s.xLoopCm,
+                    yMaxCm: m.romCm != null ? String(m.romCm) : s.yMaxCm,
+                    peakVelMs: m.barVelocity != null ? String(m.barVelocity) : s.peakVelMs,
+                  }));
+                  if (m.frames?.length) {
+                    const pts = m.frames
+                      .filter(f => f.barSmooth || f.barNorm)
+                      .map(f => {
+                        const b = (f.barSmooth || f.barNorm)!;
+                        const cm = m.cmPerPx || 0.25;
+                        const vw = m.videoSize?.w || 360;
+                        const vh = m.videoSize?.h || 640;
+                        return { t: f.t, x: b.x * vw * cm, y: (1 - b.y) * vh * cm };
+                      });
+                    if (pts.length >= 2) {
+                      const saved = analyzeBarTracking(pts);
+                      if (saved) saveBarTracking(saved);
+                    }
+                  }
+                }}
+              />
+            </div>
+            <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>Chavda 2024: Enode вертикаль r²=0.99, горизонталь bias → correction Intercept+Slope.</div>
             {pciBlock.pci && <div data-wl="pci" style={{ fontSize: 10, color: pciBlock.pci.level === 'elite' || pciBlock.pci.level === 'intermediate' ? '#22c55e' : '#f59e0b', marginTop: 6 }}>🔁 {pciBlock.pci.text} (история трекинга, PoinT GO 2026){pciBlock.roughN > 0 ? ` · rough-съёмки вне расчёта: ${pciBlock.roughN} (Shah 2026)` : ''}</div>}
             {pciBlock.persist.persisting && <div data-wl="pci-persist" style={{ fontSize: 10, color: '#ef4444', marginTop: 4 }}>↔️ {pciBlock.persist.text}</div>}
             {/* W4: метаданные съёмки → флаг качества xLoop */}
@@ -1997,7 +2028,7 @@ export const WLDiagnosticsHub: React.FC = () => {
               <label style={{ fontSize: 11, color: '#fff' }}>vMax м/с (штанга)<br /><input value={state.peakVelMs} onChange={e => setState(s => ({ ...s, peakVelMs: e.target.value }))} placeholder="1.85" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
             </div>
             {barMetrics && <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: barMetricsDiag?.severity === 'critical' ? 'rgba(239,68,68,0.08)' : barMetricsDiag?.severity === 'warn' ? 'rgba(245,158,11,0.08)' : 'rgba(34,197,94,0.08)', border: `1px solid ${barMetricsDiag?.severity === 'ok' ? 'rgba(34,197,94,0.2)' : barMetricsDiag?.severity === 'warn' ? 'rgba(245,158,11,0.2)' : 'rgba(239,68,68,0.2)'}` }}><div style={{ fontSize: 11, fontWeight: 700, color: barMetricsDiag?.severity === 'ok' ? '#22c55e' : barMetricsDiag?.severity === 'warn' ? '#f59e0b' : '#ef4444' }}>{barMetricsDiag?.text}</div><div style={{ fontSize: 10, color: '#fff' }}>Enode correction: {correctEnodeHorizontal(barMetrics.xLoop).toFixed(1)}см (bias). SRD: turnover {isRealChange(barMetrics.xLoop, 'turnover') ? 'реально >4см' : '≤4см норма'} · catch {isRealChange(barMetrics.xLoop, 'catch') ? 'реально >6см' : '≤6см норма'}</div></div>}
-            {barMetrics?.trajectoryType && barMetrics.trajectoryType !== 'unknown' && <div style={{ fontSize: 10, color: '#a78bfa', marginTop: 4 }}>Тип {barMetrics.trajectoryType} — {classifyTrajectoryType([]).label}</div>}
+            {barMetrics?.trajectoryType && barMetrics.trajectoryType !== 'unknown' && <div style={{ fontSize: 10, color: '#a78bfa', marginTop: 4 }}>Тип {barMetrics.trajectoryType}</div>}
             {(() => {
               try {
                 // П1: объединённые теги — петля + VBT-просадка + мобильность (а не только xLoop)

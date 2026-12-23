@@ -5,6 +5,7 @@
  * Использует pro/vbt.engine. Питается от хаба (snapshot).
  */
 import React, { useMemo, useState, useEffect } from 'react';
+import { VideoAnalysisStage } from './VideoAnalysisStage';
 import {
   LOAD_VELOCITY_PROFILE,
   INTENT_ZONES,
@@ -278,6 +279,46 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
         <b>3.</b> Анализ потери скорости: порог по цели для авторегулируемого окончания сета.
       </div>
 
+      {/* Видео-захват VBT и импорт последнего замера */}
+      <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>📹 Скорость с камеры (BlazePose / Bar Path PRO)</div>
+        <VideoAnalysisStage
+          lift={lift === 'row' ? 'bench' : (lift as Lift)}
+          title={`VBT-разбор: ${LIFT_RU[lift]}`}
+          subtitle="Авто-замер скорости по повторам, ROM и потери скорости %"
+          captureLabel="Снять / разобрать подход"
+          onAnalyzed={(m) => {
+            if (m.meanConcentricMs != null) setMeasuredVelocity(m.meanConcentricMs);
+            else if (m.barVelocity != null) setMeasuredVelocity(m.barVelocity);
+            const repVs = (m.reps ?? [])
+              .map((r) => r.meanConcentricMs ?? r.peakConcentricMs)
+              .filter((v): v is number => v != null && v > 0.05);
+            if (repVs.length >= 2) {
+              setVelocitiesStr(repVs.map((v) => v.toFixed(2)).join(', '));
+            } else if (m.barVelocity != null) {
+              setVelocitiesStr(m.barVelocity.toFixed(2));
+            }
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              const raw = JSON.parse(localStorage.getItem('he_cv_reports') || '[]');
+              const list = Array.isArray(raw) ? raw : [];
+              const found = list.find((e: any) => e?.result?.measured && e?.result?.barVelocity != null);
+              if (found?.result?.barVelocity != null) {
+                setMeasuredVelocity(Number(found.result.barVelocity));
+                setVelocitiesStr(String(found.result.barVelocity));
+              }
+            } catch {}
+          }}
+          style={{ minHeight: 40, padding: '8px 12px', borderRadius: 10, border: '1px solid rgba(56,189,248,0.35)', background: 'rgba(56,189,248,0.10)', color: '#38bdf8', fontSize: 12, fontWeight: 700, cursor: 'pointer', alignSelf: 'flex-start' }}
+        >
+          ↻ Взять скорость из последнего видео
+        </button>
+      </div>
+
       {snapshot && hubVal != null && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.18)', fontSize: 11, alignItems: 'center' }}>
           <span style={{ color: '#fff' }}>Хаб {LIFT_RU[lift]}:</span>
@@ -321,7 +362,7 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
       </div>
 
       {/* Целевые значения по цели */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 8, marginBottom: 12 }}>
         <MetricCard title="Целевой %1RM" icon="🎯" accent={ACCENT}>
           <div style={{ fontSize: 20, fontWeight: 800, color: ACCENT }}>{Math.round(tgt.tp * 100)}%</div>
           <div style={SMALL}>по цели</div>
@@ -434,7 +475,7 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
         <input type="text" value={velocitiesStr} onChange={e => setVelocitiesStr(e.target.value)} style={{ ...IN, textAlign: 'left' as const, marginBottom: 8 }} placeholder="1.0, 0.94, 0.9, 0.86, 0.82" />
         {vlRes ? (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: 6, marginBottom: 8 }}>
               <SmallMetric label="Лучш. скорость" value={vlRes.bestVelocity + ' м/с'} color="#3b82f6" />
               <SmallMetric label="Послед. скорость" value={vlRes.lastVelocity + ' м/с'} color="#a855f7" />
               <SmallMetric label="Потеря %" value={vlRes.lossPct + '%'} color={vlRes.exceeded ? '#ef4444' : ACCENT} />
@@ -484,16 +525,18 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
 
       {/* Зоны по цели */}
       <ExpandableCard title="🎯 Зоны по цели" accent={ACCENT} short="Целевые %1RM, скорость, повторы по цели">
-        {Object.entries(INTENT_ZONES).map(([k, z]) => (
-          <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(64px,1.2fr) 1fr 1fr 1fr 0.8fr 0.8fr', gap: 4, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', fontSize: 10, color: '#fff', minWidth: 340 }}>
-            <span style={{ color: '#fff', fontWeight: 700, fontSize: 11, overflowWrap: 'anywhere' }}>{INTENT_RU[k as VBTIntent]}</span>
-            <span>{(z.pct[0] * 100).toFixed(0)}–{(z.pct[1] * 100).toFixed(0)}%</span>
-            <span>{z.velocity[0]}–{z.velocity[1]} м/с</span>
-            <span>повт: {z.reps[0]}–{z.reps[1]}</span>
-            <span style={{ color: ACCENT }}>цел. {z.idealPct * 100}%</span>
-            <span style={{ color: '#3b82f6' }}>{z.idealVelocity} м/с</span>
-          </div>
-        ))}
+        <div style={{ overflowX: 'auto' }}>
+          {Object.entries(INTENT_ZONES).map(([k, z]) => (
+            <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(64px,1.2fr) 1fr 1fr 1fr 0.8fr 0.8fr', gap: 4, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', fontSize: 10, color: '#fff', minWidth: 340 }}>
+              <span style={{ color: '#fff', fontWeight: 700, fontSize: 11, overflowWrap: 'anywhere' }}>{INTENT_RU[k as VBTIntent]}</span>
+              <span>{(z.pct[0] * 100).toFixed(0)}–{(z.pct[1] * 100).toFixed(0)}%</span>
+              <span>{z.velocity[0]}–{z.velocity[1]} м/с</span>
+              <span>повт: {z.reps[0]}–{z.reps[1]}</span>
+              <span style={{ color: ACCENT }}>цел. {z.idealPct * 100}%</span>
+              <span style={{ color: '#3b82f6' }}>{z.idealVelocity} м/с</span>
+            </div>
+          ))}
+        </div>
       </ExpandableCard>
 
       <div style={{ fontSize: 10, color: DIM, marginTop: 12, lineHeight: 1.4 }}>
@@ -511,7 +554,6 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
                 else if (lift === 'bench') patch.bench = e1RM;
                 else if (lift === 'deadlift') patch.dead = e1RM;
                 else if (lift === 'ohp') patch.ohp = e1RM;
-                else if (lift === 'row') patch.dead = Math.round(e1RM * 1.8);
                 if (Object.keys(patch).length) onHubPatch(patch);
               }
               applyToPlanner({ kind: 'pm', label: 'e1RM ' + LIFT_RU[lift] + ' ' + e1RM + ' кг', data: { lift: lift === 'deadlift' ? 'dead' : lift, value: e1RM } as any });
