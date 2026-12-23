@@ -62,6 +62,7 @@ import { ConfirmDialogProvider, useConfirmDialog } from './ConfirmDialog';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { CardioHiitSection } from './CardioHiitSection';
 import { ruCount, RU_CYCLES } from '../../../engines/ru-plural';
+import { AthIcon } from '../../kit/athletic-ui';
 
 /**
  * Кардио-конструктор в оболочке ББ-авто (модерн): 7 мелких шагов
@@ -1355,32 +1356,32 @@ const CardioConstructorInner: React.FC = () => {
   };
 
   return (
-    <div className="cardio-constructor ck-wizard" data-step={step} style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minWidth: 0, maxWidth: '100%' }}>
-      {/* Шапка мастера TOP — стекло, glow-иконка, табличные чипы */}
-      <div className="ck-hero" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '15px 16px', borderRadius: 18, background: 'linear-gradient(135deg, rgba(0,230,138,0.13) 0%, rgba(16,185,129,0.07) 50%, rgba(6,182,212,0.05) 100%)', border: '1px solid rgba(0,230,138,0.28)', boxShadow: '0 10px 32px rgba(0,0,0,0.26), 0 0 24px rgba(0,230,138,0.07), inset 0 1px 0 rgba(255,255,255,0.07)', backdropFilter: 'blur(10px)' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 160 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <span style={{ width: 44, height: 44, borderRadius: 13, background: 'linear-gradient(135deg, #00e68a, #06b6d4)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 21, boxShadow: '0 4px 18px rgba(0,230,138,0.45), inset 0 1px 0 rgba(255,255,255,0.25)', border: '1px solid rgba(255,255,255,0.18)' }}>❤️</span>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <div style={{ fontSize: 17, fontWeight: 900, color: '#fff', letterSpacing: -0.3, lineHeight: 1 }}>Кардио-конструктор</div>
-                <div style={{ fontSize: 11.5, color: '#fff', fontWeight: 600 }}>Шаг {stepIdx + 1} из {STEPS.length} — <span style={{ color: '#00e68a', fontWeight: 800 }}>{STEPS[stepIdx].label}</span></div>
-              </div>
+    <div className="cardio-constructor ck-wizard ath-scope" data-step={step} style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minWidth: 0, maxWidth: '100%' }}>
+      {/* Единая шапка кардио-конструктора (.ath-planner-head) */}
+      <div className="ck-hero ath-planner-head" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div className="ath-planner-head__title">
+            <span className="ath-card__icon" aria-hidden="true">
+              <AthIcon name="heart" size={16} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>Кардио-конструктор</div>
+              <div className="ath-planner-head__meta">Шаг {stepIdx + 1} из {STEPS.length} — <span style={{ color: 'var(--accent, #00e68a)', fontWeight: 700 }}>{STEPS[stepIdx].label}</span></div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
             {cycle && (() => {
               const s = cardioCycleSummary(cycle);
-              const chip: React.CSSProperties = { fontSize: 12.5, fontWeight: 800, borderRadius: 11, padding: '6px 12px', fontVariantNumeric: 'tabular-nums', borderTopWidth: 2, borderTopStyle: 'solid' };
+              const chip: React.CSSProperties = { fontSize: 11.5, fontWeight: 700, borderRadius: 10, padding: '4px 9px', fontVariantNumeric: 'tabular-nums', border: '1px solid var(--border-subtle)', background: 'var(--surface-2)', color: 'var(--text)' };
               return (
                 <>
-                  <span style={{ ...chip, color: '#93c5fd', background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.30)', borderTopColor: '#60a5fa', boxShadow: '0 2px 8px rgba(59,130,246,0.18)' }} title="Средняя нагрузка цикла">{s.avgMinutesPerWeek} мин/нед</span>
-                  <span style={{ ...chip, color: '#fbbf24', background: 'rgba(245,158,11,0.14)', border: '1px solid rgba(245,158,11,0.30)', borderTopColor: '#f59e0b', boxShadow: '0 2px 8px rgba(245,158,11,0.16)' }} title="Средний расход цикла">{s.avgKcalPerWeek} ккал/нед</span>
-                  <span style={{ ...chip, color: '#fff', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.11)', borderTopColor: 'rgba(255,255,255,0.35)' }} title="Длительность цикла">{cycle.totalWeeks} нед</span>
+                  <span style={{ ...chip, color: 'var(--info, #93c5fd)', borderColor: 'rgba(59,130,246,0.28)', background: 'rgba(59,130,246,0.12)' }} title="Средняя нагрузка цикла">{s.avgMinutesPerWeek} мин/нед</span>
+                  <span style={{ ...chip, color: 'var(--warning, #fbbf24)', borderColor: 'rgba(245,158,11,0.28)', background: 'rgba(245,158,11,0.12)' }} title="Средний расход цикла">{s.avgKcalPerWeek} ккал/нед</span>
+                  <span style={chip} title="Длительность цикла">{cycle.totalWeeks} нед</span>
                 </>
               );
             })()}
-            {cycle && <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.28)', borderRadius: 20, padding: '6px 13px', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', boxShadow: '0 0 12px rgba(0,230,138,0.14)' }} title={cycle.name}>⭐ {cycle.name}</div>}
+            {cycle && <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)', background: 'var(--accent-soft, rgba(0,230,138,0.12))', border: '1px solid var(--accent-line, rgba(0,230,138,0.28))', borderRadius: 999, padding: '4px 10px', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={cycle.name}>⭐ {cycle.name}</div>}
           </div>
         </div>
         {/* Второй ряд — статусы, компактно */}
@@ -1429,10 +1430,10 @@ const CardioConstructorInner: React.FC = () => {
           </div>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ flex: 1, height: 10, borderRadius: 6, background: 'rgba(255,255,255,0.09)', overflow: 'hidden', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.28)', position: 'relative' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((stepIdx + 1) / STEPS.length) * 100)}>
-            <div style={{ height: 10, borderRadius: 6, width: `${Math.round(((stepIdx + 1) / STEPS.length) * 100)}%`, background: 'linear-gradient(90deg, #00e68a 0%, #06b6d4 100%)', transition: 'width 0.4s ease', boxShadow: '0 0 12px rgba(0,230,138,0.55)' }} />
+          <div style={{ flex: 1, height: 6, borderRadius: 999, background: 'var(--surface-2, rgba(255,255,255,0.09))', overflow: 'hidden', position: 'relative' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((stepIdx + 1) / STEPS.length) * 100)}>
+            <div style={{ height: 6, borderRadius: 999, width: `${Math.round(((stepIdx + 1) / STEPS.length) * 100)}%`, background: 'var(--accent, #00e68a)', transition: 'width 0.35s ease' }} />
           </div>
-          <span style={{ fontSize: 12, fontWeight: 850, color: '#fff', minWidth: 38, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{Math.round(((stepIdx + 1) / STEPS.length) * 100)}%</span>
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-dim)', minWidth: 34, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{Math.round(((stepIdx + 1) / STEPS.length) * 100)}%</span>
         </div>
       </div>
 
