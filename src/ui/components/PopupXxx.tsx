@@ -45,17 +45,31 @@ const fieldInput: React.CSSProperties = {
 const renderPortal = (node: React.ReactElement) =>
   typeof document !== 'undefined' ? createPortal(node, document.body) : node;
 
+function useEscapeClose(open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, close]);
+}
+
 export const PopupBool: React.FC<{ label: string; value: boolean; onChange: (v: boolean) => void }> = ({
   label,
   value,
   onChange,
 }) => {
   const [open, setOpen] = useState(false);
+  useEscapeClose(open, () => setOpen(false));
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         className={`ath-popup-btn${value ? ' ath-popup-btn--active' : ''}`}
       >
         <span className="ath-popup-label">{label}</span>
@@ -64,7 +78,7 @@ export const PopupBool: React.FC<{ label: string; value: boolean; onChange: (v: 
       {open &&
         renderPortal(
           <div className="ath-popup-overlay ath-scope" onClick={() => setOpen(false)}>
-            <div onClick={(e) => e.stopPropagation()} className="ath-popup-sheet">
+            <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} className="ath-popup-sheet">
               {topBar}
               <div style={sheetPad}>
                 <div style={sheetTitle}>{label}</div>
@@ -117,6 +131,7 @@ export const PopupNumber: React.FC<{
 }> = ({ label, value, min, max, step = 1, onChange, suffix = '' }) => {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState(String(value));
+  useEscapeClose(open, () => setOpen(false));
   const display = value + (suffix ? ' ' + suffix.trim() : '');
   useEffect(() => {
     if (!open) setEdit(String(value));
@@ -125,6 +140,8 @@ export const PopupNumber: React.FC<{
     <>
       <button
         type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
         onClick={() => {
           setEdit(String(value));
           setOpen(true);
@@ -137,7 +154,7 @@ export const PopupNumber: React.FC<{
       {open &&
         renderPortal(
           <div className="ath-popup-overlay ath-scope" onClick={() => setOpen(false)}>
-            <div onClick={(e) => e.stopPropagation()} className="ath-popup-sheet">
+            <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} className="ath-popup-sheet">
               {topBar}
               <div style={sheetPad}>
                 <div style={sheetTitle}>{label}</div>
@@ -149,7 +166,7 @@ export const PopupNumber: React.FC<{
                   step={step}
                   value={parseFloat(edit) || 0}
                   onChange={(e) => setEdit(e.target.value)}
-                  style={{ width: '100%', height: 28, accentColor: ACCENT, cursor: 'pointer', marginBottom: 10 }}
+                  style={{ width: '100%', height: 44, accentColor: ACCENT, cursor: 'pointer', marginBottom: 10 }}
                 />
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <input type="number" value={edit} onChange={(e) => setEdit(e.target.value)} style={fieldInput} />
@@ -158,7 +175,10 @@ export const PopupNumber: React.FC<{
                     className="ath-btn ath-btn--primary"
                     onClick={() => {
                       let v = parseFloat(edit);
-                      if (isNaN(v)) v = min ?? 0;
+                      if (!Number.isFinite(v)) {
+                        setOpen(false);
+                        return;
+                      }
                       if (min !== undefined) v = Math.max(min, v);
                       if (max !== undefined) v = Math.min(max, v);
                       onChange(v);
@@ -184,10 +204,11 @@ export const PopupSelect: React.FC<{
   onChange: (v: string) => void;
 }> = ({ label, value, options, onChange }) => {
   const [open, setOpen] = useState(false);
+  useEscapeClose(open, () => setOpen(false));
   const sel = options.find((o) => o.id === value);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="ath-popup-btn">
+      <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className="ath-popup-btn">
         <span className="ath-popup-label">{label}</span>
         <span className="ath-popup-val ath-popup-val--accent" style={{ fontSize: 13.5 }}>
           {sel ? sel.label : 'Выбрать…'}
@@ -196,7 +217,7 @@ export const PopupSelect: React.FC<{
       {open &&
         renderPortal(
           <div className="ath-popup-overlay ath-scope" onClick={() => setOpen(false)}>
-            <div onClick={(e) => e.stopPropagation()} className="ath-popup-sheet">
+            <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} className="ath-popup-sheet">
               {topBar}
               <div style={sheetPad}>
                 <div style={sheetTitle}>{label}</div>
@@ -246,10 +267,13 @@ export const PopupText: React.FC<{
 }> = ({ label, value, onChange, placeholder = '' }) => {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState(value);
+  useEscapeClose(open, () => setOpen(false));
   return (
     <>
       <button
         type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
         onClick={() => {
           setEdit(value);
           setOpen(true);
@@ -267,7 +291,7 @@ export const PopupText: React.FC<{
       {open &&
         renderPortal(
           <div className="ath-popup-overlay ath-scope" onClick={() => setOpen(false)}>
-            <div onClick={(e) => e.stopPropagation()} className="ath-popup-sheet">
+            <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} className="ath-popup-sheet">
               {topBar}
               <div style={sheetPad}>
                 <div style={sheetTitle}>{label}</div>

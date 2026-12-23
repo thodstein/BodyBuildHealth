@@ -323,13 +323,6 @@
   box-shadow: var(--ath-shadow-card, 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28)) !important;
 }
 
-/* ─── 13b. ПАНЕЛЬ РЕЖИМОВ ХАБА — в потоке (Athletic Precision: без sticky-шапок) ─ */
-.support-screen.support-root .sup-calctools [style*='position:sticky'] {
-  position: static !important;
-  top: auto !important;
-  z-index: 1 !important;
-}
-
 /* ─── 14. СКРОЛЛБАРЫ/СЕТИ ───────────────────────────────────────── */
 .support-screen.support-root ::-webkit-scrollbar { width: 4px; height: 4px; }
 .support-screen.support-root ::-webkit-scrollbar-thumb {
@@ -1488,10 +1481,6 @@
   .support-screen.support-root .sup-diary [style*='max-height: 96px'] {
     max-height: none !important;
     overflow: visible !important;
-  }
-  /* Липкая лента хаба была шире контейнера на 16px (margin -8px) — резалась. */
-  .support-screen.support-root .sup-calctools [style*='position: sticky'] {
-    margin: 0 0 10px !important;
   }
   /* Ряды пилюль без своего скролла — переносом (прецедент: план-пилюли
    * «Действующий/Мои/Архив» давали 444px на 360px-экране). Ленты со
