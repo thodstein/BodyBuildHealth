@@ -194,11 +194,6 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
           const w = (v.videoWidth || cv.width) * scale,
             h = (v.videoHeight || cv.height) * scale;
           ctx.drawImage(v, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
-          if (!previewImgRef.current) previewImgRef.current = document.createElement('canvas');
-          previewImgRef.current.width = cv.width;
-          previewImgRef.current.height = cv.height;
-          const pctx = previewImgRef.current.getContext('2d');
-          if (pctx) pctx.drawImage(cv, 0, 0);
         }
       }
     } catch (e: any) {
@@ -208,49 +203,21 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
     }
   };
 
-  const previewImgRef = React.useRef<HTMLCanvasElement | null>(null);
-  const redrawPreviewWithRuler = (x0Css?: number, x1Css?: number) => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return;
-    if (previewImgRef.current) {
-      ctx.drawImage(previewImgRef.current, 0, 0, cv.width, cv.height);
-    }
-    if (x0Css != null && x1Css != null) {
-      const rect = cv.getBoundingClientRect();
-      const scale = cv.width / Math.max(1, rect.width);
-      const ax = x0Css * scale;
-      const bx = x1Css * scale;
-      const midY = cv.height / 2;
-      ctx.save();
-      ctx.strokeStyle = getComputedStyle(cv).getPropertyValue('--ad-amber').trim() || 'rgb(245, 158, 11)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(ax, midY);
-      ctx.lineTo(bx, midY);
-      ctx.moveTo(ax, midY - 8);
-      ctx.lineTo(ax, midY + 8);
-      ctx.moveTo(bx, midY - 8);
-      ctx.lineTo(bx, midY + 8);
-      ctx.stroke();
-      ctx.restore();
-    }
-  };
+  const [rulerCss, setRulerCss] = React.useState<{ x0: number; x1: number } | null>(null);
 
   const onDragStart = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - r.left;
     dragRef.current = { x0: x, x1: x };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    redrawPreviewWithRuler(x, x);
+    setRulerCss({ x0: x, x1: x });
   };
   const onDragMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = dragRef.current;
     if (!d) return;
     const r = e.currentTarget.getBoundingClientRect();
     d.x1 = e.clientX - r.left;
-    redrawPreviewWithRuler(d.x0, d.x1);
+    setRulerCss({ x0: d.x0, x1: d.x1 });
   };
   const onDragEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = dragRef.current;
@@ -259,7 +226,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
     const rect = e.currentTarget.getBoundingClientRect();
     const scale = e.currentTarget.width / Math.max(1, rect.width);
     const span = Math.round(Math.abs(d.x1 - d.x0) * scale * 10) / 10;
-    redrawPreviewWithRuler(d.x0, d.x1);
+    setRulerCss(span > 2 ? { x0: d.x0, x1: d.x1 } : null);
     setDragSpanPx(span > 2 ? span : null);
     if (span <= 2) setStatus('Отрезок слишком короткий — проведите drag по известному размеру');
   };
@@ -386,23 +353,44 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
         </AdField>
         <div>
           <div className="ad-fl">Отметка размера (drag по кадру)</div>
-          <canvas
-            ref={canvasRef}
-            width={SAMPLE_W}
-            height={SAMPLE_H}
-            aria-label="Кадр для калибровки"
-            onPointerDown={onDragStart}
-            onPointerMove={onDragMove}
-            onPointerUp={onDragEnd}
-            style={{
-              width: '100%',
-              maxWidth: 260,
-              border: '1px solid rgba(255,255,255,0.2)',
-              borderRadius: 10,
-              touchAction: 'none',
-              background: 'var(--ad-video-bg)',
-            }}
-          />
+          <div style={{ position: 'relative', display: 'inline-block', width: '100%', maxWidth: 260 }}>
+            <canvas
+              ref={canvasRef}
+              width={SAMPLE_W}
+              height={SAMPLE_H}
+              aria-label="Кадр для калибровки"
+              onPointerDown={onDragStart}
+              onPointerMove={onDragMove}
+              onPointerUp={onDragEnd}
+              style={{
+                width: '100%',
+                display: 'block',
+                border: '1px solid rgba(255,255,255,0.2)',
+                borderRadius: 10,
+                touchAction: 'none',
+                background: 'var(--ad-video-bg)',
+              }}
+            />
+            {rulerCss && (
+              <div
+                aria-hidden="true"
+                data-arm="video-ruler"
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: Math.max(0, Math.min(rulerCss.x0, rulerCss.x1)),
+                  width: Math.max(2, Math.abs(rulerCss.x1 - rulerCss.x0)),
+                  height: 3,
+                  marginTop: -1.5,
+                  background: 'var(--ad-amber, #fbbf24)',
+                  borderLeft: '2px solid var(--ad-amber, #fbbf24)',
+                  borderRight: '2px solid var(--ad-amber, #fbbf24)',
+                  boxShadow: '0 0 6px rgba(251,191,36,0.7)',
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
+          </div>
           <div className="ad-muted" data-arm="video-cal">
             {dragSpanPx ? `Отрезок ${dragSpanPx}px` : 'Проведите drag по известному объекту'}
           </div>

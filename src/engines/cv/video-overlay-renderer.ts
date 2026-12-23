@@ -12,8 +12,15 @@
  * - компактный HUD с телеметрией и подсказками;
  * - 4-панельную PNG-карточку ключевых фаз (Старт / Низ / Мёртвая точка / Финиш).
  */
-import type { AnalyzedVideoFrame, PoseLandmark, RepSummary } from './pose-engine';
+import { jointAngleDeg, type AnalyzedVideoFrame, type PoseLandmark, type RepSummary } from './pose-engine';
 import { seekVideoTo } from './video-frame-sampler';
+import { preferredVideoMime } from '../pro/trajectory-overlay.engine';
+
+/** Пользовательская тренерская разметка (стиль OnForm) в нормализованных координатах видео 0..1. */
+export type CoachMarkup =
+  | { kind: 'line'; p1: { x: number; y: number }; p2: { x: number; y: number } }
+  | { kind: 'plumb'; x: number }
+  | { kind: 'angle'; a: { x: number; y: number }; b: { x: number; y: number }; c: { x: number; y: number } };
 
 export interface ContainRect {
   x: number;
@@ -588,6 +595,112 @@ export function drawHudOverlay(
   ctx.restore();
 }
 
+/** 6b. Отрисовка пользовательской тренерской разметки (линии, отвесы, угломер). */
+export function drawCoachMarkups(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  markups: CoachMarkup[],
+  draftPts?: Array<{ x: number; y: number }>,
+): void {
+  if (!markups?.length && !draftPts?.length) return;
+  const C_MARK = '#facc15';
+  const C_ANGLE_M = '#e879f9';
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (const m of markups || []) {
+    if (m.kind === 'line') {
+      const a = toPx(rect, m.p1);
+      const b = toPx(rect, m.p2);
+      ctx.strokeStyle = C_MARK;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      for (const pt of [a, b]) {
+        ctx.fillStyle = C_MARK;
+        ctx.strokeStyle = '#0b0f14';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (m.kind === 'plumb') {
+      const px = rect.x + m.x * rect.w;
+      ctx.strokeStyle = C_MARK;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(px, rect.y + 6);
+      ctx.lineTo(px, rect.y + rect.h - 6);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawPill(ctx, 'ЛИНИЯ', px, rect.y + rect.h - 32, C_MARK, 9.5);
+    } else if (m.kind === 'angle') {
+      const pa = toPx(rect, m.a);
+      const pb = toPx(rect, m.b);
+      const pc = toPx(rect, m.c);
+      ctx.strokeStyle = C_ANGLE_M;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.lineTo(pc.x, pc.y);
+      ctx.stroke();
+      const deg = jointAngleDeg(pa, pb, pc);
+      const ang1 = Math.atan2(pa.y - pb.y, pa.x - pb.x);
+      const ang2 = Math.atan2(pc.y - pb.y, pc.x - pb.x);
+      let delta = ang2 - ang1;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      const r = 22;
+      ctx.beginPath();
+      ctx.arc(pb.x, pb.y, r, ang1, ang1 + delta, delta < 0);
+      ctx.stroke();
+      const mid = ang1 + delta / 2;
+      drawPill(ctx, `${deg.toFixed(0)}°`, pb.x + Math.cos(mid) * (r + 18), pb.y + Math.sin(mid) * (r + 16), C_ANGLE_M, 11);
+      for (const pt of [pa, pb, pc]) {
+        ctx.fillStyle = C_ANGLE_M;
+        ctx.strokeStyle = '#0b0f14';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Черновые точки, пока пользователь кликает 2-ю/3-ю точку разметки.
+  if (draftPts && draftPts.length > 0) {
+    const pxPts = draftPts.map((p) => toPx(rect, p));
+    if (pxPts.length >= 2) {
+      ctx.strokeStyle = C_ANGLE_M;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pxPts[0].x, pxPts[0].y);
+      for (let i = 1; i < pxPts.length; i++) ctx.lineTo(pxPts[i].x, pxPts[i].y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    for (const pt of pxPts) {
+      ctx.fillStyle = C_MARK;
+      ctx.strokeStyle = '#0b0f14';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 /** Единый вызов отрисовки всех активных слоёв на canvas. */
 export function renderAnalysisOverlay(
   ctx: CanvasRenderingContext2D,
@@ -608,9 +721,13 @@ export function renderAnalysisOverlay(
     calibCm?: number;
     sourceEl?: HTMLVideoElement | HTMLCanvasElement | null;
     drawFullPath?: boolean;
+    markups?: CoachMarkup[];
+    draftMarkupPts?: Array<{ x: number; y: number }>;
+    /** Если true — не очищает canvas (нужно при прожиге поверх кадра видео). */
+    skipClear?: boolean;
   },
 ): ContainRect {
-  ctx.clearRect(0, 0, canvasW, canvasH);
+  if (!opts?.skipClear) ctx.clearRect(0, 0, canvasW, canvasH);
   const rect = computeContainRect(canvasW, canvasH, videoW, videoH);
   const frame = findFrameAtTime(frames, currentTime);
 
@@ -633,6 +750,9 @@ export function renderAnalysisOverlay(
   if (layers.angles && frame?.landmarks?.length) {
     drawAngleArcs(ctx, rect, frame.landmarks, frame);
   }
+  if (opts?.markups?.length || opts?.draftMarkupPts?.length) {
+    drawCoachMarkups(ctx, rect, opts?.markups ?? [], opts?.draftMarkupPts);
+  }
   if (layers.hud && frame) {
     drawHudOverlay(ctx, rect, frame, { title: opts?.title, cue: opts?.cue });
   }
@@ -650,7 +770,7 @@ export async function renderKeyframesSummaryPng(
   video: HTMLVideoElement,
   frames: AnalyzedVideoFrame[],
   reps: RepSummary[],
-  opts?: { title?: string; footer?: string },
+  opts?: { title?: string; footer?: string; markups?: CoachMarkup[] },
 ): Promise<Blob | null> {
   if (!frames.length || !Number.isFinite(video.duration) || video.duration <= 0) return null;
   const r0 = reps[0];
@@ -721,6 +841,9 @@ export async function renderKeyframesSummaryPng(
       drawSkeletonOverlay(ctx, shiftedRect, frame.landmarks);
       drawAngleArcs(ctx, shiftedRect, frame.landmarks, frame);
     }
+    if (opts?.markups?.length) {
+      drawCoachMarkups(ctx, shiftedRect, opts.markups);
+    }
     drawPill(ctx, `${kf.label} · ${kf.t.toFixed(2)}с`, tx + tileW / 2, ty + 20, C_CYAN, 12);
     ctx.restore();
   }
@@ -737,4 +860,139 @@ export async function renderKeyframesSummaryPng(
       resolve(null);
     }
   });
+}
+
+/**
+ * 8. Экспортирует аннотированное видео (MP4/WebM) с ПОЛНЫМ наложением поверх кадров:
+ * скелет BlazePose, дуги углов, вертикальный отвес, цветная траектория скорости,
+ * маркеры срыва, пользовательская тренерская разметка и HUD-телеметрия.
+ */
+export async function exportAnnotatedVideo(
+  file: Blob,
+  frames: AnalyzedVideoFrame[],
+  reps: RepSummary[],
+  layers: OverlayLayerFlags,
+  opts?: {
+    title?: string;
+    cue?: string | null;
+    markups?: CoachMarkup[];
+    maxDim?: number;
+    onProgress?: (pct: number) => void;
+  },
+): Promise<{ blob: Blob; mime: string } | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  if (!frames.length || !file || typeof file.size !== 'number' || file.size === 0) return null;
+  const MR = (window as unknown as { MediaRecorder?: new (s: MediaStream, o?: { mimeType?: string }) => MediaRecorder }).MediaRecorder;
+  if (typeof MR !== 'function') return null;
+  const URLRef = (globalThis as unknown as { URL?: typeof URL }).URL;
+  if (!URLRef || typeof URLRef.createObjectURL !== 'function') return null;
+
+  const container = preferredVideoMime();
+  const url = URLRef.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.src = url;
+
+  let stream: MediaStream | null = null;
+  let rec: MediaRecorder | null = null;
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const ok = () => { if (!settled) { settled = true; resolve(); } };
+      const fail = () => { if (!settled) { settled = true; reject(new Error('video-decode')); } };
+      video.onloadedmetadata = ok;
+      video.onloadeddata = ok;
+      video.onerror = fail;
+      setTimeout(fail, 8000);
+    });
+    if (!(video.videoWidth > 0) || !(video.videoHeight > 0)) return null;
+
+    const maxDim = opts?.maxDim ?? 720;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    const w = Math.max(2, Math.round((video.videoWidth * scale) / 2) * 2);
+    const h = Math.max(2, Math.round((video.videoHeight * scale) / 2) * 2);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    if (typeof (canvas as any).captureStream !== 'function') return null;
+
+    stream = (canvas as unknown as { captureStream: (fps?: number) => MediaStream }).captureStream(30);
+    try {
+      rec = new MR(stream, { mimeType: container.mime });
+    } catch {
+      try {
+        rec = new MR(stream);
+      } catch {
+        return null;
+      }
+    }
+
+    const recActive = rec;
+    const chunks: Blob[] = [];
+    recActive.ondataavailable = (e: BlobEvent) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    const done = new Promise<Blob | null>((resolve) => {
+      recActive.onstop = () => resolve(chunks.length ? new Blob(chunks, { type: recActive.mimeType || container.mime }) : null);
+      recActive.onerror = () => resolve(null);
+    });
+
+    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 1;
+    const drawTick = () => {
+      try {
+        ctx.drawImage(video, 0, 0, w, h);
+      } catch {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
+      }
+      renderAnalysisOverlay(ctx, w, h, w, h, frames, video.currentTime || 0, layers, {
+        reps,
+        title: opts?.title,
+        cue: opts?.cue,
+        markups: opts?.markups,
+        skipClear: true,
+      });
+      opts?.onProgress?.(Math.min(99, Math.round(((video.currentTime || 0) / dur) * 100)));
+    };
+
+    recActive.start();
+    await video.play();
+    await new Promise<void>((resolve) => {
+      const tick = () => {
+        if (video.ended || video.paused) {
+          drawTick();
+          resolve();
+          return;
+        }
+        drawTick();
+        if (typeof (video as any).requestVideoFrameCallback === 'function') {
+          (video as any).requestVideoFrameCallback(() => tick());
+        } else {
+          setTimeout(tick, 33);
+        }
+      };
+      tick();
+    });
+    recActive.stop();
+    const blob = await done;
+    opts?.onProgress?.(100);
+    if (!blob) return null;
+    return { blob, mime: blob.type || container.mime };
+  } catch {
+    try {
+      if (rec && rec.state !== 'inactive') rec.stop();
+    } catch {}
+    return null;
+  } finally {
+    try { stream?.getTracks().forEach((t) => t.stop()); } catch {}
+    try { video.pause(); } catch {}
+    try { video.removeAttribute('src'); video.load(); } catch {}
+    try { URLRef.revokeObjectURL(url); } catch {}
+  }
 }

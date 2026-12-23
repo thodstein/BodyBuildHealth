@@ -32,13 +32,15 @@ import {
   DEFAULT_OVERLAY_LAYERS,
   computeContainRect,
   drawSkeletonOverlay,
+  exportAnnotatedVideo,
   findFrameAtTime,
   renderAnalysisOverlay,
   renderKeyframesSummaryPng,
+  type CoachMarkup,
   type OverlayLayerFlags,
 } from '../../../engines/cv/video-overlay-renderer';
 import { releaseVideoElement } from '../../../engines/cv/video-frame-sampler';
-import { preferredVideoMime, recordVideoWithOverlay } from '../../../engines/pro/trajectory-overlay.engine';
+import { preferredVideoMime } from '../../../engines/pro/trajectory-overlay.engine';
 import { saveBlobApk } from '../../../core/apk-share';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { registerBackInterceptor } from '../../../core/native-bridge';
@@ -73,7 +75,9 @@ const BTN_BASE: React.CSSProperties = {
   minHeight: 40,
   padding: '6px 10px',
   borderRadius: 10,
-  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'var(--border-subtle, rgba(255,255,255,0.12))',
   background: 'var(--surface-2, rgba(255,255,255,0.06))',
   color: 'var(--text, #f8fafc)',
   fontSize: 12,
@@ -124,6 +128,9 @@ export function VideoAnalysisStage({
   const [calibP1, setCalibP1] = useState<{ x: number; y: number } | null>(null);
   const [calibP2, setCalibP2] = useState<{ x: number; y: number } | null>(null);
   const [calibKnownCm, setCalibKnownCm] = useState(45);
+  const [markupTool, setMarkupTool] = useState<'none' | 'line' | 'angle' | 'plumb'>('none');
+  const [markups, setMarkups] = useState<CoachMarkup[]>([]);
+  const [draftMarkupPts, setDraftMarkupPts] = useState<Array<{ x: number; y: number }>>([]);
 
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
@@ -251,10 +258,12 @@ export function VideoAnalysisStage({
         calibP2,
         calibCm: calibKnownCm,
         sourceEl: calibrating ? video : null,
+        markups,
+        draftMarkupPts,
       });
       ctx.restore();
     },
-    [calibrating, calibKnownCm, calibP1, calibP2, cue, curTime, frames, isLiveCam, layers, metrics?.videoSize, reps, title],
+    [calibrating, calibKnownCm, calibP1, calibP2, cue, curTime, draftMarkupPts, frames, isLiveCam, layers, markups, metrics?.videoSize, reps, title],
   );
 
   // Цикл синхронизации оверлея с воспроизведением (`requestVideoFrameCallback` + `rAF`).
@@ -450,9 +459,9 @@ export function VideoAnalysisStage({
     setStatusMsg('Идёт запись… Выполните подход и нажмите «Стоп и разобрать».');
   };
 
-  // Интерактивная калибровка 2 точками (диск 45 см).
+  // Интерактивная калибровка (45 см) И тренерская разметка (линия / угол / отвес).
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!calibrating || !canvasRef.current || !videoRef.current) return;
+    if ((!calibrating && markupTool === 'none') || !canvasRef.current || !videoRef.current) return;
     const box = canvasRef.current.getBoundingClientRect();
     const vw = videoRef.current.videoWidth || metrics?.videoSize?.w || box.width;
     const vh = videoRef.current.videoHeight || metrics?.videoSize?.h || box.height;
@@ -460,6 +469,25 @@ export function VideoAnalysisStage({
     const nx = (e.clientX - box.left - contain.x) / Math.max(1, contain.w);
     const ny = (e.clientY - box.top - contain.y) / Math.max(1, contain.h);
     if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+
+    if (!calibrating && markupTool !== 'none') {
+      if (markupTool === 'plumb') {
+        setMarkups((prev) => [...prev, { kind: 'plumb', x: nx }]);
+        setDraftMarkupPts([]);
+        return;
+      }
+      const nextPts = [...draftMarkupPts, { x: nx, y: ny }];
+      if (markupTool === 'line' && nextPts.length >= 2) {
+        setMarkups((prev) => [...prev, { kind: 'line', p1: nextPts[0], p2: nextPts[1] }]);
+        setDraftMarkupPts([]);
+      } else if (markupTool === 'angle' && nextPts.length >= 3) {
+        setMarkups((prev) => [...prev, { kind: 'angle', a: nextPts[0], b: nextPts[1], c: nextPts[2] }]);
+        setDraftMarkupPts([]);
+      } else {
+        setDraftMarkupPts(nextPts);
+      }
+      return;
+    }
 
     if (!calibP1 || (calibP1 && calibP2)) {
       setCalibP1({ x: nx, y: ny });
@@ -530,6 +558,7 @@ export function VideoAnalysisStage({
     const blob = await renderKeyframesSummaryPng(v, frames, reps, {
       title: title || `Видео-разбор: ${lift}`,
       footer: footer || undefined,
+      markups,
     });
     if (!blob) {
       setExportMsg('Не удалось создать PNG.');
@@ -541,22 +570,12 @@ export function VideoAnalysisStage({
 
   const handleExportVideo = async () => {
     if (!videoFile || !frames.length) return;
-    setExportMsg('Рендер видео с траекторией…');
-    const pts = frames
-      .filter((f) => f.barSmooth || f.barNorm)
-      .map((f) => {
-        const b = (f.barSmooth || f.barNorm)!;
-        const cm = metrics?.cmPerPx || 0.25;
-        const vw = metrics?.videoSize?.w || 360;
-        const vh = metrics?.videoSize?.h || 640;
-        return { t: f.t, x: b.x * vw * cm, y: (1 - b.y) * vh * cm };
-      });
-    const res = await recordVideoWithOverlay({
-      file: videoFile,
-      liftRu: title || lift,
-      points: pts,
-      vmax: metrics?.barVelocity ?? undefined,
-      xLoopCm: metrics?.barXLoopCm ?? undefined,
+    setExportMsg('Рендер видео со скелетом, углами и траекторией…');
+    const res = await exportAnnotatedVideo(videoFile, frames, reps, layers, {
+      title: title || lift,
+      cue,
+      markups,
+      onProgress: (p) => setExportMsg(`Рендер видео… ${p}%`),
     });
     if (!res?.blob) {
       setExportMsg('Экспорт видео недоступен в этом браузере. Используйте PNG-карточку.');
@@ -564,7 +583,7 @@ export function VideoAnalysisStage({
     }
     const ext = res.mime.includes('mp4') ? 'mp4' : 'webm';
     const outcome = await saveBlobApk(`razbor-${lift}-${Date.now()}.${ext}`, res.blob);
-    setExportMsg(outcome === 'failed' ? 'Не удалось сохранить видео.' : 'Видео с оверлеем готово.');
+    setExportMsg(outcome === 'failed' ? 'Не удалось сохранить видео.' : 'Видео с полным разбором готово.');
   };
 
   const currentFrame: AnalyzedVideoFrame | null = useMemo(
@@ -651,8 +670,8 @@ export function VideoAnalysisStage({
                   inset: 0,
                   width: '100%',
                   height: '100%',
-                  pointerEvents: calibrating ? 'auto' : 'none',
-                  cursor: calibrating ? 'crosshair' : 'default',
+                  pointerEvents: calibrating || markupTool !== 'none' ? 'auto' : 'none',
+                  cursor: calibrating || markupTool !== 'none' ? 'crosshair' : 'default',
                 }}
               />
               {busy && (
@@ -796,6 +815,83 @@ export function VideoAnalysisStage({
                       aria-label="Позиция видео"
                       style={{ width: '100%', accentColor: 'var(--accent, #38bdf8)' }}
                     />
+                    {/* Синхронизированный график скорости и угла (клик перематывает видео) */}
+                    {frames.length >= 4 && duration > 0 && (() => {
+                      const W = 320;
+                      const H = 56;
+                      const vs = frames.map((f) => f.velocityMs ?? 0);
+                      const vMax = Math.max(0.4, ...vs.map((v) => Math.abs(v)));
+                      const angs = frames.map((f) => f.kneeDeg ?? f.elbowDeg);
+                      const validAngs = angs.filter((a): a is number => a != null);
+                      const aMin = validAngs.length ? Math.min(...validAngs) : 0;
+                      const aSpan = validAngs.length ? Math.max(10, Math.max(...validAngs) - aMin) : 1;
+                      const xOf = (t: number) => Math.max(0, Math.min(W, (t / duration) * W));
+                      const vyOf = (v: number) => H / 2 - (v / vMax) * (H * 0.42);
+                      const vPath = frames
+                        .map((f, i) => `${i === 0 ? 'M' : 'L'}${xOf(f.t).toFixed(1)},${vyOf(f.velocityMs ?? 0).toFixed(1)}`)
+                        .join(' ');
+                      const aPath = frames
+                        .map((f, i) => {
+                          const a = angs[i];
+                          if (a == null) return '';
+                          const ay = H - 6 - ((a - aMin) / aSpan) * (H - 14);
+                          return `${xOf(f.t).toFixed(1)},${ay.toFixed(1)}`;
+                        })
+                        .filter(Boolean)
+                        .join(' ');
+                      const playX = xOf(curTime);
+                      return (
+                        <svg
+                          data-testid={`${testId}-chart`}
+                          viewBox={`0 0 ${W} ${H}`}
+                          onClick={(ev) => {
+                            const box = ev.currentTarget.getBoundingClientRect();
+                            const frac = Math.max(0, Math.min(1, (ev.clientX - box.left) / Math.max(1, box.width)));
+                            seekTo(frac * duration);
+                          }}
+                          role="img"
+                          aria-label="График скорости и угла по времени"
+                          style={{
+                            width: '100%',
+                            height: 56,
+                            borderRadius: 8,
+                            background: 'var(--surface-0, rgba(0,0,0,0.35))',
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            cursor: 'pointer',
+                            display: 'block',
+                          }}
+                        >
+                          <line x1={0} y1={H / 2} x2={W} y2={H / 2} stroke="var(--border-subtle, rgba(255,255,255,0.12))" strokeDasharray="3 3" />
+                          {reps.map((r) => (
+                            <rect
+                              key={r.repIndex}
+                              x={xOf(r.startT)}
+                              y={0}
+                              width={Math.max(2, xOf(r.endT) - xOf(r.startT))}
+                              height={H}
+                              fill="var(--ok-soft, rgba(34,197,94,0.12))"
+                            />
+                          ))}
+                          {aPath && (
+                            <polyline points={aPath} fill="none" stroke="var(--warning, #f59e0b)" strokeWidth={1.4} opacity={0.85} />
+                          )}
+                          <path d={vPath} fill="none" stroke="var(--accent, #38bdf8)" strokeWidth={2} />
+                          {reps.map(
+                            (r) =>
+                              r.stickingT != null && (
+                                <circle
+                                  key={`pt-${r.repIndex}`}
+                                  cx={xOf(r.stickingT)}
+                                  cy={vyOf(findFrameAtTime(frames, r.stickingT)?.velocityMs ?? 0)}
+                                  r={3.5}
+                                  fill="var(--danger, #ef4444)"
+                                />
+                              ),
+                          )}
+                          <line x1={playX} y1={0} x2={playX} y2={H} stroke="var(--text, #f8fafc)" strokeWidth={1.6} />
+                        </svg>
+                      );
+                    })()}
                   </div>
 
                   {/* Кнопки воспроизведения и покадровый шаг */}
@@ -847,7 +943,7 @@ export function VideoAnalysisStage({
                     </div>
                   )}
 
-                  {/* Слои анализа и калибровка 45 см */}
+                  {/* Слои анализа, тренерская разметка (OnForm) и калибровка 45 см */}
                   <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
                     {layerToggle('skeleton', 'Скелет')}
                     {layerToggle('angles', 'Углы')}
@@ -858,6 +954,8 @@ export function VideoAnalysisStage({
                       type="button"
                       onClick={() => {
                         setCalibrating((v) => !v);
+                        setMarkupTool('none');
+                        setDraftMarkupPts([]);
                         setCalibP1(null);
                         setCalibP2(null);
                         setStatusMsg(
@@ -886,6 +984,92 @@ export function VideoAnalysisStage({
                           {cm}
                         </button>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Панель тренерской разметки поверх видео (стиль OnForm) */}
+                  <div style={{ display: 'flex', gap: 6, overflowX: 'auto', alignItems: 'center' }} data-testid={`${testId}-markup-bar`}>
+                    <span style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.65))', whiteSpace: 'nowrap' }}>Разметка:</span>
+                    {([
+                      ['line', 'Линия (2т)'],
+                      ['angle', 'Угол (3т)'],
+                      ['plumb', 'Отвес (1т)'],
+                    ] as const).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={markupTool === id}
+                        onClick={() => {
+                          setCalibrating(false);
+                          setDraftMarkupPts([]);
+                          setMarkupTool((prev) => (prev === id ? 'none' : id));
+                        }}
+                        style={markupTool === id ? BTN_ACTIVE : BTN_BASE}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    {markups.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => { setMarkups((prev) => prev.slice(0, -1)); setDraftMarkupPts([]); }}
+                          style={BTN_BASE}
+                          aria-label="Отменить последнюю разметку"
+                        >
+                          ↩
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setMarkups([]); setDraftMarkupPts([]); }}
+                          style={BTN_BASE}
+                        >
+                          Очистить
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Кликабельная таблица повторов (клик перематывает к срыву/низу повтора) */}
+                  {reps.length >= 1 && (
+                    <div style={{ overflowX: 'auto' }} data-testid={`${testId}-reps`}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, color: 'var(--text, #f8fafc)' }}>
+                        <thead>
+                          <tr style={{ color: 'var(--text-dim, rgba(248,250,252,0.65))', textAlign: 'left', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.1))' }}>
+                            <th style={{ padding: '4px 6px' }}>#</th>
+                            <th style={{ padding: '4px 6px' }}>vMean</th>
+                            <th style={{ padding: '4px 6px' }}>vPeak</th>
+                            <th style={{ padding: '4px 6px' }}>Δv%</th>
+                            <th style={{ padding: '4px 6px' }}>ROM</th>
+                            <th style={{ padding: '4px 6px' }}>xLoop</th>
+                            <th style={{ padding: '4px 6px' }}>Срыв</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {reps.map((r) => (
+                            <tr
+                              key={r.repIndex}
+                              onClick={() => seekTo(r.stickingT ?? r.bottomT)}
+                              style={{
+                                cursor: 'pointer',
+                                borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.06))',
+                              }}
+                            >
+                              <td style={{ padding: '6px', fontWeight: 800 }}>R{r.repIndex}</td>
+                              <td className="ath-num" style={{ padding: '6px' }}>{r.meanConcentricMs != null ? `${r.meanConcentricMs.toFixed(2)}` : '—'}</td>
+                              <td className="ath-num" style={{ padding: '6px' }}>{r.peakConcentricMs != null ? `${r.peakConcentricMs.toFixed(2)}` : '—'}</td>
+                              <td className="ath-num" style={{ padding: '6px', color: (r.velocityLossPct ?? 0) >= 20 ? 'var(--danger, #f87171)' : 'var(--text, #f8fafc)' }}>
+                                {r.velocityLossPct != null ? `−${r.velocityLossPct}%` : '—'}
+                              </td>
+                              <td className="ath-num" style={{ padding: '6px' }}>{r.romCm} см</td>
+                              <td className="ath-num" style={{ padding: '6px' }}>{r.xLoopCm} см</td>
+                              <td style={{ padding: '6px', color: 'var(--accent, #38bdf8)' }}>
+                                {r.stickingT != null ? `${r.stickingT.toFixed(2)}с →` : 'низ →'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   )}
 

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeContainRect,
+  drawCoachMarkups,
+  exportAnnotatedVideo,
   findFrameAtTime,
   velocityColor,
   POSE_CONNECTIONS,
+  DEFAULT_OVERLAY_LAYERS,
 } from '../video-overlay-renderer';
 import type { AnalyzedVideoFrame } from '../pose-engine';
 
@@ -59,5 +62,56 @@ describe('video-overlay-renderer', () => {
       expect(b).toBeGreaterThanOrEqual(0);
       expect(b).toBeLessThan(33);
     }
+  });
+
+  it('drawCoachMarkups renders lines, plumb guides and angle protractors safely', () => {
+    const calls: string[] = [];
+    const mockCtx: any = {
+      save: () => calls.push('save'),
+      restore: () => calls.push('restore'),
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      arc: () => {},
+      arcTo: () => {},
+      closePath: () => {},
+      stroke: () => calls.push('stroke'),
+      fill: () => calls.push('fill'),
+      setLineDash: () => {},
+      fillText: () => calls.push('text'),
+      measureText: () => ({ width: 20 }),
+      strokeStyle: '',
+      fillStyle: '',
+      lineWidth: 1,
+      lineCap: 'round',
+      lineJoin: 'round',
+      font: '',
+      textAlign: 'center',
+      textBaseline: 'middle',
+    };
+    drawCoachMarkups(
+      mockCtx,
+      { x: 0, y: 0, w: 360, h: 640 },
+      [
+        { kind: 'line', p1: { x: 0.2, y: 0.2 }, p2: { x: 0.8, y: 0.3 } },
+        { kind: 'plumb', x: 0.5 },
+        { kind: 'angle', a: { x: 0.3, y: 0.3 }, b: { x: 0.3, y: 0.6 }, c: { x: 0.6, y: 0.6 } },
+      ],
+      [{ x: 0.1, y: 0.1 }],
+    );
+    expect(calls).toContain('stroke');
+    expect(calls).toContain('text');
+    expect(calls).toContain('save');
+    expect(calls).toContain('restore');
+  });
+
+  it('exportAnnotatedVideo returns null gracefully when MediaRecorder is unavailable', async () => {
+    const res = await exportAnnotatedVideo(
+      new Blob(['x'], { type: 'video/mp4' }),
+      [],
+      [],
+      DEFAULT_OVERLAY_LAYERS,
+    );
+    expect(res).toBeNull();
   });
 });

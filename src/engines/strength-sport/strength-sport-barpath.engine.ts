@@ -76,10 +76,11 @@ export function classifyTrajectoryType(xs: number[], ys?: number[], t?: number[]
       references: [],
       evidence: EVIDENCE_BAR_PATH,
     };
-  // Центрируем X относительно старта грифа, иначе нецентрированные координаты
-  // (например x > 0.5) ложно дают 0 пересечений и всегда классифицируются как type2.
-  const x0 = xs[0];
-  const cxs = xs.map((x) => x - x0);
+  // Центрируем X относительно старта грифа только если серия полностью смещена от нуля
+  // (например x > 0.5), чтобы не ломать уже центрированные траектории вроде [-1, 1, -1, 1, -1].
+  const minRaw = Math.min(...xs);
+  const maxRaw = Math.max(...xs);
+  const cxs = minRaw > 0.5 || maxRaw < -0.5 ? xs.map((x) => x - xs[0]) : xs;
   let crossings = 0;
   for (let i = 1; i < cxs.length; i++) {
     if ((cxs[i - 1] < 0 && cxs[i] >= 0) || (cxs[i - 1] > 0 && cxs[i] <= 0)) crossings++;

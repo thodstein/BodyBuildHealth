@@ -2919,7 +2919,7 @@ export const LiftMasterCard: React.FC<{
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
             <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#0ea5e9,#0284c7)', boxShadow:'0 2px 8px rgba(14,165,233,0.35)', fontSize:13, flexShrink:0 }}>📹</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#0ea5e9' }}>8 · Видео-анализ · MVP (оценка, не LPT)</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'#0ea5e9' }}>8 · Видео-анализ PRO (скелет, углы, bar-path, VBT)</span>
               <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Запись → скорость штанги → углы → автоподстановка в VBT</span>
             </span>
           </span>

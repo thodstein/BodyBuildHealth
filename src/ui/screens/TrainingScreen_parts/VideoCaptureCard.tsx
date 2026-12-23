@@ -101,6 +101,8 @@ export interface VideoAnalysisResult {
   measured?: boolean;
   /** B8: горизонтальный путь грифа (см, масштаб по ширине плеч) и дрейф. */
   barXLoopCm?: number | null;
+  /** Покадровая траектория грифа (см) для прямого экспорта в графики LiftMasterCard без Kinovea CSV. */
+  barPoints?: Array<{ t: number; x: number; y: number }>;
   barXDriftCm?: number | null;
   /** B8: угол колена в кадре минимальной восходящей скорости + каноническая фаза. */
   stickingKneeDeg?: number | null;
@@ -421,6 +423,15 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
           shoulderWidthCm={shoulderWidthCm}
           captureLabel="PRO-разбор с линиями и углами"
           onAnalyzed={(m, fileName) => {
+            const cm = m.cmPerPx || 0.25;
+            const vw = m.videoSize?.w || 360;
+            const vh = m.videoSize?.h || 640;
+            const barPoints = (m.frames ?? [])
+              .filter((f) => f.barSmooth || f.barNorm)
+              .map((f) => {
+                const b = (f.barSmooth || f.barNorm)!;
+                return { t: f.t, x: Math.round(b.x * vw * cm * 10) / 10, y: Math.round((1 - b.y) * vh * cm * 10) / 10 };
+              });
             const out: VideoAnalysisResult = {
               elbowAvgDeg: m.elbowAvgDeg ?? 0,
               gripRatio: m.gripRatio ?? 0,
@@ -431,6 +442,7 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
               stickingKneeDeg: m.stickingKneeDeg ?? null,
               stickingElbowDeg: m.stickingElbowDeg ?? null,
               stickingPhase: m.stickingPhase ?? null,
+              ...(barPoints.length >= 2 ? { barPoints } : {}),
               measured: true,
               note: `PRO-анализ BlazePose (${m.frames?.length ?? 0} кадров${m.reps?.length ? `, ${m.reps.length} повт.` : ''}${m.romCm != null ? `, ROM ${m.romCm} см` : ''}).`,
             };
