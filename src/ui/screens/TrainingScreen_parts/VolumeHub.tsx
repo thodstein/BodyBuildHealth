@@ -9,6 +9,7 @@ import { PlateCalcTab } from './PlateCalcTab';
 import { getExerciseById } from '../../../core/exercise-catalog';
 import type { ProExerciseRow } from '../../../engines/volume-optimizer-pro.engine';
 import { ruCount } from '../../../engines/ru-plural';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 
 const ACCENT = '#00e68a';
 const ROWS_KEY = 'he_volume_hub_rows_v1';
@@ -103,6 +104,7 @@ export const VolumeHub: React.FC<{
   useEffect(() => {
     try {
       localStorage.setItem(ROWS_KEY, JSON.stringify(hubRows));
+      notifyIntelUpdated();
     } catch { /* ignore */ }
   }, [hubRows]);
 

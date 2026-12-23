@@ -1016,11 +1016,22 @@ export const TaperPlannerTab: React.FC = () => {
         </div>
         {(() => {
           const days = 14;
+          let srpeRatio: number | null = null;
+          let srpeSessions = 0;
+          try {
+            const srpe = loadSRPESessions();
+            srpeSessions = srpe.length;
+            if (srpe.length >= 2) {
+              const r = acuteChronicRatio(toDailyLoads(srpe), undefined, 7, 28, { method: 'ewma_uncoupled' });
+              if (r && Number.isFinite(r.ratio)) srpeRatio = r.ratio;
+            }
+          } catch { /* ignore */ }
           const pts: Array<{ d: number; fit: number; fat: number; perf: number }> = [];
           let fit = 100;
-          let fat = 90;
+          let fat = srpeRatio != null ? Math.max(40, Math.min(140, Math.round(srpeRatio * 80))) : 90;
           for (let d = 0; d <= days; d++) {
-            const load = d < 10 ? Math.max(25, 85 - d * 6) : 20;
+            const startLoad = srpeRatio != null ? Math.max(50, Math.min(120, Math.round(srpeRatio * 75))) : 85;
+            const load = d < 10 ? Math.max(25, startLoad - d * ((startLoad - 25) / 10)) : 20;
             fit = fit * Math.exp(-1 / 42) + load * (1 - Math.exp(-1 / 42));
             fat = fat * Math.exp(-1 / 12) + load * (1 - Math.exp(-1 / 12));
             pts.push({ d, fit, fat, perf: fit - 0.65 * fat });
@@ -1041,7 +1052,10 @@ export const TaperPlannerTab: React.FC = () => {
                 <text x={286} y={81} fill="#fbbf24" fontSize={10}>Д14</text>
               </svg>
               <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
-                Прогноз пика готовности: <b style={{ color: '#fbbf24' }}>день {peak.d}</b> подводки (τ₁=42д форма, τ₂=12д усталость).
+                Прогноз пика готовности: <b style={{ color: '#fbbf24' }}>день {peak.d}</b> подводки (τ₁=42д форма, τ₂=12д усталость) ·{' '}
+                <span style={{ color: srpeRatio != null ? '#00e68a' : '#94a3b8', fontWeight: 700 }}>
+                  {srpeRatio != null ? `по дневнику sRPE (${srpeSessions} трен., ACWR ${srpeRatio.toFixed(2)})` : 'модельный профиль (мало записей sRPE)'}
+                </span>.
               </div>
             </>
           );

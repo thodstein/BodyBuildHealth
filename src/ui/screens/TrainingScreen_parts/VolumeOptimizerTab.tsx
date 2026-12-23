@@ -1282,6 +1282,54 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
         }}
       />
 
+      {/* ── Симулятор ±2 сета (%MRV) по активным группам ── */}
+      {analysis && analysis.perMuscle.length > 0 && (
+        <div
+          data-testid="vol-plusminus-sim"
+          style={{
+            marginTop: 8,
+            padding: 12,
+            borderRadius: 12,
+            background: 'rgba(59,130,246,0.06)',
+            border: '1px solid rgba(59,130,246,0.22)',
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 800, color: '#93c5fd', marginBottom: 6 }}>
+            🔮 Симулятор ±2 сета (%MRV до / после)
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 6 }}>
+            {analysis.perMuscle.slice(0, 6).map((m) => {
+              const curPct = m.mrv > 0 ? Math.round((m.currentSets / m.mrv) * 100) : 0;
+              const minusPct = m.mrv > 0 ? Math.round((Math.max(0, m.currentSets - 2) / m.mrv) * 100) : 0;
+              const plusPct = m.mrv > 0 ? Math.round(((m.currentSets + 2) / m.mrv) * 100) : 0;
+              return (
+                <div
+                  key={m.muscle}
+                  style={{
+                    padding: '6px 8px',
+                    borderRadius: 8,
+                    background: 'rgba(24,24,27,0.45)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: 10,
+                    color: '#fff',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, marginBottom: 2 }}>
+                    {m.muscleRu || muscleRu(m.muscle)} · {m.currentSets} сет ({curPct}%)
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
+                    <span style={{ color: '#93c5fd' }}>−2: {minusPct}%</span>
+                    <span style={{ color: plusPct > 100 ? '#f87171' : '#fbbf24', fontWeight: plusPct > 100 ? 800 : 600 }}>
+                      +2: {plusPct}%{plusPct > 100 ? ' ⚠' : ''}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* ── Apply to planner ── */}
       {analysis && (
         <div

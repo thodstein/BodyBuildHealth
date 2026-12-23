@@ -160,8 +160,27 @@ export function collectIntelSignals(readinessRecovery: number): IntelSignalsSnap
   if (jSnap) {
     const painNum = Number(jSnap.pain ?? jSnap.painLevel);
     if (Number.isFinite(painNum) && painNum >= 0) jointPainMax = painNum;
-    if (typeof jSnap.phase === 'string') jointPhase = jSnap.phase;
     if (typeof jSnap.joint === 'string') jointName = JOINT_NAME_RU[jSnap.joint] || jSnap.joint;
+    if (typeof jSnap.phase === 'string') {
+      jointPhase = jSnap.phase;
+    } else if (jSnap.phasePain && typeof jSnap.phasePain === 'object') {
+      const curPhase = typeof jSnap.joint === 'string' ? jSnap.phasePain[jSnap.joint] : undefined;
+      if (typeof curPhase === 'string' && curPhase !== 'normal' && curPhase !== 'stable') {
+        jointPhase = curPhase;
+      } else {
+        const vals = Object.entries(jSnap.phasePain as Record<string, string>);
+        const worst =
+          vals.find(([, ph]) => ph === 'acute') ||
+          vals.find(([, ph]) => ph === 'subacute') ||
+          vals.find(([, ph]) => ph === 'chronic');
+        if (worst) {
+          jointName = JOINT_NAME_RU[worst[0]] || worst[0];
+          jointPhase = worst[1];
+        } else if (typeof curPhase === 'string') {
+          jointPhase = curPhase;
+        }
+      }
+    }
   }
 
   let qualityScore: number | null = null;

@@ -105,4 +105,19 @@ describe('intel-signals.engine', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
   });
+
+  it('reads real JointMasterCard phasePain map when pain number is absent', () => {
+    localStorage.setItem(
+      'he_joint_master_snap_v1',
+      JSON.stringify({ joint: 'bench', phasePain: { shoulder: 'normal', elbow: 'acute' } }),
+    );
+    const sig = collectIntelSignals(75);
+    expect(sig.jointPhase).toBe('acute');
+    expect(sig.jointName).toBe('локоть');
+    const badges = readHubBadgeMap(sig);
+    expect(badges.joints_ortho?.text).toBe('Острая фаза');
+    const brief = buildIntelDailyBrief(sig);
+    expect(brief[0]?.id).toBe('joint-alert');
+    expect(brief[0]?.severity).toBe('critical');
+  });
 });

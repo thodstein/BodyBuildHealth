@@ -20,6 +20,7 @@ import { EditorPopupSelect } from './EditorPopup';
 import type { TempoApplyMode } from './planner-bridge';
 import { useDataLink } from '../../../core/data-link';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 
 const ACCENT = '#00e68a';
 const CARD: React.CSSProperties = {
@@ -173,6 +174,7 @@ export const TempoTab: React.FC = () => {
         TEMPO_HUB_KEY,
         JSON.stringify({ customTempo, explosive, filterGoal, tutReps, tutSets, mode: bridgeMode } satisfies TempoHubPersist),
       );
+      notifyIntelUpdated();
     } catch {
       /* ignore */
     }

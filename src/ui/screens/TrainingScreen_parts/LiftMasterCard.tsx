@@ -25,6 +25,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { localIsoDate } from '../../../core/local-date';
+import { dispatchTrainingOpenTab } from './training-open-tab';
 import {
   LIMITER_CATEGORIES, limiterOptionsFor, analyzeLimiterOption, limiterOptionById,
   type LimiterOption, type LimiterCategory, type LimiterExerciseItem,
@@ -778,6 +779,7 @@ export const LiftMasterCard: React.FC<{
   /** Фаза/отклонения по лифтам: при переключении движения сохраняем выбор и восстанавливаем. */
   const [perLift, setPerLift] = useState<MasterState['perLift']>(initial.perLift);
   const [asymL, setAsymL] = useState(initial.asymL);
+  const [triageFlags, setTriageFlags] = useState<{ cns: boolean; joint: boolean; tech: boolean }>({ cns: false, joint: false, tech: false });
   const [asymR, setAsymR] = useState(initial.asymR);
   const asymDiag = useMemo(()=>{
     const l = parseFloat(asymL), r = parseFloat(asymR);
@@ -2012,6 +2014,56 @@ export const LiftMasterCard: React.FC<{
       <div style={{ ...CARD, display:'flex', gap:5, flexWrap:'wrap', alignItems:'center', position: 'static', top:0, zIndex:4, backdropFilter:'blur(10px)' as any, background:'rgba(10,10,12,0.72)', border:'1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ fontSize:11, fontWeight:800, color:ACCENT, marginRight:6 }}>Движение:</div>
         {(Object.keys(LIFT_RU) as Lift[]).map(l=>{ const on=lift===l; return <button type="button" key={l} data-lift-nav={l} onClick={()=>setLift(l)} style={{ minHeight:44, padding:'6px 10px', borderRadius:14, cursor:'pointer', border: on?'1px solid '+ACCENT:'1px solid rgba(255,255,255,0.1)', background: on?'rgba(0,230,138,0.15)':'transparent', color: on?ACCENT:DIM, fontWeight:700, fontSize:10 }}>{LIFT_RU[l]}{on?' ✓':''}</button>; })}
+      </div>
+      {/* Экспресс-триаж: почему не идёт движение сегодня */}
+      <div style={{ ...CARD, border:'1px solid rgba(244,63,94,0.22)', background:'rgba(244,63,94,0.05)' }} data-testid="lift-express-triage">
+        <div style={{ fontSize:11, fontWeight:800, color:'#fda4af', marginBottom:6 }}>
+          🩺 Экспресс-триаж: почему не идёт {LIFT_RU[lift]} сегодня?
+        </div>
+        <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+          {[
+            { k:'cns' as const, label:'😴 Недосып / ЦНС' },
+            { k:'joint' as const, label:'🩹 Дискомфорт в суставе' },
+            { k:'tech' as const, label:'🌀 Плывёт техника' },
+          ].map(({ k, label }) => {
+            const on = triageFlags[k];
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setTriageFlags((prev) => ({ ...prev, [k]: !prev[k] }))}
+                style={{
+                  minHeight:44, padding:'6px 12px', borderRadius:16, cursor:'pointer', fontSize:10, fontWeight:700,
+                  border: on ? '1px solid #fb7185' : '1px solid rgba(255,255,255,0.12)',
+                  background: on ? 'rgba(244,63,94,0.2)' : 'rgba(255,255,255,0.04)',
+                  color: on ? '#ffe4e6' : '#fff',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {(triageFlags.cns || triageFlags.joint || triageFlags.tech) && (
+          <div style={{ marginTop:8, padding:'8px 10px', borderRadius:10, background:'rgba(24,24,27,0.55)', fontSize:10, color:'#fff', lineHeight:1.45, display:'flex', flexDirection:'column', gap:4 }}>
+            {triageFlags.cns && <div>• <b>ЦНС / усталость:</b> снимите 5–10% веса или оставьте +2 RIR, увеличьте отдых до 3–4 мин.</div>}
+            {triageFlags.joint && <div>• <b>Сустав:</b> замените угол/хват (нейтральный, пауза 2с без отскока) и выполните прехаб до рабочих подходов.</div>}
+            {triageFlags.tech && <div>• <b>Техника:</b> 2–3 разминочных сета в темпе 3-1-1-0 на 60–70% 1RM с фокусом на траекторию и упор.</div>}
+            <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:4 }}>
+              {triageFlags.joint && (
+                <button type="button" onClick={() => dispatchTrainingOpenTab('joints_ortho')} style={{ minHeight:44, padding:'6px 10px', borderRadius:8, border:'1px solid rgba(244,63,94,0.45)', background:'rgba(244,63,94,0.14)', color:'#fda4af', fontSize:10, fontWeight:800, cursor:'pointer' }}>
+                  🦴 Открыть суставы →
+                </button>
+              )}
+              {triageFlags.cns && (
+                <button type="button" onClick={() => dispatchTrainingOpenTab('taper_planner')} style={{ minHeight:44, padding:'6px 10px', borderRadius:8, border:'1px solid rgba(245,158,11,0.45)', background:'rgba(245,158,11,0.14)', color:'#fbbf24', fontSize:10, fontWeight:800, cursor:'pointer' }}>
+                  📉 Проверить разгрузку / тапер →
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
       {/* Поиск по блокам: 14 свёрнутых секций — глазами по ленте их не найти. */}
       <div style={{ ...CARD, border:'1px solid rgba(56,189,248,0.18)', background:'rgba(56,189,248,0.05)' }}>

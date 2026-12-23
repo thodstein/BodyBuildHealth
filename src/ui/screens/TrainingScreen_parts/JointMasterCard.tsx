@@ -18,6 +18,7 @@ import { applyToPlanner } from './planner-bridge';
 import { JointJsiCalculatorCard } from './JointJsiCalculatorCard';
 import { ExerciseSafetyPanel } from '../SRCBBScreen_parts/ExerciseSafetyPanel';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 
 const SNAP_KEY = 'he_joint_master_snap_v1';
 const CARD: React.CSSProperties = { padding: 12, borderRadius: 14, background: 'rgba(24,24,27,0.42)', border: '1px solid rgba(255,255,255,0.07)', marginTop: 8, backdropFilter: 'blur(12px)' as any };
@@ -93,6 +94,7 @@ export const JointMasterCard: React.FC = () => {
   useEffect(() => {
     try {
       localStorage.setItem(SNAP_KEY, JSON.stringify({ joint, lift, phasePain, weeklySessions }));
+      notifyIntelUpdated();
     } catch { /* ignore */ }
   }, [joint, lift, phasePain, weeklySessions]);
 
@@ -601,9 +603,9 @@ export const JointMasterCard: React.FC = () => {
                 { key: 'acute', label: '1. Разгрузка', desc: 'Боль ≥6 · −40% объёма, стоп триггеров' },
                 { key: 'subacute', label: '2. Изометрия', desc: 'Боль 3–5 · 30–45с удержания' },
                 { key: 'chronic', label: '3. Контроль', desc: 'Боль ≤2 · медленный темп 3-1-1-0' },
-                { key: 'normal', label: '4. Возврат', desc: 'Боль 0–1 · полная нагрузка' },
+                { key: 'maintenance', label: '4. Возврат', desc: 'Боль 0–1 · полная нагрузка' },
               ].map((ph) => {
-                const active = diag.phase === ph.key || (ph.key === 'normal' && diag.phase === 'stable');
+                const active = diag.phase === ph.key;
                 return (
                   <div
                     key={ph.key}

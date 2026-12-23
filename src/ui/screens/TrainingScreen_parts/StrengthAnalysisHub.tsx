@@ -13,6 +13,7 @@ import { getProfile } from '../../../core/profile-manager';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { copyOrShareText } from '../../../core/apk-share';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import { relativeStrengthFullReport, dotsScore, wilksScore, ipfGLPoints } from '../../../engines/pro/relative-strength.engine';
 import { buildStrengthReportText, buildStrengthPrintHtml, buildStrengthHistoryCsv, buildStrengthCoachJson, buildStrengthTestDayIcs } from '../../../engines/pro/strength-export.engine';
 import type { Sex } from '../../../engines/pro/relative-strength.engine';
@@ -109,6 +110,7 @@ export const StrengthAnalysisHub: React.FC<{ initialMode?: StrengthAnalysisHubMo
   useEffect(() => {
     try {
       localStorage.setItem(SNAP_KEY, JSON.stringify({ sex, bw, squat, bench, dead, ohp }));
+      notifyIntelUpdated();
     } catch { /* ignore */ }
   }, [sex, bw, squat, bench, dead, ohp]);
 

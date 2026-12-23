@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { PeriodizationDesignerTab } from './PeriodizationDesignerTab';
 import { TaperPlannerTab } from './TaperPlannerTab';
 import { CompetitionPlansView } from './CompetitionPlansView';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 
 const ACCENT = '#00e68a';
 const DIM = '#fff';
@@ -44,6 +45,7 @@ export const PeriodizationHub: React.FC<{ initialMode?: PeriodizationHubMode }> 
   useEffect(() => {
     try {
       localStorage.setItem(MODE_KEY, mode);
+      notifyIntelUpdated();
     } catch { /* ignore */ }
   }, [mode]);
 

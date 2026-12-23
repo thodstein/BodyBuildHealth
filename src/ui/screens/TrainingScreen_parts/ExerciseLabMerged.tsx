@@ -13,9 +13,10 @@ import ExerciseLabCatalog from './ExerciseLabCatalog';
 import { readLabAthleteCtx, readLabPlanAudit, useLabRefresh } from './lab-athlete-ctx';
 import { buildLabExportHtml, buildLabExportCsv, collectLabExportDiagnoses } from '../../../engines/lab-exercise-export.engine';
 import { loadLabPlanFromStorage } from '../../../engines/lab-plan-exercise-audit.engine';
-import { getExerciseById } from '../../../core/exercise-catalog';
+import { EXERCISE_CATALOG, getExerciseById } from '../../../core/exercise-catalog';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import type { Exercise } from '../../../core/types';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
@@ -54,11 +55,29 @@ const ExerciseLabMerged: React.FC<{
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() => loadLabSelected());
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [smartSwapMode, setSmartSwapMode] = useState<'none' | 'shoulder' | 'knee' | 'spine' | 'dumbbells' | 'no_machine'>('none');
 
   const selectedEx = useMemo(() => (selectedId ? getExerciseById(selectedId) : undefined), [selectedId]);
 
+  const smartSwapResults = useMemo(() => {
+    if (smartSwapMode === 'none' || !selectedEx) return [];
+    const pool = EXERCISE_CATALOG.filter((e) => e.id !== selectedEx.id && e.group === selectedEx.group);
+    const matches = pool.filter((e) => {
+      const equip = String((e as any).equipment || '').toLowerCase();
+      const name = String(e.name || '').toLowerCase();
+      if (smartSwapMode === 'dumbbells') return equip.includes('dumbbell') || equip.includes('гантел') || name.includes('гантел');
+      if (smartSwapMode === 'no_machine') return !equip.includes('machine') && !equip.includes('cable') && !equip.includes('тренаж');
+      if (smartSwapMode === 'shoulder') return !/за голову|брусь|dip|behind/i.test(name) && (equip.includes('cable') || equip.includes('dumbbell') || equip.includes('machine') || name.includes('нейтрал') || name.includes('хаммер') || name.includes('в блок'));
+      if (smartSwapMode === 'knee') return !/сисси|sissy|прыж|jump|выпад.*ходьб/i.test(name);
+      if (smartSwapMode === 'spine') return !/становая|гуд.*морн|good morning|наклон со штангой/i.test(name) && (equip.includes('machine') || equip.includes('cable') || equip.includes('dumbbell') || /жи[м] ногами|упор|груд|тяга сидя|подтяг/i.test(name));
+      return true;
+    });
+    return (matches.length ? matches : pool).slice(0, 3);
+  }, [smartSwapMode, selectedEx]);
+
   useEffect(() => {
     try { localStorage.setItem(LAB_STORE_KEY, JSON.stringify({ selectedId })); } catch { /* ignore */ }
+    notifyIntelUpdated();
   }, [selectedId]);
 
   useEffect(() => {
@@ -273,6 +292,113 @@ const ExerciseLabMerged: React.FC<{
       ) : (
         <div style={{ ...CARD, marginBottom: 10, fontSize: 10, color: '#fff' }}>
           📭 Нет плана ББ — собери в ББ-авто: лента покажет SFR/lengthened/углы/подрегионы портфеля и диагноз.
+        </div>
+      )}
+
+      {/* Умная замена под травму / зал (1 клик) */}
+      {selectedEx && (
+        <div
+          data-testid="lab-smart-swap"
+          style={{ ...CARD, marginBottom: 10, border: '1px solid rgba(245,158,11,0.28)', background: 'rgba(245,158,11,0.05)' }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 800, color: '#fbbf24', marginBottom: 6 }}>
+            🩹 Умная замена для «{selectedEx.name}» под травму / зал
+          </div>
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+            {[
+              { id: 'shoulder', label: 'Плечо' },
+              { id: 'knee', label: 'Колено' },
+              { id: 'spine', label: 'Поясница' },
+              { id: 'dumbbells', label: 'Только гантели' },
+              { id: 'no_machine', label: 'Без тренажёров' },
+            ].map((chip) => {
+              const active = smartSwapMode === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSmartSwapMode((prev) => (prev === chip.id ? 'none' : (chip.id as any)))}
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 10px',
+                    borderRadius: 16,
+                    border: active ? '1px solid #fbbf24' : '1px solid rgba(255,255,255,0.12)',
+                    background: active ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.04)',
+                    color: active ? '#fde68a' : '#fff',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+          {smartSwapResults.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              {smartSwapResults.map((alt) => (
+                <div
+                  key={alt.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 8px',
+                    borderRadius: 8,
+                    background: 'rgba(24,24,27,0.55)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 140 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{alt.name}</div>
+                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+                      {String((alt as any).equipment || 'оборудование не указано')}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectForCompare(alt.id)}
+                    style={{
+                      minHeight: 44,
+                      padding: '6px 10px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(59,130,246,0.35)',
+                      background: 'rgba(59,130,246,0.12)',
+                      color: '#93c5fd',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {compareIds.includes(alt.id) ? '✓ В сравнении' : '＋ Сравнить'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectExercise(alt as Exercise);
+                      setSmartSwapMode('none');
+                    }}
+                    style={{
+                      minHeight: 44,
+                      padding: '6px 10px',
+                      borderRadius: 8,
+                      border: `1px solid ${ACCENT}66`,
+                      background: 'rgba(0,230,138,0.14)',
+                      color: ACCENT,
+                      fontSize: 10,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Выбрать
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

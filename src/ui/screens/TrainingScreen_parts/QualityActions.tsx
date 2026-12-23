@@ -9,6 +9,7 @@ import { GROUP_RU } from './program-types';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { copyOrShareText } from '../../../core/apk-share';
+import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
 import {
   QUALITY_HISTORY_CAP,
   buildQualityExportCsv,
@@ -137,6 +138,7 @@ export const QualityActions: React.FC<QualityActionsProps> = (props) => {
       perMuscle: base.perMuscle.map((p) => ({ muscle: p.muscle, peakSets: p.peakSets, status: p.status })),
     });
     setHistory(next);
+    notifyIntelUpdated();
     say(`💾 Снапшот сохранён (${next.length}/${QUALITY_HISTORY_CAP})`);
   };
 
