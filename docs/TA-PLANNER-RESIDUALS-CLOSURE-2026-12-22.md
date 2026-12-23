@@ -216,3 +216,39 @@
   `git diff --check` 0; Prettier clean для 20/25 (5 legacy-компактных файлов не были Prettier и на HEAD —
   правки минимальные). Детали — `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md` §2.8–§2.10, §4;
   `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md` §10.
+
+## 10. Мед-форма доз и схем — вторая часть + клиническая вычитка реестров (23.12.2026)
+
+- **Что закрыто:** дозовые/схемные ориентиры возвращены в медицинском виде в `pharma-interactions.engine.ts` (22
+  алерта, 8 классов, 4 блока курсовых рекомендаций), `assistant.engine.ts` (15 Q/A + ctx-строки orals/19-nor),
+  `ped-class-matrix.ts` (13 `freq`, пороги `conditional`/`assayWarnings`) через `appendMedicalFrame`/`mf`; RIR/TDEE/
+  ГСПГ/EC50 и опровергнутые PED-12 утверждения (суставы/коллаген, точные T½, EC50-числа) не возвращались.
+- **Тесты:** `pharma-layer-ped12.test.ts` (44) — блок follow-up переписан на контракт «дозы есть + обязательное
+  мед-обрамление + нет выдуманных PMID/URL» + тест структуры (типы/`drugs` алертов, `classId`/`className`/`monitoring`,
+  19 вопросов/тегов ассистента, HOMA-IR — справочно); `support-medical-meta.test.ts` (11, +5 тестов на канонические
+  алиасы, `clomi`↔`clomiphene`, `prescriptionOnly`, негативный тест ошибочных канонов и Rx-id).
+- **Клиническая вычитка реестров** — `docs/SUPPORT-DOSES-CLINICAL-REVIEW-2026-12-23.md`: без изменения дозовых чисел;
+  исправлены 10 ошибок `CANONICAL_ID_MAP` (`VIT_B12_*`/`VIT_CARNITINE_*`/`VIT_CHROMIUM_*`/`VIT_MENAQ7`), алиасы
+  `clomi`/`pharma_clomiphene`/`pharma_enclomiphene` в `support-dosing.ts`, каноническое разрешение id в
+  `support-medical-meta.ts`, `prescriptionOnly: true` у 6 Rx-записей `EVIDENCE_DOSAGES`; `RX_SUPPORT_IDS` дополнен
+  `ins_short`/`ins_long`/`ins_aspart`/`ins_detemir`/`spironolactone`/`hydrochlorothiazide`/`indapamide`/`tadalafil`;
+  denylist известных ошибочных канонов (`BAD_CANONICAL_SOURCES`) — метаданные не подставляют чужой витамин C/NMN/K2.
+  Расхождения доз между реестрами (витамин E мг vs МЕ, анастрозол, TUDCA/UDCA, магний, ХГЧ, NAC, инсулины, разброс
+  min/max/opt, каталог `dosage.mg<=0`, дубли `entry.id`, `enoxaparin` без противопоказаний, `VIT_CHOLINE_* → vitamin_c`,
+  `PHARMA_* → pharma`, ложный Rx `igf1`, `pharma_enclomiphene → clomi` в `shared-constants.ts`) — в §3/§5 отчёта
+  как «требует клинической проверки / решения владельца»; ничего не менялось догадкой. По ревью (P2): явный Rx по
+  составу (`alertIsRx`), oral_17aa/классы — Rx, HOMA-IR — справочно; согласованы диапазоны PRL 2–4 нед / >20–25 нг/мл,
+  каберголин 1–2р/нед, E2 20–40 пг/мл; убраны проценты SHBG 40–70% и ЛПВП до 70%; императивы «снизить/отменить» →
+  «обсудите с врачом…».
+- **Гейты:** `type-check` EXIT 0; `src/data` 42/509; связанный набор 6 файлов 197; целевой набор
+  support/pharma/interactions/support-plan/UI — 141 файл/1011 тестов passed; `e2e/support-hub-smoke.mjs` OK;
+  `e2e/support-a11y-audit.mjs` ok/0 findings; `verify:apk-design`/`verify:apk-ci` OK на момент прогона (позже чужой
+  незакоммиченный WIP в `TrainingScreen_parts/CardioConstructor.tsx:1456` даёт `TAP<44` — не файлы прохода);
+  `git diff --check` 0; Prettier
+  clean (кроме `support-meta.ts` — не Prettier-clean уже на HEAD, diff 10 строк). `reviewer` — P0/P1 нет (P2
+  исправлены); `verifier` — PASS (до правок по ревью: `src/data` 42/506, 6 файлов 196).
+- **Постороннее (не наше, в коммит не входит):** `hub-dose-point.test.tsx` (3 теста) падает из-за незакоммиченного
+  WIP в `src/ui/components/PopupXxx.tsx` (`createPortal` в `document.body` — опции попапа вне `container` теста);
+  чужие WIP-файлы (`arm-*`, `AGENTS.md`, `.opencode/**`, `DashboardScreen.tsx`, `PharmaCourseScreen.tsx`,
+  `shared.ts`, `planner-bridge.ts`, `styles-native.css`) не трогались. Детали — `docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md`
+  §2.11, §3, §4; `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md` §11.

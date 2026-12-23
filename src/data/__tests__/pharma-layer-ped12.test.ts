@@ -133,105 +133,120 @@ describe('PED-12: ПКТ-препараты не маркированы уров
   });
 });
 
-describe('PED-12: пороги/интервалы не выдаются за доказательные', () => {
-  it('ped-class-matrix: freq без «каждые N нед», без PRL >25 / HCT >54%', () => {
+describe('2026-12-23: дозовые/схемные ориентиры с медицинским обрамлением', () => {
+  const FRAME_MARKERS = [
+    /Показание:/,
+    /Статус:/,
+    /Противопоказания:/,
+    /Мониторинг:/,
+    /Доказательность:/,
+    /Источник:/,
+    /не назначение|самолечение/i,
+  ];
+  const expectFramed = (text: string, label = '') => {
+    for (const re of FRAME_MARKERS) expect(text, `${label} → ${re}`).toMatch(re);
+  };
+  const entry = (id: string, substanceId: string, doseValue = 250) => ({
+    id,
+    substanceId,
+    doseValue,
+    doseUnit: 'mg/wk',
+    frequency: '2x/week',
+    startWeek: 0,
+    endWeek: 12,
+  });
+
+  it('ped-class-matrix: freq вернул интервалы, conditional/assayWarnings — пороги в мед-форме', () => {
+    const byId: Record<string, (typeof PED_CLASS_MATRIX)[number]> = Object.fromEntries(
+      PED_CLASS_MATRIX.map((e) => [e.id, e]),
+    );
+    expect(byId.testosterone.freq).toContain('каждые 4 нед');
+    expect(byId.trenbolone.freq).toMatch(/ежедневно/);
+    expect(byId.oral17.freq).toContain('6-8 нед');
+    expect(byId.boldenone.freq).toContain('2-4 нед');
+    expect(byId.igf.freq).toContain('3р/сут');
+    expect(byId.oral17.assayWarnings.join(' ')).toMatch(/2×ВГН/);
+    expect(byId.boldenone.conditional.join(' ')).toMatch(/HCT >54%/);
+    expect(byId.trenbolone.conditional.join(' ')).toContain('PRL >25');
+    expect(byId.gh.conditional.join(' ')).toMatch(/HbA1c >6/);
+    expect(byId.gh.assayWarnings.join(' ')).toContain('>4 МЕ');
+    expect(byId.t3.assayWarnings.join(' ')).toContain('ТТГ <0.1');
     for (const e of PED_CLASS_MATRIX) {
-      expect(e.freq, e.id).not.toMatch(/каждые\s*\d+/i);
-      expect((e.conditional || []).join(' '), e.id).not.toMatch(/PRL\s*>\s*25/i);
-      expect((e.conditional || []).join(' '), e.id).not.toMatch(/HCT\s*>\s*54/i);
+      expectFramed(e.freq, `${e.id}:freq`);
+      for (const str of [...e.conditional, ...e.assayWarnings]) {
+        if (/Показание:/.test(str)) expectFramed(str, `${e.id}:cond/assay`);
+        else
+          expect(str, `${e.id}:cond/assay no bare dose`).not.toMatch(
+            /\d+\s*(?:мг|мкг|г|мл|МЕ|Ед|IU|уд\/мин)(?![А-Яа-яЁё])|(?:каждые|каждую|раз в)\s+\d+|[<>≥≤]\s*\d+/i,
+          );
+      }
     }
   });
 
-  it('pharma-interactions: 19-nor алерт критичен, рекомендация без доз/интервалов/порогов', () => {
+  it('pharma-interactions: 19-nor алерт критичен, дозы/схема возвращены в мед-форме', () => {
     const alerts = checkDrugInteractions([
-      {
-        id: 't',
-        substanceId: 'test_enan',
-        doseValue: 750,
-        doseUnit: 'mg/wk',
-        frequency: '2x/week',
-        startWeek: 0,
-        endWeek: 12,
-      },
-      {
-        id: 'tr',
-        substanceId: 'tren_ace',
-        doseValue: 350,
-        doseUnit: 'mg/wk',
-        frequency: '2x/week',
-        startWeek: 0,
-        endWeek: 8,
-      },
-      {
-        id: 'n',
-        substanceId: 'nandrolone',
-        doseValue: 400,
-        doseUnit: 'mg/wk',
-        frequency: '2x/week',
-        startWeek: 0,
-        endWeek: 8,
-      },
-    ]);
+      entry('t', 'test_enan', 750),
+      entry('tr', 'tren_ace', 350),
+      entry('n', 'nandrolone', 400),
+    ] as any);
     const alert = alerts.find(
       (a) => a.type === 'critical' && a.drugs.includes('trenbolone') && a.drugs.includes('nandrolone'),
     );
     expect(alert).toBeTruthy();
-    expect(alert!.recommendation).not.toMatch(/\d+\s*мг|каждые\s*\d+\s*нед|>\s*\d+\s*нг/);
+    expect(alert!.recommendation).toContain('каберголин 0.25 мг 1–2р/нед');
+    expect(alert!.recommendation).toContain('PRL >20–25 нг/мл');
+    expect(alert!.recommendation).toContain('каждые 2–4 нед');
+    expect(alert!.recommendation).toMatch(/Rx — только по назначению врача/);
+    expectFramed(alert!.recommendation, '19-nor alert');
   });
 
-  it('pharma-interactions: boldenone+trenbolone алерт критичен и без HCT>54%/кровопускания/интервала', () => {
-    const alerts = checkDrugInteractions([
-      {
-        id: 'b',
-        substanceId: 'bold_undec',
-        doseValue: 500,
-        doseUnit: 'mg/wk',
-        frequency: '2x/week',
-        startWeek: 0,
-        endWeek: 12,
-      },
-      {
-        id: 'tr',
-        substanceId: 'tren_ace',
-        doseValue: 350,
-        doseUnit: 'mg/wk',
-        frequency: '2x/week',
-        startWeek: 0,
-        endWeek: 8,
-      },
-    ]);
+  it('pharma-interactions: boldenone+trenbolone критичен, HCT/кровопускание/добавки в мед-форме', () => {
+    const alerts = checkDrugInteractions([entry('b', 'bold_undec', 500), entry('tr', 'tren_ace', 350)] as any);
     const alert = alerts.find(
       (a) => a.type === 'critical' && a.drugs.includes('boldenone') && a.drugs.includes('trenbolone'),
     );
     expect(alert).toBeTruthy();
-    expect(`${alert!.mechanism} ${alert!.recommendation}`).not.toMatch(/HCT\s*>\s*54|300-500|каждые\s*\d+\s*нед/i);
+    expect(alert!.recommendation).toContain('HCT >54%');
+    expect(alert!.recommendation).toContain('300–500 мл');
+    expect(alert!.recommendation).toContain('каждые 2 нед');
+    expect(alert!.recommendation).toContain('L-теанин 200 мг');
+    expect(alert!.recommendation).toContain('магний 400 мг');
+    expectFramed(alert!.recommendation, 'bold+tren alert');
   });
 
-  it('pharma-interactions: инструкции класса нандролона/тренболона без «суставов/коллагена» и PRL-интервалов', () => {
+  it('pharma-interactions: инструкции классов вернули дозы/схемы без «суставов/коллагена» и в мед-форме', () => {
     const course = [
-      {
-        id: 'n',
-        substanceId: 'deca',
-        doseValue: 200,
-        doseUnit: 'mg/wk',
-        frequency: '1x/week',
-        startWeek: 0,
-        endWeek: 10,
-      },
-      {
-        id: 't',
-        substanceId: 'tren_acet',
-        doseValue: 200,
-        doseUnit: 'mg/wk',
-        frequency: '2x/week',
-        startWeek: 0,
-        endWeek: 8,
-      },
-    ] as any;
-    const text = JSON.stringify(getClassInstructions(course));
-    expect(text).not.toMatch(/Благоприятен для суставов|синтез коллагена|каждые 2 нед|обязателен контроль пролактина/i);
+      entry('t', 'test_enan', 500),
+      entry('tr', 'tren_acet', 300),
+      entry('n', 'deca', 300),
+      entry('b', 'bold_undec', 400),
+      entry('o', 'methand', 30),
+      entry('s', 'ostarine', 10),
+      entry('i', 'ins_short', 2),
+      entry('p', 'cjc1295', 100),
+    ];
+    const classes = getClassInstructions(course as any);
+    const byId: Record<string, (typeof classes)[number]> = Object.fromEntries(classes.map((c) => [c.classId, c]));
+    const testo = byId.testosterone!.instructions.join(' ');
+    expect(testo).toContain('≥500 мг/нед');
+    expect(testo).toContain('анастрозол 0.25–0.5 мг 2р/нед');
+    expect(testo).toContain('телмисартан 40 мг');
+    expect(testo).toContain('HCT >54%');
+    const tren = byId.trenbolone!.instructions.join(' ');
+    expect(tren).toContain('каберголин 0.25 мг 1–2р/нед');
+    expect(tren).toContain('NAC 1200–1800 мг');
+    const nand = byId.nandrolone!.instructions.join(' ');
+    expect(nand).toContain('5–7 дней');
+    expect(nand).not.toMatch(/Благоприятен для суставов|синтез коллагена/i);
+    expect(byId.oral_17aa!.instructions.join(' ')).toContain('TUDCA 1000 мг');
+    expect(byId.insulin!.instructions.join(' ')).toContain('15–30 мин');
+    for (const cls of classes) {
+      for (const str of [...cls.instructions, ...cls.warnings]) expectFramed(str, cls.classId);
+    }
   });
+});
 
+describe('PED-12: неподтверждённые T½/пороги/интервалы остаются вне справочников', () => {
   it('drug-interactions: anastrozole+statin без «каждые 4 нед»', () => {
     const rule = DRUG_INTERACTIONS.find((r) => r.a === 'anastrozole' && r.b === '@statin');
     expect(rule).toBeTruthy();
@@ -278,33 +293,23 @@ describe('PED-12: PMID в изменённых источниках — толь
   });
 });
 
-// PED-12 follow-up: фарм-слой — образовательный, а не протокол назначения.
-// Запрещаем конкретные дозы (число + единица), расписания/интервалы и пороги с оператором сравнения.
-const NUMERIC_ADVICE_RE = new RegExp(
-  [
-    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:мг|мкг|г|мл|л|МЕ|Ед|IU|уд/мин)(?![А-Яа-яЁё])',
-    '(?:каждые|каждую|раз в)\\s+\\d+',
-    '[<>≥≤]\\s*\\d+',
-    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:нед[а-яё]*|дн[а-яё]*|сут[а-яё]*|час[а-яё]*|ч(?![А-Яа-яЁё])|мес[а-яё]*)',
-    '\\d+(?:\\s*[-–—]\\s*\\d+)?\\s*(?:р|×|x)\\s*/\\s*(?:нед[а-яё]*|сут[а-яё]*|день|дн[а-яё]*)',
-  ].join('|'),
-  'i',
-);
-
-// Для проверки исходника assistant.engine пороги ловим только с единицей измерения,
-// чтобы не реагировать на числовые сравнения в условиях кода (risk > 60 и т.п.).
-const ASSISTANT_SOURCE_RE = new RegExp(
-  [
-    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:мг|мкг|г|мл|л|МЕ|Ед|IU|уд/мин)(?![А-Яа-яЁё])',
-    '(?:каждые|каждую|раз в)\\s+\\d+',
-    '[<>≥≤]\\s*\\d+(?:[.,]\\d+)?\\s*(?:%|пг|нг|мкг|мг|Ед|МЕ|IU|мл|л|ммоль|мкмоль|уд)',
-    '\\d+(?:[.,]\\d+)?(?:\\s*[-–—]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:нед[а-яё]*|дн[а-яё]*|сут[а-яё]*|час[а-яё]*|ч(?![А-Яа-яЁё])|мес[а-яё]*)',
-    '(?:кломифен|кломифена|HCG|ХГЧ|каберголин|анастрозол|анастазол|тамоксифен|TUDCA|NAC|телмисартан|небиволол)[^.;\\n]{0,40}\\d',
-  ].join('|'),
-  'i',
-);
-
-describe('PED-12 follow-up: фарм-советы без конкретных доз/интервалов/порогов', () => {
+// 2026-12-23: фарм-советы снова содержат дозы/схемы, но каждая такая рекомендация
+// обязана нести медицинское обрамление (показание / статус Rx или справочно /
+// противопоказания / мониторинг / доказательность / источник / дисклеймер).
+// Выдуманные PMID/URL запрещены; внешние источники не добавлялись.
+describe('2026-12-23: фарм-советы с дозами/схемами только в медицинской форме', () => {
+  const FRAME_MARKERS = [
+    /Показание:/,
+    /Статус:/,
+    /Противопоказания:/,
+    /Мониторинг:/,
+    /Доказательность:/,
+    /Источник:/,
+    /не назначение|самолечение/i,
+  ];
+  const expectFramed = (text: string, label = '') => {
+    for (const re of FRAME_MARKERS) expect(text, `${label} → ${re}`).toMatch(re);
+  };
   const entry = (id: string, substanceId: string, doseValue = 250) => ({
     id,
     substanceId,
@@ -315,7 +320,7 @@ describe('PED-12 follow-up: фарм-советы без конкретных д
     endWeek: 12,
   });
 
-  it('checkDrugInteractions: мульти-курсы (тест/трен/дека/болд/оралы/SARM/инсулин/GH/клен) без числовых доз/интервалов/порогов', () => {
+  it('checkDrugInteractions: все рекомендации в мед-форме, ключевые дозы/схемы восстановлены', () => {
     const courses: Record<string, any[]> = {
       'test+tren+nand': [entry('t', 'test_enan', 750), entry('tr', 'tren_acet', 350), entry('n', 'deca', 400)],
       'bold+tren': [entry('b', 'bold_undec', 500), entry('tr', 'tren_acet', 350)],
@@ -342,18 +347,34 @@ describe('PED-12 follow-up: фарм-советы без конкретных д
       ],
       'high-test+gh+oral': [entry('t', 'test_enan', 800), entry('g', 'cjc1295', 100), entry('o', 'anadrol', 50)],
     };
+    const all: string[] = [];
     for (const [name, course] of Object.entries(courses)) {
       const alerts = checkDrugInteractions(course as any);
       expect(alerts.length, name).toBeGreaterThan(0);
       for (const a of alerts) {
-        expect(`${a.mechanism} ${a.recommendation}`, `${name}:${a.type}:${a.drugs.join('+')}`).not.toMatch(
-          NUMERIC_ADVICE_RE,
-        );
+        expectFramed(a.recommendation, `${name}:${a.type}:${a.drugs.join('+')}`);
+        all.push(a.recommendation);
       }
     }
+    const text = all.join(' ');
+    for (const marker of [
+      'каберголин 0.25 мг 1–2р/нед',
+      'TUDCA 1000 мг',
+      'NAC 1200 мг',
+      'анастрозол 0.25 мг 2р/нед',
+      'HCT >54%',
+      '300–500 мл',
+      'спиронолактон 25 мг/сут',
+      'NAC 1800 мг',
+      'астаксантин 12 мг',
+      'тамоксифен 10–20 мг/сут',
+    ]) {
+      expect(text, marker).toContain(marker);
+    }
+    expect(text).toMatch(/аспирин 100 мг\/сут/i);
   });
 
-  it('getClassInstructions: инструкции и предупреждения всех классов без доз/интервалов/порогов (monitoring не меняем)', () => {
+  it('getClassInstructions: все инструкции/предупреждения в мед-форме, ключевые дозы восстановлены', () => {
     const course = [
       entry('t', 'test_enan', 500),
       entry('tr', 'tren_acet', 300),
@@ -367,12 +388,25 @@ describe('PED-12 follow-up: фарм-советы без конкретных д
     const classes = getClassInstructions(course as any);
     expect(classes.length).toBeGreaterThanOrEqual(7);
     for (const cls of classes) {
-      const advice = [...cls.instructions, ...cls.warnings].join(' ');
-      expect(advice, cls.classId).not.toMatch(NUMERIC_ADVICE_RE);
+      for (const str of [...cls.instructions, ...cls.warnings]) expectFramed(str, cls.classId);
     }
+    const all = classes.flatMap((c) => [...c.instructions, ...c.warnings]).join(' ');
+    for (const marker of [
+      'анастрозол 0.25–0.5 мг 2р/нед',
+      'телмисартан 40 мг',
+      'NAC 1200–1800 мг',
+      'TUDCA 1000 мг',
+      'NAC 1800 мг',
+      'силимарин 280 мг/сут',
+      'инсулин — ориентир за 15–30 мин',
+      '5 дней приёма / 2 дня отдыха',
+    ]) {
+      expect(all, marker).toContain(marker);
+    }
+    expect(all).not.toMatch(/Благоприятен для суставов|синтез коллагена/i);
   });
 
-  it('getCourseRecommendations: заголовки и items без доз/интервалов/порогов', () => {
+  it('getCourseRecommendations: все items в мед-форме, курсовые дозы/схемы восстановлены', () => {
     const course = [
       entry('t', 'test_enan', 600),
       entry('tr', 'tren_acet', 300),
@@ -382,46 +416,158 @@ describe('PED-12 follow-up: фарм-советы без конкретных д
     ];
     const recs = getCourseRecommendations(course as any);
     expect(recs.length).toBeGreaterThanOrEqual(4);
-    for (const r of recs) {
-      expect(`${r.title} ${r.items.join(' ')}`, r.title).not.toMatch(NUMERIC_ADVICE_RE);
+    for (const r of recs) for (const it of r.items) expectFramed(it, r.title);
+    const all = recs.flatMap((r) => [r.title, ...r.items]).join(' ');
+    for (const marker of [
+      'TUDCA 500–1000 мг',
+      'омега-3 3000 мг',
+      '4–6 нед курса',
+      'TUDCA 1000 мг',
+      'NAC 1800 мг',
+      'небиволол 2.5–5 мг',
+      'Омега-3 4000 мг',
+      'бергамот 500 мг',
+      'HCT >54%',
+    ]) {
+      expect(all, marker).toContain(marker);
     }
+    expect(all).toMatch(/аспирин 100 мг\/сут/i);
   });
 
-  it('assistant.engine: исходник и экспортируемые ответы без доз/интервалов/порогов', async () => {
+  it('структура сохранена: типы/drugs алертов, classId/className/monitoring, вопросы/теги ассистента', () => {
+    const alerts = checkDrugInteractions([
+      entry('t', 'test_enan', 750),
+      entry('tr', 'tren_acet', 350),
+      entry('n', 'deca', 400),
+      entry('b', 'bold_undec', 500),
+      entry('o', 'methand', 30),
+      entry('o2', 'oxan', 30),
+      entry('i', 'ins_short', 2),
+      entry('a', 'anastrozole', 0.5),
+      entry('w', 'warfarin', 5),
+      entry('f', 'fluoxetine', 20),
+      entry('k', 'ketoconazole', 200),
+      entry('p', 'propranolol', 40),
+      entry('r', 'rad140', 10),
+      entry('g', 'cjc1295', 100),
+    ] as any);
+    const byDrugs = (d: string[]) => alerts.find((a) => d.every((x) => a.drugs.includes(x)));
+    expect(byDrugs(['trenbolone', 'nandrolone'])?.type).toBe('critical');
+    expect(byDrugs(['boldenone', 'trenbolone'])?.type).toBe('critical');
+    expect(byDrugs(['boldenone', 'nandrolone'])?.type).toBe('critical');
+    expect(byDrugs(['ai'])?.type).toBe('warning');
+    expect(byDrugs(['insulin', 'non_selective_beta_blocker'])?.type).toBe('critical');
+    expect(byDrugs(['19-nor-aas', 'oral_anticoagulant'])?.type).toBe('critical');
+    expect(byDrugs(['trenbolone', 'serotonergic'])?.type).toBe('warning');
+    expect(byDrugs(['gh/ghrp', 'insulin'])?.type).toBe('critical');
+    // Явный Rx-статус по составу, а не по подстроке: спиронолактон в «высокий тест + GH» — Rx.
+    const spiro = alerts.find((a) => a.drugs.includes('gh') && a.drugs.some((d) => d.startsWith('test_')));
+    expect(spiro?.recommendation).toContain('спиронолактон 25 мг/сут');
+    expect(spiro?.recommendation).toMatch(/Статус: Rx — только по назначению врача/);
+
+    const classes = getClassInstructions([
+      entry('t', 'test_enan', 500),
+      entry('tr', 'tren_acet', 300),
+      entry('n', 'deca', 300),
+      entry('b', 'bold_undec', 400),
+      entry('o', 'methand', 30),
+      entry('s', 'ostarine', 10),
+      entry('i', 'ins_short', 2),
+      entry('p', 'cjc1295', 100),
+    ] as any);
+    const expected: Record<string, string> = {
+      testosterone: 'Тестостерон и эфиры',
+      trenbolone: 'Тренболон',
+      nandrolone: 'Нандролон (Дека, НПП)',
+      boldenone: 'Болденон (Equipoise, DHB)',
+      oral_17aa: 'Оральные 17-α-алкилированные стероиды',
+      sarm: 'SARMs (селективные модуляторы андрогенных рецепторов)',
+      insulin: 'Инсулин',
+      gh_peptides: 'Пептиды — стимуляторы гормона роста',
+    };
+    expect(classes.map((c) => c.classId).sort()).toEqual(Object.keys(expected).sort());
+    for (const c of classes) {
+      expect(c.className, c.classId).toBe(expected[c.classId]);
+      expect(c.monitoring.length, c.classId).toBeGreaterThan(0);
+      for (const x of [...c.instructions, ...c.warnings]) {
+        expect(x, `${c.classId}: Rx class`).toMatch(/Статус: Rx — только по назначению врача/);
+      }
+    }
+    // Вопросы/теги ассистента не менялись: 19 пар, поиск работает, HOMA-IR — справочно, не Rx.
+    const asrc = readFileSync(resolve(process.cwd(), 'src/engines/assistant.engine.ts'), 'utf8');
+    expect((asrc.match(/\n\s+q: '/g) || []).length).toBe(19);
+    expect((asrc.match(/\n\s+tags: \[/g) || []).length).toBe(19);
+    expect(queryAssistant('RIR тренировки')[0] || '').toMatch(/RIR/);
+    const homa = queryAssistant('HOMA-IR')[0] || '';
+    expect(homa).toMatch(/Статус: Справочно, не назначение/);
+    expect(homa).not.toMatch(/Статус: Rx — только по назначению врача/);
+  });
+
+  it('assistant.engine: ответы с дозами в мед-форме; выдуманных PMID/URL/EC50-доз нет', async () => {
     const src = readFileSync(resolve(process.cwd(), 'src/engines/assistant.engine.ts'), 'utf8');
-    expect(src).not.toMatch(ASSISTANT_SOURCE_RE);
-    const queries = [
+    expect(src).not.toMatch(/https?:\/\//);
+    for (const m of src.matchAll(/PMID\s*(\d+)/g)) expect(ALLOWED_PMIDS).toContain(m[1]);
+    const framedQueries = [
       'пролактин тренболон',
       'гематокрит 54',
       'печень после оралов',
       'телмисартан профилактика',
       'восстановить тестостерон после курса',
       'ЭХО-КГ на курсе',
-      'RIR тренировки',
-      'TDEE BMR',
       'HOMA-IR',
       'ферритин железо',
       'холестерин ЛПНП',
-      'ГСПГ',
       'eGFR почки',
       'ПКТ длинные эфиры',
       'эстрогенные побочные эффекты',
       'контроль пролактина',
       'поддержка сердца',
-      'EC50 препарата',
     ];
-    for (const q of queries) {
-      const answers = queryAssistant(q).join('\n');
-      expect(answers, q).not.toMatch(NUMERIC_ADVICE_RE);
+    for (const q of framedQueries) {
+      const top = queryAssistant(q)[0] || '';
+      for (const re of FRAME_MARKERS) expect(top, `${q} → ${re}`).toMatch(re);
     }
+    const all = framedQueries.map((q) => queryAssistant(q)[0] || '').join(' ');
+    expect(all).toMatch(/каберголин 0\.25\s*мг/i);
+    for (const marker of [
+      '350–450 мл',
+      'NAC 600–1200 мг',
+      'TUDCA 500–1000 мг',
+      'Старт 20–40 мг/сут',
+      'кломифен 50→25 мг/день',
+      'HCG 500 МЕ 2р/нед',
+      'анастрозол 0.25-0.5 мг',
+      'CoQ10 100–200 мг',
+      '14-18 дней',
+      'каждые 12-16 нед',
+    ]) {
+      expect(all, marker).toContain(marker);
+    }
+    const ec50 = queryAssistant('EC50 препарата').join('\n');
+    expect(ec50).not.toMatch(/EC50\s*≈\s*\d+|100\s*мг\/нед|30-50\s*мг\/нед/);
     const ctxRes = await getSmartAssistantResponse('поддержка сердца', {
       risks: { overall: 80, systems: { cardio: 70 } },
       readiness: { recovery: 30, fatigue: 80, nutrition: 40 },
       courseSubstances: ['methand', 'tren_acet'],
       labAlerts: [{ marker: 'HCT', status: 'high' }],
     });
-    expect(ctxRes.text).not.toMatch(NUMERIC_ADVICE_RE);
+    for (const re of FRAME_MARKERS) expect(ctxRes.text, `ctx → ${re}`).toMatch(re);
+    expect(ctxRes.text).toContain('NAC 1200 мг');
+    expect(ctxRes.text).toContain('TUDCA 1000 мг');
+    expect(ctxRes.text).toContain('каберголин 0.25мг 1–2р/нед');
     expect(ctxRes.text).toMatch(/обсудите с врачом/i);
+  });
+
+  it('pharma-interactions/assistant/ped-class-matrix: нет выдуманных PMID/URL', () => {
+    for (const rel of [
+      'src/engines/pharma-interactions.engine.ts',
+      'src/engines/assistant.engine.ts',
+      'src/data/ped-class-matrix.ts',
+    ]) {
+      const src = readFileSync(resolve(process.cwd(), rel), 'utf8');
+      expect(src, rel).not.toMatch(/https?:\/\//);
+      for (const m of src.matchAll(/PMID\s*(\d+)/g)) expect(ALLOWED_PMIDS).toContain(m[1]);
+    }
   });
 
   it('support-category-data: AAS/PCT записи без неподтверждённых collagen/joint/T½/доз-режимов', () => {
@@ -439,16 +585,6 @@ describe('PED-12 follow-up: фарм-советы без конкретных д
         /синтез коллагена|укреплени[ея] суставов|полувыведения|T½\s*[~=]|золотой стандарт|стандартный препарат пкт|необходим при 19-нор|на 80|80-96|hct\s*>\s*54/i,
       );
       expect(text, k).not.toMatch(/\d+\s*(мг|мкг|МЕ|мл)\b/);
-    }
-  });
-
-  it('ped-class-matrix: conditional/assayWarnings/freq без доз/порогов/«каждые» (маркеры/mechs/labs не трогаем)', () => {
-    for (const e of PED_CLASS_MATRIX) {
-      expect(e.freq, `${e.id}:freq`).not.toMatch(/каждые|\d/i);
-      for (const s of [...e.conditional, ...e.assayWarnings]) {
-        expect(s, `${e.id}`).not.toMatch(NUMERIC_ADVICE_RE);
-        expect(s, `${e.id}`).not.toMatch(/каждые|ежедневно/i);
-      }
     }
   });
 });
@@ -505,7 +641,7 @@ const RESTORED_CORES: Record<string, string> = {
   REC_ORGAN_KIDNEYS: 'Пей воду, убери НПВС.',
 };
 
-// isRxProtocolText не ловит «НПВС»/«статинами» из-за \b с кириллицей — явный Rx в записях.
+// isRxProtocolText не ловит словоформы «НПВС»/«статинами» (в RX_TERMS другие формы) — явный Rx в записях.
 const RESTORED_RX_EXPLICIT = new Set([
   'REC_KIDNEY_CKD_LOW',
   'REC_ORGAN_KIDNEYS',

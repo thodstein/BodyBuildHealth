@@ -230,3 +230,17 @@
   verifier PASS.
   Сводка — `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md` §9; пересмотр доз/схем — §10
   (`docs/PHARMA-LAYER-PED12-AUDIT-2026-12-22.md` §2.8–§2.10).
+- **`/max`-проход (23.12.2026, 14:30) — вторая часть мед-формы + клиническая вычитка реестров:** дозовые/схемные
+  ориентиры возвращены в медицинском обрамлении в `pharma-interactions.engine.ts` (22 алерта, 8 классов, 4 блока
+  курсовых рекомендаций), `assistant.engine.ts` (15 Q/A + ctx orals/19-nor), `ped-class-matrix.ts` (13 `freq`, пороги
+  `conditional`/`assayWarnings`); RIR/TDEE/ГСПГ/EC50 и опровергнутые PED-12 утверждения не возвращались; тест-контракт
+  `pharma-layer-ped12` (43) — «дозы есть + обязательное мед-обрамление + нет выдуманных PMID/URL». Клиническая вычитка
+  реестров поддержки — `docs/SUPPORT-DOSES-CLINICAL-REVIEW-2026-12-23.md` (без изменения дозовых чисел; исправлены 10
+  ошибок `CANONICAL_ID_MAP`, алиасы `clomi`/`pharma_clomiphene`/`pharma_enclomiphene`, каноническое разрешение id в
+  `support-medical-meta.ts`, `prescriptionOnly: true` у 6 Rx-записей `EVIDENCE_DOSAGES`; расхождения доз честно
+  перечислены как «требует клинической проверки»; по ревью — denylist ошибочных канонов, явный Rx, согласование
+  диапазонов без новых чисел). Гейты: type-check EXIT 0; `src/data` 42/509; связанный набор 6
+  файлов 197; целевой набор support/pharma/interactions/support-plan/UI — 141 файл/1011 тестов passed (1 посторонний
+  файл `hub-dose-point.test.tsx` падает из-за незакоммиченного WIP в `src/ui/components/PopupXxx.tsx`); e2e support-hub
+  OK; support-a11y ok/0 findings; verify:apk-* OK; `git diff --check` 0. Сводка — `docs/TA-PLANNER-EXECUTION-REPORT-2026-12-22.md`
+  §11, `docs/TA-PLANNER-RESIDUALS-CLOSURE-2026-12-22.md` §10.

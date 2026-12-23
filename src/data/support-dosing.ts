@@ -1422,12 +1422,24 @@ export const SUPPORT_DOSING: Record<string, DosingRecord> = {
 //  API FUNCTIONS
 // ════════════════════════════════════════════════════════════════════════════
 
+/**
+ * Локальные алиасы ключей `SUPPORT_DOSING`: `clomi`/`pharma_clomiphene` — id SERM
+ * в протоколах/каталоге, ключ реестра — `clomiphene`; `pharma_enclomiphene` —
+ * id энкломифена в каталоге (SUB_ALIAS сводит его к `clomi`).
+ */
+const DOSING_KEY_ALIASES: Record<string, string> = {
+  clomi: 'clomiphene',
+  pharma_clomiphene: 'clomiphene',
+  pharma_enclomiphene: 'enclomiphene',
+};
+
 export function getDosingRecord(id: string): DosingRecord | undefined {
   const k = String(id || '').toLowerCase();
   // Канонизация id: алиасы (telmi→telmisartan, udca→tudca…) хранят дозу
   // под каноническим id — без канонизации запись не находилась.
   const cid = canonId(k);
-  return SUPPORT_DOSING[cid] || SUPPORT_DOSING[k];
+  const alias = DOSING_KEY_ALIASES[k];
+  return SUPPORT_DOSING[cid] || SUPPORT_DOSING[k] || (alias ? SUPPORT_DOSING[alias] : undefined);
 }
 
 export function getProtocolDose(id: string, protocolPhase: string): string {
@@ -1504,6 +1516,15 @@ const RX_SUPPORT_IDS = new Set<string>([
   'dipyridamole',
   'sulodexide',
   'pentoxifylline',
+  // Реальные Rx-id приложения (инсулины в протоколах/каталоге, диуретики, tadalafil):
+  'ins_short',
+  'ins_long',
+  'ins_aspart',
+  'ins_detemir',
+  'spironolactone',
+  'hydrochlorothiazide',
+  'indapamide',
+  'tadalafil',
 ]);
 
 export function isPrescriptionSupportId(id: string): boolean {

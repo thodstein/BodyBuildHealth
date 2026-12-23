@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getSupportMedicalMeta } from '../support-medical-meta';
 import { SUPPORT_DOSING, isPrescriptionSupportId } from '../support-dosing';
+import { EVIDENCE_DOSAGES } from '../evidence-dosage-db';
 import { AAS_PROTOCOLS } from '../aas-support-protocols';
 import {
   MEDICAL_DISCLAIMER_RU,
@@ -106,5 +107,72 @@ describe('support-medical-meta: медицинское обрамление из
       expect(p!.source.length, id).toBeGreaterThan(0);
     }
     expect(AAS_PROTOCOLS.find((x) => x.id === 'liver-hepatoprotection')?.prescriptionOnly).toBeUndefined();
+  });
+
+  it('канонические варианты (CANONICAL_ID_MAP) получают данные канона, а не голый id', () => {
+    const b12 = getSupportMedicalMeta('VIT_B12_METHYL');
+    expect(b12.name).toContain('12');
+    expect(b12.source).not.toBe(MEDICAL_SOURCE_NONE);
+    expect(b12.doseText).toContain('мкг');
+    const d3 = getSupportMedicalMeta('VIT_D3');
+    expect(d3.name).toBe('Витамин D3');
+    expect(d3.doseText).toBe('2000 МЕ');
+    expect(getSupportMedicalMeta('PHOSPHATIDYLCHOLINE').source).not.toBe(MEDICAL_SOURCE_NONE);
+  });
+
+  it('ошибочные маппинги CANONICAL_ID_MAP не подставляют чужой канон; case-независимость и Rx-id', () => {
+    for (const id of ['VIT_CHOLINE', 'VIT_CHOLINE_CDP', 'VIT_NADH', 'VIT_K1', 'VIT_C_RALA', 'VIT_B15_PANGAMATE']) {
+      const m = getSupportMedicalMeta(id);
+      expect(m.name.toLowerCase(), id).not.toMatch(/витамин c|nmn|витамин k2|витамин b1/);
+      expect(m.source, id).toBe(MEDICAL_SOURCE_NONE);
+      expect(m.doseText, id).toBeUndefined();
+    }
+    expect(getSupportMedicalMeta('VIT_CHOLINE').name).toBe('vit_choline');
+    expect(getSupportMedicalMeta('udca').doseText).toBe('500 мг');
+    expect(getSupportMedicalMeta('tudca').doseText).toBe('1 г');
+    expect(getSupportMedicalMeta('pharma_enclomiphene').name).toBe('Энкломифен');
+    expect(getSupportMedicalMeta('pharma_enclomiphene').monitoring).toBe(
+      getSupportMedicalMeta('PHARMA_ENCLOMIPHENE').monitoring,
+    );
+    for (const id of ['ins_short', 'ins_long', 'ins_aspart', 'ins_detemir', 'spironolactone', 'tadalafil']) {
+      expect(getSupportMedicalMeta(id).rx, id).toBe(true);
+    }
+  });
+
+  it('clomi (id протокола ПКТ) читает тот же реестр, что clomiphene', () => {
+    const clomi = getSupportMedicalMeta('clomi');
+    expect(clomi.indication).toContain('pct');
+    expect(clomi.evidence).toBe('уровень C');
+    expect(clomi.name).toBe('Кломифен');
+  });
+
+  it('исправленные канонические алиасы и pharma_clomiphene/pharma_enclomiphene резолвятся в реестр', () => {
+    for (const id of ['VIT_CARNITINE_LC', 'VIT_CARNITINE_ALCAR']) {
+      const m = getSupportMedicalMeta(id);
+      expect(m.id, id).toBe('l_carnitine');
+      expect(m.name, id).toBe('Л-Карнитин');
+    }
+    for (const id of ['VIT_CHROMIUM_PIC', 'VIT_CHROMIUM_NIC']) {
+      const m = getSupportMedicalMeta(id);
+      expect(m.id, id).toBe('chromium');
+      expect(m.name, id).toBe('Хром');
+    }
+    const mk7 = getSupportMedicalMeta('VIT_MENAQ7');
+    expect(mk7.id).toBe('vitamin_k2');
+    expect(mk7.name).toContain('K2');
+    const clomi = getSupportMedicalMeta('pharma_clomiphene');
+    expect(clomi.id).toBe('clomiphene');
+    expect(clomi.name).toBe('Кломифен');
+    expect(clomi.rx).toBe(true);
+    const enclomi = getSupportMedicalMeta('pharma_enclomiphene');
+    expect(enclomi.id).toBe('enclomiphene');
+    expect(enclomi.name).toBe('Энкломифен');
+    expect(enclomi.rx).toBe(true);
+  });
+
+  it('EVIDENCE_DOSAGES: Rx-записи имеют явный prescriptionOnly', () => {
+    for (const id of ['telmisartan', 'nebivolol', 'hcg', 'anastrozole', 'cabergoline', 'tamoxifen']) {
+      expect(EVIDENCE_DOSAGES[id]?.prescriptionOnly, id).toBe(true);
+    }
   });
 });

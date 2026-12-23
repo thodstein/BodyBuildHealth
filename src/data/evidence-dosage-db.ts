@@ -209,6 +209,7 @@ export const EVIDENCE_DOSAGES: Record<DosageId, EvidenceDosage> = {
     notes: 'AT1-антагонист. PPARγ-агонист (↑ чувств. к инсулину). T½=24 ч.',
     titration: [20, 40, 80],
     contraindications: ['Беременность', 'Двусторонний стеноз почечных артерий', 'Тяжёлая печёночная недостаточность'],
+    prescriptionOnly: true,
   },
 
   nebivolol: {
@@ -225,6 +226,7 @@ export const EVIDENCE_DOSAGES: Record<DosageId, EvidenceDosage> = {
     notes: 'β1-селективный + NO-вазодилатация. Старт 2.5 мг, титрация 2.5 мг/2 нед. Цель ЧСС покоя: 60-70.',
     titration: [2.5, 5, 7.5, 10],
     contraindications: ['Брадикардия ЧСС<50', 'AV-блокада 2-3 ст', 'Бронхиальная астма'],
+    prescriptionOnly: true,
   },
 
   berberine: {
@@ -465,6 +467,7 @@ export const EVIDENCE_DOSAGES: Record<DosageId, EvidenceDosage> = {
       'Одобренные показания: гипогонадотропный гипогонадизм/фертильность. ПКТ/восстановление после ААС — off-label, доказательства низкого качества, рутинно не рекомендуется; дозы не являются схемой ПКТ (Grant 2026, PMID 42696286; Smit 2026, PMID 42644333).',
     adjustments: { phaseMultiplier: { course: 1.0, bridge: 0.0, pct: 0.0, fertility: 2.5 } },
     contraindications: ['Гормон-чувствительные опухоли', 'Тромбоэмболия'],
+    prescriptionOnly: true,
   },
 
   anastrozole: {
@@ -481,6 +484,7 @@ export const EVIDENCE_DOSAGES: Record<DosageId, EvidenceDosage> = {
     notes: `Старт 0.5 мг через день при E2 выше ${E2_MALE_BAND.steps[0]} пг/мл (верхняя граница цели). Не подавлять E2 ниже ${E2_MALE_BAND.targetLow} пг/мл — гипоэстрогения (суставы, либидо, липиды). ПКТ/контроль E2 на ААС — off-label, доказательства низкого качества; рутинная ПКТ не рекомендуется (Grant 2026, PMID 42696286).`,
     titration: [0.5, 1, 1.5],
     contraindications: ['Беременность/лактация', 'Тяжёлая печёночная недостаточность'],
+    prescriptionOnly: true,
   },
 
   cabergoline: {
@@ -498,6 +502,7 @@ export const EVIDENCE_DOSAGES: Record<DosageId, EvidenceDosage> = {
       'D2-агонист. Дозы относятся к одобренным показаниям (гиперпролактинемия). ПКТ/«контроль пролактина от 19-нор» — off-label, доказательства низкого качества; рутинно не рекомендуется (Grant 2026, PMID 42696286).',
     titration: [0.25, 0.5, 0.75],
     contraindications: ['Клапанные пороки сердца', 'Фиброз лёгких/забрюшинный', 'Психоз'],
+    prescriptionOnly: true,
   },
 
   tamoxifen: {
@@ -512,6 +517,7 @@ export const EVIDENCE_DOSAGES: Record<DosageId, EvidenceDosage> = {
       'SERM. Дозы относятся к одобренным показаниям; ПКТ/восстановление после ААС — off-label, доказательства низкого качества, рутинно не рекомендуется (Grant 2026, PMID 42696286; Smit 2026, PMID 42644333).',
     titration: [10, 20, 40],
     contraindications: ['Тромбоэмболия в анамнезе', 'Беременность', 'Катаракта'],
+    prescriptionOnly: true,
   },
 
   // ======================== ADDITIONAL SUPPLEMENTS ========================

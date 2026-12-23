@@ -591,3 +591,25 @@ T-3/F-9/F-15/PAR-7, CV/LLM/wearable.
 - **Гейты** — type-check EXIT 0; `test:ta` 333 файла/4232 теста EXIT 0 (после правок ревью); e2e smoke EXIT 0;
   визуальный QA ok (6 скриншотов, overflow 0); verify:apk-design/ci OK; reviewer/verifier PASS; commit+push (см.
   отчёт §9).
+
+**`/max`-проход (23.12.2026, 14:30) — вторая часть мед-формы + клиническая вычитка реестров:**
+- **PED-12 (дозы в мед-форме везде)** — `pharma-interactions.engine.ts` (22 алерта, 8 классов, 4 блока курсовых
+  рекомендаций), `assistant.engine.ts` (15 Q/A + ctx orals/19-nor), `ped-class-matrix.ts` (13 `freq`, пороги
+  `conditional`/`assayWarnings`) вернули дозовые/схемные ориентиры из pre-PED-12 через `appendMedicalFrame`/`mf`
+  (показание, Rx/справочно, противопоказания, мониторинг, доказательность, источник, дисклеймер); RIR/TDEE/ГСПГ/EC50
+  и опровергнутые PED-12 утверждения (суставы/коллаген, точные T½, EC50-числа) не возвращались; структура/типы/
+  триггеры/вопросы/tags сохранены. Тест-контракт `pharma-layer-ped12` (43) — «дозы есть + обязательное мед-обрамление
+  + нет выдуманных PMID/URL».
+- **Клиническая вычитка реестров** — `docs/SUPPORT-DOSES-CLINICAL-REVIEW-2026-12-23.md`: дозовые числа не менялись;
+  исправлены 10 ошибок `CANONICAL_ID_MAP` (`VIT_B12_*`/`VIT_CARNITINE_*`/`VIT_CHROMIUM_*`/`VIT_MENAQ7`), алиасы
+  `clomi`/`pharma_clomiphene`/`pharma_enclomiphene` в `support-dosing.ts`, каноническое разрешение id в
+  `support-medical-meta.ts`, `prescriptionOnly: true` у 6 Rx-записей `EVIDENCE_DOSAGES` (+3 теста,
+  `support-medical-meta.test.ts` — 9); расхождения доз перечислены как «требует клинической проверки».
+- **Гейты** — type-check EXIT 0; `src/data` 42/509; связанный набор 6 файлов 197; целевой набор
+  support/pharma/interactions/support-plan/UI — 141 файл/1011 тестов passed (посторонний `hub-dose-point.test.tsx`
+  падает из-за незакоммиченного WIP в `src/ui/components/PopupXxx.tsx`, в коммит не входит); e2e support-hub OK;
+  support-a11y ok/0 findings; verify:apk-design/ci OK; `git diff --check` 0; Prettier clean (кроме `support-meta.ts` —
+  не Prettier-clean уже на HEAD, diff 10 строк). По ревью (P2): denylist ошибочных канонов в метаданных, явный Rx по
+  составу (`alertIsRx`) и для классов, HOMA-IR — справочно, мягкое согласование диапазонов PRL/каберголина/E2 без
+  новых чисел, убраны проценты SHBG/ЛПВП и императивы «снизить/отменить»; `pharma-layer-ped12` — 44 теста,
+  `support-medical-meta` — 11. Сводка — отчёт §11, `RESIDUALS-CLOSURE` §10, аудит §2.11/§3/§4.

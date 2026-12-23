@@ -5,6 +5,34 @@
 //  assay-warnings. Используется в калькуляторе (карточка «Фарм-матрица курса»).
 // ════════════════════════════════════════════════════════════════════
 
+import {
+  appendMedicalFrame,
+  isRxProtocolText,
+  MEDICAL_DISCLAIMER_RU,
+  MEDICAL_INDIVIDUAL,
+  MEDICAL_NO_DATA,
+  MEDICAL_SOURCE_NONE,
+  type MedicalFrame,
+} from './medical-protocol-meta';
+
+/**
+ * Медицинское обрамление строки фарм-матрицы (интервалы/пороги/Rx, 2026-12-23):
+ * ядро строки (интервал/порог) сохраняется дословно, добавляются показание, статус
+ * (Rx — только по назначению врача для препаратов), противопоказания, мониторинг,
+ * доказательность, источник и дисклеймер. Новых фактов/источников не вносит.
+ */
+function mf(core: string, opts: MedicalFrame = {}): string {
+  return appendMedicalFrame(core, {
+    indication: opts.indication,
+    rx: opts.rx ?? isRxProtocolText(core),
+    contraindications: opts.contraindications ?? MEDICAL_INDIVIDUAL,
+    monitoring: opts.monitoring ?? MEDICAL_INDIVIDUAL,
+    evidence: opts.evidence ?? MEDICAL_NO_DATA,
+    source: opts.source ?? MEDICAL_SOURCE_NONE,
+    disclaimer: opts.disclaimer ?? MEDICAL_DISCLAIMER_RU,
+  });
+}
+
 export interface PedClassMatrixEntry {
   id: string;
   name: string;
@@ -27,12 +55,12 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '💉',
     mechs: ['cv1', 'cv2', 'cv4', 'hem1', 'rep1', 'rep2', 'rep4'],
     labs: ['E2', 'TT/FT', 'LH/FSH', 'HCT', 'липиды', 'PRL'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('E2/HCT/липиды каждые 4 нед; LH/FSH после курса'),
     mandatory: ['hcg', 'omega3', 'bergamot'],
     conditional: [
-      'anastrozole (только по назначению врача при подтверждённом E2; lab-gated)',
-      'telmisartan (АД)',
-      'tadalafil (эндотелий)',
+      mf('anastrozole (E2 >60), lab-gated', { rx: true }),
+      mf('telmisartan (АД)', { rx: true }),
+      mf('tadalafil (эндотелий)', { rx: true }),
     ],
     doctorOnly: ['anastrozole', 'hcg', 'telmisartan', 'tadalafil'],
     interactions: ['AI + спирт → гепато', 'tadalafil + нитраты — блок'],
@@ -48,7 +76,7 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🧠',
     mechs: ['cns1', 'cns2', 'cns4', 'liv1', 'ren1', 'hem2', 'rep1'],
     labs: ['PRL', 'E2', 'креатинин/eGFR/UACR', 'K/Na/Mg', 'ЧСС/АД', 'сон/тревога'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('PRL/E2 каждые 4 нед; ЧСС/АД ежедневно; ренальный 2-4 нед'),
     mandatory: [
       'nebivolol',
       'astragalus',
@@ -58,7 +86,7 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
       'theanine',
       'glycine',
     ],
-    conditional: ['cabergoline (только по назначению врача при подтверждённом PRL; lab-gated)', 'tudca (при ↑АЛТ)'],
+    conditional: [mf('cabergoline (PRL >25, lab-gated)', { rx: true }), 'tudca (при ↑АЛТ)'],
     doctorOnly: ['cabergoline', 'nebivolol'],
     interactions: ['кленбутерол + небиволол — β-антагонизм', '18+ 19-nor → PRL контроль'],
     assayWarnings: ['PRL ↑ — характерно для 19-nor, повторное подтверждение', 'сон/тревога — дневник самонаблюдения'],
@@ -70,9 +98,9 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '💧',
     mechs: ['rep1', 'rep2', 'hem1', 'cv3', 'rep4'],
     labs: ['PRL', 'E2', 'LH/FSH', 'HCT', 'либидо/ЭД (дневник)'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('PRL/E2/HPTA каждые 4 нед; HCT каждые 4 нед'),
     mandatory: ['agmatine', 'hesperidin', 'dandelion', 'hcg'],
-    conditional: ['cabergoline (только по назначению врача при подтверждённом PRL; lab-gated)', 'anastrozole (E2)'],
+    conditional: [mf('cabergoline (PRL >25, lab-gated)', { rx: true }), mf('anastrozole (E2)', { rx: true })],
     doctorOnly: ['cabergoline', 'anastrozole', 'hcg'],
     interactions: ['объём + ARB — контроль АД', 'PRL + AI — не смешивать без анализов'],
     assayWarnings: ['PRL повторное подтверждение при отклонении', 'либидо/гино — дневник'],
@@ -84,14 +112,17 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🩸',
     mechs: ['hem1', 'rep1', 'cv4'],
     labs: ['HCT/HGB/RBC/PLT', 'ферритин/железо/TSAT', 'D-димер'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('ОАК каждые 2-4 нед; ферритин каждые 4 нед'),
     mandatory: ['nattokinase', 'serrapeptase', 'bromelain', 'hesperidin'],
-    conditional: ['эритроцитаферез/флеботомия (по назначению врача)', 'telmisartan (АД)'],
+    conditional: [
+      mf('эритроцитаферез/флеботомия (HCT >54%, ♀ >52%, врач)', { rx: true }),
+      mf('telmisartan (АД)', { rx: true }),
+    ],
     doctorOnly: ['эритроцитаферез', 'флеботомия'],
     interactions: ['фибринолитики + антикоагулянты — кровотечение', 'высокие дозы → эритроцитоз'],
     assayWarnings: [
       'HCT/ферритин — контроль эритропоэза',
-      'Низкий TSAT при повышенном ферритине → обсудите с врачом возможную перегрузку железом',
+      mf('TSAT <20% при ферритине ↑ → обсудите с врачом возможную перегрузку железом'),
     ],
     phase: 'course',
   },
@@ -101,12 +132,15 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '💊',
     mechs: ['liv1', 'liv2', 'liv3', 'cv2'],
     labs: ['АЛТ/АСТ/ГГТ/билирубин', 'липиды (HDL↓)', 'ЩФ'],
-    freq: 'частота мониторинга и длительность — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('LFT каждые 2 нед; не дольше 6-8 нед'),
     mandatory: ['tudca', 'nac', 'milk_thistle', 'omega3'],
-    conditional: ['ниацин (HDL)', 'coq10'],
+    conditional: [mf('ниацин (HDL)'), mf('coq10')],
     doctorOnly: [],
     interactions: ['2+ орала — СТОП-комбо', 'орал + GH — синергичная гепатотоксичность'],
-    assayWarnings: ['HDL ↓ — контроль липидов', 'Выраженное повышение АЛТ/АСТ → обсудить с врачом'],
+    assayWarnings: [
+      mf('HDL ↓ до 50% — контроль липидов'),
+      mf('АЛТ/АСТ >2×ВГН (♂ >80 / ♀ >62) → обсудите с врачом снижение дозы/пересмотр курса'),
+    ],
     phase: 'course',
   },
   {
@@ -115,12 +149,12 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '📈',
     mechs: ['hem2', 'cns5', 'cv2'],
     labs: ['глюкоза натощак', 'HbA1c', 'IGF-1', 'K/Mg'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('глюкоза/HbA1c каждые 4 нед; IGF-1 каждые 6-8 нед'),
     mandatory: ['berberine', 'alpha_lipoic', 'taurine'],
-    conditional: ['chromium', 'metformin (повышенный HbA1c, только по назначению врача)'],
+    conditional: ['chromium', mf('metformin (HbA1c >6, врач)', { rx: true })],
     doctorOnly: ['metformin'],
     interactions: ['GH + инсулин — риск гипогликемии', 'GH + оралы — гепатотоксичность'],
-    assayWarnings: ['IGF-1 — верхняя граница возрастной нормы', 'глюкоза — контроль на фоне GH по назначению врача'],
+    assayWarnings: ['IGF-1 — верхняя граница возрастной нормы', mf('глюкоза при дозе >4 МЕ')],
     phase: 'course',
   },
   {
@@ -129,7 +163,7 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🧬',
     mechs: ['hem3', 'cns5'],
     labs: ['глюкоза — контроль по назначению врача', 'глюкоза натощак'],
-    freq: 'частота мониторинга глюкозы — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('3р/сут первую неделю, далее натощак еженедельно'),
     mandatory: ['glycine', 'taurine', 'alpha_lipoic'],
     conditional: ['глюкометр обязателен'],
     doctorOnly: [],
@@ -143,7 +177,7 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🍬',
     mechs: ['hem3', 'hem4'],
     labs: ['глюкоза натощак + через 2 ч', 'K⁺'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('ежедневно первую неделю; K⁺ каждые 4 нед'),
     mandatory: ['берберин', 'alpha_lipoic', 'chromium'],
     conditional: ['K⁺ (при дефиците)'],
     doctorOnly: ['инсулин — только по назначению'],
@@ -157,9 +191,9 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🔥',
     mechs: ['cv5', 'cv1', 'hem4', 'cns1'],
     labs: ['K/Na/Mg', 'креатинин', 'ЧСС/АД'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('электролиты каждые 2 нед; ЧСС/АД ежедневно'),
     mandatory: ['taurine', 'magnesium', 'potassium (по анализам)'],
-    conditional: ['небиволол (ЧСС; осторожно: β-антагонизм; только по назначению врача)'],
+    conditional: [mf('небиволол (ЧСС >90, осторожно: β-антагонизм)', { rx: true })],
     doctorOnly: [],
     interactions: ['клен + β-блокаторы — антагонизм', 'клен + T3 — кардио-нагрузка'],
     assayWarnings: ['K⁺ ↓ — аритмии, контроль электролитов'],
@@ -171,12 +205,12 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🦋',
     mechs: ['cv5', 'hem2'],
     labs: ['ТТГ', 'своб. T3/T4', 'кальций/PTH/вит D'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('ТТГ/T3/T4 каждые 4 нед; костный контроль'),
     mandatory: ['vitamin_d3', 'calcium', 'vitamin_k2'],
     conditional: ['K/Mg (ЧСС)'],
     doctorOnly: ['T3 — только по назначению врача'],
     interactions: ['T3 + клен — синергичная кардио-нагрузка', 'T3 + GH — тиреоидный контроль'],
-    assayWarnings: ['ТТГ снижен — возможен гипертиреоз, обсудите с врачом', 'костная резорбция — D3/кальций/K2'],
+    assayWarnings: [mf('ТТГ <0.1 — возможен гипертиреоз, обсудите с врачом'), 'костная резорбция — D3/кальций/K2'],
     phase: 'course',
   },
   {
@@ -185,12 +219,12 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🧪',
     mechs: ['liv1', 'cv2', 'cns1', 'rep1'],
     labs: ['АЛТ/АСТ/ГГТ', 'HDL/LDL', 'LH/FSH', 'TT'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('LFT каждые 4 нед; липиды каждые 4 нед; HPTA после курса'),
     mandatory: ['tudca', 'nac', 'omega3'],
     conditional: ['berberine (глюкоза)', 'magnesium (нейро)'],
     doctorOnly: [],
     interactions: ['SARM + оралы — гепатотоксичность', 'SARM + GH — глюкозный контроль'],
-    assayWarnings: ['HDL ↓ — контроль липидов', 'ALT ↑ — снизить/отменить'],
+    assayWarnings: ['HDL ↓ — контроль липидов', mf('ALT ↑ — обсудите с врачом снижение дозы/отмену')],
     phase: 'course',
   },
   {
@@ -199,7 +233,7 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🩹',
     mechs: ['cv2', 'hem1', 'rep1', 'hem2'],
     labs: ['HCT/HGB/RBC', 'HDL/LDL', 'LH/FSH', 'PSA'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('ОАК каждые 4 нед; липиды каждые 4 нед'),
     mandatory: ['hesperidin', 'dandelion', 'omega3'],
     conditional: ['nattokinase/serrapeptase/bromelain (DHB/болденон-класс, HCT)', 'tudca (DHB)'],
     doctorOnly: [],
@@ -213,9 +247,9 @@ export const PED_CLASS_MATRIX: PedClassMatrixEntry[] = [
     icon: '🍽️',
     mechs: ['hem2', 'ren1'],
     labs: ['глюкоза натощак', 'HbA1c', 'HOMA-IR', 'триглицериды'],
-    freq: 'частота мониторинга — по назначению врача (доказанные интервалы не установлены)',
+    freq: mf('глюкоза/HbA1c каждые 4 нед'),
     mandatory: ['berberine', 'alpha_lipoic'],
-    conditional: ['метформин (HbA1c, врач)'],
+    conditional: [mf('метформин (HbA1c, врач)', { rx: true })],
     doctorOnly: ['метформин'],
     interactions: ['GLP-1 + инсулин — гипогликемия', 'GLP-1 + GH — глюкозный контроль'],
     assayWarnings: ['тошнота/аппетит — дневник', 'глюкоза — контроль'],
