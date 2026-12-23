@@ -64,8 +64,11 @@ the parser output is not evidence and must not be presented as a diagnosis.
 
 ## 3. Dispatch in parallel
 
-Issue all independent `subagent` calls **in the same turn** — they run as background child sessions and the lead is
-notified as each one finishes.
+- Issue all independent `subagent` calls for a wave **in the same turn** — they run as background child sessions and
+  the lead is notified as each one finishes. A "block" in orchestration mode means one reply with every independent
+  call in its own block, not a sequence of turns.
+- Do not pause for plan approval: once criteria and partition are set, wave 1 starts immediately;
+  wave 2 follows as soon as its dependencies resolve. Only a genuine fork pauses the loop.
 
 Prompt shape that works:
 
@@ -96,14 +99,28 @@ Rules of thumb:
 
 ## 5. Stop conditions
 
-Stop and write the report when: all criteria are green; or a genuine fork needs the user (product decision,
-destructive action, credentials); or the 5-round cap is hit. Never stop with "in progress" and no next action.
+Stop only when there are **zero leftovers**: no TODO/FIXME, stubs, empty `catch`, commented-out code, debug output,
+unused imports or temp files; missing tests for changed logic are written; every acceptance criterion is closed with
+evidence. Also stop when a genuine fork needs the user (product decision, destructive action, credentials), or the
+5-round cap is hit. Never stop with "in progress" and no next action; a real blocker is reported explicitly, never
+hidden behind "done".
 
 ## Parallel sessions for big, conflicting work
 
-When two workstreams must touch overlapping areas, isolate them instead of serialising: the `opencode` Code Mode
-namespace has `worktree_create` / `worktree_list` / `worktree_remove`, and `opencode.session_move` can move a session
-into a worktree. Merge results yourself; the lead remains the only one who commits.
+When two workstreams must touch overlapping areas, isolate them instead of serialising. The user's orchestration-mode
+request pre-authorizes this; ordinary delegation still goes through `subagent` (cheaper, reports directly).
+
+1. `tools.opencode.worktree_create({ name })` — isolated worktree directory.
+2. `tools.opencode.session.create({ directory: worktreeDir, agent: "lead", title, prompt })` — independent session in
+   that worktree. Give it the same prompt shape as a worker: goal, files, checks, "do not commit".
+3. `tools.opencode.session.prompt({ sessionID, text, queue: true })` waits until that session's current work is done;
+   `tools.opencode.session.interrupt({ sessionID })` stops it if it goes off track.
+4. Integrate the result yourself in the main checkout; the lead remains the only one who merges and commits.
+   Use `tools.opencode.worktree_list()` to inspect and `tools.opencode.worktree_remove()` to clean up afterwards
+   (never `force` without the user's confirmation).
+
+Use standalone sessions sparingly — each has its own context and startup cost. For "independent files, normal work"
+the right tool is a `worker` subagent.
 
 ## Cost and latency
 

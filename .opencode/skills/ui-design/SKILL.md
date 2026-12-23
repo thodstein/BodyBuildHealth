@@ -57,7 +57,9 @@ Read the script when touching APK-facing markup; it enforces at least:
 - All user-facing strings are Russian. Plurals: `src/engines/ru-plural.ts` (`ruForm`, `ruCount`, `ruAdjCount`,
   `ruFracCount`, `RU_WEEKS`). Label maps follow `<DOMAIN>_LABEL_RU` (e.g. `BB_PHASE_LABEL_RU` in
   `bb-visual.engine.ts`). Escape/sanitize user text with `src/utils/text-sanitizer.ts`.
-- Nav labels are in `App.tsx` (Главная / Тренинг / Питание / Анализы / Риски / Фарма / БАДы); keep that order.
+- Nav labels are in `App.tsx` (Главная / Тренинг / Питание / Анализы / Риски / Фарма / БАДы); в обычной правке
+  сохраняй текущий порядок. В явном редизайне (`design-overhaul`) состав, порядок и группировку вкладок можно менять,
+  сохраняя `data-tab`/`data-badge`, функции и тесты.
 
 ## Visual QA workflow
 

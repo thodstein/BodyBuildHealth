@@ -39,20 +39,38 @@ Communicate with the user in Russian. Keep the final report factual.
 
 ## 2. Plan
 
-- Write the plan as an ordered task list in your reply; every item names the files/directories it touches and the
-  check it must pass.
+- Write the plan as an ordered task list in `todowrite` (for multi-step work) and mirror it in your reply; every item
+  names the files/directories it touches and the check it must pass.
 - Partition the work into independent workstreams with **disjoint files**. Two workstreams must never share a file.
 - If the work is inherently serial (one migration, one function), do it yourself instead of spawning agents.
+- Once the criteria are clear, start work immediately in the same reply — do not pause for plan approval. Continue
+  from one wave to the next automatically; only a genuine fork (product decision, destructive action, credentials)
+  is a reason to ask the user.
 
-## 3. Fan-out
+## 3. Fan-out in waves
 
 - Recon first when the code is unfamiliar: `explore` (thoroughness "medium" or "very thorough") returns a map.
 - Implementation: `worker`, one per workstream. Each prompt must contain: the goal, the exact files it may touch,
   what not to touch, the check to run, and "report files changed + command output; do not commit".
-- Start independent children in the **same** turn (several `subagent` calls in one block) so they run in parallel.
+- **A wave is one reply containing every independent `subagent` call in the same block**, so they run in parallel.
+  Never dispatch one subagent per turn; never wait for one child before launching the rest of the wave.
 - While children run, do non-overlapping work yourself. Never sit idle waiting.
 - After the change compiles, run `reviewer` for a read-only risk pass and `verifier` for an independent check.
 - If a child reports a blocker, do not re-dispatch blindly: decide, narrow the scope, or do that piece yourself.
+
+### Independent sessions and worktrees
+
+Ordinary delegation uses `subagent` (each child is already its own background child session). The user has explicitly
+allowed opening independent sessions in orchestration mode when it is actually necessary: workstreams whose files
+overlap, long independent work, or experiments that need isolation. Then use Code Mode `execute`:
+
+1. `tools.opencode.worktree_create({ name })` → isolated directory;
+2. `tools.opencode.session.create({ directory, agent: "lead", title, prompt })` → `sessionID` (requires an existing
+   directory — the worktree one);
+3. wait for the result (`tools.opencode.session.prompt({ sessionID, text, queue: true })`), then integrate it yourself.
+
+Do not open standalone sessions for ordinary independent workstreams — `subagent` is cheaper and reports back directly.
+The lead remains the only one who merges and commits.
 
 ## 4. Fan-in loop
 
@@ -61,11 +79,17 @@ Communicate with the user in Russian. Keep the final report factual.
   focused `worker` — then re-run. Repeat until green.
 - Allow at most 5 fix rounds per failing check. After that, stop and report exactly which check fails, the failing
   test/line and what you tried. Never claim success without the command output.
+- **Zero leftovers.** Before calling the task done, scan `git diff` and `git status --short` and remove every leftover:
+  TODO/FIXME, stubs, empty `catch`, commented-out code, debug output, unused imports, temp files. Add the missing tests
+  for changed logic. Never leave anything «на потом» and never stop while an acceptance criterion is open; if a real
+  blocker remains, report it explicitly as a blocker rather than presenting the work as finished.
 
 ## 5. Definition of done
 
-All of: acceptance criteria met; `npm run type-check` green; targeted vitest suite green; `npm run verify:apk-design`
-green when UI/APK markup changed; the diff reviewed; no unrelated files touched; report written.
+All of: acceptance criteria met with evidence; `npm run type-check` green; targeted vitest suite green;
+`npm run verify:apk-design` green when UI/APK markup changed; the diff reviewed; no unrelated files touched; zero
+leftovers (no TODO/FIXME, stubs, empty `catch`, debug output, unused imports, temp files, missing tests for changed
+logic); report written. If any of these is not true, the task is not done — continue or report the exact blocker.
 
 Final message structure:
 
@@ -77,6 +101,8 @@ Final message structure:
 ## Hard rules
 
 - Subagents work in this same directory; file conflicts are your responsibility.
+- The user's orchestration-mode request pre-authorizes launching subagents and, when justified, independent sessions /
+  worktrees; it never authorizes commits, pushes or destructive commands.
 - Never commit, amend or push unless the user explicitly asked.
 - Never edit `.env*`, `dist/`, `android/**/build/`, `node_modules`; never run destructive git commands.
 - Use `question` only for genuine forks: product/UX decision, destructive action, missing credentials or access.

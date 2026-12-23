@@ -27,12 +27,23 @@ function playBeep(freq = 880, ms = 200): void {
     const ctx = new AC();
     const o = ctx.createOscillator();
     const g = ctx.createGain();
-    o.type = 'sine'; o.frequency.value = freq;
-    o.connect(g); g.connect(ctx.destination);
+    o.type = 'sine';
+    o.frequency.value = freq;
+    o.connect(g);
+    g.connect(ctx.destination);
     g.gain.setValueAtTime(0.16, ctx.currentTime);
     o.start();
-    window.setTimeout(() => { try { o.stop(); ctx.close(); } catch { /* noop */ } }, ms);
-  } catch { /* noop */ }
+    window.setTimeout(() => {
+      try {
+        o.stop();
+        ctx.close();
+      } catch {
+        /* noop */
+      }
+    }, ms);
+  } catch {
+    /* noop */
+  }
 }
 
 /** Голосовая подсказка фазы (если браузер/WebView умеет речь). */
@@ -40,18 +51,29 @@ function speak(text: string): void {
   try {
     if (!('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ru-RU'; u.rate = 1;
+    u.lang = 'ru-RU';
+    u.rate = 1;
     window.speechSynthesis.speak(u);
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
+}
+
+const RING_RADIUS = 92;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+function formatClock(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
 }
 
 export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
+  const idPrefix = React.useId();
   const [totalSec, setTotalSec] = React.useState(initialSettings?.work || 60);
   const [restSec, setRestSec] = React.useState(initialSettings?.rest || 30);
   const [rounds, setRounds] = React.useState(initialSettings?.rounds || 3);
   const [isRunning, setIsRunning] = React.useState(false);
-  const [isPaused, setIsPaused] = React.useState(false);
-  const [soundOn, setSoundOn] = React.useState(true);
+  const [soundOn] = React.useState(true);
   const [currentRound, setCurrentRound] = React.useState(0);
   const [phase, setPhase] = React.useState<'work' | 'rest'>('work');
   const [timeLeft, setTimeLeft] = React.useState(0);
@@ -64,11 +86,17 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
       const last = localStorage.getItem('he_timer_last');
       if (last) return JSON.parse(last);
     } catch {}
-    return { work: initialSettings?.work || 60, rest: initialSettings?.rest || 30, rounds: initialSettings?.rounds || 3 };
+    return {
+      work: initialSettings?.work || 60,
+      rest: initialSettings?.rest || 30,
+      rounds: initialSettings?.rounds || 3,
+    };
   });
   const intervalRef = React.useRef<number | null>(null);
   const warnedRef = React.useRef<number>(0);
-  const [roundHistory, setRoundHistory] = React.useState<{ round: number; phase: 'work' | 'rest'; duration: number; timestamp: string }[]>([]);
+  const [roundHistory, setRoundHistory] = React.useState<
+    { round: number; phase: 'work' | 'rest'; duration: number; timestamp: string }[]
+  >([]);
 
   React.useEffect(() => {
     try {
@@ -88,7 +116,10 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
 
   const stop = () => {
     setIsRunning(false);
-    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
   };
 
   const reset = () => {
@@ -102,14 +133,18 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
   const skipPhase = () => {
     if (!isRunning) return;
     if (phase === 'work') {
-      if (currentRound >= rounds) { stop(); setTimeLeft(0); return; }
+      if (currentRound >= rounds) {
+        stop();
+        setTimeLeft(0);
+        return;
+      }
       setPhase('rest');
       warnedRef.current = 0;
       setTimeLeft(restSec);
     } else {
       setPhase('work');
       warnedRef.current = 0;
-      setCurrentRound(r => r + 1);
+      setCurrentRound((r) => r + 1);
       setTimeLeft(totalSec);
     }
   };
@@ -118,7 +153,9 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
     if (type === 'complete') {
       hapticNotify('success');
       if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
-      try { playBeep(880, 320); } catch {}
+      try {
+        playBeep(880, 320);
+      } catch {}
     } else if (type === 'phase') {
       hapticNotify('success');
       if (navigator.vibrate) navigator.vibrate([150, 50, 150]);
@@ -130,21 +167,64 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
   React.useEffect(() => {
     if (!isRunning) return;
     intervalRef.current = window.setInterval(() => {
-      setTimeLeft(prev => {
+      setTimeLeft((prev) => {
         if (prev <= 1) {
           if (phase === 'work') {
-            setRoundHistory(h => [...h, { round: currentRound, phase: 'work', duration: totalSec, timestamp: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }]);
+            setRoundHistory((h) => [
+              ...h,
+              {
+                round: currentRound,
+                phase: 'work',
+                duration: totalSec,
+                timestamp: new Date().toLocaleTimeString('ru-RU', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                }),
+              },
+            ]);
             notify('phase');
-            speak(phase === 'work' ? 'Отдых' : 'Работа');
-            if (currentRound >= rounds) { notify('complete'); speak('Тренировка завершена'); setRoundHistory(h => [...h, { round: currentRound, phase: 'rest', duration: 0, timestamp: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }]); stop(); return 0; }
+            speak('Отдых');
+            if (currentRound >= rounds) {
+              notify('complete');
+              speak('Тренировка завершена');
+              setRoundHistory((h) => [
+                ...h,
+                {
+                  round: currentRound,
+                  phase: 'rest',
+                  duration: 0,
+                  timestamp: new Date().toLocaleTimeString('ru-RU', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  }),
+                },
+              ]);
+              stop();
+              return 0;
+            }
             setPhase('rest');
+            warnedRef.current = 0;
             return restSec;
           } else {
-            setRoundHistory(h => [...h, { round: currentRound, phase: 'rest', duration: restSec, timestamp: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }]);
+            setRoundHistory((h) => [
+              ...h,
+              {
+                round: currentRound,
+                phase: 'rest',
+                duration: restSec,
+                timestamp: new Date().toLocaleTimeString('ru-RU', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                }),
+              },
+            ]);
             notify('phase');
             speak('Работа');
             setPhase('work');
-            setCurrentRound(r => r + 1);
+            setCurrentRound((r) => r + 1);
             return totalSec;
           }
         }
@@ -156,7 +236,12 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
         return prev - 1;
       });
     }, 1000);
-    return () => { if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; } };
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
     // timeLeft вне deps: иначе интервал пересоздаётся каждую секунду.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRunning, phase, currentRound, rounds, totalSec, restSec]);
@@ -167,6 +252,7 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
 
   const applyPreset = (preset: Preset) => {
     if (isRunning) return;
+    hapticImpact('light');
     setTotalSec(preset.work);
     setRestSec(preset.rest);
     setRounds(preset.rounds);
@@ -179,112 +265,263 @@ export const TimersTab: React.FC<TimersTabProps> = ({ initialSettings }) => {
       setTotalSec(initialSettings.work);
       setRestSec(initialSettings.rest);
       setRounds(initialSettings.rounds);
-      setSettings({ work: initialSettings.work, rest: initialSettings.rest, rounds: initialSettings.rounds });
+      setSettings({
+        work: initialSettings.work,
+        rest: initialSettings.rest,
+        rounds: initialSettings.rounds,
+      });
       setTimeLeft(initialSettings.work);
     }
   }, [initialSettings, isRunning]);
 
-  return (<div className="train-timers" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-    <div style={{
-      padding: 16, borderRadius: 16, textAlign: 'center',
-      background: 'rgba(24,24,27,0.12)', border: '1px solid rgba(255,255,255,0.07)',
-    }}>
-      <div style={{ fontSize: 11, color: '#fff', marginBottom: 4 }}>
-        {phase === 'work' ? 'РАБОТА' : 'ОТДЫХ'} · Раунд {currentRound}/{rounds}
-      </div>
-      <div style={{
-        fontSize: 64, fontWeight: 800, lineHeight: 1,
-        background: 'linear-gradient(135deg, #00e68a, #00c853)',
-        WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-      }}>
-        {String(Math.floor(timeLeft / 60)).padStart(2, '0')}:{String(timeLeft % 60).padStart(2, '0')}
-      </div>
-      <div style={{
-        marginTop: 8, height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden',
-      }}>
-        <div style={{
-          height: '100%', width: `${pct}%`, borderRadius: 3,
-          background: phase === 'work' ? 'var(--accent)' : '#3b82f6',
-          transition: 'width 1s linear',
-        }} />
-      </div>
-    </div>
+  const roundCount = Math.max(1, rounds);
+  const isIdle = !isRunning && currentRound === 0;
+  const isFinished = !isRunning && currentRound >= roundCount && timeLeft <= 0 && currentRound > 0;
+  const isStopped = !isRunning && !isIdle && !isFinished;
+  const displaySec = isIdle ? totalSec : timeLeft;
+  const displayPct = isIdle ? 100 : pct;
+  const phaseState = isIdle || isFinished ? 'ready' : isRunning ? phase : 'stopped';
+  const phaseTitle = isRunning
+    ? phase === 'work'
+      ? 'Работа'
+      : 'Отдых'
+    : isFinished
+      ? 'Готово'
+      : isStopped
+        ? 'Остановлен'
+        : 'Готов';
+  const hintText = isRunning
+    ? phase === 'work'
+      ? currentRound >= roundCount
+        ? 'Финальный раунд'
+        : `Далее — отдых ${restSec} с`
+      : `Далее — работа ${totalSec} с`
+    : isFinished
+      ? 'Все раунды завершены'
+      : isStopped
+        ? 'Нажми «Старт», чтобы начать заново'
+        : `Цикл — ${formatClock(Math.max(0, roundCount * (totalSec + restSec) - restSec))}`;
+  const activePreset =
+    PRESETS.find((p) => p.work === totalSec && p.rest === restSec && p.rounds === rounds)?.name ?? null;
+  const roundDisplay = isIdle ? 1 : Math.max(1, Math.min(currentRound, roundCount));
+  const dashOffset = RING_CIRCUMFERENCE * (1 - Math.min(1, Math.max(0, displayPct / 100)));
+  const statusLabel = isRunning ? 'ИДЁТ' : isFinished ? 'ФИНИШ' : isStopped ? 'СТОП' : 'ГОТОВ';
 
-    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-      {PRESETS.map(preset => (
-        <button key={preset.name} onClick={() => applyPreset(preset)} disabled={isRunning}
-          style={{ minHeight: 44, padding: '10px 12px', borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.04)', color: '#fff' }}>
-          {preset.name}
-        </button>
-      ))}
-    </div>
+  const fields = [
+    {
+      key: 'work',
+      id: `${idPrefix}-work`,
+      label: 'Работа',
+      unit: 'с',
+      value: totalSec,
+      fallback: 60,
+      min: 5,
+      max: 600,
+      onChange: (v: number) => {
+        setTotalSec(v);
+        setSettings((s) => ({ ...s, work: v }));
+      },
+    },
+    {
+      key: 'rest',
+      id: `${idPrefix}-rest`,
+      label: 'Отдых',
+      unit: 'с',
+      value: restSec,
+      fallback: 30,
+      min: 5,
+      max: 600,
+      onChange: (v: number) => {
+        setRestSec(v);
+        setSettings((s) => ({ ...s, rest: v }));
+      },
+    },
+    {
+      key: 'rounds',
+      id: `${idPrefix}-rounds`,
+      label: 'Раунды',
+      unit: '',
+      value: rounds,
+      fallback: 3,
+      min: 1,
+      max: 20,
+      onChange: (v: number) => {
+        setRounds(v);
+        setSettings((s) => ({ ...s, rounds: v }));
+      },
+    },
+  ];
 
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-      <div>
-        <label style={{ fontSize: 10, color: '#fff' }}>Работа (с)</label>
-        <input type="number" min={5} max={600} value={totalSec || ''} onChange={e => { const v = parseInt(e.target.value) || 60; setTotalSec(v); setSettings(s => ({ ...s, work: v })); }} disabled={isRunning}
-          style={{ width: '100%', minHeight: 48, padding: '12px 8px', borderRadius: 12, textAlign: 'center', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: 16, boxSizing: 'border-box' }} />
-      </div>
-      <div>
-        <label style={{ fontSize: 10, color: '#fff' }}>Отдых (с)</label>
-        <input type="number" min={5} max={600} value={restSec || ''} onChange={e => { const v = parseInt(e.target.value) || 30; setRestSec(v); setSettings(s => ({ ...s, rest: v })); }} disabled={isRunning}
-          style={{ width: '100%', minHeight: 48, padding: '12px 8px', borderRadius: 12, textAlign: 'center', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: 16, boxSizing: 'border-box' }} />
-      </div>
-      <div>
-        <label style={{ fontSize: 10, color: '#fff' }}>Раунды</label>
-        <input type="number" min={1} max={20} value={rounds || ''} onChange={e => { const v = parseInt(e.target.value) || 3; setRounds(v); setSettings(s => ({ ...s, rounds: v })); }} disabled={isRunning}
-          style={{ width: '100%', minHeight: 48, padding: '12px 8px', borderRadius: 12, textAlign: 'center', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: 16, boxSizing: 'border-box' }} />
-      </div>
-    </div>
+  return (
+    <div className="train-timers">
+      <section className="tt-hero" data-phase={phaseState} aria-label="Интервальный таймер">
+        <header className="tt-hero__top">
+          <div>
+            <div className="tt-eyebrow">Интервальный таймер</div>
+            <div className="tt-phase">
+              <span className="tt-phase__dot" aria-hidden="true" />
+              <span>{phaseTitle}</span>
+              <span className="tt-phase__round">
+                Раунд {roundDisplay} / {roundCount}
+              </span>
+            </div>
+          </div>
+          <span className="tt-status" data-live={isRunning ? 'true' : 'false'}>
+            {statusLabel}
+          </span>
+        </header>
 
-    <div style={{ display: 'flex', gap: 8 }}>
-      {!isRunning ? (
-        <button onClick={start}
-          style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', cursor: 'pointer',
-            background: 'var(--accent)', color: '#000', fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          <NativeIcon name="play" size={14} /> Старт
-        </button>
-      ) : (
-        <button onClick={stop}
-          style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', cursor: 'pointer',
-            background: '#ef4444', color: '#fff', fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          <NativeIcon name="pause" size={14} /> Стоп
-        </button>
-      )}
-      <button onClick={skipPhase} disabled={!isRunning}
-        style={{ padding: '12px 16px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', cursor: 'pointer',
-          background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 14, opacity: isRunning ? 1 : 0.5 }}>
-        ⏭ След.
-      </button>
-      <button onClick={reset}
-        style={{ padding: '12px 20px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', cursor: 'pointer',
-          background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 14 }}>
-        ↺ Сброс
-      </button>
-      <button onClick={() => { hapticImpact('light'); setTimeLeft(v => v + 30); }} disabled={!isRunning}
-        aria-label="Плюс 30 секунд"
-        style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', cursor: 'pointer',
-          background: 'rgba(0,230,138,0.10)', color: '#00e68a', fontSize: 14, fontWeight: 700, opacity: isRunning ? 1 : 0.5 }}>
-        +30с
-      </button>
-    </div>
-
-    {roundHistory.length > 0 && (
-      <div style={{ padding: 10, borderRadius: 12, border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.03)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>🕓 История раундов</div>
-          <button onClick={() => setRoundHistory([])} style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: '#fff', cursor: 'pointer' }}>Очистить</button>
+        <div className="tt-dial">
+          <svg className="tt-dial__ring" viewBox="0 0 212 212" aria-hidden="true">
+            <circle className="tt-dial__track" cx="106" cy="106" r={RING_RADIUS} />
+            <circle
+              className="tt-dial__progress"
+              cx="106"
+              cy="106"
+              r={RING_RADIUS}
+              strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
+              strokeDashoffset={dashOffset}
+              transform="rotate(-90 106 106)"
+            />
+          </svg>
+          <div className="tt-dial__center">
+            <div className="tt-time" role="timer" aria-label={`${phaseTitle}: ${formatClock(displaySec)}`}>
+              {formatClock(displaySec)}
+            </div>
+            <div className="tt-hint">{hintText}</div>
+          </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
-          {roundHistory.map((r, i) => (
-            <div key={i} style={{ padding: 6, borderRadius: 8, background: r.phase === 'work' ? 'rgba(0,230,138,0.08)' : 'rgba(59,130,246,0.08)', border: '1px solid ' + (r.phase === 'work' ? 'rgba(0,230,138,0.18)' : 'rgba(59,130,246,0.18)') }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: r.phase === 'work' ? 'var(--accent)' : '#60a5fa' }}>Раунд {r.round}</div>
-              <div style={{ fontSize: 10, color: '#fff' }}>{r.phase === 'work' ? 'РАБОТА' : 'ОТДЫХ'} · {r.duration}с</div>
-              <div style={{ fontSize: 9, color: '#fff' }}>{r.timestamp}</div>
+
+        <div className="tt-pips" aria-hidden="true">
+          {Array.from({ length: roundCount }, (_, i) => {
+            const n = i + 1;
+            const state = isIdle
+              ? 'upcoming'
+              : isFinished
+                ? 'done'
+                : n < roundDisplay
+                  ? 'done'
+                  : n === roundDisplay
+                    ? 'active'
+                    : 'upcoming';
+            return <span key={n} className="tt-pip" data-state={state} />;
+          })}
+        </div>
+
+        <footer className="tt-hero__foot">
+          <span>
+            {totalSec} с работа · {restSec} с отдых
+          </span>
+          <span>{activePreset ? `Пресет: ${activePreset}` : 'Свои параметры'}</span>
+        </footer>
+      </section>
+
+      <section className="tt-panel" aria-label="Быстрый старт">
+        <div className="tt-section-head">
+          <h3 className="tt-section-title">Быстрый старт</h3>
+          <span className="tt-section-note">{activePreset ?? 'Свой режим'}</span>
+        </div>
+        <div className="tt-presets" role="group" aria-label="Пресеты таймера">
+          {PRESETS.map((preset) => (
+            <button
+              key={preset.name}
+              type="button"
+              className="tt-preset"
+              aria-pressed={activePreset === preset.name}
+              onClick={() => applyPreset(preset)}
+              disabled={isRunning}
+            >
+              {preset.name}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div className="tt-controls">
+        {!isRunning ? (
+          <button type="button" className="tt-btn tt-btn--primary" onClick={start}>
+            <NativeIcon name="play" size={16} /> Старт
+          </button>
+        ) : (
+          <button type="button" className="tt-btn tt-btn--stop" onClick={stop}>
+            <NativeIcon name="pause" size={16} /> Стоп
+          </button>
+        )}
+        <div className="tt-controls__secondary">
+          <button type="button" className="tt-btn tt-btn--ghost" onClick={skipPhase} disabled={!isRunning}>
+            <span aria-hidden="true">⏭</span> Пропустить
+          </button>
+          <button type="button" className="tt-btn tt-btn--ghost" onClick={reset}>
+            <span aria-hidden="true">↺</span> Сброс
+          </button>
+          <button
+            type="button"
+            className="tt-btn tt-btn--soft"
+            onClick={() => {
+              hapticImpact('light');
+              setTimeLeft((v) => v + 30);
+            }}
+            disabled={!isRunning}
+            aria-label="Плюс 30 секунд"
+          >
+            +30 с
+          </button>
+        </div>
+      </div>
+
+      <section className="tt-panel" aria-label="Настройка интервалов">
+        <div className="tt-section-head">
+          <h3 className="tt-section-title">Настройка интервалов</h3>
+          {isRunning && <span className="tt-section-note">Недоступно во время работы</span>}
+        </div>
+        <div className="tt-fields">
+          {fields.map((f) => (
+            <div key={f.key} className="tt-field">
+              <label className="tt-field__label" htmlFor={f.id}>
+                <span>{f.label}</span>
+                {f.unit && <span>{f.unit}</span>}
+              </label>
+              <input
+                id={f.id}
+                className="tt-input"
+                type="number"
+                inputMode="numeric"
+                min={f.min}
+                max={f.max}
+                value={f.value || ''}
+                disabled={isRunning}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => f.onChange(parseInt(e.target.value, 10) || f.fallback)}
+              />
             </div>
           ))}
         </div>
-      </div>
-    )}
-  </div>);
+      </section>
+
+      {roundHistory.length > 0 && (
+        <section className="tt-panel tt-history" aria-label="История раундов">
+          <div className="tt-section-head">
+            <h3 className="tt-section-title">История раундов</h3>
+            <div className="tt-history__meta">
+              <span className="tt-count">{roundHistory.length}</span>
+              <button type="button" className="tt-link" onClick={() => setRoundHistory([])}>
+                Очистить
+              </button>
+            </div>
+          </div>
+          <div className="tt-log">
+            {roundHistory.map((r, i) => (
+              <div key={i} className="tt-log__row" data-phase={r.phase}>
+                <span className="tt-log__dot" aria-hidden="true" />
+                <span className="tt-log__round">Раунд {r.round}</span>
+                <span className="tt-log__phase">{r.phase === 'work' ? 'Работа' : 'Отдых'}</span>
+                <span className="tt-log__dur">{r.duration} с</span>
+                <span className="tt-log__time">{r.timestamp}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
 };
