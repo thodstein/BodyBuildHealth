@@ -44,6 +44,8 @@ export interface ArmClosedLoopInput {
   checkins?: ArmWeeklyCheckin[] | null;
   week1Iso?: string;
   todayIso?: string;
+  /** Сводка живой боли из SessionPlayer (he_arm_live_pain_v1). Только рекомендация, без авто-изменения сетов. */
+  livePain?: { maxElbow?: number; maxWrist?: number } | null;
 }
 
 function summarizeRows(rows: ArmSetFeedbackRow[]): {
@@ -104,14 +106,24 @@ export function evaluateArmClosedLoop(input: ArmClosedLoopInput): ArmClosedLoopD
         targetWeightKg: Number((plan?.inputSnapshot as any)?.targetWeightKg) || undefined,
       })
     : null;
-  const painWarn = !!trend?.painWarn;
+  const liveElbow = Number(input?.livePain?.maxElbow);
+  const liveWrist = Number(input?.livePain?.maxWrist);
+  const livePainWarn =
+    (Number.isFinite(liveElbow) && liveElbow >= 4) || (Number.isFinite(liveWrist) && liveWrist >= 4);
+  const painWarn = !!trend?.painWarn || livePainWarn;
   const energyWarn = !!trend?.energyWarn;
-  const recoveryAction = (idSuffix: string | number): ArmClosedLoopAction => ({
-    id: `cl:recovery:${idSuffix}`,
-    kind: 'recovery',
-    message: `Чек-ины: ${painWarn ? 'рост боли' : ''}${painWarn && energyWarn ? ' и ' : ''}${energyWarn ? 'низкая энергия' : ''} — приоритет восстановления/сна; при боли — снизить нагрузку и обратиться к врачу при сохранении симптомов.`,
-    applyable: false,
-  });
+  const recoveryAction = (idSuffix: string | number): ArmClosedLoopAction => {
+    const liveParts: string[] = [];
+    if (Number.isFinite(liveElbow) && liveElbow >= 4) liveParts.push(`локоть ${liveElbow}/10`);
+    if (Number.isFinite(liveWrist) && liveWrist >= 4) liveParts.push(`запястье ${liveWrist}/10`);
+    const prefix = liveParts.length ? `Боль в сессиях (${liveParts.join(', ')})` : 'Чек-ины';
+    return {
+      id: `cl:recovery:${idSuffix}`,
+      kind: 'recovery',
+      message: `${prefix}: ${painWarn ? 'рост боли' : ''}${painWarn && energyWarn ? ' и ' : ''}${energyWarn ? 'низкая энергия' : ''} — приоритет восстановления/сна; при боли — снизить нагрузку и обратиться к врачу при сохранении симптомов.`,
+      applyable: false,
+    };
+  };
   const withCheckinWarnings = (base: ArmClosedLoopDecision, summary: string[]): ArmClosedLoopDecision => {
     if (!painWarn && !energyWarn) return { ...base, painWarn, energyWarn, summary };
     const actions = [...base.actions, recoveryAction(base.latestWeek ?? 'none')];
@@ -308,6 +320,12 @@ export function applyArmClosedLoopDecision(plan: ArmPlan, decision: ArmClosedLoo
         appliedLines.push(`−1 сет: ${action.muscle} (нед ${wk.week})`);
       }
     } else if (action.kind === 'increase_volume') {
+      const mrv =
+        Number((next.volumeTargets as any)?.[action.muscle!]?.mrv) ||
+        Number((next.mrvByMuscle as any)?.[action.muscle!]) ||
+        0;
+      const curMuscleSets = exercises.reduce((acc, e) => acc + (Number(e.sets) || 0), 0);
+      if (mrv > 0 && curMuscleSets + 1 > mrv) continue;
       const target = exercises.find((e) => e.role === 'primary') || exercises[0];
       if (target && Array.isArray(target.workSets) && target.workSets.length > 0 && target.workSets.length < 12) {
         const sets = [...target.workSets];

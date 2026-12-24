@@ -35,11 +35,12 @@ function exerciseRefs(plan: any): ExerciseRef[] {
   return out;
 }
 
-export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChanged?: () => void }> = ({
-  plan,
-  lines,
-  onChanged,
-}) => {
+export const ArmAnnotationsPanel: React.FC<{
+  plan: any;
+  lines: string[];
+  defaultOpen?: boolean;
+  onChanged?: () => void;
+}> = ({ plan, lines, defaultOpen = false, onChanged }) => {
   const refs = React.useMemo(() => exerciseRefs(plan), [plan]);
   const [list, setList] = React.useState<ArmAnnotation[]>(() => loadArmAnnotations());
   const [refIdx, setRefIdx] = React.useState(0);
@@ -97,7 +98,7 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
       title="🎥 Заметки и видео к упражнениям"
       hook="annotations"
       collapsible
-      defaultOpen={false}
+      defaultOpen={defaultOpen}
       summary={`${list.length}`}
     >
       {refs.length === 0 ? (

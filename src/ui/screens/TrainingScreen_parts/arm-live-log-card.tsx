@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { localIsoDate } from '../../../core/local-date';
 import {
   armLivePainSummary,
@@ -52,6 +52,14 @@ export function ArmLiveLogCard(props: {
   const [wrist, setWrist] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const consent = armConsentGranted();
+  // Сброс индекса и черновиков при смене дня (не пишем подходы в чужое упражнение).
+  useEffect(() => {
+    setExIdx(0);
+    setWeight('');
+    setReps('');
+    setRir('');
+    setHoldSec('');
+  }, [props.dayIdx]);
   // Не мемоизируем: после сохранения боли сводка должна обновиться сразу.
   const painSummary = armLivePainSummary(loadArmLivePain());
 
@@ -108,8 +116,13 @@ export function ArmLiveLogCard(props: {
       });
       byExercise.set(r.exerciseName, list);
     }
-    const e = elbow.trim() !== '' && Number.isFinite(Number(elbow)) ? Number(elbow) : undefined;
-    const w = wrist.trim() !== '' && Number.isFinite(Number(wrist)) ? Number(wrist) : undefined;
+    const clampPain = (raw: string): number | undefined => {
+      if (raw.trim() === '') return undefined;
+      const n = Number(raw);
+      return Number.isFinite(n) ? Math.max(0, Math.min(10, Math.round(n))) : undefined;
+    };
+    const e = clampPain(elbow);
+    const w = clampPain(wrist);
     if (rows.length === 0 && e === undefined && w === undefined) {
       setMsg('Добавьте хотя бы подход или отметьте боль.');
       return;
@@ -286,14 +299,55 @@ export function ArmLiveLogCard(props: {
             </button>
           </div>
           {rows.length > 0 ? (
-            <div style={{ fontSize: 11 }}>
-              Записано:{' '}
-              {rows
-                .map(
-                  (r, i) =>
-                    `${i + 1}) ${r.exerciseName}: ${r.weightKg}×${r.reps}${r.rir ? ` RIR${r.rir}` : ''}${r.holdSec ? ` ${r.holdSec}с` : ''}`,
-                )
-                .join(', ')}
+            <div style={{ display: 'grid', gap: 4, fontSize: 11 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <strong>Записано ({rows.length}):</strong>
+                <button
+                  type="button"
+                  onClick={() => setRows([])}
+                  style={{
+                    minHeight: 44,
+                    padding: '4px 10px',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: '1px solid var(--border-subtle)',
+                    background: 'transparent',
+                    color: 'var(--text-muted)',
+                    fontSize: 11,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Очистить
+                </button>
+              </div>
+              {rows.map((r, i) => (
+                <div
+                  key={`${r.exerciseName}-${i}`}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}
+                >
+                  <span>
+                    {i + 1}) {r.exerciseName}: {r.weightKg}×{r.reps}
+                    {r.rir ? ` RIR${r.rir}` : ''}
+                    {r.holdSec ? ` ${r.holdSec}с` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Удалить подход ${i + 1}`}
+                    onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))}
+                    style={{
+                      minWidth: 44,
+                      minHeight: 44,
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: '1px solid var(--border-subtle)',
+                      background: 'transparent',
+                      color: 'var(--text-muted)',
+                      cursor: 'pointer',
+                      fontSize: 13,
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
             </div>
           ) : null}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -318,7 +372,14 @@ export function ArmLiveLogCard(props: {
                 <input
                   value={val}
                   inputMode="numeric"
-                  onChange={(e) => set(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
+                    if (digits === '') {
+                      set('');
+                      return;
+                    }
+                    set(String(Math.max(0, Math.min(10, Number(digits)))));
+                  }}
                   aria-label={label}
                   style={{
                     minHeight: 48,

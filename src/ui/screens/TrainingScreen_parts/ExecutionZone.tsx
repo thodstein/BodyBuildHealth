@@ -49,6 +49,7 @@ import { ruCount, RU_APPROACHES, RU_SESSIONS, RU_SETS, RU_TRAININGS, RU_WEEKS } 
 import { BbClosedLoopBanner } from './BbClosedLoopBanner';
 import { BbExecutionProBar } from './BbExecutionProBar';
 import { PlExecutionProBar } from './PlExecutionProBar';
+import { ArmExecutionBar } from './arm-execution-bar';
 import { PLMeetDayModal } from '../SRCBBScreen_parts/PLMeetDayModal';
 import { applyToPlanner } from './planner-bridge';
 import {
@@ -1236,6 +1237,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                   {plRuntime?.track === 'bb' && (
                     <BbExecutionProBar runtime={plRuntime} dayIndex={planDay} onRuntimeUpdated={loadDiaryStats} />
                   )}
+                  {plRuntime?.track === 'arm' && <ArmExecutionBar runtime={plRuntime} dayIndex={planDay} />}
                   {plRuntime?.track === 'pl' &&
                     (() => {
                       const savedPl = (() => {
@@ -1279,7 +1281,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                         type="button"
                         data-act="session-start"
                         onClick={() => setPlRunOpen(true)}
-                        aria-label={`Начать по плану ${plRuntime?.track === 'bb' ? 'ББ' : 'ПЛ'} · день ${
+                        aria-label={`Начать по плану ${plRuntime?.track === 'bb' ? 'ББ' : plRuntime?.track === 'arm' ? 'Арм' : 'ПЛ'} · день ${
                           planDay + 1
                         } · ${planDayLabel}`}
                         style={{
@@ -1427,7 +1429,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                             }}
                           >
                             <NativeIcon name="play" size={12} /> Проведение тренировки ·{' '}
-                            {plRuntime?.track === 'bb' ? 'ББ' : 'ПЛ'} · {plRuntime?.focus}
+                            {plRuntime?.track === 'bb' ? 'ББ' : plRuntime?.track === 'arm' ? 'Арм' : 'ПЛ'} · {plRuntime?.focus}
                           </h3>
                           <p style={{ fontSize: 10, color: 'var(--text, #f8fafc)', margin: '2px 0 0' }}>
                             Неделя {plRuntime?.week} · {ruCount(planDays.length, RU_TRAININGS)} · выполнение пишется в

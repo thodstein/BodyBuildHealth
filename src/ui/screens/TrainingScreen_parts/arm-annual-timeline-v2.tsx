@@ -7,16 +7,25 @@ import {
 } from '../../../engines/arm/arm-annual-model';
 import { saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { ArmBadge, ArmNotice } from './arm-ui-states';
+import { ARM_PHASE_RU, armRu } from './arm-labels-ru';
 
 export function ArmAnnualTimelineV2(props: {
   initialWeeks?: number;
   initialStartDate?: string;
+  initialPeaks?: ArmAnnualPeakInput[];
   onApplyPeaks?: (peaks: ArmAnnualPeakInput[], weeks: number, startDate?: string) => void;
 }) {
   const [weeksText, setWeeksText] = useState<string>(String(props.initialWeeks || 16));
   const weeks = Math.max(4, Math.min(52, Math.round(Number(weeksText) || 16)));
   const [startDate, setStartDate] = useState<string>(props.initialStartDate || '');
-  const [peakText, setPeakText] = useState<string>('8:A:Главный старт\n16:B:Второй старт');
+  const [peakText, setPeakText] = useState<string>(() => {
+    if (Array.isArray(props.initialPeaks) && props.initialPeaks.length > 0) {
+      return props.initialPeaks
+        .map((p) => `${p.week}:${p.priority || 'B'}:${p.name || `Старт (нед ${p.week})`}`)
+        .join('\n');
+    }
+    return '8:A:Главный старт\n16:B:Второй старт';
+  });
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const peaks = useMemo<ArmAnnualPeakInput[]>(() => {
     const out: ArmAnnualPeakInput[] = [];
@@ -137,7 +146,7 @@ export function ArmAnnualTimelineV2(props: {
         <ul>
           {model.blocks.map((b) => (
             <li key={b.id}>
-              <strong>{b.title}</strong> · {b.weeks} нед · {b.phase} · {b.focus}
+              <strong>{b.title}</strong> · {b.weeks} нед · {armRu(ARM_PHASE_RU, b.phase)} · {b.focus}
             </li>
           ))}
         </ul>

@@ -14,6 +14,8 @@ import { recalibrateArmWeights, type ArmWeightFactRow } from '../../../engines/a
 import { calibrateArmMevV2 } from '../../../engines/arm/arm-mev-calibration-v2.engine';
 import { suggestArmPlateauReplacement } from '../../../engines/arm/arm-plateau-replace.engine';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
+import { loadHubDiarySessions } from '../../../engines/hub-diary.engine';
+import { ArmExSwapSheet } from './arm-ex-swap-sheet';
 import { ArmNotice } from './arm-ui-states';
 
 function numOrUndef(v: string): number | undefined {
@@ -89,12 +91,17 @@ export function ArmMeasurementsCard(props: { onApplyBench?: (bench: Record<strin
 export function ArmRecalibrateCard(props: {
   baseWorkMaxByExercise?: Record<string, number>;
   onApply?: (workMaxByExercise: Record<string, number>, rationale: string[]) => void;
+  onApplyBench?: (bench: Record<string, number>) => void;
 }) {
   const [exerciseId, setExerciseId] = useState(ARM_EXERCISES[0]?.id || 'wrist_curl_belt');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState('8');
   const [hold, setHold] = useState('');
   const [result, setResult] = useState<ReturnType<typeof recalibrateArmWeights> | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const pickedEx = useMemo(() => ARM_EXERCISES.find((e) => e.id === exerciseId), [exerciseId]);
+
   const run = () => {
     const facts: ArmWeightFactRow[] = [
       {
@@ -111,23 +118,91 @@ export function ArmRecalibrateCard(props: {
     });
     setResult(res);
   };
+
+  const pullFromDiary = () => {
+    try {
+      const sessions = loadHubDiarySessions() as any[];
+      const nameToId = new Map<string, string>();
+      for (const ex of ARM_EXERCISES) nameToId.set(ex.name.toLowerCase().trim(), ex.id);
+      const facts: ArmWeightFactRow[] = [];
+      for (const sess of sessions || []) {
+        for (const ex of sess?.exercises || []) {
+          const exName = String(ex?.name || '').toLowerCase().trim();
+          const matchedId = ex?.exerciseId || nameToId.get(exName);
+          if (!matchedId) continue;
+          let bestW = 0;
+          let bestR = 0;
+          for (const s of ex?.sets || []) {
+            const w = Number(s?.weightKg ?? s?.weight ?? 0);
+            const r = Number(s?.reps ?? 0);
+            if (w > 0 && r > 0 && w >= bestW) {
+              bestW = w;
+              bestR = r;
+            }
+          }
+          if (bestW > 0 && bestR > 0) facts.push({ exerciseId: String(matchedId), weightKg: bestW, reps: bestR });
+        }
+      }
+      if (!facts.length) {
+        setInfo('В дневнике пока не найдено выполненных ARM-упражнений.');
+        return;
+      }
+      const res = recalibrateArmWeights({
+        workMaxByExercise: props.baseWorkMaxByExercise || {},
+        facts,
+        merge: 'replace',
+      });
+      setResult(res);
+      setInfo(`Подтянуто из дневника: ${facts.length} совпадений.`);
+    } catch {
+      setInfo('Не удалось прочитать дневник.');
+    }
+  };
+
+  const pullFromMeasurements = () => {
+    try {
+      const m = loadArmMeasurements();
+      const bench = measurementsToArmBench(m);
+      if (!Object.keys(bench).length) {
+        setInfo('В едином профиле замеров пока нет данных.');
+        return;
+      }
+      props.onApplyBench?.(bench);
+      setInfo(`Подтянуты замеры: ${Object.keys(bench).join(', ')}.`);
+    } catch {
+      setInfo('Не удалось прочитать профиль замеров.');
+    }
+  };
+
   return (
     <div className="av2-card" data-arm="v2-recalibrate">
       <h3 className="av2-card-title">Реальные веса → перекалибровка</h3>
       <p className="av2-sub">
-        Оценка e1RM по факту (Epley ≤10 повторов / hold); это оценка, не замер 1ПМ. Применяется только по вашему
-        нажатию.
+        Оценка e1RM по факту (Epley ≤10 повторов / hold) или подтяните реальные данные из дневника и замеров.
+        Применяется только по вашему нажатию.
       </p>
+      <div className="av2-row" style={{ marginBottom: 8 }}>
+        <button type="button" className="av2-btn" onClick={pullFromDiary}>
+          Подтянуть из дневника
+        </button>
+        <button type="button" className="av2-btn" onClick={pullFromMeasurements}>
+          Подтянуть из замеров
+        </button>
+      </div>
       <div className="av2-grid3">
-        <label className="av2-field">
-          <span className="av2-label">Упражнение (id каталога)</span>
-          <input
-            className="av2-input"
-            value={exerciseId}
-            onChange={(e) => setExerciseId(e.target.value.trim())}
+        <div className="av2-field">
+          <span className="av2-label">Упражнение</span>
+          <button
+            type="button"
+            className="av2-btn"
+            style={{ width: '100%', justifyContent: 'space-between', textAlign: 'left' }}
             aria-label="Упражнение для перекалибровки"
-          />
-        </label>
+            onClick={() => setPickerOpen(true)}
+          >
+            <span>{pickedEx?.name || exerciseId}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+        </div>
         <label className="av2-field">
           <span className="av2-label">Вес, кг</span>
           <input className="av2-input" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} />
@@ -165,16 +240,29 @@ export function ArmRecalibrateCard(props: {
             className="av2-btn av2-btn-primary"
             onClick={() => props.onApply?.(result.workMaxByExercise, result.rationale)}
           >
-            Применить к workMax
+            Применить к рабочим весам
           </button>
         ) : null}
       </div>
+      {info ? <ArmNotice tone="info">{info}</ArmNotice> : null}
       {result ? (
         <ArmNotice tone={result.applied.length ? 'ok' : 'info'}>
           {result.rationale.join(' ')}
-          {result.applied.map((a) => ` ${a.exerciseId}: ${a.previous ?? '—'} → ${a.next} кг (${a.note}).`).join('')}
+          {result.applied
+            .map((a) => {
+              const nm = ARM_EXERCISES.find((e) => e.id === a.exerciseId)?.name || a.exerciseId;
+              return ` ${nm}: ${a.previous ?? '—'} → ${a.next} кг (${a.note}).`;
+            })
+            .join('')}
         </ArmNotice>
       ) : null}
+      <ArmExSwapSheet
+        open={pickerOpen}
+        title="Выберите упражнение для калибровки"
+        currentExerciseId={exerciseId}
+        onSelect={(ex) => setExerciseId(ex.id)}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   );
 }
@@ -183,11 +271,13 @@ export function ArmRecalibrateCard(props: {
 export function ArmMevV2Card(props: {
   level?: string;
   onApply?: (result: ReturnType<typeof calibrateArmMevV2>) => void;
+  onToast?: (msg: string) => void;
 }) {
   const [muscle, setMuscle] = useState('wrist_flexors');
   const [pump, setPump] = useState('3');
   const [soreness, setSoreness] = useState('2');
   const [perf, setPerf] = useState('3');
+  const [appliedMsg, setAppliedMsg] = useState<string | null>(null);
   const result = useMemo(
     () =>
       calibrateArmMevV2({
@@ -246,30 +336,56 @@ export function ArmMevV2Card(props: {
       </div>
       <p className="av2-sub">{result.summary.join(' · ')}</p>
       {props.onApply ? (
-        <button type="button" className="av2-btn" onClick={() => props.onApply?.(result)}>
+        <button
+          type="button"
+          className="av2-btn av2-btn-primary"
+          onClick={() => {
+            props.onApply?.(result);
+            const msg = `MEV-калибровка применена (${ARM_MUSCLE_RU[muscle] || muscle}).`;
+            setAppliedMsg(msg);
+            props.onToast?.(msg);
+          }}
+        >
           Применить MEV-калибровку
         </button>
       ) : null}
+      {appliedMsg ? <ArmNotice tone="ok">{appliedMsg}</ArmNotice> : null}
     </div>
   );
 }
 
 /** ARM-R16: подбор замены при плато. */
-export function ArmPlateauCard() {
+export function ArmPlateauCard(props: {
+  onApplySwap?: (fromId: string, toId: string, toName: string) => void;
+}) {
   const [exerciseId, setExerciseId] = useState(ARM_EXERCISES[0]?.id || 'wrist_curl_belt');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [stalled, setStalled] = useState('3');
+  const pickedEx = useMemo(() => ARM_EXERCISES.find((e) => e.id === exerciseId), [exerciseId]);
   const res = useMemo(
     () => suggestArmPlateauReplacement({ exerciseId, stalledWeeks: Number(stalled) || 0 }),
     [exerciseId, stalled],
+  );
+  const targetEx = useMemo(
+    () => (res.replaceWith ? ARM_EXERCISES.find((e) => e.id === res.replaceWith!.id) : undefined),
+    [res.replaceWith],
   );
   return (
     <div className="av2-card" data-arm="v2-plateau">
       <h3 className="av2-card-title">Застой/плато → замена</h3>
       <div className="av2-grid2">
-        <label className="av2-field">
-          <span className="av2-label">Упражнение (id)</span>
-          <input className="av2-input" value={exerciseId} onChange={(e) => setExerciseId(e.target.value.trim())} />
-        </label>
+        <div className="av2-field">
+          <span className="av2-label">Упражнение</span>
+          <button
+            type="button"
+            className="av2-btn"
+            style={{ width: '100%', justifyContent: 'space-between', textAlign: 'left' }}
+            onClick={() => setPickerOpen(true)}
+          >
+            <span>{pickedEx?.name || exerciseId}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+        </div>
         <label className="av2-field">
           <span className="av2-label">Недель застоя</span>
           <input
@@ -281,6 +397,24 @@ export function ArmPlateauCard() {
         </label>
       </div>
       <ArmNotice tone={res.replaceWith ? 'ok' : 'info'}>{res.reason}</ArmNotice>
+      {res.replaceWith && targetEx && props.onApplySwap ? (
+        <div className="av2-row" style={{ marginTop: 8 }}>
+          <button
+            type="button"
+            className="av2-btn av2-btn-primary"
+            onClick={() => props.onApplySwap?.(exerciseId, targetEx.id, targetEx.name)}
+          >
+            Применить замену: {targetEx.name}
+          </button>
+        </div>
+      ) : null}
+      <ArmExSwapSheet
+        open={pickerOpen}
+        title="Выберите упражнение в плато"
+        currentExerciseId={exerciseId}
+        onSelect={(ex) => setExerciseId(ex.id)}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   );
 }

@@ -25,13 +25,16 @@ export interface ArmPedUiPatch {
   pedContext: any;
   pedStatus: PedStatus;
   pharmaPhase: PedPhase;
+  courseIntensity?: 'mild' | 'moderate' | 'heavy' | '';
   linkedSubstances: Array<{ name: string; class?: string; matched?: boolean; id?: string }>;
 }
 
 function useArmPedState(props: { ageYears?: number; sex?: string; initial?: Partial<ArmPedUiPatch> }) {
   const [status, setStatus] = useState<PedStatus>((props.initial?.pedStatus as PedStatus) || 'none');
   const [phase, setPhase] = useState<PedPhase>((props.initial?.pharmaPhase as PedPhase) || 'off');
-  const [intensity, setIntensity] = useState<'mild' | 'moderate' | 'heavy' | ''>('');
+  const [intensity, setIntensity] = useState<'mild' | 'moderate' | 'heavy' | ''>(
+    props.initial?.courseIntensity || props.initial?.pedContext?.courseIntensity || '',
+  );
   const [query, setQuery] = useState('');
   const [substances, setSubstances] = useState<Array<{ name: string; class?: string; matched?: boolean; id?: string }>>(
     props.initial?.linkedSubstances || [],
@@ -175,9 +178,10 @@ export function ArmPedCard(props: {
       pedContext: s.ctx,
       pedStatus: s.status,
       pharmaPhase: s.phase,
+      courseIntensity: s.intensity,
       linkedSubstances: s.substances,
     });
-  }, [s.ctx, s.status, s.phase, s.substances]);
+  }, [s.ctx, s.status, s.phase, s.intensity, s.substances]);
   if (props.ageYears != null && Number(props.ageYears) < 18) {
     return (
       <div className="av2-card" data-arm="v2-ped-card">
@@ -258,9 +262,10 @@ export function ArmPedConsole(props: {
       pedContext: s.ctx,
       pedStatus: s.status,
       pharmaPhase: s.phase,
+      courseIntensity: s.intensity,
       linkedSubstances: s.substances,
     });
-  }, [s.ctx, s.status, s.phase, s.substances]);
+  }, [s.ctx, s.status, s.phase, s.intensity, s.substances]);
   const preview = useMemo(() => {
     try {
       return applyArmPedContext({}, s.ctx);

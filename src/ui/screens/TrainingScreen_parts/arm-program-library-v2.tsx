@@ -7,8 +7,12 @@ import { attachArmExplanations } from '../../../engines/arm/arm-rationale.engine
 import { refreshArmPlanSnapshot } from '../../../engines/arm/arm-plan-snapshot.engine';
 import { getArmFeatureFlags } from '../../../engines/arm/arm-feature-flags';
 import { recommendArmPrograms } from '../../../engines/arm/arm-compat';
+import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
+import { ARM_PHASE_RU, ARM_PROVENANCE_RU, armLoadKindRu, armRu } from './arm-labels-ru';
 import { ArmBadge, ArmEmptyState, ArmNotice } from './arm-ui-states';
 import { ARM_DISCIPLINE_LABEL, ARM_GOAL_LABEL, ARM_TECHNIQUE_LABEL } from '../../../engines/arm/arm-types';
+
+const ARM_EX_NAME_BY_ID: Record<string, string> = Object.fromEntries(ARM_EXERCISES.map((e) => [e.id, e.name]));
 
 const FAV_KEY = 'he_arm_ready_favorites_v1';
 const RECENT_KEY = 'he_arm_ready_recent_v1';
@@ -261,7 +265,11 @@ export function ArmProgramLibraryV2(props: {
               {selected.techniques.map((t) => (
                 <ArmBadge key={t}>{ARM_TECHNIQUE_LABEL[t] || t}</ArmBadge>
               ))}
-              <ArmBadge tone="ok">{selected.provenance.kind}</ArmBadge>
+              <ArmBadge tone="ok">
+                {String(selected.provenance.kind) === 'faithful'
+                  ? 'Точно (faithful)'
+                  : armRu(ARM_PROVENANCE_RU, selected.provenance.kind)}
+              </ArmBadge>
             </div>
             <p className="av2-sub">
               Требования: уровень {selected.requires?.minLevel ? levelLabel(selected.requires.minLevel) : '—'};
@@ -293,7 +301,7 @@ export function ArmProgramLibraryV2(props: {
                   onClick={() => setDetailWeek(Number(w.week))}
                 >
                   <span>Н{w.week}</span>
-                  <span>{w.phase}</span>
+                  <span>{armRu(ARM_PHASE_RU, w.phase)}</span>
                 </button>
               ))}
             </div>
@@ -313,14 +321,14 @@ export function ArmProgramLibraryV2(props: {
                     {sess.exercises.map((ex, ei) => (
                       <div key={ei} className="av2-ex">
                         <div className="av2-ex-head">
-                          <span className="av2-ex-name">{ex.exerciseId}</span>
+                          <span className="av2-ex-name">{ARM_EX_NAME_BY_ID[ex.exerciseId] || ex.exerciseId}</span>
                           <span className="av2-ex-meta">
                             {ex.sets}×
                             {Array.isArray(ex.repsRange)
                               ? `${ex.repsRange[0]}–${ex.repsRange[1]}`
                               : `${ex.repsRange.holdSec} с`}{' '}
                             · RIR {Array.isArray(ex.rir) ? `${ex.rir[0]}–${ex.rir[1]}` : ex.rir} ·{' '}
-                            {ex.load?.kind || 'load'}
+                            {armLoadKindRu(ex.load?.kind)}
                           </span>
                         </div>
                       </div>
@@ -588,7 +596,7 @@ export function ArmProgramLibraryV2(props: {
                         ['Цели', (p: ArmReadyProgram) => p.goals.map((g) => ARM_GOAL_LABEL[g] || g).join(', ')],
                         ['Оборудование', (p: ArmReadyProgram) => p.equipmentProfiles.join(', ')],
                         ['Имплементы', (p: ArmReadyProgram) => p.implements.join(', ') || '—'],
-                        ['Provenance', (p: ArmReadyProgram) => p.provenance.kind],
+                        ['Источник', (p: ArmReadyProgram) => armRu(ARM_PROVENANCE_RU, p.provenance.kind)],
                       ] as Array<[string, (p: ArmReadyProgram) => string]>
                     ).map(([label, fn]) => (
                       <tr key={label}>

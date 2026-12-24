@@ -162,8 +162,11 @@ function buildAlternatives(ex: Exercise): string[] {
 function buildRest(ex: Exercise): string {
   const raw = Number(ex.fatigueCost);
   const fatigue = Number.isFinite(raw) && raw > 0 ? raw : 0;
+  const sg = String(ex.substitutionGroup || '').toLowerCase();
+  const isHeavySideOrGrip = sg.includes('side_press') || sg.includes('grip_');
   let range = '60–90 с';
-  if (fatigue >= 7) range = '90–120 с';
+  if (isHeavySideOrGrip && fatigue >= 7) range = '120–180 с';
+  else if (fatigue >= 7) range = '90–120 с';
   else if (fatigue >= 5) range = '60–90 с';
   else if (fatigue >= 3) range = '45–60 с';
   else if (fatigue > 0) range = '30–45 с';
@@ -179,7 +182,7 @@ function buildTempo(ex: Exercise): string {
   if (ex.peakContraction === true) flags.push('пиковое сокращение');
   if (ex.stretchPhase === true) flags.push('растянутая фаза');
   const flagNote = flags.length > 0 ? flags.join(' · ') : 'без выраженных акцентов';
-  return `Темп/акценты: ${tempo}; пауза ${pauseNote}; флаги каталога: ${flagNote}.`;
+  return `Темп/акценты: ${tempo}; ${pauseNote}; флаги каталога: ${flagNote}.`;
 }
 
 function buildInstruction(ex: Exercise): ArmExerciseInstruction {

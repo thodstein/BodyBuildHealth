@@ -69,7 +69,32 @@ export function findArmInjury(
     Array<{ muscle: string; volumePct?: number; weightPct?: number; repsCap?: number; exclude?: boolean }> | undefined,
   muscle: string,
 ): { muscle: string; volumePct?: number; weightPct?: number; repsCap?: number; exclude?: boolean } | undefined {
-  return (injuries || []).find((i) => armInjuryMatches(i.muscle, muscle));
+  const matches = (injuries || []).filter((i) => armInjuryMatches(i.muscle, muscle));
+  if (matches.length === 0) return undefined;
+  if (matches.length === 1) return matches[0];
+  // Агрегация: самая строгая мера (exclude > наименьший volumePct / weightPct / repsCap).
+  const excluded = matches.find((m) => m.exclude);
+  if (excluded) return { ...excluded, exclude: true };
+  let volumePct: number | undefined;
+  let weightPct: number | undefined;
+  let repsCap: number | undefined;
+  for (const m of matches) {
+    if (m.volumePct != null && Number.isFinite(Number(m.volumePct))) {
+      volumePct = volumePct == null ? Number(m.volumePct) : Math.min(volumePct, Number(m.volumePct));
+    }
+    if (m.weightPct != null && Number.isFinite(Number(m.weightPct))) {
+      weightPct = weightPct == null ? Number(m.weightPct) : Math.min(weightPct, Number(m.weightPct));
+    }
+    if (m.repsCap != null && Number.isFinite(Number(m.repsCap)) && Number(m.repsCap) > 0) {
+      repsCap = repsCap == null ? Number(m.repsCap) : Math.min(repsCap, Number(m.repsCap));
+    }
+  }
+  return {
+    muscle: matches[0].muscle,
+    ...(volumePct != null ? { volumePct } : {}),
+    ...(weightPct != null ? { weightPct } : {}),
+    ...(repsCap != null ? { repsCap } : {}),
+  };
 }
 
 export function armInjuryVolumeFactor(
@@ -185,7 +210,8 @@ export function checkWristBalance(plan: {
     if (ulnar > 0 && radial > 0 && Math.max(ulnar, radial) / Math.max(1, Math.min(ulnar, radial)) > 2)
       warnings.push(`Н${wk.week}: ulnar/radial ${ulnar}/${radial} >2×`);
     // новички: hook первые 3 недели запрещён (UCL)
-    if (wk.week <= 3 && pron > 0 && sup > 6)
+    const level = String((plan as any).level || '');
+    if ((!level || level === 'beginner') && wk.week <= 3 && pron > 0 && sup > 6)
       warnings.push(`Н${wk.week}: sup ${sup} >6 первые 3н — hook UCL риск (новичкам только toproll)`);
   }
   return warnings;

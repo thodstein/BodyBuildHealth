@@ -447,7 +447,8 @@ export function buildArmIcs(plan: ArmPlan, startDateIso?: string): string {
     const sessions = (Array.isArray((wk as any).sessions) ? (wk as any).sessions : []).filter(
       (sess: any) => sess && typeof sess === 'object',
     );
-    for (const sess of sessions) {
+    for (let sIdx = 0; sIdx < sessions.length; sIdx++) {
+      const sess = sessions[sIdx];
       // LegsCore-сессия строится с day = длина сплита + 1 (может быть 8) — в
       // недельном календаре прижимаем к последнему дню; UID оставляем исходный.
       const dayIdx = Math.min(7, Math.max(1, Math.round(Number((sess as any).day) || 1)));
@@ -470,11 +471,12 @@ export function buildArmIcs(plan: ArmPlan, startDateIso?: string): string {
           return `${safeString(e.name)} ${safeString(e.sets)}x${reps}${e.comment ? ` (${safeString(e.comment)})` : ''}`;
         })
         .join('\n');
-      // UID включает тег только для Test: тестовая сессия может делить день 7
-      // с рабочей, без тега второе событие перетирало первое в календаре (review 2026-11).
+      // UID включает тег сессии: Test и LegsCore могут делить день 7 с рабочей
+      // сессией — без тега второе событие перетирало первое в календаре.
       const uidWeek = safeString((wk as any).week).replace(/[^A-Za-z0-9_-]/g, '') || String(weekNo);
       const uidDay = safeString((sess as any).day).replace(/[^A-Za-z0-9_-]/g, '') || String(dayIdx);
-      const uidTag = safeString((sess as any).sessionTag) === 'Test' ? '-Test' : '';
+      const rawTag = safeString((sess as any).sessionTag).replace(/[^A-Za-z0-9_-]/g, '');
+      const uidTag = rawTag ? `-${rawTag}` : `-${sIdx}`;
       ics +=
         [
           'BEGIN:VEVENT',

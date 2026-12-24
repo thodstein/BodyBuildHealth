@@ -230,10 +230,12 @@ export function armEquipmentAllows(required: string, available: string[]): boole
   if (req === 'bodyweight') return has(/bodyweight|body_weight|own|sv[oе]|без_оборудован/);
   if (req === 'barbell') return has(/barbell|штанга|гриф/);
   if (req === 'dumbbell') return has(/dumbbell|гантел/);
+  if (req === 'kettlebell') return has(/kettlebell|гир/);
   if (req === 'cable') return has(/cable|блок|трос/);
   if (req === 'band') return has(/band|резин|лент/);
   if (req === 'machine') return has(/machine|тренаж/);
-  if (req === 'grip_tool') return has(/grip|хват|hub|pinch|coc|axle|saxon|rolling|thumb/);
+  if (req === 'grip_tool')
+    return has(/grip|хват|hub|pinch|coc|axle|saxon|rolling|thumb|fatgripz|raptor|excalibur|block|silver|country/);
   return true;
 }
 
@@ -558,6 +560,7 @@ function pickExerciseForMuscle(
         if (mLow === 'pronators' && mp.includes('pronation')) matches = true;
         if (mLow === 'supinators' && mp.includes('supination')) matches = true;
         if (mLow === 'risers' && mp.includes('rising')) matches = true;
+        if (mLow === 'back_pressure' && mp.includes('back_drag')) matches = true;
         if (mLow === 'thumb' && mp.includes('grip_pinch')) matches = true;
       }
     } else {
@@ -645,9 +648,9 @@ function pickExerciseForMuscle(
     const pick = wantLong ? long : short;
     if (pick) return pick;
   }
-  // P1-5: ротация по неделям внутри группы замены (3 варианта, детерминированно).
+  // P1-5: ротация по неделям внутри группы замены (до 5 вариантов, детерминированно).
   if (rotationOn && usable.length > 1) {
-    const span = Math.min(3, usable.length);
+    const span = Math.min(week >= 5 ? 5 : 3, usable.length);
     return usable[(Math.max(1, Math.round(week)) - 1) % span];
   }
   return usable[0];
@@ -718,7 +721,7 @@ function repsFor(muscle: string, character: string, phase: string): [number, num
   // иначе checkShoulderGuard ругается на reps<12 у каждого тяжёлого упражнения
   // (аудит 2026-12: guard и билдер противоречили друг другу).
   if (muscle === 'shoulder_stab') return [12, 20];
-  if (muscle === 'side_pressure') return character === 'тяж' ? [3, 6] : [8, 12];
+  if (muscle === 'side_pressure') return phase === 'deload' ? [8, 12] : character === 'тяж' ? [3, 6] : [8, 12];
   if (['grip_support', 'grip_pinch', 'grip_crush'].includes(muscle)) {
     if (character === 'тяж') return [3, 6];
     return [8, 12];
@@ -741,7 +744,9 @@ function rirFor(character: string, phase: string, week: number, technique?: stri
   let drift = 0;
   if (phase === 'intensification') drift = Math.floor(((week - 1) % 6) / 2); // 0,0,1,1,2,2 → но кап 1
   drift = Math.min(1, drift);
-  const baseTяж = 1 + Math.floor(((week - 1) % 4) / 2); // 1,1,2,2
+  // Рампа внутри 4-недельного блока: от большего запаса к меньшему (3,2,2,1 → 2,2,1,1)
+  const wInBlock = (Math.max(1, week) - 1) % 4;
+  const baseTяж = wInBlock === 0 ? 3 : wInBlock < 3 ? 2 : 1;
   if (character === 'тяж') return Math.max(1, Math.min(4, baseTяж + (phase === 'intensification' ? -drift : 0)));
   if (character === 'техника') return 3 - (phase === 'intensification' ? drift : 0);
   if (character === 'памп') return 2;
@@ -1808,6 +1813,14 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     };
     markDegraded('PRO-оркестратор недоступен — базовый план');
   }
+  if (pro.workMaxPatch && typeof pro.workMaxPatch === 'object') {
+    for (const [k, v] of Object.entries(pro.workMaxPatch)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0 && !(Number(mergedWorkMax[k]) > 0)) {
+        mergedWorkMax[k] = n;
+      }
+    }
+  }
   const tableRatio = input.tableTimeRatio ?? (discipline === 'armlifting' ? 0.2 : 0.55);
 
   let planWeeks: ArmWeek[] = [];
@@ -2258,16 +2271,17 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
               ? 'isometric'
               : mus === 'side_pressure' && effCh === 'тяж'
                 ? 'none'
-                : effCh === 'техника'
+                : effCh === 'техника' && isIsoExercise
                   ? 'isometric'
                   : kind === 'stress'
                     ? 'stress_single'
                     : 'none',
             holdSeconds: isIsoExercise
               ? isoHoldSeconds
-              : exTpl.substitutionGroup === 'grip_support' ||
-                  exTpl.substitutionGroup === 'grip_pinch' ||
-                  exTpl.substitutionGroup === 'grip_crush'
+              : (exTpl.substitutionGroup === 'grip_support' ||
+                    exTpl.substitutionGroup === 'grip_pinch' ||
+                    exTpl.substitutionGroup === 'grip_crush') &&
+                  /hold|iso|удержан|статик|hang|вис|silver_bullet/i.test(`${exTpl.id} ${exTpl.name}`)
                 ? effCh === 'техника'
                   ? 15
                   : 10
@@ -2375,7 +2389,8 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
               ? 12
               : isIsoExercise
                 ? isoHoldSeconds
-                : mus === 'grip_support' || mus === 'grip_pinch' || mus === 'grip_crush'
+                : (mus === 'grip_support' || mus === 'grip_pinch' || mus === 'grip_crush') &&
+                    /hold|iso|удержан|статик|hang|вис|silver_bullet/i.test(`${exTpl.id} ${exTpl.name}`)
                   ? effCh === 'техника'
                     ? 15
                     : 10
@@ -2442,14 +2457,16 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         tableTime: isTableSession,
         exercises,
       };
-      try {
-        if (!Number.isFinite(Number((session as any).durationMin)) || !(session as any).durationMin) {
-          session.durationMin = estimateArmSessionDuration(session).durationMin;
+      if (exercises.length > 0) {
+        try {
+          if (!Number.isFinite(Number((session as any).durationMin)) || !(session as any).durationMin) {
+            session.durationMin = estimateArmSessionDuration(session).durationMin;
+          }
+        } catch {
+          /* оценка длительности опциональна */
         }
-      } catch {
-        /* оценка длительности опциональна */
+        sessions.push(session);
       }
-      sessions.push(session);
       sessionIdx++;
     }
 
@@ -2951,7 +2968,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   } catch {
     markDegraded('peak-протокол хвата недоступен — базовая методика');
   }
-  const proWarnings = [...pro.warnings, ...selectionWarnings, ...feedbackWarnings];
+  const proWarnings = [...pro.warnings, ...feedbackWarnings];
   for (const line of pro5safety.warnings) proWarnings.push(line);
   for (const line of pro5safety.blocked) proWarnings.push(`⛔ ${line}`);
   // PRO-5: пост-проход честных гейтов (только warnings/строки, объёмы не трогаем).
@@ -3079,7 +3096,8 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   try {
     applyArmSelectionConstraintsToPlan(plan, eff);
   } catch {
-    selectionWarnings.push('Ограничения выбора не применены — проверьте avoidAxialLoad/fewerCompound.');
+    plan.safetyWarnings = plan.safetyWarnings || [];
+    plan.safetyWarnings.push('Ограничения выбора не применены — проверьте avoidAxialLoad/fewerCompound.');
   }
   try {
     applyArmLoadIncrementToPlan(plan, eff.loadIncrementKg);
@@ -3090,8 +3108,29 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     try {
       trimArmPlanToSessionBudget(plan, eff.maxSessionMinutes);
     } catch {
-      selectionWarnings.push('Лимит времени сессии не применён — проверьте maxSessionMinutes.');
+      plan.safetyWarnings = plan.safetyWarnings || [];
+      plan.safetyWarnings.push('Лимит времени сессии не применён — проверьте maxSessionMinutes.');
     }
+  }
+  // Убираем пустые сессии после фильтраций и пересчитываем длительность/объём.
+  const recomputedWeekly: Record<number, Record<string, any>> = {};
+  for (const wk of plan.weeks) {
+    wk.sessions = (wk.sessions || []).filter((s) => Array.isArray(s.exercises) && s.exercises.length > 0);
+    for (const s of wk.sessions) {
+      try {
+        s.durationMin = estimateArmSessionDuration(s).durationMin;
+      } catch {
+        /* опционально */
+      }
+    }
+    const tableSess = wk.sessions.filter((s) => s.tableTime).length;
+    (wk as any).tableRatio = wk.sessions.length ? Math.round((tableSess / wk.sessions.length) * 100) / 100 : 0;
+    recomputedWeekly[wk.week] = armWeeklyVolumeFor([wk as any]);
+  }
+  plan.weeklyVolume = recomputedWeekly;
+  // Preserve resolved equipment in inputSnapshot so finalizeArmPlan never drops gymProfileId!
+  if (equipment.length > 0 && (!Array.isArray((plan.inputSnapshot as any)?.equipment) || (plan.inputSnapshot as any).equipment.length === 0)) {
+    plan.inputSnapshot = { ...(plan.inputSnapshot as any), equipment };
   }
   // ARM-R05: структурированные объяснения подключаются в режимах/планировщике v2
   // (для legacy-вызовов без mode/path/explanationLevel не утяжеляем build).

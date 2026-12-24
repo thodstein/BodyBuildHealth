@@ -62,7 +62,15 @@ export function buildArmMacrocycle(input: {
     tPct = 0.1;
   }
   if (hasB && !hasA) {
-    pPct = Math.max(pPct, 0.2);
+    const nextP = Math.max(pPct, 0.2);
+    const delta = nextP - pPct;
+    pPct = nextP;
+    if (delta > 0) {
+      const fromH = Math.min(delta, Math.max(0, hPct - 0.2));
+      hPct -= fromH;
+      const rem = delta - fromH;
+      if (rem > 0) sPct = Math.max(0.2, sPct - rem);
+    }
   }
 
   const hW = Math.max(2, Math.round(total * hPct));
@@ -91,12 +99,16 @@ export function buildArmMacrocycle(input: {
       sum -= cut;
     }
   }
-  // если total слишком мал под минимумы — сжимаем пропорционально до суммы total
+    // если total слишком мал под минимумы — сжимаем пропорционально до суммы total
   if (sum > total) {
     const scale = total / sum;
     let acc = 0;
     for (let i = 0; i < fixed.length; i++) {
-      const w = i === fixed.length - 1 ? total - acc : Math.max(1, Math.round(fixed[i].weeks * scale));
+      const remainingSlots = fixed.length - 1 - i;
+      const w =
+        i === fixed.length - 1
+          ? Math.max(0, total - acc)
+          : Math.max(1, Math.min(total - acc - remainingSlots, Math.round(fixed[i].weeks * scale)));
       fixed[i].weeks = w;
       acc += w;
     }
@@ -124,12 +136,18 @@ export function buildArmMacrocycle(input: {
       if (pa !== pb) return pa - pb;
       return a.week - b.week;
     });
+    const prioRank: Record<string, number> = { A: 0, B: 1, C: 2 };
+    const canAssignPriority = (blk: any, nextPrio: string): boolean => {
+      const cur = blk.competitionPriority;
+      if (!cur) return true;
+      return (prioRank[nextPrio] ?? 9) < (prioRank[cur] ?? 9);
+    };
     for (const comp of sorted) {
       const prio = comp.priority || 'B';
       if (prio === 'C') {
         // C — встроен, не привязываем к peaking, находим strength блок
         const st = blocks.find((b) => b.phase === 'strength');
-        if (st) {
+        if (st && canAssignPriority(st, 'C')) {
           st.competitionId = comp.id;
           (st as any).competitionPriority = 'C';
           if (comp.weightClass) st.weightClass = comp.weightClass;
@@ -138,13 +156,15 @@ export function buildArmMacrocycle(input: {
       }
       const blk = blocks.find((b) => comp.week >= b.weekOffset + 1 && comp.week <= b.weekOffset + b.weeks);
       if (blk) {
-        blk.competitionId = comp.id;
-        blk.competitionPriority = prio as any;
-        if (comp.weightClass) blk.weightClass = comp.weightClass;
+        if (canAssignPriority(blk, prio)) {
+          blk.competitionId = comp.id;
+          blk.competitionPriority = prio as any;
+          if (comp.weightClass) blk.weightClass = comp.weightClass;
+        }
       } else {
         // если неделя вне диапазона — привязываем к ближайшему peaking
         const peak = blocks.find((b) => b.phase === 'peaking');
-        if (peak) {
+        if (peak && canAssignPriority(peak, prio)) {
           peak.competitionId = comp.id;
           peak.competitionPriority = prio as any;
         }

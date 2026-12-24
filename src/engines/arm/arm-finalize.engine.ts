@@ -8,12 +8,15 @@ import { ruCount, RU_EXERCISES, RU_SETS } from '../ru-plural';
 import { getArmLandmarks } from './arm-volume-landmarks.engine';
 import { perExerciseCap, aggregateArmVolume, sessionLimitsForArm, armWeeklyVolumeFor } from './arm-volume.engine';
 import { fitCycleToWeeks, getArmCycle } from './arm-cycle-library.engine';
+import { resolveArmInput } from './arm-input-contract';
+import { estimateArmSessionDuration } from './arm-duration.engine';
 import { buildArmTaperCurve, applyArmTaperToWeeks, type ArmTaperMode } from './arm-taper.engine';
 import { buildArmWarmupSets } from './arm-periodization.engine';
 import {
   armInjuryRepsCap,
   armInjuryVolumeFactor,
   armInjuryWeightFactor,
+  findArmInjury,
   mobilityBlockReason,
 } from './arm-injury-guard.engine';
 import { isArmTendonMuscle } from './arm-tendon-sets.engine';
@@ -175,15 +178,35 @@ function ensureSidePressureGuard(plan: ArmPlan): void {
             ex.sets = 3;
             ex.workSets = ex.workSets.slice(0, 3);
             ex.rir = Math.max(ex.rir, 2);
+            ex.workSets.forEach((ws) => {
+              ws.rir = Math.max(Number(ws.rir) || 0, 2);
+            });
           }
         }
       }
     }
-    // RIR≥2 на side
+    // RIR≥2 на side (синхронизируем ex.rir и workSets[].rir)
     for (const sess of wk.sessions)
       for (const ex of sess.exercises) {
-        if (ex.muscle === 'side_pressure' && ex.rir < 2) ex.rir = 2;
+        if (ex.muscle === 'side_pressure') {
+          if (ex.rir < 2) ex.rir = 2;
+          if (Array.isArray(ex.workSets)) {
+            ex.workSets.forEach((ws) => {
+              if ((Number(ws.rir) || 0) < 2) ws.rir = 2;
+            });
+          }
+        }
       }
+  }
+}
+
+function effectiveEquipmentForPlan(plan: ArmPlan): string[] {
+  const snap: any = plan.inputSnapshot || {};
+  if (Array.isArray(snap.equipment) && snap.equipment.length > 0) return snap.equipment;
+  try {
+    return resolveArmInput(snap).effectiveEquipment || [];
+  } catch {
+    return [];
   }
 }
 
@@ -191,24 +214,50 @@ function tryTableSwap(plan: ArmPlan, wkIdx: number, why: string, level: string):
   const wk = plan.weeks[wkIdx];
   const supportIdx = wk.sessions.findIndex((s) => !s.tableTime && s.sessionTag === 'Support');
   if (supportIdx >= 0 && hasSessionRoom(plan, level, wk.sessions[supportIdx])) {
+    const equipment = effectiveEquipmentForPlan(plan);
+    const snap: any = plan.inputSnapshot || {};
+    const restrictions: string[] = Array.isArray(snap.mobilityRestrictions) ? snap.mobilityRestrictions : [];
+    const injuries = snap.injuries;
+    const tpl =
+      ARM_EXERCISES.find(
+        (e) =>
+          String(e.substitutionGroup || '').includes('pronation') &&
+          armEquipmentAllows(String(e.equipment || ''), equipment) &&
+          !mobilityBlockReason(e, restrictions) &&
+          !(findArmInjury(injuries, 'pronators')?.exclude),
+      ) ||
+      ARM_EXERCISES.find(
+        (e) =>
+          armEquipmentAllows(String(e.equipment || ''), equipment) &&
+          !mobilityBlockReason(e, restrictions) &&
+          /pron|cup|ris/i.test(String(e.substitutionGroup || '')),
+      );
+    if (!tpl) {
+      plan.rationale.push(`Н${wk.week}: ${why} — нет подходящего упражнения под оборудование/ограничения`);
+      return false;
+    }
+    const maxKg = Number((snap.workMax || {})['pronators']) || 0;
+    const estWeight = maxKg > 0 && tpl.equipment !== 'band' && tpl.equipment !== 'bodyweight' ? Math.round(maxKg * 0.6 * 2) / 2 : 0;
     wk.sessions[supportIdx].tableTime = true;
     wk.sessions[supportIdx].sessionTag = 'TableTech';
     wk.sessions[supportIdx].exercises.unshift({
       muscle: 'pronators' as any,
-      name: 'Пронация на блоке (90)',
+      name: tpl.name,
+      exerciseId: tpl.id,
+      equipment: tpl.equipment,
       role: 'primary',
       character: 'техника' as any,
       sets: 2,
       repsRange: [8, 12],
       rir: 3,
       workSets: [
-        { reps: 10, rir: 3, weight: 0, restSeconds: 90 },
-        { reps: 10, rir: 3, weight: 0, restSeconds: 90 },
+        { reps: 10, rir: 3, weight: estWeight, restSeconds: 90 },
+        { reps: 10, rir: 3, weight: estWeight, restSeconds: 90 },
       ],
-      movementPattern: 'pronation' as any,
-      substitutionGroup: 'pronation',
+      movementPattern: tpl.movementPattern as any,
+      substitutionGroup: tpl.substitutionGroup,
       isTable: true,
-      loadMode: 'tool',
+      loadMode: tpl.equipment === 'band' ? 'band' : tpl.equipment === 'bodyweight' ? 'bodyweight' : 'tool',
       provenance: 'finalizer',
       provenanceSource: 'arm-finalize:table-time',
     });
@@ -296,7 +345,7 @@ function capEnforcement(plan: ArmPlan, level: string): void {
             }
           }
         }
-        // если still over — режем primary до cap
+        // если still over — режем primary до cap, затем при остатке — до мин. 1 сета (чтобы не оставлять MRV-overflow/blocked)
         if (over > 0) {
           for (const sess of wk.sessions)
             for (const ex of sess.exercises) {
@@ -305,6 +354,19 @@ function capEnforcement(plan: ArmPlan, level: string): void {
               const cap = perExerciseCap(mus, level);
               if (ex.sets > cap) {
                 const cut = Math.min(over, ex.sets - cap);
+                ex.sets -= cut;
+                ex.workSets = ex.workSets.slice(0, ex.sets);
+                over -= cut;
+              }
+            }
+        }
+        if (over > 0) {
+          for (const sess of wk.sessions)
+            for (const ex of sess.exercises) {
+              if (over <= 0) break;
+              if (ex.muscle !== mus) continue;
+              if (ex.sets > 1) {
+                const cut = Math.min(over, ex.sets - 1);
                 ex.sets -= cut;
                 ex.workSets = ex.workSets.slice(0, ex.sets);
                 over -= cut;
@@ -390,19 +452,28 @@ function assignHoldsAndStatics(plan: ArmPlan): void {
           // Тестовые замеры не превращаем в холды/изометрию — иначе тест врёт.
           if (ex.provenanceSource === 'arm-test-week') continue;
           if (['grip_support', 'grip_pinch', 'grip_crush'].includes(ex.muscle)) {
-            ex.holdSeconds = 10;
-            ex.workSets.forEach((ws) => (ws.holdSeconds = 10));
+            const isIsoGrip =
+              ex.isStatic ||
+              /hold|iso|удержан|статик|hang|вис|silver_bullet/i.test(`${ex.exerciseId || ''} ${ex.name || ''}`);
+            if (isIsoGrip) {
+              ex.holdSeconds = 10;
+              ex.workSets.forEach((ws) => (ws.holdSeconds = 10));
+            }
           }
           if (ex.muscle === 'wrist_flexors' && sess.character === 'техника') {
-            ex.isStatic = true;
-            // Изометрия не может печататься как «10–15 повторов»: reps=1 + hold,
-            // иначе ICS/печать обещают динамику (аудит 2026-12).
-            ex.repsRange = [1, 1];
-            ex.workSets.forEach((ws) => {
-              ws.reps = 1;
-              ws.technique = 'isometric';
-              ws.holdSeconds = 10;
-            });
+            const isIsoWrist =
+              ex.isStatic || /hold|iso|удержан|статик|пауз/i.test(`${ex.exerciseId || ''} ${ex.name || ''}`);
+            if (isIsoWrist) {
+              ex.isStatic = true;
+              // Изометрия не может печататься как «10–15 повторов»: reps=1 + hold,
+              // иначе ICS/печать обещают динамику (аудит 2026-12).
+              ex.repsRange = [1, 1];
+              ex.workSets.forEach((ws) => {
+                ws.reps = 1;
+                ws.technique = 'isometric';
+                ws.holdSeconds = 10;
+              });
+            }
           }
         }
       }
@@ -419,7 +490,7 @@ function dedupeAngles(plan: ArmPlan): void {
       for (const ex of sess.exercises) {
         if (!ex.workingAngle) continue;
         const key = `${ex.muscle}-${ex.workingAngle.elbowDeg}-${ex.workingAngle.direction}`;
-        if (seen.has(key) && wk.week <= 2) {
+        if (seen.has(key)) {
           // rotate direction
           const dirs: Array<'to_little' | 'to_middle' | 'to_thumb'> = ['to_little', 'to_middle', 'to_thumb'];
           const curIdx = dirs.indexOf(ex.workingAngle.direction);
@@ -717,7 +788,7 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
   // нижний порог добора MEV-floor (в пределах [0; MRV]); без неё — как раньше.
   const mevOverrides = armMevCalibrationOverrides(snap.mevCalibration, level);
   const restrictions: string[] = Array.isArray(snap.mobilityRestrictions) ? snap.mobilityRestrictions : [];
-  const equipment: string[] = Array.isArray(snap.equipment) ? snap.equipment : [];
+  const equipment: string[] = effectiveEquipmentForPlan(plan);
   const excludedExercises = new Set<string>(
     (Array.isArray(snap.excludedExercises) ? snap.excludedExercises : [])
       .map((id: any) =>
@@ -1096,7 +1167,7 @@ function splitMuscleFrequency(plan: ArmPlan, level: string, only?: readonly stri
         if (
           !armEquipmentAllows(
             String(e.equipment || ''),
-            Array.isArray((plan.inputSnapshot as any)?.equipment) ? (plan.inputSnapshot as any).equipment : [],
+            effectiveEquipmentForPlan(plan),
           )
         )
           return false;
@@ -1308,9 +1379,20 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
   } catch {
     /* лимит времени не применён — не блокируем финализацию */
   }
-  // Итоговый пересчёт weeklyVolume (прямой + косвенный — единый источник)
+  // Итоговый пересчёт weeklyVolume, durationMin и tableRatio
   const weeklyVolume: Record<number, any> = {};
-  for (const wk of plan.weeks) weeklyVolume[wk.week] = armWeeklyVolumeFor([wk as any]);
+  for (const wk of plan.weeks) {
+    for (const s of wk.sessions || []) {
+      try {
+        s.durationMin = estimateArmSessionDuration(s).durationMin;
+      } catch {
+        /* опционально */
+      }
+    }
+    const tableSess = (wk.sessions || []).filter((s) => s.tableTime).length;
+    (wk as any).tableRatio = wk.sessions?.length ? Math.round((tableSess / wk.sessions.length) * 100) / 100 : 0;
+    weeklyVolume[wk.week] = armWeeklyVolumeFor([wk as any]);
+  }
   plan.weeklyVolume = weeklyVolume;
 
   // Tendon-бюджет как модель (roadmap §5 п.10): кондиционирование отдельно от
@@ -1335,7 +1417,7 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
   // Валидация — часть плана, а не только UI-refresh: API-потребители не должны
   // получать план без validation (раньше её считал только refreshArmPlanSnapshot).
   try {
-    plan.validation = validateArmPlan(plan);
+    plan.validation = validateArmPlan(plan, level);
   } catch {
     /* валидатор не должен ломать сборку */
   }

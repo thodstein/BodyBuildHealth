@@ -781,7 +781,7 @@ export function ArmBackupRestoreCard() {
               setReplaceConfirm(false);
             }}
           >
-            Merge
+            Объединить
           </button>
           <button
             type="button"
@@ -792,7 +792,7 @@ export function ArmBackupRestoreCard() {
               setReplaceConfirm(false);
             }}
           >
-            Replace
+            Заменить
           </button>
           <input
             ref={fileRef}
@@ -830,7 +830,7 @@ export function ArmBackupRestoreCard() {
         <p className="av2-sub">Ключей ARM сейчас: {listArmBackupKeys().length}.</p>
         {summary ? (
           <div className="av2-notice">
-            <strong>Сводка:</strong> ok={String(summary.ok)}; записей={summary.entriesCount}; байт={summary.bytes}
+            <strong>Сводка:</strong> статус={summary.ok ? 'успешно' : 'ошибка'}; записей={summary.entriesCount}; байт={summary.bytes}
             {summary.keys.length
               ? `; ключи: ${summary.keys.slice(0, 8).join(', ')}${summary.keys.length > 8 ? '…' : ''}`
               : ''}

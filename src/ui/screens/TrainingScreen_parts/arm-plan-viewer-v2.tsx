@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import type { ArmPlan, ArmWeek, ArmExercise } from '../../../engines/arm/arm-types';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { armExerciseWhy, armExerciseWhyText } from '../../../engines/arm/arm-exercise-why';
@@ -13,7 +13,30 @@ import {
   buildArmPlanCsv,
   buildArmPrintHtml,
 } from '../../../engines/arm/arm-export.engine';
-import { writeArmRuntimeForWeek } from '../../../engines/arm/arm-plan-runtime-bridge';
+import {
+  saveArmPlanToUserPrograms,
+  writeArmRuntimeForDay,
+  writeArmRuntimeForWeek,
+} from '../../../engines/arm/arm-plan-runtime-bridge';
+import { ARM_PLAN_SCORE_LABELS, scoreArmPlan } from '../../../engines/arm/arm-plan-score.engine';
+import { armLivePainSummary, loadArmLivePain } from '../../../engines/arm/arm-live-log.engine';
+import { ArmExSwapSheet, type ArmCatalogExercise } from './arm-ex-swap-sheet';
+import { ArmHeatmap } from './ArmHeatmap';
+import {
+  ARM_CHARACTER_RU,
+  ARM_DISC_RU,
+  ARM_GOAL_RU,
+  ARM_LEVEL_RU,
+  ARM_PHASE_RU,
+  ARM_SCORE_BAND_RU,
+  ARM_TECH_RU,
+  armRu,
+  armSessionLabelRu,
+} from './arm-labels-ru';
+
+const LazyArmRulebookPanel = React.lazy(() =>
+  import('./arm-rulebook-panel').then((m) => ({ default: m.ArmRulebookPanel })),
+);
 import { localIsoDate } from '../../../core/local-date';
 import { copyOrShareText, printHtmlApk, saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import {
@@ -97,22 +120,145 @@ function clonePlan(plan: ArmPlan): ArmPlan {
   return JSON.parse(JSON.stringify(plan));
 }
 
-function adjustExerciseSets(plan: ArmPlan, week: number, sIdx: number, eIdx: number, delta: number): ArmPlan {
+function applyExercisePatch(
+  plan: ArmPlan,
+  week: number,
+  sIdx: number,
+  eIdx: number,
+  propagateAll: boolean,
+  updater: (ex: ArmExercise) => void,
+): ArmPlan {
+  const next = clonePlan(plan);
+  const srcWk = next.weeks.find((w) => Number(w.week) === week);
+  const srcEx = srcWk?.sessions?.[sIdx]?.exercises?.[eIdx];
+  if (!srcEx) return plan;
+  const matchId = srcEx.exerciseId;
+  const matchName = srcEx.name;
+  if (propagateAll) {
+    for (const wk of next.weeks || []) {
+      for (const sess of wk.sessions || []) {
+        for (const ex of sess.exercises || []) {
+          if ((matchId && ex.exerciseId === matchId) || ex.name === matchName) {
+            updater(ex);
+          }
+        }
+      }
+    }
+  } else {
+    updater(srcEx);
+  }
+  return next;
+}
+
+function adjustExerciseSets(
+  plan: ArmPlan,
+  week: number,
+  sIdx: number,
+  eIdx: number,
+  delta: number,
+  propagateAll = false,
+): ArmPlan {
+  return applyExercisePatch(plan, week, sIdx, eIdx, propagateAll, (ex) => {
+    const cur = Number(ex.sets) || 1;
+    const target = Math.max(1, Math.min(12, cur + delta));
+    if (target === cur) return;
+    const sets = Array.isArray(ex.workSets) ? [...ex.workSets] : [];
+    while (sets.length < target) {
+      const last = sets[sets.length - 1] || { reps: ex.repsRange?.[0] || 8, rir: ex.rir ?? 2, weight: 0 };
+      sets.push({ ...last });
+    }
+    ex.workSets = sets.slice(0, target);
+    ex.sets = ex.workSets.length;
+  });
+}
+
+function reorderExercise(plan: ArmPlan, week: number, sIdx: number, eIdx: number, dir: -1 | 1): ArmPlan {
+  const next = clonePlan(plan);
+  const wk = next.weeks.find((w) => Number(w.week) === week);
+  const list = wk?.sessions?.[sIdx]?.exercises;
+  if (!list) return plan;
+  const target = eIdx + dir;
+  if (target < 0 || target >= list.length) return plan;
+  const [item] = list.splice(eIdx, 1);
+  list.splice(target, 0, item);
+  return next;
+}
+
+function removeExercise(plan: ArmPlan, week: number, sIdx: number, eIdx: number): ArmPlan {
+  const next = clonePlan(plan);
+  const wk = next.weeks.find((w) => Number(w.week) === week);
+  const list = wk?.sessions?.[sIdx]?.exercises;
+  if (!list || list.length <= 1) return plan;
+  list.splice(eIdx, 1);
+  return next;
+}
+
+function swapExerciseInPlan(
+  plan: ArmPlan,
+  week: number,
+  sIdx: number,
+  eIdx: number,
+  catEx: ArmCatalogExercise,
+  propagateAll: boolean,
+): ArmPlan {
+  return applyExercisePatch(plan, week, sIdx, eIdx, propagateAll, (ex) => {
+    ex.exerciseId = catEx.id;
+    ex.name = catEx.name;
+    ex.equipment = catEx.equipment;
+    ex.movementPattern = catEx.movementPattern as any;
+    ex.substitutionGroup = catEx.substitutionGroup;
+    ex.provenance = 'manual';
+    ex.provenanceSource = `swap:${catEx.id}`;
+  });
+}
+
+function addExerciseToSession(plan: ArmPlan, week: number, sIdx: number, catEx: ArmCatalogExercise): ArmPlan {
   const next = clonePlan(plan);
   const wk = next.weeks.find((w) => Number(w.week) === week);
   const sess = wk?.sessions?.[sIdx];
-  const ex = sess?.exercises?.[eIdx];
-  if (!ex) return plan;
-  const cur = Number(ex.sets) || 1;
-  const target = Math.max(1, Math.min(12, cur + delta));
-  if (target === cur) return plan;
-  const sets = Array.isArray(ex.workSets) ? [...ex.workSets] : [];
-  while (sets.length < target) {
-    const last = sets[sets.length - 1] || { reps: ex.repsRange?.[0] || 8, rir: ex.rir ?? 2, weight: 0 };
-    sets.push({ ...last });
-  }
-  ex.workSets = sets.slice(0, target);
-  ex.sets = ex.workSets.length;
+  if (!sess) return plan;
+  const sg = String(catEx.substitutionGroup || '').toLowerCase();
+  const muscle = sg.includes('pronat')
+    ? 'pronators'
+    : sg.includes('supinat')
+      ? 'supinators'
+      : sg.includes('side')
+        ? 'side_pressure'
+        : sg.includes('ris')
+          ? 'risers'
+          : sg.includes('pinch')
+            ? 'grip_pinch'
+            : sg.includes('crush')
+              ? 'grip_crush'
+              : sg.includes('grip')
+                ? 'grip_support'
+                : sg.includes('hammer')
+                  ? 'brachialis'
+                  : 'wrist_flexors';
+  sess.exercises = [
+    ...(sess.exercises || []),
+    {
+      muscle: muscle as any,
+      name: catEx.name,
+      exerciseId: catEx.id,
+      equipment: catEx.equipment,
+      role: 'accessory',
+      character: (sess.character || 'техника') as any,
+      sets: 3,
+      repsRange: [8, 12],
+      rir: 2,
+      workSets: [
+        { reps: 10, rir: 2, weight: 0, restSeconds: 90 },
+        { reps: 10, rir: 2, weight: 0, restSeconds: 90 },
+        { reps: 10, rir: 2, weight: 0, restSeconds: 90 },
+      ],
+      restSeconds: 90,
+      movementPattern: catEx.movementPattern as any,
+      substitutionGroup: catEx.substitutionGroup,
+      provenance: 'manual',
+      provenanceSource: `manual-add:${catEx.id}`,
+    },
+  ];
   return next;
 }
 
@@ -502,20 +648,37 @@ export function ArmPlanViewerV2(props: {
   onBack?: () => void;
   onUpdatePlan?: (next: ArmPlan) => void;
   onToast?: (msg: string) => void;
-  initialTab?: 'plan' | 'analysis' | 'edit' | 'notes' | 'export';
+  initialTab?: 'plan' | 'analysis' | 'edit' | 'notes' | 'export' | 'rules';
   /** ARM-R22 флаг armRuntimeBridge: скрыть запуск недели в календарь/плеер. */
   runtimeEnabled?: boolean;
 }) {
   const { plan } = props;
   const weeks = plan.weeks || [];
   const [week, setWeek] = useState<number>(() => Number(weeks[0]?.week) || 1);
-  const [tab, setTab] = useState<'plan' | 'analysis' | 'edit' | 'export' | 'notes'>(props.initialTab || 'plan');
+  const [tab, setTab] = useState<'plan' | 'analysis' | 'edit' | 'export' | 'notes' | 'rules'>(
+    props.initialTab || 'plan',
+  );
   const [whyTarget, setWhyTarget] = useState<any>(null);
   const [exportKind, setExportKind] = useState<'md' | 'csv' | 'json'>('md');
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [variantMsg, setVariantMsg] = useState<string | null>(null);
+  const [variantName, setVariantName] = useState('');
   const [runtimeMsg, setRuntimeMsg] = useState<string | null>(null);
   const [closedMsg, setClosedMsg] = useState<string | null>(null);
+  const [saveProgMsg, setSaveProgMsg] = useState<string | null>(null);
+  const [scoreOpen, setScoreOpen] = useState(false);
+  const [propagateAll, setPropagateAll] = useState(false);
+  const [undoStack, setUndoStack] = useState<ArmPlan[]>([]);
+  const [redoStack, setRedoStack] = useState<ArmPlan[]>([]);
+  const [confirmDelEx, setConfirmDelEx] = useState<string | null>(null);
+  const [swapTarget, setSwapTarget] = useState<{
+    mode: 'swap' | 'add';
+    sIdx: number;
+    eIdx?: number;
+    muscle?: string;
+    exerciseId?: string;
+  } | null>(null);
+  const [factRev, setFactRev] = useState(0);
   const [annotations, setAnnotations] = useState<ArmAnnotation[]>(() => {
     try {
       return loadArmAnnotations();
@@ -523,6 +686,33 @@ export function ArmPlanViewerV2(props: {
       return [];
     }
   });
+
+  useEffect(() => {
+    const onFinished = () => setFactRev((r) => r + 1);
+    window.addEventListener('he-workout-finished', onFinished);
+    return () => window.removeEventListener('he-workout-finished', onFinished);
+  }, []);
+
+  const commitPlanEdit = (next: ArmPlan) => {
+    if (next === plan) return;
+    setUndoStack((prev) => [...prev.slice(-24), clonePlan(plan)]);
+    setRedoStack([]);
+    props.onUpdatePlan?.(next);
+  };
+  const doUndo = () => {
+    if (!undoStack.length) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((r) => [...r.slice(-24), clonePlan(plan)]);
+    props.onUpdatePlan?.(prev);
+  };
+  const doRedo = () => {
+    if (!redoStack.length) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((s) => [...s.slice(-24), clonePlan(plan)]);
+    props.onUpdatePlan?.(next);
+  };
 
   const [variants, setVariants] = useState<ArmPlanVariantV2[]>(() => {
     try {
@@ -534,8 +724,30 @@ export function ArmPlanViewerV2(props: {
   });
 
   const wk: ArmWeek | undefined = weeks.find((w) => Number(w.week) === Number(week)) || weeks[0];
-  const mSets = useMemo(() => muscleSets(plan, Number(wk?.week) || 1), [plan, wk]);
+  const weekMuscleMatrix = useMemo(() => {
+    const out: Record<number, Record<string, number>> = {};
+    for (const w of weeks) {
+      const wn = Number(w.week) || 1;
+      out[wn] = muscleSets(plan, wn);
+    }
+    return out;
+  }, [plan, weeks]);
+  const mSets = weekMuscleMatrix[Number(wk?.week) || 1] || {};
   const maxSets = useMemo(() => Math.max(1, ...weeks.map((w) => allWeekSets(plan, Number(w.week)))), [plan, weeks]);
+  const planScore = useMemo(() => {
+    try {
+      return scoreArmPlan(plan);
+    } catch {
+      return null;
+    }
+  }, [plan]);
+  const livePain = useMemo(() => {
+    try {
+      return armLivePainSummary(loadArmLivePain());
+    } catch {
+      return null;
+    }
+  }, [factRev]);
   const annotationLines = useMemo(() => {
     try {
       return armAnnotationLines(annotations);
@@ -574,17 +786,19 @@ export function ArmPlanViewerV2(props: {
     try {
       const facts = loadHubDiarySessions() as any[];
       const checkins = loadArmCheckins();
+      const lp = livePain as any;
       return evaluateArmClosedLoop({
         plan,
         facts,
         checkins,
         week1Iso: String((plan.inputSnapshot as any)?.planStartWeek || ''),
         todayIso: localIsoDate(),
+        livePain: lp ? { maxElbow: Number(lp.maxElbow ?? lp.lastElbow), maxWrist: Number(lp.maxWrist ?? lp.lastWrist) } : null,
       });
     } catch {
       return null;
     }
-  }, [plan]);
+  }, [plan, factRev, livePain]);
 
   const exportOutcome = async (kind: 'file' | 'csv' | 'json' | 'print' | 'ics' | 'xlsx' | 'copy') => {
     try {
@@ -664,12 +878,37 @@ export function ArmPlanViewerV2(props: {
   const handleRuntime = () => {
     const res = writeArmRuntimeForWeek(plan, {
       week: Number(wk?.week) || 1,
-      startDate: String(plan.inputSnapshot?.planStartWeek || '') || undefined,
+      startDate: String(plan.inputSnapshot?.planStartWeek || '') || localIsoDate(),
     });
     const msg = res.ok
       ? `Неделя ${wk?.week} передана в календарь/плеер (track: arm).`
       : res.error || 'Не удалось запустить неделю.';
     setRuntimeMsg(msg);
+    props.onToast?.(msg);
+  };
+
+  const handleStartDay = (sIdx: number) => {
+    const res = writeArmRuntimeForDay(plan, Number(wk?.week) || 1, sIdx, {
+      startDate: String(plan.inputSnapshot?.planStartWeek || '') || localIsoDate(),
+    });
+    const msg = res.ok
+      ? `День ${sIdx + 1} (нед ${wk?.week}) передан в плеер тренировки.`
+      : res.error || 'Не удалось запустить день.';
+    setRuntimeMsg(msg);
+    props.onToast?.(msg);
+    if (res.ok) {
+      try {
+        window.dispatchEvent(new CustomEvent('he-workout-open', { detail: { track: 'arm', dayIdx: sIdx } }));
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
+  const handleSaveToPrograms = () => {
+    const res = saveArmPlanToUserPrograms(plan);
+    const msg = res.ok ? 'План сохранён в «Мои программы».' : res.error || 'Не удалось сохранить.';
+    setSaveProgMsg(msg);
     props.onToast?.(msg);
   };
 
@@ -686,7 +925,7 @@ export function ArmPlanViewerV2(props: {
   const saveVariant = () => {
     const item: ArmPlanVariantV2 = {
       id: `v-${Date.now()}-${variants.length}`,
-      name: `Вариант · нед ${wk?.week || 1}`,
+      name: variantName.trim() || `Вариант · нед ${wk?.week || 1}`,
       sets: allWeekSets(plan, Number(wk?.week) || 1),
       week: Number(wk?.week) || 1,
       savedAtIso: localIsoDate(),
@@ -694,6 +933,7 @@ export function ArmPlanViewerV2(props: {
     };
     const next = [...variants, item].slice(-10);
     const saved = persistVariants(next);
+    setVariantName('');
     setVariantMsg(
       saved
         ? 'Вариант сохранён (с план-снимком).'
@@ -725,11 +965,11 @@ export function ArmPlanViewerV2(props: {
       <div className="av2-header">
         <div>
           <h2 className="av2-title">
-            План · {weeks.length} нед · {plan.discipline || ''}
+            План · {weeks.length} нед · {armRu(ARM_DISC_RU, plan.discipline, '')}
           </h2>
           <p className="av2-sub">
-            Цель: {String(plan.goal || '—')} · уровень: {String(plan.level || '—')} · стиль:{' '}
-            {String(plan.technique || '—')}
+            Цель: {armRu(ARM_GOAL_RU, plan.goal)} · уровень: {armRu(ARM_LEVEL_RU, plan.level)} · стиль:{' '}
+            {armRu(ARM_TECH_RU, plan.technique)}
           </p>
         </div>
         <div className="av2-actions">
@@ -745,6 +985,9 @@ export function ArmPlanViewerV2(props: {
           >
             Почему такой план?
           </button>
+          <button type="button" className="av2-btn" onClick={handleSaveToPrograms}>
+            В Мои программы
+          </button>
           {props.runtimeEnabled !== false ? (
             <button type="button" className="av2-btn av2-btn-primary" onClick={handleRuntime}>
               Начать неделю
@@ -752,10 +995,71 @@ export function ArmPlanViewerV2(props: {
           ) : null}
         </div>
       </div>
-      {runtimeMsg ? <ArmNotice tone="ok">{runtimeMsg}</ArmNotice> : null}
+      {saveProgMsg ? <ArmNotice tone="ok">{saveProgMsg}</ArmNotice> : null}
+      {runtimeMsg ? (
+        <ArmNotice tone="ok">
+          <div className="av2-row av2-row-between">
+            <span>{runtimeMsg}</span>
+            <button
+              type="button"
+              className="av2-btn"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent('he-workout-open', { detail: { track: 'arm', dayIdx: 0 } }))
+              }
+            >
+              Открыть плеер →
+            </button>
+          </div>
+        </ArmNotice>
+      ) : null}
       {plan.validation && plan.validation.errors?.length ? (
         <ArmNotice tone="danger">Проверка плана: {plan.validation.errors.join('; ')}</ArmNotice>
       ) : null}
+      {/* Верхний баннер качества (0–100), живой боли и замкнутого цикла */}
+      <div className="av2-card av2-card-tight" data-arm="v2-plan-hud">
+        <div className="av2-row av2-row-between">
+          <div className="av2-row">
+            {planScore ? (
+              <button
+                type="button"
+                className="av2-chip"
+                aria-expanded={scoreOpen}
+                onClick={() => setScoreOpen((o) => !o)}
+              >
+                Качество плана: <strong>{planScore.score}/100</strong> · {armRu(ARM_SCORE_BAND_RU, planScore.band)}
+                {scoreOpen ? ' ▲' : ' ▼'}
+              </button>
+            ) : null}
+            {livePain &&
+            (Number((livePain as any).maxElbow ?? (livePain as any).lastElbow ?? 0) >= 4 ||
+              Number((livePain as any).maxWrist ?? (livePain as any).lastWrist ?? 0) >= 4) ? (
+              <ArmBadge tone="danger">
+                Боль в сессиях: локоть {(livePain as any).maxElbow ?? (livePain as any).lastElbow ?? 0}/10 · запястье{' '}
+                {(livePain as any).maxWrist ?? (livePain as any).lastWrist ?? 0}/10
+              </ArmBadge>
+            ) : null}
+          </div>
+          {closedLoop && closedLoop.actions.some((a) => a.applyable) && !closedLoopApplied ? (
+            <button type="button" className="av2-btn" onClick={() => setTab('analysis')}>
+              Корректировки следующей недели →
+            </button>
+          ) : null}
+        </div>
+        {scoreOpen && planScore ? (
+          <div className="av2-grid2" style={{ marginTop: 8 }}>
+            {Object.entries(planScore.subscores || {}).map(([k, sub]) => (
+              <div key={k} className="av2-row av2-row-between" style={{ fontSize: 12 }}>
+                <span>{ARM_PLAN_SCORE_LABELS[k as keyof typeof ARM_PLAN_SCORE_LABELS] || k}</span>
+                <span>
+                  <strong>
+                    {sub.score}/{sub.max}
+                  </strong>
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
       <div className="av2-tabs" role="tablist" aria-label="Разделы плана">
         {(
           [
@@ -763,6 +1067,7 @@ export function ArmPlanViewerV2(props: {
             ['analysis', 'Объём и графики'],
             ['edit', 'Правка'],
             ['notes', 'Заметки и видео'],
+            ['rules', 'Старт и разминка'],
             ['export', 'Экспорт'],
           ] as const
         ).map(([id, label]) => (
@@ -799,7 +1104,8 @@ export function ArmPlanViewerV2(props: {
           <div className="av2-card av2-card-tight">
             <div className="av2-row av2-row-between">
               <div>
-                <strong>Неделя {wk.week}</strong> · {wk.phase || '—'} · {allWeekSets(plan, Number(wk.week))} сетов
+                <strong>Неделя {wk.week}</strong> · {armRu(ARM_PHASE_RU, wk.phase)} ·{' '}
+                {allWeekSets(plan, Number(wk.week))} сетов
               </div>
               <button
                 type="button"
@@ -817,48 +1123,79 @@ export function ArmPlanViewerV2(props: {
             <div key={sIdx} className="av2-session">
               <div className="av2-row av2-row-between">
                 <div>
-                  <strong>{sess.sessionTag || 'Сессия'}</strong>{' '}
+                  <strong>{armSessionLabelRu(sess.sessionTag)}</strong>{' '}
                   <span className="av2-sub">
-                    · {sess.character} {sess.durationMin ? `· ~${Math.round(sess.durationMin)} мин` : ''}
+                    · {armRu(ARM_CHARACTER_RU, sess.character)}{' '}
+                    {sess.durationMin ? `· ~${Math.round(sess.durationMin)} мин` : ''}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="av2-btn av2-btn-ghost"
-                  onClick={() =>
-                    setWhyTarget({
-                      scope: 'session',
-                      week: Number(wk.week),
-                      sessionIdx: sIdx,
-                      sessionRefs: (sess as any).explanationRefs,
-                      title: 'Почему эта сессия',
-                    })
-                  }
-                >
-                  Почему?
-                </button>
+                <div className="av2-row">
+                  {props.runtimeEnabled !== false ? (
+                    <button
+                      type="button"
+                      className="av2-btn"
+                      onClick={() => handleStartDay(sIdx)}
+                      aria-label={`Начать день ${sIdx + 1}`}
+                    >
+                      ▶ Начать день {sIdx + 1}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="av2-btn av2-btn-ghost"
+                    onClick={() =>
+                      setWhyTarget({
+                        scope: 'session',
+                        week: Number(wk.week),
+                        sessionIdx: sIdx,
+                        sessionRefs: (sess as any).explanationRefs,
+                        title: 'Почему эта сессия',
+                      })
+                    }
+                  >
+                    Почему?
+                  </button>
+                </div>
               </div>
               {sess.note ? <p className="av2-sub">{sess.note}</p> : null}
               {(sess.exercises || []).map((ex, eIdx) => (
                 <div key={`${ex.exerciseId || ex.name}-${eIdx}`} className="av2-ex">
                   <div className="av2-ex-head">
                     <span className="av2-ex-name">{ex.name}</span>
-                    <button
-                      type="button"
-                      className="av2-why-btn"
-                      aria-label={`Почему это упражнение: ${ex.name}`}
-                      onClick={() =>
-                        setWhyTarget({
-                          scope: 'exercise',
-                          week: Number(wk.week),
-                          sessionIdx: sIdx,
-                          ex,
-                          title: `Почему: ${ex.name}`,
-                        })
-                      }
-                    >
-                      ?
-                    </button>
+                    <div className="av2-row">
+                      <button
+                        type="button"
+                        className="av2-btn av2-btn-ghost"
+                        aria-label={`Заменить: ${ex.name}`}
+                        onClick={() =>
+                          setSwapTarget({
+                            mode: 'swap',
+                            sIdx,
+                            eIdx,
+                            muscle: String(ex.muscle || ''),
+                            exerciseId: ex.exerciseId,
+                          })
+                        }
+                      >
+                        ⇄
+                      </button>
+                      <button
+                        type="button"
+                        className="av2-why-btn"
+                        aria-label={`Почему это упражнение: ${ex.name}`}
+                        onClick={() =>
+                          setWhyTarget({
+                            scope: 'exercise',
+                            week: Number(wk.week),
+                            sessionIdx: sIdx,
+                            ex,
+                            title: `Почему: ${ex.name}`,
+                          })
+                        }
+                      >
+                        ?
+                      </button>
+                    </div>
                   </div>
                   <div className="av2-ex-meta">
                     <span>
@@ -935,6 +1272,9 @@ export function ArmPlanViewerV2(props: {
           </div>
           <div className="av2-card">
             <h3 className="av2-card-title">Heatmap v2 (таблица · доступно с клавиатуры)</h3>
+            <div style={{ marginBottom: 12, overflowX: 'auto' }}>
+              <ArmHeatmap plan={plan} onToast={props.onToast} />
+            </div>
             <div style={{ overflowX: 'auto' }}>
               <table className="av2-cap" style={{ borderCollapse: 'collapse', minWidth: 420 }}>
                 <caption className="av2-cap">Сеты по мышцам и неделям</caption>
@@ -957,7 +1297,7 @@ export function ArmPlanViewerV2(props: {
                         {ARM_MUSCLE_RU[m] || m}
                       </th>
                       {weeks.map((w) => {
-                        const sets = muscleSets(plan, Number(w.week))[m] || 0;
+                        const sets = weekMuscleMatrix[Number(w.week) || 1]?.[m] || 0;
                         const vt: any = (plan.volumeTargets as any)?.[m] || {};
                         const mev = Number(vt.mev) || 0;
                         const mrv = Number(vt.mrv) || 0;
@@ -1016,49 +1356,250 @@ export function ArmPlanViewerV2(props: {
 
       {tab === 'edit' ? (
         <div className="av2-stack">
-          <ArmNotice>
-            Правка сетов применяется к текущей неделе; после изменений сохраните план/вариант. Уменьшение/увеличение
-            сетов сохраняет рабочие подходы и инвариант sets === workSets.length.
-          </ArmNotice>
+          <div className="av2-card av2-card-tight">
+            <div className="av2-row av2-row-between">
+              <div className="av2-row">
+                <button type="button" className="av2-btn" disabled={!undoStack.length} onClick={doUndo}>
+                  ↩ Отменить ({undoStack.length})
+                </button>
+                <button type="button" className="av2-btn" disabled={!redoStack.length} onClick={doRedo}>
+                  ↪ Повторить ({redoStack.length})
+                </button>
+              </div>
+              <button
+                type="button"
+                className="av2-chip"
+                aria-pressed={propagateAll}
+                onClick={() => setPropagateAll((v) => !v)}
+              >
+                На все недели: {propagateAll ? 'да' : 'нет'}
+              </button>
+            </div>
+            <div className="av2-row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+              {ARM_MUSCLES.filter((m) => (mSets[m] || 0) > 0).map((m) => {
+                const sets = mSets[m] || 0;
+                const mrv = Number((plan.volumeTargets as any)?.[m]?.mrv) || 0;
+                const tone = mrv > 0 && sets > mrv ? 'danger' : 'info';
+                return (
+                  <ArmBadge key={m} tone={tone}>
+                    {ARM_MUSCLE_RU[m] || m}: {sets}
+                    {mrv > 0 ? `/${mrv}` : ''}
+                  </ArmBadge>
+                );
+              })}
+            </div>
+          </div>
           {(wk?.sessions || []).map((sess, sIdx) => (
             <div key={sIdx} className="av2-session">
-              <strong>{sess.sessionTag || 'Сессия'}</strong>
-              {(sess.exercises || []).map((ex, eIdx) => (
-                <div
-                  key={eIdx}
-                  className="av2-row av2-row-between"
-                  style={{ padding: '8px 0', borderTop: '1px solid var(--av2-line)' }}
+              <div className="av2-row av2-row-between" style={{ marginBottom: 6 }}>
+                <strong>{armSessionLabelRu(sess.sessionTag)}</strong>
+                <button
+                  type="button"
+                  className="av2-btn"
+                  onClick={() => setSwapTarget({ mode: 'add', sIdx })}
                 >
-                  <span className="av2-ex-name">{ex.name}</span>
-                  <div className="av2-row">
-                    <button
-                      type="button"
-                      className="av2-btn"
-                      onClick={() => props.onUpdatePlan?.(adjustExerciseSets(plan, Number(wk!.week), sIdx, eIdx, -1))}
-                      aria-label={`Уменьшить сеты: ${ex.name}`}
-                    >
-                      −
-                    </button>
-                    <span>{ex.sets} сет.</span>
-                    <button
-                      type="button"
-                      className="av2-btn"
-                      onClick={() => props.onUpdatePlan?.(adjustExerciseSets(plan, Number(wk!.week), sIdx, eIdx, +1))}
-                      aria-label={`Увеличить сеты: ${ex.name}`}
-                    >
-                      +
-                    </button>
+                  + Добавить упражнение
+                </button>
+              </div>
+              {(sess.exercises || []).map((ex, eIdx) => {
+                const delKey = `${wk!.week}-${sIdx}-${eIdx}`;
+                const ws0 = ex.workSets?.[0];
+                return (
+                  <div
+                    key={`${ex.exerciseId || ex.name}-${eIdx}`}
+                    className="av2-stack"
+                    style={{ padding: '10px 0', borderTop: '1px solid var(--av2-line)', gap: 8 }}
+                  >
+                    <div className="av2-row av2-row-between">
+                      <span className="av2-ex-name">{ex.name}</span>
+                      <div className="av2-row">
+                        <button
+                          type="button"
+                          className="av2-btn av2-btn-ghost"
+                          disabled={eIdx === 0}
+                          aria-label={`Выше: ${ex.name}`}
+                          onClick={() => commitPlanEdit(reorderExercise(plan, Number(wk!.week), sIdx, eIdx, -1))}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="av2-btn av2-btn-ghost"
+                          disabled={eIdx >= (sess.exercises?.length || 1) - 1}
+                          aria-label={`Ниже: ${ex.name}`}
+                          onClick={() => commitPlanEdit(reorderExercise(plan, Number(wk!.week), sIdx, eIdx, 1))}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className="av2-btn"
+                          aria-label={`Заменить: ${ex.name}`}
+                          onClick={() =>
+                            setSwapTarget({
+                              mode: 'swap',
+                              sIdx,
+                              eIdx,
+                              muscle: String(ex.muscle || ''),
+                              exerciseId: ex.exerciseId,
+                            })
+                          }
+                        >
+                          ⇄
+                        </button>
+                        {confirmDelEx === delKey ? (
+                          <button
+                            type="button"
+                            className="av2-btn av2-btn-primary"
+                            onClick={() => {
+                              commitPlanEdit(removeExercise(plan, Number(wk!.week), sIdx, eIdx));
+                              setConfirmDelEx(null);
+                            }}
+                          >
+                            Подтвердить удаление
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="av2-btn av2-btn-ghost"
+                            disabled={(sess.exercises?.length || 0) <= 1}
+                            aria-label={`Удалить: ${ex.name}`}
+                            onClick={() => setConfirmDelEx(delKey)}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="av2-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="av2-btn"
+                        onClick={() =>
+                          commitPlanEdit(adjustExerciseSets(plan, Number(wk!.week), sIdx, eIdx, -1, propagateAll))
+                        }
+                        aria-label={`Уменьшить сеты: ${ex.name}`}
+                      >
+                        −
+                      </button>
+                      <span>{ex.sets} сет.</span>
+                      <button
+                        type="button"
+                        className="av2-btn"
+                        onClick={() =>
+                          commitPlanEdit(adjustExerciseSets(plan, Number(wk!.week), sIdx, eIdx, +1, propagateAll))
+                        }
+                        aria-label={`Увеличить сеты: ${ex.name}`}
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        className="av2-btn"
+                        aria-label={`Вес -2.5: ${ex.name}`}
+                        onClick={() =>
+                          commitPlanEdit(
+                            applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
+                              item.workSets = (item.workSets || []).map((s) => ({
+                                ...s,
+                                weight: Math.max(0, Math.round(((Number(s.weight) || 0) - 2.5) * 2) / 2),
+                              }));
+                            }),
+                          )
+                        }
+                      >
+                        −2.5 кг
+                      </button>
+                      <span>{ws0?.weight ? `${ws0.weight} кг` : '0 кг'}</span>
+                      <button
+                        type="button"
+                        className="av2-btn"
+                        aria-label={`Вес +2.5: ${ex.name}`}
+                        onClick={() =>
+                          commitPlanEdit(
+                            applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
+                              item.workSets = (item.workSets || []).map((s) => ({
+                                ...s,
+                                weight: Math.round(((Number(s.weight) || 0) + 2.5) * 2) / 2,
+                              }));
+                            }),
+                          )
+                        }
+                      >
+                        +2.5 кг
+                      </button>
+                      <button
+                        type="button"
+                        className="av2-btn"
+                        aria-label={`Повторы: ${ex.name}`}
+                        onClick={() =>
+                          commitPlanEdit(
+                            applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
+                              const curLo = item.repsRange?.[0] || 8;
+                              const nextLo = curLo >= 15 ? 5 : curLo + 1;
+                              item.repsRange = [nextLo, nextLo + 3];
+                              item.workSets = (item.workSets || []).map((s) => ({ ...s, reps: nextLo }));
+                            }),
+                          )
+                        }
+                      >
+                        {ex.repsRange?.[0] || 8}–{ex.repsRange?.[1] || 12} повт
+                      </button>
+                      <button
+                        type="button"
+                        className="av2-btn"
+                        aria-label={`RIR: ${ex.name}`}
+                        onClick={() =>
+                          commitPlanEdit(
+                            applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
+                              const nextRir = ((Number(item.rir) || 0) + 1) % 5;
+                              item.rir = nextRir;
+                              item.workSets = (item.workSets || []).map((s) => ({ ...s, rir: nextRir }));
+                            }),
+                          )
+                        }
+                      >
+                        RIR {ex.rir ?? 2}
+                      </button>
+                      <button
+                        type="button"
+                        className="av2-btn"
+                        aria-label={`Отдых: ${ex.name}`}
+                        onClick={() =>
+                          commitPlanEdit(
+                            applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
+                              const curRest = Number(item.restSeconds) || 90;
+                              const nextRest = curRest >= 180 ? 60 : curRest + 30;
+                              item.restSeconds = nextRest;
+                              item.workSets = (item.workSets || []).map((s) => ({ ...s, restSeconds: nextRest }));
+                            }),
+                          )
+                        }
+                      >
+                        {ex.restSeconds || 90} с
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ))}
           <div className="av2-card av2-card-tight">
-            <div className="av2-row av2-row-between">
+            <div className="av2-row av2-row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
               <strong>Варианты</strong>
-              <button type="button" className="av2-btn" onClick={saveVariant}>
-                Сохранить вариант
-              </button>
+              <div className="av2-row">
+                <input
+                  className="av2-input"
+                  value={variantName}
+                  onChange={(e) => setVariantName(e.target.value)}
+                  placeholder="Название варианта"
+                  aria-label="Название варианта"
+                  style={{ minWidth: 160 }}
+                />
+                <button type="button" className="av2-btn" onClick={saveVariant}>
+                  Сохранить вариант
+                </button>
+              </div>
             </div>
             {variantMsg ? (
               <ArmNotice tone={/Не удалось/i.test(variantMsg) ? 'warn' : 'ok'}>{variantMsg}</ArmNotice>
@@ -1113,6 +1654,7 @@ export function ArmPlanViewerV2(props: {
           <ArmAnnotationsPanel
             plan={plan}
             lines={annotationLines}
+            defaultOpen={true}
             onChanged={() => {
               try {
                 setAnnotations(loadArmAnnotations());
@@ -1134,6 +1676,19 @@ export function ArmPlanViewerV2(props: {
               returnLabel="Арм-план"
             />
           </div>
+        </div>
+      ) : null}
+
+      {tab === 'rules' ? (
+        <div className="av2-stack" data-arm="v2-rules-tab">
+          <Suspense fallback={<ArmNotice tone="info">Загрузка правил, разминки и протокола старта…</ArmNotice>}>
+            <LazyArmRulebookPanel
+              discipline={String(plan.discipline || 'armwrestling')}
+              weightKg={Number((plan.inputSnapshot as any)?.bodyWeightKg) || undefined}
+              ageYears={Number((plan.inputSnapshot as any)?.ageYears) || undefined}
+              sex={(plan.inputSnapshot as any)?.sex}
+            />
+          </Suspense>
         </div>
       ) : null}
 
@@ -1201,6 +1756,27 @@ export function ArmPlanViewerV2(props: {
       ) : null}
 
       <ArmWhySheet plan={plan} target={whyTarget} onClose={() => setWhyTarget(null)} />
+      <ArmExSwapSheet
+        open={!!swapTarget}
+        title={swapTarget?.mode === 'add' ? 'Добавить упражнение' : 'Замена упражнения'}
+        targetMuscle={swapTarget?.muscle}
+        currentExerciseId={swapTarget?.exerciseId}
+        equipment={Array.isArray((plan.inputSnapshot as any)?.equipment) ? (plan.inputSnapshot as any).equipment : undefined}
+        technique={String(plan.technique || '')}
+        level={String(plan.level || 'intermediate')}
+        avoidAxialLoad={!!(plan.inputSnapshot as any)?.avoidAxialLoad}
+        onSelect={(ex) => {
+          if (!swapTarget || !wk) return;
+          if (swapTarget.mode === 'add') {
+            commitPlanEdit(addExerciseToSession(plan, Number(wk.week), swapTarget.sIdx, ex));
+            props.onToast?.(`Добавлено: ${ex.name}`);
+          } else if (swapTarget.eIdx != null) {
+            commitPlanEdit(swapExerciseInPlan(plan, Number(wk.week), swapTarget.sIdx, swapTarget.eIdx, ex, propagateAll));
+            props.onToast?.(`Заменено на: ${ex.name}`);
+          }
+        }}
+        onClose={() => setSwapTarget(null)}
+      />
     </div>
   );
 }
