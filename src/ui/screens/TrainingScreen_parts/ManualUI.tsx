@@ -725,8 +725,36 @@ export const ManualStepper: React.FC<{
   disabledIds?: Set<string>;
 }> = ({ steps, active, onChange, disabledIds }) => {
   const activeIdx = steps.findIndex((s) => s.id === active);
+  const rowRef = React.useRef<HTMLDivElement | null>(null);
+  // Активная пилюля — в видимую зону ленты (как usePlannerStepScroll у конструкторов).
+  React.useEffect(() => {
+    try {
+      const row = rowRef.current;
+      const btn = row?.querySelector('button[aria-pressed="true"]') as HTMLElement | null;
+      if (!row || !btn) return;
+      const b = btn.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      if (b.left < r.left - 1 || b.right > r.right + 1) {
+        btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' });
+      }
+    } catch {
+      /* нет DOM (SSR/jsdom) — не критично */
+    }
+  }, [active]);
   return (
-    <div className="manual-stepper" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+    <div
+      ref={rowRef}
+      className="manual-stepper"
+      style={{
+        display: 'flex',
+        gap: 6,
+        flexWrap: 'nowrap',
+        overflowX: 'auto',
+        scrollbarWidth: 'none',
+        WebkitOverflowScrolling: 'touch' as any,
+        minWidth: 0,
+      }}
+    >
       {steps.map((s, idx) => {
         const isActive = s.id === active;
         const disabled = disabledIds?.has(s.id);
@@ -742,6 +770,7 @@ export const ManualStepper: React.FC<{
               ...CHIP,
               flex: '1 0 auto',
               minWidth: 96,
+              whiteSpace: 'nowrap',
               justifyContent: 'center',
               display: 'inline-flex',
               alignItems: 'center',

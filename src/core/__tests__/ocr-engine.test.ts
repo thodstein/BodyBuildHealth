@@ -284,7 +284,9 @@ describe('processUploadedFile: text input pipeline', () => {
 
 describe('OCR endpoint routing', () => {
   it('keeps nutrition photos on the image OCR endpoint', async () => {
-    const source = await import('../ocr-engine?route-test=1');
+    // Свежий экземпляр модуля (раньше — query-суффикс `?route-test=1`, который TS не резолвит).
+    vi.resetModules();
+    const source = await import('../ocr-engine');
     const file = new File(['not-a-real-image'], 'food.jpg', { type: 'image/jpeg' });
     // jsdom не декодирует изображения: без стабов createImageBitmap/Image
     // молчат до 15с-таймаутов prepareImageForServer и тест падает по таймауту.

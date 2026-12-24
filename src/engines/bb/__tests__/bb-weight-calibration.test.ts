@@ -140,7 +140,7 @@ describe('bb-weight-calibration.engine', () => {
     const entries = collectPlanExercises(p);
     expect(entries.length).toBeGreaterThan(0);
     const targetId = entries[0].id;
-    const res = recalibratePlanWeights(p, [{ id: targetId, name: entries[0].name, muscle: entries[0].muscle, role: entries[0].role, plannedWeight: entries[0].plannedWeight, actualWeight: 130 }]);
+    const res = recalibratePlanWeights(p, [{ id: targetId, name: entries[0].name, muscle: entries[0].muscle, role: entries[0].role, referenceWeight: entries[0].referenceWeight, actualWeight: 130 }]);
     expect(res.applied).toBeGreaterThan(0);
     // Все недели/сессии/упражнения сохранены (структура не тронута).
     expect(res.plan.weeks).toHaveLength(2);

@@ -46,7 +46,7 @@ describe('buildHabitWeek', () => {
     const today = new Date('2026-08-17T12:00:00');
     vi.setSystemTime(today);
     const { days, marks } = buildHabitWeek([]);
-    upsertWarmupLog({ date: days[0], done: false, skippedReason: 'устал' });
+    upsertWarmupLog({ date: days[0], done: false, skippedReason: 'устал', quality: 0 });
     upsertMobilityCheckin({ date: days[1], done: false, romScore: 0 });
     upsertStretchLog({ date: days[2], focus: 'fullbody', durationMin: 10, done: false, quality: 0 });
     const m2 = buildHabitWeek([]);

@@ -299,7 +299,20 @@ describe('TP-B-04 / TP-B-02: builder selection + decisionTrace', () => {
     expect(JSON.stringify((p1 as any).decisionTrace).length).toBeLessThanOrEqual(DECISION_TRACE_MAX_CHARS);
     expect((p1 as any).decisionTrace.weeks.length).toBe(16);
 
-    const huge = {
+    type HugeTrace = {
+      v: 1;
+      weeks: Array<{ week: number; phase: string }>;
+      selections: Array<{
+        week: number;
+        day: number;
+        tag: string;
+        pool: number;
+        afterFilters: number;
+        chosen: string[];
+      }>;
+      truncated?: boolean;
+    };
+    const huge: HugeTrace = {
       v: 1 as const,
       weeks: Array.from({ length: 16 }, (_, i) => ({ week: i + 1, phase: 'accumulation' })),
       selections: Array.from({ length: 400 }, (_, i) => ({

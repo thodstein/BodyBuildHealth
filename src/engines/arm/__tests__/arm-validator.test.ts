@@ -16,7 +16,7 @@ describe('arm-validator', () => {
     // накрутить объём
     p.weeks[0].sessions[0].exercises.push({ muscle:'side_pressure', name:'Бок', role:'primary', character:'тяж', sets:20, repsRange:[3,5], rir:1, workSets: Array(20).fill({reps:5,rir:1,weight:0}) });
     const v = validateArmPlan(p,'beginner');
-    expect(v.mrvOverflow.length).toBeGreaterThan(0);
+    expect(v.mrvOverflow!.length).toBeGreaterThan(0);
   });
   it('RIR вне 0..5 — ошибка', () => {
     let p: any = buildArmPlan({ discipline:'armwrestling', patternId:'arm_2_table_support', level:'intermediate', goal:'strength', technique:'balanced', weeks:1 });
@@ -29,6 +29,6 @@ describe('arm-validator', () => {
     // force side
     p.weeks[0].sessions[0].exercises.push({ muscle:'side_pressure', name:'Бок', role:'primary', character:'тяж', sets:8, repsRange:[3,5], rir:2, workSets: Array(8).fill({reps:5,rir:2,weight:0}) });
     const v = validateArmPlan(p,'intermediate');
-    expect(v.humerusWarnings.length).toBeGreaterThan(0);
+    expect(v.humerusWarnings!.length).toBeGreaterThan(0);
   });
 });

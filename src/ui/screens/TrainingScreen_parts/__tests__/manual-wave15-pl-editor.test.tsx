@@ -324,7 +324,7 @@ describe('PLEditor: перестановка упражнений и дней �
           exercises: [
             plExercise('Приседания со штангой', 'squat', 'legs'),
             plExercise('Жим лёжа', 'bench', 'chest'),
-            plExercise('Становая тяга', 'deadlift', 'back'),
+            plExercise('Становая тяга', 'dead', 'back'),
           ],
         },
       ]),

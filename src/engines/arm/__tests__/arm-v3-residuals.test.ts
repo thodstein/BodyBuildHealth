@@ -620,7 +620,7 @@ describe('ARM live-log (SessionPlayer companion)', () => {
     });
     let res: { removed: string[]; failed: string[] };
     try {
-      res = dropAbsorbedArmLiveSessions([live.sessionId]);
+      res = dropAbsorbedArmLiveSessions([live.sessionId!]);
     } finally {
       spy.mockRestore();
     }

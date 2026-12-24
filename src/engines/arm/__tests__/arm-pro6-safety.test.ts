@@ -73,7 +73,7 @@ describe('arm PRO-6 P0 safety boundary', () => {
   it('неизвестный PED не получает MRV boost', () => {
     const natural = buildArmPlan(base);
     const unknown = buildArmPlan({ ...base, pedDoses: { mystery_xyz: 100 }, courseIntensity: 'moderate' });
-    expect(unknown.mrvByMuscle.wrist_flexors).toBe(natural.mrvByMuscle.wrist_flexors);
+    expect(unknown.mrvByMuscle!.wrist_flexors).toBe(natural.mrvByMuscle!.wrist_flexors);
     expect(unknown.rationale.some((line) => line.includes('mystery_xyz'))).toBe(true);
     expect(unknown.rationale.some((line) => line.includes('неизвестный PED'))).toBe(true);
   });

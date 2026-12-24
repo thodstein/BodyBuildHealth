@@ -42,7 +42,7 @@ import {
   setActiveMobility,
 } from '../../../../engines/mobility-protocol.engine';
 import type { DiaryHubCtx } from '../diary-hub-context';
-import type { WorkoutLog, StrengthLogEntry } from '../../../core/types';
+import type { WorkoutLog, StrengthLogEntry } from '../../../../core/types';
 
 beforeEach(() => {
   cleanup();
@@ -70,6 +70,9 @@ const mkHistory = (): WorkoutLog[] => [
     id: 'w1',
     date: '2026-09-01',
     duration: 60,
+    overallRPE: 7,
+    recoveryBefore: 4,
+    split: 'FullBody',
     exercises: [
       mkEx('Жим штанги лёжа', 'bench_bar', 80, 8),
       mkEx('Подъём штанги на бицепс стоя', 'curl_bar', 20, 10),

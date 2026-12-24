@@ -22,7 +22,9 @@ function makePlan(): StrengthSportPlan {
 const readSaved = (): any => JSON.parse(localStorage.getItem(MEET_SESSION_KEY) || 'null');
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('MeetDay UI: сброс декларации ≤30 с', () => {
   it('после Good и перехода к следующей попытке «да» не переносится — изменение снова требует декларации', () => {

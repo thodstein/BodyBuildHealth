@@ -39,7 +39,7 @@ describe('combat cycle library', () => {
         periodizationModel: c.periodizationModel, patternId: c.patternId,
       } as any));
       expect(plan.weeks).toBe(c.weeks);
-      expect(plan.validation.ok).toBe(true);
+      expect(plan.validation!.ok).toBe(true);
     }
   });
 });

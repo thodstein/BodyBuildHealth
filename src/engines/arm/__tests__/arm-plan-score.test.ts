@@ -135,7 +135,7 @@ describe('arm-plan-score: блокировки и нарушения снижа�
     target.sets = 25;
     target.workSets = Array.from({ length: 25 }, () => ({ reps: 5, rir: 2, weight: 0 }));
     const v = validateArmPlan(p, 'intermediate');
-    expect(v.mrvOverflow.length).toBeGreaterThan(0);
+    expect(v.mrvOverflow!.length).toBeGreaterThan(0);
     const res = scoreArmPlan(p);
     expect(res.score).toBeLessThan(baseRes.score);
     expect(res.subscores.volume.score).toBeLessThan(res.subscores.volume.max);
@@ -158,7 +158,7 @@ describe('arm-plan-score: блокировки и нарушения снижа�
         'intermediate',
       ),
     );
-    expect(budgets.some((b) => b.overConditioning)).toBe(true);
+    expect(budgets.some((b: { overConditioning: boolean }) => b.overConditioning)).toBe(true);
     const res = scoreArmPlan(p);
     expect(res.subscores.tendon.score).toBeLessThan(res.subscores.tendon.max);
     expect(res.subscores.tendon.notes.join(' ')).toMatch(/лимит/i);
@@ -197,7 +197,7 @@ describe('arm-plan-score: блокировки и нарушения снижа�
     }
     const v = validateArmPlan(p, 'intermediate');
     expect(v.status).not.toBe('blocked');
-    expect(v.humerusWarnings.length).toBeGreaterThan(0);
+    expect(v.humerusWarnings!.length).toBeGreaterThan(0);
     const res = scoreArmPlan(p);
     expect(res.subscores.side.score).toBeLessThan(res.subscores.side.max);
     expect(res.subscores.side.notes.join(' ')).toMatch(/side_pressure/i);

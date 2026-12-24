@@ -1331,3 +1331,34 @@ html.app-native[data-apk-theme='light'] .app {
   background: var(--surface-canvas) !important;
   color: var(--text);
 }
+
+/* ==========================================================================
+   Planner Step Nav — one scrollable row (BB / SS / Combat / Arm / Manual /
+   Cardio). PL (.ath-step-nav) is the reference; these rules keep every step
+   strip in a single row with horizontal scroll and hide its scrollbar, also
+   overriding the legacy mobile flex-wrap rules in styles.css for scrollers.
+   ========================================================================== */
+.training-screen [data-planner-step-nav],
+.training-screen .manual-stepper,
+.training-screen .manual-wiz-steps,
+.training-screen .ath-step-nav,
+.training-screen .planner-steps,
+.training-screen .cb-steps,
+.training-screen .ad-steps,
+.training-screen [data-ss='steps'] {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  scrollbar-width: none !important;
+  -webkit-overflow-scrolling: touch;
+}
+.training-screen [data-planner-step-nav]::-webkit-scrollbar,
+.training-screen .manual-stepper::-webkit-scrollbar,
+.training-screen .manual-wiz-steps::-webkit-scrollbar,
+.training-screen .ath-step-nav::-webkit-scrollbar,
+.training-screen .planner-steps::-webkit-scrollbar,
+.training-screen .cb-steps::-webkit-scrollbar,
+.training-screen .ad-steps::-webkit-scrollbar {
+  display: none !important;
+}

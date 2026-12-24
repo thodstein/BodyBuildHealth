@@ -33,7 +33,7 @@ const weekly = (plan: any, muscle: string) => {
   return v / Math.max(1, plan.weeks.length);
 };
 
-const namesOf = (plan: any) =>
+const namesOf = (plan: any): string[] =>
   plan.weeks.flatMap((w: any) => w.sessions.flatMap((s: any) => s.exercises.map((e: any) => String(e.name))));
 
 describe('stage: 5 сценических циклов в реестре', () => {

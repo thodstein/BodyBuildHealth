@@ -11,6 +11,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { CardioDiary } from '../diaries/CardioDiary/CardioDiary';
+import { defaultGoals } from '../diary-helpers';
 import { loadCardioLog, saveCardioLogEntry } from '../../../../engines/lms/cardio-diary.engine';
 
 const iso = '2026-09-20';
@@ -23,7 +24,7 @@ function clickSave(): void {
 }
 
 function fillAndSave(minutes: string): void {
-  render(<CardioDiary />);
+  render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={defaultGoals()} />);
   fireEvent.change(screen.getByLabelText('Минуты'), { target: { value: minutes } });
   clickSave();
 }
@@ -41,7 +42,7 @@ describe('Кардио-дневник (профиль): дисциплина', (
   });
 
   it('выбранный бег попадает в запись', () => {
-    render(<CardioDiary />);
+    render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={defaultGoals()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Дисциплина: бег' }));
     fireEvent.change(screen.getByLabelText('Минуты'), { target: { value: '35' } });
     clickSave();
@@ -53,7 +54,7 @@ describe('Кардио-дневник (профиль): дисциплина', (
       id: 'bike-1', date: iso, type: 'zone2', durationMin: 30,
       completed: true, avgHr: 140, sport: 'bike', source: 'manual',
     });
-    render(<CardioDiary />);
+    render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={defaultGoals()} />);
     fireEvent.click(screen.getByRole('button', { name: `Редактировать ${iso}` }));
     // форма открылась с дисциплиной записи — сохраняем как есть
     expect(screen.getByRole('button', { name: 'Дисциплина: велосипед' }).getAttribute('aria-pressed')).toBe('true');

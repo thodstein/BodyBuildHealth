@@ -14,7 +14,7 @@ describe('arm-integration', () => {
       let p: any = buildArmPlan({ discipline: pat.startsWith('grip')?'armlifting':'armwrestling', patternId: pat, level: lvl, goal:'strength', technique:'balanced', weeks:4 });
       p = finalizeArmPlan(p,{ level: lvl });
       const v = validateArmPlan(p,lvl);
-      expect(v.mrvOverflow.length, `${lvl}/${pat}`).toBe(0);
+      expect(v.mrvOverflow!.length, `${lvl}/${pat}`).toBe(0);
     }
   });
   it('technique matrix: hook/toproll/press/balanced — session limit ok', () => {

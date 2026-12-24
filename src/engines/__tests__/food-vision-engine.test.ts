@@ -304,19 +304,19 @@ describe('recognizeFoodPhoto', () => {
   });
 });
 
-describe('recognizeFoodOrLabel', () => {
-  const labelPayload = {
-    ok: true,
-    purpose: 'label',
-    payload: {
-      productName: 'Творог 5%',
-      per100g: { kcalPer100g: 121, proteinPer100g: 16, fatPer100g: 5, carbsPer100g: 3 },
-      confidence: 0.9,
-    },
-    provider: 'gemini',
-    model: 'gemini-flash-latest',
-  };
+const labelPayload = {
+  ok: true,
+  purpose: 'label',
+  payload: {
+    productName: 'Творог 5%',
+    per100g: { kcalPer100g: 121, proteinPer100g: 16, fatPer100g: 5, carbsPer100g: 3 },
+    confidence: 0.9,
+  },
+  provider: 'gemini',
+  model: 'gemini-flash-latest',
+};
 
+describe('recognizeFoodOrLabel', () => {
   it('OCR прочитал текст → первым идёт режим этикетки, подсказка уходит в тело', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(labelPayload));
     const result = await recognizeFoodOrLabel(new File([], 'label.jpg', { type: 'image/jpeg' }), {

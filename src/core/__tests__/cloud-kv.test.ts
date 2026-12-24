@@ -29,6 +29,7 @@ class FakeTransport implements KvTransport {
   removeCalls: string[] = [];
   keepAliveRows: KvRow[] = [];
   serverOffsetMs = 0;
+  removePrefix?: (token: string, prefix: string) => Promise<void>;
 
   async pull(_token: string, onRows: (rows: KvRow[]) => void, onServerNow?: (ms: number) => void): Promise<void> {
     if (onServerNow) onServerNow(Date.now() + this.serverOffsetMs);

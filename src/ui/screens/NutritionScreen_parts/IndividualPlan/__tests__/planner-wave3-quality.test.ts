@@ -17,6 +17,7 @@
 import { describe, it, expect } from 'vitest';
 import { _pickWeightedForTest } from '../meal-plan-engine';
 import { scoreRecipeForMeal, pickRecipeForMeal, type RecipeMatchOptions } from '../recipe-engine';
+import type { Recipe } from '../../../../../engines/nutrition-periodization.engine';
 
 const mkFood = (id: string, score?: number) =>
   ({ id, ...(score !== undefined ? { bb_quality_score: score } : {}) }) as any;
@@ -84,7 +85,7 @@ describe('Wave 3: quality bonus в скоринге рецептов (scoreRecip
     meal: 'lunch',
     kcal: 700, protein: 40, fat: 15, carbs: 60,
     prepTimeMin: 15, difficulty: 'easy' as const,
-    tags: [], ingredients: [],
+    tags: [], ingredients: [], instructions: [],
     ...(ingredientIds ? { ingredientIds } : {}),
   });
 
@@ -126,7 +127,7 @@ describe('Wave 3: pickRecipeForMeal предпочитает качествен�
     meal: 'lunch',
     kcal: 700, protein: 40, fat: 15, carbs: 60,
     prepTimeMin: 15, difficulty: 'easy' as const,
-    tags: [], ingredients: [],
+    tags: [], ingredients: [], instructions: [],
     ...(ingredientIds ? { ingredientIds } : {}),
   });
 
@@ -139,14 +140,14 @@ describe('Wave 3: pickRecipeForMeal предпочитает качествен�
   it('при иначе равных скорах побеждает рецепт с высоким bb_quality_score', () => {
     const hi = baseRecipe('hi', ['chicken_breast', 'salmon']);
     const plain = baseRecipe('plain', ['w3_unknown_a', 'w3_unknown_b']);
-    const picked = pickRecipeForMeal([plain, hi], opts);
+    const picked = pickRecipeForMeal([plain, hi], opts) as (Recipe & { id?: string }) | null;
     expect(picked?.id).toBe('hi');
   });
 
   it('при равном качестве выбор детерминирован (stable sort)', () => {
     const a = baseRecipe('a', ['chicken_breast', 'salmon']);
     const b = baseRecipe('b', ['turkey_breast', 'beef_lean']); // avg 9.25 — тот же бонус
-    const picked = pickRecipeForMeal([a, b], opts);
+    const picked = pickRecipeForMeal([a, b], opts) as (Recipe & { id?: string }) | null;
     expect(['a', 'b']).toContain(picked?.id);
   });
 });

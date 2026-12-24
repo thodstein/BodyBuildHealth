@@ -171,7 +171,7 @@ describe('T2-B: Context Undo/Redo (15 snapshots, canRedo, smart replaceFoodItem)
       return null;
     };
 
-    render(React.createElement(IndividualPlanProvider, { profile: null, course: [], labs: [], labAnalysis: null }, React.createElement(Probe)));
+    render(React.createElement(IndividualPlanProvider, { profile: null, course: [], labs: [], labAnalysis: null, children: React.createElement(Probe) }));
 
     expect(latestCtx).not.toBeNull();
     expect(latestCtx!.canUndo).toBe(false);

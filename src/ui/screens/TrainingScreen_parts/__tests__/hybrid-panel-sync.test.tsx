@@ -153,7 +153,7 @@ describe('24. HybridPlanPanel', () => {
     const initial = makeHybrid(cycle, { weeksOverride: null });
     expect(initial.meta.weeks).toBe(8);
     const onChange = vi.fn();
-    const onSave = vi.fn(() => true);
+    const onSave = vi.fn((_note?: string, _override?: UserProgram) => true);
     const { container } = render(<HybridPlanPanel program={initial} onChange={onChange} onSave={onSave} />);
     await waitFor(() => {
       const input = screen.getByText('Недель').querySelector('input') as HTMLInputElement;
@@ -180,7 +180,7 @@ describe('24. HybridPlanPanel', () => {
     const cycle = synthetic8x4Cycle();
     const initial = makeHybrid(cycle, { weeksOverride: 6 });
     const onChange = vi.fn();
-    const onSave = vi.fn(() => true);
+    const onSave = vi.fn((_note?: string, _override?: UserProgram) => true);
     const { container } = render(<HybridPlanPanel program={initial} onChange={onChange} onSave={onSave} />);
     await waitFor(() => {
       const input = screen.getByText('Недель').querySelector('input') as HTMLInputElement;
@@ -214,7 +214,7 @@ describe('24. HybridPlanPanel', () => {
     expect(start.meta.weeks).toBeGreaterThan(4);
     const initial = makeHybrid(start);
     const onChange = vi.fn();
-    const onSave = vi.fn(() => true);
+    const onSave = vi.fn((_note?: string, _override?: UserProgram) => true);
     const { container } = render(<HybridPlanPanel program={initial} onChange={onChange} onSave={onSave} />);
     const weeksInput = () => screen.getByText('Недель').querySelector('input') as HTMLInputElement;
     await waitFor(() => expect(weeksInput().value).toBe(String(start.meta.weeks)));
@@ -272,7 +272,7 @@ describe('24. HybridPlanPanel', () => {
     expect(deloadCycle, 'нет PL-цикла с deloadWeeks').toBeTruthy();
     const initial = makeHybrid(deloadCycle!);
     const onChange = vi.fn();
-    const onSave = vi.fn(() => true);
+    const onSave = vi.fn((_note?: string, _override?: UserProgram) => true);
     render(<HybridPlanPanel program={initial} onChange={onChange} onSave={onSave} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Собрать powerbuilder-план/ }));
@@ -306,7 +306,7 @@ describe('24. HybridPlanPanel', () => {
   it('apply: onSave=true — сначала onSave, затем onChange с новым hybrid, ошибки нет', async () => {
     const initial = makeHybrid();
     const order: string[] = [];
-    const onChange = vi.fn(() => {
+    const onChange = vi.fn((_hybrid: HybridProgramBody) => {
       order.push('change');
     });
     const onSave = vi.fn(() => {

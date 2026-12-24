@@ -62,7 +62,6 @@ const PRODUCERS: Producer[] = [
     // payload собирается выше (там `startDate: anchorForWrite(...)` — проверяется
     // отдельным assert'ом), повтор пишет готовый объект.
     skipTailCheck: true,
-    importName: 'anchorForWrite',
   },
   {
     file: 'src/ui/screens/SRCBBScreen_parts/PLPlanView.tsx',

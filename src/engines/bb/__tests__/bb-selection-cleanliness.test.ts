@@ -85,7 +85,7 @@ describe('BB: порядок/схемы объёма и адекватность
     // пара существует: изоляция имеет supersetWith на компаунд
     const iso = pairs.find((e: any) => (e.comment || '').includes('без отдыха →'));
     expect(iso).toBeDefined();
-    expect(iso.supersetWith).toBeTruthy();
+    expect(iso!.supersetWith).toBeTruthy();
   });
 
   it('giant superset: 3 упражнения одной группы (гигант-сет)', () => {

@@ -17,7 +17,7 @@ import { RU_DELI_FOODS } from '../../data/ru-deli-foods';
 import { searchLocalFoods } from '../food-search.engine';
 
 const names = (query: string, limit = 8) =>
-  searchLocalFoods(RU_DELI_FOODS as never[], query, limit).map((m) => m.item.name);
+  searchLocalFoods(RU_DELI_FOODS, query, limit).map((m) => m.item.name);
 
 const source = readFileSync(join(process.cwd(), 'src/data/ru-deli-foods.ts'), 'utf8');
 

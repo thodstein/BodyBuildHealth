@@ -80,7 +80,7 @@ describe('runtime: техники сета (techniques[] + technique)', () => {
   it('техника none/пустые значения не попадают в target', () => {
     const program = bbProgram();
     program.bb!.weeks[0].sessions[0].blocks = [
-      makeBlock('b1', 'Жим лёжа', [{ reps: 8, rir: 2, weight: 100, technique: 'none', techniques: ['none', ''] }]),
+      makeBlock('b1', 'Жим лёжа', [{ reps: 8, rir: 2, weight: 100, technique: 'none', techniques: ['none', ''] as unknown as NonNullable<UserSet['techniques']> }]),
     ];
 
     const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));

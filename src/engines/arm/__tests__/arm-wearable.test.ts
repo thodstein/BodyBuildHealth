@@ -10,6 +10,7 @@ import {
   parseArmWearableImport,
   readArmWearableDaily,
 } from '../arm-wearable.engine';
+import type { ArmReadinessProfile } from '../arm-readiness.engine';
 
 const KEY = 'he_wearable_daily';
 const TODAY = '2026-12-17';
@@ -109,7 +110,7 @@ describe('arm-wearable: mergeWearableIntoArmReadiness', () => {
   });
 
   it('заполняет только отсутствующие поля и не выдумывает метрики', () => {
-    const merged = mergeWearableIntoArmReadiness({}, { sleepHours: 7.5 });
+    const merged = mergeWearableIntoArmReadiness<ArmReadinessProfile>({}, { sleepHours: 7.5 });
     expect(merged.sleepHours).toBe(7.5);
     expect(merged.hrvMs).toBeUndefined();
   });

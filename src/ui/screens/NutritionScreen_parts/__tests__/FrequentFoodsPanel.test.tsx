@@ -20,7 +20,7 @@ describe('FrequentFoodsPanel', () => {
   });
   
   it('should not render when no frequent foods', () => {
-    (useFrequentFoods as jest.Mock).mockReturnValue([]);
+    (vi.mocked(useFrequentFoods)).mockReturnValue([]);
     
     const { container } = render(
       <FrequentFoodsPanel diary={{}} onAddFood={mockOnAddFood} />
@@ -34,7 +34,7 @@ describe('FrequentFoodsPanel', () => {
       { name: 'Chicken Breast', kcal: 165, p: 31, f: 3.6, c: 0, qty: 100 },
       { name: 'Eggs', kcal: 150, p: 12, f: 10, c: 1, qty: 100 },
     ];
-    (useFrequentFoods as jest.Mock).mockReturnValue(mockFoods);
+    (vi.mocked(useFrequentFoods)).mockReturnValue(mockFoods);
     
     render(<FrequentFoodsPanel diary={{}} onAddFood={mockOnAddFood} />);
     fireEvent.click(screen.getByText('▼'));
@@ -47,7 +47,7 @@ describe('FrequentFoodsPanel', () => {
     const mockFoods = [
       { name: 'Chicken Breast', kcal: 165, p: 31, f: 3.6, c: 0, qty: 100 },
     ];
-    (useFrequentFoods as jest.Mock).mockReturnValue(mockFoods);
+    (vi.mocked(useFrequentFoods)).mockReturnValue(mockFoods);
     
     render(<FrequentFoodsPanel diary={{}} onAddFood={mockOnAddFood} />);
     fireEvent.click(screen.getByText('▼'));
@@ -65,7 +65,7 @@ describe('FrequentFoodsPanel', () => {
     const mockFoods = [
       { name: 'Chicken Breast', kcal: 165, p: 31, f: 3.6, c: 0, qty: 100 },
     ];
-    (useFrequentFoods as jest.Mock).mockReturnValue(mockFoods);
+    (vi.mocked(useFrequentFoods)).mockReturnValue(mockFoods);
     
     render(<FrequentFoodsPanel diary={{}} onAddFood={mockOnAddFood} />);
     fireEvent.click(screen.getByText('▼'));
@@ -93,7 +93,7 @@ describe('FrequentFoodsPanel', () => {
       c: 10,
       qty: 100,
     }));
-    (useFrequentFoods as jest.Mock).mockReturnValue(mockFoods);
+    (vi.mocked(useFrequentFoods)).mockReturnValue(mockFoods);
     
     render(<FrequentFoodsPanel diary={{}} onAddFood={mockOnAddFood} maxItems={10} />);
     fireEvent.click(screen.getByText('▼'));
@@ -112,7 +112,7 @@ describe('FrequentFoodsPanel', () => {
     const mockFoods = [
       { name: 'Chicken Breast', kcal: 165, p: 31, f: 3.6, c: 0, qty: 100 },
     ];
-    (useFrequentFoods as jest.Mock).mockReturnValue(mockFoods);
+    (vi.mocked(useFrequentFoods)).mockReturnValue(mockFoods);
     
     render(<FrequentFoodsPanel diary={{}} onAddFood={mockOnAddFood} />);
     fireEvent.click(screen.getByText('▼'));

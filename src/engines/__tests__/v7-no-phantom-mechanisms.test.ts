@@ -61,15 +61,15 @@ describe('модель V7 описана полностью (инвариант 
 
   it('каждая описанная система присутствует в реестре V7', () => {
     for (const sys of MODELED) {
-      expect(RISK_SYSTEMS_V7 as string[]).toContain(sys);
+      expect(RISK_SYSTEMS_V7 as readonly string[]).toContain(sys);
     }
   });
 
   it('реестр объявляет больше систем, чем описано моделью — это осознанно', () => {
-    const undeclared = MODELED.filter(s => !(RISK_SYSTEMS_V7 as string[]).includes(s));
+    const undeclared = MODELED.filter(s => !(RISK_SYSTEMS_V7 as readonly string[]).includes(s));
     expect(undeclared).toEqual([]);
     // 4 системы объявлены, но не описаны: они не должны попадать в матрицу.
-    expect((RISK_SYSTEMS_V7 as string[]).length - MODELED.length).toBe(UNDESCRIBED.length);
+    expect((RISK_SYSTEMS_V7 as readonly string[]).length - MODELED.length).toBe(UNDESCRIBED.length);
   });
 });
 

@@ -44,7 +44,7 @@ vi.mock('../../../../core/native-bridge', () => ({
   },
 }));
 
-const saveBlobApk = vi.hoisted(() => vi.fn(async () => 'saved' as const));
+const saveBlobApk = vi.hoisted(() => vi.fn(async (_name: string, _blob: Blob) => 'saved' as const));
 vi.mock('../../../../core/apk-share', () => ({
   saveBlobApk: (name: string, blob: Blob) => saveBlobApk(name, blob),
   copyOrShareText: vi.fn(async () => 'copied' as const),

@@ -211,6 +211,7 @@ describe('P1-5: top set by e1RM not weight', () => {
 describe('P1-6: rebalanceMacrocycle orphaned competition removal', () => {
   it('filters out competitions whose block was removed', () => {
     const macro = buildMacrocycle({
+      goal: 'powerlifting',
       level: 'intermediate',
       totalWeeks: 16,
       competitions: [{ id: 'c1', name: 'Test', week: 14, priority: 'A' }],
@@ -236,6 +237,7 @@ describe('P1-6: rebalanceMacrocycle orphaned competition removal', () => {
 
   it('preserves competitions with valid blocks', () => {
     const macro = buildMacrocycle({
+      goal: 'powerlifting',
       level: 'intermediate',
       totalWeeks: 24,
       competitions: [{ id: 'c1', name: 'Main', week: 20, priority: 'A' }],

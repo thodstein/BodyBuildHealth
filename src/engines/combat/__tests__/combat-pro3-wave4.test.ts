@@ -27,7 +27,7 @@ describe('В4 · Э2.1 — недельная double progression', () => {
     const w1 = benchOf(p, 1)?.weight ?? 0;
     const deload = p.weeksData.find((w: any) => w.deload);
     expect(deload).toBeDefined();
-    const wd = deload.sessions.flatMap((s: any) => s.exercises).find((e: any) => e.id === 'bench_bar')?.weight ?? 0;
+    const wd = deload!.sessions.flatMap((s: any) => s.exercises).find((e: any) => e.id === 'bench_bar')?.weight ?? 0;
     expect(wd).toBe(w1);
   });
 });

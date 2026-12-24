@@ -12,7 +12,7 @@ beforeEach(() => {
 /** Кнопка таба из ряда .ad-steps[data-arm="hub-tabs"] — по aria-label.
  * Нужен вместо getByText: подписи табов встречаются и в карточках контента. */
 const tabBtn = (re: RegExp): HTMLButtonElement =>
-  Array.from(document.querySelectorAll('[data-arm="hub-tabs"] button')).find((b) => re.test(b.textContent || ''))!;
+  Array.from(document.querySelectorAll<HTMLButtonElement>('[data-arm="hub-tabs"] button')).find((b) => re.test(b.textContent || ''))!;
 
 describe('ArmDiagnosticsHub PRO', () => {
   it('рендерит заголовок и 4 подвкладки', () => {

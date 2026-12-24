@@ -129,6 +129,7 @@ const AB_CYCLE: SRCycleTemplate = {
   meta: {
     id: 'test-ab-cycle', title: 'AB cycle', direction: 'bodybuilding', level: 'intermediate', period: 'mass',
     sessionsPerWeek: 3, weeks: 1, correctionPct: 0,
+    description: '', howItWorks: '', conditions: [],
   },
   week1: [
     { exercises: [
@@ -148,7 +149,8 @@ const AB_CYCLE: SRCycleTemplate = {
 function abProgram(): FullProgram {
   const day = (d: number, exs: Array<[string, number, string]>) => ({
     day: d, name: `День ${d}`, focus: d === 3 ? 'legs' : 'chest', warmup: '',
-    exercises: exs.map(([name, sets, reps]) => ({ name, sets, reps, rir: 2 })),
+    exercises: exs.map(([name, sets, reps]) => ({ name, sets, reps, rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' })),
+    cooldown: '',
   });
   return {
     id: 'test-ab-program', name: 'AB program', author: 'test', type: 'bodybuilding', goal: 'bodybuilding',

@@ -72,7 +72,7 @@ describe('B32: «до потолка» приходит из того же ра�
   it('profile: carbsBeforeCap — сырые угли профиля, а не пересчёт', () => {
     const r = buildDayTargets(baseInput({ kbjuMode: 'profile' }));
     expect(r.carbsBeforeCap).toBe(700);
-    expect(r.carbs).toBeLessThanOrEqual(r.carbsBeforeCap);
+    expect(r.carbs).toBeLessThanOrEqual(r.carbsBeforeCap!);
   });
 
   it('manual: пользовательские угли не капятся, «до» == итог', () => {

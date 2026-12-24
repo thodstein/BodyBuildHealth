@@ -26,7 +26,7 @@ const lm33 = (over: Record<number, { x: number; y: number }> = {}): BbPoseLandma
   return arr;
 };
 
-const sideDeep = (): BbPoseLandmark => lm33({
+const sideDeep = (): BbPoseLandmark[] => lm33({
   11: { x: 0.5, y: 0.3 }, 12: { x: 0.5, y: 0.3 },
   15: { x: 0.5, y: 0.16 }, 16: { x: 0.5, y: 0.16 },
   23: { x: 0.5, y: 0.5 }, 24: { x: 0.5, y: 0.5 },
@@ -34,13 +34,13 @@ const sideDeep = (): BbPoseLandmark => lm33({
   27: { x: 0.7, y: 0.7 }, 28: { x: 0.7, y: 0.7 },
   29: { x: 0.45, y: 0.95 }, 30: { x: 0.45, y: 0.95 },
   31: { x: 0.52, y: 0.95 }, 32: { x: 0.52, y: 0.95 },
-}) as BbPoseLandmark[];
+});
 
 const sideSummary = (): BbPoseSummary => summarizeBbPose(Array.from({ length: 6 }, sideDeep), 'side');
 
 /** Фронтальная поза: стойка 0.20, колени на линии таз–стопа (вальгус 0). */
 const frontSummary = (): BbPoseSummary => {
-  const frame = (): BbPoseLandmark => lm33({
+  const frame = (): BbPoseLandmark[] => lm33({
     11: { x: 0.40, y: 0.30 }, 12: { x: 0.60, y: 0.30 },
     15: { x: 0.46, y: 0.14 }, 16: { x: 0.54, y: 0.14 },
     23: { x: 0.42, y: 0.55 }, 24: { x: 0.58, y: 0.55 },
@@ -48,7 +48,7 @@ const frontSummary = (): BbPoseSummary => {
     27: { x: 0.40, y: 0.92 }, 28: { x: 0.60, y: 0.92 },
     29: { x: 0.40, y: 0.95 }, 30: { x: 0.60, y: 0.95 },
     31: { x: 0.40, y: 0.985 }, 32: { x: 0.60, y: 0.985 },
-  }) as BbPoseLandmark;
+  });
   return summarizeBbPose(Array.from({ length: 6 }, frame), 'front');
 };
 

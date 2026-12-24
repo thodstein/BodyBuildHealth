@@ -34,7 +34,7 @@ describe('BB safety integration', () => {
 
   it('professional cycle adapt path respects safety constraints', () => {
     const cycle: SRCycleTemplate = {
-      meta: { id: 'safety-cycle', title: 'Safety cycle', direction: 'bodybuilding', level: 'intermediate', period: 'mass', sessionsPerWeek: 2, weeks: 2, correctionPct: 0.005 },
+      meta: { id: 'safety-cycle', title: 'Safety cycle', direction: 'bodybuilding', level: 'intermediate', period: 'mass', sessionsPerWeek: 2, weeks: 2, correctionPct: 0.005, description: '', howItWorks: '', conditions: [] },
       week1: [
         { exercises: [{ name: 'Жим штанги лёжа', group: 'Грудь', coef: 1, mnosz: 1, load: 'Тяжелая', sets: [{ pct: 0.7, reps: 8, sets: 3, rir: 2 }] }] },
         { exercises: [{ name: 'Присед со штангой', group: 'Ноги', coef: 1, mnosz: 1, load: 'Тяжелая', sets: [{ pct: 0.7, reps: 8, sets: 3, rir: 2 }] }] },

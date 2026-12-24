@@ -36,9 +36,9 @@ describe('BB-auto Prep-цикл UI (SSR smoke)', () => {
   });
 
   it('рекомендация режима минимальной нагрузки для разных профилей', () => {
-    expect(recommendMinimalMode({ category: 'bikini', sex: 'female', enhanced: false, trainingYears: 1, level: 'intermediate', minimalMuscles: ['quads'] }).mode)
+    expect(recommendMinimalMode({ category: 'bikini', enhanced: false, trainingYears: 1, level: 'intermediate', minimalMuscles: ['quads'] }).mode)
       .toBe('reduce_direct_to_floor');
-    expect(recommendMinimalMode({ category: 'mens_bb', sex: 'male', enhanced: true, trainingYears: 5, level: 'advanced', minimalMuscles: ['arms'] }).mode)
+    expect(recommendMinimalMode({ category: 'mens_bb', enhanced: true, trainingYears: 5, level: 'advanced', minimalMuscles: ['arms'] }).mode)
       .toBe('remove_direct_when_indirect_covers_floor');
   });
 });

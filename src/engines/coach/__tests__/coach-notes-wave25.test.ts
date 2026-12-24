@@ -47,6 +47,7 @@ import {
   unlockAllCoachNotes,
   type CoachNote,
   type CoachNoteAttachment,
+  type CoachNoteFolderSmart,
   type CoachNotesStore,
 } from '../coach-notes.engine';
 import {
@@ -143,7 +144,7 @@ describe('умные папки: модель и нормализация', () =
     const changed = updateCoachNoteFolder(
       created.store,
       'fs',
-      { smart: { tag: 'зал', priority: 'normal' } },
+      { smart: { tag: 'зал', priority: 'normal' } as unknown as CoachNoteFolderSmart },
       { now: LATER },
     );
     expect(changed.folder?.smart).toEqual({ tag: 'зал', priority: 'medium' });

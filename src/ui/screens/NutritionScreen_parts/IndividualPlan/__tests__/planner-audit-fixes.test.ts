@@ -225,7 +225,7 @@ describe('P0-3: product-usefulness-v2 — cortisolRisk только для post-
     const profile = getDefaultProfile();
     profile.weightKg = 80;
     const report = analyzeDailyDiet(
-      [{ timing: 'breakfast', products: [{ foodId: 'oats', weightGrams: 100 }] }],
+      [{ timing: 'regular', products: [{ foodId: 'oats', weightGrams: 100 }] }],
       profile,
     );
     // postMeal undefined → cortisolRisk = false
@@ -240,8 +240,8 @@ describe('P0-3: product-usefulness-v2 — cortisolRisk только для post-
     profile.weightKg = 80;
     const report = analyzeDailyDiet(
       [
-        { timing: 'breakfast', products: [{ foodId: 'oats', weightGrams: 100 }] },
-        { timing: 'lunch', products: [{ foodId: 'rice_white', weightGrams: 150 }] },
+        { timing: 'regular', products: [{ foodId: 'oats', weightGrams: 100 }] },
+        { timing: 'regular', products: [{ foodId: 'rice_white', weightGrams: 150 }] },
         { timing: 'post_workout', products: [{ foodId: 'whey_isolate', weightGrams: 30 }] },
       ],
       profile,
@@ -300,7 +300,7 @@ describe('P1-5: product-usefulness-v2 — PRAL порог 10 → 100 mEq', () =>
     const profile = getDefaultProfile();
     const report = analyzeDailyDiet(
       [{
-        timing: 'lunch',
+        timing: 'regular',
         products: [
           { foodId: 'chicken_breast', weightGrams: 150 }, // PRAL ~10 mEq
           { foodId: 'rice_white', weightGrams: 100 },     // PRAL ~2 mEq
@@ -318,7 +318,7 @@ describe('P1-5: product-usefulness-v2 — PRAL порог 10 → 100 mEq', () =>
     // 5 приёмов по 200г курицы + 150г риса = ~50 mEq × 5 = ~250 mEq
     const profile = getDefaultProfile();
     const bigDay = Array.from({ length: 5 }, () => ({
-      timing: 'lunch' as const,
+      timing: 'regular' as const,
       products: [
         { foodId: 'chicken_breast', weightGrams: 200 },
         { foodId: 'rice_white', weightGrams: 150 },
@@ -338,7 +338,7 @@ describe('P1-5: product-usefulness-v2 — PRAL порог 10 → 100 mEq', () =>
     const profile = getDefaultProfile();
     const report = analyzeDailyDiet(
       [{
-        timing: 'lunch',
+        timing: 'regular',
         products: [
           { foodId: 'chicken_breast', weightGrams: 150 },
           { foodId: 'buckwheat', weightGrams: 100 },

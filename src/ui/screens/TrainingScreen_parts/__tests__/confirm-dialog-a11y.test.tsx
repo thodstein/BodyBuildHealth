@@ -26,7 +26,9 @@ function Harness({ onResult, danger }: { onResult: (v: ConfirmChoice) => void; d
   );
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('ConfirmDialog: a11y и клавиатура', () => {
   it('role=dialog, aria-modal, labelledby/describedby, danger-фокус на Отмене, Tab остаётся внутри', async () => {

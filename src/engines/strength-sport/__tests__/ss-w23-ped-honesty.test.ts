@@ -115,7 +115,7 @@ describe('W1A P0-1: бюджет/план не зависят от ПЭД-кон
       expect(p.weeklyBudget).toBe(clean.weeklyBudget);
     }
     const explicit = buildStrengthSportPlan({ ...BASE_PLAN_INPUT, labMrvMultiplier: 1.1 } as any);
-    expect(explicit.weeklyBudget).toBeGreaterThan(clean.weeklyBudget);
+    expect(explicit.weeklyBudget).toBeGreaterThan(clean.weeklyBudget!);
   });
 });
 

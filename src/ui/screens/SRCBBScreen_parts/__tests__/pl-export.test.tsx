@@ -8,6 +8,7 @@ import * as XLSX from 'xlsx';
 
 import { PLPlanView, type PLPlanViewApi } from '../PLPlanView';
 import type { LMSBuildOutput } from '../../../../engines/lms/lms-builder.engine';
+import type { MockInstance } from 'vitest';
 import * as plExport from '../pl-export';
 import {
   plBlockGroups, plExportRows, buildPLExcelWorkbook, buildPLPrintHtml, plShareLink,
@@ -43,13 +44,13 @@ const plan = (): LMSBuildOutput => ({
 const api = (): PLPlanViewApi => ({
   builtSrc: plan() as never,
   srcWeek: 1, setSrcWeek: () => {},
+  effectiveSrc: null,
   srcEdits: {}, setSrcEdits: () => {}, srcAdditions: {}, setSrcAdditions: () => {},
   editMode: false, setEditMode: () => {},
   setKey: () => '', effSet: (_w, _d, _e, _s, ws) => ws, dayKey: () => '', addExToDay: () => {},
   pickerDay: null, setPickerDay: () => {}, pickerGroup: 'chest', setPickerGroup: () => {},
   pickerExName: '', setPickerExName: () => {}, pickerScheme: { sets: 3, reps: 8, weight: 40 }, setPickerScheme: () => {},
   days: 3, calendarView: 'tapered', setCalendarView: () => {},
-  bridgeSessions: [], setBridgeWeek: () => {}, bridgeWeek: 1,
   onNote: () => {},
   selectedCycleId: 'cycle-01', cycleWeeks: 8, goal: 'strength', level: 'II-KMS',
   peds: [], pedDoses: {}, pedAuto: false, courseIntensity: 'moderate',
@@ -62,7 +63,7 @@ const api = (): PLPlanViewApi => ({
   runFocus: null, diaryAutoreg: null, calibratePmFromDiary: () => {}, applyPmFromCycle: () => {},
   e1rmSeries: [], exerciseE1rm: [], exTrendSeries: [], playerDays: [],
   selectedTrendEx: null, setSelectedTrendEx: () => {},
-  tempoStr: '', getTempo: () => ({ tempo: '', restSec: 90 } as never), methodHints: { volumeMult: 1, technique: null, label: '' },
+  tempoStr: '', getTempo: () => ({ tempo: '', restSec: 90 } as never),
 });
 
 const W = plan().weeks as LMSBuildOutput['weeks'];
@@ -132,15 +133,15 @@ describe('pl-export хелперы', () => {
 });
 
 describe('PLPlanView — цепочка экспорта', () => {
-  let dlSpy: ReturnType<typeof vi.spyOn>;
-  let printSpy: ReturnType<typeof vi.spyOn>;
-  let shareSpy: ReturnType<typeof vi.spyOn>;
+  let dlSpy: MockInstance<Parameters<typeof plExport.downloadPLExcel>, ReturnType<typeof plExport.downloadPLExcel>>;
+  let printSpy: MockInstance<Parameters<typeof plExport.printPLHtml>, ReturnType<typeof plExport.printPLHtml>>;
+  let shareSpy: MockInstance<Parameters<typeof plExport.openPLShare>, ReturnType<typeof plExport.openPLShare>>;
 
   beforeEach(() => {
     vi.restoreAllMocks();
-    dlSpy = vi.spyOn(plExport, 'downloadPLExcel').mockImplementation(() => {});
-    printSpy = vi.spyOn(plExport, 'printPLHtml').mockImplementation(() => {});
-    shareSpy = vi.spyOn(plExport, 'openPLShare').mockImplementation(() => {});
+    dlSpy = vi.spyOn(plExport, 'downloadPLExcel').mockResolvedValue('downloaded');
+    printSpy = vi.spyOn(plExport, 'printPLHtml').mockReturnValue(true);
+    shareSpy = vi.spyOn(plExport, 'openPLShare').mockResolvedValue('opened');
   });
 
   it('Excel · Весь план: скачивание workbook со всеми неделями', () => {

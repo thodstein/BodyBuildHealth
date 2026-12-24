@@ -17,7 +17,7 @@ import {
   pushTrainingWidget,
   syncAllWidgets,
 } from '../../ui/native/widget-sync';
-import { drainWidgetQueue, queueWaterMl, readFallbackSnapshot } from '../widget-bridge';
+import { drainWidgetQueue, queueWaterMl, readFallbackSnapshot, type QueuedItem } from '../widget-bridge';
 import { localIsoDate } from '../local-date';
 import { writePlanDaySelection } from '../plan-day-selection';
 import { writeSessionClock } from '../session-clock-store';
@@ -353,7 +353,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     vi.resetModules();
   });
 
-  const setItem = (id: string) => ({
+  const setItem = (id: string): QueuedItem => ({
     type: 'set_add',
     id,
     exerciseName: 'Жим лёжа',
@@ -379,7 +379,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
   };
 
   it('ack вызывается после применения и снимает подтверждённые id', async () => {
-    let workout: Record<string, unknown>[] = [setItem('w1')];
+    let workout: QueuedItem[] = [setItem('w1')];
     const appliedAtAck: number[] = [];
     const { sync } = await nativeModules({
       drainQueue: async () => ({ items: '[]', count: 0 }),
@@ -540,7 +540,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
   });
 
   it('несохранённый подход всё равно подтверждается: он живёт в retry-буфере', async () => {
-    let workout: Record<string, unknown>[] = [setItem('w1')];
+    let workout: QueuedItem[] = [setItem('w1')];
     const acked: string[][] = [];
     const { sync } = await nativeModules({
       drainQueue: async () => ({ items: '[]', count: 0 }),
@@ -626,6 +626,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
       reps: 8,
       rpe: 8,
       rir: 2,
+      notes: '',
       queueId: 'retro-1',
     }).session;
     retro.date = yIso;
@@ -709,7 +710,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
       pattern: 'chest',
       muscleGroup: 'chest',
     });
-    finished = logSet(finished, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    finished = logSet(finished, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     const saved = finishSessionWithSave(finished, 'дневник', 60);
     expect(saved.saved).toBe(true);
     expect(loadSessions()).toHaveLength(1);
@@ -739,7 +740,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     const makeSaved = (id: string, startTime: string, weight: number) => {
       let s = startSession('Сегодня', 1);
       s = addExerciseToSession(s, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-      s = logSet(s, 0, { setNumber: 1, weightKg: weight, reps: 8, rpe: 8, rir: 2 }).session;
+      s = logSet(s, 0, { setNumber: 1, weightKg: weight, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
       // sessionId фиксируем: startSession берёт Date.now(), и два вызова в одну
       // миллисекунду дали бы одну запись вместо двух тренировок дня.
       const res = finishSessionWithSave({ ...s, sessionId: id, date: today, startTime }, 'дневник', 60);
@@ -823,7 +824,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     const startTime = new Date(now).toTimeString().slice(0, 5);
     let s = startSession('Сегодня', 1);
     s = addExerciseToSession(s, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-    s = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    s = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     expect(finishSessionWithSave({ ...s, sessionId: 'sess_day', date: today, startTime }, 'дневник', 60).saved).toBe(
       true,
     );
@@ -942,7 +943,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     const yesterday = addDaysIso(localIsoDate(), -1);
     let prev = startSession('Вчера', 1);
     prev = addExerciseToSession(prev, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     prev = { ...prev, sessionId: 'sess_prev', date: yesterday, startTime: '18:00' };
     expect(saveActiveSession(prev, 1, { allowEmpty: true })).toBe(true);
     // Сессия не трогалась больше суток — виджет показывает «Начать», а не «● Идёт».
@@ -974,7 +975,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     const yesterday = addDaysIso(localIsoDate(), -1);
     let prev = startSession('Вчера', 1);
     prev = addExerciseToSession(prev, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     prev = { ...prev, sessionId: 'sess_prev2', date: yesterday, startTime: '18:00' };
     saveActiveSession(prev, 1, { allowEmpty: true });
     const raw = JSON.parse(localStorage.getItem('he_workout_active_v1') || '{}');
@@ -1011,7 +1012,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     const yesterday = addDaysIso(localIsoDate(), -1);
     let prev = startSession('Вчера', 1);
     prev = addExerciseToSession(prev, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     prev = { ...prev, sessionId: 'sess_prev3', date: yesterday, startTime: '18:00' };
     saveActiveSession(prev, 1, { allowEmpty: true });
     const raw = JSON.parse(localStorage.getItem('he_workout_active_v1') || '{}');
@@ -1052,13 +1053,13 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     // В журнале уже есть запись с id, который `startSession` сгенерирует в этот же тик.
     let clash = startSession('Вчера', 1);
     clash = addExerciseToSession(clash, { id: 'row', name: 'Тяга штанги', pattern: 'pull', muscleGroup: 'back' });
-    clash = logSet(clash, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2 }).session;
+    clash = logSet(clash, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     const clashId = `sess_${now}`;
     saveSessions([{ ...clash, sessionId: clashId, date: yesterday, startTime: '18:00' }]);
 
     let prev = startSession('Вчера', 1);
     prev = addExerciseToSession(prev, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     prev = { ...prev, sessionId: 'sess_prev4', date: yesterday, startTime: '18:00' };
     saveActiveSession(prev, 1, { allowEmpty: true });
     const raw = JSON.parse(localStorage.getItem('he_workout_active_v1') || '{}');
@@ -1086,7 +1087,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     const today = localIsoDate();
     let legacy = startSession('Сегодня', 1);
     legacy = addExerciseToSession(legacy, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-    legacy = logSet(legacy, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    legacy = logSet(legacy, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     // Импорт/старый формат: интервал есть, длительность не записана.
     const record = {
       ...legacy,
@@ -1147,7 +1148,7 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     const ts = yesterday.getTime() + 60_000;
     let retro = startSession('Вчера', 1);
     retro = addExerciseToSession(retro, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-    retro = logSet(retro, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, sourceTs: ts }).session;
+    retro = logSet(retro, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, sourceTs: ts, notes: '' }).session;
     retro.date = yIso;
     saveSessions([retro]);
     expect(loadSessions()[0].exercises[0].sets[0].sourceTs).toBe(ts);

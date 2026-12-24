@@ -372,7 +372,7 @@ describe('safeBack: три явных действия и безопасный �
     trySaveUserProgram(program, 'seed');
     setStep(program, 'params');
     let saveOk = false;
-    const onSave = vi.fn(() => saveOk);
+    const onSave = vi.fn((_note?: string) => saveOk);
     const onBack = vi.fn();
     renderEditor(program, { onSave, onBack });
 

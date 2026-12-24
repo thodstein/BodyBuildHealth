@@ -32,7 +32,7 @@ const plan = (methodology: any, opts: { gh?: number; volumeScheme?: any } = {}) 
   ...(opts.volumeScheme ? { volumeScheme: opts.volumeScheme } : {}),
 } as any);
 
-const exercisesOf = (p: any) =>
+const exercisesOf = (p: any): any[] =>
   (p?.weeks || []).flatMap((w: any) => (w.sessions || []).flatMap((s: any) => (s.exercises || []) as any[]));
 
 describe('методика FST-7 включает схему объёма без отдельного выбора', () => {

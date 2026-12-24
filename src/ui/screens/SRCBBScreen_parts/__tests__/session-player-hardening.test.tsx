@@ -240,8 +240,8 @@ describe('SessionPlayer — продолжение автосохранённо�
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    s = logSet(s, 0, { setNumber: 1, weightKg: 140, reps: 5, rpe: 8, rir: 2 }).session;
-    s = logSet(s, 1, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2 }).session;
+    s = logSet(s, 0, { setNumber: 1, weightKg: 140, reps: 5, rpe: 8, rir: 2, notes: '' }).session;
+    s = logSet(s, 1, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2, notes: '' }).session;
     saveActiveSession(s, 2);
 
     const reversedDay: PlayerDay = {
@@ -276,7 +276,7 @@ describe('SessionPlayer — продолжение автосохранённо�
   it('упражнение вне текущего дня не теряется при продолжении', () => {
     let s = startSession('День 2', 1);
     s = addExerciseToSession(s, { id: 'row', name: 'Тяга в наклоне', pattern: 'horizontal_pull', muscleGroup: 'back' });
-    s = logSet(s, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2 }).session;
+    s = logSet(s, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     saveActiveSession(s, 1);
 
     // В плане текущего дня тяги нет: раньше её подходы просто исчезали вместе с автосейвом.
@@ -299,7 +299,7 @@ describe('SessionPlayer — продолжение автосохранённо�
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    s = logSet(s, 0, { setNumber: 1, weightKg: 100, reps: 8, rpe: 8, rir: 2 }).session;
+    s = logSet(s, 0, { setNumber: 1, weightKg: 100, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     yesterday.setHours(18, 30, 0, 0);
@@ -334,7 +334,7 @@ describe('SessionPlayer — продолжение автосохранённо�
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    s = logSet(s, 0, { setNumber: 1, weightKg: 100, reps: 8, rpe: 8, rir: 2 }).session;
+    s = logSet(s, 0, { setNumber: 1, weightKg: 100, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     saveActiveSession(s, 20); // старый план: 20 подходов
 
     const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
@@ -354,7 +354,7 @@ describe('SessionPlayer — продолжение автосохранённо�
       pattern: 'hinge',
       muscleGroup: 'back',
     });
-    s = logSet(s, 0, { setNumber: 1, weightKg: 85, reps: 6, rpe: 8, rir: 2 }).session;
+    s = logSet(s, 0, { setNumber: 1, weightKg: 85, reps: 6, rpe: 8, rir: 2, notes: '' }).session;
     // Старт 90 минут назад — ровно столько тренировка длилась до последнего автосейва.
     const start = new Date();
     start.setSeconds(0, 0);

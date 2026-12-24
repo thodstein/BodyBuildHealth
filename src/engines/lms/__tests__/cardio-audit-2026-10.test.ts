@@ -39,7 +39,7 @@ describe('P0-1 rebuildCycle — итоги цикла пересчитывают
 
   it('баг: адаптации оставляли корневой totalKkal от сборки (сейчас — сумма недель)', () => {
     const c = base();
-    const before = c.totalKkal;
+    const before = c.totalKcal;
     const adapted = adaptCardioToStrength(c, { acwrZone: 'caution' });
     // Минуты реально урезаны — недели изменились.
     expect(adapted.weeks.some((w, i) => w.totalKcal !== c.weeks[i].totalKcal)).toBe(true);
@@ -54,7 +54,7 @@ describe('P0-1 rebuildCycle — итоги цикла пересчитывают
     expectCycleTotals(pl, 'applyPLCardioTaper');
     const bb = applyBBCardioTaper(c, { showWeek: 8, taperWeeks: 2 });
     expectCycleTotals(bb, 'applyBBCardioTaper');
-    const plan = individualizedTaperPlan({ durationDays: 14, reductionPct: 50, tauDays: 7 });
+    const plan = individualizedTaperPlan();
     const ind = applyIndividualizedTaperToCycle(c, plan, { showWeek: 8 });
     expectCycleTotals(ind.cycle, 'applyIndividualizedTaperToCycle');
   });

@@ -32,8 +32,15 @@ function makeProgram(over: Partial<UserProgram> = {}): UserProgram {
     { week: 2, phase: 'accumulation', deload: false, sessions: [{ id: 's2', name: 'День 2', focus: '', blocks: [] }] },
   ];
   return {
-    meta: { id: 'prog-1', title: 'Программа', direction: 'bb', goal: 'hypertrophy', level: 'intermediate', daysPerWeek: 2, weeks: 2, updatedAt: '2026-01-01T00:00:00.000Z' },
-    bb: { direction: 'bb', weeks, sourceCycleId: null, constraints: { equipment: [] }, progression: { loadStrategy: 'double_progression' } },
+    meta: {
+      id: 'prog-1', title: 'Программа', author: 'test', direction: 'bb', goal: 'hypertrophy', level: 'intermediate',
+      daysPerWeek: 2, weeks: 2, source: 'custom', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    bb: {
+      direction: 'bb', weeks, constraints: { equipment: [] },
+      microcycleTemplate: { daySlots: [] }, volumeBudget: {},
+      progression: { loadStrategy: 'double_progression', deloadProtocol: 'full_rest', intensityTechniques: [] },
+    },
     ...over,
   };
 }
@@ -147,9 +154,9 @@ describe('reapplyDesignToProgram', () => {
   it('переразмечает pl.customWeeks', () => {
     const d = makeDesign([makeBlock('b1', 'peaking', 1, 2)], 2);
     const p = makeProgram({
-      meta: { id: 'prog-pl', title: 'ПЛ', direction: 'pl', goal: 'powerlifting', level: 'intermediate', daysPerWeek: 2, weeks: 2, updatedAt: '2026-01-01T00:00:00.000Z' },
+      meta: { id: 'prog-pl', title: 'ПЛ', author: 'test', direction: 'pl', goal: 'powerlifting', level: 'intermediate', daysPerWeek: 2, weeks: 2, source: 'custom', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' },
       pl: {
-        direction: 'pl', sourceCycleId: null, notes: '', workMax: {},
+        direction: 'pl', sourceCycleId: null, notes: '', workMax: {}, weakPoints: [],
         schedule: [{ sessionIdx: 0, dayOfWeek: 0 }, { sessionIdx: 1, dayOfWeek: 1 }],
         customWeeks: [
           { week: 1, phase: 'accumulation', deload: false, days: [{ name: 'День 1', exercises: [] }] },
@@ -167,7 +174,7 @@ describe('reapplyDesignToProgram', () => {
   it('переразмечает hybrid.bbWeeks', () => {
     const d = makeDesign([makeBlock('b1', 'deload', 1, 2)], 2);
     const p = makeProgram({
-      meta: { id: 'prog-hy', title: 'Hybrid', direction: 'hybrid', goal: 'strength_mass', level: 'intermediate', daysPerWeek: 2, weeks: 2, updatedAt: '2026-01-01T00:00:00.000Z' },
+      meta: { id: 'prog-hy', title: 'Hybrid', author: 'test', direction: 'hybrid', goal: 'strength_mass', level: 'intermediate', daysPerWeek: 2, weeks: 2, source: 'custom', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' },
       hybrid: { direction: 'hybrid', plRef: { sourceCycleId: 'c1', sessionIndices: [0] }, notes: '', bbWeeks: [
         { week: 1, phase: 'accumulation', deload: false, sessions: [] },
         { week: 2, phase: 'accumulation', deload: false, sessions: [] },

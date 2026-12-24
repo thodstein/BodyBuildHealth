@@ -76,7 +76,7 @@ describe('StrengthRemindersCard', () => {
   it('«Включить напоминания» вызывает syncImpl и показывает «Запланировано: 3»', async () => {
     const plan = makePlan('weightlifting');
     const reminders = buildSSReminderPlan(plan);
-    const syncImpl = vi.fn(async (): Promise<SSSyncRemindersResult> => ({
+    const syncImpl = vi.fn(async (_plan: StrengthSportPlan): Promise<SSSyncRemindersResult> => ({
       status: 'scheduled',
       scheduled: 3,
       ids: [1, 2, 3],

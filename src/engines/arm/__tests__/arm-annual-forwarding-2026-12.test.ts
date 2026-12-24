@@ -472,7 +472,7 @@ describe('buildArmBlock (волна 20): review — adaptiveTaper + годова
       } as any,
       OPTS as any,
     );
-    expect(JSON.stringify(adaptive.armPlan.weeks)).toBe(JSON.stringify(cycleOnly.armPlan.weeks));
+    expect(JSON.stringify(adaptive.armPlan!.weeks)).toBe(JSON.stringify(cycleOnly.armPlan!.weeks));
     expect(JSON.stringify(adaptive.weeks)).toBe(JSON.stringify(cycleOnly.weeks));
     const line = ((adaptive.armPlan as any).rationale as string[]).find((l) => l.includes('Адаптивный тейпер'));
     expect(line).toBeTruthy();

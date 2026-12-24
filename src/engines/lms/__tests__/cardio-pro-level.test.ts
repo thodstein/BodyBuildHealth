@@ -8,7 +8,6 @@ import {
   criticalPowerFrom3And12,
   criticalPowerFromEfforts,
   talkTestZone2Ceiling,
-  zonesFromTalkTest,
   personalZones,
   recommendFieldTest,
   validateFieldTestInput,
@@ -108,7 +107,7 @@ describe('PRO A field-tests', () => {
     const z2h = c2.weeks[0].sessions.find(s => s.type === 'zone2')?.targetHr;
     const c0 = buildCardioCycle({ goal: 'health', totalWeeks: 4, age: 30 });
     const z20 = c0.weeks[0].sessions.find(s => s.type === 'zone2')?.targetHr;
-    expect(z2h!.min).toBeGreaterThan(z20!.min);
+    expect(z2h!.min!).toBeGreaterThan(z20!.min!);
     expect(c2.rationale.join(' ')).toMatch(/Жара/);
   });
 });
@@ -501,7 +500,7 @@ describe('PRO prep calibration', () => {
     const hot = buildCardioCycleFromPrep(prepBase, { age: 30, tempC: 32, altitudeM: 1900 });
     const zc = z2Of(cold as unknown as Parameters<typeof z2Of>[0])!;
     const zh = z2Of(hot as unknown as Parameters<typeof z2Of>[0])!;
-    expect(zh.min).toBe(zc.min + 7 + 3);
+    expect(zh.min!).toBe(zc.min! + 7 + 3);
     expect(hot!.rationale.join(' ')).toMatch(/Жара/);
   });
   it('explainCardioChoice честно называет источник зон', () => {

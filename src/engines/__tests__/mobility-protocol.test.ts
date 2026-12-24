@@ -223,8 +223,8 @@ describe('Чек-ины и аналитика', () => {
     expect(latestMobilityCheckin()!.date).toBe('2026-08-12');
   });
   it('mobilityAdherence считает выполненные за 30 дней', () => {
-    upsertMobilityCheckin({ id: '', date: new Date().toISOString().slice(0, 10), done: true, romScore: 4 });
-    upsertMobilityCheckin({ id: '', date: '2020-01-01', done: false, romScore: null });
+    upsertMobilityCheckin({ date: new Date().toISOString().slice(0, 10), done: true, romScore: 4 });
+    upsertMobilityCheckin({ date: '2020-01-01', done: false, romScore: null });
     const a = mobilityAdherence(30);
     expect(a.total).toBe(1);
     expect(a.done).toBe(1);
@@ -268,8 +268,8 @@ describe('Экспорт CSV', () => {
     expect(exportMobilityCheckinsCSV()).toBe('date,session_id,done,rom_score,note');
   });
   it('строки с экранированием', () => {
-    upsertMobilityCheckin({ id: '', date: '2026-08-10', sessionId: 'w_1', done: true, romScore: 4, note: 'хорошо "двигался"' });
-    upsertMobilityCheckin({ id: '', date: '2026-08-12', done: false, romScore: null, note: '' });
+    upsertMobilityCheckin({ date: '2026-08-10', sessionId: 'w_1', done: true, romScore: 4, note: 'хорошо "двигался"' });
+    upsertMobilityCheckin({ date: '2026-08-12', done: false, romScore: null, note: '' });
     const csv = exportMobilityCheckinsCSV();
     const lines = csv.split('\n');
     expect(lines.length).toBe(3);
@@ -320,7 +320,7 @@ describe('Инсайты мобильности', () => {
     const day = new Date();
     for (let i = 0; i < 4; i++) {
       const d = new Date(day); d.setDate(day.getDate() - i);
-      upsertMobilityCheckin({ id: '', date: d.toISOString().slice(0, 10), done: true, romScore: 2 });
+      upsertMobilityCheckin({ date: d.toISOString().slice(0, 10), done: true, romScore: 2 });
     }
     const out = buildMobilityInsights(p);
     expect(out.some(s => s.includes('ROM') && s.includes('жёсткие'))).toBe(true);
@@ -331,7 +331,7 @@ describe('Инсайты мобильности', () => {
     const day = new Date();
     for (let i = 0; i < 4; i++) {
       const d = new Date(day); d.setDate(day.getDate() - i);
-      upsertMobilityCheckin({ id: '', date: d.toISOString().slice(0, 10), done: true, romScore: 4 });
+      upsertMobilityCheckin({ date: d.toISOString().slice(0, 10), done: true, romScore: 4 });
     }
     const out = buildMobilityInsights(p);
     expect(out.some(s => s.includes('последовательность'))).toBe(true);

@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const OK_IMPORT_RESULT = {
+const OK_IMPORT_RESULT: ImportBackupResult = {
   ok: true,
   keysWritten: 1,
   keysRemoved: 0,
@@ -28,7 +28,7 @@ const exportMock = vi.fn(async () => ({
   name: 'health-engine-backup-2026-11-02.json',
   text: '{"app":"health-engine","version":"2.0"}',
 }));
-const importMock = vi.fn(async () => OK_IMPORT_RESULT);
+const importMock = vi.fn(async (_b?: unknown) => OK_IMPORT_RESULT);
 const notifyCancel = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock('../../../../core/data-backup', async (importOriginal) => {
@@ -52,6 +52,7 @@ vi.mock('../../../../core/apk-share', () => ({
 }));
 
 import { saveTextFileApk } from '../../../../core/apk-share';
+import type { ImportBackupResult } from '../../../../core/data-backup';
 import { toastStore, type Toast } from '../../../../core/toast';
 
 const VALID_BACKUP = JSON.stringify({

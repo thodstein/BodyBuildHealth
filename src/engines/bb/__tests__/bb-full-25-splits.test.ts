@@ -13,7 +13,7 @@ describe('BB full 25 splits property', () => {
       const v = validateBBPlan(plan);
       const errs = v.issues.filter(i=>i.level==='error');
       expect(errs, `${pat.id} errors: ${errs.map(e=>e.message).join('; ')}`).toHaveLength(0);
-      const lim = sessionLimitsFor({ level:'intermediate', patternId: pat.id });
+      const lim = sessionLimitsFor({ level:'intermediate' }, { id: pat.id });
       for (const w of plan.weeks) for (const s of w.sessions) {
         const working = s.exercises.filter((e:any)=>!e.warmupActivator && !e.optional);
         expect(working.length, `${pat.id} week${w.week} ${s.sessionTag}`).toBeLessThanOrEqual(lim.maxExercises);

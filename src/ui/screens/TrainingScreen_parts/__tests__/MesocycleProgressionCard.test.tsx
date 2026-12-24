@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LMS_CYCLES, normalizeCycleDirection } from '../../../../data/lms-cycles/lms-cycle-index';
 import { buildLMSPlan, originalCycleWeeks } from '../../../../engines/lms/lms-builder.engine';
-import { sourceWeekColor, summarizeSourceCycleWeeks } from '../MesocycleProgressionCard';
+import { sourceWeekColor, summarizeSourceCycleWeeks, type SourceWeekSnapshot } from '../MesocycleProgressionCard';
 
 describe('PL original mesocycle calendar', () => {
   it('uses the explicit source week count for every PL cycle', () => {
@@ -39,10 +39,10 @@ describe('PL original mesocycle calendar', () => {
   });
 
   it('assigns calendar colors from the original weekly load, not generic phases', () => {
-    const weeks = [
-      { week: 1, volumeSets: 12, intensityPct: 0.45, rir: 3 },
-      { week: 2, volumeSets: 20, intensityPct: 0.75, rir: 2 },
-      { week: 3, volumeSets: 16, intensityPct: 0.9, rir: 1 },
+    const weeks: SourceWeekSnapshot[] = [
+      { week: 1, volumeSets: 12, intensityPct: 0.45, rir: 3, phase: 'base', phaseOrigin: 'inferred' },
+      { week: 2, volumeSets: 20, intensityPct: 0.75, rir: 2, phase: 'base', phaseOrigin: 'inferred' },
+      { week: 3, volumeSets: 16, intensityPct: 0.9, rir: 1, phase: 'base', phaseOrigin: 'inferred' },
     ];
 
     expect(new Set(weeks.map(week => sourceWeekColor(week, weeks))).size).toBe(3);

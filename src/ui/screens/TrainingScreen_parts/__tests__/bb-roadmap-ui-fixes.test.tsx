@@ -164,7 +164,7 @@ describe('BB-Auto Roadmap UI Fixes (Phases 1–5)', () => {
 
   it('InjurySelectCard: opens modal showing Поясница & joint syndromes', () => {
     const { container } = render(
-      React.createElement(InjurySelectCard, { injuries: [{ muscle: 'lower_back', exclude: true }], onChange: noop }),
+      React.createElement(InjurySelectCard, { injuries: [{ muscle: 'lower_back', from: '2020-01-01', exclude: true }], onChange: noop }),
     );
     expect(container.textContent).toContain('Травмы / ограничения (мышцы и суставы)');
     fireEvent.click(screen.getByRole('button'));
@@ -231,7 +231,7 @@ describe('BB-Auto Roadmap UI Fixes (Phases 1–5)', () => {
         bestSplit: undefined,
         phases: [],
         ranked: [],
-        suggestSplitIds: new Set(),
+        suggestSplitIds: new Set<string>(),
         goal: 'mass',
         level: 'intermediate',
         weeks: 6,
@@ -270,9 +270,9 @@ describe('BB-Auto Roadmap UI Fixes (Phases 1–5)', () => {
         setExerciseEdits: noop as any,
         editMode: null,
         setEditMode: noop as any,
-        collapsedDays: new Set(),
+        collapsedDays: new Set<number>(),
         setCollapsedDays: noop as any,
-        collapsedExercises: new Set(),
+        collapsedExercises: new Set<string>(),
         setCollapsedExercises: noop as any,
         bbTrainingFocus: 'hypertrophy',
         bbLevel: 'intermediate',

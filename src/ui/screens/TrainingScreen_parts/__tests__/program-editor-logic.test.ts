@@ -25,7 +25,8 @@ import {
   syncProgramMetaWithBody,
   withPhaseFlags,
 } from '../program-editor-logic';
-import type { PLWeek, UserWeek, TrainingProfile } from '../../../../engines/user-program/user-program.types';
+import type { PLWeek, UserWeek } from '../../../../engines/user-program/user-program.types';
+import type { TrainingProfile } from '../training-profile';
 import { newId } from '../../../../engines/user-program/user-program.types';
 import { createBlank, validateProgram } from '../../../../engines/user-program/program-store';
 

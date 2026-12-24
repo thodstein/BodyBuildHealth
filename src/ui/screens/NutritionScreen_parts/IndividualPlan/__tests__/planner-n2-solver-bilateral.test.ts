@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildDayPlan, type MealPlanInput, PLANNER_CONVERGENCE_PCT } from '../meal-plan-engine';
+import { buildDayPlan, type MealPlanInput } from '../meal-plan-engine';
+import { PLANNER_CONVERGENCE_PCT } from '../day-target-corrector';
 import { FOOD_DB, FOOD_ALLERGEN_DIET } from '../../../../../core/nutrition-database';
 import { resolveDietTypeExclusions } from '../planner-restrictions';
 
@@ -55,13 +56,13 @@ function makeMatrixInput(
     lbmKg: weightKg * (sex === 'male' ? 0.85 : 0.78),
     bodyFatPct: sex === 'male' ? 15 : 22,
     sex,
-    goal,
     goalKcal: kcal,
     goalProteinG: pG,
     goalFatG: fG,
     goalCarbsG: cG,
     mealsCount,
     isTrainingDay: seed % 2 === 1,
+    dayOffset: 0,
     budget: 'medium',
     recipeAssembly: false,
     seed,
@@ -121,7 +122,6 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       lbmKg: 68,
       bodyFatPct: 15,
       sex: 'male',
-      goal: 'fat_loss',
       goalKcal: 2200,
       goalProteinG: 165,
       goalFatG: 70,
@@ -129,6 +129,7 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       mealsCount: 2,
       isTrainingDay: false,
       budget: 'medium',
+      dayOffset: 0,
       recipeAssembly: false,
     };
     const ifPlan = buildDayPlan(ifInp);
@@ -140,7 +141,6 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       lbmKg: 78,
       bodyFatPct: 8,
       sex: 'male',
-      goal: 'mass',
       goalKcal: 2800,
       goalProteinG: 200,
       goalFatG: 50,
@@ -150,6 +150,7 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       fiberCapG: 20,
       lowFiberComposition: true,
       budget: 'medium',
+      dayOffset: 0,
       recipeAssembly: false,
     };
     const peakPlan = buildDayPlan(peakInp);
@@ -162,7 +163,6 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       lbmKg: 62,
       bodyFatPct: 17,
       sex: 'male',
-      goal: 'maintenance',
       goalKcal: 2400,
       goalProteinG: 145,
       goalFatG: 75,
@@ -172,6 +172,7 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       isVegetarian: true,
       excludedIds: veganEx,
       budget: 'medium',
+      dayOffset: 0,
       recipeAssembly: false,
     };
     const veganPlan = buildDayPlan(veganInp);
@@ -187,7 +188,6 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       lbmKg: 64,
       bodyFatPct: 15,
       sex: 'male',
-      goal: 'fat_loss',
       goalKcal: 2000,
       goalProteinG: 160,
       goalFatG: 140,
@@ -196,18 +196,18 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       isTrainingDay: false,
       planType: 'keto',
       budget: 'medium',
+      dayOffset: 0,
       recipeAssembly: false,
     };
     const ketoPlan = buildDayPlan(ketoInp);
     expect(ketoPlan.totals.c).toBeLessThanOrEqual(50);
     expect(bilateralDev(ketoPlan, ketoInp)).toBeLessThanOrEqual(3.05);
 
-    const manualInp: MealPlanInput = {
+    const manualInp: MealPlanInput & { kbjuMode?: string } = {
       weightKg: 82,
       lbmKg: 70,
       bodyFatPct: 14,
       sex: 'male',
-      goal: 'maintenance',
       goalKcal: 2500,
       goalProteinG: 185,
       goalFatG: 75,
@@ -217,6 +217,7 @@ describe('Wave N2 — Product-Mode Bilateral Convergence <= 3.0% & Special Regim
       manualTargetsLocked: true,
       kbjuMode: 'manual' as any,
       budget: 'medium',
+      dayOffset: 0,
       recipeAssembly: false,
     };
     const manualPlan = buildDayPlan(manualInp);

@@ -44,7 +44,7 @@ function Harness({ onResult }: { onResult: (value: ConfirmChoice | boolean) => v
 }
 
 function renderWithProvider() {
-  const onResult = vi.fn<(value: ConfirmChoice | boolean) => void>();
+  const onResult = vi.fn<[value: ConfirmChoice | boolean], void>();
   const utils = render(
     <ConfirmDialogProvider>
       <Harness onResult={onResult} />

@@ -31,7 +31,7 @@ import { buildDayPlan, type MealPlanInput } from '../meal-plan-engine';
 const atwater = (p: number, f: number, c: number) => Math.round(4 * p + 9 * f + 4 * c);
 const dPct = (a: number, b: number) => (b > 0 ? (Math.abs(a - b) / b) * 100 : 0);
 
-function mk(o: Partial<MealPlanInput> & { weightKg: number; goalKcal: number; goalProteinG: number; goalFatG: number; goalCarbsG: number }): MealPlanInput {
+function mk(o: Partial<MealPlanInput> & { weightKg: number; goalKcal: number; goalProteinG: number; goalFatG: number; goalCarbsG: number; goal?: string }): MealPlanInput {
   return {
     lbmKg: Math.round(o.weightKg * 0.85), bodyFatPct: 15, sex: 'male',
     mealsCount: 5, isTrainingDay: true, trainStartMin: 18 * 60, trainDurationMin: 75,

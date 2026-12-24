@@ -24,7 +24,7 @@ describe('PHASES — только фарма-фазы', () => {
     expect(ids).toEqual(['course', 'bridge', 'pct', 'recovery']);
   });
   it('не содержит дублей-целей', () => {
-    const goalIds = new Set(GOALS.map(g => g.id));
+    const goalIds = new Set<string>(GOALS.map(g => g.id));
     const phaseIds = new Set(PHASES.map(p => p.id));
     const overlap = [...phaseIds].filter(id => goalIds.has(id));
     expect(overlap).toEqual([]);

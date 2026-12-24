@@ -54,7 +54,8 @@ describe('Wave BB-5..BB-7 PRO autoreg, express & backfill', () => {
   });
 
   it('compresses a runtime day into Express mode (superset pairs + 60s rest)', () => {
-    const rt = {
+    type ExpressExercise = { name: string; role: string; type: string; restSeconds: number; supersetGroup?: number };
+    const rt: { days: Array<{ exercises: ExpressExercise[] }> } = {
       days: [
         {
           exercises: [

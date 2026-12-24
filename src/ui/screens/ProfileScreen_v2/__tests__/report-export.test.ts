@@ -14,6 +14,14 @@ import {
 } from '../report-export';
 import { applyReportTemplate } from '../report-templates';
 
+/**
+ * Legacy-форма (dateFrom, dateTo, type) поддержана report-export в рантайме,
+ * но публичный тип сужен до meta/periodMode — типизируем её локально.
+ */
+type LegacyPeriodFn = (from: string, to: string, type: 'weekly' | 'monthly', locale?: 'ru' | 'en') => string;
+const reportPeriodLabelLegacy = reportPeriodLabel as unknown as LegacyPeriodFn;
+const reportPeriodSummaryLegacy = reportPeriodSummary as unknown as LegacyPeriodFn;
+
 const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
 function makeReport() {
@@ -114,19 +122,19 @@ describe('report-export — подписи периода', () => {
     expect(reportDaySpan('2026-07-08', '2026-08-07')).toBe(30);
     expect(reportDaySpan('2026-01-01', '2026-04-01')).toBe(90);
     expect(reportDaySpan('2026-02-31', '2026-03-01')).toBeNull();
-    expect(reportPeriodLabel('2026-07-31', '2026-08-07', 'weekly')).toBe('Неделя 7д');
-    expect(reportPeriodLabel('2026-07-08', '2026-08-07', 'monthly')).toBe('Месяц 30д');
-    expect(reportPeriodLabel('2026-01-01', '2026-04-01', 'monthly')).toBe('Период 90д');
-    expect(reportPeriodLabel('2026-06-01', '2026-07-15', 'monthly')).toBe(
+    expect(reportPeriodLabelLegacy('2026-07-31', '2026-08-07', 'weekly')).toBe('Неделя 7д');
+    expect(reportPeriodLabelLegacy('2026-07-08', '2026-08-07', 'monthly')).toBe('Месяц 30д');
+    expect(reportPeriodLabelLegacy('2026-01-01', '2026-04-01', 'monthly')).toBe('Период 90д');
+    expect(reportPeriodLabelLegacy('2026-06-01', '2026-07-15', 'monthly')).toBe(
       'Произвольный период · 01.06.2026 — 15.07.2026',
     );
-    expect(reportPeriodLabel('', '', 'weekly')).toBe('Неделя 7д');
-    expect(reportPeriodLabel('', '', 'monthly')).toBe('Месяц 30д');
-    expect(reportPeriodSummary('2026-07-31', '2026-08-07', 'weekly')).toBe('Неделя 7д · 2026-07-31 — 2026-08-07');
-    expect(reportPeriodSummary('2026-06-01', '2026-07-15', 'monthly')).toBe(
+    expect(reportPeriodLabelLegacy('', '', 'weekly')).toBe('Неделя 7д');
+    expect(reportPeriodLabelLegacy('', '', 'monthly')).toBe('Месяц 30д');
+    expect(reportPeriodSummaryLegacy('2026-07-31', '2026-08-07', 'weekly')).toBe('Неделя 7д · 2026-07-31 — 2026-08-07');
+    expect(reportPeriodSummaryLegacy('2026-06-01', '2026-07-15', 'monthly')).toBe(
       'Произвольный период · 01.06.2026 — 15.07.2026',
     );
-    expect(reportPeriodSummary('', '', 'monthly')).toBe('Месяц 30д');
+    expect(reportPeriodSummaryLegacy('', '', 'monthly')).toBe('Месяц 30д');
   });
 
   it('явный periodMode отличает произвольные 7/14/30/90 дней от пресетов', () => {
@@ -309,7 +317,7 @@ describe('report-export — XLSX (SheetJS)', () => {
         }
       }
     }
-    const all = wb.SheetNames.map((name) => JSON.stringify(rowsOf(wb, name))).join('\n');
+    const all = wb.SheetNames.map((name: string) => JSON.stringify(rowsOf(wb, name))).join('\n');
     expect(all).toContain("'=1+1");
     expect(all).toContain("'+cmd");
     expect(all).toContain("'@SUM");

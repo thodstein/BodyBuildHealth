@@ -44,9 +44,9 @@ function seedSession(i: number): WorkoutSession {
 
 /** Полноценная сессия с одним подходом — годится и для живой, и для завершённой. */
 function mkSession(): WorkoutSession {
-  const s = startSession('Test');
+  const s = startSession('Test', 1);
   const withEx = addExerciseToSession(s, { id: 'bench_bar', name: 'Bench', pattern: 'push', muscleGroup: 'chest' });
-  return logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+  return logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
 }
 
 const fullHistory = () => Array.from({ length: MAX_STORED_SESSIONS }, (_, i) => seedSession(i));

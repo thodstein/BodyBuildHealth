@@ -16,7 +16,7 @@ const share = vi.hoisted(() => ({
   printHtmlApk: vi.fn(async () => 'saved' as const),
   saveTextFileApk: vi.fn(async () => 'saved' as const),
   saveCsvApk: vi.fn(async () => 'saved' as const),
-  copyOrShareText: vi.fn(async () => 'copied' as const),
+  copyOrShareText: vi.fn(async (..._args: unknown[]) => 'copied' as const),
 }));
 
 vi.mock('../../../../core/apk-share', async (importOriginal) => {

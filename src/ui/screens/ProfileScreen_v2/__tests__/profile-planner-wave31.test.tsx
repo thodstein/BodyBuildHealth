@@ -46,7 +46,9 @@ afterEach(() => {
 });
 
 const q = (c: HTMLElement, sel: string): HTMLElement => c.querySelector(sel) as HTMLElement;
-const seed = (s: CoachPlannerStore): void => writeCoachPlanner(localStorage, s);
+const seed = (s: CoachPlannerStore): void => {
+  writeCoachPlanner(localStorage, s);
+};
 const add = (
   s: CoachPlannerStore,
   id: string,

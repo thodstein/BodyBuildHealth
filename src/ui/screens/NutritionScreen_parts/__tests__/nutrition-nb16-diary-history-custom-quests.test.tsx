@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
-import { readDiaryV2, writeDiaryV2 } from '../diary-storage-v2';
+import { readDiaryV2, writeDiaryV2, type DiaryData } from '../diary-storage-v2';
 import { saveCustomTargets } from '../../../../engines/meal-custom-food';
 import { addFavorite } from '../diary/food-favorites';
 import { NutritionDiary } from '../NutritionDiary';
@@ -77,7 +77,7 @@ describe('Wave NB16 — Diary History Search, Item Clone, Dynamic Quests, Custom
           Обед: [{ name: 'Индейка с рисом', kcal: 1850, p: 145, f: 40, c: 220, fiber: 29, qty: 500 }],
         },
       },
-    });
+    } as unknown as DiaryData);
     localStorage.setItem('he_water_log', JSON.stringify([{ date: today, amountMl: 2500 }]));
 
     render(<DailyQuests />);

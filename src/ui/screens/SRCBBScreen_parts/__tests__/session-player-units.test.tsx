@@ -32,10 +32,11 @@ import { _resetProfileModuleStateForTests } from '../../../../core/profile-manag
 import { getProfileUnits } from '../../../../core/profile-units';
 import type { StrengthLogEntry, WorkoutLog } from '../../../../core/types';
 import * as nativeBridge from '../../../../core/native-bridge';
+import type { NativeDictationHandlers } from '../../../../core/speech-native';
 
 const speechMock = vi.hoisted(() => ({
   nativeSpeak: vi.fn(async () => true),
-  nativeStartDictation: vi.fn(async () => true),
+  nativeStartDictation: vi.fn(async (_lang: string, _handlers: NativeDictationHandlers) => true),
   nativeStopDictation: vi.fn(async () => {}),
 }));
 

@@ -51,7 +51,7 @@ describe('diary-storage — запись и кап', () => {
     }
     many.sort((a, b) => a.date.localeCompare(b.date)); // ASC — как quick-add пути
     saveDiaryEntries('he_x', many);
-    const loaded = readDiaryEntries('he_x');
+    const loaded = readDiaryEntries<{ date: string }>('he_x');
     expect(loaded.length).toBe(365);
     expect(loaded[0].date).toBe('2025-01-499');
     expect(loaded[364].date).toBe('2025-01-135');

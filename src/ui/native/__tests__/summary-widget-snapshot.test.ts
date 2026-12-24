@@ -267,6 +267,7 @@ describe('collectSummary / summary_json', () => {
     const ok = await syncSummaryWidget({
       version: 1,
       updatedAt: Date.now(),
+      units: 'metric',
       goalSessionsPerWeek: 99,
       streakWeeks: 999,
       restDaysThisWeek: 9,

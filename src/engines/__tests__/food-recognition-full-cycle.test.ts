@@ -12,6 +12,7 @@ import {
 import { processUploadedFile } from '../../core/ocr-engine';
 import { aggregateDiaryMicros } from '../../ui/screens/NutritionScreen_parts/diary-storage';
 import type { DiaryMealItem, DiaryDay, DiaryData } from '../../ui/screens/NutritionScreen_parts/diary-storage';
+import type { DiaryItem } from '../../ui/screens/NutritionScreen_parts/types';
 
 /**
  * Replicates `convertOCRItems` from NutritionDiary.tsx.

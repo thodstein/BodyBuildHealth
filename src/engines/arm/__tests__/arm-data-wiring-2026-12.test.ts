@@ -347,7 +347,7 @@ describe('волна 20 · mevCalibration: цель/MEV-floor/диагности
       bodyFat: 30,
       mevCalibration: raisedHigh,
     });
-    const mrv = Number(reduced.mrvByMuscle.wrist_flexors);
+    const mrv = Number(reduced.mrvByMuscle!.wrist_flexors);
     expect(mrv).toBeLessThan(16);
     const vt = (reduced.volumeTargets as any).wrist_flexors;
     expect(vt.mev).toBe(mrv);
@@ -355,7 +355,7 @@ describe('волна 20 · mevCalibration: цель/MEV-floor/диагности
     expect(vt.targetSets).toBeLessThanOrEqual(mrv);
     // Контроль: без сниженного восстановления MRV выше, и MEV тоже клампится эффективным MRV.
     const normal = make({ technique: 'balanced', mevCalibration: raisedHigh });
-    const normalMrv = Number(normal.mrvByMuscle.wrist_flexors);
+    const normalMrv = Number(normal.mrvByMuscle!.wrist_flexors);
     expect(mrv).toBeLessThan(normalMrv);
     expect((normal.volumeTargets as any).wrist_flexors.mev).toBeLessThanOrEqual(normalMrv);
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyTaperToFinalWeeks, type BBPlan } from '../bb-autocoach.engine';
+import { applyTaperToFinalWeeks } from '../bb-autocoach.engine';
+import type { BBPlan } from '../bb-types';
 import { buildBBPlan } from '../bb-builder.engine';
 
 /**

@@ -34,7 +34,7 @@ function logged(): WorkoutSession {
     pattern: 'horizontal_push',
     muscleGroup: 'chest',
   });
-  return logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+  return logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
 }
 
 /** Сессия-заполнитель с уникальной датой: `i`-й день от 2020-01-01. */
@@ -154,10 +154,10 @@ describe('logSet — RIR в шкале 0…10', () => {
       muscleGroup: 'chest',
     });
 
-    const high = logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 0, rir: 20 }).session;
+    const high = logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 0, rir: 20, notes: '' }).session;
     expect(high.exercises[0].sets[0].rir).toBe(10);
 
-    const low = logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: -5 }).session;
+    const low = logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: -5, notes: '' }).session;
     expect(low.exercises[0].sets[0].rir).toBe(0);
   });
 });

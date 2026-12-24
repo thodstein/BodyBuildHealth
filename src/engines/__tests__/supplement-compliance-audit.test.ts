@@ -53,6 +53,8 @@ describe('supplement-compliance.engine', () => {
     ];
     localStorage.setItem(DIARY_KEY, JSON.stringify(entries));
     const result = computeCompliance(7, ['agmatine', 'nac'], new Date(2026, 7, 2, 12, 0, 0));
+    expect(result.today).not.toBeNull();
+    if (!result.today) throw new Error('result.today is null');
     expect(result.today.date).toBe('2026-08-02');
     const day = result.weeks.flatMap((w) => w.days).find((d) => d.date === '2026-08-02');
     expect(day?.adherence).toBe(100);
@@ -197,6 +199,8 @@ describe('supplement-compliance.engine', () => {
   it('F-01: свежий план не размазывает знаменатель на все 7 дней', () => {
     localStorage.setItem(DIARY_KEY, JSON.stringify([makeEntry(localDate(0), { a: { taken: true } })]));
     const result = computeCompliance(7, ['a', 'b'], NOW);
+    expect(result.today).not.toBeNull();
+    if (!result.today) throw new Error('result.today is null');
     expect(result.today.total).toBe(2);
     expect(result.today.taken).toBe(1);
     expect(result.today.adherence).toBe(50);
@@ -222,6 +226,8 @@ describe('supplement-compliance.engine', () => {
     const entries = [makeEntry(localDate(0), { x: { taken: true }, y: { taken: false } })];
     localStorage.setItem(DIARY_KEY, JSON.stringify(entries));
     const result = computeCompliance(7, [], NOW);
+    expect(result.today).not.toBeNull();
+    if (!result.today) throw new Error('result.today is null');
     expect(result.today.total).toBe(2);
     expect(result.today.taken).toBe(1);
     expect(result.today.adherence).toBe(50);
@@ -236,6 +242,8 @@ describe('supplement-compliance.engine', () => {
     ];
     localStorage.setItem(DIARY_KEY, JSON.stringify(entries));
     const result = computeCompliance(7, ['a'], NOW);
+    expect(result.today).not.toBeNull();
+    if (!result.today) throw new Error('result.today is null');
     expect(result.today.date).toBe(localDate(0));
     expect(result.today.taken).toBe(0); // сегодня не отмечено — честный 0, а не вчерашний день
     expect(result.streak).toBe(0);
@@ -261,6 +269,8 @@ describe('supplement-compliance.engine', () => {
       ]),
     );
     const result = computeCompliance(7, ['a'], NOW);
+    expect(result.today).not.toBeNull();
+    if (!result.today) throw new Error('result.today is null');
     expect(result.today.total).toBe(2);
     expect(result.today.taken).toBe(1);
     expect(result.today.adherence).toBe(50);
@@ -275,6 +285,8 @@ describe('supplement-compliance.engine', () => {
     ];
     localStorage.setItem(DIARY_KEY, JSON.stringify(entries));
     const result = computeCompliance(7, ['agmatine', 'nac'], NOW, 'latest');
+    expect(result.today).not.toBeNull();
+    if (!result.today) throw new Error('result.today is null');
     expect(result.today.date).toBe('2026-08-02');
     expect(result.today.adherence).toBe(100);
     expect(result.streak).toBe(1);

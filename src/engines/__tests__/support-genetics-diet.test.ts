@@ -17,7 +17,8 @@ import type { PlanSubstance, CalculatorState } from '../support-plan/types';
 const ps = (id: string, name: string, doseMg: number): PlanSubstance => ({
   id, name, doseMg, doseDisplay: `${doseMg} мг`, timing: 'с едой', category: ['supplement'],
   tier: 'standard', targetSystems: [], comment: '', mechanismReason: '', kind: 'supplement',
-} as PlanSubstance);
+  fromJoint: false, fromBoost: false, fromNeuro: false,
+});
 
 describe('🧬 генетика — PlanSubstance', () => {
   it('опции нет/пустая → ТОТ ЖЕ объект (байт-в-байт)', () => {
@@ -100,7 +101,7 @@ describe('🧬🍽 RecommendedSub (Calc.mapper finalRec)', () => {
     const subs = [rs('iron_bisglycinate'), rs('folate'), rs('nac')];
     const { subs: out, notes } = applyGeneticsToRecSubs(subs, { hfe: 'h63d', mthfr: 'c677t' });
     expect(out.map((s: any) => s.substanceId)).toEqual(['folate', 'nac']);
-    expect(out.find((s: any) => s.substanceId === 'folate').reason).toContain('метилфолат');
+    expect(out.find((s: any) => s.substanceId === 'folate')?.reason).toContain('метилфолат');
     expect(notes).toHaveLength(2);
   });
 

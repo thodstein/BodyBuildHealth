@@ -131,6 +131,9 @@ describe('Л8: labs-indices — женские нормы в индексах (�
     const { computeLabIndices } = await import('../labs-indices.engine');
     const male = computeLabIndices(altLab, 'male');
     const fem = computeLabIndices(altLab, 'female');
+    expect(fem.hepaticStress).not.toBeNull();
+    expect(male.hepaticStress).not.toBeNull();
+    if (fem.hepaticStress === null || male.hepaticStress === null) throw new Error('hepaticStress is null');
     expect(fem.hepaticStress).toBeGreaterThan(male.hepaticStress);
     expect(JSON.stringify(computeLabIndices(altLab))).toBe(JSON.stringify(male));
   });

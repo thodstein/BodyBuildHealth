@@ -101,7 +101,7 @@ describe('arm TOP wave-5 deep', () => {
   it('инвариант sets===workSets после finalize на матрице (балансные добивки)', () => {
     const pats = ['arm_4_upper_lower', 'arm_3_full', 'arm_2_table_support', 'arm_5_specialized'];
     for (const patternId of pats) {
-      for (const technique of ['hook', 'toproll', 'press', 'balanced']) {
+      for (const technique of ['hook', 'toproll', 'press', 'balanced'] as const) {
         for (const level of ['beginner', 'intermediate', 'advanced']) {
           const p: any = buildArmPlan({
             discipline: 'armwrestling',

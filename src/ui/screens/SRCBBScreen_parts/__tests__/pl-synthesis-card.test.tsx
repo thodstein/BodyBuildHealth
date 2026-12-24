@@ -14,7 +14,7 @@ import type { LMSBuildOutput } from '../../../../engines/lms/lms-builder.engine'
 const PM = { Присед: 150, 'Жим лежа': 110, 'Становая тяга': 180 };
 
 function renderCard(overrides: Partial<React.ComponentProps<typeof PLSynthesisCard>> = {}) {
-  const onApply = vi.fn<(out: LMSBuildOutput) => void>();
+  const onApply = vi.fn<[LMSBuildOutput], void>();
   const onModeChange = vi.fn();
   const utils = render(
     <PLSynthesisCard
@@ -99,7 +99,7 @@ describe('PLSynthesisCard', () => {
   });
 
   it('сезон по нескольким стартам: кнопка в обычном режиме, расчёт и применение', () => {
-    const onApply = vi.fn<(out: LMSBuildOutput) => void>();
+    const onApply = vi.fn<[LMSBuildOutput], void>();
     render(
       <PLSynthesisCard
         level="KMS-MS"

@@ -12,6 +12,7 @@ import {
   type FemaleLayerSub,
 } from '../female-support-layer';
 import { generatePCTPlan, type PCTOptions } from '../pct-planner.engine';
+import type { SupportRecommendation, MapperCtx } from '../tz-mapper-engine';
 
 const baseCtx = {
   sex: 'female' as const,
@@ -30,7 +31,7 @@ const baseCtx = {
   symptoms: [],
   pedRisk: {},
   femaleFlags: [],
-};
+} as unknown as MapperCtx;
 
 const baseRec = {
   subs: [],
@@ -38,7 +39,7 @@ const baseRec = {
   protocolWarnings: [],
   femaleLayer: undefined,
   pedRisk: {},
-};
+} as unknown as SupportRecommendation;
 
 describe('female-support-layer: расширенный набор', () => {
   it('FEMALE_LAYER_SUBS содержит 6 позиций (vitex, inositol, folate, B6, astaxanthin, probiotics)', () => {

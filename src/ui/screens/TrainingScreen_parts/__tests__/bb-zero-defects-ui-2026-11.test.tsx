@@ -23,7 +23,6 @@ import { buildBBPlanReportText } from '../../../../engines/bb/bb-report.engine';
 import { getBBSuggestions } from '../bb-compat';
 import { buildBBPlan } from '../../../../engines/bb/bb-builder.engine';
 import { calcBBPlanMetrics } from '../../../../engines/bb/bb-metrics.engine';
-import { buildBBPlanReportText } from '../../../../engines/bb/bb-report.engine';
 import { EXERCISE_CATALOG } from '../../../../core/exercise-catalog';
 import { clearBBCatalogIndex } from '../../../../engines/bb/bb-catalog-index';
 import * as planQualityEngine from '../../../../engines/plan-quality.engine';

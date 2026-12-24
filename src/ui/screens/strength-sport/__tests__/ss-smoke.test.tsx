@@ -46,7 +46,9 @@ describe('ТА/стронг UI smoke', () => {
     expect(popupHtml).toContain('aria-haspopup="dialog"');
     expect(popupHtml).toContain('A');
 
-    const chipHtml = renderToStaticMarkup(React.createElement(ChipToggle, { active: true, onClick: () => {} }, 'Чип'));
+    const chipHtml = renderToStaticMarkup(
+      React.createElement(ChipToggle, { active: true, onClick: () => {}, children: 'Чип' }, 'Чип'),
+    );
     expect(chipHtml).toContain('aria-pressed="true"');
     expect(chipHtml).toContain('Чип');
   });

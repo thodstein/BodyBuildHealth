@@ -1189,7 +1189,7 @@ describe('масло — порцией, а не «5 г в тарелке» (QG1
       const n = oilNotes(d)[0];
       const m = n.match(/мелких масляных пунктов (\d+) → (\d+)/);
       const claimed = Number(m ? m[2] : NaN);
-      const fact = smallOils(d).length;
+      const fact = tinyOils(d).length;
       if (!Number.isFinite(claimed) || claimed !== fact) bad.push(`${d.id}: нота «→ ${claimed}», факт ${fact}`);
     }
     expect(bad.slice(0, 5).join(' | ')).toBe('');

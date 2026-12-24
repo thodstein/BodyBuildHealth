@@ -71,7 +71,7 @@ describe('Экспорт цикла несёт дисциплину', () => {
     for (const tpl of CARDIO_CYCLES) {
       const eq = tpl.preset.equipment?.[0];
       if (!eq || !expected[eq]) continue;
-      const c = buildCardioCycle({ ...tpl.preset, id: tpl.id, startDate: '2026-01-05' });
+      const c = buildCardioCycle({ ...tpl.preset, id: tpl.meta.id, startDate: '2026-01-05' });
       expect(buildCardioTcx(c)).toContain(`Sport="${expected[eq]}"`);
       checked[eq] = (checked[eq] ?? 0) + 1;
     }

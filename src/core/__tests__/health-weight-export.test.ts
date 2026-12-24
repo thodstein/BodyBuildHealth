@@ -55,7 +55,10 @@ describe('exportWeightToHealth', () => {
 
   it('в APK: запрашивает write:weight, сохраняет по одному замеру (кг), сортирует и клипает max', async () => {
     const requestAuthorization = vi.fn(async () => ({ writeAuthorized: ['weight'], writeDenied: [] }));
-    const saveSample = vi.fn(async () => undefined);
+    const saveSample = vi.fn(
+      async (_sample: { dataType: string; value: number; unit: string; startDate: string; endDate: string }) =>
+        undefined,
+    );
     (window as any).Capacitor = {
       getPlatform: () => 'android',
       Plugins: { Health: { requestAuthorization, saveSample } },

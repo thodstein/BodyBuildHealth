@@ -27,7 +27,7 @@ function mk(w: number, kcal: number, p: number, f: number, c: number, meals = 5)
     excludedIds: new Set<string>(), allergenTags: new Set<string>(), budget: 'medium',
     dayOffset: 2, cyclePhase: 'none', variety: 'medium', quality: 'full', randomSalt: 2,
     goal: 'mass', wakeTime: '08:00', bedTime: '23:00',
-  } as MealPlanInput;
+  } as unknown as MealPlanInput;
 }
 
 describe('§8.106 ккал = 4Б + 9Ж + 4У: макросы не переписываются', () => {

@@ -75,8 +75,8 @@ describe('🍽 dietCoverage ВКЛ', () => {
 
     // заметка движка + проценты покрытия
     expect(on.dietCoverageNotes).toHaveLength(1);
-    expect(on.dietCoverageNotes[0]).toContain('покрыто питанием');
-    expect(on.dietCoverage.find((c) => c.key === 'fiberG')?.state).toBe('covered');
+    expect(on.dietCoverageNotes![0]).toContain('покрыто питанием');
+    expect(on.dietCoverage!.find((c) => c.key === 'fiberG')?.state).toBe('covered');
   });
 
   it('клетчатка из реальной формы дневника (micros.fiber_g) тоже считается', () => {
@@ -91,7 +91,7 @@ describe('🍽 dietCoverage ВКЛ', () => {
     );
     const on = runSupportUnified(pctState({ dietCoverage: true }));
 
-    expect(on.dietCoverage.find((c) => c.key === 'fiberG')?.state).toBe('covered');
+    expect(on.dietCoverage!.find((c) => c.key === 'fiberG')?.state).toBe('covered');
     expect(on.substances.find((s) => s.id === 'fiber')?.note).toContain('120%');
   });
 
@@ -101,7 +101,7 @@ describe('🍽 dietCoverage ВКЛ', () => {
 
     expect(on.substances.find((s) => s.id === 'fiber')?.note).toBeUndefined();
     expect(on.dietCoverageNotes).toEqual([]);
-    expect(on.dietCoverage.find((c) => c.key === 'fiberG')?.state).toBe('insufficient');
+    expect(on.dietCoverage!.find((c) => c.key === 'fiberG')?.state).toBe('insufficient');
   });
 
   it('позиция вне нутриентов не меняется (NAC: ни note, ни новых полей)', () => {
@@ -121,7 +121,7 @@ describe('🍽 dietCoverage ВКЛ', () => {
     const on = runSupportUnified(pctState({ dietCoverage: true }));
 
     expect(on.dietCoverage).toHaveLength(7);
-    expect(on.dietCoverage.every((c) => c.state === 'unknown' && c.intake === null && c.ratio === null)).toBe(true);
+    expect(on.dietCoverage!.every((c) => c.state === 'unknown' && c.intake === null && c.ratio === null)).toBe(true);
     expect(on.dietCoverageNotes).toEqual([]);
     expect(on.substances.some((s) => (s as any).note?.includes('покрыто питанием'))).toBe(false);
   });
@@ -133,7 +133,7 @@ describe('🍽 dietCoverage на битом дневнике', () => {
     const on = runSupportUnified(pctState({ dietCoverage: true }));
     // Битый дневник — это «нет данных», а не повод упасть или подставить нули.
     expect(on.error).toBeUndefined();
-    expect(on.dietCoverage.every((c) => c.state === 'unknown' && c.intake === null)).toBe(true);
+    expect(on.dietCoverage!.every((c) => c.state === 'unknown' && c.intake === null)).toBe(true);
     expect(on.substances.some((s) => (s as any).note?.includes('покрыто питанием'))).toBe(false);
   });
 });

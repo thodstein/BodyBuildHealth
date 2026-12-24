@@ -125,7 +125,7 @@ describe('выполнение недели', () => {
     expect(r.previous.state).toBe('behind');
     expect(r.previous.done).toBe(1);
     expect(r.previous.planned).toBe(3);
-    expect(r.previous.attention).toBeUndefined();
+    expect('attention' in r.previous).toBe(false);
     // Текущая неделя только началась — оценивать нечего.
     expect(r.state).toBe('in-progress');
   });

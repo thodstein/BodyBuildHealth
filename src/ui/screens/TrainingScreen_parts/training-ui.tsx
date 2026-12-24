@@ -281,13 +281,15 @@ export type PlannerStepDef = { id: string; label: string };
 export const PLANNER_STEP_NAV: React.CSSProperties = {
   background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
   borderRadius: 14, padding: '4px 6px', marginBottom: 8, display: 'flex', gap: 4,
+  flexWrap: 'nowrap', minWidth: 0,
   overflowX: 'auto', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch',
   alignItems: 'center',
 };
 
 /** Внешняя обёртка ленты (как в ББ-авто). */
 export const PLANNER_STEP_NAV_WRAP: React.CSSProperties = {
-  display: 'flex', gap: 4, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center',
+  display: 'flex', gap: 4, marginBottom: 10, flexWrap: 'nowrap', alignItems: 'center',
+  minWidth: 0,
 };
 
 /** Вертикальный разделитель между группами шагов. */

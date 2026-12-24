@@ -6,12 +6,12 @@
  * «+20% объёма». Стало: в дословном режиме текст честный, математика — прежняя.
  */
 import { describe, it, expect } from 'vitest';
-import { buildLMSPlan, originalCycleWeeks } from '../lms-builder.engine';
+import { buildLMSPlan, originalCycleWeeks, type LMSBuildInput } from '../lms-builder.engine';
 import { CYCLE_01 } from '../../../data/lms-cycles/cycle-01';
 
 const pmMap = { 'Присед': 150, 'Жим лежа': 110, 'Становая тяга': 180 };
 const base = { template: CYCLE_01, pmMap, fallbackPm: 80, weeksOverride: originalCycleWeeks(CYCLE_01) } as const;
-const tune = { volumeGoal: 'mrv', focusLift: 'bench', weakPoints: ['chest'] } as const;
+const tune: Pick<LMSBuildInput, 'volumeGoal' | 'focusLift' | 'weakPoints'> = { volumeGoal: 'mrv', focusLift: 'bench', weakPoints: ['chest'] };
 
 describe('rationale: снапшот честности в faithful-режиме', () => {
   it('faithful: нет обещания «+20% объёма», есть пометка «не применяется» и «ассистенты сверху»', () => {

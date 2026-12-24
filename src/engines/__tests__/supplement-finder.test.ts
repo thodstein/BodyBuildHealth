@@ -90,7 +90,6 @@ describe('supplement-finder.engine', () => {
         baseIds: [],
         targetSize: 5,
         autoFill: true,
-        maxResults: 20,
       };
       const result = buildStack(query);
       expect(result.stack).toBeInstanceOf(Array);

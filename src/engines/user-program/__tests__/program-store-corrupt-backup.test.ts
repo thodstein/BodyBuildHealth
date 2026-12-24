@@ -99,7 +99,7 @@ describe('deleteRevision — match по ts+note', () => {
       { ts: 't1', note: 'a' },
       { ts: 't3', note: 'c' },
     ]);
-    expect(loadUserPrograms()[0].meta.revisions.map((rev) => rev.note)).toEqual(['a', 'c']);
+    expect(loadUserPrograms()[0]!.meta.revisions!.map((rev) => rev.note)).toEqual(['a', 'c']);
   });
 
   it('совпадение не найдено → null и хранилище не тронуто', () => {

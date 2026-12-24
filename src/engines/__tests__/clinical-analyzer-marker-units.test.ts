@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeClinicalRisks } from '../clinical-analyzer.engine';
+import { analyzeClinicalRisks, type ClinicalAnalysisInput } from '../clinical-analyzer.engine';
 
 /**
  * Проход 199: клинический анализатор читает число в единице своего реестра.
@@ -13,7 +13,12 @@ import { analyzeClinicalRisks } from '../clinical-analyzer.engine';
  * `HCT`. Это один анализ, и панель эритроцитоза должна читать оба имени.
  */
 
-const base = { compounds: [], tWeeks: 1, weeksSinceLab: 0, genetics: [] } as const;
+const base: Pick<ClinicalAnalysisInput, 'compounds' | 'tWeeks' | 'weeksSinceLab' | 'genetics'> = {
+  compounds: [],
+  tWeeks: 1,
+  weeksSinceLab: 0,
+  genetics: [],
+};
 
 const acne = (markers: Parameters<typeof analyzeClinicalRisks>[0]['markers']) =>
   analyzeClinicalRisks({ ...base, markers }).results.find((r) => r.pathologyId === 'acne');

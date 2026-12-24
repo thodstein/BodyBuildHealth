@@ -28,7 +28,7 @@ describe('training runtime bridge', () => {
     expect(sessions).toHaveLength(1);
     expect(sessions?.[0].source).toBe('BB');
     expect(sessions?.[0].weekNumber).toBe(3);
-    expect(sessions?.[0].exercises[0].sets.map((set) => set.weightKg)).toEqual([80, 82.5]);
+    expect(sessions?.[0].exercises[0].sets.map((set: { weightKg: number }) => set.weightKg)).toEqual([80, 82.5]);
     expect(sessions?.[0].totalSets).toBe(2);
   });
 

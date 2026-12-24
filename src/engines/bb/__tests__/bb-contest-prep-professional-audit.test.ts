@@ -21,15 +21,16 @@ import {
   serializeBBContestPrepPlan,
   shiftBBContestPrepShowDate,
   type BBContestPrepConfig,
+  type BuildPrepPlanOpts,
   type TestPeakWeekResult,
 } from '../bb-contest-prep.engine';
 import { isoAddDays, isoToday } from '../bb-contest-prep.engine';
-import { bbRir, normalizeWeekMrv } from '../bb-builder.engine';
+import { bbRir, normalizeWeekMrv, type BBSession } from '../bb-builder.engine';
 import { applyPostPhaseProcessing } from '../bb-autocoach.engine';
 import { convertCycleToBBPlan } from '../cycle-to-plan';
 import { CYCLE_BB_01 } from '../../../data/lms-cycles/cycle-bb-01';
 
-function baseConfig(overrides: Partial<BBContestPrepConfig> = {}): BBContestPrepConfig {
+function baseConfig(overrides: Partial<BBContestPrepConfig> & Pick<BuildPrepPlanOpts, 'currentCalories' | 'stepsPerDay' | 'cardioMinutesPerWeek' | 'targetRatePctPerWeek'> = {}): BBContestPrepConfig {
   return {
     sex: 'male',
     category: 'mens_physique',
@@ -147,9 +148,9 @@ describe('BB contest prep professional audit contracts', () => {
     const plan = buildBBContestPrepPlan(baseConfig());
     const first = saveTestPeakWeekResult(plan.id, plan.showDate, trialResult(plan.id).responses, 0);
     const second = saveTestPeakWeekResult(plan.id, plan.showDate, trialResult(plan.id).responses, 0);
-    expect(latestTestPeakWeek(plan.id)?.id).toBe(second.id);
-    expect(latestTestPeakWeek(plan.id)?.id).not.toBe(first.id);
-    expect(localStorage.getItem(TEST_PEAK_WEEK_STORAGE_KEY)).toContain(second.id);
+    expect(latestTestPeakWeek(plan.id)?.id).toBe(second!.id);
+    expect(latestTestPeakWeek(plan.id)?.id).not.toBe(first!.id);
+    expect(localStorage.getItem(TEST_PEAK_WEEK_STORAGE_KEY)).toContain(second!.id);
   });
 
   it('keeps a stable plan path independent from direct peak API', () => {
@@ -231,7 +232,10 @@ describe('BB contest prep professional audit contracts', () => {
   });
 
   it('BB-MRV-01/02: final caps and cycle conversion preserve the typed course flag', () => {
-    const session = (onCourse: boolean) => ({
+    const session = (onCourse: boolean): BBSession => ({
+      day: 1,
+      weekOffset: 0,
+      character: 'тяж',
       exercises: [{
         muscle: 'chest', name: 'Жим штанги лёжа', role: 'primary', character: 'тяж', sets: 6,
         repsRange: [6, 10], rir: 2,
@@ -292,7 +296,7 @@ describe('BB contest prep professional audit contracts', () => {
     const prepped = applyContestPrepToBBPlan(bbPlanFixture(3), baseConfig(), { prepWeeks: 5, taperWeeks: 2 });
     const extended = extendBBPlanPreparation(prepped, 2);
     expect(extended.weeks.length).toBe(5);
-    expect(extended.contestPrep?.phases.some(phase => phase.key === 'preparation')).toBe(true);
+    expect((extended.contestPrep as { phases?: Array<{ key: string }> } | undefined)?.phases?.some(phase => phase.key === 'preparation')).toBe(true);
     const moved = shiftBBContestPrepShowDate(buildBBContestPrepPlan(baseConfig()), isoAddDays(baseConfig().showDate, 7));
     expect(moved.plan.showDate).toBe(isoAddDays(baseConfig().showDate, 7));
     localStorage.setItem(TEST_PEAK_WEEK_STORAGE_KEY, '{broken');

@@ -115,10 +115,10 @@ describe('Wave 4 Closed Loop & Diagnostics audit locks', () => {
 
     const nextWk = applyFeedbackToNextWeek(plan, [{
       planKey: 'chest|Жим штанги лёжа',
-      exerciseName: 'Жим штанги лёжа',
+      planExerciseName: 'Жим штанги лёжа',
       muscle: 'chest',
       plannedWeight: 80, plannedReps: 10, plannedRir: 2, week: 3,
-      last: { topWeight: 85, topReps: 10, actualRir: 2, date: '2026-11-01', e1rm: 113 },
+      last: { exerciseName: 'Жим штанги лёжа', topWeight: 85, topReps: 10, actualRir: 2, date: '2026-11-01', e1rm: 113, totalVolume: 850, setsDone: 1 },
       recommendation: { nextWeight: 87.5, nextReps: 10, nextRir: 2, label: '+2.5', source: 'fact' },
       rirDelta: 0,
     }]);

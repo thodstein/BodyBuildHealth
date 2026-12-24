@@ -108,7 +108,7 @@ describe('ARM PRO-7 readiness', () => {
   });
 
   it('сохраняет уже готовые сигналы без повторной оценки', () => {
-    const base = assessArmReadiness({ diary: [{ srpe: 9 }] });
+    const base = assessArmReadiness({ diary: [{ dateIso: '2026-01-01', srpe: 9 }] });
     const result = assessArmReadiness({ readiness: base });
     expect(result.status).toBe('red');
     expect(result.signals.some((signal) => signal.name === 'sRPE')).toBe(true);

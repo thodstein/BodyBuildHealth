@@ -135,12 +135,18 @@ describe('композитные индексы — в долях ВГН пац�
   it('индекс печени: женские 31 эквивалентны мужским 40', () => {
     const fem = interpretLabs(one('ALT', LFT_ULN.ALT.female), 'female').liverStress;
     const male = interpretLabs(one('ALT', LFT_ULN.ALT.male), 'male').liverStress;
+    expect(fem).not.toBeNull();
+    expect(male).not.toBeNull();
+    if (fem === null || male === null) throw new Error('liverStress is null');
     expect(Math.abs(fem - male)).toBeLessThanOrEqual(1);
   });
 
   it('индекс почек: женские 97 эквивалентны мужским 110', () => {
     const fem = interpretLabs(one('CREATININE', CREATININE_ULN.female), 'female').kidneyStress;
     const male = interpretLabs(one('CREATININE', CREATININE_ULN.male), 'male').kidneyStress;
+    expect(fem).not.toBeNull();
+    expect(male).not.toBeNull();
+    if (fem === null || male === null) throw new Error('kidneyStress is null');
     expect(Math.abs(fem - male)).toBeLessThanOrEqual(1);
   });
 

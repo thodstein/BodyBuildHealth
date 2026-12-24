@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { localIsoDate } from '../../../../core/local-date';
 
 const { copyOrShareMock } = vi.hoisted(() => ({
-  copyOrShareMock: vi.fn(async () => 'copied' as const),
+  copyOrShareMock: vi.fn(async (_text: string) => 'copied' as const),
 }));
 
 vi.mock('../../../../core/apk-share', async (importOriginal) => {

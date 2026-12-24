@@ -400,6 +400,7 @@ describe('deprecated-обёртки measurements', () => {
         date: '2026-01-01',
         waistCm: 79,
         chestCm: 100,
+        shoulderCm: 0,
         hipCm: 0,
         bicepCm: 0,
         thighCm: 0,

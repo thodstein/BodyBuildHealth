@@ -139,7 +139,7 @@ describe('A3: autodraftBBPlan — forwards focusGroup + intensityTechnique', () 
       daysPerWeek: 4,
       weeks: 4,
       equipment: EQ,
-      intensityTechnique: 'dropset',
+      intensityTechnique: 'drop_set',
     });
     // План должен иметь applyPostPhaseProcessing применённый (intensityTechnique !== none)
     expect(plan.weeks.length).toBe(4);

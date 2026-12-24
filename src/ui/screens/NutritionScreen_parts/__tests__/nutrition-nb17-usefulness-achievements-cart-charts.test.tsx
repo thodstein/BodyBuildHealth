@@ -7,7 +7,7 @@ import { RU_CAFE_FOODS } from '../../../../data/ru-cafe-foods';
 import { RU_DELI_FOODS } from '../../../../data/ru-deli-foods';
 import { FIBER_FOODS } from '../../../../data/fiber-foods';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
-import { writeDiaryV2 } from '../diary-storage-v2';
+import { writeDiaryV2, type DiaryData } from '../diary-storage-v2';
 import { saveCustomTargets } from '../../../../engines/meal-custom-food';
 import { getCarts } from '../../../../core/nutrition-utils';
 import {
@@ -151,7 +151,7 @@ describe('Wave NB17 — RF Catalog Usefulness v1/v2, Live Achievements, CartTab 
           ],
         },
       },
-    });
+    } as unknown as DiaryData);
     localStorage.setItem(
       'he_water_log',
       JSON.stringify([

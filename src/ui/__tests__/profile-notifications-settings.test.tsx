@@ -71,6 +71,7 @@ const nm = vi.hoisted(() => {
       // Мастер OFF снимает все диапазоны через мост (как реальная функция).
       const ids = [42000, 42001, 42002, 42003, 42010, 41000, 41006, 730000, 730049];
       await (globalThis as unknown as { __bmCancel?: (ids: number[]) => Promise<void> }).__bmCancel?.(ids);
+      return true;
     }),
     planDueNotifications: vi.fn(() => []),
     NOTIFY_DUE_ID_BASE: 690000,
@@ -90,7 +91,7 @@ const bm = vi.hoisted(() => ({
   getDeviceInfo: vi.fn(async () => ({ appVersion: '3.0.4' })),
   scheduleDailyReminders: vi.fn(async () => 0),
   scheduleWeeklyReminders: vi.fn(async () => 0),
-  cancelScheduledReminders: vi.fn(async () => {}),
+  cancelScheduledReminders: vi.fn(async (_ids: number[]) => {}),
   registerBackInterceptor: vi.fn(() => () => {}),
   openRestAlarmSettings: vi.fn(async () => true),
   jsDayToCapacitorWeekday: (d: number) => ((d + 1) % 7) + 1,

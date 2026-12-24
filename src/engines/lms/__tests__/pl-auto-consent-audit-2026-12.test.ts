@@ -150,7 +150,7 @@ describe('buildPLSeasonPeaks & fitCycleToWeeks & planBetweenCompetitions', () =>
     const res = buildPLSeasonPeaks(
       withPhases,
       [{ id: 'm1', name: 'Старт 1', weeksToStart: 8 }],
-      { meetWeek: true, postMeet: true, preserveBaseLength: true },
+      { postMeet: true, preserveBaseLength: true },
     );
     expect(res.weeks.length).toBe(20);
     expect(res.weeks[15].macroPhase).toBe('strength');
@@ -169,10 +169,11 @@ describe('buildPLSeasonPeaks & fitCycleToWeeks & planBetweenCompetitions', () =>
     const res = planBetweenCompetitions(
       [{ id: 'm1', name: 'Кубок', weeksToStart: 8 }],
       {
+        selector: { goal: 'strength', level: 'II-KMS', bodyWeight: 90, daysPerWeek: 3, direction: 'powerlifting', mode: 'natural' },
         pmMap,
         fallbackPm: 80,
         progressionMode: 'natural',
-        taper: { windowWeeks: 8, meetWeek: true },
+        taper: { windowWeeks: 8 },
       },
     );
     expect(res.segments.length).toBe(1);

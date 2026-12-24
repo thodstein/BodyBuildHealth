@@ -10,6 +10,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MacrocyclePanel } from '../MacrocyclePanel';
 import { loadAnnualTrainingPlan } from '../../../../engines/annual-training/annual-training-storage';
 import { serializeMacro, type Macrocycle } from '../../../../engines/lms/macrocycle.engine';
+import type { ArmPlan } from '../../../../engines/arm/arm-types';
 
 vi.mock('../../../../core/profile-manager', () => ({
   getProfile: () => ({
@@ -76,7 +77,7 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     fireEvent.click(screen.getByText('⚙️ Собрать блок'));
     await waitFor(() => expect(loadAnnualTrainingPlan()?.blocks[1].status).toBe('built'), { timeout: 30000 });
     const block = loadAnnualTrainingPlan()!.blocks[1];
-    const snap = block.result?.armPlan?.inputSnapshot as Record<string, unknown> | undefined;
+    const snap = (block.result?.armPlan as ArmPlan | null | undefined)?.inputSnapshot;
     expect(snap).toBeTruthy();
     expect(snap!.ageYears).toBe(41);
     expect(snap!.bodyFat).toBe(18);
@@ -89,7 +90,7 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     expect((snap!.workMax as any)?.wrist_flexors).toBe(60);
     expect((snap!.workMax as any)?.chest).toBeUndefined();
     expect((snap!.mobilityRestrictions as string[]) || []).toContain('wrist-flexion');
-    expect((snap!.injuries as any[])?.some((i) => i.muscle === 'elbow')).toBe(true);
+    expect(snap!.injuries?.some((i) => i.muscle === 'elbow')).toBe(true);
     // Дисциплина по умолчанию — армрестлинг (fallback opts для ARM-года).
     expect(snap!.discipline).toBe('armwrestling');
   });
@@ -100,7 +101,7 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     await waitFor(() => expect(loadAnnualTrainingPlan()?.status).toBe('built'), { timeout: 30000 });
     const arm = loadAnnualTrainingPlan()!.blocks.find((b) => b.ref.kind === 'ARM');
     expect(arm).toBeTruthy();
-    const snap = arm!.result?.armPlan?.inputSnapshot as Record<string, unknown> | undefined;
+    const snap = (arm!.result?.armPlan as ArmPlan | null | undefined)?.inputSnapshot;
     expect(snap).toBeTruthy();
     expect(snap!.ageYears).toBe(41);
     expect(snap!.sleepHours).toBe(6.5);
@@ -119,7 +120,7 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     await waitFor(() => expect(loadAnnualTrainingPlan()?.blocks[1].status).toBe('built'), { timeout: 30000 });
     const block = loadAnnualTrainingPlan()!.blocks[1];
     expect(block.config.discipline).toBe('armlifting');
-    const snap = block.result?.armPlan?.inputSnapshot as Record<string, unknown> | undefined;
+    const snap = (block.result?.armPlan as ArmPlan | null | undefined)?.inputSnapshot;
     expect(snap?.discipline).toBe('armlifting');
   });
 
@@ -165,10 +166,10 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     fireEvent.click(screen.getByText('⚙️ Собрать блок'));
     await waitFor(() => expect(loadAnnualTrainingPlan()?.blocks[1].status).toBe('built'), { timeout: 30000 });
     const block = loadAnnualTrainingPlan()!.blocks[1];
-    const snap = block.result?.armPlan?.inputSnapshot as Record<string, any> | undefined;
+    const snap = (block.result?.armPlan as ArmPlan | null | undefined)?.inputSnapshot;
     expect(Array.isArray(snap?.diary)).toBe(true);
-    expect(snap!.diary[0].velocityLossPct).toBe(25);
-    expect(snap!.diary[0].elbowPain).toBe(2);
-    expect(snap!.diary[0].wristPain).toBe(3);
+    expect(snap!.diary![0].velocityLossPct).toBe(25);
+    expect(snap!.diary![0].elbowPain).toBe(2);
+    expect(snap!.diary![0].wristPain).toBe(3);
   });
 });

@@ -251,8 +251,7 @@ describe('T1-B.3 & B.4: Context addPlanToDiary, planTag dedup, adaptiveKcalOffse
     const { container } = render(
       React.createElement(
         IndividualPlanProvider,
-        { profile: null, course: [], labs: [], labAnalysis: null },
-        React.createElement(Harness),
+        { profile: null, course: [], labs: [], labAnalysis: null, children: React.createElement(Harness) },
       ),
     );
     await waitFor(() => expect(ctxCapture).toBeTruthy());
@@ -324,8 +323,7 @@ describe('T1-B.3 & B.4: Context addPlanToDiary, planTag dedup, adaptiveKcalOffse
     render(
       React.createElement(
         IndividualPlanProvider,
-        { profile: null, course: [], labs: [], labAnalysis: null },
-        React.createElement(Probe),
+        { profile: null, course: [], labs: [], labAnalysis: null, children: React.createElement(Probe) },
       ),
     );
     await waitFor(() => expect(ctxCapture).toBeTruthy());
@@ -377,8 +375,7 @@ describe('T1-B.3 & B.4: Context addPlanToDiary, planTag dedup, adaptiveKcalOffse
     render(
       React.createElement(
         IndividualPlanProvider,
-        { profile: null, course: [], labs: [], labAnalysis: null },
-        React.createElement(Probe),
+        { profile: null, course: [], labs: [], labAnalysis: null, children: React.createElement(Probe) },
       ),
     );
     await waitFor(() => expect(ctxCapture).toBeTruthy());

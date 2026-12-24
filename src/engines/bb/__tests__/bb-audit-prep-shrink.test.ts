@@ -120,7 +120,7 @@ describe('shrinkBBPlanPreparation — сокращение подготовки 
     expect(countPhase(out, 'taper')).toBe(taperBefore);
     expect(countPhase(out, 'peak_week')).toBe(1);
     expect(countPhase(out, 'preparation') + countPhase(out, 'final_preparation')).toBe(prepBefore - 2);
-    expect(out.weeks[out.weeks.length - 1].contestPhase).toBe('peak_week');
+    expect((out.weeks[out.weeks.length - 1] as { contestPhase?: string }).contestPhase).toBe('peak_week');
     // недели перенумерованы без дыр
     out.weeks.forEach((w: any, i: number) => expect(w.week).toBe(i + 1));
   });
@@ -162,7 +162,7 @@ describe('shrinkBBPlanPreparation — сокращение подготовки 
     expect(extended.weeks.length).toBe(12);
     const back = shrinkBBPlanPreparation(extended, 2);
     expect(back.weeks.length).toBe(10);
-    expect(back.weeks[back.weeks.length - 1].contestPhase).toBe('peak_week');
+    expect((back.weeks[back.weeks.length - 1] as { contestPhase?: string }).contestPhase).toBe('peak_week');
   });
 });
 

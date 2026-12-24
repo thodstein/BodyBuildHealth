@@ -20,7 +20,7 @@ const plan = (o: any = {}) => buildBBPlan({
   peds: ['AAS', 'GH'], pedDoses: { AAS: 500, GH: 2 }, courseIntensity: 'moderate', methodology: 'fst7', ...o,
 } as any) as any;
 
-const exsOf = (p: any) => p.weeks.flatMap((w: any) => w.sessions.flatMap((s: any) => s.exercises as any[]));
+const exsOf = (p: any): any[] => p.weeks.flatMap((w: any) => w.sessions.flatMap((s: any) => s.exercises as any[]));
 
 const claimedSets = (comment: string): number | null => {
   const m = /FST-7 \((\d+)×/.exec(String(comment || ''));

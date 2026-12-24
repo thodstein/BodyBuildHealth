@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBBPlan } from '../bb-builder.engine';
+import { buildBBPlan, type BBSession } from '../bb-builder.engine';
 import { SPLIT_PATTERNS } from '../bb-split-patterns';
 import { sessionLimitsFor } from '../bb-volume.engine';
 
@@ -7,7 +7,7 @@ const workMax = { chest: 100, back: 120, shoulders: 60, arms: 50, quads: 140, ha
 
 // Рабочие упражнения без разминочных (warmupActivator) и optional-добивок
 // («при наличии сил» ⚡) — обе категории вне капов сессии.
-const working = (session: any) => session.exercises.filter((e: any) => !e.warmupActivator && !e.optional);
+const working = (session: BBSession) => session.exercises.filter((e) => !e.warmupActivator && !e.optional);
 
 describe('BB exercise-count benchmark', () => {
   it('keeps natural plans within session caps across every split', () => {
@@ -15,7 +15,7 @@ describe('BB exercise-count benchmark', () => {
       const plan = buildBBPlan({ patternId: pattern.id, level: 'intermediate', goal: 'mass', weeks: 4, workMax });
       for (const week of plan.weeks) for (const session of week.sessions) {
         const exs = working(session);
-        const lim = sessionLimitsFor({ level: 'intermediate', patternId: pattern.id });
+        const lim = sessionLimitsFor({ level: 'intermediate' }, { id: pattern.id });
         expect(exs.length, pattern.id).toBeLessThanOrEqual(lim.maxExercises);
         expect(exs.reduce((sum, exercise) => sum + exercise.sets, 0), pattern.id).toBeLessThanOrEqual(lim.maxWorkingSets);
       }
@@ -27,7 +27,7 @@ describe('BB exercise-count benchmark', () => {
     const enhanced = buildBBPlan({ patternId: 'upper_lower_4', level: 'enhanced', goal: 'mass', weeks: 4, workMax, pedDoses: { AAS: 500 }, courseIntensity: 'moderate' });
     const naturalMax = Math.max(...natural.weeks.flatMap(week => week.sessions.map(session => working(session).length)));
     const enhancedMax = Math.max(...enhanced.weeks.flatMap(week => week.sessions.map(session => working(session).length)));
-    const lim = sessionLimitsFor({ level: 'enhanced', patternId: 'upper_lower_4', peds: ['AAS'], courseIntensity: 'moderate' });
+    const lim = sessionLimitsFor({ level: 'enhanced', peds: ['AAS'], courseIntensity: 'moderate' }, { id: 'upper_lower_4' });
     expect(enhancedMax).toBeGreaterThanOrEqual(naturalMax);
     expect(enhancedMax).toBeLessThanOrEqual(lim.maxExercises);
   }, 30000);

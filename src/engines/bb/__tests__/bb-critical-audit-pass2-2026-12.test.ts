@@ -76,7 +76,7 @@ describe('BB-Auto critical audit pass 2 (engine & subsystem regressions)', () =>
     const reports = applyTradeoffToPlan(
       plan,
       () => ({
-        mode: 'mild',
+        mode: 'reduce_direct_to_floor',
         donorMuscles: ['calves'],
         preserveIndirect: true,
         donorFloorMult: 1,
@@ -169,7 +169,6 @@ describe('BB-Auto critical audit pass 2 (engine & subsystem regressions)', () =>
         prepWeeksPerComp: 25,
         taperWeeks: 4,
       } as any,
-      { allowPastShow: true },
     );
     expect(season.cycles.length).toBe(1);
     expect(season.cycles[0].prepWeeks).toBeGreaterThanOrEqual(4);
@@ -303,7 +302,6 @@ describe('BB-Auto critical audit pass 2 (engine & subsystem regressions)', () =>
       level: 'intermediate',
       goal: 'mass',
       daysPerWeek: 4,
-      workMax: { chest: 100, back: 100, quads: 120, hamstrings: 90 },
     });
     expect(bbProg.bb?.weeks.length).toBe(12);
     expect(bbProg.bb?.weeks.every(w => Array.isArray(w.sessions) && w.sessions.length > 0)).toBe(true);
@@ -320,7 +318,7 @@ describe('BB-Auto critical audit pass 2 (engine & subsystem regressions)', () =>
       ...opts,
       mode: 'faithful',
       dupMode: 'full_dup',
-      tempoProfile: 'eccentric_3110',
+      tempoProfile: 'slow_eccentric',
       eccentricMult: 1.3,
     });
     const adapted = convertCycleToBBPlan({

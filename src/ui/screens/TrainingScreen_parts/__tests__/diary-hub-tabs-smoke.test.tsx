@@ -5,8 +5,8 @@ import { TrainingDiaryHub } from '../TrainingDiaryHub';
 import { DiaryRecordingForm } from '../DiaryRecordingForm';
 import { QuickEntry } from '../QuickEntry';
 import { SessionPlayer, type PlayerDay } from '../../SRCBBScreen_parts/SessionPlayer';
-import type { WorkoutLog, StrengthLogEntry } from '../../../core/types';
-import type { StrengthDiary, WeeklyProgress } from '../../../engines/strength-diary.engine';
+import type { WorkoutLog, StrengthLogEntry } from '../../../../core/types';
+import type { StrengthDiary, WeeklyProgress } from '../../../../engines/strength-diary.engine';
 
 const mkWorkout = (date: string, split: string, weight: number): WorkoutLog => ({
   id: `w_${date}`,

@@ -109,14 +109,14 @@ describe('раскладка недели: частота → дни', () => {
     const w: CardioWeek = {
       ...week([
         { type: 'zone2', durationMin: 37, weeklyFrequency: 3, intensity: 'low', kcalPerSession: 250, purpose: 'Z2', dayOfWeek: 0 },
-        { type: 'missing', durationMin: 18, weeklyFrequency: 1, intensity: 'high', kcalPerSession: 200, purpose: 'MISS', dayOfWeek: 1 },
+        { type: 'miss', durationMin: 18, weeklyFrequency: 1, intensity: 'high', kcalPerSession: 200, purpose: 'MISS', dayOfWeek: 1 },
       ]),
     };
     const laid = expandWeekSchedule(w, '2026-03-02');
     expect(laid).toHaveLength(4);
     expect(new Set(laid.map(x => x.dayOfWeek)).size).toBe(4);
     // Авторский день miss уважается — сдвигается повтор zone2, а не он сам.
-    expect(laid.find(x => x.session.type === 'missing')!.dayOfWeek).toBe(1);
+    expect(laid.find(x => x.session.type === 'miss')!.dayOfWeek).toBe(1);
   });
 
   it('генератор: при ≤7 слотах в неделю каждый день занят не больше одного раза', () => {

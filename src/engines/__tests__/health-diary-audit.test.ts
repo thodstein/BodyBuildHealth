@@ -36,7 +36,7 @@ const painRow = (date: string, zones: Record<string, number>, extra: Record<stri
 /** UnifiedHealthEntry-форма (вложенный pain) для движка */
 const uEntry = (
   date: string,
-  pain?: { zones: Record<string, number>; totalScore: number },
+  pain?: { zones: Record<string, number>; totalScore: number } | null,
   over: Partial<UnifiedHealthEntry> = {},
 ): UnifiedHealthEntry => ({
   id: `${date}_id`,

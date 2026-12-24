@@ -167,7 +167,7 @@ describe('Настройки: ограничения и предпочтения
     const balanced = buildDayPlan(base({ randomSalt: 3 }));
     const strict = buildDayPlan(base({ favoritesOnly: true, favoriteIds: new Set(['salmon']), randomSalt: 3 }));
     expect(noteOf(strict)).toContain('не хватило');
-    expect(strict.deviationPct).toBeLessThanOrEqual(balanced.deviationPct + 0.2);
+    expect(strict.deviationPct).toBeLessThanOrEqual(balanced.deviationPct! + 0.2);
     expect(strict.meals.every((m: any) => (m.items || []).length > 0)).toBe(true);
   });
 
@@ -191,7 +191,7 @@ describe('Настройки: ограничения и предпочтения
         expect(
           flesh.deviationPct,
           `flesh ${flesh.deviationPct} vs balanced ${balanced.deviationPct} (${(over as any).goalKcal || 3000}/s${seed})`,
-        ).toBeLessThanOrEqual(Math.max(balanced.deviationPct + 0.5, 3));
+        ).toBeLessThanOrEqual(Math.max(balanced.deviationPct! + 0.5, 3));
         expect(flesh.meals.every((m: any) => (m.items || []).length > 0)).toBe(true);
       }
     }
@@ -245,7 +245,7 @@ describe('Настройки: ограничения и предпочтения
       .flatMap((m: any) => m.items || [])
       .filter((i: any) => roles.has(String(i.role || '')) && (Number(i.p) || 0) >= 3);
     const baseline = buildDayPlan(base({ proteinSourceMode: 'meat_fish', randomSalt: 3 }));
-    expect(p.deviationPct).toBeLessThanOrEqual(Math.max(baseline.deviationPct + 0.2, 3));
+    expect(p.deviationPct).toBeLessThanOrEqual(Math.max(baseline.deviationPct! + 0.2, 3));
     if (note.includes('весь видимый белок')) {
       expect(proteins.filter((i: any) => !isFleshProteinId(i.id)).map((i: any) => i.id)).toEqual([]);
     } else {
@@ -292,7 +292,7 @@ describe('Настройки: ограничения и предпочтения
     const baseline = buildDayPlan(
       base({ isVegetarian: true, allowFish: true, proteinSourceMode: 'balanced', randomSalt: 3 }),
     );
-    expect(p.deviationPct).toBeLessThanOrEqual(Math.max(baseline.deviationPct + 0.2, 3));
+    expect(p.deviationPct).toBeLessThanOrEqual(Math.max(baseline.deviationPct! + 0.2, 3));
     if (note.includes('весь видимый белок')) {
       expect(proteins.filter((i: any) => !isFishId(i.id)).map((i: any) => i.id)).toEqual([]);
       expect(proteins.some((i: any) => isFishId(i.id))).toBe(true);

@@ -129,7 +129,7 @@ describe('injectLimiterExercises (категорийные протоколы)',
     // (в любом случае план не содержит сотен сетов этого упражнения в одной неделе)
     const count = names.filter((n: string) => n === 'Разгибания ног в тренажёре').length;
     expect(count).toBeLessThanOrEqual(3);
-    expect(out.rationale ? true : true).toBe(true);
+    expect(out.progressionRationale ? true : true).toBe(true);
     void present;
   });
 

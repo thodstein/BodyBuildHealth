@@ -83,7 +83,7 @@ describe('Wave 2 APK & UI audit locks', () => {
       <BbProgramLibraryPicker
         label="Программа"
         value={null}
-        onChange={() => {}}
+        onSelect={() => {}}
         programs={[{ id: 'p1', name: 'Тест программа', durationWeeks: 8, daysPerWeek: 4, level: 'intermediate' } as any]}
       />,
     );
@@ -104,12 +104,9 @@ describe('Wave 2 APK & UI audit locks', () => {
           setWeightsApplied={() => {}}
           weightsCollapsed={collapsed}
           setWeightsCollapsed={setCollapsed}
-          workMax={{}}
-          setWorkMax={() => {}}
           setBuiltPlan={() => {}}
-          setStep={() => {}}
-          flash={() => {}}
-          actionRow={null}
+          onGoQuality={() => {}}
+          onBack={() => {}}
         />
       );
     };

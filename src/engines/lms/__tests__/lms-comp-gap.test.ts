@@ -23,6 +23,10 @@ const WEEK1_ONLY: SRCycleTemplate = {
     sessionsPerWeek: 3,
     weeks: 4,
     correctionPct: 0,
+    description: '',
+    howItWorks: '',
+    conditions: [],
+    targetFocus: 'mixed',
   },
   week1: [
     { exercises: [{ name: 'Жим лежа', group: 'ЖМ', coef: 1, mnosz: 1, sets: [{ pct: 0.5, reps: 5, sets: 3 }] }] },
@@ -55,7 +59,7 @@ describe('planBetweenCompetitions', () => {
       ],
       {
         ...opts,
-        cycleForGap: (j) => (j === 1 ? CYCLE_01 : CYCLE_01),
+        cycleForGap: (j: number) => (j === 1 ? CYCLE_01 : CYCLE_01),
         mode: 'auto',
         consents: { 0: true, 1: true },
       } as never,
@@ -159,7 +163,7 @@ describe('planBetweenCompetitions', () => {
       ],
       {
         ...opts,
-        cycleForGap: (j) => [CYCLE_01, CYCLE_03, CYCLE_15][j],
+        cycleForGap: (j: number) => [CYCLE_01, CYCLE_03, CYCLE_15][j],
         mode: 'auto',
         consents: { 0: true, 1: true, 2: true },
       } as never,

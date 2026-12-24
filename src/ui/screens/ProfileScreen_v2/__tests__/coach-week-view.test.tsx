@@ -25,8 +25,16 @@ const bridge = vi.hoisted(() => ({
 }));
 
 const notifyCore = vi.hoisted(() => ({
-  syncDue: vi.fn(async () => ({ scheduled: 0, platform: 'web' as const, permission: 'granted' as const })),
-  queue: vi.fn(async () => ({ scheduled: 0, platform: 'web' as const, permission: 'granted' as const })),
+  syncDue: vi.fn(async (): Promise<SyncDueResult> => ({
+    scheduled: 0,
+    platform: 'web' as const,
+    permission: 'granted' as const,
+  })),
+  queue: vi.fn(async (): Promise<SyncDueResult | null> => ({
+    scheduled: 0,
+    platform: 'web' as const,
+    permission: 'granted' as const,
+  })),
 }));
 
 vi.mock('../../../../core/native-bridge', () => ({
@@ -82,6 +90,7 @@ import {
   saveFeatureNotifyPrefs,
   setNotifySnooze,
 } from '../../../../core/notifications';
+import type { SyncDueResult } from '../../../../core/notifications';
 
 const TODAY = '2026-11-04';
 const WEEK_START = '2026-11-02';

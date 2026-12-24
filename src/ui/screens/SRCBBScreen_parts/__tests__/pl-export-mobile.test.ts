@@ -73,7 +73,7 @@ describe('saveFileToDevice — сохранение файла на устрой
   it('нативная передача файла (share) открывает «Сохранить в Файлы»', async () => {
     const nav = navigator as unknown as Record<string, unknown>;
     const canShare = vi.fn(() => true);
-    const share = vi.fn(async () => {});
+    const share = vi.fn(async (_data: { files: File[]; title?: string }) => {});
     Object.defineProperty(nav, 'canShare', { value: canShare, configurable: true });
     Object.defineProperty(nav, 'share', { value: share, configurable: true });
     Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:test'), configurable: true });

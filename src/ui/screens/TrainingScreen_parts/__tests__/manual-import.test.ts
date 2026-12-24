@@ -1592,7 +1592,7 @@ describe('краевые случаи импорта: имена, %1RM, неде
 
   it('частично пустая ПЛ-программа: имя упражнения пустое — ошибка, подходы не теряются молча', () => {
     const program = makeCompactPlProgram();
-    program.pl!.customWeeks[0].days[0].exercises[0].name = '';
+    program.pl!.customWeeks![0].days[0].exercises[0].name = '';
 
     const result = parseProgramCsv(buildProgramCsv(program));
 

@@ -19,7 +19,7 @@ const workMax = { chest: 100, back: 120, shoulders: 60, arms: 50, quads: 140, ha
 const cycle: SRCycleTemplate = {
   meta: {
     id: 'test-mobility-cycle', title: 'Test mobility cycle', direction: 'bodybuilding', level: 'intermediate', period: 'mass',
-    sessionsPerWeek: 2, weeks: 2, correctionPct: 0.005,
+    sessionsPerWeek: 2, weeks: 2, correctionPct: 0.005, description: '', howItWorks: '', conditions: [],
   },
   week1: [
     { exercises: [{ name: 'Жим штанги лёжа', group: 'Грудь', coef: 1, mnosz: 1, load: 'Тяжелая', sets: [{ pct: 0.7, reps: 8, sets: 3, rir: 2 }] }] },

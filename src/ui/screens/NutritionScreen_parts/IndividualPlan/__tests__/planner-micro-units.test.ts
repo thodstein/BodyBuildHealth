@@ -71,13 +71,13 @@ describe('микро-отчёт: единицы ω-3 не удваиваются
     const notes = (plan.notes || []).join('\n');
     expect(notes).not.toMatch(/Омега-3:\s*\d+мг > верхнего предела/);
 
-    const cov = analyzeMicroCoverage(totals as any, 'male');
+    const cov = analyzeMicroCoverage(totals as any, 'male', 80, undefined, false);
     expect((cov.surpluses || []).some((s) => /Омега-3/.test(s))).toBe(false);
   });
 
   it('настоящий перебор ω-3 (рыбий жир) по-прежнему ловится', () => {
     // 1000 г лосося ≈ 18 г ω-3 — это уже повод предупредить, порог не отключён
-    const cov = analyzeMicroCoverage({ Omega3: 9000 } as any, 'male');
+    const cov = analyzeMicroCoverage({ Omega3: 9000 } as any, 'male', 80, undefined, false);
     expect((cov.surpluses || []).some((s) => /Омега-3/.test(s))).toBe(true);
   });
 });

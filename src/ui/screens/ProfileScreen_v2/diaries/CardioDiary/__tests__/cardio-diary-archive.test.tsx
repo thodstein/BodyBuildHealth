@@ -39,9 +39,10 @@ import {
 } from '../../../../../../engines/lms/cardio-diary.engine';
 import { parseCsv } from '../../../diary-csv';
 import { runBackInterceptors } from '../../../../../../core/native-bridge';
+import type { DiaryGoals } from '../../../diary-helpers';
 
 const noop = () => {};
-const GOALS: Record<string, unknown> = {};
+const GOALS: DiaryGoals = { sleepHours: 0, weightKg: 0, systolicTarget: 0 };
 
 const entry = (date: string, over: Partial<CardioLogEntry> = {}): CardioLogEntry => ({
   id: `live-${date}`,

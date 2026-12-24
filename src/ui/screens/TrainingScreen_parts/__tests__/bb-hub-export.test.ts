@@ -118,7 +118,7 @@ describe('bb-hub-export (PRO-5 Э5)', () => {
     }));
     expect(meta.readiness).toMatchObject({ level: 'yellow' });
     expect(meta.redFlags).toMatchObject({ blocked: true });
-    expect(meta.returnTo?.stages).toHaveLength(1);
+    expect((meta.returnTo as { stages: unknown[] }).stages).toHaveLength(1);
     expect(meta.lvp).toMatchObject({ lift: 'squat' });
     expect(meta.tendon).toMatchObject({ elbow: 'локоть: warn' });
     expect(meta.teen).toContain('14-15');

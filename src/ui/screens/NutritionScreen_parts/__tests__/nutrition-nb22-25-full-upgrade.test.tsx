@@ -13,9 +13,9 @@ import { parseRfReceipt } from '../../../../engines/receipt-parser.engine';
 import { parseNutritionLabel } from '../../../../engines/nutrition-label-parser';
 import { lookupBarcode } from '../../../../engines/barcode-lookup.engine';
 
-const searchByBarcodeMock = vi.fn(async () => null);
-const searchRetailByBarcodeMock = vi.fn(async () => null);
-const searchSharedBarcodeMock = vi.fn(async () => null);
+const searchByBarcodeMock = vi.fn(async (..._args: unknown[]) => null);
+const searchRetailByBarcodeMock = vi.fn(async (..._args: unknown[]) => null);
+const searchSharedBarcodeMock = vi.fn(async (..._args: unknown[]) => null);
 
 vi.mock('../../../../engines/openfoodfacts.engine', () => ({
   searchByName: vi.fn(async () => []),

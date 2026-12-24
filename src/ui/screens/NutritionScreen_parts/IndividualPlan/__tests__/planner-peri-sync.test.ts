@@ -350,7 +350,7 @@ describe('режим «Мясо и рыба»: flesh-first в главных п�
       base({
         randomSalt: 3,
         budget: 'low',
-        variety: 'min',
+        variety: 'min' as unknown as MealPlanInput['variety'],
         proteinSourceMode: 'meat_fish',
         proteinAnchors: ['salmon', 'beef_lean'],
       }),

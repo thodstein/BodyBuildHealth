@@ -54,16 +54,18 @@ const LATER2 = '2026-12-21T12:00:00.000Z';
 
 const storeOf = (...notes: CoachNote[]): CoachNotesStore => ({
   version: 1,
-  items: notes.map((n, i) => ({
-    createdAt: `2026-12-20T10:0${i}:00.000Z`,
-    updatedAt: `2026-12-20T10:0${i}:00.000Z`,
-    athleteId: null,
-    week: null,
-    pinned: false,
-    dueAt: null,
-    priority: 'normal',
-    ...n,
-  })),
+  items: notes.map((n, i) => {
+    const defaults: Omit<CoachNote, 'id' | 'title' | 'body'> = {
+      createdAt: `2026-12-20T10:0${i}:00.000Z`,
+      updatedAt: `2026-12-20T10:0${i}:00.000Z`,
+      athleteId: null,
+      week: null,
+      pinned: false,
+      dueAt: null,
+      priority: 'normal',
+    };
+    return { ...defaults, ...n };
+  }),
 });
 
 const note = (over: Partial<CoachNote> & { id: string }): CoachNote => ({

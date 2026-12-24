@@ -250,7 +250,7 @@ describe('appendPLTaperWeeks', () => {
   });
 
   it('питание (как в ББ-авто): профицит+белок → MRV-множитель отражается в rationale плана', () => {
-    const base = { template: CYCLE_01 as never, pmMap, fallbackPm: 80, mode: 'natural', weeksOverride: 6, faithful: true } as never;
+    const base = { template: CYCLE_01 as never, pmMap, fallbackPm: 80, mode: 'natural', weeksOverride: 6, faithful: true };
     const good = buildLMSPlan({ ...base, nutrition: { calorieSurplus: 400, proteinPerKg: 2.2 } } as never);
     expect(good.progressionRationale).toContain('Питание: MRV +');
     const bad = buildLMSPlan({ ...base, nutrition: { calorieSurplus: -300, proteinPerKg: 0.8 } } as never);

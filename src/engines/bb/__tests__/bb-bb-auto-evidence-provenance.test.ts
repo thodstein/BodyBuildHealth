@@ -251,14 +251,16 @@ describe('M-02: провенанс и детерминизм', () => {
               name: 'Chest',
               focus: 'chest',
               warmup: '',
-              exercises: [{ name: 'Жим штанги лёжа', sets: 3, reps: '8', rir: 2 }],
+              cooldown: '',
+              exercises: [{ name: 'Жим штанги лёжа', sets: 3, reps: '8', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' }],
             },
             {
               day: 2,
               name: 'Legs',
               focus: 'legs',
               warmup: '',
-              exercises: [{ name: 'Гакк-присед', sets: 3, reps: '10', rir: 2 }],
+              cooldown: '',
+              exercises: [{ name: 'Гакк-присед', sets: 3, reps: '10', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' }],
             },
           ],
         },
@@ -303,7 +305,7 @@ describe('M-07: женский цикл — opt-in, по умолчанию ×1.
     );
     const sum = (m?: Record<string, number>) => Object.values(m || {}).reduce((a, b) => a + b, 0);
     expect(sum(optIn.mrvByMuscle)).toBeLessThanOrEqual(sum(neutral.mrvByMuscle));
-    expect(optIn.inputSnapshot?.cycleVolumeOptIn).toBe(true);
+    expect((optIn.inputSnapshot as { cycleVolumeOptIn?: boolean } | undefined)?.cycleVolumeOptIn).toBe(true);
     const trace = (optIn.decisionTrace || []).find((t) => t.key === 'menstrual_cycle');
     expect(trace?.evidenceId).toBe('menstrual_cycle');
   });

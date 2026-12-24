@@ -173,7 +173,7 @@ describe('§8.78 плотный овощ вместо объёма', () => {
     for (const d of DAYS) {
       const onIds = flat(d.on).map((i: any) => String(i.id));
       for (const dense of DENSE) {
-        const n = onIds.filter((id) => id === dense).length;
+        const n = onIds.filter((id: string) => id === dense).length;
         if (n > 1) bad.push(`${d.key}: ${dense} × ${n}`);
       }
       let swaps = 0;

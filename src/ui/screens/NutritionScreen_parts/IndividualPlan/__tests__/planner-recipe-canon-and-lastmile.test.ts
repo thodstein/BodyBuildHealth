@@ -217,7 +217,7 @@ describe('§8.135: canonPct движка прокидывается в реце�
     expect(v2.deviationPct).toBeLessThanOrEqual(3);
     // Вызывающий передаёт канон движка в `assembleRecipeDay`.
     const day = assemble(MANUAL_4000_105, v2.canonPct);
-    expect(day.withinTolerance).toBe(day.deviationPct <= v2.canonPct);
+    expect(day.withinTolerance).toBe(day.deviationPct <= v2.canonPct!);
     expect(day.deviationPct, `контур ${day.deviationPct}%`).toBeLessThanOrEqual(2);
     const corr2 = (day.notes as string[]).filter((n) => n.includes('Корректор дневных целей'));
     expect(corr2, `ноты: ${(day.notes as string[]).join(' | ')}`).toHaveLength(1);

@@ -16,12 +16,12 @@ function week(n: number): TimelineWeekData {
   return {
     week: n,
     overallRaw: 10 + n,
-    overallNet: 8 + n,
+    overallAfter: 8 + n,
     organPercents: {},
     organAfterPercents: {},
     activeDrugs: [],
     drugConcentrations: {},
-  } as TimelineWeekData;
+  };
 }
 
 const longTl = Array.from({ length: 12 }, (_, i) => week(i + 1));

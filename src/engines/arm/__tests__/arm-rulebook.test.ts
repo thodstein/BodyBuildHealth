@@ -131,6 +131,7 @@ describe('arm rulebook registry', () => {
     expect(ausaLimitations).not.toMatch(/not a global Armlifting USA rulebook/i);
     expect(ausaLimitations).not.toMatch(/No global weight classes/i);
     expect(Object.isFrozen(ARM_RULEBOOK_REGISTRY)).toBe(true);
+    if (WAF_2025_SNAPSHOT.rules.kind !== 'waf') throw new Error('WAF snapshot must be a WAF ruleset');
     expect(Object.isFrozen(WAF_2025_SNAPSHOT.rules.categories[0].weightClassesBySex.male)).toBe(true);
   });
 

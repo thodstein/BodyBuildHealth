@@ -46,7 +46,7 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
 
     (workEx as any).tempoSpec = '3-1-1-0';
     delete (workEx as any).tempo;
-    const beforeAudit = auditPlanExercises(plan);
+    const beforeAudit = auditPlanExercises(plan)!;
 
     s0.exercises.unshift({
       ...workEx,
@@ -56,7 +56,7 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
       workSets: [{ reps: 15, rir: 4, weight: 20 }],
     } as any);
 
-    const afterAudit = auditPlanExercises(plan);
+    const afterAudit = auditPlanExercises(plan)!;
     expect(afterAudit.totalExercises).toBe(beforeAudit.totalExercises);
     expect(afterAudit.totalSets).toBe(beforeAudit.totalSets);
     const totalTempoSets = Object.values(afterAudit.byMuscle).reduce((s, b) => s + b.tempoSets, 0);
@@ -81,6 +81,7 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
       sex: 'male',
       weightKg: 88,
       bodyFatPct: 10,
+      enhanced: false,
       showDate: '2027-07-01',
       weeksOut: 3,
       experienceLevel: 'advanced',
@@ -130,7 +131,7 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
 
   it('bb-plans-store supports renameBBPlanVariant and exposes QuotaExceededError cleanly', () => {
     const plan = basePlan();
-    const saved = saveBBPlanVariant('Вариант А', plan, { weeks: 4 }, { totalSets: 60, avgRir: 2, sessionsPerWeek: 4, muscleCount: 8, mrvMult: 1, qualityScore: 85, phases: ['accumulation'] });
+    const saved = saveBBPlanVariant('Вариант А', plan, { patternId: 'upper_lower_4', patternName: 'Upper/Lower', level: 'intermediate', goal: 'mass', weeks: 4, volumeGoal: 'mav', peds: [], weakPoints: [], focusGroup: '', intensityTechnique: 'none', loadStrategy: 'double_progression', autoDeload: false, deloadType: 'pump', planMode: 'auto' }, { totalSets: 60, avgRir: 2, sessionsPerWeek: 4, muscleCount: 8, mrvMult: 1, qualityScore: 85, phases: ['accumulation'] });
     expect(saved.length).toBe(1);
     const renamed = renameBBPlanVariant(saved[0].id, 'Вариант Про');
     expect(renamed[0].name).toBe('Вариант Про');
@@ -194,7 +195,7 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
       })),
     };
     const score = calculatePlanSafetyScore(singleFreqPlan);
-    const bicepsFreq = score.details.frequencyDetails.find(f => f.muscle === 'biceps');
+    const bicepsFreq = score.details!.frequencyDetails.find(f => f.muscle === 'biceps');
     expect(bicepsFreq).toBeDefined();
     expect(bicepsFreq!.days).toBe(1);
     expect(bicepsFreq!.violation).toBe(true);

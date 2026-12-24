@@ -441,7 +441,7 @@ describe('Волна 16 (P2-1): Constructor onUpdatePlan — дельта-син
         { timeout: 20000 },
       );
       const p2 = loadStrengthSportPlan()!;
-      expect(p2.workMax.snatch).toBeLessThanOrEqual(p1.workMax.snatch);
+      expect(p2.workMax.snatch).toBeLessThanOrEqual(p1.workMax.snatch!);
       expect(p2.workMax.snatch).toBe(80);
     },
     TEST_TIMEOUT,

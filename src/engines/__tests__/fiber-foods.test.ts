@@ -20,7 +20,7 @@ import { FIBER_FOODS } from '../../data/fiber-foods';
 import { searchLocalFoods } from '../food-search.engine';
 
 const names = (query: string, limit = 10) =>
-  searchLocalFoods(FIBER_FOODS as never[], query, limit).map((m) => m.item.name);
+  searchLocalFoods(FIBER_FOODS, query, limit).map((m) => m.item.name);
 
 const source = readFileSync(join(process.cwd(), 'src/data/fiber-foods.ts'), 'utf8');
 

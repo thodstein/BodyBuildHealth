@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeLabTrends, getTrendColor, getTrendIcon, getTrendInsights, exportTrendsToCSV } from '../lab-trend.engine';
+import type { LabTrend, LabTrendReport } from '../lab-trend.engine';
 import type { LabPoint } from '../../core/types';
 
 function lab(code: string, value: number, date: string, unit = 'U/L', phase = 'baseline'): LabPoint {

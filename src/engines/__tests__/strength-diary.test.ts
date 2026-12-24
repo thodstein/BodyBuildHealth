@@ -15,11 +15,12 @@ vi.mock('../../core/db', () => ({
 }));
 
 import { StrengthDiary, sessionToWorkoutLog } from '../strength-diary.engine';
-import type { WorkoutSession, StrengthLogEntry, WorkoutLog } from '../../core/types';
+import type { StrengthLogEntry, WorkoutLog } from '../../core/types';
+import type { WorkoutSession } from '../workout-logger.engine';
 import { db } from '../../core/db';
 
 function getMockDb() {
-  return db as {
+  return db as unknown as {
     getAll: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
     get: ReturnType<typeof vi.fn>;
@@ -189,6 +190,8 @@ describe('StrengthDiary.getExerciseStats', () => {
     const diary = new StrengthDiary();
     const stats = await diary.getExerciseStats('squat');
 
+    expect(stats).not.toBeNull();
+    if (!stats) throw new Error('stats is null');
     expect(stats.exerciseId).toBe('squat');
     expect(stats.maxWeight).toBe(105);
     expect(stats.max1RM).toBeGreaterThan(100);

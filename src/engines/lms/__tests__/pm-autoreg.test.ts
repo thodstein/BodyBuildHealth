@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { WorkoutLog } from '../../core/types';
+import type { WorkoutLog } from '../../../core/types';
 import { autoWeeklyPercent, pmDiaryMultiplier, type PMAutoRegMode } from '../pm-autoreg.engine';
 import { buildLMSPlan, type LMSBuildOutput } from '../lms-builder.engine';
 import { CYCLE_01 } from '../../../data/lms-cycles/cycle-01';
@@ -24,10 +24,22 @@ function lastWeekPm(out: LMSBuildOutput, exName: string): number {
 // Дата внутри 90-дневного окна findLastFact (иначе тест «протухает»: окно отсекает запись).
 const RECENT = localIsoDateOffset(-14);
 
-const makeLog = (name: string, weight: number, reps: number, e1?: number): WorkoutLog => ({
-  date: RECENT,
-  exercises: [{ exerciseName: name, weight, reps, sets: [{ weight, reps }], ...(e1 != null ? { estimated1RM: e1 } : {}) }],
-});
+// Легаси-форма лога, которую читает pmDiag (weight/reps/estimated1RM на упражнении):
+// рантайм 1-в-1 как до типизации — недостающие поля WorkoutLog не добавляем, иначе
+// движок видит estimated1RM: 0 вместо отсутствия и меняет множитель.
+const makeLog = (name: string, weight: number, reps: number, e1?: number): WorkoutLog =>
+  ({
+    date: RECENT,
+    exercises: [
+      {
+        exerciseName: name,
+        weight,
+        reps,
+        sets: [{ weight, reps }],
+        ...(e1 != null ? { estimated1RM: e1 } : {}),
+      },
+    ],
+  }) as unknown as WorkoutLog;
 
 describe('autoWeeklyPercent — АВТО', () => {
   it('natural дефолт +0.5%', () => expect(autoWeeklyPercent({ mode: 'natural' })).toBe(0.005));

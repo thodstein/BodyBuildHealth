@@ -91,14 +91,14 @@ describe('P1: daysAvailable >= 1 (никакого пустого плана)', 
   });
 
   it('buildCardioCycleFromPrep: тот же floor 1', () => {
-    const c = buildCardioCycleFromPrep(PREP_MIN, { daysAvailable: 0, referenceIso: '2026-01-05' });
+    const c = buildCardioCycleFromPrep(PREP_MIN, { daysAvailable: 0, startDate: '2026-01-05' });
     expect(c).not.toBeNull();
     expect(c!.weeks.every(w => w.sessions.length === 0)).toBe(false);
   });
 
   it('capSessionsToDays(0) больше не вызывается из сборки (floor в движке)', () => {
     // сам helper по контракту остаётся общим (0 → пусто), но сборка его не достигает
-    expect(capSessionsToDays([{ type: 'zone2', durationMin: 40, weeklyFrequency: 3, intensity: 'easy', kcalPerSession: 300, purpose: 'z2' }], 0)).toEqual([]);
+    expect(capSessionsToDays([{ type: 'zone2', durationMin: 40, weeklyFrequency: 3, intensity: 'low', kcalPerSession: 300, purpose: 'z2' }], 0)).toEqual([]);
     const c = buildCardioCycle({ goal: 'cut', totalWeeks: 3, daysAvailable: 1, bodyWeight: 80, startDate: '2026-01-05' });
     expect(c.weeks.every(w => w.sessions.length >= 1)).toBe(true);
   });

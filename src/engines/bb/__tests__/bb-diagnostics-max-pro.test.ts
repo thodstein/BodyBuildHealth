@@ -113,7 +113,7 @@ describe('correction-rank', () => {
   });
   it('angleGap поднимает закрывающий угол', () => {
     const all = rankCorrectionsForWeak('chest', null, {});
-    const withAngle = all.find((c) => c.angleClass);
+    const withAngle = (all as Array<(typeof all)[number] & { angleClass?: string | null }>).find((c) => c.angleClass);
     if (withAngle?.angleClass) {
       const ranked = rankCorrectionsForWeak('chest', null, { missingAngles: [withAngle.angleClass] });
       expect(ranked[0].closesAngle).toBeTruthy();

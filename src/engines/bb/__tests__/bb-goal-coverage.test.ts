@@ -210,25 +210,25 @@ describe('E: Selector — goal-specific splitHints', () => {
     const result = selectBestBBSplit(makeSelInput('mass', { daysPerWeek: 6 }));
     expect(result).toBeDefined();
     // PPL 6 должен быть в топ-3 для mass 6 дней
-    expect(result.pattern.id).toBeTruthy();
+    expect(result!.pattern.id).toBeTruthy();
   });
 
   it('cut: selector предпочитает low-freq сплиты (fullbody/upper_lower)', () => {
     const result = selectBestBBSplit(makeSelInput('cut', { daysPerWeek: 3 }));
     expect(result).toBeDefined();
-    expect(result.pattern.id).toBeTruthy();
+    expect(result!.pattern.id).toBeTruthy();
   });
 
   it('maintenance: selector предпочитает low-freq (fullbody/upper_lower)', () => {
     const result = selectBestBBSplit(makeSelInput('maintenance', { daysPerWeek: 3 }));
     expect(result).toBeDefined();
-    expect(result.pattern.id).toBeTruthy();
+    expect(result!.pattern.id).toBeTruthy();
   });
 
   it('strength_mass: selector выбирает сплит с частотой ≥2', () => {
     const result = selectBestBBSplit(makeSelInput('strength_mass', { daysPerWeek: 4 }));
     expect(result).toBeDefined();
-    expect(result.pattern.id).toBeTruthy();
+    expect(result!.pattern.id).toBeTruthy();
   });
 
   it('D: high-объём (курс) тянет в Push/Pull вместо Upper', () => {

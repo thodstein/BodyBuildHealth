@@ -226,8 +226,11 @@ describe('buildLMSPlan', () => {
 
   it('plVolumeLandmarks содержат группы', () => {
     const plan = buildCycle01Plan();
-    expect(plan.plVolumeLandmarks.length).toBeGreaterThan(0);
-    for (const r of plan.plVolumeLandmarks) {
+    const landmarks = plan.plVolumeLandmarks;
+    expect(landmarks).toBeDefined();
+    if (!landmarks) throw new Error('plVolumeLandmarks missing');
+    expect(landmarks.length).toBeGreaterThan(0);
+    for (const r of landmarks) {
       expect(r.group).toBeTruthy();
       expect(r.mrv).toBeGreaterThan(0);
       expect(r.mev).toBeGreaterThanOrEqual(0);

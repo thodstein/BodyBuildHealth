@@ -283,7 +283,7 @@ function gatedCycle(session?: Partial<CardioSession>): CardioCycle {
   const c = seed();
   const gated: CardioCycle = {
     ...c,
-    config: { ...c.config, redFlags: ['syncope'] },
+    config: { ...c.config!, redFlags: ['syncope'] },
     weeks: c.weeks.map(w => (w.week === 1 && session
       ? { ...w, sessions: [{ ...w.sessions[0], ...session }] }
       : w)),

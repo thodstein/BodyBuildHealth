@@ -161,8 +161,8 @@ describe('Ручной планировщик: сквозной journey', () => 
     let releaseAutoFill!: () => void;
     autoFillDispatchMock.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          releaseAutoFill = resolve;
+        new Promise<undefined>((resolve) => {
+          releaseAutoFill = () => resolve(undefined);
         }),
     );
     const { container } = render(<ProgramManagerPanelWithProvider />);

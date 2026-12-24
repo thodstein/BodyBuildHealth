@@ -47,6 +47,7 @@ import {
   writeCoachState,
 } from '../../../../engines/coach/coach-mode.engine';
 import {
+  COACH_LOCK_KEY,
   COACH_UNLOCK_KEY,
   createCoachLock,
   emptyCoachPinThrottle,

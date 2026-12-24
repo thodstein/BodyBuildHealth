@@ -180,8 +180,8 @@ describe('глубина карточки техники ТА/стронга (20
     expect(deadlift.biomech?.techniqueCues).toContain('Штанга касается голеней');
     expect(deadlift.targetMuscle?.group).toBe('back');
     expect(deadlift.targetMuscle?.nameRu).toContain('Разгибатели спины');
-    expect(deadlift.targetMuscle?.techniqueCues[0]).toContain('НЕЙТРАЛЬНЫЙ позвоночник');
-    expect(deadlift.targetMuscle?.commonMistakes[0]).toContain('Переразгибание');
+    expect(deadlift.targetMuscle?.techniqueCues?.[0]).toContain('НЕЙТРАЛЬНЫЙ позвоночник');
+    expect(deadlift.targetMuscle?.commonMistakes?.[0]).toContain('Переразгибание');
 
     const bench = getExerciseInstructions('bench_bar')!;
     expect(bench.biomech?.category).toBe('powerlifting');

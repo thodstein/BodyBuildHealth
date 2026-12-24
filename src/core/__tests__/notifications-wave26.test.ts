@@ -8,7 +8,7 @@
  *    прошедшее сегодня время не воскрешается.
  */
 import { describe, expect, it } from 'vitest';
-import { noteSnoozeKey, planDueNotifications, planDueNotificationsInfo } from '../notifications';
+import { noteSnoozeKey, planDueNotifications, planDueNotificationsInfo, type PlanDueOptions } from '../notifications';
 
 const local = (y: number, mo: number, d: number, h: number, mi: number): number =>
   new Date(y, mo, d, h, mi, 0, 0).getTime();
@@ -123,7 +123,7 @@ describe('повторяющиеся заметки в планировщике'
 
   it('тихие часы и snooze применяются к каждому срабатыванию, лимит честный', () => {
     const until = local(2026, 11, 17, 11, 0);
-    const base = {
+    const base: PlanDueOptions = {
       now,
       notesEnabled: true,
       tasksEnabled: false,

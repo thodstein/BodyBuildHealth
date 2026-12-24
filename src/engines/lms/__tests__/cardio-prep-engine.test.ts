@@ -130,11 +130,11 @@ describe('buildCardioCycleFromPrep — цикл из prep-плана', () => {
 
   it('конфиг: цель bb_prep, вес из prep, taperWeeks, peakWeek, пол', () => {
     const c = buildCardioCycleFromPrep(prepFemale, { daysAvailable: 7 })!;
-    expect(c.config.goal).toBe('bb_prep');
-    expect(c.config.bodyWeight).toBe(60);
-    expect(c.config.sex).toBe('female');
-    expect(c.config.taperWeeks).toBe(2);
-    expect(c.config.peakWeek).toBe(true);
+    expect(c.config!.goal).toBe('bb_prep');
+    expect(c.config!.bodyWeight).toBe(60);
+    expect(c.config!.sex).toBe('female');
+    expect(c.config!.taperWeeks).toBe(2);
+    expect(c.config!.peakWeek).toBe(true);
   });
 
   it('opts.age → целевые пульс-зоны в сессиях', () => {

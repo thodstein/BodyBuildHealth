@@ -553,7 +553,7 @@ describe('arm-pro5 builder wiring', () => {
       axisCheck: { trunkRotatedTowardAttack: true, wristBehindShoulder: true, wristExtendedDorsally: true },
     });
     const v = validateArmPlan(p);
-    expect(v.blocked.some((b: string) => b.includes('Ось: высокий риск'))).toBe(false);
+    expect(v.blocked!.some((b: string) => b.includes('Ось: высокий риск'))).toBe(false);
     expect(v.warnings.some((w: string) => w.includes('Ось: высокий риск'))).toBe(true);
   });
   it('ось high + ручной тяжёлый side → blocked остаётся', () => {
@@ -577,7 +577,7 @@ describe('arm-pro5 builder wiring', () => {
       ],
     });
     const v = validateArmPlan(p);
-    expect(v.blocked.some((b: string) => b.includes('Ось: высокий риск'))).toBe(true);
+    expect(v.blocked!.some((b: string) => b.includes('Ось: высокий риск'))).toBe(true);
   });
   it('PED unknown id — честная строка, поведение то же', () => {
     const p: any = buildArmPlan({ ...BASE, pedDoses: { mystery_xyz: 100 }, courseIntensity: 'moderate' });
@@ -722,11 +722,11 @@ describe('arm-pro5 builder wiring', () => {
       cyclePctPerWeek: 1,
       mesoRatePct: 2,
     } as any);
-    expect(r.armPlan.rationale.some((x: string) => x.includes('раздельные поля PRO-5'))).toBe(true);
+    expect(r.armPlan!.rationale.some((x: string) => x.includes('раздельные поля PRO-5'))).toBe(true);
     const h = buildArmBlock({ blockKey: 'h', weeks: 4, phase: 'strength' }, { hookCapSets: 4 } as any);
-    expect(h.armPlan.safetyWarnings.some((w: string) => w.includes('hook-объём'))).toBe(true);
+    expect(h.armPlan!.safetyWarnings!.some((w: string) => w.includes('hook-объём'))).toBe(true);
     const base = buildArmBlock({ blockKey: 'b', weeks: 4, phase: 'strength' }, {});
-    expect(base.armPlan.safetyWarnings.some((w: string) => w.includes('hook-объём'))).toBe(false);
+    expect(base.armPlan!.safetyWarnings!.some((w: string) => w.includes('hook-объём'))).toBe(false);
   });
   it('annual: consent-превью цикла в warnings', () => {
     const no = buildArmBlock({ blockKey: 'n', weeks: 8, phase: 'strength' }, { cycleId: 'tableready_12' } as any);
@@ -747,7 +747,7 @@ describe('arm-pro5 builder wiring', () => {
         taperEnabled: b.phase === 'peaking',
       } as any);
       expect(res.weeks.length).toBeGreaterThan(0);
-      for (const wk of res.armPlan.weeks as any[]) {
+      for (const wk of res.armPlan!.weeks as any[]) {
         const hits = String(wk.note || '').split('[arm-taper:').length - 1;
         expect(hits).toBeLessThanOrEqual(1);
         markers += hits;

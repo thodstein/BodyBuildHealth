@@ -82,7 +82,7 @@ describe('Глоссарий PRO: структура, категории и по
     for (const item of GLOSSARY_PRO_TERMS) {
       for (const field of ['id', 'term', 'category', 'categoryLabel', 'definition', 'source'] as const) {
         expect(typeof item[field], `${item.id}.${field}`).toBe('string');
-        expect(item[field].trim().length, `${item.id}.${field}`).toBeGreaterThan(0);
+        expect(item[field]!.trim().length, `${item.id}.${field}`).toBeGreaterThan(0);
       }
       expect(item.definition.length, item.id).toBeGreaterThan(20);
       expect(item.term.length, item.id).toBeGreaterThan(1);
@@ -94,7 +94,7 @@ describe('Глоссарий PRO: структура, категории и по
     for (const item of GLOSSARY_PRO_FAQ) {
       for (const field of ['id', 'question', 'category', 'categoryLabel', 'definition', 'source'] as const) {
         expect(typeof item[field], `${item.id}.${field}`).toBe('string');
-        expect(item[field].trim().length, `${item.id}.${field}`).toBeGreaterThan(0);
+        expect(item[field]!.trim().length, `${item.id}.${field}`).toBeGreaterThan(0);
       }
       expect(item.question.length, item.id).toBeGreaterThan(5);
       expect(item.definition.length, item.id).toBeGreaterThan(20);

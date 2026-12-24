@@ -39,7 +39,9 @@ function readSaved(): any {
 }
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('StrengthMeetDay: рендер 3+3 и учёт Good / No-lift', () => {
   it('видны веса рывка 80/85/90 и толчка 100/105/110, исходный тотал 0 кг', () => {

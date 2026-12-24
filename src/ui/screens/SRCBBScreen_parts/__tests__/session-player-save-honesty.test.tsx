@@ -755,7 +755,7 @@ describe('SessionPlayer — RPE из виджета и пустой явный �
 
     const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
     const stored = loadActiveSession()!;
-    const logged = logSet(stored, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 });
+    const logged = logSet(stored, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' });
     expect(logged.success).toBe(true);
     expect(saveActiveSession(logged.session, 6)).toBe(true);
 
@@ -806,7 +806,7 @@ describe('SessionPlayer — RPE из виджета и пустой явный �
       muscleGroup: 'chest',
     });
     newer = { ...newer, sessionId: 'sess_today_newer' };
-    const logged = logSet(newer, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2 });
+    const logged = logSet(newer, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2, notes: '' });
     expect(logged.success).toBe(true);
     expect(saveActiveSession(logged.session, 6)).toBe(true);
 
@@ -840,7 +840,7 @@ describe('SessionPlayer — RPE из виджета и пустой явный �
     expect(view.container.textContent).toContain('0 подх. уже записано');
 
     const stored = loadActiveSession()!;
-    const logged = logSet(stored, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 });
+    const logged = logSet(stored, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' });
     expect(saveActiveSession(logged.session, 6)).toBe(true);
 
     // Перерисовка того же экрана — без ухода с него (виджет пишет мимо нашего state).
@@ -892,7 +892,7 @@ describe('SessionPlayer — живая копия вне основной час
     expect(view.container.textContent).toContain('0 подх. уже записано');
 
     const stored = loadActiveSession()!;
-    const logged = logSet(stored, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 });
+    const logged = logSet(stored, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' });
     expect(logged.success).toBe(true);
     act(() => {
       expect(saveActiveSession(logged.session, 6)).toBe(true);

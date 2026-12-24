@@ -253,6 +253,8 @@ const BASE_MAKE_PARAMS = {
   setIndex: 0,
   targetWeightKg: 80,
   targetReps: 3,
+  actualWeightKg: 0,
+  actualReps: 0,
 };
 
 describe('B-3: skipped — запись пропуска (makeSetLog/makeSkippedSetLog)', () => {

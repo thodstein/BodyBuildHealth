@@ -342,7 +342,7 @@ describe('сборка блоков', () => {
 
   it('BB-блок длиннее 16 недель: зацикливается без ошибки', () => {
     const macro: Macrocycle = {
-      blocks: [{ phase: 'hypertrophy', weeks: 20, weekOffset: 1, kind: 'BB', description: 'длинный' }],
+      blocks: [{ phase: 'strength', weeks: 20, weekOffset: 1, kind: 'BB', description: 'длинный' }],
       totalWeeks: 20, rationale: [],
     };
     const plan = annualPlanFromMacro(macro);

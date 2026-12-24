@@ -11,6 +11,7 @@ import { assessArmReadiness, ARM_READINESS_THRESHOLDS } from '../arm-readiness.e
 import { armPainMonitor } from '../arm-pain-monitor.engine';
 import { buildWafStartCard } from '../arm-waf.engine';
 import { buildArmPlan } from '../arm-builder.engine';
+import type { ArmPlan } from '../arm-types';
 import { finalizeArmPlan } from '../arm-finalize.engine';
 import { SourceFileReader } from './helpers/source-reader';
 
@@ -212,7 +213,7 @@ describe('arm-recommendations: сигналы → приоритетные ре�
   });
 
   it('weak/fair план → plan-пункты из scoreArmPlan (подшкалы и метки движка)', () => {
-    const score = scoreArmPlan(weakPlan);
+    const score = scoreArmPlan(weakPlan as unknown as ArmPlan);
     expect(['weak', 'fair']).toContain(score.band);
     const res = buildArmRecommendations({ plan: weakPlan });
     const band = findItem(res, 'plan-band');

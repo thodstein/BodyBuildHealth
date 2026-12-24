@@ -39,7 +39,7 @@ describe('courseSignature', () => {
 
 describe('writeCalcSnapshot / readCalcSnapshot', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.useRealTimers(); });
 
   it('принимает снапшот с совпадающей подписью', () => {
     const sig = courseSignature([{ id: 'testosterone', dose: 500 }]);

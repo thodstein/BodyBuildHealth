@@ -150,8 +150,8 @@ describe('BB invalid input handling', () => {
     it('множественные травмы — план генерируется', () => {
       const plan = buildBBPlan(makeInput({
         injuries: [
-          { muscle: 'shoulders', exclude: true, weightPct: 0, volumePct: 0 },
-          { muscle: 'lower_back', exclude: true, weightPct: 0, volumePct: 0 },
+          { muscle: 'shoulders', from: '2026-01-01', exclude: true, weightPct: 0, volumePct: 0 },
+          { muscle: 'lower_back', from: '2026-01-01', exclude: true, weightPct: 0, volumePct: 0 },
         ],
       }));
       expectValidPlan(plan);
@@ -159,7 +159,7 @@ describe('BB invalid input handling', () => {
 
     it('все мышцы травмированы — план не падает', () => {
       const injuries = ['chest', 'back', 'quads', 'hamstrings', 'shoulders', 'biceps', 'triceps']
-        .map(m => ({ muscle: m, exclude: true, weightPct: 0, volumePct: 0 }));
+        .map(m => ({ muscle: m, from: '2026-01-01', exclude: true, weightPct: 0, volumePct: 0 }));
       expect(() => buildBBPlan(makeInput({ injuries }))).not.toThrow();
     });
   });

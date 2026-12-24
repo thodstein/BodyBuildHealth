@@ -149,6 +149,7 @@ describe('P0-6: buildDayPlan — mealsCount undefined fallback', () => {
   const baseInput = {
     mealsCount: undefined as any,
     weightKg: 80,
+    lbmKg: 68,
     goalKcal: 2500,
     goalProteinG: 160,
     goalFatG: 70,

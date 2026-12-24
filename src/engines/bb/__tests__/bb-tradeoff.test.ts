@@ -4,7 +4,7 @@ import {
   tradeoffForWeek,
   specializationScheduleText,
 } from '../bb-specialization.engine';
-import { buildBBPlan } from '../bb-builder.engine';
+import { buildBBPlan, type BBBuilderInput } from '../bb-builder.engine';
 import { convertCycleToBBPlan, programToBBPlan } from '../cycle-to-plan';
 import { CYCLE_01 } from '../../../data/lms-cycles/cycle-01';
 import { aggregateBBVolume } from '../bb-volume.engine';
@@ -155,11 +155,11 @@ describe('tradeoff-политика (движок)', () => {
 });
 
 describe('generic: донорское перераспределение', () => {
-  const baseInput = {
+  const baseInput: BBBuilderInput = {
     patternId: 'ppl_6', level: 'intermediate', trainingYears: 3,
     goal: 'mass', weeks: 12, workMax: WM,
     weakPoints: ['back_thickness'], specialization: true,
-  } as const;
+  };
 
   it('remove_direct_when_indirect_covers_floor: прямые руки снижены, effective ≥ MEV, спина получила перенос', () => {
     const base = buildBBPlan({ ...baseInput });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBBPlan } from '../bb-builder.engine';
+import { buildBBPlan, type BBBuilderInput } from '../bb-builder.engine';
 import { applyDUPOverlay } from '../bb-dup.engine';
 
 /**
@@ -46,7 +46,7 @@ function invariants(plan: any, allowDeloadSingles = true): { over5: number; sing
 describe('Проф-методики × уровни (матрица)', () => {
   for (const [name, level, years] of LEVELS) {
     for (const split of SPLITS) {
-      const base = { patternId: split, level, trainingYears: years, goal: 'mass', weeks: 4, workMax: WM };
+      const base: BBBuilderInput = { patternId: split, level, trainingYears: years, goal: 'mass', weeks: 4, workMax: WM };
       const isBeginner = level === 'beginner';
 
       it(`${name} × ${split}: DUP full_dup — инварианты, характеры меняются, deload чист`, () => {
@@ -134,7 +134,7 @@ describe('Проф-методики × уровни (матрица)', () => {
 
   it('комбо (DUP + суперсеты + GVT) — все инварианты чисты на ключевых уровнях', () => {
     for (const [name, level, years] of LEVELS) {
-      const base = { patternId: 'upper_lower_4', level, trainingYears: years, goal: 'mass', weeks: 4, workMax: WM };
+      const base: BBBuilderInput = { patternId: 'upper_lower_4', level, trainingYears: years, goal: 'mass', weeks: 4, workMax: WM };
       const dup = applyDUPOverlay(buildBBPlan(base), { mode: 'heavy_light', cycleDays: 2 });
       const combo = buildBBPlan({ ...base, supersetMode: 'antagonist', volumeScheme: 'gvt' });
       for (const p of [dup, combo]) {

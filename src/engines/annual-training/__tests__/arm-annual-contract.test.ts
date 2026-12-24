@@ -42,7 +42,7 @@ describe('ARM annual block contract', () => {
     const macro = buildArmMacrocycle({ totalWeeks: 8 });
     const plan = annualPlanFromMacro(macro);
     const built = buildAnnualBlock(plan.blocks[0], plan, macro, { level: 'intermediate' });
-    const saved = saveAnnualTrainingPlan({ ...plan, blocks: [built], status: built.status });
+    const saved = saveAnnualTrainingPlan({ ...plan, blocks: [built], status: 'built' });
     const loaded = loadAnnualTrainingPlan();
     expect(loaded?.blocks[0].result?.armPlan).toBeTruthy();
     expect(loaded?.blocks[0].result?.program?.meta.direction).toBe('arm');

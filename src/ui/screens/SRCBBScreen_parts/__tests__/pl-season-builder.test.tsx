@@ -7,7 +7,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PLSeasonBuilder } from '../PLSeasonBuilder';
-import type { LMSBuildOutput } from '../../../engines/lms/lms-builder.engine';
+import type { LMSBuildOutput } from '../../../../engines/lms/lms-builder.engine';
 
 const selector = {
   goal: 'strength',
@@ -187,7 +187,7 @@ describe('PLSeasonBuilder', () => {
       <PLSeasonBuilder
         {...props({
           meets: [{ id: 'm1', name: 'Старт', weeksToStart: 20 }],
-          taper: { mode: 'classic' as const, mockMeet: true, meetWeek: true, postMeet: true, windowWeeks: 2 },
+          taper: { mode: 'classic' as const, mockMeet: true, postMeet: true, windowWeeks: 2 },
           onBuilt: (o) => {
             built = o;
           },

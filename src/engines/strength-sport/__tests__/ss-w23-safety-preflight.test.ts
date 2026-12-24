@@ -450,7 +450,7 @@ describe('P2 закрытие: HRV parity cycle↔builder и скрытие mock
       },
     );
 
-    expect(planWith.weeklyBudget).toBeLessThanOrEqual(planWithout.weeklyBudget);
+    expect(planWith.weeklyBudget).toBeLessThanOrEqual(planWithout.weeklyBudget!);
     const builderWith = buildStrengthSportPlan({ ...inputBase, hrvHistory: [...HRV_ADVERSE] });
     expect(planWith.weeklyBudget).toBe(builderWith.weeklyBudget);
 

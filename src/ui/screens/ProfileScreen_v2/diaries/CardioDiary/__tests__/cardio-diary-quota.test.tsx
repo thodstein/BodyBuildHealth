@@ -8,10 +8,11 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { CardioDiary } from '../CardioDiary';
 import { loadCardioLog, saveCardioLogEntry } from '../../../../../../engines/lms/cardio-diary.engine';
 import { toastStore, type Toast } from '../../../../../../core/toast';
+import type { DiaryGoals } from '../../../diary-helpers';
 
 const LOG_KEY = 'he_cardio_sessions';
 const noop = () => {};
-const GOALS: Record<string, unknown> = {};
+const GOALS: DiaryGoals = { sleepHours: 0, weightKg: 0, systolicTarget: 0 };
 
 let toasts: Toast[] = [];
 let unsub: (() => void) | null = null;

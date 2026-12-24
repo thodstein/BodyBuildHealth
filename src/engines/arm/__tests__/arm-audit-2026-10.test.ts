@@ -19,10 +19,9 @@ import { buildArmReport } from '../arm-report.engine';
 import { planLrSplit } from '../arm-lr-split.engine';
 import { planWeightCut, weeksUntilStart } from '../arm-competition-prep.engine';
 import { ARMLIFT_CAUSE_RU, ARMLIFT_MOBILITY_FAIL_RU, ARMLIFT_ACWR_ZONE_RU } from '../armlift-cause.engine';
-import { rankArmliftCorrections, IMPLEMENT_TO_EX } from '../armlift-correction.engine';
+import { rankArmliftCorrections, armliftLinkPoolIds, IMPLEMENT_TO_EX } from '../armlift-correction.engine';
 import { platformWrFor, platformIsInternal, PLATFORM_WR } from '../arm-platform.engine';
 import { estimateForceVector, getRtWorldClass } from '../arm-force-capture.engine';
-import { armliftLinkPoolIds } from '../armlift-plan-audit.engine';
 import { diagnoseArmlift } from '../armlift-diagnosis.engine';
 import { diagnoseArmliftCause } from '../armlift-cause.engine';
 import { diagnosticCompleteness } from '../armlift-completeness.engine';
@@ -34,6 +33,7 @@ import { buildArmTaperCurve, applyArmTaperToWeeks } from '../arm-taper.engine';
 import { parseArmResultJson } from '../arm-result-import.engine';
 import { buildArmBridgeData } from '../arm-bridge-payload.engine';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../arm-types';
+import type { ArmBuilderInput } from '../arm-types';
 import { SourceFileReader } from './helpers/source-reader';
 
 const BASE: any = {
@@ -796,7 +796,7 @@ describe('раунд «менее изученных»: годовой макр�
     expect(line).toContain('brachialis');
   });
   it('arm-report: предупреждение пикового перебора печатается без литерала «Н{пик}»', () => {
-    const plan = buildArmPlan({ totalWeeks: 4, daysPerWeek: 4, level: 'enhanced' });
+    const plan = buildArmPlan({ totalWeeks: 4, daysPerWeek: 4, level: 'enhanced' } as unknown as ArmBuilderInput);
     const rep = buildArmReport(finalizeArmPlan(plan as any) as any);
     for (const w of rep.warnings) expect(w).not.toContain('{пик}');
   });

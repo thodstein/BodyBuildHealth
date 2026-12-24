@@ -31,7 +31,7 @@ describe('BB generic generation integration', () => {
           // Разминочные упражнения (warmupActivator) и optional-добивки
           // («при наличии сил» ⚡) не входят в лимит рабочих упражнений.
           const working = session.exercises.filter((ex: any) => !ex.warmupActivator && !ex.optional);
-          const lim = sessionLimitsFor({ level: 'intermediate', patternId: pattern.id }).maxExercises;
+          const lim = sessionLimitsFor({ level: 'intermediate' }, { id: pattern.id }).maxExercises;
           expect(working.length).toBeLessThanOrEqual(lim);
           for (const exercise of session.exercises) {
             expect(exercise.sets).toBeGreaterThanOrEqual(1);

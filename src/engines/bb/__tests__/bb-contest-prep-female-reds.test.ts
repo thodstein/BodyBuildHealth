@@ -50,7 +50,7 @@ describe('prepNutritionSignals (женская подготовка)', () => {
     taper: { enabled: true, weeks: 3, volumeProfile: [0.9, 0.7, 0.6], intensityProfile: [0.95, 0.9, 0.85], rirProfile: [[2, 3], [2, 4], [2, 4]] },
     peakWeek: { enabled: true, strategy: 'conservative', waterMode: 'stable', sodiumMode: 'stable', carbMode: 'moderate' },
     safety: { contraindications: [], warnings: [], requiresReview: false, blockedProtocol: false },
-  } as BBContestPrepPlan);
+  } as unknown as BBContestPrepPlan);
 
   it('female with rate > 0.5 flags RED-S', () => {
     const s = prepNutritionSignals(plan('female', 0.6));

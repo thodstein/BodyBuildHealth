@@ -395,13 +395,18 @@ describe('diary-backup-v2: dry-run, применение и откат', () => {
         reports: [{ id: 'rep1', date: '2026-12-02', goal: 'bulk' }],
         rirCalibration: [{ date: '2026-12-02', exerciseId: 'bench', plannedRIR: 2, actualRIR: 2 }],
         mmc: [
-          { date: '2026-12-02', exerciseName: 'Жим', setNumber: 1, mmc: 4, pump: 3, jointDiscomfort: 0, energy: 4 },
+          { date: '2026-12-02', exerciseId: 'bench_press', exerciseName: 'Жим', setNumber: 1, mmc: 4, pump: 3, jointDiscomfort: 0, energy: 4 },
         ],
         notes: [
           {
             id: 'note1',
             title: 'Заметка',
             body: 'текст',
+            athleteId: null,
+            week: null,
+            pinned: false,
+            dueAt: null,
+            priority: 'normal',
             createdAt: '2026-12-02T10:00:00.000Z',
             updatedAt: '2026-12-02T10:00:00.000Z',
           },
@@ -572,7 +577,8 @@ describe('diary-backup-v2: dry-run, применение и откат', () => {
     });
     const plan = await planDiaryImport(backup, { strategy: 'missing', currentWorkouts: [], diary: asHub(diary) });
     const origSet = localStorage.setItem.bind(localStorage);
-    const spy = vi.spyOn(localStorage as any, 'setItem').mockImplementation((k: string, v: string) => {
+    const spy = vi.spyOn(localStorage as any, 'setItem').mockImplementation((...args: unknown[]) => {
+      const [k, v] = args as [string, string];
       if (k === KEY.warmup) throw new Error('QuotaExceededError');
       return origSet(k, v);
     });

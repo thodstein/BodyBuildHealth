@@ -91,7 +91,7 @@ describe('BB DeloadType coverage', () => {
 });
 
 describe('BB IntensityTechnique coverage', () => {
-  const techniques = ['none', 'dropset', 'rest_pause', 'myo_rep'] as const;
+  const techniques = ['none', 'drop_set', 'rest_pause', 'myo_reps'] as const;
 
   for (const technique of techniques) {
     it(`intensityTechnique='${technique}' — план генерируется без crash`, () => {
@@ -114,7 +114,7 @@ describe('BB IntensityTechnique coverage', () => {
   }
 
   it('intensityTechnique dropset — хотя бы одно упражнение имеет технику', () => {
-    const plan = buildBBPlan(makeInput({ intensityTechnique: 'dropset', weeks: 8 }));
+    const plan = buildBBPlan(makeInput({ intensityTechnique: 'drop_set', weeks: 8 }));
     let hasTechnique = false;
     for (const w of plan.weeks) {
       for (const s of w.sessions) {

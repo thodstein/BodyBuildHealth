@@ -124,7 +124,7 @@ describe('syncSSReminders', () => {
     const expected = buildSSReminderPlan(plan, { now: NOW });
     localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_150, 640_151]));
     const cancel = vi.fn(async () => {});
-    const schedule = vi.fn(async () => ({ ok: true }));
+    const schedule = vi.fn(async (_items: Array<{ id: number; at: Date; title: string; body: string }>) => ({ ok: true }));
 
     const res = await syncSSReminders(plan, { now: NOW }, { isNative: () => false, cancel, schedule });
 

@@ -5,6 +5,7 @@
  *  - обработка кадров не продолжается после unmount.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ArmVideoTracker } from '../arm-video-tracker';
 
@@ -18,7 +19,7 @@ type CtxMock = {
   fillStyle: string;
   fillRect: ReturnType<typeof vi.fn>;
   drawImage: ReturnType<typeof vi.fn>;
-  getImageData: ReturnType<typeof vi.fn>;
+  getImageData: Mock<[], { data: Uint8ClampedArray<ArrayBuffer> }>;
 };
 
 function mockCanvasContexts(): CtxMock[] {

@@ -6,7 +6,6 @@ import { describe, it, expect } from 'vitest';
 import { calibrateBbLvp, parseBbLvpText, bbLvpLiftFor, loadBbLvpProfiles, saveBbLvpProfile } from '../bb-lvp.engine';
 import { activeReturnToStage, buildReturnToPlan } from '../bb-return-to.engine';
 import { assessBbTendonGuard } from '../bb-tendon-guard.engine';
-import { buildReturnToPlan } from '../bb-return-to.engine';
 import { mmcAdviceFor, posingIsoNote, MMC_LOAD_THRESHOLD } from '../bb-mmc-gate.engine';
 import { pushLrSnapshot, summarizeLrDirection } from '../bb-lr-history.engine';
 import { buildBBSpecIcs, bbWorkingRange } from '../bb-spec-ics.engine';

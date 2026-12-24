@@ -9,6 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { OFFProduct } from '../../engines/openfoodfacts.engine';
 
 const html5Start = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('html5-qrcode', () => ({
@@ -24,7 +25,7 @@ vi.mock('html5-qrcode', () => ({
 
 const engineMock = vi.hoisted(() => ({
   lookupBarcode: vi.fn(),
-  saveSharedBarcode: vi.fn(async () => true),
+  saveSharedBarcode: vi.fn(async (_product: OFFProduct) => true),
   saveToCache: vi.fn(async () => undefined),
 }));
 

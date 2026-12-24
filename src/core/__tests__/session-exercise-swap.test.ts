@@ -23,8 +23,8 @@ const BENCH_DB = { id: 'bench_db', name: 'Жим гантелей лёжа', mus
 function benchSession(): WorkoutSession {
   let s = startSession('Жим', 1);
   s = addExerciseToSession(s, { id: 'bench_bar', name: BENCH.name, pattern: BENCH.pattern, muscleGroup: 'chest' });
-  s = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
-  s = logSet(s, 0, { setNumber: 2, weightKg: 82.5, reps: 6, rpe: 9, rir: 1 }).session;
+  s = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
+  s = logSet(s, 0, { setNumber: 2, weightKg: 82.5, reps: 6, rpe: 9, rir: 1, notes: '' }).session;
   return s;
 }
 
@@ -156,7 +156,7 @@ describe('revertSessionExercise — «Вернуть исходное»', () => 
 
   it('не переименовывает замену, если на ней уже есть подходы', () => {
     const swapped = swapSessionExercise(benchSession(), 0, BENCH, BENCH_DB);
-    const withSet = logSet(swapped, 1, { setNumber: 1, weightKg: 30, reps: 10, rpe: 8, rir: 2 }).session;
+    const withSet = logSet(swapped, 1, { setNumber: 1, weightKg: 30, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
 
     const reverted = revertSessionExercise(withSet, 1, BENCH);
     // Данные не переатрибутируются: возврат заблокирован.

@@ -7,8 +7,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { CardioDiary } from '../CardioDiary';
 import { resetAppPlatformCache } from '../../../../../../core/app-platform';
+import type { DiaryGoals } from '../../../diary-helpers';
 
-const GOALS: Record<string, unknown> = {};
+const GOALS: DiaryGoals = { sleepHours: 0, weightKg: 0, systolicTarget: 0 };
 
 beforeEach(() => {
   localStorage.clear();

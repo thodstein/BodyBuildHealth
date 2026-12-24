@@ -404,7 +404,7 @@ describe('manual-bb-weight-calibration.engine — recalibrateUserWeeksWeights', 
             ],
           },
         ],
-      } as UserWeek,
+      } as unknown as UserWeek,
     ];
 
     const pctWeeks = make([{ reps: 5, rir: 1, weight: 100, weightMode: 'pct', pctOf1RM: 0.8 }]);

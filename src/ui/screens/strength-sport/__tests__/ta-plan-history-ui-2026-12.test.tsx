@@ -360,7 +360,7 @@ describe('PlanView Волна 6: прогресс недель по журнал
     // Логи в localStorage (ключ движка журнала) — для недели 1, плюс чужой planId.
     const s0 = plan.weeksData[0].sessions[0];
     const ex0 = s0.exercises[0];
-    const baseLog: Omit<SSessionSetLog, 'id' | 'setIndex' | 'made' | 'actualReps' | 'missedReps'> = {
+    const baseLog: Omit<SSessionSetLog, 'id' | 'setIndex' | 'made' | 'missedReps'> = {
       planId: plan.id,
       date: '2026-03-01',
       week: 1,

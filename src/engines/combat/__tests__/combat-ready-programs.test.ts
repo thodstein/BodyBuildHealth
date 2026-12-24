@@ -188,8 +188,8 @@ describe('combat-ready-programs · библиотека готовых прог�
     expect(r!.patch.sourceTemplate).toEqual({ id: p.id, mode: 'adapted', notes: r!.notes });
     expect(r!.patch.sourceTemplate.notes).toEqual(r!.notes);
     expect(r!.patch.sourceTemplate.notes).not.toBe(r!.notes);
-    expect(r!.patch.sourceTemplate.notes.join('\n')).toContain('Дней в неделю');
-    expect(r!.patch.sourceTemplate.notes.join('\n')).toContain('Уровень адаптирован');
+    expect(r!.patch.sourceTemplate.notes!.join('\n')).toContain('Дней в неделю');
+    expect(r!.patch.sourceTemplate.notes!.join('\n')).toContain('Уровень адаптирован');
   });
 
   it('C-P1-1: diffCombatReadyProgram — без изменений все строки changed=false, с адаптацией — changed=true', () => {

@@ -11,7 +11,7 @@ import { recommendPEDMethodology, suggestMethodologyForStack } from '../bb-ped-m
 const WM = { chest: 100, back: 120, shoulders: 60, biceps: 50, triceps: 60, quads: 140, hamstrings: 100, glutes: 140, calves: 80, abs: 60, traps: 80, forearms: 40 };
 
 function buildWithPED(input: BBBuilderInput, peds: PED[], doses: Record<string, number>, intensity: CourseIntensity = 'moderate') {
-  const pedAdapt = adaptForPEDs(peds, 20, doses, intensity);
+  const pedAdapt = adaptForPEDs(peds, {}, doses, intensity);
   return buildBBPlan({ ...input, pedDoses: doses } as any, pedAdapt);
 }
 
@@ -101,7 +101,7 @@ describe('C: MGF +1 памп-слот + dayMap', () => {
     expect(slotOf(noMgf).length).toBe(0);
   }, 30000);
   it('явное расписание: слоты следуют целям блоков', () => {
-    const pedAdapt = adaptForPEDs(['MGF'] as any, 20, { MGF: 200 }, 'moderate');
+    const pedAdapt = adaptForPEDs(['MGF'] as any, {}, { MGF: 200 }, 'moderate');
     const plan = buildBBPlan({
       patternId: 'upper_lower_4', level: 'intermediate', trainingYears: 3, goal: 'mass',
       weeks: 12, workMax: WM, weakPoints: ['forearms'], specialization: true, pedDoses: { MGF: 200 },

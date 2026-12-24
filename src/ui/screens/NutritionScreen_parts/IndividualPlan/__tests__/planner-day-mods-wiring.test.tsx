@@ -60,7 +60,7 @@ describe('§4.2 Context.dayModsByOffset — проводка фаз/компен
     boot();
     await waitFor(() => { expect(ctxCapture).toBeTruthy(); });
     const dm = ctxCapture.dayModsByOffset(0, false);
-    const expected = getMenstrualPhaseNutrition('luteal').kcalMod;
+    const expected = getMenstrualPhaseNutrition('luteal')!.kcalMod;
     // Лютеиновая фаза: BMR +100–300 ккал — генератор ПОВЫШАЕТ цель (именно этот
     // мод раньше не видело ожидание недели → расхождение 8%).
     expect(expected).toBeGreaterThan(1);
@@ -79,7 +79,7 @@ describe('§4.2 Context.dayModsByOffset — проводка фаз/компен
     seedProfile({ cyclePhase: 'follicular', personal: { sex: 'female', weight: 62, bodyFat: 22 } });
     boot();
     const dm = ctxCapture.dayModsByOffset(0, false);
-    const luteal = getMenstrualPhaseNutrition('luteal').kcalMod;
+    const luteal = getMenstrualPhaseNutrition('luteal')!.kcalMod;
     expect(dm.kcalMod).not.toBeCloseTo(luteal, 3);
   });
 

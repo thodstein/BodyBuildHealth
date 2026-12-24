@@ -35,7 +35,7 @@ describe('BB Audit 2026-11 — 1. Безопасность новичка', () =
       patternId: 'fullbody_3',
       level: 'beginner',
       goal: 'mass',
-      intensityTechnique: 'dropset',
+      intensityTechnique: 'drop_set',
     }));
 
     expect(plan.weeks.length).toBeGreaterThan(0);
@@ -66,7 +66,7 @@ describe('BB Audit 2026-11 — 2. Защита ПКТ и Круиза', () => {
         pedPhase,
         onCourse: false,
         volumeScheme: 'gvt',
-        intensityTechnique: 'dropset',
+        intensityTechnique: 'drop_set',
       }));
 
       expect((plan as any).volumeScheme).toBe('standard');

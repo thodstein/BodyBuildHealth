@@ -228,7 +228,7 @@ describe('combat ISSN PRO MAX — P0/P1 full', () => {
     const plan = buildCombatPlan({ discipline:'mma', goal:'power', level:'intermediate', weeks:4, daysPerWeek:3 } as any);
     // artificially strip neck to only one plane for test
     const fin = finalizeCombatPlan(plan);
-    expect(fin.validation.warnings.some(w=> w.includes('шея'))).toBeDefined();
+    expect(fin.validation!.warnings.some(w=> w.includes('шея'))).toBeDefined();
   });
 
   // P2 equipment fallback

@@ -9,7 +9,7 @@ import { CYCLE_01 } from '../../../data/lms-cycles/cycle-01';
 import { getExercisesByGroup } from '../../../core/exercise-catalog';
 import { getVolumeLandmarks } from '../../volume-landmarks.engine';
 import { diagnoseWeakPoint } from '../weakpoint-pl';
-import type { WorkoutSession } from '../workout-logger.engine';
+import type { WorkoutSession } from '../../workout-logger.engine';
 import type { WorkoutLog } from '../../../core/types';
 import { localIsoDateOffset } from '../../../core/local-date';
 
@@ -284,7 +284,6 @@ describe('PL-auto key coverage 4.1-4.15', () => {
      const tpl3 = { ...CYCLE_01, week1: CYCLE_01.week1.map((d, i) => ({
        ...d, exercises: d.exercises.map((ex, j) => ({
          ...ex, group: ['Ноги','Грудь','Спина'][i],
-         workSets: ex.workSets ?? [{ pct: 0.75, reps: 5, sets: 3, weight: 100, rir: 2 }],
        })),
      }))};
      const p = buildLMSPlan({ template: tpl3, pmMap, weeksOverride: 4, mode: 'natural',
@@ -438,7 +437,7 @@ describe('PL-auto key coverage 4.1-4.15', () => {
       const chestNames = Array.from(new Set(getExercisesByGroup('chest').map(e => e.name)));
       const protocol = diagnosticProtocolFromCycle(CYCLE_01, chestNames[0]);
       const S = Math.max(1, protocol.sets);
-      const budget = Math.round(getVolumeLandmarks('intermediate', 'chest').mrv);
+      const budget = Math.round(getVolumeLandmarks('intermediate', 'chest')!.mrv);
       const N = Math.floor(budget / S) + 4;
       const names = chestNames.slice(0, N);
       expect(names.length).toBe(N);

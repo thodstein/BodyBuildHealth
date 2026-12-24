@@ -107,15 +107,15 @@ describe('лейблы и питание', () => {
 
   it('bb_prep: белок ≥2.2 г/кг (дефицит)', () => {
     const c = buildCardioCycle({ goal: 'bb_prep', totalWeeks: 12 });
-    const notes = cardioNutritionNotes(c, 80);
+    const notes = cardioNutritionNotes(c, { personal: { weight: 80 } });
     expect(notes.join(' ')).toMatch(/2\.2/);
   });
 
   it('pl_prep/bb_taper: белок 2.0-2.2 г/кг (поддержание)', () => {
     const cp = buildCardioCycle({ goal: 'pl_prep', totalWeeks: 8 });
     const ct = buildCardioCycle({ goal: 'bb_taper', totalWeeks: 4 });
-    expect(cardioNutritionNotes(cp, 80).join(' ')).toMatch(/2\.0-2\.2/);
-    expect(cardioNutritionNotes(ct, 80).join(' ')).toMatch(/2\.0-2\.2/);
+    expect(cardioNutritionNotes(cp, { personal: { weight: 80 } }).join(' ')).toMatch(/2\.0-2\.2/);
+    expect(cardioNutritionNotes(ct, { personal: { weight: 80 } }).join(' ')).toMatch(/2\.0-2\.2/);
   });
 });
 

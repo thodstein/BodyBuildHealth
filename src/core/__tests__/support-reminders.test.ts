@@ -3,10 +3,11 @@
  * напоминания, web-push задачи и нативная синхронизация (с моками моста).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { DailyReminder } from '../native-bridge';
 
 const nativeMock = vi.hoisted(() => ({
   isNative: vi.fn(() => false),
-  scheduleDailyReminders: vi.fn(async () => 2),
+  scheduleDailyReminders: vi.fn(async (_items: DailyReminder[]) => 2),
   cancelScheduledReminders: vi.fn(async () => undefined),
 }));
 

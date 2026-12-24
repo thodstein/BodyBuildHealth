@@ -87,21 +87,11 @@ const Harness: React.FC<{ runtime?: any }> = ({ runtime }) => {
       setRuntimeDay={noop as any}
       runtimeExIdx={0}
       setRuntimeExIdx={noop as any}
-      runtimeLogs={{}}
-      setRuntimeLogs={noop as any}
       runtimeStarted={started}
       setRuntimeStarted={setStarted}
       plRuntime={runtime ?? null}
       plRunOpen={open}
       setPlRunOpen={setOpen}
-      runtimeSetW={0}
-      setRuntimeSetW={noop as any}
-      runtimeSetR={0}
-      setRuntimeSetR={noop as any}
-      runtimeSetRP={0}
-      setRuntimeSetRP={noop as any}
-      runtimeSetRI={0}
-      setRuntimeSetRI={noop as any}
       diary={{} as any}
       onRefresh={noop}
     />

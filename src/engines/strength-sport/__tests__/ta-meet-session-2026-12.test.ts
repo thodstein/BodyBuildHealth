@@ -41,7 +41,9 @@ function planWithoutMeet(): StrengthSportPlan {
 }
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('meetAttemptsFromPlan / emptyMeetSession', () => {
   it('берёт opener/second/third из wlMeetPlan', () => {

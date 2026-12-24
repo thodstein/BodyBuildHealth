@@ -9,8 +9,9 @@ import { PREANALYTIC_EFFECTS_DB, ASSAY_INTERFERENCE_DB } from '../../../data/ass
 import { addonsFor } from '../../support-phase-labs.engine';
 import { canonId } from '../shared-constants';
 import { DEFAULT_STATE } from '../../../ui/screens/Calculator/Calc.types';
+import type { CalculatorState } from '../types';
 
-function stateWithAas(ids: string[]) {
+function stateWithAas(ids: string[]): CalculatorState {
   return {
     ...DEFAULT_STATE,
     pharma: {
@@ -342,11 +343,11 @@ describe('course pharmacology mandatory rules', () => {
   });
 });
 
-function naturalState(labsOverride?: Record<string, Record<string, string>>, sex: 'male' | 'female' = 'male') {
+function naturalState(labsOverride?: Record<string, Record<string, string>>, sex: 'male' | 'female' = 'male'): CalculatorState {
   return {
     ...DEFAULT_STATE,
     profile: { ...DEFAULT_STATE.profile, sex },
-    pharma: { ...DEFAULT_STATE.pharma, phase: 'natural' as const, aas: [] },
+    pharma: { ...DEFAULT_STATE.pharma, aas: [] },
     labs: labsOverride
       ? { ...DEFAULT_STATE.labs, fullPanel: { date: '2026-01-01', ...labsOverride } as any }
       : DEFAULT_STATE.labs,
@@ -419,7 +420,7 @@ describe('comprehensive clinical & pharmacology matrix (post-audit invariants)',
     expect(warnings).not.toContain('КАБЕРГОЛИН НЕ НАЗНАЧЕН (19-nor)');
 
     const addons = addonsFor(['boldenone']);
-    expect(addons.some((a) => a.items.some((it) => /эстрадиол|E2/i.test(`${it.marker} ${it.note || ''}`)))).toBe(true);
+    expect(addons.some((a) => a.items.some((it) => /эстрадиол|E2/i.test(`${it.marker} ${it.why || ''}`)))).toBe(true);
   });
 
   it('5. Тренболон соло: нет ИА, нет dandelion, каберголин строго по PRL', () => {
@@ -460,7 +461,7 @@ describe('comprehensive clinical & pharmacology matrix (post-audit invariants)',
     expect(ids.has('omega3')).toBe(false);
     const tudca = rec.subs.find((s) => canonId(s.substanceId) === 'tudca');
     expect(tudca).toBeDefined();
-    expect(`${tudca?.dose || ''} ${tudca?.reason || ''}`).toMatch(/УДХК|UDCA/i);
+    expect(`${(tudca as { dose?: string } | undefined)?.dose || ''} ${tudca?.reason || ''}`).toMatch(/УДХК|UDCA/i);
   });
 
   it('8. IGF-1 / Инсулин + низкая глюкоза (2.9): гипогликемики (берберин/АЛК/хром) сняты, риск гипогликемии показан', () => {

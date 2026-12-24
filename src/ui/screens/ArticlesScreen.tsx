@@ -887,7 +887,7 @@ export const ArticlesScreen: React.FC = () => {
   return (
     <div className="screen articles-list ath-scope" style={{ fontFamily: FONT, paddingBottom: 'calc(20px + 72px + env(safe-area-inset-bottom,0px))', background:'transparent' }}>
       {/* premium toolbar — APK PRO: 56px, тач 44px */}
-      <div className="articles-toolbar" style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0 10px', flexShrink:0, minHeight:56, background:'var(--surface-1, #12161d)', margin:'-6px -6px 0', paddingLeft:6, paddingRight:6, borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+      <div className="articles-toolbar" style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0 10px', flexShrink:0, minHeight:56, background:'var(--surface-1, #12161d)', margin:'-6px -6px 0', paddingLeft:6, paddingRight:104, borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
         <button onClick={() => setPage('hero')} aria-label="Назад к категориям" style={{
           minHeight:44, padding:'10px 16px', cursor:'pointer', fontSize:13, fontWeight:800,
           color:'var(--text, #f8fafc)', border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)',
@@ -1026,7 +1026,7 @@ export const ArticlesScreen: React.FC = () => {
                 <span>{readingArticle.date}</span>
               </div>
             </div>
-            <span style={{ padding:'5px 10px', borderRadius:999, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:11, fontWeight:700, color:'var(--text, #f8fafc)', flexShrink:0 }}>{estimateReadTime(readingArticle.content||'')}′</span>
+            <span className="articles-reader-mini" style={{ padding:'5px 10px', borderRadius:999, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize:11, fontWeight:700, color:'var(--text, #f8fafc)', flexShrink:0 }}>{estimateReadTime(readingArticle.content||'')}′</span>
             <span className="articles-progress-label" style={{ padding:'5px 10px', borderRadius:999, background:`${artA(0.10)}`, border:`1px solid ${artA(0.22)}`, fontSize:11, fontWeight:800, color:ART_ACC, flexShrink:0, fontVariantNumeric:'tabular-nums' }}>{Math.round(readProgress)}%</span>
             <button
               onClick={() => copyArticleLink(readingArticle)}
@@ -1063,7 +1063,7 @@ export const ArticlesScreen: React.FC = () => {
             <div style={{ width:`${readProgress}%`, height:'100%', background:ART_ACC, borderRadius:999, boxShadow:'none', transition:'width 0.12s linear' }} />
           </div>
 
-          <div ref={readerBodyRef} onScroll={onReaderScroll} className="articles-reader-body" style={{ flex:1, overflow:'auto', padding:'0 0 120px', maxWidth: 720, width:'100%', margin:'0 auto' }}>
+          <div ref={readerBodyRef} onScroll={onReaderScroll} className="articles-reader-body" style={{ flex:1, overflow:'auto', padding:'0 0 calc(var(--nav-height, 68px) + 28px + 140px)', maxWidth: 720, width:'100%', margin:'0 auto' }}>
             {(() => {
               const catColor = CATEGORIES.find(c=>c.value===readingArticle.category)?.color || '#6b7280';
               const catLabel = CATEGORIES.find(c=>c.value===readingArticle.category)?.label || readingArticle.category;
@@ -1102,7 +1102,7 @@ export const ArticlesScreen: React.FC = () => {
             {toc.length > 1 && (
               <div className="articles-toc" style={{ margin:'12px 12px 0', padding:'12px', borderRadius:16, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 <div style={{ fontSize:11, fontWeight:800, color:'var(--text, #f8fafc)', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8, opacity:0.85 }}>§ Содержание</div>
-                <div style={{ display:'flex', gap:8, overflowX:'auto', paddingBottom:2, scrollbarWidth:'none' }}>
+                <div style={{ display:'flex', gap:8, overflowX:'auto', paddingBottom:2, scrollbarWidth:'none', scrollSnapType:'x proximity' as any, WebkitOverflowScrolling:'touch' as any }}>
                   {toc.map(t => (
                     <button key={t.id} onClick={() => scrollToToc(t.id)} style={{ flexShrink:0, minHeight:44, padding:'10px 14px', borderRadius:999, background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color:'var(--text, #f8fafc)', fontSize:12, fontWeight:700, cursor:'pointer', whiteSpace:'nowrap' }}>{t.title}</button>
                   ))}
@@ -1115,6 +1115,7 @@ export const ArticlesScreen: React.FC = () => {
               </>);
             })()}
 
+            <div className="articles-reader-bottom" style={{ padding:'0 12px' }}>
             {readingArticle.tags.length > 0 && (
               <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:26, paddingTop:16, borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 {readingArticle.tags.map(t => (
@@ -1190,16 +1191,17 @@ export const ArticlesScreen: React.FC = () => {
             <div style={{ marginTop:18, textAlign:'center', fontSize:11, color:'var(--text, #f8fafc)' }}>
               Health Engine · {readingArticle.date}
             </div>
+            </div>
           </div>
 
           {/* Кнопка «Наверх» — видна после прокрутки */}
           {showTop && (
             <button onClick={scrollReaderTop} aria-label="Наверх к началу статьи" className="articles-top"
-              style={{ position:'absolute', right:12, bottom:'calc(78px + env(safe-area-inset-bottom,0px))', zIndex:5, width:44, height:44, borderRadius:999, border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', fontSize:16, fontWeight:800, cursor:'pointer', boxShadow:'var(--ath-shadow-card, 0 10px 30px rgba(0,0,0,0.45))' }}>↑</button>
+              style={{ position:'absolute', right:12, bottom:'calc(var(--nav-height, 68px) + 28px + 88px)', zIndex:5, width:44, height:44, borderRadius:999, border:'1px solid var(--border-strong, rgba(255,255,255,0.16))', background:'var(--surface-2, #181d26)', color:'var(--text, #f8fafc)', fontSize:16, fontWeight:800, cursor:'pointer', boxShadow:'var(--ath-shadow-card, 0 10px 30px rgba(0,0,0,0.45))' }}>↑</button>
           )}
 
           {/* Плавающая панель размера шрифта — читабельность на телефоне */}
-          <div className="articles-fontbar" style={{ position:'absolute', left:'50%', transform:'translateX(-50%)', bottom:'calc(18px + env(safe-area-inset-bottom,0px))', zIndex:5, display:'flex', alignItems:'center', gap:4, padding:'5px', borderRadius:999, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 10px 30px rgba(0,0,0,0.45))' }}>
+          <div className="articles-fontbar" style={{ position:'absolute', left:'50%', transform:'translateX(-50%)', bottom:'calc(var(--nav-height, 68px) + 28px + 16px)', zIndex:5, display:'flex', alignItems:'center', gap:4, padding:'5px', borderRadius:999, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 10px 30px rgba(0,0,0,0.45))' }}>
             <button onClick={() => changeReaderFont(-1)} disabled={readerFont <= READER_FONT_STEPS[0]} aria-label="Уменьшить шрифт" style={{ minWidth:44, height:44, borderRadius:999, border:'none', cursor:'pointer', background: readerFont <= READER_FONT_STEPS[0] ? 'transparent' : 'rgba(255,255,255,0.07)', color:'var(--text, #f8fafc)', fontSize:15, fontWeight:800, opacity: readerFont <= READER_FONT_STEPS[0] ? 0.35 : 1 }}>A−</button>
             <span style={{ fontSize:12, fontWeight:800, color:'var(--text, #f8fafc)', minWidth:44, textAlign:'center', fontVariantNumeric:'tabular-nums' }}>{readerFont}</span>
             <button onClick={() => changeReaderFont(1)} disabled={readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1]} aria-label="Увеличить шрифт" style={{ minWidth:44, height:44, borderRadius:999, border:'none', cursor:'pointer', background: readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1] ? 'transparent' : 'rgba(255,255,255,0.07)', color:'var(--text, #f8fafc)', fontSize:15, fontWeight:800, opacity: readerFont >= READER_FONT_STEPS[READER_FONT_STEPS.length - 1] ? 0.35 : 1 }}>A+</button>

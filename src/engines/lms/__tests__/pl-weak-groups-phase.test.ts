@@ -24,7 +24,7 @@ function buildWithWeak(weeksOverride: number, weakPoints: string[], overrides: R
   } as never);
 }
 
-const weakEx = (plan: LMSBuildOutput, weekIdx: number, wg: string): { name: string; pct: number; reps: number; sets: number; rir: number; load: string } | null => {
+const weakEx = (plan: LMSBuildOutput, weekIdx: number, wg: string): { name: string; pct: number; reps: number; sets: number; rir: number; load?: string } | null => {
   const wk = plan.weeks[weekIdx];
   if (!wk) return null;
   for (const d of wk.days) {
@@ -94,7 +94,7 @@ describe('слабые группы мышц — протокол из раск�
 
   it('слабая группа добавляется минимум в один день плана', () => {
     const p = buildWithWeak(12, ['arms']);
-    const all: { name: string; pct: number; reps: number; rir: number; load: string }[] = [];
+    const all: { name: string; pct: number; reps: number; rir: number; load?: string }[] = [];
     for (const wk of p.weeks.slice(0, 2)) {
       for (const d of wk.days) {
         for (const e of d.exercises) {

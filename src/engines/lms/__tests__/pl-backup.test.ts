@@ -94,7 +94,7 @@ describe('PL-бэкап сессии', () => {
     const parsed = parsePLBackup(
       JSON.stringify({ ...backup, keys: { ...backup.keys, he_planner_checkpoints: '[{"id":"cp1"}]' } }),
     );
-    expect(parsed.backup!.keys.he_planner_checkpoints).toBeUndefined();
+    expect('he_planner_checkpoints' in parsed.backup!.keys).toBe(false);
   });
 
   it('старый бэкап без новых ключей читается как раньше (обратная совместимость)', () => {

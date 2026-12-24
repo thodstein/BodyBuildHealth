@@ -298,7 +298,7 @@ describe('ARM wave 6: undo/redo правок', () => {
 
 describe('ARM wave 6: fallback-замены по мышце/паттерну', () => {
   it('одиночная substitutionGroup → fallback без себя, с уважением снаряда и детерминизмом', () => {
-    const sgCounts = new Map<string, number>();
+    const sgCounts = new Map<string | undefined, number>();
     for (const e of ARM_EXERCISES) sgCounts.set(e.substitutionGroup, (sgCounts.get(e.substitutionGroup) || 0) + 1);
     const lone: any = ARM_EXERCISES.find((e) => sgCounts.get(e.substitutionGroup) === 1);
     expect(lone, 'упражнение одиночной группы').toBeTruthy();

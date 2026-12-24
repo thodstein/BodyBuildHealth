@@ -46,9 +46,9 @@ afterEach(() => {
 describe('useLiveHeartRate', () => {
   it('автостарт: requestPermission=false, live-состояние приходит в UI, unmount останавливает опрос', async () => {
     const stop = vi.fn();
-    let captured: LiveHrWatchOptions | null = null;
+    const captured: LiveHrWatchOptions[] = [];
     watchMock.start.mockImplementation((opts: LiveHrWatchOptions) => {
-      captured = opts;
+      captured.push(opts);
       opts.onUpdate({
         status: 'live',
         bpm: 132,
@@ -65,7 +65,7 @@ describe('useLiveHeartRate', () => {
       await flush();
     });
     expect(watchMock.start).toHaveBeenCalledTimes(1);
-    expect(captured?.requestPermission).toBe(false);
+    expect(captured[0]?.requestPermission).toBe(false);
     expect(getByTestId('status').textContent).toBe('live');
     expect(getByTestId('bpm').textContent).toBe('132');
 

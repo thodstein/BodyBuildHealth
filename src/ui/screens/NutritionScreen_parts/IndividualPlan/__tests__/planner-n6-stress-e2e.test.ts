@@ -39,8 +39,8 @@ function findDegenerateItems(meals: any[]): string[] {
         (fd?.protein || 0) >= 60;
       const isSpiceOrCondiment =
         /^spice_|salt|pepper|garlic|ginger|herb|condiment/i.test(String(it.id)) ||
-        fd?.category === 'condiment' ||
-        fd?.category === 'spice' ||
+        String(fd?.category) === 'condiment' ||
+        String(fd?.category) === 'spice' ||
         (fd?.protein || 0) < 12;
       const isOil = (fd?.fat || 0) >= 80 && it.role === 'fat';
       if (isOil && a < 5) bad.push(`${m.type}:${it.id}=${a}g(oil<5)`);
@@ -75,7 +75,6 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       lbmKg: 68,
       bodyFatPct: 15,
       sex: 'male',
-      goal: 'fat_loss',
       goalKcal: ifTargets.kcal,
       goalProteinG: ifTargets.p,
       goalFatG: ifTargets.f,
@@ -83,6 +82,7 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       mealsCount: 2,
       isTrainingDay: false,
       budget: 'medium',
+      dayOffset: 0,
       wakeTime: '08:00',
       bedTime: '23:00',
     });
@@ -107,7 +107,6 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       lbmKg: 78,
       bodyFatPct: 8,
       sex: 'male',
-      goal: 'mass',
       goalKcal: pkTargets.kcal,
       goalProteinG: pkTargets.p,
       goalFatG: pkTargets.f,
@@ -117,6 +116,7 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       fiberCapG: 20,
       lowFiberComposition: true,
       budget: 'medium',
+      dayOffset: 0,
       wakeTime: '07:30',
       bedTime: '23:00',
     });
@@ -144,8 +144,8 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       lbmKg: 68,
       bodyFatPct: 17,
       sex: 'male',
-      goal: 'fat_loss',
       planType: 'keto',
+      dayOffset: 0,
       goalKcal: ketoTargets.kcal,
       goalProteinG: ketoTargets.p,
       goalFatG: ketoTargets.f,
@@ -167,7 +167,6 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       lbmKg: 71,
       bodyFatPct: 15,
       sex: 'male',
-      goal: 'maintenance',
       goalKcal: halalTargets.kcal,
       goalProteinG: halalTargets.p,
       goalFatG: halalTargets.f,
@@ -176,12 +175,13 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       isTrainingDay: false,
       excludedIds: halalEx,
       budget: 'medium',
+      dayOffset: 0,
       wakeTime: '08:00',
       bedTime: '23:00',
     });
     for (const m of halalProd.meals) {
       for (const it of m.items) {
-        expect(FOOD_ALLERGEN_DIET[it.id]?.isHalal ?? true, `non-halal item: ${it.id}`).toBe(true);
+        expect((FOOD_ALLERGEN_DIET[it.id] as unknown as { isHalal?: boolean } | undefined)?.isHalal ?? true, `non-halal item: ${it.id}`).toBe(true);
       }
     }
     expect(bilatDev(halalProd.totals, halalTargets)).toBeLessThanOrEqual(3.05);
@@ -212,7 +212,6 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
         lbmKg: 64,
         bodyFatPct: 16,
         sex: 'male',
-        goal: 'maintenance',
         goalKcal: opts.targets.kcal,
         goalProteinG: opts.targets.p,
         goalFatG: opts.targets.f,
@@ -224,6 +223,7 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
         excludedIds: ex,
         allergenTags: tags,
         budget: 'medium',
+        dayOffset: 0,
         wakeTime: '08:00',
         bedTime: '23:00',
       });
@@ -291,7 +291,6 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       lbmKg: 104,
       bodyFatPct: 13,
       sex: 'male',
-      goal: 'mass',
       goalKcal: massTargets.kcal,
       goalProteinG: massTargets.p,
       goalFatG: massTargets.f,
@@ -300,7 +299,8 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       isTrainingDay: true,
       trainStartMin: 18 * 60,
       trainDurationMin: 90,
-      budget: 'high',
+      budget: 'medium',
+      dayOffset: 0,
       wakeTime: '07:00',
       bedTime: '23:30',
     });
@@ -328,8 +328,7 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       lbmKg: 43,
       bodyFatPct: 22,
       sex: 'female',
-      goal: 'fat_loss',
-      cyclePhase: 'luteal',
+      cyclePhase: 'luteal' as unknown as MealPlanInput['cyclePhase'],
       goalKcal: femTargets.kcal,
       goalProteinG: femTargets.p,
       goalFatG: femTargets.f,
@@ -337,6 +336,7 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       mealsCount: 4,
       isTrainingDay: false,
       budget: 'medium',
+      dayOffset: 0,
       wakeTime: '07:30',
       bedTime: '23:00',
     });
@@ -362,16 +362,15 @@ describe('Wave N6 — Extreme Stress Suite (Product & Recipe Bilateral <=3% / Ma
       lbmKg: 70,
       bodyFatPct: 14,
       sex: 'male',
-      goal: 'maintenance',
       goalKcal: manTargets.kcal,
       goalProteinG: manTargets.p,
       goalFatG: manTargets.f,
       goalCarbsG: manTargets.c,
       mealsCount: 4,
       isTrainingDay: false,
-      manualMode: true,
       manualTargetsLocked: true,
       budget: 'medium',
+      dayOffset: 0,
       wakeTime: '08:00',
       bedTime: '23:00',
     });

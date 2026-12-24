@@ -38,8 +38,9 @@ describe('symptom-diary.engine', () => {
     const mockDate = new Date('2026-08-07T22:00:00+03:00'); // UTC 19:00, local 22:00
     global.Date = class extends Date {
       constructor(...args: any[]) {
+        super();
         if (args.length === 0) return mockDate;
-        return new realDate(...args);
+        return Reflect.construct(realDate, args) as Date;
       }
       static now() { return mockDate.getTime(); }
       toISOString() { return mockDate.toISOString(); }

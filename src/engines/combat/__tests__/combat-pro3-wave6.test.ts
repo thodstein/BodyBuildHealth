@@ -32,7 +32,7 @@ describe('Э2.2 — разминочная лестница и топ-сет/б�
     expect(bench.workSets[0].weight).toBe(bench.weight);
     expect(bench.workSets[1].weight).toBeLessThan(bench.workSets[0].weight);
     const deload = p.weeksData.find((w: any) => w.deload);
-    const benchD = deload.sessions.flatMap((s: any) => s.exercises).find((e: any) => e.id === 'bench_bar');
+    const benchD = deload!.sessions.flatMap((s: any) => s.exercises).find((e: any) => e.id === 'bench_bar');
     if (benchD && benchD.workSets.length >= 2) {
       expect(benchD.workSets.every((s: any) => s.weight === benchD.workSets[0].weight)).toBe(true);
     }
@@ -69,13 +69,13 @@ describe('Э6 — CB_RU_MODEL и чистый финализатор', () => {
     localStorage.setItem('he_hrv_log', JSON.stringify([40, 41, 40, 39, 42, 41, 40, 41]));
     const plan = buildCombatPlan(base());
     const fin = finalizeCombatPlan(plan);
-    expect(fin.validation.warnings.some(w => w.includes('HRV'))).toBe(false);
+    expect(fin.validation!.warnings.some(w => w.includes('HRV'))).toBe(false);
   });
 
   it('hrvGrade из снимка плана даёт честный warning', () => {
     const plan = buildCombatPlan(base({ hrvGrade: 'dangerous' } as any));
     const fin = finalizeCombatPlan(plan);
-    expect(fin.validation.warnings.some(w => w.includes('HRV'))).toBe(true);
+    expect(fin.validation!.warnings.some(w => w.includes('HRV'))).toBe(true);
   });
 });
 

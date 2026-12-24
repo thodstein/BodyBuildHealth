@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { localIsoDate } from '../../../../core/local-date';
-import { writeDiaryV2 } from '../diary-storage-v2';
+import { writeDiaryV2, type DiaryData } from '../diary-storage-v2';
 import { saveCustomTargets } from '../../../../engines/meal-custom-food';
 import { analyzeNutrientGaps } from '../../../../engines/nutrient-gap-filler.engine';
 import { RU_RETAIL_FOODS } from '../../../../data/ru-retail-foods';
@@ -95,7 +95,7 @@ describe('Wave NB18 — GapFiller RF Catalog, MealVisualizer Exact Macros, Live 
           Обед: [{ name: 'Куриная грудка', kcal: 600, p: 90, f: 10, c: 20, fiber: 26, qty: 400 }],
         },
       },
-    });
+    } as unknown as DiaryData);
     act(() => {
       window.dispatchEvent(new Event('he-diary-updated'));
     });

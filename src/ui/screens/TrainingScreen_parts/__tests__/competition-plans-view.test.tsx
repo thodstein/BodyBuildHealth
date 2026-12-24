@@ -13,7 +13,7 @@ import {
   COMPETITION_PLANS_CAP,
   type CompetitionPlanRecord,
 } from '../CompetitionPlansView';
-import { CYCLE_01 } from '../../../../engines/lms/lms-builder.engine';
+import { CYCLE_01 } from '../../../../data/lms-cycles/cycle-01';
 import type { LMSBuildOutput } from '../../../../engines/lms/lms-builder.engine';
 
 function makePlan(weekCount = 8): LMSBuildOutput {
@@ -46,7 +46,7 @@ function makeRecord(over: Partial<CompetitionPlanRecord> = {}): CompetitionPlanR
     mockMeet: true,
     meetWeek: true,
     weights: { squat: 180, bench: 120, deadlift: 220 },
-    meetAttempts: [{ name: 'Присед', opener: 167.5, second: 175, third: 190, target: 190 }],
+    meetAttempts: [{ name: 'Присед', opener: 167.5, second: 175, third: 190 }],
     plan: makePlan(10),
     ...over,
   };

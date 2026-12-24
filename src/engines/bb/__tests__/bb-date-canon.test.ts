@@ -25,7 +25,7 @@ const report = () => ({
   findings: [], priorities: [],
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); });
 
 describe('проход 200: даты движков ББ — календарь, а не UTC-день', () => {
   it('отчёт диагностики без даты подписан местным днём', () => {

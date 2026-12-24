@@ -48,7 +48,7 @@ describe('D-10: BbRemindersCard', () => {
 
   it('показывает превью тренировок/чек-инов и вызывает sync/cancel с планом', async () => {
     const plan = samplePlan();
-    const syncImpl = vi.fn(async () => ({
+    const syncImpl = vi.fn(async (_plan: unknown) => ({
       status: 'scheduled' as const,
       scheduled: 3,
       ids: [650000, 650001, 650002],

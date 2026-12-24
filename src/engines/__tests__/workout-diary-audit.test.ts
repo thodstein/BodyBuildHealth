@@ -51,7 +51,7 @@ const mkLog = (
   id: string,
   date: string,
   exName: string,
-  sets: Array<{ weight: number; reps: number; rpe?: number; rir?: number }>,
+  sets: Array<{ weight: number; reps: number; rpe?: number; rir: number }>,
 ): WorkoutLog => ({
   id,
   date,
@@ -197,14 +197,14 @@ describe('logSet PR по e1RM', () => {
     let s = startSession('PPL', 1);
     s = addExerciseToSession(s, { id: 'bench', name: 'Жим', pattern: 'horizontal_push', muscleGroup: 'chest' });
     // Базис из прошлой тренировки (80 кг): первый сет не может быть PR «сам по себе».
-    let r = logSet(s, 0, { setNumber: 1, weightKg: 82, reps: 1, rpe: 9, rir: 0 }, 80);
+    let r = logSet(s, 0, { setNumber: 1, weightKg: 82, reps: 1, rpe: 9, rir: 0, notes: '' }, 80);
     expect(r.success).toBe(true);
     expect(r.session.exercises[0].sets[0].isPR).toBe(true);
     // 80×5 (e1RM 93.3) > 82×1 (e1RM 84.7) → PR даже при меньшем весе
-    r = logSet(r.session, 0, { setNumber: 2, weightKg: 80, reps: 5, rpe: 8, rir: 2 }, 80);
+    r = logSet(r.session, 0, { setNumber: 2, weightKg: 80, reps: 5, rpe: 8, rir: 2, notes: '' }, 80);
     expect(r.session.exercises[0].sets[1].isPR).toBe(true);
     // Повторный 80×5 — уже не PR (равный e1RM рекордом не считается)
-    r = logSet(r.session, 0, { setNumber: 3, weightKg: 80, reps: 5, rpe: 8, rir: 2 }, 80);
+    r = logSet(r.session, 0, { setNumber: 3, weightKg: 80, reps: 5, rpe: 8, rir: 2, notes: '' }, 80);
     expect(r.session.exercises[0].sets[2].isPR).toBe(false);
   });
 });
@@ -262,9 +262,9 @@ describe('валидация лимитов и legacy-чистка имён', ()
   it('logSet отклоняет вес/повторы сверх лимитов', () => {
     let s = startSession('PPL', 1);
     s = addExerciseToSession(s, { id: 'bench', name: 'Жим', pattern: 'horizontal_push', muscleGroup: 'chest' });
-    expect(logSet(s, 0, { setNumber: 1, weightKg: 600, reps: 5, rpe: 8, rir: 2 }).success).toBe(false);
-    expect(logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 200, rpe: 8, rir: 2 }).success).toBe(false);
-    expect(logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 5, rpe: 8, rir: 2 }).success).toBe(true);
+    expect(logSet(s, 0, { setNumber: 1, weightKg: 600, reps: 5, rpe: 8, rir: 2, notes: '' }).success).toBe(false);
+    expect(logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 200, rpe: 8, rir: 2, notes: '' }).success).toBe(false);
+    expect(logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 5, rpe: 8, rir: 2, notes: '' }).success).toBe(true);
     expect(SET_LIMITS.maxWeightKg).toBe(500);
     // RIR живёт в шкале 0…10 (RPE = 10 − RIR): лимит 20 противоречил клампу logSet.
     expect(SET_LIMITS.maxRir).toBe(10);
@@ -277,7 +277,7 @@ describe('валидация лимитов и legacy-чистка имён', ()
   it('techniqueScore проходит круг: сессия → WorkoutLog → сессия', () => {
     let s = startSession('PPL', 1);
     s = addExerciseToSession(s, { id: 'bench', name: 'Жим', pattern: 'horizontal_push', muscleGroup: 'chest' });
-    const r = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 5, rpe: 8, rir: 2, techniqueScore: 4 });
+    const r = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 5, rpe: 8, rir: 2, techniqueScore: 4, notes: '' });
     expect(r.session.exercises[0].sets[0].techniqueScore).toBe(4);
     const wl = sessionToWorkoutLog(r.session);
     expect(wl.exercises[0].sets[0].techniqueScore).toBe(4);
@@ -327,7 +327,7 @@ describe('finishSession roundtrip (проведение тренировки →
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    const r = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 5, rpe: 8, rir: 2 });
+    const r = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 5, rpe: 8, rir: 2, notes: '' });
     const finished = finishSession(r.session, 'тест');
     expect(finished.durationMin).toBeGreaterThanOrEqual(0);
     const stored = loadSessions();
@@ -375,6 +375,7 @@ describe('StrengthDiary — единый слой и дедуп', () => {
       {
         id: 'w2_ex',
         exerciseId: 'Жим',
+        exerciseName: 'Жим',
         sets: [],
         totalVolume: 0,
         estimated1RM: 0,

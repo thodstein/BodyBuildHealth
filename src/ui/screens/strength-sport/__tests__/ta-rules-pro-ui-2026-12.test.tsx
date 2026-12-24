@@ -91,7 +91,7 @@ describe('StrengthTaRulesCard: структура и контент', () => {
     const el = container.querySelector('[data-ta-rule-id="attempt_20kg_rule"]') as HTMLElement | null;
     expect(el).toBeTruthy();
     expect(textOf(el)).toContain(rule.source);
-    expect(textOf(el.querySelector('[data-ta-rule-source]'))).toContain(rule.source);
+    expect(textOf(el!.querySelector('[data-ta-rule-source]'))).toContain(rule.source);
     expect(textOf(el)).toContain('официальное правило (выдержка репо)');
 
     const noData = container.querySelector('[data-ta-rule-id="scoring_robi_bvdg_records"]') as HTMLElement | null;

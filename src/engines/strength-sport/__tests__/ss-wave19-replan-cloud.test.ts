@@ -20,6 +20,7 @@ import { recomputeWeekTotals } from '../strength-sport-aggregates';
 import type { SSessionSetLog } from '../strength-sport-session-runner.engine';
 import type {
   StrengthSportExercise,
+  StrengthSportPhase,
   StrengthSportPlan,
   StrengthSportSet,
   StrengthSportWeek,
@@ -51,7 +52,7 @@ function mkSnatchExercise(weight: number, pct: number): StrengthSportExercise {
 
 /** 3 недели рывка: нед 1 — 100 кг @80% (прожита), нед 2–3 — 110 кг @82% (остаток). */
 function makeAuditPlan(): StrengthSportPlan {
-  const mkWeek = (week: number, phase: string, weight: number, pct: number): StrengthSportWeek => ({
+  const mkWeek = (week: number, phase: StrengthSportPhase, weight: number, pct: number): StrengthSportWeek => ({
     week,
     phase,
     deload: false,

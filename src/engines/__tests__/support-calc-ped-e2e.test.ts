@@ -59,6 +59,8 @@ describe('E2E калькулятора: тренболон 500 → реальн�
     const state = stateWith(['trenbolone_acetate']);
     const rec = resolvePlan(buildMapperCtx(state, 'medium'));
     const inp = buildTzInput(state, rec.subs.map((s: any) => s.substanceId))!;
+    expect(inp.drugs).toBeDefined();
+    if (!inp.drugs) throw new Error('drugs missing');
     expect(inp.drugs.some(d => d.drugName === 'tren_acet')).toBe(true);
     const risk = calculateTzSpecRisk(inp);
     expect(risk.overallRaw).toBeGreaterThan(0);

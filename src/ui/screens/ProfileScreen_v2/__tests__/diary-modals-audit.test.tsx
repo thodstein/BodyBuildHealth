@@ -268,7 +268,7 @@ describe('findByDate — поиск записи за дату', () => {
     expect(findByDate([], '2026-08-01')).toBeUndefined();
   });
   it('записи без date не ломают поиск', () => {
-    const entries: { date?: string }[] = [{ notes: 'x' }, { date: '2026-08-10' }];
+    const entries: { date?: string; notes?: string }[] = [{ notes: 'x' }, { date: '2026-08-10' }];
     expect(findByDate(entries, '2026-08-10')).toBeTruthy();
     expect(findByDate(entries, '2026-08-01')).toBeUndefined();
   });

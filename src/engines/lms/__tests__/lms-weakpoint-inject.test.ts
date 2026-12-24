@@ -27,7 +27,7 @@ describe('Инъекция слабых точек в buildLMSPlan', () => {
 
   it('с plWeakPoints — в план добавляются коррекционные упражнения', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
     ];
     const plan = buildLMSPlan(makeInput({ plWeakPoints: weakPoints }));
     expect(plan.weeks.length).toBeGreaterThan(0);
@@ -38,7 +38,7 @@ describe('Инъекция слабых точек в buildLMSPlan', () => {
 
   it('plWeakPoints с несколькими точками — все инъецируются', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
       { lift: 'squat', weakPoint: 'bottom' },
     ];
     const plan = buildLMSPlan(makeInput({ plWeakPoints: weakPoints }));
@@ -47,7 +47,7 @@ describe('Инъекция слабых точек в buildLMSPlan', () => {
 
   it('plWeakPoints не дублируют упражнения', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
     ];
     const plan = buildLMSPlan(makeInput({ plWeakPoints: weakPoints }));
     // Проверяем, что нет дублей в рамках одного дня
@@ -62,29 +62,29 @@ describe('Инъекция слабых точек в buildLMSPlan', () => {
 
   it('plWeakPoints с пользовательским exerciseMap — выбранные упражнения', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
     ];
     const plan = buildLMSPlan(makeInput({
       plWeakPoints: weakPoints,
-      plWeakPointExerciseMap: { 'bench|stickout': ['Жим лёжа с паузой'] },
+      plWeakPointExerciseMap: { 'bench|lockout': ['Жим лёжа с паузой'] },
     }));
     expect(plan.weeks.length).toBeGreaterThan(0);
   });
 
   it('plWeakPoints с dayMap — выбранные дни', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
     ];
     const plan = buildLMSPlan(makeInput({
       plWeakPoints: weakPoints,
-      plWeakPointDayMap: { 'bench|stickout': [1] },
+      plWeakPointDayMap: { 'bench|lockout': [1] },
     }));
     expect(plan.weeks.length).toBeGreaterThan(0);
   });
 
   it('plWeakPoints с orthopedicBlockedPatterns — фильтрация', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
     ];
     const plan = buildLMSPlan(makeInput({
       plWeakPoints: weakPoints,
@@ -95,7 +95,7 @@ describe('Инъекция слабых точек в buildLMSPlan', () => {
 
   it('plWeakPoints с faithful — инъекция поверх источника', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
     ];
     const plan = buildLMSPlan(makeInput({ plWeakPoints: weakPoints, faithful: true }));
     expect(plan.weeks.length).toBeGreaterThan(0);
@@ -103,7 +103,7 @@ describe('Инъекция слабых точек в buildLMSPlan', () => {
 
   it('plWeakPoints с длинным циклом — коррекции на каждой неделе', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
     ];
     const plan = buildLMSPlan(makeInput({ plWeakPoints: weakPoints, weeksOverride: 8 }));
     expect(plan.weeks.length).toBe(8);
@@ -111,7 +111,7 @@ describe('Инъекция слабых точек в buildLMSPlan', () => {
 
   it('plWeakPoints с ACWR — коррекции применяются', () => {
     const weakPoints: { lift: Lift; weakPoint: WeakPoint }[] = [
-      { lift: 'bench', weakPoint: 'stickout' },
+      { lift: 'bench', weakPoint: 'lockout' },
     ];
     const plan = buildLMSPlan(makeInput({
       plWeakPoints: weakPoints,

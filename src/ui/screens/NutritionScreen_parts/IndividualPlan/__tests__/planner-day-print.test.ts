@@ -77,7 +77,7 @@ describe('printDayReport / printMealTimeline (D-28 П8: окно печати)',
       print: () => {},
     };
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(fakeWin as any);
-    expect(() => printMealTimeline(buildMealTimelinePrintHtml([{ time: '08:00', label: 'Завтрак', items: [{ name: 'Яйцо', amount: 100, kcal: 150 }] }], { title: 'День' }))).not.toThrow();
+    expect(() => printMealTimeline(buildMealTimelinePrintHtml([{ time: '08:00', label: 'Завтрак', type: 'breakfast', items: [{ name: 'Яйцо', amount: 100 }], totals: { kcal: 150, p: 12, f: 10, c: 1 } }], { title: 'День' }))).not.toThrow();
     openSpy.mockRestore();
   });
 });

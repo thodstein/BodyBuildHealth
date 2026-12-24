@@ -28,8 +28,8 @@ describe('аудит UI: доза trial пик-недели', () => {
   });
 
   it('нет дозы в плане — считаем из последнего trial', () => {
-    const expected = trialCarbDoseGPerKg(lastTest, 'mens_bodybuilding', 'male');
-    expect(prepTrialDose({ peakWeek: {}, category: 'mens_bodybuilding', sex: 'male' }, lastTest)).toBe(expected);
+    const expected = trialCarbDoseGPerKg(lastTest, 'mens_physique', 'male');
+    expect(prepTrialDose({ peakWeek: {}, category: 'mens_physique', sex: 'male' }, lastTest)).toBe(expected);
     expect(prepTrialDose(null, lastTest)).toBe(trialCarbDoseGPerKg(lastTest, 'mens_physique', 'male'));
   });
 

@@ -15,7 +15,7 @@ function buildBase(weeks = 8): LMSBuildOutput {
 describe('appendPLTaperWeeks: окно до старта (A1)', () => {
   it('окно 8 + глубокий тапер 2 + mock/meet/post → блок 9 нед (вход+тапер в блоге), а не только 2', () => {
     const plan = buildBase(6);
-    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 8, mockMeet: true, meetWeek: true, postMeet: true });
+    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 8, mockMeet: {}, meetWeek: {}, postMeet: {} });
     const added = next.weeks.length - plan.weeks.length;
     // окно 8 + пост 1 = 9
     expect(added).toBe(9);
@@ -28,7 +28,7 @@ describe('appendPLTaperWeeks: окно до старта (A1)', () => {
 
   it('окно меньше глубокого тапера: тапер урезан, блок = окно', () => {
     const plan = buildBase(6);
-    const next = appendPLTaperWeeks(plan, 4, { windowWeeks: 4, meetWeek: true });
+    const next = appendPLTaperWeeks(plan, 4, { windowWeeks: 4, meetWeek: {} });
     const added = next.weeks.length - plan.weeks.length;
     // окно 4 = соревнования(1) + тапер(3)
     expect(added).toBe(4);
@@ -36,14 +36,14 @@ describe('appendPLTaperWeeks: окно до старта (A1)', () => {
 
   it('окно слишком мало для mock+соревнования+тапер: предупреждение о длине', () => {
     const plan = buildBase(6);
-    const next = appendPLTaperWeeks(plan, 4, { windowWeeks: 2, mockMeet: true, meetWeek: true });
+    const next = appendPLTaperWeeks(plan, 4, { windowWeeks: 2, mockMeet: {}, meetWeek: {} });
     // mock+тапер+соревнования не влезают в 2 недели → предупреждение.
     expect(next.progressionRationale).toContain('длиннее окна');
   });
 
   it('пик-блок по окну: вход в пик → mock (за 10-14 дней) → тапер → соревнования (mock НЕ в начале)', () => {
     const plan = buildBase(6);
-    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, mockMeet: true, meetWeek: true });
+    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, mockMeet: {}, meetWeek: {} });
     const tail = next.weeks.slice(plan.weeks.length);
     // окно 6 = ramp(2) + mock(1) + taper(2) + соревнования(1)
     expect(tail[0].rampWeek).toBe(true);          // вход в пик первым
@@ -57,7 +57,7 @@ describe('appendPLTaperWeeks: календарные даты (C1)', () => {
   it('неделя соревнований заканчивается в день старта, предыдущие — по 7 дней назад', () => {
     const plan = buildBase(6);
     const ref = '2026-12-05';
-    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, meetWeek: true, reference: ref });
+    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, meetWeek: {}, reference: ref });
     const tail = next.weeks.slice(plan.weeks.length);
     const meet = tail.find(w => w.meetWeek)!;
     expect(meet.weekEnd).toBe(ref);
@@ -70,7 +70,7 @@ describe('appendPLTaperWeeks: календарные даты (C1)', () => {
   it('с пост-старт неделей: пост заканчивается через 7 дней после старта', () => {
     const plan = buildBase(6);
     const ref = '2026-12-05';
-    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, meetWeek: true, postMeet: true, reference: ref });
+    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, meetWeek: {}, postMeet: {}, reference: ref });
     const tail = next.weeks.slice(plan.weeks.length);
     const post = tail.find(w => w.postMeet)!;
     expect(post.weekEnd).toBe('2026-12-12');
@@ -82,10 +82,10 @@ describe('appendPLTaperWeeks: календарные даты (C1)', () => {
 describe('appendPLTaperWeeks: защита от двойного тапера (B2)', () => {
   it('повторное применение не накладывает второй блок поверх — заменяет хвост', () => {
     const plan = buildBase(6);
-    const once = appendPLTaperWeeks(plan, 2, { mockMeet: true, meetWeek: true, postMeet: true });
+    const once = appendPLTaperWeeks(plan, 2, { mockMeet: {}, meetWeek: {}, postMeet: {} });
     const onceLen = once.weeks.length;
     // Повторное применение с другим окном — хвост должен замениться, а не удвоиться.
-    const twice = appendPLTaperWeeks(once, 3, { windowWeeks: 6, mockMeet: true, meetWeek: true });
+    const twice = appendPLTaperWeeks(once, 3, { windowWeeks: 6, mockMeet: {}, meetWeek: {} });
     const baseLen = plan.weeks.length; // базовые недели (до первого тапера)
     const expected = baseLen + 6; // окно 6
     expect(twice.weeks.length).toBe(expected);
@@ -101,7 +101,7 @@ describe('appendPLTaperWeeks: защита от двойного тапера (B
     const auto = buildLMSPlan({ template: CYCLE_01 as never, pmMap, fallbackPm: 80, mode: 'natural', weeksOverride: 6 } as never);
     const hasAutoTaper = auto.weeks.some(w => w.taperWeek);
     expect(hasAutoTaper).toBe(true);
-    const next = appendPLTaperWeeks(auto, 2, { meetWeek: true });
+    const next = appendPLTaperWeeks(auto, 2, { meetWeek: {} });
     // Базовые недели = недели без авто-тапера.
     const baseLen = auto.weeks.filter(w => !w.taperWeek).length;
     const tail = next.weeks.slice(baseLen);

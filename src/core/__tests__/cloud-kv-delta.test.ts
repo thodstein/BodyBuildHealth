@@ -31,7 +31,7 @@ import {
 } from '../data-space';
 import { _resetSpaceTokensCache, ensureSpaceToken, markSpaceTokenMigrated } from '../space-tokens';
 
-type DeltaState = Record<string, { version: string | null; keys: Record<string, string> }>;
+type DeltaState = Record<string, { version: string | null; keys: Record<string, string>; stale?: Record<string, number> }>;
 
 function makeRes(status: number, body: unknown): Response {
   const text = typeof body === 'string' ? body : JSON.stringify(body ?? null);
@@ -129,7 +129,7 @@ describe('cloud-kv delta: SupabaseKvTransport', () => {
     const { calls } = installFetch(() => makeRes(200, { same: true, version: 'v1' }));
 
     const rows: KvRow[] = [];
-    let remoteKeys: string[] | null = null;
+    let remoteKeys: string[] = [];
     let serverNow = 0;
     await transport.pull(
       'tk_a',
@@ -144,7 +144,7 @@ describe('cloud-kv delta: SupabaseKvTransport', () => {
     expect(calls[0].body).toEqual({ p_token: 'tk_a', p_known_version: 'v1' });
     expect(calls[0].headers['x-user-token']).toBe('tk_a');
     expect(rows).toEqual([]);
-    expect(remoteKeys?.slice().sort()).toEqual(['he_x', 'idb:labs_log:l1']);
+    expect(remoteKeys.slice().sort()).toEqual(['he_x', 'idb:labs_log:l1']);
     expect(serverNow).toBeGreaterThan(0);
     expect(readDelta(mod).tk_a).toEqual({ version: 'v1', keys: { he_x: '1000:1:1', 'idb:labs_log:l1': '2000:1:1' } });
   });

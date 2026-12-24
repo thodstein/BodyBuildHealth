@@ -18,6 +18,7 @@ import {
 } from '../../../../engines/lab-norms.engine';
 import { LAB_MONITOR_DB } from '../../SupportScreen_parts/UnifiedSynergyCalculator';
 import { FEMALE_LAB_GROUPS } from '../../SupportScreen_parts/supportProtocolWomenData';
+import type { LabMon } from '../../../../engines/support-hub/lab-monitor-db';
 
 const src = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 
@@ -131,7 +132,7 @@ describe('женский таб «Лабы» читает те же числа (
 });
 
 describe('LAB_MONITOR_DB: каждая гормональная/почечная цель называет пол', () => {
-  const rows = Object.values(LAB_MONITOR_DB).flat() as Array<Record<string, string>>;
+  const rows = Object.values(LAB_MONITOR_DB).flat() as LabMon[];
 
   it('креатинин — ♂ <110 / ♀ <97', () => {
     const creat = rows.filter(r => r.markerRu === 'Креатинин' && /мкмоль/.test(r.target || ''));

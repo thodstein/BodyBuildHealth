@@ -148,7 +148,7 @@ describe('Wave 1 P0 audit locks (engines)', () => {
       bodyFat: 11,
       accentMuscles: ['shoulders'],
       minimalMuscles: [],
-      minimalMode: 'mev',
+      minimalMode: 'none',
       enhanced: true,
       pedDoses: { AAS: 500, GH: 4 },
     };

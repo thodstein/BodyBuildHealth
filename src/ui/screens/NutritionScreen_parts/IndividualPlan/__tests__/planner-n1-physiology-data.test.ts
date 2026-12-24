@@ -105,6 +105,7 @@ describe('Wave N1 — Physiology, Target Reconciler & DB Integrity', () => {
       weightKg: 80,
       heightCm: 180,
       age: 29,
+      bodyFatPct: 15,
       sex: 'male',
       goal: 'cutting',
       phase: 'course',
@@ -131,6 +132,8 @@ describe('Wave N1 — Physiology, Target Reconciler & DB Integrity', () => {
       kbjuMode: 'manual',
       manual: { kcal: 2100, p: 170, f: 65, c: 150 },
       calcTargets,
+      profileTargets: calcTargets,
+      goal: 'cutting',
     });
     expect(atwaterRelErr(partialManual.kcal, partialManual.protein, partialManual.fats, partialManual.carbs)).toBeLessThanOrEqual(0.005);
 
@@ -141,6 +144,8 @@ describe('Wave N1 — Physiology, Target Reconciler & DB Integrity', () => {
       kbjuMode: 'auto',
       manual: {},
       calcTargets,
+      profileTargets: calcTargets,
+      goal: 'cutting',
       glpFatCap: true,
     });
     expect(glpAuto.fats).toBeLessThanOrEqual(Math.round(80 * 0.4));
@@ -149,14 +154,11 @@ describe('Wave N1 — Physiology, Target Reconciler & DB Integrity', () => {
 
   it('planner-bb-nutrition and periodization modes reconcile Atwater <= 0.5%', () => {
     const bb = applyBBNutritionToTargets({
+      protein: 200,
+      fats: 70,
+      carbs: 292,
       bbNote: { kcal: 2800, trainDays: [0, 2, 4] },
-      dayIdx: 0,
-      goal: 'bulk',
-      goalKcal: 2600,
-      goalProteinG: 200,
-      goalFatG: 70,
-      goalCarbsG: 292,
-      weightKg: 85,
+      kcal: 2600,
       locked: false,
     });
     expect(atwaterRelErr(bb.kcal, bb.protein, bb.fats, bb.carbs)).toBeLessThanOrEqual(0.005);
@@ -167,7 +169,7 @@ describe('Wave N1 — Physiology, Target Reconciler & DB Integrity', () => {
         startDate: '2026-12-07',
         horizonWeeks: 3,
         prepPlan: null,
-        base: { kcal: 2400, proteinG: 180, fatG: 70, carbsG: 263, waterL: 3.0, sodiumMg: 3000 },
+        base: { kcal: 2400, proteinG: 180, fatG: 70, carbsG: 263, waterMl: 3000, sodiumMg: 3000 },
         goal: 'cutting',
         carbPeriodization: mode,
         isTrainingDayForOffset: (d) => d % 2 === 0,

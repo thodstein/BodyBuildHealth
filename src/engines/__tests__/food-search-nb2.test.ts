@@ -41,6 +41,8 @@ describe('Wave NB2 search, label scaling & OFF micros', () => {
         'Натрий 150 мг',
       ].join('\n'),
     );
+    expect(parsed).not.toBeNull();
+    if (!parsed) throw new Error('parseNutritionLabel returned null');
     expect(parsed.basis).toBe('serving');
     expect(parsed.kcal).toBe(400);
     expect(parsed.protein).toBe(20);

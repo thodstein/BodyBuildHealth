@@ -18,7 +18,6 @@ import { ProMetricsPanel } from '../screens/SRCBBScreen_parts/ProMetricsPanel';
 import { AutoregPanel } from '../screens/SRCBBScreen_parts/AutoregPanel';
 import { SupplementComplianceCard } from '../screens/SupportScreen_parts/SupplementComplianceCard';
 import { default as ExtendedLabsTab } from '../screens/LabsScreen_parts/ExtendedLabsTab';
-import { TimersTab } from '../screens/TrainingScreen_parts/TimersTab';
 import { PlateCalcTab } from '../screens/TrainingScreen_parts/PlateCalcTab';
 import { OneRmCalcTab } from '../screens/TrainingScreen_parts/OneRmCalcTab';
 import { VBTCalcTab } from '../screens/TrainingScreen_parts/VBTCalcTab';
@@ -238,10 +237,6 @@ import { ThemeToggle } from '../screens/TrainingScreen_parts/ProPanelSection';
 import { VolumeHub } from '../screens/TrainingScreen_parts/VolumeHub';
 import { DiagnosticsHub } from '../screens/TrainingScreen_parts/DiagnosticsHub';
 import TrainingIntelligenceDashboard from '../screens/TrainingScreen_parts/TrainingIntelligenceDashboard';
-import { StrengthAnalyticsCard } from '../screens/TrainingScreen_parts/StrengthAnalyticsCard';
-import { ProgramTimeline } from '../screens/TrainingScreen_parts/ProgramTimeline';
-import { SessionEditorModal } from '../screens/TrainingScreen_parts/SessionEditorModal';
-import { StrengthDiaryPanel } from '../screens/TrainingScreen_parts/StrengthDiaryPanel';
 import { SupportManualPicker } from '../screens/SupportScreen_parts/SupportManualPicker';
 import { LabsOverview } from '../screens/LabsScreen_parts/LabsOverview';
 import { SupportResearch } from '../screens/SupportScreen_parts/SupportResearch';
@@ -274,9 +269,6 @@ import { CheckinGuardPanel, BiomechanicsPanel } from '../screens/TrainingScreen_
 import { PharmaReportsTab } from '../screens/PharmaScreen_parts/PharmaReportsTab';
 import { PharmaPeptideCalc } from '../screens/PharmaScreen_parts/PharmaPeptideCalc';
 import { InteractionCheckerTab } from '../screens/PharmaScreen_parts/InteractionCheckerTab';
-import { RiskMatrix } from '../screens/RiskScreen_parts/RiskMatrix';
-import { RiskOverview } from '../screens/RiskScreen_parts/RiskOverview';
-import { ProPanelCollapsible } from '../screens/TrainingScreen_parts/ProPanelSection';
 import {
   RealMRVPanel,
   RIRCalibrationPanel,
@@ -299,11 +291,6 @@ import { SmartAssistantScreen } from '../screens/SmartAssistantScreen';
 import { SubstancesScreen } from '../screens/SubstancesScreen';
 import { FertilityPCTScreen } from '../screens/FertilityPCTScreen';
 import { PeptidesScreen } from '../screens/PeptidesScreen';
-import { PharmaReportsTab } from '../screens/PharmaScreen_parts/PharmaReportsTab';
-import { PharmaPeptideCalc } from '../screens/PharmaScreen_parts/PharmaPeptideCalc';
-import { InteractionCheckerTab } from '../screens/PharmaScreen_parts/InteractionCheckerTab';
-import { RiskMatrix } from '../screens/RiskScreen_parts/RiskMatrix';
-import { RiskOverview } from '../screens/RiskScreen_parts/RiskOverview';
 
 async function resetPlatform() {
   const { resetAppPlatformCache } = await import('../../core/app-platform');
@@ -474,7 +461,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c3 } = render(<CardioAnalyticsDashboard cycle={null} log={[]} />);
     expect(c3.querySelector('.train-cardiostats'), 'cardiostats').not.toBeNull();
     cleanup();
-    const { container: c4 } = render(<MobilityTab />);
+    const { container: c4 } = render(<MobilityTab hub={{} as never} />);
     expect(c4.querySelector('.train-mobility'), 'mobility').not.toBeNull();
   });
 
@@ -483,7 +470,7 @@ describe('market + pharma + labs roots', () => {
     expect(c2.querySelector('.pl-contestprep'), 'contestprep').not.toBeNull();
     cleanup();
     const { container: c3 } = render(
-      <TaperCoachCard builtSrc={null} hasTaper={false} buildCtx={() => ({}) as never} applyRamp={() => {}} />,
+      <TaperCoachCard builtSrc={null} hasTaper={false} buildCtx={() => ({}) as never} applyRecommendation={() => {}} attemptStrategy="balanced" onStrategyChange={() => {}} diarySessions={[]} onNote={() => {}} />,
     );
     expect(c3.querySelector('.pl-tapercoach'), 'tapercoach').not.toBeNull();
     // PLSeasonBuilder требует полный LMSSelectorInput — хук .pl-season
@@ -823,6 +810,7 @@ describe('market + pharma + labs roots', () => {
       <DeloadProtocolCard
         ctx={{
           weeksSinceDeload: 5,
+          acwr: 1.2,
           fatigue: 60,
           recovery: 50,
           hasCompetitionSoon: false,
@@ -915,7 +903,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c1 } = render(<ArmTechniqueCard />);
     expect(c1.querySelector('.train-armtech'), 'armtech').not.toBeNull();
     cleanup();
-    const { container: c2 } = render(<MicrocyclePlannerCard plan={{ phases: [] } as never} />);
+    const { container: c2 } = render(<MicrocyclePlannerCard />);
     expect(c2.querySelector('.train-microcyc'), 'microcyc').not.toBeNull();
     cleanup();
     const { container: c4 } = render(<TrainingSafetyHub />);
@@ -1425,7 +1413,7 @@ describe('market + pharma + labs roots', () => {
     cleanup();
     // StructuredAnalyticsCard требует осмысленные сессии для движка —
     // хук .train-structured живёт в прод-ветке, здесь не проверяется.
-    const { container: c5 } = render(<WhatIfGuardPanel />);
+    const { container: c5 } = render(<WhatIfGuardPanel program={{ bb: { weeks: [] } } as never} dir="bb" />);
     expect(c5.querySelector('.train-whatifguard'), 'whatifguard').not.toBeNull();
     cleanup();
     const { container: c6 } = render(<PeriodizationHub />);
@@ -1893,7 +1881,7 @@ describe('market + pharma + labs roots', () => {
     try {
       localStorage.setItem('he_checkin_latest', JSON.stringify({ date: '2026-01-01', sleepHours: 5 }));
     } catch {}
-    const { container: c5 } = render(<CheckinGuardPanel />);
+    const { container: c5 } = render(<CheckinGuardPanel program={{ bb: { weeks: [] } } as never} dir="bb" />);
     expect(c5.querySelector('.train-checkinguard'), 'checkinguard').not.toBeNull();
     cleanup();
     try {
@@ -2039,10 +2027,10 @@ describe('market + pharma + labs roots', () => {
         ],
       },
     } as never;
-    const { container: c1 } = render(<LoadGuardPanel program={bbProgram} />);
+    const { container: c1 } = render(<LoadGuardPanel program={bbProgram} dir="bb" />);
     expect(c1.querySelector('.train-loadguard'), 'loadguard').not.toBeNull();
     cleanup();
-    const { container: c2 } = render(<RealMRVPanel program={bbProgram} />);
+    const { container: c2 } = render(<RealMRVPanel program={bbProgram} dir="bb" />);
     expect(c2.querySelector('.train-realmrv'), 'realmrv').not.toBeNull();
     cleanup();
     const { container: c3 } = render(<RIRCalibrationPanel program={bbProgram} dir="bb" />);
@@ -2057,7 +2045,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c6 } = render(<PlateAutoPanel program={bbProgram} dir="bb" />);
     expect(c6.querySelector('.train-plateauto'), 'plateauto').not.toBeNull();
     cleanup();
-    const { container: c7 } = render(<ReadinessForecastPanel />);
+    const { container: c7 } = render(<ReadinessForecastPanel program={{ bb: { weeks: [] } } as never} dir="bb" />);
     expect(c7.querySelector('.train-readinesspanel'), 'readinesspanel').not.toBeNull();
     cleanup();
     try {

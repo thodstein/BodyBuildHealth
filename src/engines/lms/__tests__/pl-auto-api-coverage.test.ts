@@ -151,14 +151,14 @@ describe('applyPLTaper (via buildLMSPlan)', () => {
 
 // ── 3. getPLWeakPointRecommendations ──
 describe('getPLWeakPointRecommendations', () => {
-  const lifts: Lift[] = ['bench', 'squat', 'deadlift', 'ohp', 'row', 'pulldown', 'incline_press'];
-  const weakPointsByLift: Record<Lift, WeakPoint[]> = {
+  const lifts = ['bench', 'squat', 'deadlift', 'ohp', 'row', 'pulldown', 'incline_press'] as const;
+  const weakPointsByLift: Record<(typeof lifts)[number], WeakPoint[]> = {
     bench: ['off_chest', 'lockout', 'mid'],
     squat: ['bottom', 'lockout', 'mid'],
-    deadlift: ['off_floor', 'lockout', 'mid'],
+    deadlift: ['start', 'lockout', 'mid'],
     ohp: ['bottom', 'lockout', 'mid'],
-    row: ['start', 'squeeze', 'mid'],
-    pulldown: ['start', 'squeeze', 'mid'],
+    row: ['row_start', 'row_squeeze', 'row_mid'],
+    pulldown: ['pd_top', 'pd_squeeze', 'pd_mid'],
     incline_press: ['off_chest', 'lockout', 'mid'],
   };
 

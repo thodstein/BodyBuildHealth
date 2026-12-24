@@ -9,6 +9,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TrainingDiaryHub } from '../TrainingDiaryHub';
 
+type HubInitMode = React.ComponentProps<typeof TrainingDiaryHub>['initialMode'];
+const hubMode = (m: string) => m as unknown as HubInitMode;
+
 const baseProps = {
   diary: {
     checkProgressionAlerts: async () => [],
@@ -52,7 +55,7 @@ describe('Дневник тренировок — режим «Соревнов�
   });
 
   it('SSR: mode competition рендерится без ошибок (пустое состояние)', () => {
-    const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="competition" />);
+    const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode={hubMode('competition')} />);
     expect(html).toContain('Пока нет сохранённых соревновательных циклов');
   });
 
@@ -111,7 +114,7 @@ describe('Дневник тренировок — режим «Соревнов�
   });
 
   it('подвкладка «Рекомендации»: SSR рендерится (ББ-секции) и не содержит ПЛ-текстов', () => {
-    const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="recommendations" />);
+    const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode={hubMode('recommendations')} />);
     expect(html).toContain('Рекомендации по тренировкам');
     expect(html).toContain('Программа');
     expect(html).toContain('Фарма и восстановление');
@@ -125,7 +128,7 @@ describe('Дневник тренировок — режим «Соревнов�
     const history = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="history" />);
     expect(history).toContain('История тренировок');
     expect(history).toContain('← В запись');
-    const recs = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="recommendations" />);
+    const recs = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode={hubMode('recommendations')} />);
     expect(recs).toContain('← В запись');
   });
 });

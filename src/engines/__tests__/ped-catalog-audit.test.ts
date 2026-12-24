@@ -2,7 +2,7 @@
  *  единый резолвер id, категории каждого препарата, potency, ped-risk по 7 системам,
  *  lab-маркеры, V7-поддержка, ребаунд с поддержкой, механизм-модель с поддержкой. */
 import { describe, it, expect } from 'vitest';
-import { classifyPed, computeIntensityFactor, derivePEDFlags, type PEDDose } from '../../data/ped-potency-table';
+import { classifyPed, computeIntensityFactor, derivePEDFlags, type PEDDose, type PEDClass } from '../../data/ped-potency-table';
 import { resolvePedAlias } from '../../data/ped-alias-map';
 import { assessPedRisk, computeResidualRisk, type PedRiskAssessment } from '../ped-risk-matrix';
 import { getNeuroBoosterSubstanceIds } from '../tz-bridge-boosters';
@@ -15,7 +15,7 @@ import { SUPPORT_CATALOG_DATA } from '../../data/support-catalog-data';
 import { registerCatalogExtras, isCatalogJunk } from '../../data/support-catalog-extras';
 registerCatalogExtras(SUPPORT_CATALOG_DATA);
 
-const ped = (id: string, pClass: string, mgPerWeek = 500, form: 'inject' | 'oral' = 'inject'): PEDDose => ({ id, pClass, mgPerWeek, form });
+const ped = (id: string, pClass: PEDClass, mgPerWeek = 500, form: 'inject' | 'oral' = 'inject'): PEDDose => ({ id, pClass, mgPerWeek, form });
 
 describe('resolvePedAlias — единая система id', () => {
   it('сводит все системы именования к канону pharma-db', () => {

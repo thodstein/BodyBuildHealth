@@ -5526,9 +5526,10 @@ td,
   }
 
   /* ── 6. flex-контейнеры с gap > 6px → flex-wrap (только РЯДЫ; column-контейнеры
-   при wrap раздувают свои элементы до max-content и выходят за экран) ── */
-  .training-screen [style*='display: flex'][style*='gap:']:not([style*='flex-direction: column']),
-  .training-screen [style*='display:flex'][style*='gap:']:not([style*='flex-direction: column']) {
+   при wrap раздувают свои элементы до max-content и выходят за экран; ленты с
+   inline overflow-x — это горизонтальные скроллеры, их не переносим) ── */
+  .training-screen [style*='display: flex'][style*='gap:']:not([style*='flex-direction: column']):not([style*='overflow-x']),
+  .training-screen [style*='display:flex'][style*='gap:']:not([style*='flex-direction: column']):not([style*='overflow-x']) {
     flex-wrap: wrap !important;
   }
   .training-screen [style*='display: flex'][style*='flex-direction: column'],
@@ -5680,14 +5681,14 @@ td,
   }
 
   /* ── 14. Flex-строки с inline-gap — перенос (только РЯДЫ, см. правило 6) ── */
-  .training-screen [style*='display: flex'][style*='gap: 4']:not([style*='flex-direction: column']),
-  .training-screen [style*='display: flex'][style*='gap:4']:not([style*='flex-direction: column']),
-  .training-screen [style*='display:flex'][style*='gap: 4']:not([style*='flex-direction: column']),
-  .training-screen [style*='display:flex'][style*='gap:4']:not([style*='flex-direction: column']),
-  .training-screen [style*='display: flex'][style*='gap: 6']:not([style*='flex-direction: column']),
-  .training-screen [style*='display: flex'][style*='gap:6']:not([style*='flex-direction: column']),
-  .training-screen [style*='display:flex'][style*='gap: 6']:not([style*='flex-direction: column']),
-  .training-screen [style*='display:flex'][style*='gap:6']:not([style*='flex-direction: column']) {
+  .training-screen [style*='display: flex'][style*='gap: 4']:not([style*='flex-direction: column']):not([style*='overflow-x']),
+  .training-screen [style*='display: flex'][style*='gap:4']:not([style*='flex-direction: column']):not([style*='overflow-x']),
+  .training-screen [style*='display:flex'][style*='gap: 4']:not([style*='flex-direction: column']):not([style*='overflow-x']),
+  .training-screen [style*='display:flex'][style*='gap:4']:not([style*='flex-direction: column']):not([style*='overflow-x']),
+  .training-screen [style*='display: flex'][style*='gap: 6']:not([style*='flex-direction: column']):not([style*='overflow-x']),
+  .training-screen [style*='display: flex'][style*='gap:6']:not([style*='flex-direction: column']):not([style*='overflow-x']),
+  .training-screen [style*='display:flex'][style*='gap: 6']:not([style*='flex-direction: column']):not([style*='overflow-x']),
+  .training-screen [style*='display:flex'][style*='gap:6']:not([style*='flex-direction: column']):not([style*='overflow-x']) {
     flex-wrap: wrap !important;
   }
 
@@ -7067,6 +7068,27 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
    105+; на старых WebView поведение прежнее, без регресса. */
 .app:has(.training-constructor) main > div > div[style*='z-index: 1000'] {
   display: none !important;
+}
+
+/* Полноэкранная читалка статей и PDF-вьюер: глобальные ⚠️/EN и FAB «+» не должны
+   накрывать кнопки шапки читалки и текст (читалка живёт в stacking-context вкладки). */
+.app:has(.articles-reader) main > div > div[style*='z-index: 1000'],
+.app:has(.articles-pdf) main > div > div[style*='z-index: 1000'],
+.app:has(.articles-reader) .native-fab-wrap,
+.app:has(.articles-pdf) .native-fab-wrap {
+  display: none !important;
+}
+
+/* Читалка: дубль-пилюля «⏱ N′» скрыта на узких телефонах (мин. чтения есть в подзаголовке). */
+@media (max-width: 430px) {
+  .articles-reader-mini {
+    display: none !important;
+  }
+}
+
+/* Веб/TG-паритет с APK §116g: hero «Статей» резервирует полосу под FAB «+». */
+.articles-hero {
+  padding-bottom: 96px !important;
 }
 
 /* Карточка сохранённой программы: на телефоне действия уезжают под текст.

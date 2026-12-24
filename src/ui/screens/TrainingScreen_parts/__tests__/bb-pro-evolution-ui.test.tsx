@@ -34,6 +34,7 @@ describe('BbClosedLoopBanner UI', () => {
     saveSessions([
       {
         sessionId: 'sess-cl-1',
+        mesocycleWeek: 1,
         date: '2026-12-10',
         startTime: '10:00',
         endTime: '11:00',

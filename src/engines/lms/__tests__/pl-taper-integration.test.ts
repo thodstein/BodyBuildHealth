@@ -143,10 +143,10 @@ describe('appendPLTaperWeeks: все схемы — прикиды на фина
     const plan = buildBase(6);
     for (const mode of ['classic', 'pl', 'pro', 'wf'] as const) {
       const next = appendPLTaperWeeks(plan, 1, { peakMode: mode });
-      expect(next.weeks).toHaveLength(plan.weeks.length + 1, `mode=${mode}`);
+      expect(next.weeks).toHaveLength(plan.weeks.length + 1);
       const final = next.weeks[next.weeks.length - 1];
       expect(final.meetAttempts, `mode=${mode}`).toBeTruthy();
-      expect(weekVolume(final)).toBeLessThan(weekVolume(plan.weeks[plan.weeks.length - 1]), `mode=${mode}`);
+      expect(weekVolume(final)).toBeLessThan(weekVolume(plan.weeks[plan.weeks.length - 1]));
     }
   });
 });

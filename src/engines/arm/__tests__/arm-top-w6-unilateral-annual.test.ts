@@ -72,15 +72,15 @@ describe('arm TOP wave-6 unilateral + meso-ladder + annual', () => {
       oppStyle: 'toproll',
       contestSim: true,
     } as any);
-    expect(res.armPlan.rationale.join(' ')).toMatch(/Матчап:/);
-    expect(res.armPlan.weeks[res.armPlan.weeks.length - 1].taper).toBe(true);
+    expect(res.armPlan!.rationale.join(' ')).toMatch(/Матчап:/);
+    expect(res.armPlan!.weeks[res.armPlan!.weeks.length - 1].taper).toBe(true);
   });
   it('годовой блок с sim: последняя неделя — репетиция, тейпер её не дублирует', () => {
     const res = buildArmBlock({ blockKey: 'sim', weeks: 6, phase: 'strength' }, {
       level: 'intermediate',
       contestSim: true,
     } as any);
-    const last = res.armPlan.weeks[res.armPlan.weeks.length - 1];
+    const last = res.armPlan!.weeks[res.armPlan!.weeks.length - 1];
     expect(last.taper).toBe(true);
     expect(String(last.note || '')).toMatch(/Симуляция старта/);
   });
@@ -91,7 +91,7 @@ describe('arm TOP wave-6 unilateral + meso-ladder + annual', () => {
       taperEnabled: true,
       taperWeeks: 2,
     } as any);
-    const last = res.armPlan.weeks[res.armPlan.weeks.length - 1];
+    const last = res.armPlan!.weeks[res.armPlan!.weeks.length - 1];
     expect(String(last.note || '')).toMatch(/Симуляция старта/);
     expect(String(last.note || '')).not.toContain('[arm-taper:0.45]');
     expect(res.taperApplied).toBe(true);

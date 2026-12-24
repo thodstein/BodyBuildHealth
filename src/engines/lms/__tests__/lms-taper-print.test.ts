@@ -15,7 +15,7 @@ function buildBase(weeks = 8): LMSBuildOutput {
 describe('buildPLTaperPrintHtml', () => {
   it('выводит таблицу недель блока с типами (тапер/mock/соревнования)', () => {
     const plan = buildBase(6);
-    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, mockMeet: true, meetWeek: true });
+    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, mockMeet: {}, meetWeek: {} });
     const html = buildPLTaperPrintHtml(next);
     expect(html).toContain('<table>');
     expect(html).toContain('🏁 Соревнования');
@@ -37,7 +37,7 @@ describe('buildPLTaperPrintHtml', () => {
       ...plan,
       template: { ...plan.template, meta: { ...plan.template.meta, title: '<script>alert(1)</script>' } },
     };
-    const next = appendPLTaperWeeks(injected, 2, { mockMeet: true, meetWeek: true });
+    const next = appendPLTaperWeeks(injected, 2, { mockMeet: {}, meetWeek: {} });
     // taperNote из лифтов прикидов — добавляем инъекцию в заметку mock недели.
     const withInj = {
       ...next,
@@ -52,14 +52,14 @@ describe('buildPLTaperPrintHtml', () => {
   it('даты недель попадают в таблицу', () => {
     const plan = buildBase(6);
     const ref = '2026-12-05';
-    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, meetWeek: true, reference: ref });
+    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, meetWeek: {}, reference: ref });
     const html = buildPLTaperPrintHtml(next);
     expect(html).toContain('2026-12-05');
   });
 
   it('недели входа в пик (ramp) помечаются «Вход в пик», а не «Тапер»', () => {
     const plan = buildBase(6);
-    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, mockMeet: true, meetWeek: true });
+    const next = appendPLTaperWeeks(plan, 2, { windowWeeks: 6, mockMeet: {}, meetWeek: {} });
     const html = buildPLTaperPrintHtml(next);
     expect(html).toContain('📈 Вход в пик');
     expect(html).toContain('📉 Тапер');

@@ -247,7 +247,7 @@ describe('bb-movement R7 — v3-коды и приоритет', () => {
       bench: { level: 'fix', text: 'хват 1.8 BAW' },
       posterior: { nhe: 'NHE: 3 повтора — слабо', adductor: null },
       loadedHinge: { degraded: true, text: 'поясница уходит' },
-      erIr: 'ER/IR 0.62 (<0.75): ротация',
+      erIr: { warn: true, text: 'ER/IR 0.62 (<0.75): ротация' },
       tendon: { level: 'stop', text: 'Локоть: стоп' },
     });
     expect(list.length).toBe(5);

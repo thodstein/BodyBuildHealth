@@ -567,7 +567,9 @@ describe('profile-avatar — хранилище и подготовка файл
       }),
     };
     getContextMock.mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
-    const toDataUrlMock = vi.fn((type?: string) => (type === 'image/webp' ? 'data:image/webp;base64,AAAA' : 'data:,'));
+    const toDataUrlMock = vi.fn((type?: string): string =>
+      type === 'image/webp' ? 'data:image/webp;base64,AAAA' : 'data:,',
+    );
     HTMLCanvasElement.prototype.toDataURL = toDataUrlMock as unknown as typeof HTMLCanvasElement.prototype.toDataURL;
 
     class FakeImage {

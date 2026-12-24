@@ -4,7 +4,7 @@ import { mergePlanDayIntoDiary } from '../planner-plan-write';
 import { applyBBNutritionToTargets } from '../planner-bb-nutrition';
 import { buildShoppingFromPlans } from '../planner-recipe-mode';
 import { analyzeMicroCoverage } from '../planner-micro-coverage';
-import { buildDayPlan } from '../meal-plan-engine';
+import { buildDayPlan, type MealPlanInput } from '../meal-plan-engine';
 
 describe('Wave N5 — diary local-date sync, BB-Auto handoff, shopping & lab/micro closure', () => {
   it('stepLocalIsoDate handles month-end, leap-year, year-rollover & DST without UTC -1 shift', () => {
@@ -137,7 +137,7 @@ describe('Wave N5 — diary local-date sync, BB-Auto handoff, shopping & lab/mic
   });
 
   it('analyzeMicroCoverage marks missing nutrients unknown cleanly and buildDayPlanV2 preserves knownRatio & manual lock with labs', () => {
-    const cov = analyzeMicroCoverage({ Ca: 800, Fe: 12 }, 'male', 80, 'natural', false);
+    const cov = analyzeMicroCoverage({ Ca: 800, Fe: 12 }, 'male', 80, undefined, false);
     expect(cov.knownRatio).toBeLessThan(1);
     expect(cov.knownRatio).toBeGreaterThan(0);
     const zn = cov.coverage.find((c) => c.nutrient === 'Zn');
@@ -158,7 +158,7 @@ describe('Wave N5 — diary local-date sync, BB-Auto handoff, shopping & lab/mic
       manualTargetsLocked: true,
       labValues: { GLUCOSE: 7.2, ALT: 65 },
       seed: 11,
-    });
+    } as unknown as MealPlanInput);
     expect(typeof plan.microSummary?.knownRatio).toBe('number');
     expect(plan.microSummary!.knownRatio!).toBeGreaterThan(0);
     const devK = (Math.abs(plan.totals.kcal - 2200) / 2200) * 100;

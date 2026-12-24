@@ -48,7 +48,7 @@ describe('🍽 dietCoverage по микронутриентам дневника
     ]);
     const on = runSupportUnified(pctState({ dietCoverage: true }));
 
-    const potassium = on.dietCoverage.find((c) => c.key === 'potassiumMg');
+    const potassium = on.dietCoverage!.find((c) => c.key === 'potassiumMg');
     expect(potassium?.intake).toBe(700);
     expect(potassium?.state).toBe('insufficient');
   });
@@ -60,11 +60,11 @@ describe('🍽 dietCoverage по микронутриентам дневника
     ]);
     const on = runSupportUnified(pctState({ dietCoverage: true }));
 
-    const potassium = on.dietCoverage.find((c) => c.key === 'potassiumMg');
+    const potassium = on.dietCoverage!.find((c) => c.key === 'potassiumMg');
     expect(potassium?.state).toBe('unknown');
     expect(potassium?.intake).toBeNull();
 
-    const fiber = on.dietCoverage.find((c) => c.key === 'fiberG');
+    const fiber = on.dietCoverage!.find((c) => c.key === 'fiberG');
     expect(fiber?.intake).toBe(40);
     expect(fiber?.state).toBe('covered');
   });
@@ -76,7 +76,7 @@ describe('🍽 dietCoverage по микронутриентам дневника
     ]);
     const on = runSupportUnified(pctState({ dietCoverage: true }));
 
-    const vitaminD = on.dietCoverage.find((c) => c.key === 'vitaminDIu');
+    const vitaminD = on.dietCoverage!.find((c) => c.key === 'vitaminDIu');
     expect(vitaminD?.intake).toBe(800);
     expect(vitaminD?.state).toBe('covered');
   });

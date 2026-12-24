@@ -45,7 +45,7 @@ const WM = {
   neck: 40,
 };
 
-const base = (over: Partial<BBBuilderInput> = {}): BBBuilderInput =>
+const base = (over: Partial<BBBuilderInput> & { deloadFreq?: number } = {}): BBBuilderInput =>
   ({
     patternId: 'ppl_6',
     level: 'intermediate',

@@ -1279,7 +1279,7 @@ describe('PrepCycleCard — async-сборка через Worker', () => {
       fireEvent.click(buildButton(container));
       await waitFor(() => expect(container.querySelector('[data-manual-bb-prep-result]')).toBeTruthy());
       expect(workers.length).toBeGreaterThan(0);
-      expect(workers[0].sent.some((m) => m.kind === 'prep-cycle')).toBe(true);
+      expect(workers[0].sent.some((m: { kind?: string }) => m.kind === 'prep-cycle')).toBe(true);
       expect(container.querySelector('[data-manual-bb-prep-status="ok"]')).toBeTruthy();
       expect(localStorage.getItem(POSING_KEY)).toBeNull();
       expect(localStorage.getItem(WEEK_KEY)).toBeNull();

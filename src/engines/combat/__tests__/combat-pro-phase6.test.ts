@@ -135,7 +135,7 @@ describe('combat PRO phase6', () => {
   it('finalize балансы horiz/vert/uni/core', () => {
     const plan = buildCombatPlan({ discipline:'mma', goal:'power', level:'intermediate', weeks:4, daysPerWeek:3 } as any);
     const fin = finalizeCombatPlan(plan);
-    expect(Array.isArray(fin.validation.warnings)).toBe(true);
+    expect(Array.isArray(fin.validation!.warnings)).toBe(true);
   });
 
   it('builder workMax и budget recovery', () => {

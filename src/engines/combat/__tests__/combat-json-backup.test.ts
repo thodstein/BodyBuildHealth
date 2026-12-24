@@ -13,7 +13,7 @@ import {
   parseCombatPlanJson,
 } from '../combat-storage';
 import { loadCombatPlan, loadCombatPlans, saveCombatPlan } from '../combat-storage';
-import type { CombatPlan } from '../combat.types';
+import type { CombatPlan, CombatWeek } from '../combat.types';
 
 function makePlan(extra: Record<string, unknown> = {}): CombatPlan {
   const plan = buildCombatPlan({
@@ -414,7 +414,7 @@ describe('combat-storage · JSON-бэкап плана', () => {
 
     // Коллизия id с другим содержимым при ручном импорте архив не засоряет.
     saveCombatPlan(plan);
-    const otherPhase = plan.weeksData[0].phase === 'accumulation' ? 'power' : 'accumulation';
+    const otherPhase: CombatWeek['phase'] = plan.weeksData[0].phase === 'accumulation' ? 'power' : 'accumulation';
     const other = {
       ...plan,
       weeksData: plan.weeksData.map((w, i) => (i === 0 ? { ...w, phase: otherPhase } : w)),

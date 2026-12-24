@@ -11,6 +11,7 @@ import { logSet, startSession, addExerciseToSession, workoutLogToSession } from 
 import { dailyReadinessCheck, rpeVbtDiscrepancy, velocityForPct } from '../vbt.engine';
 import { estimate1RMConsensus } from '../estimate1rm.engine';
 import type { WorkoutLog } from '../../../core/types';
+import type { Lift } from '../../lms/weakpoint-pl';
 
 describe('B8: phaseForJointAngle — угол колена → фаза срыва', () => {
   it('присед: глубокий угол колена → bottom, средний → mid, выпрямленный → lockout', () => {
@@ -25,7 +26,7 @@ describe('B8: phaseForJointAngle — угол колена → фаза срыв
   });
   it('вне диапазонов или для лифта без точек — null', () => {
     expect(phaseForJointAngle('squat', 200)).toBeNull();
-    expect(phaseForJointAngle('incline', 45)).toBeNull();
+    expect(phaseForJointAngle('incline' as unknown as Lift, 45)).toBeNull();
   });
 });
 

@@ -113,7 +113,7 @@ describe('BB-Auto Audit Fixes (Waves BB-1..BB-4)', () => {
         },
       }),
     );
-    const runtime = {
+    const runtime: { days: Array<{ exercises: Array<{ name: string; muscle: string; sets: number; rir: number; sfrSwapped?: boolean }> }> } = {
       days: [
         {
           exercises: [{ name: exName, muscle: 'chest', sets: 3, rir: 2 }],

@@ -7,7 +7,7 @@ import {
   sessionToStrengthLogEntries,
   mergeDiaryEntries,
 } from '../session-mapper';
-import { startSession, addExerciseToSession, logSet, finishSession, loadSessions, saveSessions } from '../workout-logger.engine';
+import { startSession, addExerciseToSession, logSet, finishSession, loadSessions, saveSessions, type WorkoutSession } from '../workout-logger.engine';
 import type { WorkoutLog, StrengthLogEntry } from '../../core/types';
 
 describe('session-mapper', () => {
@@ -15,7 +15,7 @@ describe('session-mapper', () => {
     it('converts WorkoutSession to WorkoutLog', () => {
       const session = startSession('fullbody', 1);
       const withEx = addExerciseToSession(session, { id: 'squat', name: 'Squat', pattern: 'squat', muscleGroup: 'quads' });
-      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2 }).session;
+      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2, notes: '' }).session;
       const finished = finishSession(logged, 'Test');
 
       const log = sessionToWorkoutLog(finished);
@@ -31,7 +31,7 @@ describe('session-mapper', () => {
     it('velocityMs подхода доезжает до дневника (VBT-факт, §5-bis п.2)', () => {
       const session = startSession('fullbody', 1);
       const withEx = addExerciseToSession(session, { id: 'squat', name: 'Присед', pattern: 'squat', muscleGroup: 'quads' });
-      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 150, reps: 3, rpe: 8, rir: 1, velocityMs: 0.85 }).session;
+      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 150, reps: 3, rpe: 8, rir: 1, velocityMs: 0.85, notes: '' }).session;
       const finished = finishSession(logged, 'VBT');
       const log = sessionToWorkoutLog(finished);
       expect(log.exercises[0].sets[0].velocity).toBe(0.85);
@@ -39,7 +39,7 @@ describe('session-mapper', () => {
       const entries = sessionToStrengthLogEntries(finished);
       expect(entries[0].sets[0].velocity).toBe(0.85);
       // Мусорная скорость (>5 м/с) отбрасывается логгером.
-      const bad = logSet(withEx, 0, { setNumber: 2, weightKg: 150, reps: 3, rpe: 8, rir: 1, velocityMs: 42 }).session;
+      const bad = logSet(withEx, 0, { setNumber: 2, weightKg: 150, reps: 3, rpe: 8, rir: 1, velocityMs: 42, notes: '' }).session;
       expect(bad.exercises[0].sets[0].velocityMs).toBeUndefined();
     });
   });
@@ -64,6 +64,7 @@ describe('session-mapper', () => {
         exercises: [
           {
             id: 'ex_1',
+            date: '2024-01-01',
             exerciseId: 'squat',
             exerciseName: 'Squat',
             sets: [{ weight: 100, reps: 5, rir: 2, rpe: 8 }],
@@ -96,6 +97,7 @@ describe('session-mapper', () => {
         exercises: [
           {
             id: 'ex_1',
+            date: '2024-01-01',
             exerciseId: 'squat',
             exerciseName: 'Squat',
             sets: [{ weight: 100, reps: 5, rir: 2, rpe: 8 }],
@@ -121,7 +123,7 @@ describe('session-mapper', () => {
     it('converts WorkoutSession to StrengthLogEntry[]', () => {
       const session = startSession('fullbody', 1);
       const withEx = addExerciseToSession(session, { id: 'squat', name: 'Squat', pattern: 'squat', muscleGroup: 'quads' });
-      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2 }).session;
+      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2, notes: '' }).session;
 
       const entries = sessionToStrengthLogEntries(logged);
       expect(entries).toHaveLength(1);
@@ -139,6 +141,7 @@ describe('session-mapper', () => {
           exercises: [
             {
               id: 'ex_1',
+              date: '2024-01-01',
               exerciseId: 'squat',
               exerciseName: 'Squat',
               sets: [{ weight: 100, reps: 5, rir: 2, rpe: 8 }],
@@ -157,7 +160,7 @@ describe('session-mapper', () => {
       const session = startSession('fullbody', 1);
       session.date = '2024-01-01';
       const withEx = addExerciseToSession(session, { id: 'squat', name: 'Squat', pattern: 'squat', muscleGroup: 'quads' });
-      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2 }).session;
+      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2, notes: '' }).session;
       const finished = finishSession(logged);
 
       const merged = mergeDiaryEntries(idbLogs, [finished]);
@@ -170,7 +173,7 @@ describe('session-mapper', () => {
 
       const session = startSession('fullbody', 1);
       const withEx = addExerciseToSession(session, { id: 'bench', name: 'Bench', pattern: 'horizontal_push', muscleGroup: 'chest' });
-      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 5, rpe: 7, rir: 2 }).session;
+      const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 80, reps: 5, rpe: 7, rir: 2, notes: '' }).session;
       const finished = finishSession(logged);
 
       const merged = mergeDiaryEntries(idbLogs, [finished]);
@@ -182,7 +185,7 @@ describe('session-mapper', () => {
     it('keeps only non-overlapping sets when sources partially overlap', () => {
       const idbLogs: WorkoutLog[] = [{
         id: 'idb_1', date: '2024-01-01', duration: 60,
-        exercises: [{ id: 'ex_1', exerciseId: 'squat', exerciseName: 'Squat',
+        exercises: [{ id: 'ex_1', date: '2024-01-01', exerciseId: 'squat', exerciseName: 'Squat',
           sets: [{ weight: 100, reps: 5, rir: 2, rpe: 8 }], totalVolume: 500,
           estimated1RM: 120, isCompound: true }], overallRPE: 8,
         recoveryBefore: 5, split: 'fullbody', weekNumber: 1,
@@ -190,8 +193,8 @@ describe('session-mapper', () => {
       const session = startSession('fullbody', 1);
       session.date = '2024-01-01';
       const withEx = addExerciseToSession(session, { id: 'squat', name: 'Squat', pattern: 'squat', muscleGroup: 'quads' });
-      const first = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2 }).session;
-      const second = logSet(first, 0, { setNumber: 2, weightKg: 95, reps: 5, rpe: 8, rir: 2 }).session;
+      const first = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2, notes: '' }).session;
+      const second = logSet(first, 0, { setNumber: 2, weightKg: 95, reps: 5, rpe: 8, rir: 2, notes: '' }).session;
       const merged = mergeDiaryEntries(idbLogs, [second]);
       expect(merged).toHaveLength(2);
       expect(merged.find(e => e.weight === 100)?.source).toBe('idb');
@@ -206,7 +209,7 @@ describe('session-mapper', () => {
         const s = startSession('fullbody', 1);
         s.date = date;
         const withEx = addExerciseToSession(s, { id: name.toLowerCase(), name, pattern: 'squat', muscleGroup: 'quads' });
-        const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 7, rir: 2 }).session;
+        const logged = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 7, rir: 2, notes: '' }).session;
         return finishSession(logged);
       };
 

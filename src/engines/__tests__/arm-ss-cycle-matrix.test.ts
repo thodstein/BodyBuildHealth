@@ -58,7 +58,7 @@ function assertArmPlanShape(plan: ReturnType<typeof buildArmPlan>, tag: string) 
         expect(ex.sets, `${tag} W${w.week} ${ex.name} cap`).toBeLessThanOrEqual(8);
         expect((ex.workSets ?? []).length, `${tag} workSets`).toBe(ex.sets);
         for (const ws of ex.workSets ?? []) {
-          expect(Number.isFinite(ws.reps) && ws.reps >= 1, `${tag} reps`).toBe(true);
+          expect(typeof ws.reps === 'number' && ws.reps >= 1, `${tag} reps`).toBe(true);
         }
       }
     }

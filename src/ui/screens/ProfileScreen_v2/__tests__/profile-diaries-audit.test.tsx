@@ -545,7 +545,7 @@ describe('DiaryModalShell и AddWeightModal', () => {
 
   it('AddWeightModal: одна кнопка «Сохранить» (футер shell), сохранение работает', () => {
     const saved: any[] = [];
-    render(<AddWeightModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddWeightModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
     const saveButtons = screen.getAllByRole('button', { name: /Сохранить/ });
     expect(saveButtons).toHaveLength(1);
     fireEvent.click(saveButtons[0]);

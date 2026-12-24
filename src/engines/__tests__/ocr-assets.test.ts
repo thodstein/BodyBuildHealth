@@ -187,7 +187,7 @@ describe('ocr-assets: local path configuration', () => {
       }
       return { ok: true, status: 200, headers: { get: () => 'application/octet-stream' }, body: { cancel: async () => {} } };
     });
-    const fakePdfjsLib = { GlobalWorkerOptions: {} };
+    const fakePdfjsLib: { GlobalWorkerOptions: { workerSrc?: string } } = { GlobalWorkerOptions: {} };
     const r = await preparePdfjsWorker(fakePdfjsLib);
     expect(r.source).toBe('blob');
     expect(r.workerSrc).toMatch(/^blob:/);

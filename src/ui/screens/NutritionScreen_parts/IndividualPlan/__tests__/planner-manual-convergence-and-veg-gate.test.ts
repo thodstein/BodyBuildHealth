@@ -91,7 +91,7 @@ describe('B1: наполнитель тарелки уважает исключ�
   it('наполнитель не ломается: разрешённые овощи при этом доступны', () => {
     // контроль осмысленности: в пуле вообще есть овощи, кроме запрещённых
     const allowedVeg = FOOD_DB.filter(
-      (f) => (f.category === 'vegetable' || String(f.id).startsWith('veg_')) && !FORBIDDEN_VEG.includes(f.id),
+      (f) => (f.category === 'veg_fruit' || String(f.id).startsWith('veg_')) && !FORBIDDEN_VEG.includes(f.id),
     );
     expect(allowedVeg.length).toBeGreaterThan(5);
   });

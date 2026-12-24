@@ -422,8 +422,8 @@ describe('nutrition-ocr-parser', () => {
     it('assigns confidence scores to parsed items', () => {
       const withMacros = parseFatSecretText('Завтрак\nКурица 200 г 330 ккал Б:40 Ж:10 У:0');
       const foodOnly = parseFatSecretText('Завтрак\nКурица 200 г');
-      expect(withMacros[0].items[0].confidence).toBeGreaterThanOrEqual(0.7);
-      expect(withMacros[0].items[0].confidence).toBeGreaterThan(foodOnly[0].items[0].confidence);
+      expect(withMacros[0].items[0].confidence!).toBeGreaterThanOrEqual(0.7);
+      expect(withMacros[0].items[0].confidence!).toBeGreaterThan(foodOnly[0].items[0].confidence!);
     });
 
     it('fills missing micronutrients by actual portion without overwriting existing values', () => {

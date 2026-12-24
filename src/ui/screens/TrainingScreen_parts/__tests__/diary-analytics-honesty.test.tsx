@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, render } from '@testing-library/react';
 import { AnalyticsTab } from '../AnalyticsTab';
 import { WeeklyTargetsCard } from '../diary-cards';
-import type { WorkoutLog, StrengthLogEntry } from '../../../core/types';
+import type { WorkoutLog, StrengthLogEntry } from '../../../../core/types';
 
 const DAY = 24 * 60 * 60 * 1000;
 const isoDay = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);

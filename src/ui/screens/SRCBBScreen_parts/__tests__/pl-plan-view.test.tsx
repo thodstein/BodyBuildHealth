@@ -71,6 +71,7 @@ const plan = (): LMSBuildOutput => ({
 const api = (): PLPlanViewApi => ({
   builtSrc: plan() as never,
   srcWeek: 1,
+  effectiveSrc: null,
   setSrcWeek: () => {},
   srcEdits: {},
   setSrcEdits: () => {},
@@ -145,7 +146,6 @@ const api = (): PLPlanViewApi => ({
   setSelectedTrendEx: () => {},
   tempoStr: '',
   getTempo: () => ({ tempo: '', restSec: 90 }) as never,
-  methodHints: { volumeMult: 1, technique: null, label: '' },
 });
 
 describe('PLPlanView', () => {
@@ -280,8 +280,8 @@ describe('PLPlanView', () => {
         label: 'Присед',
         color: '#00e68a',
         pts: [
-          { date: '2026-08-01', val: 190 },
-          { date: '2026-08-10', val: 195 },
+          { val: 190 },
+          { val: 195 },
         ],
       },
       {
@@ -289,11 +289,11 @@ describe('PLPlanView', () => {
         label: 'Жим',
         color: '#60a5fa',
         pts: [
-          { date: '2026-08-01', val: 135 },
-          { date: '2026-08-10', val: 140 },
+          { val: 135 },
+          { val: 140 },
         ],
       },
-      { lift: 'deadlift', label: 'Становая', color: '#f59e0b', pts: [{ date: '2026-08-01', val: 230 }] },
+      { lift: 'deadlift', label: 'Становая', color: '#f59e0b', pts: [{ val: 230 }] },
     ];
     let noted = '';
     a.onNote = (n) => {

@@ -489,7 +489,7 @@ describe('единая модель сгибателей локтя (P0-4)', () 
   });
   it('в планируемом списке одна запись сгибателей локтя (нет «мышцы без упражнений»)', () => {
     const plan = make();
-    const flexors = plan.volumeLandmarks.filter((x: any) => String(x.muscle).startsWith('biceps'));
+    const flexors = plan.volumeLandmarks!.filter((x: any) => String(x.muscle).startsWith('biceps'));
     expect(flexors.length).toBe(1);
   });
 });

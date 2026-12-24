@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   BPEntry,
-  BPGoals,
   classifyBP,
   calcMAP,
   calcPulsePressure,

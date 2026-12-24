@@ -3,7 +3,7 @@ import { buildBBPlan } from '../bb-builder.engine';
 
 const WM = { chest: 120, back: 130, shoulders: 70, biceps: 60, triceps: 65, quads: 150, hamstrings: 110, glutes: 150, calves: 90, abs: 70, traps: 90, forearms: 45 };
 
-const dayEx = (plan: any, tag: string) => plan.weeks.flatMap((w:any)=>w.sessions).filter((s:any)=>(s.sessionTag||'').toLowerCase().includes(tag.toLowerCase())).flatMap((s:any)=>s.exercises.map((e:any)=>e.name.toLowerCase()));
+const dayEx = (plan: any, tag: string): string[] => plan.weeks.flatMap((w:any)=>w.sessions).filter((s:any)=>(s.sessionTag||'').toLowerCase().includes(tag.toLowerCase())).flatMap((s:any)=>s.exercises.map((e:any)=>e.name.toLowerCase()));
 
 describe('BB прорисовка/сепарация вторичных мышц по дням', () => {
   it('средняя дельта в груди (махи) присутствует', () => {

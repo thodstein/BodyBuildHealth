@@ -22,7 +22,9 @@ describe('ProgramHistoryCard — кэш разбора снапшотов', () =
     localStorage.clear();
     clearHistorySnapshotCacheForTests();
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+  vi.restoreAllMocks();
+});
 
   it('повторное чтение той же истории не парсит снапшоты заново', () => {
     const { program, past, raw } = setupHistory(5);

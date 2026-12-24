@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { armWorkSetsMismatches, syncArmExerciseWorkSets, syncArmPlanWorkSets } from '../arm-sets-integrity.engine';
+import {
+  armWorkSetsMismatches,
+  syncArmExerciseWorkSets,
+  syncArmPlanWorkSets,
+  type ArmExerciseWorkSetsLike,
+} from '../arm-sets-integrity.engine';
 
 describe('arm PRO-7 sets/workSets integrity', () => {
   it('resize keeps existing set data and clones the tail', () => {
@@ -35,7 +40,7 @@ describe('arm PRO-7 sets/workSets integrity', () => {
   });
 
   it('creates sets from repsRange when workSets is empty', () => {
-    const exercise = syncArmExerciseWorkSets({ name: 'Сгибание', sets: 3, repsRange: [12, 15] });
+    const exercise = syncArmExerciseWorkSets<ArmExerciseWorkSetsLike>({ name: 'Сгибание', sets: 3, repsRange: [12, 15] });
     expect(exercise.workSets).toEqual([
       { weight: 0, reps: 12 },
       { weight: 0, reps: 12 },

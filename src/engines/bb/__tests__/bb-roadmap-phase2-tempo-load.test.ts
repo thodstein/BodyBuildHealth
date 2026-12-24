@@ -150,7 +150,7 @@ describe('BB-Auto Phase 2 — Инверсии параметров (W-6) и п�
   it('Parity: programToBBPlan accepts pedPhase, bannedPatterns, tempoProfile, and vbt', () => {
     const prog = FULL_PROGRAM_LIBRARY[0];
     const plan = programToBBPlan(prog, {
-      workMax: baseInput.workMax,
+      workMax: baseInput.workMax!,
       pedPhase: 'pct',
       bannedPatterns: ['присед'],
       tempoProfile: 'hypertrophy_controlled',

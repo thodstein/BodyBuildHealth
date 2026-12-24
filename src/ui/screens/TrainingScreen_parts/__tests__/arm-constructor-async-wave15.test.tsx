@@ -13,7 +13,7 @@ import { buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
 const mocks = vi.hoisted(() => ({
   supported: vi.fn(() => true),
   buildAsync: vi.fn(),
-  yearAsync: vi.fn(async () => []),
+  yearAsync: vi.fn(async (..._args: unknown[]) => []),
   prewarm: vi.fn(() => true),
 }));
 

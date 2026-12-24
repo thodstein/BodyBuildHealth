@@ -17,6 +17,7 @@ function week(n: number): UserWeek {
       {
         id: `s-${n}`,
         name: `День ${n}`,
+        focus: '',
         dayOfWeek: 0,
         blocks: [
           {

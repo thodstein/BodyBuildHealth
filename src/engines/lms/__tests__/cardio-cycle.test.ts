@@ -25,6 +25,7 @@ import {
   buildCardioPrintHtml,
   CARDIO_PRESETS,
   type CardioCycle,
+  type CardioWeek,
 } from '../cardio.engine';
 
 const CYCLE_KEY = 'he_cardio_cycles';
@@ -747,7 +748,7 @@ describe('cardioPlanVariants', () => {
 
 describe('explainCardioChoice', () => {
   it('объясняет цель, уровень, оборудование, возраст и старты', () => {
-    const input = { goal: 'cut' as const, totalWeeks: 8, daysAvailable: 4, level: 'intermediate' as const, equipment: ['cycling'] as const, age: 35, competitions: [{ id: 'c', name: 'Шоу', week: 8 }] };
+    const input = { goal: 'cut' as const, totalWeeks: 8, daysAvailable: 4, level: 'intermediate' as const, equipment: ['cycling'] as ('cycling')[], age: 35, competitions: [{ id: 'c', name: 'Шоу', week: 8 }] };
     const cycle = buildCardioCycle({ ...input, sex: 'male' });
     const lines = explainCardioChoice({ ...input, sex: 'male' }, cycle);
     const text = lines.join('\n');
@@ -1433,7 +1434,7 @@ describe('rescheduleCardioSession', () => {
     const template = w.sessions[0];
     return {
       ...c,
-      config: { ...c.config, legDays },
+      config: { ...c.config!, legDays },
       weeks: [{
         ...w,
         sessions: dows.map((d, i) => ({ ...template, id: `${template.id}-${i}`, type: i === 0 ? type : template.type, dayOfWeek: d, weeklyFrequency: 1 })),

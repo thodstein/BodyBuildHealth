@@ -13,8 +13,18 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyManualSupersetTo } from '../bb-auto-constructor-shared';
+import type { BBExercise } from '../../../../engines/bb/bb-types';
 
-const ex = (name: string, muscle: string, extra: Record<string, any> = {}) => ({
+type TestExercise = Omit<Partial<BBExercise>, 'workSets'> & {
+  name: string;
+  muscle: string;
+  sets: number;
+  reps: number;
+  restSeconds: number;
+  workSets: { weight: number; reps: number; restSeconds: number }[];
+};
+
+const ex = (name: string, muscle: string, extra: Record<string, any> = {}): TestExercise => ({
   name,
   muscle,
   sets: 4,

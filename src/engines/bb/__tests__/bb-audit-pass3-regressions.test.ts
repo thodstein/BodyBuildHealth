@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DELOAD_PROTOCOLS } from '../bb-autocoach.engine';
-import { buildBBPlan, type BBPlan } from '../bb-builder.engine';
+import { buildBBPlan, type BBPlan, type BBGoal } from '../bb-builder.engine';
 import { finalizeBBPlan } from '../bb-finalize.engine';
 import { fitBBSessionToBudget } from '../bb-fatigue.engine';
 import { computeMrvMult, sessionLimitsFor } from '../bb-volume.engine';
@@ -39,11 +39,11 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
         patternId: 'fullbody_3',
         weeks: 2,
         level: 'intermediate',
-        goal: 'hypertrophy',
+        goal: 'hypertrophy' as BBGoal,
       });
       const beforeWeight = plan.weeks[0].sessions[0].exercises[0].workSets?.[0]?.weight;
       delete (plan as any).buildContext;
-      const fin = finalizeBBPlan(plan, { level: 'intermediate', goal: 'hypertrophy', autoDeload: false });
+      const fin = finalizeBBPlan(plan, { level: 'intermediate', goal: 'hypertrophy' as BBGoal });
       expect(fin).not.toBe(plan);
       if (fin.weeks[0]?.sessions[0]?.exercises[0]?.workSets?.[0]) {
         fin.weeks[0].sessions[0].exercises[0].workSets[0].weight = 9999;
@@ -113,7 +113,7 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
 
     it('P0-8: computeMrvMult treats doseAwareMrv=1.0 properly and does not stack raw multipliers twice', () => {
       const pedAdapt = adaptForPEDs(['AAS'], { chest: 16 }, { AAS: 500 });
-      const mult = computeMrvMult({ pedAdapt, volumeRegime: 'standard', doseAwareMrv: 1.0 });
+      const mult = computeMrvMult({ ...pedAdapt, volumeRegime: 'course', doseAwareMrv: 1.0 });
       expect(mult).toBe(1.0);
     });
 
@@ -138,7 +138,7 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
         carbLoadStrategy: 'back',
         waterStrategy: 'high',
         sodiumStrategy: 'tapered',
-        peakCarbGPerKg: 7,
+        enhanced: false,
         confirmedManipulation: false,
         hasTrialPeak: false,
       });
@@ -158,7 +158,7 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
         patternId: 'fullbody_3',
         weeks: 6,
         level: 'intermediate',
-        goal: 'hypertrophy',
+        goal: 'hypertrophy' as BBGoal,
       });
       const withTaper = applyTrainingTaperToBBPlan(
         basePlan,
@@ -174,7 +174,7 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
           carbLoadStrategy: 'back',
           waterStrategy: 'stable',
           sodiumStrategy: 'stable',
-          peakCarbGPerKg: 6,
+          enhanced: false,
         },
         { weekNumber: 6, taperWeeks: 4 },
       );
@@ -216,7 +216,7 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
         carbLoadStrategy: 'back',
         waterStrategy: 'stable',
         sodiumStrategy: 'stable',
-        peakCarbGPerKg: 5,
+        enhanced: false,
       }, { prepWeeks: 10 });
       const advice = prepWeightAdvice(
         [
@@ -237,13 +237,13 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
         patternId: 'fullbody_3',
         weeks: 2,
         level: 'intermediate',
-        goal: 'hypertrophy',
+        goal: 'hypertrophy' as BBGoal,
       });
       const reports = applyTradeoffToPlan(
         plan,
-        () => ({ mode: 'aggressive', donorMuscles: ['abs'], maxDonorCutPct: 1.0, floorMult: 0, transferEfficiency: 0.7 }),
+        () => ({ mode: 'reduce_direct_to_floor', donorMuscles: ['abs'], preserveIndirect: true, donorFloorMult: 0 }),
         () => ['back'],
-        { level: 'intermediate', mrvByMuscle: plan.mrvByMuscle || { abs: 16, back: 20, chest: 16 }, workMax: { chest: 100, back: 120, quads: 140 } },
+        { level: 'intermediate', mrvByMuscle: plan.mrvByMuscle || { abs: 16, back: 20, chest: 16 }, workMax: { chest: 100, back: 120, quads: 140 }, equipment: [], maxExercisesPerSession: 8, maxWorkingSetsPerSession: 24 },
       );
       expect(reports.length).toBeGreaterThanOrEqual(1);
     });
@@ -280,12 +280,10 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
         patternId: 'fullbody_3',
         weeks: 4,
         level: 'intermediate',
-        goal: 'hypertrophy',
+        goal: 'hypertrophy' as BBGoal,
       });
       const out = replanBBMesoFromFact(plan, [], {
         currentWeek: 2,
-        cycleDay: 1,
-        cycleLength: 28,
       });
       expect(out).not.toBeNull();
       expect(out!.plan.weeks.length).toBe(4);
@@ -309,7 +307,7 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
         patternId: 'fullbody_3',
         weeks: 3,
         level: 'intermediate',
-        goal: 'hypertrophy',
+        goal: 'hypertrophy' as BBGoal,
       });
       const updated = applyFeedbackToBuild(plan, [], { chest: 100 });
       expect(updated.weeks.length).toBe(3);
@@ -340,7 +338,7 @@ describe('BB-Auto Pass-3 Audit & Science Upgrade Regressions', () => {
 
     it('Deload blocks slow_eccentric and slow_eccentric syncs pause=0, concentric=1', () => {
       const deloadTempo = tempoFor('тяж', 'slow_eccentric', 'deload');
-      expect(deloadTempo.tempo).toBe(tempoFor('тяж', 'standard', 'deload').tempo);
+      expect(deloadTempo.notation).toBe(tempoFor('тяж', 'standard', 'deload').notation);
 
       const accTempo = tempoFor('тяж', 'slow_eccentric', 'accumulation');
       expect(accTempo.eccentric).toBeGreaterThanOrEqual(4);

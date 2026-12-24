@@ -95,7 +95,13 @@ describe('BB-Auto critical audit 2026-12 (UI, controller, store, bridge regressi
   });
 
   it('applyManualSupersetTo zeroes rest only on slot 0 and keeps partner rest on slot 1', () => {
-    const ses = [
+    const ses: Array<{
+      name: string;
+      muscle: string;
+      restSeconds: number;
+      workSets: { reps: number; weight: number; restSeconds: number }[];
+      supersetSlot?: number;
+    }> = [
       { name: 'Жим штанги лёжа', muscle: 'chest', restSeconds: 120, workSets: [{ reps: 8, weight: 80, restSeconds: 120 }] },
       { name: 'Тяга штанги в наклоне', muscle: 'back', restSeconds: 120, workSets: [{ reps: 8, weight: 80, restSeconds: 120 }] },
     ];

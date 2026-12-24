@@ -137,13 +137,13 @@ describe('E10: target предтрена отражает фактическую
     const prew = hi.meals.find(m => m.type === 'preworkout')!;
     expect(prew).toBeTruthy();
     // carbG масштабируется от дневного бюджета → target.c должен превышать фикс. 40 г.
-    expect(prew.target.c).toBeGreaterThan(40);
+    expect(prew.target!.c).toBeGreaterThan(40);
   });
 
   it('низкоуглеводный план даёт предтрену target.c < 40 г', () => {
     const lo = buildDayPlan(trainLike({ mealsCount: 7, goalCarbsG: 120 }));
     const prew = lo.meals.find(m => m.type === 'preworkout');
-    if (prew) expect(prew.target.c).toBeLessThan(40);
+    if (prew) expect(prew.target!.c).toBeLessThan(40);
   });
 });
 
@@ -295,7 +295,7 @@ describe('N2: приёмы вокруг тренировки при заданн
 describe('N4: перегруженность приёма в диет-отчёте', () => {
   it('порция ≥280 г даёт overloadWarning', () => {
     const r = analyzeDailyDiet([
-      { timing: 'lunch', products: [{ foodId: 'buckwheat', weightGrams: 320 }] },
+      { timing: 'regular', products: [{ foodId: 'buckwheat', weightGrams: 320 }] },
     ], getDefaultProfile());
     expect(r.overloadWarning).toBe(true);
     expect(r.maxSinglePortionG).toBeGreaterThanOrEqual(320);
@@ -303,7 +303,7 @@ describe('N4: перегруженность приёма в диет-отчёт
 
   it('нормальные порции не дают overloadWarning', () => {
     const r = analyzeDailyDiet([
-      { timing: 'lunch', products: [{ foodId: 'buckwheat', weightGrams: 120 }, { foodId: 'chicken_breast', weightGrams: 150 }] },
+      { timing: 'regular', products: [{ foodId: 'buckwheat', weightGrams: 120 }, { foodId: 'chicken_breast', weightGrams: 150 }] },
     ], getDefaultProfile());
     expect(r.overloadWarning).toBe(false);
   });

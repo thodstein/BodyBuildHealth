@@ -915,7 +915,7 @@ describe('F-5 buildEventUnitPrEvents: хронология, повторы, но
     expect(buildEventUnitPrEvents(plan, [B])).toEqual([]);
     // ухудшение/равенство не создают PR
     expect(
-      buildEventUnitPrEvents(plan, [B, { ...B, id: 'b2', actualDistanceM: 39, actualTimeSec: 50, now: 1100 }]),
+      buildEventUnitPrEvents(plan, [B, { ...B, id: 'b2', actualDistanceM: 39, actualTimeSec: 50 }]),
     ).toEqual([]);
   });
 

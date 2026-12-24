@@ -119,7 +119,7 @@ describe('аудит 2026-11: ротаторы плеча', () => {
       .filter((e: any) => e.muscle === 'shoulder_stab')
       .map((e: any) => String(e.name));
     expect(names.length).toBeGreaterThan(0);
-    expect(names.some((n) => /Наружная ротация/.test(n))).toBe(true);
+    expect(names.some((n: string) => /Наружная ротация/.test(n))).toBe(true);
   });
 });
 

@@ -82,7 +82,9 @@ describe('BB-Auto Phase 1 — Травмы, мобильность и габар
 
   it('T-4: calibrated joint stress thresholds avoid false positives on standard sessions', () => {
     const standardSession: BBSession = {
-      dayOfWeek: 1,
+      day: 1,
+      weekOffset: 0,
+      character: 'тяж',
       sessionTag: 'Push',
       exercises: [
         {
@@ -201,7 +203,7 @@ describe('BB-Auto Phase 1 — Специализация и реплан (S-1..S
       weeks: 6,
       level: 'advanced',
       weakPoints: ['chest'],
-      specialization: { targets: ['chest'] },
+      specialization: true,
     });
     const baseChest = basePlan.volumeTargets?.chest?.targetSets ?? 0;
     const specChest = specPlan.volumeTargets?.chest?.targetSets ?? 0;

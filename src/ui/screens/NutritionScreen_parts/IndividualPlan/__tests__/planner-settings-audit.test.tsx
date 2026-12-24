@@ -64,7 +64,7 @@ describe('Настройки: аудит кнопок (фиксы B1/B6/C5/C8 + 
   });
 
   it('C1: «Заполнить анализы» импортирует коды лаборатории через единый helper', () => {
-    render(<IndividualPlan profile={null} course={[]} labs={[{ code: 'ALT', value: 42 }, { code: 'HEMATOCRIT', value: 48 }]} labAnalysis={null} />);
+    render(<IndividualPlan profile={null} course={[]} labs={[{ id: 'lab_alt', code: 'ALT', name: 'АЛТ', value: 42, unit: 'Ед/л', date: '2026-12-01', phase: 'course' }, { id: 'lab_hct', code: 'HEMATOCRIT', name: 'Гематокрит', value: 48, unit: '%', date: '2026-12-01', phase: 'course' }]} labAnalysis={null} />);
     clickBtn(/🩸 Заполнить анализы/);
     const saved = JSON.parse(localStorage.getItem('he_planner_labs') || '{}');
     expect(saved.alt).toBe('42');

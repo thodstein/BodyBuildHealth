@@ -252,10 +252,11 @@ describe('buildManualPrepCycle — сборка без throw', () => {
     expect(() => {
       res = buildManualPrepCycle(base({ weeks: 2 }));
     }).not.toThrow();
-    expect(res!.ok).toBe(false);
-    if (!res!.ok) {
-      expect(res!.errors.join(' ')).toContain('4-26');
-      expect(Array.isArray(res!.warnings)).toBe(true);
+    const built = res as unknown as ReturnType<typeof buildManualPrepCycle>;
+    expect(built.ok).toBe(false);
+    if (!built.ok) {
+      expect(built.errors.join(' ')).toContain('4-26');
+      expect(Array.isArray(built.warnings)).toBe(true);
     }
   });
 
@@ -486,9 +487,10 @@ describe('buildManualPrepSeason — сезон без throw', () => {
     expect(() => {
       res = buildManualPrepSeason(seasonCfg([]));
     }).not.toThrow();
-    expect(res!.ok).toBe(false);
-    if (!res!.ok) {
-      expect(res!.errors.join(' ')).toContain('соревнование');
+    const built = res as unknown as ReturnType<typeof buildManualPrepSeason>;
+    expect(built.ok).toBe(false);
+    if (!built.ok) {
+      expect(built.errors.join(' ')).toContain('соревнование');
     }
   });
 

@@ -67,9 +67,20 @@ describe('BB-Auto critical audit pass 2 (UI, Store & Bridge regressions)', () =>
       'Вариант Пасс-2',
       plan,
       {
+        patternId: 'upper_lower_4',
+        patternName: 'Верх/Низ 4',
         level: 'advanced',
         goal: 'mass',
-        days: 4,
+        volumeGoal: 'mav',
+        peds: [],
+        weakPoints: [],
+        focusGroup: 'chest',
+        intensityTechnique: 'none',
+        loadStrategy: 'double_progression',
+        autoDeload: true,
+        deloadType: 'pump',
+        planMode: 'generic_split',
+        daysPerWeek: 4,
         weeks: 4,
         trainingFocus: 'hypertrophy',
         methodology: 'compound_first',
@@ -244,7 +255,7 @@ describe('BB-Auto critical audit pass 2 (UI, Store & Bridge regressions)', () =>
 
   it('bb-step-adjust: clamps out-of-range bbWeekSel and lists session partners in superset selector', () => {
     const plan = makeSamplePlan(3);
-    const metrics = calcBBPlanMetrics(plan, {});
+    const metrics = calcBBPlanMetrics(plan);
     const { container } = render(
       <BbAdjustStep
         builtPlan={plan}
@@ -282,7 +293,7 @@ describe('BB-Auto critical audit pass 2 (UI, Store & Bridge regressions)', () =>
         setDiffVariantId={noop as any}
         diffPlan={null}
         peakWeekCategory="mens_physique"
-        peakSpec="balanced"
+        peakSpec="none"
         weakPoints={[]}
         dupMode="none"
         flash={noop}
@@ -313,7 +324,7 @@ describe('BB-Auto critical audit pass 2 (UI, Store & Bridge regressions)', () =>
 
   it('bb-quality-load-sections: uses Cyrillic "баланс", hides raw code tokens, updates ACWR >1.3 & omits empty recommendations card', () => {
     const plan = makeSamplePlan(2);
-    const metrics = calcBBPlanMetrics(plan, {})!;
+    const metrics = calcBBPlanMetrics(plan);
     const ranked = [{ pattern: plan.pattern, score: 90 }] as any;
     const pedAdapt = adaptForPEDs([], { chest: 16 }, {});
 

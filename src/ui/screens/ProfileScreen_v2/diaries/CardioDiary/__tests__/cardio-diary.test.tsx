@@ -9,12 +9,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CardioDiary } from '../CardioDiary';
 import { buildCardioCycle, saveCardioCycle, setActiveCardioCycle } from '../../../../../../engines/lms/cardio.engine';
 import { saveCardioLogEntry, loadCardioLog } from '../../../../../../engines/lms/cardio-diary.engine';
+import type { DiaryGoals } from '../../../diary-helpers';
 
 const LOG_KEY = 'he_cardio_sessions';
 const CYCLES_KEY = 'he_cardio_cycles';
 const ACTIVE_KEY = 'he_active_cardio_cycle';
 
-const GOALS: Record<string, unknown> = {};
+const GOALS: DiaryGoals = { sleepHours: 0, weightKg: 0, systolicTarget: 0 };
 
 beforeEach(() => {
   try {

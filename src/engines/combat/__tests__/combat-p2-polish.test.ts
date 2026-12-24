@@ -45,7 +45,7 @@ describe('combat P2 polish', () => {
     const fin = finalizeCombatPlan(plan);
     const hasPrehab = fin.weeksData.some(w=> w.sessions.flatMap(s=> s.exercises).some(e=> e.id==='face_pull'));
     expect(hasPrehab).toBe(true);
-    expect(fin.validation.warnings.some(w=> w.includes('prehab'))).toBe(true);
+    expect(fin.validation!.warnings.some(w=> w.includes('prehab'))).toBe(true);
   });
   it('weightCut validate >8кг и темп', () => {
     const p = buildWeightCutProtocol(9, { startWeightKg:80 } as any)!;

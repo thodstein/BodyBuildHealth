@@ -4,7 +4,7 @@ import { adaptForPEDs } from '../bb-ped-adaptation.engine';
 import { recommendPEDMethodology } from '../bb-ped-methodology.engine';
 import { isWeightReachable } from '../bb-plates.engine';
 import { wasInPreviousMeso } from '../bb-mesocycle-progression.engine';
-import { convertCycleToBBPlan } from '../cycle-to-plan';
+import { convertCycleToBBPlan, type CycleToPlanInput } from '../cycle-to-plan';
 import { applyPrepPeakReduction } from '../bb-prep-cycle.engine';
 import { CYCLE_01 } from '../../../data/lms-cycles/cycle-01';
 
@@ -100,7 +100,7 @@ describe('BB-Auto critical audit 2026-12 (engine regressions)', () => {
       workMax: wm,
       peds: ['AAS', 'GH'],
       pedDoses: { AAS: 750, GH: 4 },
-      pedPhase: 'course',
+      pedPhase: 'course' as unknown as CycleToPlanInput['pedPhase'],
       level: 'enhanced',
       equipment: eq,
       mode: 'adapt',

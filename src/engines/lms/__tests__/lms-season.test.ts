@@ -1,4 +1,4 @@
-﻿/**
+/**
  * lms-season.test.ts — ПЛ-сезон по микроциклам (Фаза 1): слоты, fitCycleToWeeks,
  * candidateCyclesForSlot, planSeason (авто/ручной), assembleSeasonPlan.
  * Обновлён под принцип «любое изменение — только по согласию».
@@ -27,7 +27,7 @@ import type { PED } from '../../bb/bb-ped-adaptation.engine';
 
 // Синтетический week1-цикл (без явных недель) для проверки пересчёта темпа прогрессии.
 const WEEK1_ONLY: SRCycleTemplate = {
-  meta: { id: 'test-w1', title: 'Тест week1', direction: 'powerlifting', level: 'II-KMS', period: 'strength', sessionsPerWeek: 3, weeks: 4, correctionPct: 0 },
+  meta: { id: 'test-w1', title: 'Тест week1', direction: 'powerlifting', level: 'II-KMS', period: 'strength', sessionsPerWeek: 3, weeks: 4, correctionPct: 0, description: '', howItWorks: '', conditions: [], targetFocus: 'mixed' },
   week1: [{ exercises: [{ name: 'Жим лежа', group: 'ЖМ', coef: 1, mnosz: 1, sets: [{ pct: 0.5, reps: 5, sets: 3 }] }] }],
 };
 
@@ -320,7 +320,7 @@ describe('assembleSeasonPlan', () => {
     const out = assembleSeasonPlan(plan, {
       pmMap: { 'Присед': 180, 'Жим лежа': 120, 'Становая тяга': 220 },
       fallbackPm: 80,
-      taper: { mockMeet: true, meetWeek: true, postMeet: true },
+      taper: { mockMeet: true, postMeet: true },
       meets: [
         { id: 'm1', name: 'Старт 1', weeksToStart: plan.segments[0].weeks + plan.segments[1].weeks },
         { id: 'm2', name: 'Старт 2', weeksToStart: plan.totalWeeks },

@@ -78,6 +78,7 @@ const api = (): PLPlanViewApi => ({
     ] as never,
   } as never,
   srcWeek: 1,
+  effectiveSrc: null,
   setSrcWeek: () => {},
   srcEdits: {},
   setSrcEdits: () => {},
@@ -152,7 +153,6 @@ const api = (): PLPlanViewApi => ({
   setSelectedTrendEx: () => {},
   tempoStr: '',
   getTempo: () => ({ tempo: '', restSec: 90 }) as never,
-  methodHints: { volumeMult: 1, technique: null, label: '' },
 });
 
 describe('P0-4: режим «Авто» — предпросмотр, применение по кнопке', () => {

@@ -400,7 +400,7 @@ describe('CardioConstructor — CSR', () => {
     const reported = statusText.match(/Кардио по блокам года: собрано (\d+)/);
     expect(reported).not.toBeNull();
     expect(Number(reported![1])).toBe(annual.length);
-    const map = JSON.parse(localStorage.getItem(ANNUAL_CARDIO_KEY) || '{}');
+    const map: Record<string, string> = JSON.parse(localStorage.getItem(ANNUAL_CARDIO_KEY) || '{}');
     expect(Object.keys(map).length).toBe(annual.length);
     expect(Object.values(map).every((v: string) => annual.some(c => c.id === v))).toBe(true);
     expect(screen.getAllByText(/собрано/i).length).toBeGreaterThan(0);

@@ -263,8 +263,8 @@ describe('nutrition-report — PRAL (кислотная нагрузка)', () =
         {
           label: 'Тест',
           items: [
-            { name: 'whey', id: 'whey_isolate', amount: 300, kcal: 1200, p: 270, f: 3, c: 9, fiber: 0 },
-            { name: 'chicken', id: 'chicken_breast', amount: 400, kcal: 660, p: 92, f: 8, c: 0, fiber: 0 },
+            { name: 'whey', id: 'whey_isolate', amount: 300, kcal: 1200, p: 270, f: 3, c: 9 },
+            { name: 'chicken', id: 'chicken_breast', amount: 400, kcal: 660, p: 92, f: 8, c: 0 },
           ],
           totals: { kcal: 1860, p: 362, f: 11, c: 9 },
           time: '12:00',

@@ -346,7 +346,7 @@ describe('SUP mobile fit (360px)', () => {
     expect(picker.container.querySelector('.sup-manualpick'), 'pick root').not.toBeNull();
     expect(fixedOverflows(picker.container), 'picker').toEqual([]);
     picker.unmount();
-    const modals = render(<SupportModals {...(modalsMock as never)} />);
+    const modals = render(<SupportModals {...(modalsMock as unknown as React.ComponentProps<typeof SupportModals>)} />);
     expect(modals.container.querySelector('.sup-modals'), 'modals root').not.toBeNull();
     expect(fixedOverflows(modals.container), 'modals').toEqual([]);
     modals.unmount();

@@ -52,7 +52,7 @@ describe('PLCompetitionTab', () => {
   });
 
   it('клик по «🎯 Имитация соревнований» реально включает mock meet (P0-1)', () => {
-    render(<PLTaperProvider><PLCompetitionTab api={api()} /></PLTaperProvider>);
+    render(<PLTaperProvider saved={undefined}><PLCompetitionTab api={api()} /></PLTaperProvider>);
     const btn = document.querySelector('[data-pl="mock-meet-toggle"]') as HTMLButtonElement | null;
     expect(btn).toBeTruthy();
     // До аудита 2026-11 кнопка рисовалась БЕЗ onClick: состояние нельзя было включить из UI.

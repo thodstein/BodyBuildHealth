@@ -45,7 +45,7 @@ describe('combat matrix 240 combos', () => {
   it('outside high + 4x warns or auto-reduced to 3x', () => {
     const p = buildCombatPlan({ discipline:'mma', goal:'power', level:'intermediate', weeks:4, daysPerWeek:4, outsideLoad:{sessionsPerWeek:5, avgDurationMin:90, avgSRPE:8, interference:'high'} });
     const isReduced = p.weeksData[0].sessions.length === 3;
-    const hasWarn = p.validation.warnings.some(w=> w.includes('перегруз'));
+    const hasWarn = p.validation!.warnings.some(w=> w.includes('перегруз'));
     expect(isReduced || hasWarn).toBe(true);
   });
 });

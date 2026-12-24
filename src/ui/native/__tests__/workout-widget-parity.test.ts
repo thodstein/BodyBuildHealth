@@ -74,7 +74,7 @@ function liveSession() {
     pattern: 'horizontal_pull',
     muscleGroup: 'back',
   });
-  return logSet(session, 0, { setNumber: 1, weightKg: 70, reps: 10, rpe: 8, rir: 2 }).session;
+  return logSet(session, 0, { setNumber: 1, weightKg: 70, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
 }
 
 const read = (rel: string) => readFileSync(path.join(process.cwd(), rel), 'utf8');
@@ -157,7 +157,7 @@ describe('виджеты тренировки: один день плана', ()
     // Сессия дня 1 (Присед — упражнение дня 1), а выбор указывает на день 2.
     let live = startSession('Живой день', 2);
     live = addExerciseToSession(live, { id: 'squat', name: 'Присед', pattern: 'squat', muscleGroup: 'legs' });
-    live = logSet(live, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2 }).session;
+    live = logSet(live, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 8, rir: 2, notes: '' }).session;
     saveActiveSession(live, 1);
     writePlanDaySelection(localIsoDate(), 1);
 
@@ -263,7 +263,7 @@ describe('виджеты тренировки: один день плана', ()
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    live = logSet(live, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    live = logSet(live, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     saveActiveSession({ ...live, sessionId: 'sess_live', date: today }, 1);
     writePlanDaySelection(today, 0);
     writeActivePlanDay('sess_live', 2);

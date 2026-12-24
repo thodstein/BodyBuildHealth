@@ -12,7 +12,8 @@
  *    «ухудшением» — даже рост тестостерона/витамина D/ферритина, где хуже снижение.
  */
 import { describe, it, expect } from 'vitest';
-import { calcLabDeltas, type LabDelta } from '../engine-helpers';
+import { calcLabDeltas } from '../engine-helpers';
+import type { LabDelta } from '../types';
 import { DEFAULT_STATE } from '../../../ui/screens/Calculator/Calc.types';
 
 const slice = (panel: string, values: Record<string, string>, units?: Record<string, string>) =>
@@ -80,7 +81,7 @@ describe('проход 137: динамика анализов — единицы
     expect(ferritin.sliceValues[2]).toBeUndefined();
     // Ферритин — «оба конца плохо»: 1000 вне нормы, 300 в норме (30–400) → улучшение.
     expect(ferritin.trend).toBe('improving');
-    expect(ferritin.sliceValues.some((v) => (v || '').includes('NaN'))).toBe(false);
+    expect(ferritin.sliceValues.some((v: string | undefined) => (v || '').includes('NaN'))).toBe(false);
   });
 
   it('липиды теперь попадают в динамику (раньше панель не читалась)', () => {

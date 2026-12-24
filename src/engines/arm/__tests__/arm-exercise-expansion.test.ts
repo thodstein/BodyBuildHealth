@@ -39,13 +39,13 @@ describe('ARM-R14 expansion: объём, уникальность и ссылк�
 
   it('canReplace/cannotReplace не пустые, ссылки ведут на существующие id каталога, без пересечений', () => {
     for (const ex of ARM_EXERCISE_EXPANSION) {
-      expect(ex.canReplace.length, `${ex.id}: canReplace`).toBeGreaterThanOrEqual(1);
-      expect(ex.cannotReplace.length, `${ex.id}: cannotReplace`).toBeGreaterThanOrEqual(1);
-      for (const id of [...ex.canReplace, ...ex.cannotReplace]) {
+      expect(ex.canReplace!.length, `${ex.id}: canReplace`).toBeGreaterThanOrEqual(1);
+      expect(ex.cannotReplace!.length, `${ex.id}: cannotReplace`).toBeGreaterThanOrEqual(1);
+      for (const id of [...ex.canReplace!, ...ex.cannotReplace!]) {
         expect(ALL_CATALOG_IDS.has(id), `${ex.id} -> ${id}`).toBe(true);
       }
-      expect(ex.canReplace.includes(ex.id), `${ex.id}: self in canReplace`).toBe(false);
-      const overlap = ex.canReplace.filter((id) => ex.cannotReplace.includes(id));
+      expect(ex.canReplace!.includes(ex.id), `${ex.id}: self in canReplace`).toBe(false);
+      const overlap = ex.canReplace!.filter((id) => ex.cannotReplace!.includes(id));
       expect(overlap, `${ex.id}: overlap can/cannot`).toEqual([]);
     }
   });

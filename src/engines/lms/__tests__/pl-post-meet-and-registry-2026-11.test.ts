@@ -10,7 +10,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildLMSPlan, appendPLTaperWeeks, type LMSBuildOutput } from '../lms-builder.engine';
 import { CYCLE_01 } from '../../../data/lms-cycles/cycle-01';
-import { mergeMeetRegistry, reanchorCompetitionWeeks, type CompetitionEvent } from '../pl-meet-registry.engine';
+import { mergeMeetRegistry, reanchorCompetitionWeeks } from '../pl-meet-registry.engine';
+import type { CompetitionEvent } from '../macrocycle.engine';
 
 const pmMap = { Присед: 180, 'Жим лежа': 120, 'Становая тяга': 220 };
 
@@ -25,8 +26,8 @@ function buildWithTaper(opts: { meetWeek?: boolean; postMeet?: boolean } = {}): 
   } as never);
   return appendPLTaperWeeks(base, 2, {
     windowWeeks: 6,
-    meetWeek: opts.meetWeek !== false,
-    postMeet: opts.postMeet !== false,
+    meetWeek: opts.meetWeek !== false ? {} : undefined,
+    postMeet: opts.postMeet !== false ? {} : undefined,
   });
 }
 
@@ -96,7 +97,7 @@ describe('P2-13: RIR пост-старта = базовый + 3 (таблица 
       faithful: true,
     } as never);
     const trimmed: LMSBuildOutput = { ...base, weeks: base.weeks.slice(0, 3) };
-    const out = appendPLTaperWeeks(trimmed, 2, { meetWeek: true, postMeet: true });
+    const out = appendPLTaperWeeks(trimmed, 2, { meetWeek: {}, postMeet: {} });
     const post = out.weeks.find((w) => w.postMeet)!;
     expect(post).toBeTruthy();
     let checked = 0;

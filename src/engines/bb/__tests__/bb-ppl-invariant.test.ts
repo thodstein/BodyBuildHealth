@@ -141,7 +141,7 @@ describe('BB PPL invariants', () => {
     const plan = planPPL(2);
     for (const w of plan.weeks) {
       if ((w as any).phase === 'deload' || (w as any).deload) continue;
-      const pulls = (w.sessions as any[]).filter(s => /Pull|Back/i.test(s.sessionTag||''));
+      const pulls = w.sessions.filter(s => /Pull|Back/i.test(s.sessionTag||''));
       expect(pulls.some(s => s.exercises.some((e:any)=> (e as any).warmupActivator && /пулловер|pullover|верёвк/i.test(e.name||''))), `week ${w.week} ≥1 разминка канат-пулловер`).toBe(true);
       for (const s of pulls) {
         const workingPullovers = s.exercises.filter(e => !(e as any).warmupActivator && e.muscle === 'back' && /пулловер|pullover|прям.*рук/i.test(e.name||''));

@@ -83,7 +83,7 @@ describe('pl-meet-registry: слияние', () => {
     // СОРЕВНОВАНИЯ — последний день недели старта (2026-11-16), а не её понедельник.
     expect(ev.date).toBe('2026-11-16');
     expect(ev.week).toBe(8);
-    expect(macroWeekForDateIso(ev.date, TODAY)).toBe(8);
+    expect(macroWeekForDateIso(ev.date!, TODAY)).toBe(8);
     expect(ev.priority).toBe('A');
     expect(res.notes.join(' ')).toContain('годовой план');
     expect(res.meets[0].fed).toBe('fpr');
@@ -227,7 +227,7 @@ describe('pl-meet-registry: P0-1 дата старта не дрейфует', (
       expect(merged.competitions[0].date).toBe(date0);
       synced = syncCompetitionsFromMeets(merged.competitions, merged.meets, { mainMeetId: 'm1', todayIso: today });
       expect(synced[0].date).toBe(date0);
-      expect(synced[0].week).toBe(weeksToStartFromDate(date0, today));
+      expect(synced[0].week).toBe(weeksToStartFromDate(date0!, today));
     }
   });
 

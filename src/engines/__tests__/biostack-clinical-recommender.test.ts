@@ -1,6 +1,23 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { buildClinicalStack, summarizeClinicalStack } from '../biostack-clinical-recommender';
-import type { BioStackProfile } from '../biostack-ai.engine';
+import type { BioStackProfile, GoalType, ExperienceLevel, BudgetLevel, AASStatus, HealthCondition } from '../biostack-ai.engine';
+
+type TestProfile = BioStackProfile & {
+  id: string;
+  name: string;
+  experience: ExperienceLevel;
+  goals: GoalType[];
+  targetSystems: string[];
+  targetOrgans: string[];
+  healthConditions: HealthCondition[];
+  supplementExperience: ExperienceLevel;
+  preferredForms: string[];
+  budget: BudgetLevel;
+  adherenceLevel: string;
+  cyclePhase: string;
+  aasStatus: AASStatus;
+  toxicitySymptoms: string[];
+};
 
 // Mock localStorage
 const localStorageMock = (() => {
@@ -21,7 +38,7 @@ describe('biostack-clinical-recommender', () => {
     localStorageMock.clear();
   });
 
-  const createTestProfile = (overrides?: Partial<BioStackProfile>): BioStackProfile => ({
+  const createTestProfile = (overrides?: Partial<TestProfile>): TestProfile => ({
     id: 'test',
     name: 'Test User',
     age: 30,
@@ -47,6 +64,8 @@ describe('biostack-clinical-recommender', () => {
     adherenceLevel: 'good',
     cyclePhase: 'course',
     aasStatus: 'none',
+    currentSupplements: [],
+    autoFilledFields: [],
     ...overrides,
   });
 

@@ -8,9 +8,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const searchByBarcode = vi.fn();
-const saveToCache = vi.fn(async () => undefined);
+const saveToCache = vi.fn(async (..._args: unknown[]) => undefined);
 const searchSharedBarcode = vi.fn();
-const saveSharedBarcode = vi.fn(async () => true);
+const saveSharedBarcode = vi.fn(async (..._args: unknown[]) => true);
 const searchRetailProductByBarcode = vi.fn();
 const findCustomFoodByBarcode = vi.fn();
 

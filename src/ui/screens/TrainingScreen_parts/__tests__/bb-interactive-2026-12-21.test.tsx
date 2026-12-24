@@ -39,7 +39,7 @@ describe('Интерактив: BbWorkModeBar / BbQuickModePanel', () => {
         onStandalone={onStandalone}
       />,
     );
-    fireEvent.click(screen.getByTestId ? screen.getByText('⚡ Собрать план в 1 клик') : document.body);
+    fireEvent.click(screen.getByText('⚡ Собрать план в 1 клик'));
     expect(onBuild).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('Ноги'));
     fireEvent.click(screen.getByText('⚡ Собрать разовую и начать'));

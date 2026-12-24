@@ -270,10 +270,10 @@ describe('comprehensive-report-html: экранирование динамиче
   it('в src фото пропускает только data:image base64 — внешние URL и javascript отклоняются', () => {
     const hostile = makeReport();
     hostile.photos = [
-      { date: '2026-01-01', dataUrl: 'https://evil.example/tracker.png', label: 'tracking' },
-      { date: '2026-01-02', dataUrl: 'javascript:alert(1)', label: 'js' },
-      { date: '2026-01-03', dataUrl: 'data:text/html;base64,PHNjcmlwdD4=', label: 'html' },
-      { date: '2026-01-04', dataUrl: PHOTO_DATA_URL, label: 'ок' },
+      { date: '2026-01-01', dataUrl: 'https://evil.example/tracker.png', angle: 'other', label: 'tracking' },
+      { date: '2026-01-02', dataUrl: 'javascript:alert(1)', angle: 'other', label: 'js' },
+      { date: '2026-01-03', dataUrl: 'data:text/html;base64,PHNjcmlwdD4=', angle: 'other', label: 'html' },
+      { date: '2026-01-04', dataUrl: PHOTO_DATA_URL, angle: 'other', label: 'ок' },
     ];
     const out = generateComprehensiveReportHTML(hostile);
     expect(out).not.toContain('evil.example');

@@ -54,6 +54,13 @@ import { buildBBPlan, type BBBuilderInput } from '../bb-builder.engine';
 import { applyTaperToFinalWeeks } from '../bb-autocoach.engine';
 import { finalizeBBPlan } from '../bb-finalize.engine';
 
+type PrepWeek = BBPlan['weeks'][number] & {
+  contestPhase?: string;
+  peakWeek?: boolean;
+  prepProtocol?: string;
+};
+type PrepPlan = Omit<BBPlanWithPrep, 'weeks'> & { weeks: PrepWeek[] };
+
 function addDaysIso(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number);
   const dt = new Date(y, m - 1, d + days);
@@ -271,7 +278,7 @@ describe('Этап 3 — динамические недели и перенос
 describe('Этап 4 — taper: объём ↓, интенсивность сохраняется, RIR 2-4', () => {
   it('применение к плану размечает фазы недель и режет объём без обнуления интенсивности (PRO: per-muscle + мягкий первый тапер)', () => {
     const plan = makePlan(12);
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as PrepPlan;
     expect(out.weeks[11].contestPhase).toBe('peak_week');
     expect(out.weeks[10].contestPhase).toBe('taper');
     expect(out.weeks[9].contestPhase).toBe('taper');
@@ -297,23 +304,23 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('идентичен при повторном применении (идемпотентность)', () => {
     const plan = makePlan(12);
-    const once = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as BBPlanWithPrep;
-    const twice = applyContestPrepToBBPlan(once, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as BBPlanWithPrep;
+    const once = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as PrepPlan;
+    const twice = applyContestPrepToBBPlan(once, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as PrepPlan;
     expect((twice.contestPrep?.appliedWeeks ?? []).length).toBe((once.contestPrep?.appliedWeeks ?? []).length);
     expect(twice.weeks[11].peakWeek).toBe(true);
   });
 
   it('план короче подготовки → НЕ достраивается (весь цикл не переделывается): warning + усечённая подготовка', () => {
     const plan = makePlan(6);
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 12, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 12, taperWeeks: 2 }) as PrepPlan;
     expect(out.weeks.length).toBe(6); // длина не изменилась
-    const warnings = (out as any).contestPrep?.warnings ?? [];
+    const warnings: string[] = (out as any).contestPrep?.warnings ?? [];
     expect(warnings.some(w => w.includes('усечена'))).toBe(true);
   });
 
   it('taper НАКЛАДЫВАЕТСЯ ПОВЕРХ короткого плана: подготовка не тронута, пик на последней неделе', () => {
     const plan = makePlan(6);
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as PrepPlan;
     expect(out.weeks.length).toBe(6);
     // Неделя 0 — подготовка, 1..2 — финальная, 3..4 — taper, 5 — пик.
     expect(out.weeks[0].contestPhase).toBe('preparation');
@@ -332,7 +339,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('финальная подготовка: объём ×0.9, RIR ≥ 2, интенсивность сохраняется', () => {
     const plan = makePlan(6);
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as PrepPlan;
     const finalWk = out.weeks[2]; // последняя неделя финальной подготовки (план не достраивается)
     const baseWk = plan.weeks[2];
     expect(finalWk.contestPhase).toBe('final_preparation');
@@ -350,7 +357,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('подготовка: объём не изменён (100%)', () => {
     const plan = makePlan(6);
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as PrepPlan;
     const prepWk = out.weeks[0];
     const baseWk = plan.weeks[0];
     expect(prepWk.sessions[0].exercises[0].sets).toBe(baseWk.sessions[0].exercises[0].sets);
@@ -376,7 +383,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
         if (e.workSets?.length) e.workSets[e.workSets.length - 1].technique = 'dropset';
       }));
     });
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 5, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 5, taperWeeks: 2 }) as PrepPlan;
     // План 8: prep 0..2 (3 недели), финальная 3..4, taper 5..6, пик 7.
     for (let wi = 0; wi < 3; wi++) {
       const w = out.weeks[wi];
@@ -397,18 +404,18 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('РЕЖИМ ПОДГОТОВКИ поддерживающий: prepVolumeMult 0.85 режет объём от базы (без накопления при повторном force)', () => {
     const plan = makePlan(8);
-    const out1 = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 5, taperWeeks: 2, prepVolumeMult: 0.85 }) as BBPlanWithPrep;
+    const out1 = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 5, taperWeeks: 2, prepVolumeMult: 0.85 }) as PrepPlan;
     const ex1 = out1.weeks[0].sessions[0].exercises[0];
     expect(ex1.sets).toBe(Math.max(2, Math.round(plan.weeks[0].sessions[0].exercises[0].sets * 0.85)));
     // Повторный force-пересбор: объём НЕ накапливается (от базы _baseSets).
-    const out2 = applyContestPrepToBBPlan(out1, baseConfig(), { prepWeeks: 5, taperWeeks: 2, prepVolumeMult: 0.85, force: true }) as BBPlanWithPrep;
+    const out2 = applyContestPrepToBBPlan(out1, baseConfig(), { prepWeeks: 5, taperWeeks: 2, prepVolumeMult: 0.85, force: true }) as PrepPlan;
     expect(out2.weeks[0].sessions[0].exercises[0].sets).toBe(ex1.sets);
   });
 
   it('РЕЖИМ ПОДГОТОВКИ: deload-недели подготовки не трогаются', () => {
     const plan = makePlan(8);
     plan.weeks[1] = { ...plan.weeks[1], deload: true, phase: 'deload' } as any;
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 5, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 5, taperWeeks: 2 }) as PrepPlan;
     const deloadWk = out.weeks[1];
     expect(deloadWk.prepProtocol).toBeFalsy();
     expect(deloadWk.sessions[0].exercises[0].sets).toBe(plan.weeks[1].sessions[0].exercises[0].sets);
@@ -416,7 +423,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('taper НЕ переделывает весь цикл: чистая подготовка идентична исходной (объём/веса/RIR/упражнения), меняются только финальная/taper/пик', () => {
     const plan = makePlan(12);
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as PrepPlan;
     // prep 0..6 (чистая), финальная 7..8 (×0.9 — ожидаемо), taper 9..10, пик 11.
     expect(out.weeks.length).toBe(12);
     for (let wi = 0; wi < 7; wi++) {
@@ -464,7 +471,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
     });
     const plan = buildBBPlan(makeInput());
     expect(plan.weeks.length).toBe(12);
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as PrepPlan;
     expect(out.weeks.length).toBe(12);
     // Чистая подготовка 0..6: полная идентичность (без достройки план не сдвигается).
     for (let wi = 0; wi < 7; wi++) {
@@ -493,21 +500,21 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('повторное применение не расширяет план (идемпотентность длины)', () => {
     const plan = makePlan(6);
-    const once = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as BBPlanWithPrep;
-    const twice = applyContestPrepToBBPlan(once, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as BBPlanWithPrep;
+    const once = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as PrepPlan;
+    const twice = applyContestPrepToBBPlan(once, baseConfig(), { prepWeeks: 8, taperWeeks: 2 }) as PrepPlan;
     expect(twice.weeks.length).toBe(once.weeks.length);
     expect(twice.weeks[twice.weeks.length - 1].peakWeek).toBe(true);
   });
 
   it('force=true пересобирает границы фаз БЕЗ накопления кривой (недели с нашим prepProtocol не режутся повторно)', () => {
     const plan = makePlan(10);
-    const v2 = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 7, taperWeeks: 2 }) as BBPlanWithPrep;
+    const v2 = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 7, taperWeeks: 2 }) as PrepPlan;
     // Без force: те же настройки → наборы не меняются (недели пропущены).
-    const same = applyContestPrepToBBPlan(v2, baseConfig(), { prepWeeks: 7, taperWeeks: 2 }) as BBPlanWithPrep;
+    const same = applyContestPrepToBBPlan(v2, baseConfig(), { prepWeeks: 7, taperWeeks: 2 }) as PrepPlan;
     expect(same.weeks[8].sessions[0].exercises[0].sets).toBe(v2.weeks[8].sessions[0].exercises[0].sets);
     // С force: taperWeeks 2→3 — неделя 7 (0-index) попадает в taper-окно и получает
     // канонический taper (была «Финальная подготовка»); неделя 8 (уже taper) НЕ накапливает.
-    const v3 = applyContestPrepToBBPlan(v2, baseConfig(), { prepWeeks: 6, taperWeeks: 3, force: true }) as BBPlanWithPrep;
+    const v3 = applyContestPrepToBBPlan(v2, baseConfig(), { prepWeeks: 6, taperWeeks: 3, force: true }) as PrepPlan;
     expect(v3.weeks.length).toBe(v2.weeks.length);
     expect(v3.weeks[7].contestPhase).toBe('taper');
     expect(String(v3.weeks[7].prepProtocol || '')).toMatch(/— (Taper|Финал|Подводящая)/);
@@ -522,7 +529,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
   it('пик-неделя остаётся привязанной к концу плана', () => {
     const plan = makePlan(4);
     const cfg = baseConfig();
-    const out = applyContestPrepToBBPlan(plan, cfg, { prepWeeks: 6, taperWeeks: 3 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, cfg, { prepWeeks: 6, taperWeeks: 3 }) as PrepPlan;
     expect(out.weeks.length).toBe(4); // без достройки
     const last = out.weeks[3];
     expect(last.contestPhase).toBe('peak_week');
@@ -547,7 +554,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
       };
     });
     const setsBefore = (weeks[6] as any).sessions[0].exercises[0].sets;
-    const out = applyTrainingTaperToBBPlan({ ...plan, weeks } as any, baseConfig({ weeksOut: 2 })) as BBPlanWithPrep;
+    const out = applyTrainingTaperToBBPlan({ ...plan, weeks } as any, baseConfig({ weeksOut: 2 })) as PrepPlan;
     // Объём авто-taper'нутой недели 6 (не последняя) не изменился — не режем поверх уже порезанного.
     expect(out.weeks[6].sessions[0].exercises[0].sets).toBe(setsBefore);
     // Она НЕ помечается как «Пропущена (разгрузка)» — это не deload, а готовый taper.
@@ -558,7 +565,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('applyTaperToFinalWeeks НЕ режет prep-размеченные планы (защита от двойного taper при повторной финализации)', () => {
     const plan = makePlan(10);
-    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 7, taperWeeks: 2 }) as BBPlanWithPrep;
+    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 7, taperWeeks: 2 }) as PrepPlan;
     const setTotal = (p: any) => p.weeks.reduce((a: number, w: any) => a + w.sessions.reduce((b: number, s: any) => b + s.exercises.reduce((c: number, e: any) => c + (e.sets || 0), 0), 0), 0);
     const before = setTotal(prepped);
     const after = applyTaperToFinalWeeks(prepped as any, prepped.weeks.length);
@@ -571,7 +578,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('finalizeBBPlan (revalidate) НЕ раздувает taper/пик-недели prep-плана (leg/feeders/back-аллокации пропущены)', () => {
     const plan = makePlan(12) as any;
-    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as BBPlanWithPrep;
+    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2 }) as PrepPlan;
     const weekSets = (p: any, idx: number) => p.weeks[idx].sessions.reduce((a: number, s: any) => a + s.exercises.reduce((b: number, e: any) => b + (e.sets || 0), 0), 0);
     const taperIdx = 9; // первая taper-неделя (0-index)
     const peakIdx = 11;
@@ -592,8 +599,8 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('extendBBPlanPreparation вставляет недели только в подготовку (тапер не трогается)', () => {
     const plan = makePlan(10);
-    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 7, taperWeeks: 2 }) as BBPlanWithPrep;
-    const extended = extendBBPlanPreparation(prepped, 2) as BBPlanWithPrep;
+    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 7, taperWeeks: 2 }) as PrepPlan;
+    const extended = extendBBPlanPreparation(prepped, 2) as PrepPlan;
     expect(extended.weeks.length).toBe(12);
     const prepCount = extended.weeks.filter((w: any) => w.contestPhase === 'preparation').length;
     expect(prepCount).toBeGreaterThanOrEqual(7);
@@ -606,9 +613,9 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('extendBBPlanPreparation работает на плане короче подготовки (минимум: taper+пик)', () => {
     const plan = makePlan(3);
-    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 5, taperWeeks: 2 }) as BBPlanWithPrep;
+    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 5, taperWeeks: 2 }) as PrepPlan;
     expect(prepped.weeks.length).toBe(3); // план не достраивается автоматически
-    const extended = extendBBPlanPreparation(prepped, 3) as BBPlanWithPrep;
+    const extended = extendBBPlanPreparation(prepped, 3) as PrepPlan;
     expect(extended.weeks.length).toBe(6); // +3 по явному расширению
     expect(extended.weeks[extended.weeks.length - 1].contestPhase).toBe('peak_week');
     for (let i = 1; i <= extended.weeks.length; i++) {
@@ -618,7 +625,7 @@ describe('Этап 4 — taper: объём ↓, интенсивность со�
 
   it('applyContestPrepToBBPlan на минимальном плане (taper+пик) не падает', () => {
     const plan = makePlan(3);
-    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 1, taperWeeks: 2 }) as BBPlanWithPrep;
+    const out = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 1, taperWeeks: 2 }) as PrepPlan;
     expect(out.weeks.length).toBe(3); // без достройки
     expect(out.weeks[2].contestPhase).toBe('peak_week');
     expect(out.weeks[0].contestPhase).toBe('taper');
@@ -681,7 +688,7 @@ describe('Этап 5 — питание по дням (план vs факт)', (
     expect(input.targetFat).toBe(t.fatG);
     expect(input.targetCarbs).toBe(t.carbsG);
     expect(input.days).toBe(3);
-    expect(input.preferences.excludePork).toBe(true);
+    expect(input.preferences!.excludePork).toBe(true);
   });
 
   it('в taper-фазе калории стабильны (не меньше подготовки), вода/натрий не трогаются', () => {
@@ -1240,7 +1247,7 @@ describe('E2E-путь пользователя: buildBBPlan → prep → реж
 
   it('полный путь: сборка → prep (режим 1.0) → финализация после правок → подготовка не тронута, taper цел', () => {
     const plan = buildBBPlan(makeInput());
-    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2, prepVolumeMult: 1.0 }) as BBPlanWithPrep;
+    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2, prepVolumeMult: 1.0 }) as PrepPlan;
     // Диагностика: prep не должен менять состав подготовки.
     expect(prepped.weeks[0].sessions[0].exercises[0].name, `prep: plan=${plan.weeks[0].sessions[0].exercises[0].name} vs prepped=${prepped.weeks[0].sessions[0].exercises[0].name}`).toBe(plan.weeks[0].sessions[0].exercises[0].name);
     // Имитация ручной коррекции: revalidate (finalizeBBPlan, как в «Коррекции»).
@@ -1248,7 +1255,7 @@ describe('E2E-путь пользователя: buildBBPlan → prep → реж
       level: 'intermediate', trainingYears: 3, reorder: false, phaseSafety: true,
       methodology: 'compound_first', volumeGoal: 'mav' as any,
       equipment: [], excludedExercises: [], excludedMuscles: [], avoidAxialLoad: false,
-    }) as BBPlanWithPrep;
+    }) as PrepPlan;
     // Подготовка (0..6) побайтово идентична исходному плану (объём 100%, RIR 1–3 режим).
     for (let wi = 0; wi < 7; wi++) {
       const a = revalidated.weeks[wi];
@@ -1278,12 +1285,12 @@ describe('E2E-путь пользователя: buildBBPlan → prep → реж
 
   it('E2E с режимом ×0.85: подготовка ×0.85 от базы, revalidate не накапливает', () => {
     const plan = buildBBPlan(makeInput());
-    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2, prepVolumeMult: 0.85 }) as BBPlanWithPrep;
+    const prepped = applyContestPrepToBBPlan(plan, baseConfig(), { prepWeeks: 9, taperWeeks: 2, prepVolumeMult: 0.85 }) as PrepPlan;
     const baseSets = plan.weeks[0].sessions[0].exercises[0].sets;
     const prepSets = prepped.weeks[0].sessions[0].exercises[0].sets;
     expect(prepSets).toBe(Math.max(2, Math.round(baseSets * 0.85)));
     // Повторный force — без накопления.
-    const again = applyContestPrepToBBPlan(prepped, baseConfig(), { prepWeeks: 9, taperWeeks: 2, prepVolumeMult: 0.85, force: true }) as BBPlanWithPrep;
+    const again = applyContestPrepToBBPlan(prepped, baseConfig(), { prepWeeks: 9, taperWeeks: 2, prepVolumeMult: 0.85, force: true }) as PrepPlan;
     expect(again.weeks[0].sessions[0].exercises[0].sets).toBe(prepSets);
   });
 });

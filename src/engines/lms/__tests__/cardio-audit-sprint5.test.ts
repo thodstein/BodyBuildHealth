@@ -22,7 +22,7 @@ import { parseCardioTcx, parseCardioGpx, parseCardioJson } from '../../cardio-im
 import type { CardioLogEntry, CardioSport } from '../cardio-diary.engine';
 import type { CardioCycle, CardioType } from '../cardio.engine';
 
-const cyc = (spec: Partial<CardioCycle>['weeks'][number] extends never ? never : Partial<CardioCycle>): CardioCycle => ({
+const cyc = (spec: Partial<CardioCycle>): CardioCycle => ({
   id: 'c1', goal: 'health', level: 'intermediate', startDate: '2026-09-01',
   phase: 'base', weeks: [], ...spec,
 } as CardioCycle);

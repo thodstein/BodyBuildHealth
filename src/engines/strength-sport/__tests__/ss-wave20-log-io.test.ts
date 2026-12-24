@@ -261,7 +261,7 @@ describe('buildSessionLogBackupJson + parseSessionLogImportJson: roundtrip и в
       logRow({ id: 'bad-date', date: 20261201 }),
       logRow({ id: 'bad-made', made: 'yes' }),
       logRow({ id: 'bad-ts', ts: 'now' }),
-      logRow({ id: 'bad-id', id: 7 }),
+      logRow({ id: 7 }),
     ];
     const res = parseSessionLogImportJson(JSON.stringify(entries));
     expect(res.ok).toBe(true);

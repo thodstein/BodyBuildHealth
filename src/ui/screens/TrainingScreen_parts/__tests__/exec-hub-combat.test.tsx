@@ -155,7 +155,7 @@ describe('хаб: план единоборств', () => {
 
   it('якорь inputSnapshot.startDate и день недели: неделя 2 показывает свою сессию на сегодня', () => {
     const today = localIsoDate();
-    const dow = ((parseLocalIsoDate(today).getDay() + 6) % 7) + 1; // 1=Пн…7=Вс
+    const dow = ((parseLocalIsoDate(today)!.getDay() + 6) % 7) + 1; // 1=Пн…7=Вс
     const anchor = shiftIsoDate(mondayOfIso(today) ?? today, -7); // понедельник прошлой недели
     hoisted.current = {
       id: 'combat-anchored',

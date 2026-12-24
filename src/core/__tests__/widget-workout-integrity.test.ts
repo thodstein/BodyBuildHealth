@@ -329,7 +329,7 @@ describe('виджет: подходы и завершение', () => {
       pattern: 'horizontal_pull',
       muscleGroup: 'back',
     });
-    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2 }).session;
+    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     // savedAt тоже вчера: сессию с тех пор не трогали, это брошенный черновик.
     seedStaleActive({ ...withSet, date: yesterday }, yesterday);
     const before = loadActiveSession();
@@ -358,7 +358,7 @@ describe('виджет: подходы и завершение', () => {
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     seedStaleActive({ ...withSet, sessionId: 'sess_yesterday', date: yesterday }, yesterday);
     // Плеер не смонтирован — так дренится очередь виджета на главном экране.
     const res = applyWidgetQueue([
@@ -501,7 +501,7 @@ describe('виджет: подходы и завершение', () => {
       pattern: 'horizontal_pull',
       muscleGroup: 'back',
     });
-    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2 }).session;
+    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     // saveActiveSession ставит savedAt = сейчас: запись обновлялась сегодня, хотя
     // дата старта — вчера. Это продолжение, а не брошенный черновик.
     expect(saveActiveSession({ ...withSet, sessionId: 'sess_yesterday_cont', date: yesterday }, 0)).toBe(true);
@@ -631,7 +631,7 @@ describe('виджет: замена упражнения в живой сесс
       pattern: 'chest',
       muscleGroup: 'chest',
     });
-    live = logSet(live, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    live = logSet(live, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     const swapped = swapSessionExercise(
       live,
       0,
@@ -785,7 +785,7 @@ describe('виджет: RPE без RIR и реле при открытом пл�
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     seedStaleActive({ ...withSet, sessionId: 'sess_yesterday', date: yesterday }, yesterday);
     setWorkoutPlayerActive(true);
 
@@ -817,7 +817,7 @@ describe('виджет: RPE без RIR и реле при открытом пл�
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     seedStaleActive({ ...withSet, sessionId: 'sess_yesterday', date: yesterday }, yesterday);
 
     const realSetItem = localStorage.setItem.bind(localStorage);
@@ -856,7 +856,7 @@ describe('виджет: RPE без RIR и реле при открытом пл�
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    const withSet = logSet(base, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     seedStaleActive({ ...withSet, sessionId: 'sess_yesterday', date: yesterday }, yesterday);
 
     const realSetItem = localStorage.setItem.bind(localStorage);
@@ -948,7 +948,7 @@ describe('виджет: RPE без RIR и реле при открытом пл�
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    live = logSet(live, 0, { setNumber: 1, weightKg: 70, reps: 10, rpe: 8, rir: 2 }).session;
+    live = logSet(live, 0, { setNumber: 1, weightKg: 70, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     saveActiveSession({ ...live, sessionId: 'sess_today', date: today, startTime: '09:00' }, 2);
 
     const res = applyWidgetQueue([
@@ -1026,7 +1026,7 @@ describe('виджет: RPE без RIR и реле при открытом пл�
       pattern: 'horizontal_push',
       muscleGroup: 'chest',
     });
-    live = logSet(live, 0, { setNumber: 1, weightKg: 70, reps: 10, rpe: 8, rir: 2 }).session;
+    live = logSet(live, 0, { setNumber: 1, weightKg: 70, reps: 10, rpe: 8, rir: 2, notes: '' }).session;
     saveActiveSession({ ...live, sessionId: 'sess_today', date: today, startTime: '09:00' }, 2);
 
     const relayed: Array<{ handled: boolean }> = [];
@@ -1131,7 +1131,7 @@ describe('виджет: старая живая сессия истекает', 
   it('сессия без активности больше суток не показывается как «идёт»', () => {
     let s = startSession('Старая', 1);
     s = addExerciseToSession(s, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
-    s = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    s = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     localStorage.setItem('he_workout_active_v1', JSON.stringify({ ...s, savedAt: Date.now() - 2 * 24 * 60 * 60_000 }));
 
     expect(collectWorkout().live).toBe(false);

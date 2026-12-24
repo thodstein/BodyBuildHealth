@@ -61,7 +61,7 @@ describe('profile-i18n helpers', () => {
 describe('ToolScreenShell — живой EN/RU', () => {
   it('кнопка «Назад» переводится без перезагрузки', () => {
     render(
-      <ToolScreenShell title="Календарь" icon="calendar" color="#3b82f6" onBack={() => {}}>
+      <ToolScreenShell title="Календарь" icon="clock" color="#3b82f6" onBack={() => {}}>
         <div>body</div>
       </ToolScreenShell>,
     );

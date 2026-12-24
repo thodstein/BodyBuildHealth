@@ -16,7 +16,9 @@ const PL_RUNTIME_SRC_KEY = 'he_pl_runtime_src';
 
 describe('eviction-cleanup', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+  vi.restoreAllMocks();
+});
 
   it('удаляет историю правок и контрольные точки вытесненных программ', () => {
     const evicted = createBlank('bb');

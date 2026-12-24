@@ -163,7 +163,7 @@ describe('§8.143 п. 10.6: запись в план не теряет натр�
   };
 
   it('writeMealsToPlanDay: день и план держат известный na', () => {
-    const src = { days: [dayWithNa(400), dayWithNa(650)], totals: { kcal: 0, p: 0, f: 0, c: 0 } };
+    const src = { days: [dayWithNa(400), dayWithNa(650)], totals: { kcal: 0, p: 0, f: 0, c: 0, na: undefined as number | undefined } };
     const next = writeMealsToPlanDay(src, 0, (meals) => meals);
     expect(next).not.toBeNull();
     expect(next!.days[0].totals.na).toBe(400);

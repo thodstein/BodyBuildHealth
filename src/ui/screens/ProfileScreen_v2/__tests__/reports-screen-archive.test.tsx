@@ -1003,7 +1003,7 @@ describe('ReportsScreen — экспорт XLSX', () => {
   });
 
   it('во время сохранения кнопка XLSX disabled и показывает загрузку', async () => {
-    let resolveSave: ((v: string) => void) | null = null;
+    let resolveSave!: (v: string) => void;
     saveBlobMock.mockImplementationOnce(
       () =>
         new Promise<string>((resolve) => {
@@ -1015,7 +1015,7 @@ describe('ReportsScreen — экспорт XLSX', () => {
     fireEvent.click(btn);
     await waitFor(() => expect(btn.disabled).toBe(true));
     expect(btn.textContent).toContain('Формирование XLSX');
-    resolveSave?.('saved');
+    resolveSave('saved');
     await waitFor(() => expect(btn.disabled).toBe(false));
     await waitFor(() => expect(screen.getByRole('button', { name: /XLSX сохранён/ })).toBeTruthy());
   });

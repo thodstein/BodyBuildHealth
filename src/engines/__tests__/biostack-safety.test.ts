@@ -7,7 +7,6 @@ import {
   findAbsorptionEnhancers,
   getSafeStackRecommendations,
   getDrugSafetyExclusions,
-  checkStackToxicity,
   SUPPLEMENT_UPPER_LIMITS,
   SUPPLEMENT_OPTIMAL_LIMITS,
 } from '../biostack-safety.engine';
@@ -73,16 +72,22 @@ describe('biostack-safety.engine', () => {
 
     it('should return adjustments with correct structure', () => {
       const mockLab: LabCompositeResult = {
-        interpretations: [
-          { code: 'POTASSIUM', status: 'high', riskPercent: 80 },
-        ],
+        interpretations: [{
+          code: 'POTASSIUM',
+          value: 5.5,
+          status: 'high',
+          mechanism: 'ELECTROLYTE_IMBALANCE',
+          organ: 'kidneys',
+          system: 'renal',
+          risk: 'ELECTROLYTE_POTASSIUM',
+          riskPercent: 80,
+        }],
+        homaIR: null,
         kidneyStress: 0,
         liverStress: 0,
         cardioRisk: 0,
-        overallRisk: 0,
-        coveragePercent: 0,
-        systemCoverage: {},
-        recommendations: [],
+        inflammation: 0,
+        hormoneScore: 0,
       };
 
       const adjustments = applyLabAdjustments(['potassium'], mockLab);
@@ -102,16 +107,22 @@ describe('biostack-safety.engine', () => {
 
     it('should reduce potassium dose when potassium is high', () => {
       const mockLab: LabCompositeResult = {
-        interpretations: [
-          { code: 'POTASSIUM', status: 'high', riskPercent: 80 },
-        ],
+        interpretations: [{
+          code: 'POTASSIUM',
+          value: 5.5,
+          status: 'high',
+          mechanism: 'ELECTROLYTE_IMBALANCE',
+          organ: 'kidneys',
+          system: 'renal',
+          risk: 'ELECTROLYTE_POTASSIUM',
+          riskPercent: 80,
+        }],
+        homaIR: null,
         kidneyStress: 0,
         liverStress: 0,
         cardioRisk: 0,
-        overallRisk: 0,
-        coveragePercent: 0,
-        systemCoverage: {},
-        recommendations: [],
+        inflammation: 0,
+        hormoneScore: 0,
       };
 
       const adjustments = applyLabAdjustments(['potassium'], mockLab);

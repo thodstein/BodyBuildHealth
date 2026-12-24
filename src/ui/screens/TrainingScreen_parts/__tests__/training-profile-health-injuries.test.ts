@@ -6,6 +6,7 @@
  * англ. ключами молча возвращала [].
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { InjuryRecord } from '../../../../core/types';
 
 const localStorageMock = (() => {
   let store: Record<string, string> = {};
@@ -20,7 +21,7 @@ const localStorageMock = (() => {
 })();
 vi.stubGlobal('localStorage', localStorageMock);
 
-const record = (over: Record<string, unknown>) => ({
+const record = (over: Partial<InjuryRecord> = {}): InjuryRecord => ({
   id: 'inj', type: 'joint', location: 'Колено', painLevel: 4,
   movementLimit: 'mild', side: 'right', chronic: false, ...over,
 });

@@ -148,7 +148,7 @@ describe('§8.83 малый день — плотный овощ вместо п
       });
       const onIds = flat(d.on).map((i: any) => String(i.id));
       for (const dense of DENSE) {
-        if (onIds.filter((id) => id === dense).length > 1) bad.push(`${d.key}: ${dense} × 2`);
+        if (onIds.filter((id: string) => id === dense).length > 1) bad.push(`${d.key}: ${dense} × 2`);
       }
     }
     expect(bad.join(', ')).toBe('');

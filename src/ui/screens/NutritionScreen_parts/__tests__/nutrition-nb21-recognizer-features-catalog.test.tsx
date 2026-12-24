@@ -84,6 +84,7 @@ describe('Wave NB21 — Recognizer fixes, CatalogTab features & 600 RF SKUs / 80
     expect(directMicros.fiber_g).toBeGreaterThan(10);
 
     const mapped = mapFoodPayloadToMeals({
+      dish: 'Обед',
       items: [
         {
           name: 'Батончик Bombbar',

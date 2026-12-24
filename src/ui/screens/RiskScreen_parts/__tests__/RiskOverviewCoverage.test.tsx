@@ -6,7 +6,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { RiskOverview } from '../RiskOverview';
-import type { RiskResult } from '../../../core/types';
+import type { RiskResult } from '../../../../core/types';
 
 afterEach(() => {
   cleanup();

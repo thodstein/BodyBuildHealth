@@ -439,7 +439,7 @@ describe('SessionPlayer — точный день живой сессии', () =
       pattern: 'chest',
       muscleGroup: 'chest',
     });
-    saved = logSet(saved, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    saved = logSet(saved, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, notes: '' }).session;
     expect(saveActiveSession(saved, 1)).toBe(true);
     // Сессию начали на дне 0 (жим), а плеер открыт на дне 1 (присед).
     writeActivePlanDay(saved.sessionId, 0, saved.date);

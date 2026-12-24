@@ -88,7 +88,7 @@ describe('diary-storage-v2', () => {
     it('should include version in stored data', () => {
       writeDiaryV2({ '2024-01-01': sampleDay });
       const raw = localStorageMock.getItem('nutrition_diary_v2');
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(raw!);
       expect(parsed.__version).toBe(2);
     });
 

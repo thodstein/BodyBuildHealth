@@ -296,7 +296,7 @@ describe('HIIT-политика: дефицит ≤ 2/нед, офф-сезон 
   const maxHiitPerWeek = (goal: 'cut' | 'mass' | 'maintenance'): number => {
     const c = buildCardioCycle({ goal, totalWeeks: 8, startDate: '2026-03-02' });
     return Math.max(...c.weeks.map(w =>
-      w.sessions.filter(s => s.type === 'hiit' && !s.optional)
+      w.sessions.filter(s => s.type === 'hiit')
         .reduce((s, x) => s + Math.max(1, Math.round(x.weeklyFrequency)), 0)));
   };
 

@@ -307,7 +307,7 @@ describe('D2 monotonyStreak — честные 2 недели подряд', () 
       { date: null as unknown as string, sRPE: 9, durationMin: 60 },
       { date: 'не-дата', sRPE: 9, durationMin: 60 },
       { date: '2026-07-27', sRPE: 7, durationMin: 60 },
-    ] as any, '2026-07-28');
+    ] as any);
     expect(loads).toHaveLength(2);
     expect(loads.every(d => Number.isFinite(d.load) && d.load > 0)).toBe(true);
   });

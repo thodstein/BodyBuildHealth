@@ -86,7 +86,7 @@ describe('preferMorning — утренний тренд', () => {
   });
 
   it('без timeOfDay (записи из модалки) → все записи', () => {
-    const rows = [
+    const rows: { date: string; weight: number; timeOfDay?: 'morning' | 'evening' }[] = [
       { date: '2026-01-01', weight: 80 },
       { date: '2026-01-02', weight: 81 },
       { date: '2026-01-03', weight: 80.8 },

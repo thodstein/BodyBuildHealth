@@ -18,7 +18,9 @@ function blank(id: string, title: string) {
 
 describe('deleteUserProgramChecked', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('успешное удаление: ok=true и программы без удалённой записи', () => {
     localStorage.setItem(KEY, JSON.stringify([blank('a', 'A'), blank('b', 'B')]));

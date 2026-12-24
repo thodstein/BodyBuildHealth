@@ -406,7 +406,7 @@ describe('convertPlanWeights: все весовые поля плана/снап
 
     // Нечисловой leanMass не превращается в NaN/число и остаётся как есть.
     const weirdStr: any = convertPlanWeights(
-      { ...plan, inputSnapshot: { ...plan.inputSnapshot, leanMass: 'много' } } as StrengthSportPlan,
+      { ...plan, inputSnapshot: { ...plan.inputSnapshot, leanMass: 'много' } } as unknown as StrengthSportPlan,
       'lb',
     );
     expect(weirdStr.inputSnapshot.leanMass).toBe('много');

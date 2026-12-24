@@ -243,7 +243,7 @@ describe('useNutritionDiary', () => {
         '2024-02-01': { meals: { 'Ужин': [{ ...sampleItem, name: 'Fish' }] } },
       });
       
-      let importResult: { success: boolean; error?: string };
+      let importResult!: { success: boolean; error?: string };
       act(() => {
         importResult = result.current.importJSON(newData);
       });

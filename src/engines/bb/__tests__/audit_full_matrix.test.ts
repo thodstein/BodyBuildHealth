@@ -110,7 +110,7 @@ describe('AUDIT FULL MATRIX', () => {
     expect(ex).toBeDefined();
     expect(ex!.comment).toContain('Отстающая');
     expect(ex!.comment).toContain('Накопление');
-    expect(ex!.comment.length).toBeGreaterThan(50);
+    expect(ex!.comment!.length).toBeGreaterThan(50);
     // Should contain selection rationale or phase (темп/отдых — регистр может варьировать)
     expect(ex!.comment).toMatch(/Темп|отдых/i);
   });

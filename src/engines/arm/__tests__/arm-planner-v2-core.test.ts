@@ -195,7 +195,7 @@ describe('ARM-R02 generation v2 inputs', () => {
     const rec = buildArmPlan({ ...BASE, recoveryMultOverride: 0.8 } as any);
     expect(rec.recoveryMult).toBeCloseTo(0.8, 3);
     const hrv = buildArmPlan({ ...BASE, hrvMs: 40, hrvBaselineMs: 60 } as any);
-    expect(hrv.recoveryMult).toBeLessThan(buildArmPlan({ ...BASE }).recoveryMult + 0.01);
+    expect(hrv.recoveryMult!).toBeLessThan(buildArmPlan({ ...BASE }).recoveryMult! + 0.01);
     expect(hrv.rationale.join(' ')).toContain('HRV');
     const sore = buildArmPlan({ ...BASE, soreness010: 8 } as any);
     const base = buildArmPlan({ ...BASE });

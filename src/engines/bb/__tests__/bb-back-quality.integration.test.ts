@@ -236,7 +236,7 @@ describe('experienced enhanced back prescription', () => {
       const warmup = session.exercises.find((e: any) => e.warmupActivator);
       // Разминка добавляется, если в сессии нет уже упражнения того же паттерна (чтобы не дублировать 3 пуловера)
       if (!warmup) {
-        const lead = ({ Push: 'chest', Pull: 'back', Legs: 'quads' } as any)[session.sessionTag] || 'chest';
+        const lead = ({ Push: 'chest', Pull: 'back', Legs: 'quads' } as any)[session.sessionTag || ''] || 'chest';
         const hasLead = session.exercises.some((e:any)=> !e.warmupActivator && e.muscle===lead);
         expect(hasLead).toBeTruthy();
         continue;

@@ -23,6 +23,7 @@ vi.mock('../../../../core/apk-share', () => ({
 }));
 
 import { CardioDiary } from '../diaries/CardioDiary/CardioDiary';
+import { defaultGoals } from '../diary-helpers';
 import { saveCardioLogEntry } from '../../../../engines/lms/cardio-diary.engine';
 import { detectCardioFormat, parseCardioImport } from '../../../../engines/cardio-import.engine';
 
@@ -39,7 +40,7 @@ describe('Экспорт кардио-дневника везёт дисципл
       id: 'b1', date: '2026-09-19', type: 'zone2', durationMin: 45,
       completed: true, avgHr: 130, sport: 'bike', source: 'manual',
     });
-    render(<CardioDiary />);
+    render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={defaultGoals()} />);
     openExportMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: /CSV/i }));
     expect(csv).toHaveLength(1);
@@ -52,7 +53,7 @@ describe('Экспорт кардио-дневника везёт дисципл
       id: 'bk1', date: '2026-09-19', type: 'zone2', durationMin: 60,
       distanceKm: 24, completed: true, avgHr: 130, sport: 'bike', source: 'manual',
     });
-    render(<CardioDiary />);
+    render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={defaultGoals()} />);
     openExportMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: /CSV/i }));
     expect(csv).toHaveLength(1);
@@ -66,7 +67,7 @@ describe('Экспорт кардио-дневника везёт дисципл
       id: 'r1', date: '2026-09-19', type: 'zone2', durationMin: 30,
       completed: true, avgHr: 150, sport: 'run', source: 'manual',
     });
-    render(<CardioDiary />);
+    render(<CardioDiary open onClose={() => {}} diaryKey="cardio" goals={defaultGoals()} />);
     openExportMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: /Печать/i }));
     expect(html).toHaveLength(1);

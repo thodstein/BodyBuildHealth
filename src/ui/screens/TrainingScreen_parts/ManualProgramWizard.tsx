@@ -405,7 +405,16 @@ export const ManualProgramWizard: React.FC<Props> = ({
       {/* Stepper — 3 шага вместо 5 (Тип → Параметры → Превью), без потери контроля */}
       <div
         className="manual-wiz-steps"
-        style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2, overflowX: 'auto' }}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          marginBottom: 2,
+          flexWrap: 'nowrap',
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
+          minWidth: 0,
+        }}
       >
         {([1, 2, 3] as WizardStep[]).map((s) => {
           const active = s === effStep;

@@ -30,9 +30,17 @@ import {
   muscleMatchesSpecialization,
   CATEGORY_PROFILES,
   type BBContestPrepConfig,
-  type BBPlanWithPrep,
+  type BBPlanWithPrep as EngineBBPlanWithPrep,
 } from '../bb-contest-prep.engine';
-import type { BBPlan } from '../bb-builder.engine';
+import type { BBPlan, BBWeek, BBSession } from '../bb-builder.engine';
+
+type PrepBBWeek = Omit<BBWeek, 'sessions'> & {
+  peakWeek?: boolean;
+  contestPhase?: string;
+  prepProtocol?: string;
+  sessions: Array<BBSession & { peakWeekRest?: boolean }>;
+};
+type BBPlanWithPrep = Omit<EngineBBPlanWithPrep, 'weeks'> & { weeks: PrepBBWeek[] };
 
 // ── Фабрики ──
 
@@ -920,8 +928,8 @@ describe('специализация', () => {
     const wk = out.weeks[6];
     const chestEx = wk.sessions[0].exercises.find((e: any) => e.muscle === 'chest');
     const otherEx = wk.sessions[0].exercises.find((e: any) => e.muscle !== 'chest');
-    expect(chestEx.sets).toBeGreaterThan(otherEx.sets);
-    expect(String(chestEx.comment)).toMatch(/Спец/);
+    expect(chestEx!.sets).toBeGreaterThan(otherEx!.sets);
+    expect(String(chestEx!.comment)).toMatch(/Спец/);
   });
 
   it('специализация: в пик-неделе целевая мышца получает добивку (+2 сета, cap 5)', () => {
@@ -930,9 +938,9 @@ describe('специализация', () => {
     const out2 = applyPeakWeekOverlayToBBPlan(lightPlan, cfg2, { weekNumber: 9 }) as BBPlanWithPrep;
     const chestEx2 = out2.weeks[8].sessions[0].exercises.find((e: any) => e.muscle === 'chest');
     const otherEx2 = out2.weeks[8].sessions[0].exercises.find((e: any) => e.muscle !== 'chest');
-    expect(chestEx2.sets).toBeGreaterThan(otherEx2.sets);
-    expect(chestEx2.sets).toBeLessThanOrEqual(5);
-    expect(String(chestEx2.comment)).toMatch(/Спец-добивка/);
+    expect(chestEx2!.sets).toBeGreaterThan(otherEx2!.sets);
+    expect(chestEx2!.sets).toBeLessThanOrEqual(5);
+    expect(String(chestEx2!.comment)).toMatch(/Спец-добивка/);
   });
 
   it('muscleMatchesSpecialization: гранулярные дельты и руки', () => {

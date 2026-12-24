@@ -12,7 +12,7 @@ import { recommendPEDMethodology } from '../bb-ped-methodology.engine';
  *   теперь реальные гейты + rationale).
  */
 const WM = { chest: 100, back: 120, shoulders: 60, biceps: 50, triceps: 60, quads: 140, hamstrings: 100, glutes: 140, calves: 80, abs: 60, traps: 80, forearms: 40 };
-const BASE_MRV = 20;
+const BASE_MRV: Record<string, number> = { chest: 20, back: 24, quads: 20, hamstrings: 16, shoulders: 14 };
 
 function buildWithPED(input: BBBuilderInput, peds: PED[], doses: Record<string, number>, intensity: CourseIntensity = 'moderate') {
   const pedAdapt = adaptForPEDs(peds, BASE_MRV, doses, intensity);

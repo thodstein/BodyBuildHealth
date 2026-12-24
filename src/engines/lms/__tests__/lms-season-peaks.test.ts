@@ -28,7 +28,7 @@ describe('buildPLSeasonPeaks', () => {
         { id: 'm1', name: 'Старт 1', weeksToStart: 4 },
         { id: 'm2', name: 'Старт 2', weeksToStart: 8 },
       ],
-      { mockMeet: true, meetWeek: true, postMeet: true, windowWeeks: 8 },
+      { mockMeet: true, postMeet: true, windowWeeks: 8 },
     );
     const meets = res.weeks.filter((w) => w.meetWeek);
     expect(meets.length).toBe(2);
@@ -51,7 +51,7 @@ describe('buildPLSeasonPeaks', () => {
         { id: 'm1', name: 'Старт 1', weeksToStart: 4 },
         { id: 'm2', name: 'Старт 2', weeksToStart: 7 },
       ],
-      { mockMeet: true, meetWeek: true, postMeet: true, windowWeeks: 4 },
+      { mockMeet: true, postMeet: true, windowWeeks: 4 },
     );
     expect(withPost.weeks.length).toBe(8);
     const noPost = buildPLSeasonPeaks(
@@ -60,7 +60,7 @@ describe('buildPLSeasonPeaks', () => {
         { id: 'm1', name: 'Старт 1', weeksToStart: 4 },
         { id: 'm2', name: 'Старт 2', weeksToStart: 7 },
       ],
-      { mockMeet: true, meetWeek: true, postMeet: false, windowWeeks: 4 },
+      { mockMeet: true, postMeet: false, windowWeeks: 4 },
     );
     expect(noPost.weeks.length).toBe(7);
     const last = noPost.weeks[noPost.weeks.length - 1];
@@ -72,7 +72,6 @@ describe('buildPLSeasonPeaks', () => {
     const plan = buildBase(4);
     const res = buildPLSeasonPeaks(plan.weeks, [{ id: 'm1', name: 'Старт 1', weeksToStart: 4 }], {
       mockMeet: true,
-      meetWeek: true,
       postMeet: true,
       windowWeeks: 4,
     });
@@ -88,7 +87,7 @@ describe('buildPLSeasonPeaks', () => {
         { id: 'm1', name: 'Старт 1', weeksToStart: 4 },
         { id: 'm2', name: 'Старт 2', weeksToStart: 8 },
       ],
-      { postMeet: true, meetWeek: true, windowWeeks: 6 },
+      { postMeet: true, windowWeeks: 6 },
     );
     const posts = res.weeks.filter((w) => w.postMeet);
     expect(posts.length).toBeGreaterThanOrEqual(1);
@@ -109,7 +108,6 @@ describe('buildPLSeasonPeaks', () => {
   it('план длиннее дальнего старта не усекается (сохраняется минимум длины)', () => {
     const plan = buildBase(12);
     const res = buildPLSeasonPeaks(plan.weeks, [{ id: 'm1', name: 'Старт', weeksToStart: 8 }], {
-      meetWeek: true,
       postMeet: true,
       windowWeeks: 6,
     });
@@ -122,7 +120,6 @@ describe('buildPLSeasonPeaks', () => {
   it('seasonStart: календарная разметка недель вперёд от начала сезона', () => {
     const plan = buildBase(4);
     const res = buildPLSeasonPeaks(plan.weeks, [{ id: 'm1', name: 'Старт', weeksToStart: 3 }], {
-      meetWeek: true,
       windowWeeks: 3,
       seasonStart: '2026-01-05',
     });

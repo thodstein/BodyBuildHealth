@@ -150,7 +150,7 @@ describe('P1-3: diary-autoreg nameMatch excludes false positives', () => {
         totalVolume: weight * reps, estimated1RM: weight * (1 + reps / 30), isCompound: true,
       }],
       overallRPE: rpe, recoveryBefore: 80, split: 'PL',
-    } as WorkoutLog;
+    } as unknown as WorkoutLog;
   }
 
   it('Жим лёжа does NOT match Жим стоя', () => {
@@ -473,7 +473,7 @@ describe('PED dose-aware adaptation', () => {
 
   it('PEDs with doses increase accessory volume via pedMrvMult', () => {
     const base = buildLMSPlan({ template: CYCLE_01, pmMap, fallbackPm: 80, weeksOverride: 1 });
-    const ped = buildLMSPlan({ template: CYCLE_01, pmMap, fallbackPm: 80, weeksOverride: 1, peds: ['testosterone'], pedDoses: { testosterone: 500 } });
+    const ped = buildLMSPlan({ template: CYCLE_01, pmMap, fallbackPm: 80, weeksOverride: 1, peds: ['AAS'], pedDoses: { AAS: 500 } });
     const baseAccessorySets = base.weeks[0].days.flatMap(d => d.exercises.filter(e => e.load !== 'Тяжелая').flatMap(e => e.workSets)).reduce((s, ws) => s + ws.sets, 0);
     const pedAccessorySets = ped.weeks[0].days.flatMap(d => d.exercises.filter(e => e.load !== 'Тяжелая').flatMap(e => e.workSets)).reduce((s, ws) => s + ws.sets, 0);
     expect(pedAccessorySets).toBeGreaterThanOrEqual(baseAccessorySets);

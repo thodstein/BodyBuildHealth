@@ -48,7 +48,7 @@ function recipeDay(input: MealPlanInput) {
     pool: getRecipes(),
     targets: { kcal: input.goalKcal!, p: input.goalProteinG!, f: input.goalFatG!, c: input.goalCarbsG! },
     excludedIds: new Set<string>(), maxPrepTimeMin: 120,
-    usedNamesAcrossDays: new Set<string>(), goal: input.goal as any,
+    usedNamesAcrossDays: new Set<string>(), goal: (input as any).goal,
     athleteWeightKg: input.weightKg,
   } as any);
 }

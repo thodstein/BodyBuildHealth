@@ -4,10 +4,10 @@ import { assembleRecipeDay } from '../planner-recipe-mode';
 import { resolveSpecialMealExcludedIds } from '../planner-special-meal-state';
 import { selectedAllergenTags, resolveAllExcludedFoodIds, isMilkProteinId } from '../planner-restrictions';
 import { FOOD_DB, FOOD_ALLERGEN_DIET } from '../../../../../core/nutrition-database';
-import type { Recipe } from '../../../../engines/nutrition-periodization.engine';
+import type { Recipe } from '../../../../../engines/nutrition-periodization.engine';
 import { _validateImportedPlan, _normalizeImportedPlan } from '../IndividualPlanResults';
 
-const BASE_COOK = { skill: 'basic' as const, frequency: 'weekly' as const, timePerDayMin: 30 };
+const BASE_COOK = { skill: 'basic' as const, frequency: 'weekly' as const, timePerDayMin: 30, batchCooking: false };
 
 const mkRecipe = (over: Partial<Recipe> = {}): Recipe => ({
   id: 'r_test',

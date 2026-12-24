@@ -186,7 +186,7 @@ describe('APK TOP pack', () => {
     expect(minis.length).toBe(6);
     for (const m of Array.from(minis)) {
       const svg = m.querySelector('svg');
-      expect(svg, m.getAttribute('aria-label')).not.toBeNull();
+      expect(svg, m.getAttribute('aria-label') ?? undefined).not.toBeNull();
       expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
       expect(m.textContent ?? '').not.toMatch(/\p{Extended_Pictographic}/u);
     }

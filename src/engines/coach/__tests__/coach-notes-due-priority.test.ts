@@ -243,7 +243,7 @@ describe('trashCoachNotes / restoreCoachNotes / duplicateCoachNote', () => {
     expect(d.tags).toEqual(['x', 'y']);
     expect(d.checklist).toHaveLength(1);
     expect(d.deletedAt).toBeUndefined();
-    expect(dup.items.find((n) => n.id === 'n1')!.checklist[0].done).toBe(true);
+    expect(dup.items.find((n) => n.id === 'n1')!.checklist?.[0]?.done).toBe(true);
     expect(s.items.length).toBe(1);
     // лимит: 500 живых -> дубликат не создаётся
     let full = emptyCoachNotes();

@@ -16,7 +16,13 @@ function payload(kind: PlannerApply['kind'], data: Record<string, unknown>): Pla
   return { kind, label: 'test', data, ts: 1 };
 }
 
-function context(dir: string, update = vi.fn()): BridgeCtx {
+type MockBridgeCtx = BridgeCtx & {
+  update: ReturnType<typeof vi.fn>;
+  onChange: ReturnType<typeof vi.fn>;
+  showToast: ReturnType<typeof vi.fn>;
+};
+
+function context(dir: string, update: ReturnType<typeof vi.fn> = vi.fn()): MockBridgeCtx {
   return {
     program: createBlank(dir as 'bb' | 'pl' | 'hybrid'),
     dir,

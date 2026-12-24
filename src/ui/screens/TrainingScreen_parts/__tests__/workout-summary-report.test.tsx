@@ -5,8 +5,8 @@ import { render, fireEvent, screen } from '@testing-library/react';
 import { WorkoutSummaryReport, ReportBlockPicker, PLAYER_REPORT_BLOCKS, readReportBlocks } from '../WorkoutSummaryReport';
 import { resolveExerciseMeta } from '../../../../engines/workout-summary.engine';
 import { TrainingDiaryHub } from '../TrainingDiaryHub';
-import type { WorkoutLog, StrengthLogEntry } from '../../../core/types';
-import type { StrengthDiary } from '../../../engines/strength-diary.engine';
+import type { WorkoutLog, StrengthLogEntry } from '../../../../core/types';
+import type { StrengthDiary } from '../../../../engines/strength-diary.engine';
 
 const mkWorkout = (date: string, split = 'FullBody'): WorkoutLog => ({
   id: `w_${date}`,

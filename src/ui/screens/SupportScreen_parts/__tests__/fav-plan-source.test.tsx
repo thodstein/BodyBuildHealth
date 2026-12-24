@@ -359,7 +359,7 @@ describe('manual picker plan badge', () => {  beforeEach(() => {
 
   it('вещество из живого плана помечено «в плане», счётчик честный', () => {
     localStorage.setItem('he_support_favorites', JSON.stringify(['fav_a', 'fav_b']));
-    const { container, getByText } = render(<SupportManualPicker {...(pickerMocks() as never)} />);
+    const { container, getByText } = render(<SupportManualPicker {...(pickerMocks() as unknown as React.ComponentProps<typeof SupportManualPicker>)} />);
     fireEvent.click(getByText('⭐ Избранное'));
     // бейдж «в плане» ровно один — у fav_a из движка, а не из пустого SUPPORT_LEVELS
     expect(container.textContent).toContain('В плане: 1');
@@ -369,7 +369,7 @@ describe('manual picker plan badge', () => {  beforeEach(() => {
   it('без planSubs бейджа нет — ничего не выдумываем', () => {
     localStorage.setItem('he_support_favorites', JSON.stringify(['fav_a', 'fav_b']));
     const { container, queryByText } = render(
-      <SupportManualPicker {...(pickerMocks({ planSubs: [] }) as never)} />,
+      <SupportManualPicker {...(pickerMocks({ planSubs: [] }) as unknown as React.ComponentProps<typeof SupportManualPicker>)} />,
     );
     fireEvent.click(queryByText('⭐ Избранное')!);
     expect(container.textContent).toContain('В плане: 0');

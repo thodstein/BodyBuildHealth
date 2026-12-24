@@ -23,9 +23,9 @@ import {
 } from '../../../../engines/shopping-list.engine';
 
 const shareMocks = vi.hoisted(() => ({
-  copyOrShareText: vi.fn(async () => 'copied' as const),
-  saveTextFileApk: vi.fn(async () => 'saved' as const),
-  saveCsvApk: vi.fn(async () => 'saved' as const),
+  copyOrShareText: vi.fn(async (_text: string, _shareTitle?: string) => 'copied' as const),
+  saveTextFileApk: vi.fn(async (_filename: string, _text: string, _mime?: string) => 'saved' as const),
+  saveCsvApk: vi.fn(async (_filename: string, _csv: string) => 'saved' as const),
 }));
 
 vi.mock('../../../../core/apk-share', async (importOriginal) => {

@@ -7,7 +7,7 @@
  * предписания (unresolved label).
  */
 import { describe, expect, it } from 'vitest';
-import { diagnoseWeakPoint, WEAK_POINTS_BY_LIFT, type Lift } from '../weakpoint-pl';
+import { diagnoseWeakPoint, WEAK_POINTS_BY_LIFT, type Lift, type WeakPoint } from '../weakpoint-pl';
 import { LMS_EXERCISES } from '../../../data/lms-cycles/lms-exercises';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 
@@ -84,7 +84,7 @@ describe('weakpoint-pl: диагностика мёртвых точек', () =>
   });
 
   it('неизвестный weakPoint → безопасный fallback без краха и без мусорных имён', () => {
-    const d = diagnoseWeakPoint('bench', 'nonexistent' as Lift['bench']);
+    const d = diagnoseWeakPoint('bench', 'nonexistent' as unknown as WeakPoint);
     expect(d.assistance).toEqual([]);
     expect(d.rationale).toBe('диагноз не определён');
   });

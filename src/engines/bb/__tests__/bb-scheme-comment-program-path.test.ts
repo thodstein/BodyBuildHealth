@@ -22,8 +22,8 @@ const WM = { chest: 110, back: 130, shoulders: 65, quads: 150, hamstrings: 105, 
 const CLAIM = /(GVT 10×10|FST-7|Gironda 8×8) \((\d+)(?:×(\d+)(?:-(\d+))?(?:, отдых (\d+)с)?)?/;
 
 const day = (n: number, name: string, focus: string, exs: Array<[string, number]>) => ({
-  day: n, name, focus, warmup: '',
-  exercises: exs.map(([exName, sets]) => ({ name: exName, sets, reps: '10', rir: 2 })),
+  day: n, name, focus, warmup: '', cooldown: '',
+  exercises: exs.map(([exName, sets]) => ({ name: exName, sets, reps: '10', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' })),
 });
 
 const program: FullProgram = {

@@ -49,7 +49,7 @@ function profile(w: number, mode: 'mass' | 'cut', meals: number, pPerKg: number,
     goal: mode,
     wakeTime: '08:00',
     bedTime: '23:00',
-  } as MealPlanInput;
+  } as unknown as MealPlanInput;
 }
 
 const CASES: Array<[string, number, 'mass' | 'cut', number, number, boolean]> = [

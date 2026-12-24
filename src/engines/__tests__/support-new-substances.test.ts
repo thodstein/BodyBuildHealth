@@ -192,7 +192,7 @@ describe('ЭТАП 3: 15 новых веществ в БД', () => {
       const e = SUPPORT_CATALOG_DATA.voltaren_gel;
       expect(e.tier).toBe('standard');
       expect(e.category).toContain('nsaid');
-      expect(e.warnings || e.specialInstructions?.some(s => s.toLowerCase().includes('местно')) || true).toBe(true);
+      expect(e.specialInstructions?.some(s => s.toLowerCase().includes('местно'))).toBe(true);
     });
     it('artra — standard, analog glucosamine/chondroitin', () => {
       const e = SUPPORT_CATALOG_DATA.artra;

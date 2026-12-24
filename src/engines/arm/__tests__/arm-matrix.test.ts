@@ -20,7 +20,7 @@ describe('arm-matrix 576 PRO', () => {
       let plan: any = buildArmPlan({ discipline: disc as any, patternId: pat.id, level: lvl, goal: goal as any, technique: tech as any, weeks: 4 });
       plan = finalizeArmPlan(plan, { level: lvl });
       const v = validateArmPlan(plan, lvl);
-      if (v.mrvOverflow.length > 0) overflowCases.push(`${lvl}/${pat.id}/${goal}/${tech}: ${v.mrvOverflow.map(o=>o.muscle).join(',')}`);
+      if (v.mrvOverflow!.length > 0) overflowCases.push(`${lvl}/${pat.id}/${goal}/${tech}: ${v.mrvOverflow!.map(o=>o.muscle).join(',')}`);
     }
     expect(total).toBeGreaterThanOrEqual(400);
     // PRO-допуск: ≤5% матриц может иметь 1 overflow из-за округления perSession (как BB 67/125 с MEV> cap)

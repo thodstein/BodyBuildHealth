@@ -9,6 +9,7 @@ const cycle: SRCycleTemplate = {
   meta: {
     id: 'det-bb-cycle', title: 'Deterministic BB cycle', direction: 'bodybuilding', level: 'intermediate', period: 'mass',
     sessionsPerWeek: 2, weeks: 4, correctionPct: 0.005,
+    description: '', howItWorks: '', conditions: [],
   },
   week1: [
     { exercises: [{ name: 'Жим штанги лёжа', group: 'Грудь', coef: 1, mnosz: 1, load: 'Тяжелая', sets: [{ pct: 0.7, reps: 8, sets: 3, rir: 2 }] }] },
@@ -20,8 +21,8 @@ const program: FullProgram = {
   id: 'det-bb-program', name: 'Deterministic BB program', author: 'test', type: 'bodybuilding', goal: 'bodybuilding', direction: 'bodybuilding', level: 'intermediate', durationWeeks: 4, daysPerWeek: 2, sessionTimeMin: '60', description: '', targetAudience: '', equipmentNeeded: [],
   weeks: [
     { week: 1, phase: 'accumulation', volumeMultiplier: 1, intensityMultiplier: 1, deload: false, days: [
-      { day: 1, name: 'Chest', focus: 'chest', warmup: '', exercises: [{ name: 'Жим штанги лёжа', sets: 3, reps: '8', rir: 2 }] },
-      { day: 2, name: 'Legs', focus: 'legs', warmup: '', exercises: [{ name: 'Гакк-присед', sets: 3, reps: '10', rir: 2 }] },
+      { day: 1, name: 'Chest', focus: 'chest', warmup: '', cooldown: '', exercises: [{ name: 'Жим штанги лёжа', sets: 3, reps: '8', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' }] },
+      { day: 2, name: 'Legs', focus: 'legs', warmup: '', cooldown: '', exercises: [{ name: 'Гакк-присед', sets: 3, reps: '10', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' }] },
     ] },
   ],
   progressionModel: '', deloadProtocol: '', customization: [], warnings: [], expectedResults: '',

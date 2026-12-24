@@ -72,7 +72,7 @@ describe('CombatPlanView errors block', () => {
         expect(faces.length, `нед ${w.week} день ${s.day}`).toBeLessThanOrEqual(1);
       }
     }
-    expect(fin.validation.warnings.some(w => w.includes('prehab') && w.includes('вручную'))).toBe(true);
+    expect(fin.validation!.warnings.some(w => w.includes('prehab') && w.includes('вручную'))).toBe(true);
   });
 
   it('isCombatPlanBlocked — канон: errors ↔ true, чисто ↔ false, пусто ↔ false', () => {

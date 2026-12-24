@@ -11,7 +11,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { calcLabDeltas, type LabDelta } from '../engine-helpers';
+import { calcLabDeltas } from '../engine-helpers';
+import type { LabDelta } from '../types';
 import { DEFAULT_STATE } from '../../../ui/screens/Calculator/Calc.types';
 
 const slice = (panel: string, values: Record<string, string>, units?: Record<string, string>) =>

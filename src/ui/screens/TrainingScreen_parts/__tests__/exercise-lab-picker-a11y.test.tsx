@@ -20,7 +20,9 @@ vi.mock('../ExerciseLabMerged', () => ({
   ),
 }));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('ExerciseLabPicker: доступная модалка', () => {
   it('открывается как role=dialog aria-modal, фокус внутри; Escape закрывает и возвращает фокус', async () => {

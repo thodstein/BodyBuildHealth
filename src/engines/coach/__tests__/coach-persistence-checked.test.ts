@@ -86,6 +86,15 @@ function makeStorage(
   };
 }
 
+interface PersistCase {
+  key: string;
+  raw: string;
+  empty: unknown;
+  write(storage: ReturnType<typeof makeStorage>, store: unknown): boolean;
+}
+
+type ReadPersistCase = PersistCase & { read: (raw: string) => unknown };
+
 const state = () => {
   let s = setCoachEnabled(emptyCoachState(), true);
   s = addCoachAthlete(s, { name: 'Иван' }, { id: 'a1', now: NOW }).state;
@@ -277,7 +286,7 @@ describe('writeCoachAssignmentsChecked / writeCoachProgramsChecked / writeCoachL
   });
 
   it('брошенное чтение при проверке — false, прежние библиотеки целы', () => {
-    const cases = [
+    const cases: PersistCase[] = [
       {
         key: COACH_ASSIGNMENTS_KEY,
         raw: serializeCoachAssignments(assignmentStore()),
@@ -308,7 +317,7 @@ describe('writeCoachAssignmentsChecked / writeCoachProgramsChecked / writeCoachL
   });
 
   it('первое чтение и запись упали у библиотек — ключи сняты best-effort', () => {
-    const cases = [
+    const cases: PersistCase[] = [
       {
         key: COACH_ASSIGNMENTS_KEY,
         raw: serializeCoachAssignments(assignmentStore()),
@@ -342,7 +351,7 @@ describe('writeCoachAssignmentsChecked / writeCoachProgramsChecked / writeCoachL
   });
 
   it('откат библиотек не удался — false без исключения, данные читаются согласованно', () => {
-    const cases = [
+    const cases: ReadPersistCase[] = [
       {
         key: COACH_ASSIGNMENTS_KEY,
         raw: serializeCoachAssignments(assignmentStore()),

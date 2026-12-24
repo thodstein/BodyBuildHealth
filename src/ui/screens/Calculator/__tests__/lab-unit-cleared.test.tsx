@@ -26,14 +26,14 @@ describe('проход 117: пустое значение не оставляе�
   it('очистка убирает только свою единицу', () => {
     const next = withLabValue(base(), 'panelSex', 'E2', '');
     expect(next.panelSex.E2).toBe('');
-    expect(next.units.panelSex).toEqual({ Prolactin: 'нг/мл' });
+    expect(next.units?.panelSex).toEqual({ Prolactin: 'нг/мл' });
     expect(next.panelSex.Prolactin).toBe('12');
   });
 
   it('новое число единицу сохраняет — это осознанный выбор человека', () => {
     const next = withLabValue(base(), 'panelSex', 'E2', '500');
     expect(next.panelSex.E2).toBe('500');
-    expect(next.units.panelSex.E2).toBe('пмоль/л');
+    expect(next.units?.panelSex.E2).toBe('пмоль/л');
   });
 
   it('срез без единиц не ломается', () => {

@@ -88,6 +88,6 @@ describe('ARM PRO-7 annotations', () => {
     expect(loadArmAnnotations()).toEqual([]);
     const saved = saveArmAnnotations(addArmAnnotation([], { ...ref, kind: 'note', text: 'ок' }));
     expect(loadArmAnnotations()).toEqual(saved);
-    expect(isArmAnnotation(saved[0])).toBe(true);
+    expect(isArmAnnotation(saved![0])).toBe(true);
   });
 });

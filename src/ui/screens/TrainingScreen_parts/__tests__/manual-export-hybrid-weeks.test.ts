@@ -287,9 +287,9 @@ describe('hybrid форма (2): bbWeeks + LMS-цикл в CSV/XLSX/HTML', () =>
     const sections = html.match(/<section[\s\S]*?<\/section>/g) ?? [];
     expect(sections).toHaveLength(12);
     const normalizeWeek = (s: string) => s.replace(/<strong>Неделя \d+<\/strong>/, '<strong>Неделя X</strong>');
-    expect(normalizeWeek(sections[3])).not.toBe(normalizeWeek(sections[0]));
-    expect(normalizeWeek(sections[4])).toBe(normalizeWeek(sections[0]));
-    expect(normalizeWeek(sections[8])).toBe(normalizeWeek(sections[0]));
+    expect(normalizeWeek(sections[3]!)).not.toBe(normalizeWeek(sections[0]!));
+    expect(normalizeWeek(sections[4]!)).toBe(normalizeWeek(sections[0]!));
+    expect(normalizeWeek(sections[8]!)).toBe(normalizeWeek(sections[0]!));
   });
 
   it('PL LMS с totalWeeks <= длины цикла разворачивает недели как раньше (week 12 ≠ week 1)', () => {

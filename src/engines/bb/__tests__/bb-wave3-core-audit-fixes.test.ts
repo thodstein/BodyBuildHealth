@@ -249,7 +249,8 @@ describe('Wave 3 Core Engine audit locks', () => {
       mode: 'mult',
       rawValue: '1.1',
     });
-    expect(Number.isInteger(bulk.edits?.['1-0-0']?.sets)).toBe(true);
+    const bulkSets = 'edits' in bulk ? bulk.edits['1-0-0']?.sets : undefined;
+    expect(Number.isInteger(bulkSets)).toBe(true);
 
     // Equipment-aware warmup: non-barbell (dumbbells/cable) omits 20kg bar step
     const dbWarmup = warmupRampFor(60, true, { isBarbell: false });

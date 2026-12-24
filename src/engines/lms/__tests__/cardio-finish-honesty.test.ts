@@ -42,15 +42,15 @@ describe('finishCardioCycle: стамп только под факт', () => {
     const { finishCardioCycle } = await finishWithThrowing({});
     const c = buildCardioCycle({ goal: 'health', totalWeeks: 6, id: 'finish-ok' });
     const out = finishCardioCycle(c, { mesoMult: 1.15, easyPaceSec: 320 });
-    expect((out.config as Record<string, unknown>).mesoOn).toBe(true);
-    expect((out.config as Record<string, unknown>).paceEasySec).toBe(320);
-    expect((out.config as Record<string, unknown>).finishNote).toBeUndefined();
+    expect((out.config as unknown as Record<string, unknown>).mesoOn).toBe(true);
+    expect((out.config as unknown as Record<string, unknown>).paceEasySec).toBe(320);
+    expect((out.config as unknown as Record<string, unknown>).finishNote).toBeUndefined();
   });
 
   it('мезо упало → стампа НЕТ, есть честная заметка и warn', async () => {
     const { finishCardioCycle } = await finishWithThrowing({ meso: true });
     const out = finishCardioCycle(cycle(), { mesoMult: 1.15 });
-    const cfg = out.config as Record<string, unknown>;
+    const cfg = out.config as unknown as Record<string, unknown>;
     expect(cfg.mesoOn).toBeUndefined();                       // план не врёт
     expect(String(cfg.finishNote)).toMatch(/мезо/);          // и говорит почему
     expect(console.warn).toHaveBeenCalled();                 // не молча
@@ -59,7 +59,7 @@ describe('finishCardioCycle: стамп только под факт', () => {
   it('персональные цели упали → стампа темпа НЕТ, заметка называет слой', async () => {
     const { finishCardioCycle } = await finishWithThrowing({ personal: true });
     const out = finishCardioCycle(cycle(), { easyPaceSec: 320, ftpWatts: 250 });
-    const cfg = out.config as Record<string, unknown>;
+    const cfg = out.config as unknown as Record<string, unknown>;
     expect(cfg.paceEasySec).toBeUndefined();
     expect(cfg.ftpWattsApplied).toBeUndefined();
     expect(String(cfg.finishNote)).toMatch(/темпы\/FTP/);
@@ -68,6 +68,6 @@ describe('finishCardioCycle: стамп только под факт', () => {
   it('слой не запрашивали → пропуск не выдумывается (нет ложной тревоги)', async () => {
     const { finishCardioCycle } = await finishWithThrowing({ personal: true });
     const out = finishCardioCycle(cycle(), {});   // ничего не просим
-    expect((out.config as Record<string, unknown>).finishNote).toBeUndefined();
+    expect((out.config as unknown as Record<string, unknown>).finishNote).toBeUndefined();
   });
 });

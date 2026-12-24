@@ -33,7 +33,7 @@ describe('два рецепта в одном приёме', () => {
     const mealAfter = rb.meals.find((m: any) => m.recipeApplied)!;
     const idsAfter = new Set(mealAfter.items.map((i: any) => i.id));
     // продукты обоих рецептов в приёме
-    for (const id of rA.ingredientIds) expect(idsAfter.has(id), `рецепт А потерял ${id}`).toBe(true);
+    for (const id of rA.ingredientIds!) expect(idsAfter.has(id), `рецепт А потерял ${id}`).toBe(true);
     for (const id of rB.ingredientIds!) expect(idsAfter.has(id), `рецепт Б потерял ${id}`).toBe(true);
     // обе метки целы
     expect(mealAfter.recipeApplied).toBe(rA.name);

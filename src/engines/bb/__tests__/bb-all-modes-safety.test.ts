@@ -4,10 +4,10 @@ import type { FullProgram } from '../../complete-program-library.engine';
 
 const program: FullProgram = {
   id: 'fatigue-faithful', name: 'Fatigue faithful', author: 'test', type: 'bodybuilding', goal: 'bodybuilding', direction: 'bodybuilding', level: 'intermediate', durationWeeks: 1, daysPerWeek: 1, sessionTimeMin: '60', description: '', targetAudience: '', equipmentNeeded: [],
-  weeks: [{ week: 1, phase: 'accumulation', volumeMultiplier: 1, intensityMultiplier: 1, deload: false, days: [{ day: 1, name: 'Chest', focus: 'chest', warmup: '', exercises: [
-    { name: 'Жим штанги лёжа', sets: 4, reps: '8', rir: 2 },
-    { name: 'Разводка гантелей', sets: 5, reps: '15', rir: 2 },
-    { name: 'Кроссовер', sets: 5, reps: '15', rir: 2 },
+  weeks: [{ week: 1, phase: 'accumulation', volumeMultiplier: 1, intensityMultiplier: 1, deload: false, days: [{ day: 1, name: 'Chest', focus: 'chest', warmup: '', cooldown: '', exercises: [
+    { name: 'Жим штанги лёжа', sets: 4, reps: '8', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' },
+    { name: 'Разводка гантелей', sets: 5, reps: '15', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' },
+    { name: 'Кроссовер', sets: 5, reps: '15', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' },
   ] }] }],
   progressionModel: '', deloadProtocol: '', customization: [], warnings: [], expectedResults: '',
 };

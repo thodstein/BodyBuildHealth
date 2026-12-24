@@ -46,7 +46,7 @@ describe('F3: гаранты рецептов', () => {
     const withIds = RECIPE_DB.filter(r => r.ingredientIds && r.ingredientIds.length > 0 && r.kcal > 0);
     expect(withIds.length).toBeGreaterThan(500);
     for (const r of withIds) {
-      const items = decomposeRecipe(r, new Set());
+      const items = decomposeRecipe(r);
       const sum = items.reduce((s, it) => s + it.kcal, 0);
       if (sum < 80) continue; // микрорецепты/заготовки
       const ratio = sum / r.kcal;

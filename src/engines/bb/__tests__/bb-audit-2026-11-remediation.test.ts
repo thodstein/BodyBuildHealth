@@ -38,7 +38,7 @@ describe('BB audit 2026-11 remediation', () => {
     const plan: any = buildBBPlan(input);
     expect(plan.weeks.length).toBe(1);
     expect(input.weeks).toBe(0);
-    expect(input.workMax.chest).toBe(999);
+    expect(input.workMax!.chest).toBe(999);
     expect(plan.rationale.join(' ')).toContain('clamp');
 
     const nan: any = buildBBPlan(base({ weeks: Number.NaN }));

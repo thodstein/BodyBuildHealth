@@ -18,7 +18,7 @@ const NAMED = [
   'cycle-bb-f-fb-3', 'cycle-bb-f-ppl-5',
 ];
 
-const allReps = (plan: any) => plan.weeks.flatMap((w: any) => w.sessions).flatMap((s: any) => s.exercises).flatMap((e: any) => (e.workSets || []).map((x: any) => x.reps));
+const allReps = (plan: any): number[] => plan.weeks.flatMap((w: any) => w.sessions).flatMap((s: any) => s.exercises).flatMap((e: any) => (e.workSets || []).map((x: any) => x.reps));
 
 describe('Именные системы ББ-авто: схема/методика в meta', () => {
   it('все 14 именных циклов зарегистрированы с тегами', () => {

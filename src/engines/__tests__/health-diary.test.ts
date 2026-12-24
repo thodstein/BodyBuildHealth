@@ -19,6 +19,7 @@ import {
   resetUnifiedHealthDiary,
   saveUnifiedHealthEntries,
   todayIso,
+  type UnifiedHealthEntry,
   updateUnifiedHealthEntry,
   updateUnifiedHealthEntryChecked,
 } from '../health-diary.engine';
@@ -260,7 +261,7 @@ describe('health-diary.engine', () => {
       date: '2024-01-15',
       pain: null,
       symptoms: [
-        { id: '1', name: 'Test', severity: 10 },
+        { id: '1', name: 'Test', severity: 10 as unknown as 1 | 2 | 3 | 4 | 5 },
         { id: '2', name: '', severity: 3 },
       ],
       neuro: null,
@@ -284,14 +285,17 @@ describe('health-diary.engine', () => {
   });
 
   it('saves and loads via saveUnifiedHealthEntries', () => {
-    const entries = [
+    const entries: UnifiedHealthEntry[] = [
       {
+        id: '1',
         date: '2024-01-15',
         pain: { zones: { shoulders: 5 }, totalScore: 5 },
         symptoms: [],
         neuro: null,
         acne: null,
         hemato: null,
+        createdAt: '2024-01-15T00:00:00.000Z',
+        updatedAt: '2024-01-15T00:00:00.000Z',
       },
     ];
     saveUnifiedHealthEntries(entries);

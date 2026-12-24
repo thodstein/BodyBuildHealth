@@ -692,7 +692,7 @@ describe('единый compliance: хаб ↔ календарь', () => {
     expect(heatMonth.doneSessions).toBe(0);
     expect(heatMonth.compliance).toBe(0);
     expect(cal.compliance).toBe(0);
-    const weekSummary = cal.weekSummaries.find((week) => week.days.some((day) => day.date === DATE));
+    const weekSummary = cal.weekSummaries?.find((week) => week.days.some((day) => day.date === DATE));
     expect(weekSummary?.compliance).toBe(0);
   });
 });

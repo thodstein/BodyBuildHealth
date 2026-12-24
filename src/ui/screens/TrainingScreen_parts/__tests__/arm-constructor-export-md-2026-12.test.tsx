@@ -12,7 +12,7 @@ import path from 'node:path';
 
 const share = vi.hoisted(() => ({
   printHtmlApk: vi.fn(async () => 'saved' as const),
-  saveTextFileApk: vi.fn(async () => 'saved' as const),
+  saveTextFileApk: vi.fn(async (): Promise<'saved' | 'failed'> => 'saved'),
   saveCsvApk: vi.fn(async () => 'saved' as const),
   copyOrShareText: vi.fn(async () => 'copied' as const),
 }));

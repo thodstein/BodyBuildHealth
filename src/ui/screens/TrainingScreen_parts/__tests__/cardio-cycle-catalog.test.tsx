@@ -87,7 +87,7 @@ describe('CardioConstructor — мост каталога', () => {
 
 describe('CardioCompsStep — приоритет', () => {
   it('новый старт получает приоритет B + селект A/B/C', () => {
-    let comps: Array<{ id: string; name: string; week: number; priority?: string }> = [];
+    let comps: Array<{ id: string; name: string; week: number; priority?: 'A' | 'B' | 'C' }> = [];
     const setComps = (c: typeof comps) => { comps = c; };
     const noop = () => undefined;
     const { rerender } = render(

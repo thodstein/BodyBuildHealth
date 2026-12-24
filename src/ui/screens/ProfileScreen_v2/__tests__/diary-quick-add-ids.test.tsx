@@ -26,7 +26,7 @@ afterEach(() => cleanup());
 describe('quick-add id', () => {
   it('AddCardioModal: запись получает уникальный id и корректный клэмп минут', () => {
     const saved: any[] = [];
-    render(<AddCardioModal open onClose={() => {}} onSave={(e) => saved.push(e)} />);
+    render(<AddCardioModal open onClose={() => {}} onSave={(e) => { saved.push(e); }} />);
     fireEvent.change(screen.getByPlaceholderText('30'), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
     expect(saved).toHaveLength(1);
@@ -36,7 +36,7 @@ describe('quick-add id', () => {
 
   it('AddCardioModal: клэмп минут 1..600 на уровне обработчика', () => {
     const saved: any[] = [];
-    const { container } = render(<AddCardioModal open onClose={() => {}} onSave={(e) => saved.push(e)} />);
+    const { container } = render(<AddCardioModal open onClose={() => {}} onSave={(e) => { saved.push(e); }} />);
     fireEvent.change(screen.getByPlaceholderText('30'), { target: { value: '999' } });
     const form = container.querySelector('form') as HTMLFormElement;
     fireEvent.submit(form);

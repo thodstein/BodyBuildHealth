@@ -219,6 +219,7 @@ describe('Wave B: personal SFR, cross-meso MEV, closed-loop', () => {
           startTime: '10:00',
           endTime: '11:00',
           durationMin: 60,
+          mesocycleWeek: 1,
           focus: 'Push',
           exercises: [
             {

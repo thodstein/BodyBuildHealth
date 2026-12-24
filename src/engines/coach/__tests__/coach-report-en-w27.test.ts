@@ -222,7 +222,6 @@ describe('coach-report: EN-вывод (волна 27)', () => {
       sessions: [],
       weights: [],
       adherenceLine: 'adherence: no plan',
-      generatedAt: null,
     });
     expect(buildCoachReportText(empty, { locale: 'en' })).toContain('No workouts in the diary for this period.');
     expect(buildCoachReportText(empty, { locale: 'en' })).toContain('adherence: no plan');

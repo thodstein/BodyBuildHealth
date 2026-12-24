@@ -98,7 +98,7 @@ describe('P1-5 валидатор: старты цикла видны (no_taper)
     const c = buildCardioCycle({ goal: 'health', totalWeeks: 8, id: 'val-1' });
     const withComps: CardioCycle = {
       ...c,
-      config: { ...c.config, competitions: [{ id: 'x', name: 'Старт', week: 8 }] },
+      config: { ...c.config!, competitions: [{ id: 'x', name: 'Старт', week: 8 }] },
     };
     render(<CardioValidationCard cycle={withComps} beginner={false} />);
     expect(screen.getByText(/Старт на нед 8 без taper/)).toBeTruthy();

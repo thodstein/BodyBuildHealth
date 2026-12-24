@@ -173,7 +173,7 @@ describe('AddWeightModal — единицы профиля', () => {
     seedProfile('metric');
     localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2020-01-01', weight: 80 }]));
     const saved: any[] = [];
-    render(<AddWeightModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddWeightModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     const input = screen.getByLabelText('Вес (кг)') as HTMLInputElement;
     expect(input.value).toBe('80');
@@ -190,7 +190,7 @@ describe('AddWeightModal — единицы профиля', () => {
     seedProfile('imperial');
     localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2020-01-01', weight: 80 }]));
     const saved: any[] = [];
-    render(<AddWeightModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddWeightModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     const input = screen.getByLabelText('Вес (lb)') as HTMLInputElement;
     expect(input.value).toBe('176.4');
@@ -206,7 +206,7 @@ describe('AddWeightModal — единицы профиля', () => {
   it('imperial: валидация в lb блокирует пустое/нулевое значение', () => {
     seedProfile('imperial');
     const saved: any[] = [];
-    render(<AddWeightModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddWeightModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     const input = screen.getByLabelText('Вес (lb)') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '0' } });
@@ -220,7 +220,7 @@ describe('AddWeightModal — единицы профиля', () => {
     seedProfile('metric');
     localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2020-01-01', weight: 80 }]));
     const saved: any[] = [];
-    render(<AddWeightModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddWeightModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
     expect((screen.getByLabelText('Вес (кг)') as HTMLInputElement).value).toBe('80');
 
     act(() => {
@@ -242,7 +242,7 @@ describe('AddBodyMeasurementsModal — единицы профиля', () => {
       JSON.stringify([{ date: '2020-01-01', weight: 82.5, waistCm: 82, muscleMass: 36.3, bodyFat: 15 }]),
     );
     const saved: any[] = [];
-    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     const weightInput = screen.getByLabelText('Вес, кг') as HTMLInputElement;
     expect(weightInput.value).toBe('82.5');
@@ -271,7 +271,7 @@ describe('AddBodyMeasurementsModal — единицы профиля', () => {
       JSON.stringify([{ date: '2020-01-01', weight: 80, waistCm: 82, muscleMass: 36.3, bodyFat: 15 }]),
     );
     const saved: any[] = [];
-    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     const weightInput = screen.getByLabelText('Вес, lb') as HTMLInputElement;
     expect(weightInput.value).toBe('176.4');
@@ -297,7 +297,7 @@ describe('AddBodyMeasurementsModal — единицы профиля', () => {
   it('imperial: ошибка валидации в lb блокирует сохранение', () => {
     seedProfile('imperial');
     const saved: any[] = [];
-    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     const weightInput = screen.getByLabelText('Вес, lb') as HTMLInputElement;
     fireEvent.change(weightInput, { target: { value: '0' } });
@@ -318,7 +318,7 @@ describe('AddBodyMeasurementsModal — единицы профиля', () => {
   it('imperial: талия 31.5 in → 80 см, мышцы 176.4 lb → 80 кг, % жира не конвертируется', () => {
     seedProfile('imperial');
     const saved: any[] = [];
-    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     fireEvent.change(screen.getByLabelText(/Талия/) as HTMLInputElement, { target: { value: '31.5' } });
     fireEvent.change(screen.getByLabelText(/Мышцы/) as HTMLInputElement, { target: { value: '176.4' } });
@@ -332,7 +332,7 @@ describe('AddBodyMeasurementsModal — единицы профиля', () => {
   it('смена единиц metric→imperial→metric пересчитывает черновик один раз, % жира не меняет', async () => {
     seedProfile('metric');
     const saved: any[] = [];
-    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     fireEvent.change(screen.getByLabelText('Вес, кг') as HTMLInputElement, { target: { value: '80' } });
     fireEvent.change(screen.getByLabelText(/Талия/) as HTMLInputElement, { target: { value: '80' } });
@@ -378,7 +378,7 @@ describe('AddBodyMeasurementsModal — единицы профиля', () => {
       }),
     );
     const saved: any[] = [];
-    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     expect((screen.getByLabelText('Вес, lb') as HTMLInputElement).value).toBe('176.4');
     expect((screen.getByLabelText(/Талия/) as HTMLInputElement).value).toBe('31.5');
@@ -404,7 +404,7 @@ describe('AddBodyMeasurementsModal — единицы профиля', () => {
       }),
     );
     const saved: any[] = [];
-    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => saved.push(e)} />);
+    render(<AddBodyMeasurementsModal open onClose={noop} onSave={(e) => { saved.push(e); }} />);
 
     expect((screen.getByLabelText('Вес, lb') as HTMLInputElement).value).toBe('176.4');
     expect((screen.getByLabelText(/Талия/) as HTMLInputElement).value).toBe('31.5');

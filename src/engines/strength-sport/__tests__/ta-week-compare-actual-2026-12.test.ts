@@ -191,7 +191,7 @@ describe('comparePlanWeeksActual: факт журнала по неделям', 
       deltas: null,
     });
     expect(comparePlanWeeksActual(plan, NaN, 1, logs).a).toBeNull();
-    expect(comparePlanWeeksActual(plan, 1, NaN).b).toBeNull();
+    expect(comparePlanWeeksActual(plan, 1, NaN, logs).b).toBeNull();
   });
 
   it('comparePlanWeeks (план) не изменился и не смешивается с фактом', () => {

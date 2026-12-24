@@ -89,7 +89,7 @@ describe('E1.6.4 — поведение плана не изменилось', (
     for (const wk of p.weeksData) {
       for (const s of wk.sessions) {
         for (const e of s.exercises) {
-          if (e.warmupActivator) continue;
+          if ((e as any).warmupActivator) continue;
           expect(e.sets, `${e.id} в неделю ${wk.week}`).toBeGreaterThanOrEqual(MIN_SETS_PER_EXERCISE);
         }
       }
@@ -102,7 +102,7 @@ describe('E1.6.4 — поведение плана не изменилось', (
       bodyweight: 80, conditioningMode: 'hiit', outsideSessions: 8,
     } as any));
     const zero = p.weeksData.flatMap(w => w.sessions.flatMap(s =>
-      s.exercises.filter(e => !e.warmupActivator && e.sets < MIN_SETS_PER_EXERCISE).map(e => `${e.id}=${e.sets}`)));
+      s.exercises.filter(e => !(e as any).warmupActivator && e.sets < MIN_SETS_PER_EXERCISE).map(e => `${e.id}=${e.sets}`)));
     expect(zero).toEqual([]);
   });
 });

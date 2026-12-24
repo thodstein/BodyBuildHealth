@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { DiaryRecordingForm } from '../DiaryRecordingForm';
-import type { WorkoutLog } from '../../../core/types';
+import type { WorkoutLog } from '../../../../core/types';
 
 const legacyWorkout = {
   id: 'legacy_1',

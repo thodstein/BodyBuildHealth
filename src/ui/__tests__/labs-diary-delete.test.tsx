@@ -8,9 +8,9 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import * as diaryEngine from '../../engines/lab-diary.engine';
 
 // mock db
-const mockGetByIndex = vi.fn(async () => [{ id: '1', date: '2026-09-01', code: 'ALT' }]);
-const mockDelete = vi.fn(async () => {});
-const mockInit = vi.fn(async () => {});
+const mockGetByIndex = vi.fn(async (..._a: unknown[]) => [{ id: '1', date: '2026-09-01', code: 'ALT' }]);
+const mockDelete = vi.fn(async (..._a: unknown[]) => {});
+const mockInit = vi.fn(async (..._a: unknown[]) => {});
 vi.mock('../../core/db', () => ({
   db: {
     init: (...a: any[]) => mockInit(...a),

@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { playerExerciseToSR, computeSessionMetrics } from '../sessionMetrics';
 import type { PlayerExercise } from '../SessionPlayer';
-import type { WorkoutSession } from '../../../engines/workout-logger.engine';
+import type { WorkoutSession } from '../../../../engines/workout-logger.engine';
 
 describe('playerExerciseToSR', () => {
   it('returns null when no valid sets', () => {
-    const ex: PlayerExercise = { name: 'Squat', pattern: 'squat', muscleGroup: 'quads', sets: [], targetSets: [] };
+    const ex: PlayerExercise = { name: 'Squat', muscleGroup: 'quads', targetSets: [] };
     const result = playerExerciseToSR(ex, { sets: [{ weightKg: 0, reps: 0 }] });
     expect(result).toBeNull();
   });
 
   it('maps exercise with valid sets', () => {
-    const ex: PlayerExercise = { name: 'Squat', pattern: 'squat', muscleGroup: 'quads', sets: [], targetSets: [] };
+    const ex: PlayerExercise = { name: 'Squat', muscleGroup: 'quads', targetSets: [] };
     const result = playerExerciseToSR(ex, {
       sets: [{ weightKg: 100, reps: 5 }, { weightKg: 110, reps: 3 }],
     });

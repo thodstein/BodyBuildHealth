@@ -414,7 +414,7 @@ describe('goal блока из фазы года', () => {
       sex: 'female',
       workMax: { wrist_flexors: 70 },
     });
-    const snap: any = res.armPlan.inputSnapshot;
+    const snap: any = res.armPlan!.inputSnapshot;
     expect(snap.injuries?.[0]?.muscle).toBe('wrist_flexors');
     expect(snap.mobilityRestrictions).toContain('wrist-flexion');
     expect(snap.equipment).toContain('gym');
@@ -430,7 +430,7 @@ describe('goal блока из фазы года', () => {
       // Профиль общий для ББ и ARM: чужие ключи не должны попасть в снапшот ARM.
       workMax: { wrist_flexors: 70, chest: 120, back: 150 } as any,
     });
-    const snap: any = res.armPlan.inputSnapshot;
+    const snap: any = res.armPlan!.inputSnapshot;
     expect(snap.favoriteExercises).toEqual(['wrist_curl_db']);
     expect(snap.excludedExercises).toEqual(['wrist_ext_bb']);
     expect(snap.workMax?.wrist_flexors).toBe(70);
@@ -478,14 +478,14 @@ describe('профиль восстановления в годовом блок
       } as any,
       { level: 'intermediate' },
     );
-    const snap: any = res.armPlan.inputSnapshot;
+    const snap: any = res.armPlan!.inputSnapshot;
     expect(snap.axisCheck?.trunkRotatedTowardAttack).toBe(true);
     expect(snap.warmupDone).toBe(true);
     expect(snap.elbowPain).toBe(4);
     expect(snap.hookCapSets).toBe(8);
     expect(snap.testWeekEvery).toBe(8);
     expect(snap.coveragePriority).toBe(true);
-    const weeks = res.armPlan.weeks as any[];
+    const weeks = res.armPlan!.weeks as any[];
     expect(
       weeks.some((w) =>
         w.sessions.some((s: any) =>
@@ -513,9 +513,9 @@ describe('профиль восстановления в годовом блок
       } as any,
       { level: 'intermediate' },
     );
-    const weeks = res.armPlan.weeks as any[];
+    const weeks = res.armPlan!.weeks as any[];
     expect(weeks.some((w) => Number(w.weekMult) === 0.55)).toBe(false);
-    expect(res.armPlan.rationale.join(' | ')).toContain('старт ≤2');
+    expect(res.armPlan!.rationale.join(' | ')).toContain('старт ≤2');
   });
 });
 

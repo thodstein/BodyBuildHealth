@@ -242,7 +242,7 @@ describe('10. «К выполнению»: validate payload → handleSave', () 
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
     const program = makeBBProgram('bug10-exec');
     setStep(program, 'weeks');
-    const onSave = vi.fn(() => true);
+    const onSave = vi.fn((_note?: string) => true);
     const { getProgram } = renderEditor(program, { onSave });
     // Небольшая несохранённая правка, чтобы handleSave обновил baseline.
     act(() => {

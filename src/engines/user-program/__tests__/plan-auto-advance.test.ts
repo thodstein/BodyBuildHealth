@@ -43,7 +43,9 @@ function multiWeekProgram(count: number): UserProgram {
   return program;
 }
 
-function runtimeDays(): Array<{ exercises: Array<{ name: string; targetSets?: unknown }> }> {
+function runtimeDays(): Array<{
+  exercises: Array<{ name: string; targetSets?: Array<{ weight: number; reps: number; rir: number }> }>;
+}> {
   return JSON.parse(localStorage.getItem(PL_RUNTIME_KEY) || '{}').days ?? [];
 }
 

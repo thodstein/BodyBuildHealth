@@ -24,6 +24,6 @@ describe('combat balance/limits', () => {
   it('balance warning', () => {
     const plan = buildCombatPlan({ discipline:'mma', goal:'power', level:'intermediate', weeks:2, daysPerWeek:3 });
     const fin = finalizeCombatPlan(plan);
-    expect(Array.isArray(fin.validation.warnings)).toBe(true);
+    expect(Array.isArray(fin.validation!.warnings)).toBe(true);
   });
 });

@@ -146,6 +146,7 @@ describe('BB-Auto Zero-Defects Audit 2026-11 — Regression Suite', () => {
         {
           daysPerWeek: 4,
           level: 'intermediate',
+          goal: 'mass',
           mode: 'natural',
           sex: 'male',
         },
@@ -183,7 +184,7 @@ describe('BB-Auto Zero-Defects Audit 2026-11 — Regression Suite', () => {
           weeks: 4,
           methodology: 'smh_lengthened',
           weakPoints: ['biceps', 'calves'],
-          specialization: 'biceps',
+          specialization: true,
           workMax: WORK_MAX,
         }),
       );
@@ -265,7 +266,7 @@ describe('BB-Auto Zero-Defects Audit 2026-11 — Regression Suite', () => {
           injuries,
           mobilityRestrictions: ['shoulder', 'lower_back'],
           weakPoints: ['shoulders', 'back', 'quads'],
-          specialization: 'shoulders',
+          specialization: true,
           planStartWeek: '2026-11-01',
           workMax: WORK_MAX,
         }),
@@ -506,7 +507,7 @@ describe('BB-Auto Zero-Defects Audit 2026-11 — Regression Suite', () => {
       expect(res!.plan.inputSnapshot?.methodology).toBe('smh_lengthened');
       expect(res!.plan.inputSnapshot?.customPattern?.id).toBe('custom_replan_4d');
       // Fact e1RM (~136.5 kg) updates chest workMax upward bounded by +15% (115 kg)
-      expect(res!.plan.inputSnapshot?.workMax?.chest).toBeGreaterThan(WORK_MAX.chest);
+      expect((res!.plan.inputSnapshot as { workMax?: Record<string, number> } | undefined)?.workMax?.chest).toBeGreaterThan(WORK_MAX.chest);
     });
   });
 

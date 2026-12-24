@@ -226,8 +226,9 @@ describe('pl-autoreg-cfg: разбор/сравнение конфига «по 
   });
 
   it('samePLAutoReg: одинаковые множители = «уже применено»', () => {
-    expect(samePLAutoReg({ ...AR, appliedAt: '' }, AR)).toBe(true);
-    expect(samePLAutoReg({ ...AR, appliedAt: '' }, { ...AR, topSetPctMultiplier: 0.95 })).toBe(false);
+    const withAppliedAt = { ...AR, appliedAt: '' };
+    expect(samePLAutoReg(withAppliedAt, AR)).toBe(true);
+    expect(samePLAutoReg(withAppliedAt, { ...AR, topSetPctMultiplier: 0.95 })).toBe(false);
     expect(samePLAutoReg(null, AR)).toBe(false);
   });
 });

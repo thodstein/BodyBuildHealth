@@ -24,10 +24,11 @@ import { annualPlanFromMacro } from '../../../../engines/annual-training/block-b
 import { saveAnnualTrainingPlan } from '../../../../engines/annual-training/annual-training-storage';
 import { ARM_CONSENT_KEY } from '../../../../engines/arm/arm-consent';
 import { ARMLIFT_ANNUAL_SYNC_KEY } from '../../../../engines/arm/armlift-annual-bridge.engine';
+import type { ApkShareOutcome } from '../../../../core/apk-share';
 
-const printHtmlApkMock = vi.hoisted(() => vi.fn(async () => 'saved' as const));
-const saveTextFileApkMock = vi.hoisted(() => vi.fn(async () => 'saved' as const));
-const copyOrShareTextMock = vi.hoisted(() => vi.fn(async () => 'copied' as const));
+const printHtmlApkMock = vi.hoisted(() => vi.fn(async (): Promise<ApkShareOutcome> => 'saved'));
+const saveTextFileApkMock = vi.hoisted(() => vi.fn(async (): Promise<ApkShareOutcome> => 'saved'));
+const copyOrShareTextMock = vi.hoisted(() => vi.fn(async (): Promise<ApkShareOutcome> => 'copied'));
 
 vi.mock('../../../../core/apk-share', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/apk-share')>();

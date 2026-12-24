@@ -68,7 +68,7 @@ describe('logSet validation', () => {
       pattern: 'squat',
       muscleGroup: 'quads',
     });
-    const result = logSet(withEx, 0, { weightKg: 0, reps: 0, rpe: 7, rir: 2 });
+    const result = logSet(withEx, 0, { setNumber: 1, weightKg: 0, reps: 0, rpe: 7, rir: 2, notes: '' });
     const modified = result.session;
     expect(result.success).toBe(false);
     expect(result.reason).toContain('Вес');
@@ -84,7 +84,7 @@ describe('logSet validation', () => {
       pattern: 'squat',
       muscleGroup: 'quads',
     });
-    const modified = logSet(withEx, 0, { weightKg: -10, reps: -5, rpe: 7, rir: 2 }).session;
+    const modified = logSet(withEx, 0, { setNumber: 1, weightKg: -10, reps: -5, rpe: 7, rir: 2, notes: '' }).session;
     expect(modified.exercises[0].sets.length).toBe(0);
   });
 
@@ -96,7 +96,7 @@ describe('logSet validation', () => {
       pattern: 'squat',
       muscleGroup: 'quads',
     });
-    const modified = logSet(withEx, 0, { weightKg: 100, reps: 5, rpe: 15, rir: 30 }).session;
+    const modified = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5, rpe: 15, rir: 30, notes: '' }).session;
     expect(modified.exercises[0].sets[0].rpe).toBe(10);
     // RPE = 10 − RIR: шкала RIR тоже 0…10, иначе пара «RIR 20 / RPE 10» противоречит себе.
     expect(modified.exercises[0].sets[0].rir).toBe(10);
@@ -110,7 +110,7 @@ describe('logSet validation', () => {
       pattern: 'squat',
       muscleGroup: 'quads',
     });
-    const modified = logSet(withEx, 99, { weightKg: 100, reps: 5, rpe: 7, rir: 2 }).session;
+    const modified = logSet(withEx, 99, { setNumber: 1, weightKg: 100, reps: 5, rpe: 7, rir: 2, notes: '' }).session;
     expect(modified.exercises[0].sets.length).toBe(0);
   });
 
@@ -122,7 +122,7 @@ describe('logSet validation', () => {
       pattern: 'squat',
       muscleGroup: 'quads',
     });
-    const modified = logSet(withEx, 0, { weightKg: 100, reps: 5.7, rpe: 7, rir: 2 }).session;
+    const modified = logSet(withEx, 0, { setNumber: 1, weightKg: 100, reps: 5.7, rpe: 7, rir: 2, notes: '' }).session;
     expect(modified.exercises[0].sets[0].reps).toBe(6);
   });
 

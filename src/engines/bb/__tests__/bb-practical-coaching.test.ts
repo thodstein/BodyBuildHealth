@@ -57,7 +57,7 @@ describe('§8.1 суперсет — один блок A1→B1 в плеере',
   });
 
   it('без суперсетов порядок не меняется (ни одного лишнего переупорядочивания)', () => {
-    const list = [{ name: 'A' }, { name: 'B' }, { name: 'C' }];
+    const list: Array<{ name: string; supersetGroup?: number | null; supersetSlot?: number | null }> = [{ name: 'A' }, { name: 'B' }, { name: 'C' }];
     expect(arrangeSupersetBlocks(list).map(x => x.name)).toEqual(['A', 'B', 'C']);
   });
 });

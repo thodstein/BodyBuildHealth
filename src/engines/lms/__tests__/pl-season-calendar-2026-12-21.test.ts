@@ -3,11 +3,11 @@
  * дата первична, таперы канонические, недели = неделя последнего старта (+пост).
  */
 import { describe, expect, it } from 'vitest';
-import { synthesizePLSeasonCalendar } from '../pl-season-calendar.engine';
+import { synthesizePLSeasonCalendar, type PLSeasonCalendarInput } from '../pl-season-calendar.engine';
 
 const PM = { Присед: 150, 'Жим лежа': 110, 'Жи́м лёжа': 110, 'Становая тяга': 180 };
 
-function base() {
+function base(): PLSeasonCalendarInput {
   return {
     goal: 'strength',
     level: 'KMS-MS',

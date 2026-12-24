@@ -109,7 +109,7 @@ describe('В3 · P1-27 — RTP-гейт', () => {
   it('buildCombatPlan: RTP незавершён + hard spar → error; без hard spar — RIR≥3', () => {
     const spar = { hardSparSessions: 1, techSparSessions: 0, wrestlingSessions: 0 } as any;
     const withSpar = buildCombatPlan(base({ rtpIncomplete: true, sparringLoad: spar }));
-    expect(withSpar.validation.errors.some(e => e.includes('RTP'))).toBe(true);
+    expect(withSpar.validation!.errors.some(e => e.includes('RTP'))).toBe(true);
     const noSpar = buildCombatPlan(base({ rtpIncomplete: true }));
     for (const e of allEx(noSpar)) expect(e.rir).toBeGreaterThanOrEqual(3);
   });

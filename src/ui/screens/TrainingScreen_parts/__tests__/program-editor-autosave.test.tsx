@@ -66,7 +66,7 @@ describe('ProgramEditor: автосохранение', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
     const program = makeProgram();
     openParamsStep(program);
-    const saveSpy = vi.fn(() => true);
+    const saveSpy = vi.fn((_note?: string) => true);
     const onBack = vi.fn();
     render(<EditorHarness initial={program} saveSpy={saveSpy} onBack={onBack} />);
 
@@ -103,7 +103,7 @@ describe('ProgramEditor: safeBack', () => {
   async function renderDirty(onSaveResult = true) {
     const program = makeProgram();
     openParamsStep(program);
-    const onSave = vi.fn(() => onSaveResult);
+    const onSave = vi.fn((_note?: string) => onSaveResult);
     const onBack = vi.fn();
     render(
       <ConfirmDialogProvider>

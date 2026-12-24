@@ -13,6 +13,7 @@ import {
   INDIRECT_FRACTION,
   sessionMrvRotCap,
   computeBBWeeklyBudget,
+  type BBExerciseVolumeLike,
 } from '../bb-volume.engine';
 import { validateBBPlan, BB_MRV_TOLERANCE } from '../bb-validator.engine';
 import { normalizeWeekMrv, buildBBPlan } from '../bb-builder.engine';
@@ -25,7 +26,7 @@ const ex = (over: Record<string, any>) => ({
   sets: 4, repsRange: [6, 8], rir: 2,
   workSets: Array.from({ length: over.sets ?? 4 }, () => ({ reps: 8, rir: 2, weight: 100 })),
   ...over,
-});
+} as BBExerciseVolumeLike);
 
 describe('Волна-2.5 — канонический fractional-счёт (direct 1.0 / indirect 0.5)', () => {
   it('compound: indirect = пары × сеты × 0.5', () => {

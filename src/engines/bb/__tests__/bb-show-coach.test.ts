@@ -7,12 +7,12 @@ import { scoreBBShowPrep, recommendBBShowConfig } from '../bb-show-coach.engine'
 import type { BBContestPrepPlan } from '../bb-contest-prep.engine';
 
 const plan = (over: Partial<BBContestPrepPlan> = {}): BBContestPrepPlan => ({
-  id: 'p1', version: 1, algorithmVersion: 1, status: 'built',
+  id: 'p1', version: 1, algorithmVersion: 1, status: 'active',
   createdAt: '2026-08-01T00:00:00Z', updatedAt: '2026-08-01T00:00:00Z', source: 'bb_auto',
   showDate: '2026-09-20', category: 'mens_physique', sex: 'male',
   preparation: { startDate: '2026-07-01', weeks: 12, finalWeeks: 2, targetRatePctPerWeek: 0.5, startingWeightKg: 85, currentCalories: 2200, stepsPerDay: 10000, cardioMinutesPerWeek: 180, volumeMult: 1 },
   taper: { enabled: true, weeks: 2, volumeProfile: [0.85, 0.6], intensityProfile: [1, 1], rirProfile: [[2, 3], [3, 4]] },
-  peakWeek: { enabled: true, strategy: 'moderate', waterMode: 'minimal', sodiumMode: 'constant', carbMode: 'moderate' },
+  peakWeek: { enabled: true, strategy: 'moderate', waterMode: 'stable', sodiumMode: 'stable', carbMode: 'moderate' },
   phases: [],
   safety: { contraindications: [], warnings: [], requiresReview: false, blockedProtocol: false },
   ...over,

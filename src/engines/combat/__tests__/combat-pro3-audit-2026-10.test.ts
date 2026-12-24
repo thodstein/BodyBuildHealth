@@ -175,14 +175,14 @@ describe('P1-3: DUP — заголовок упражнения = его раб�
 describe('P1-4: весогонка — weeksOut против длины плана', () => {
   it('план короче протокола — блокирующая ошибка, а не тихий 2.5× темп', () => {
     const proto = buildWeightCutProtocol(5, { startWeightKg: 80 } as any);
-    expect(proto.weeksOut).toBeGreaterThan(4);
-    const errs = validateWeightCutProtocol(proto, { bodyweightKg: 80, sex: 'male', planWeeks: 4 });
+    expect(proto!.weeksOut).toBeGreaterThan(4);
+    const errs = validateWeightCutProtocol(proto!, { bodyweightKg: 80, sex: 'male', planWeeks: 4 });
     expect(errs.some((e) => e.includes('короче протокола'))).toBe(true);
   });
 
   it('план = длине протокола — ошибки нет', () => {
     const proto = buildWeightCutProtocol(5, { startWeightKg: 80 } as any);
-    const errs = validateWeightCutProtocol(proto, { bodyweightKg: 80, sex: 'male', planWeeks: proto.weeksOut });
+    const errs = validateWeightCutProtocol(proto!, { bodyweightKg: 80, sex: 'male', planWeeks: proto!.weeksOut });
     expect(errs.some((e) => e.includes('короче протокола'))).toBe(false);
   });
 
@@ -210,7 +210,7 @@ describe('P1-4: весогонка — weeksOut против длины план
       bodyweight: 80,
     } as any);
     const line = p.rationale.find((r) => r.includes('Протокол весогонки'))!;
-    expect(line).toContain(`за ${proto.weeksOut}нед`);
+    expect(line).toContain(`за ${proto!.weeksOut}нед`);
     expect(line).toContain('в плане 8нед');
   });
 
