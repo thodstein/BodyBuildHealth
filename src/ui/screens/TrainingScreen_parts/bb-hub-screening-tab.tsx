@@ -18,7 +18,13 @@ import { SCREENING_DISCLAIMER, VIDEO_GUIDE, MOTION_CAPTURE_NOTE } from '../../..
 import { bbPoseScreeningPatch } from '../../../engines/bb/bb-pose-metrics.engine';
 import { BB_ORTHO_PREHAB_NOTE, type BbOrthoPrehabRow } from '../../../engines/bb/bb-ortho-prehab.engine';
 import { BbCheckCard, BbNum, BbSheetSelect } from './bb-hub-controls';
-import { BbPoseCard } from './bb-hub-pose-card';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
+import {
+  BB_POSE_VIEW_NOTE,
+  bbPoseHasPatch,
+  bbPoseLines,
+  type BbPoseSummary,
+} from '../../../engines/bb/bb-pose-metrics.engine';
 import type { BBState } from './BBDiagnosticsHub';
 
 export interface BbScreeningTabProps {
@@ -253,35 +259,137 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                   </div>
                 )}
                 <BbCheckCard active={state.videoTwoAngles} title="Видео с 2 ракурсов" desc="5 повторов, босиком, спереди + сбоку" onToggle={() => setState((s) => ({ ...s, videoTwoAngles: !s.videoTwoAngles }))} accent="var(--accent-purple, #a855f7)" />
-                {/* BB-G-05: реальный видео-разбор — системная камера АПК → BlazePose → метрики ракурса. */}
-                <BbPoseCard
-                  view={state.poseView}
-                  onView={(v) => setState((s) => ({ ...s, poseView: v }))}
-                  saved={state.poseResults[state.poseView]}
-                  applied={state.poseApplied[state.poseView]}
-                  other={(() => {
+                {/* BB-G-05: весь видео-разбор перенесён в единый хаб «Видео-лаборатория PRO».
+                    Здесь остаются выбор ракурса, показ сохранённых метрик и перенос в скрининг. */}
+                <div data-bb="pose-summary-panel" style={{ marginTop: 8, padding: 10, borderRadius: 10, background: 'var(--accent-soft, rgba(56,189,248,0.06))', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--accent-line, rgba(56,189,248,0.22))', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>🎥 Разбор позы (OHS)</div>
+                    <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
+                      {(['front', 'side'] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          data-bb={`pose-view-${v}`}
+                          aria-pressed={state.poseView === v}
+                          onClick={() => setState((s) => ({ ...s, poseView: v }))}
+                          style={{
+                            minHeight: 40,
+                            padding: '6px 12px',
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderStyle: 'solid',
+                            borderColor: state.poseView === v ? 'var(--accent-line, rgba(56,189,248,0.55))' : 'var(--border-subtle, rgba(255,255,255,0.14))',
+                            background: state.poseView === v ? 'var(--accent-soft, rgba(56,189,248,0.18))' : 'var(--surface-2, rgba(255,255,255,0.05))',
+                            color: state.poseView === v ? 'var(--accent, #38bdf8)' : 'var(--text, #f8fafc)',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {v === 'front' ? 'Спереди' : 'Сбоку'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div data-bb="pose-view-note" style={{ fontSize: 10.5, color: 'var(--text-soft, #94a3b8)', lineHeight: 1.4 }}>
+                    {BB_POSE_VIEW_NOTE[state.poseView]}
+                  </div>
+                  <VideoHubLinkCard
+                    sport="bb"
+                    view={state.poseView}
+                    title="📹 Видео-разбор позы → Видео-хаб PRO"
+                    subtitle="Снимите или выберите видео в единой Видео-лаборатории PRO — результат вернётся сюда"
+                    returnTab="bb_diagnostics_hub"
+                    returnLabel="ББ-диагностику"
+                    onSyncResult={(res) => {
+                      if (res.bbSummary && res.bbView) {
+                        setState((s) => ({
+                          ...s,
+                          poseView: res.bbView!,
+                          poseResults: { ...s.poseResults, [res.bbView!]: res.bbSummary as BbPoseSummary },
+                          poseApplied: { ...s.poseApplied, [res.bbView!]: false },
+                          screenTouched: true,
+                          screenDoneAt: s.screenDoneAt || localIsoDate(),
+                        }));
+                      }
+                    }}
+                  />
+                  {(() => {
+                    const curRes = state.poseResults[state.poseView];
+                    const curApplied = state.poseApplied[state.poseView];
                     const ov = state.poseView === 'front' ? 'side' : 'front';
-                    return { view: ov, summary: state.poseResults[ov], applied: state.poseApplied[ov] };
+                    const otherRes = state.poseResults[ov];
+                    const lines = bbPoseLines(curRes);
+                    const canApply = bbPoseHasPatch(curRes);
+                    return (
+                      <>
+                        {curRes && (
+                          <div data-bb="pose-result" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--text, #f8fafc)' }}>
+                            {lines.map((ln) => (
+                              <div key={ln}>{ln}</div>
+                            ))}
+                            <button
+                              type="button"
+                              data-bb="pose-apply"
+                              disabled={!canApply}
+                              onClick={() => {
+                                const patch = bbPoseScreeningPatch(curRes);
+                                if (!Object.keys(patch).length) return;
+                                setState((s) => ({
+                                  ...s, ...patch,
+                                  poseApplied: { ...s.poseApplied, [state.poseView]: true },
+                                  screenTouched: true, screenDoneAt: s.screenDoneAt || localIsoDate(),
+                                }));
+                                setToast('✓ Перенесено в скрининг: только измеренные признаки');
+                              }}
+                              style={{
+                                alignSelf: 'flex-start',
+                                minHeight: 44,
+                                padding: '8px 14px',
+                                borderRadius: 10,
+                                borderWidth: 1,
+                                borderStyle: 'solid',
+                                borderColor: curApplied ? 'var(--ok, #22c55e)' : 'var(--accent-line, rgba(0,230,138,0.45))',
+                                background: curApplied ? 'var(--ok-soft, rgba(34,197,94,0.16))' : 'var(--accent-soft, rgba(0,230,138,0.14))',
+                                color: 'var(--text, #f8fafc)',
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                cursor: canApply ? 'pointer' : 'not-allowed',
+                              }}
+                            >
+                              {curApplied ? '✓ Перенесено в скрининг' : '→ В скрининг'}
+                            </button>
+                          </div>
+                        )}
+                        {otherRes && (
+                          <div data-bb="pose-other-view" style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 10.5, color: 'var(--text-soft, #94a3b8)' }}>
+                            <span>{ov === 'front' ? 'Спереди: разобрано' : 'Сбоку: разобрано'}</span>
+                            <button
+                              type="button"
+                              data-bb="pose-other-open"
+                              onClick={() => setState((s) => ({ ...s, poseView: ov }))}
+                              style={{
+                                minHeight: 32,
+                                padding: '4px 8px',
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderStyle: 'solid',
+                                borderColor: 'var(--border-subtle, rgba(255,255,255,0.14))',
+                                background: 'var(--surface-2, rgba(255,255,255,0.05))',
+                                color: 'var(--text, #f8fafc)',
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Открыть
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    );
                   })()}
-                  onResult={(r) => setState((s) => ({
-                    ...s,
-                    poseResults: { ...s.poseResults, [s.poseView]: r },
-                    // новый разбор этого ракурса — старый перенос в скрининг больше не актуален
-                    poseApplied: { ...s.poseApplied, [s.poseView]: false },
-                    screenTouched: true, screenDoneAt: s.screenDoneAt || localIsoDate(),
-                  }))}
-                  onApply={() => {
-                    const patch = bbPoseScreeningPatch(state.poseResults[state.poseView]);
-                    if (!Object.keys(patch).length) return;
-                    setState((s) => ({
-                      ...s, ...patch,
-                      poseApplied: { ...s.poseApplied, [s.poseView]: true },
-                      screenTouched: true, screenDoneAt: s.screenDoneAt || localIsoDate(),
-                    }));
-                    setToast('✓ Перенесено в скрининг: только измеренные признаки');
-                  }}
-                  setToast={setToast}
-                />
+                </div>
                 <div style={{ fontSize: 10, color: 'var(--text-soft, #94a3b8)', marginTop: 4, lineHeight: 1.45 }} data-bb="motion-capture">{MOTION_CAPTURE_NOTE}</div>
                 <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginTop: 4 }} data-bb="video-guide">{VIDEO_GUIDE}</div>
                 <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 6 }} data-bb="driver-subs">

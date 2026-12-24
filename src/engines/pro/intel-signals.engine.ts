@@ -51,6 +51,8 @@ export interface IntelSignalsSnapshot {
   smWeakCount: number | null;
   labSelectedCount: number | null;
   mixSavedCount: number | null;
+  videoSessionsCount?: number;
+  videoLastScore?: number | null;
   /** PL-Auto: недель до ближайшего соревнования (из he_pl_session.plMeetList). */
   plMeetWeeksLeft?: number | null;
 }
@@ -271,6 +273,15 @@ export function collectIntelSignals(readinessRecovery: number): IntelSignalsSnap
   const mixPresets = readJson<any[]>('he_mix_presets_v1');
   if (Array.isArray(mixPresets) && mixPresets.length > 0) mixSavedCount = mixPresets.length;
 
+  let videoSessionsCount = 0;
+  let videoLastScore: number | null = null;
+  const vSessions = readJson<any[]>('he_video_pro_sessions_v1');
+  if (Array.isArray(vSessions) && vSessions.length > 0) {
+    videoSessionsCount = vSessions.length;
+    const sc = Number(vSessions[0]?.score);
+    if (Number.isFinite(sc)) videoLastScore = Math.round(sc);
+  }
+
   let plMeetWeeksLeft: number | null = null;
   const plSnap = readJson<any>('he_pl_session');
   if (plSnap && Array.isArray(plSnap.plMeetList) && plSnap.plMeetList.length > 0) {
@@ -398,6 +409,21 @@ export function readHubBadgeMap(signals: IntelSignalsSnapshot): Record<string, H
       signals.smWeakCount != null && signals.smWeakCount > 0
         ? { text: ruCount(signals.smWeakCount, ['зона', 'зоны', 'зон']), color: '#f59e0b' }
         : undefined,
+    video_lab_hub:
+      signals.videoSessionsCount && signals.videoSessionsCount > 0
+        ? {
+            text:
+              signals.videoLastScore != null
+                ? `${signals.videoLastScore}/100 · ${signals.videoSessionsCount} разб.`
+                : `${signals.videoSessionsCount} разб.`,
+            color:
+              signals.videoLastScore != null && signals.videoLastScore >= 85
+                ? '#22c55e'
+                : signals.videoLastScore != null && signals.videoLastScore >= 65
+                  ? '#f59e0b'
+                  : '#38bdf8',
+          }
+        : { text: 'PRO CV', color: '#38bdf8' },
   };
 }
 

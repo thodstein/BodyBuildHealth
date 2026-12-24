@@ -21,7 +21,7 @@ import { detectSMWeakFromDiary, candidateSMWeakPointsFromDiary, smWeeklySetsByLi
 import { loadHubDiaryFlatEntries } from '../../../engines/hub-diary.engine';
 import { buildSMDiagnosticsHtml, buildSMCsv } from '../../../engines/strength-sport/strength-sport-sm-export.engine';
 import { LIMITER_OPTIONS } from '../../../engines/pro/limiter-calculator.engine';
-import { StrongmanVideoGoniometer } from './StrongmanVideoGoniometer';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { validatePassport, validateContestPassports } from '../../../engines/strength-sport/strength-sport-passport.engine';
 import { correctEnodeByVariable } from '../../../engines/strength-sport/strength-sport-barpath.engine';
 import { getStrong } from '../../../engines/strength-sport/strength-sport-volume';
@@ -2116,11 +2116,19 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             <details open style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
               <summary style={{ padding:'12px 14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:48, display:'flex', alignItems:'center' }}>📷 Видеоуглы с телефона (авто-скелет и точки → таблица)</summary>
               <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column' }}>
-                <StrongmanVideoGoniometer
-                  lift={state.poseLift}
-                  onAppend={(row) => {
-                    setState(s => ({ ...s, poseCsv: s.poseCsv ? `${s.poseCsv}\n${row}` : row }));
-                    setToast('✓ Замер добавлен в таблицу — жми «🦿 Разобрать углы»');
+                <VideoHubLinkCard
+                  sport="sm"
+                  exercise={state.poseLift}
+                  returnTab="strongman_diagnostics_hub"
+                  returnLabel="Стронг-диагностику"
+                  onSyncResult={(r) => {
+                    const rows = r.smAngleRows ?? [];
+                    setState(s => ({
+                      ...s,
+                      ...(rows.length ? { poseCsv: s.poseCsv ? `${s.poseCsv}\n${rows.join('\n')}` : rows.join('\n') } : {}),
+                      ...(r.barXLoopCm != null ? { swayCm: String(r.barXLoopCm) } : {}),
+                    }));
+                    setToast('✓ Замеры из Видео-хаба PRO подтянуты');
                     setTimeout(() => setToast(''), 2500);
                   }}
                 />

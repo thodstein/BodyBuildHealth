@@ -8,7 +8,7 @@
  */
 import { localIsoDate } from '../../../core/local-date';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { VideoAnalysisStage } from './VideoAnalysisStage';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import {
   buildArmliftingReport,
   liftTrendFromLog,
@@ -2697,24 +2697,16 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               )}
               <div className="lift-group">Видео-разбор — углы и положение снаряда</div>
               <div style={{ marginBottom: 8 }}>
-                <VideoAnalysisStage
-                  lift="deadlift"
-                  title="Видео-разбор: армлифтинг"
-                  subtitle="Снимите тягу сбоку — авто-замер углов, скорости и траектории"
-                  captureLabel="Снять / разобрать тягу"
-                  onAnalyzed={(m) => {
+                <VideoHubLinkCard
+                  sport="armlift"
+                  title="📹 Видео-разбор: армлифтинг → Видео-хаб PRO"
+                  subtitle="Угол запястья, перекос снаряда, скорость и траектория — в едином видео-хабе"
+                  returnTab="arm_lifting_diagnostics"
+                  returnLabel="Армлифтинг-диагностику"
+                  onSyncResult={(r) => {
                     const patch: Partial<typeof diag> = {};
-                    if (m.frames?.length) {
-                      const elbows = m.frames.map((f) => f.elbowDeg).filter((v): v is number => v != null);
-                      if (elbows.length) {
-                        const avg = Math.round(elbows.reduce((a, b) => a + b, 0) / elbows.length);
-                        patch.videoWristDeg = String(avg);
-                      }
-                    }
-                    if (m.maxBarTiltDeg != null) {
-                      if (m.maxBarTiltDeg >= 6) patch.videoParallelBad = true;
-                      else if (m.maxBarTiltDeg < 4) patch.videoParallelBad = false;
-                    }
+                    if (r.wristDeg != null) patch.videoWristDeg = String(r.wristDeg);
+                    if (r.notParallel != null) patch.videoParallelBad = r.notParallel;
                     if (Object.keys(patch).length > 0) setD(patch);
                   }}
                 />

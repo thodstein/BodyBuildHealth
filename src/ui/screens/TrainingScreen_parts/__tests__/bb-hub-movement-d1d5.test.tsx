@@ -81,12 +81,10 @@ describe('bb-hub D3 YBT + D4/D5', () => {
     expect(document.querySelector('[data-bb="video-guide"]')?.textContent).toMatch(/штативе/);
   });
 
-  it('BB-G-05: видео-разбор работает (АПК: системная камера), границы модели названы', () => {
+  it('BB-G-05: видео-разбор перенесён в единый Видео-хаб PRO, границы модели названы', () => {
     goScreening();
-    expect(document.querySelector('[data-bb="pose-capture"]')).not.toBeNull();
-    const cam = document.querySelector('[data-bb="pose-camera"] input[type="file"]') as HTMLInputElement | null;
-    expect(cam).not.toBeNull();
-    expect(cam!.getAttribute('capture')).toBe('environment');
+    expect(document.querySelector('[data-video-hub-link="bb"]')).not.toBeNull();
+    expect(document.querySelector('[data-video-hub-open="bb"]')).not.toBeNull();
     const note = document.querySelector('[data-bb="motion-capture"]')?.textContent || '';
     // честная граница: 2D-проекция и невидимое по видео названы
     expect(note).toMatch(/2D-проекция/);

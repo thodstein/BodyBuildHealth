@@ -29,7 +29,7 @@ import {
   type ArmAnnotation,
 } from '../../../engines/arm/arm-annotations.engine';
 import { ArmAnnotationsPanel } from './arm-annotations-panel';
-import { ArmVideoTracker } from './arm-video-tracker';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { ArmBadge, ArmNotice, ArmSheet } from './arm-ui-states';
 
 const VARIANT_KEY = 'he_arm_plan_variants_v2';
@@ -1127,7 +1127,12 @@ export function ArmPlanViewerV2(props: {
               Покадровый разбор видео по движению (canvas, офлайн): циклы и траектория — ориентир, не диагноз. Файл не
               покидает устройство.
             </p>
-            <ArmVideoTracker />
+            <VideoHubLinkCard
+              sport="arm"
+              title="📹 Видео-трек → Видео-хаб PRO"
+              returnTab="arm_diagnostics_hub"
+              returnLabel="Арм-план"
+            />
           </div>
         </div>
       ) : null}

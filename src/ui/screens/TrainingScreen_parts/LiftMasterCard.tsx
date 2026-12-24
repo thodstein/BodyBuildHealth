@@ -55,7 +55,7 @@ import { RED_FLAGS, checkRedFlags, type RedFlagId } from '../../../engines/pro/p
 import { buildMovementDiagnosticsHtml, buildMovementDiagnosticsCsv, buildTrajectorySvg, movementDiagnosticsFilename, buildHeatTrendCsv, type MovementDiagnosticsExportInput } from '../../../engines/pro/movement-diagnostics-export.engine';
 import { renderTrajectoryPng, recordTrajectoryWebm, recordVideoWithOverlay, canRecordTrajectory, dataUrlToBlob, grabVideoFrame, openVideoFramesFrom, calibrationFromTaps, isCalibrationSane, calibrationFrameFit, calibrationFrameFitOf, mapTrackToVideo, referenceAngleCheck, referenceAngleCrossCheck, referenceSideCheck, referenceHorizontalCorrection, referencePrecisionNote, referenceMeasurementDrift, perspectiveTrackYForVideoY, perspectiveFromAnchors, isPerspectiveSane, perspectiveSkewPct, perspectiveLocalScale, perspectiveFrameFit, renderFrameWithMapping, mapTrackToVideoPerspective, type ReferenceAxis, type VideoCalibration, type PerspectiveCalibration, type VideoFrameSession } from '../../../engines/pro/trajectory-overlay.engine';
 import { copyOrShareText, saveCsvApk, printHtmlApk, saveTextFileApk, saveBlobApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { VideoCaptureCard } from './VideoCaptureCard';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import StickingPointAnalysisCard from './StickingPointAnalysisCard';
 import { RIRCalibrationCard } from './RIRCalibrationCard';
 import MesoCorrectionCard from './MesoCorrectionCard';
@@ -2926,40 +2926,42 @@ export const LiftMasterCard: React.FC<{
           <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['secVideo'] ? 'rgba(255,255,255,0.06)' : 'rgba(14,165,233,0.18)', border:`1px solid ${collapsed['secVideo'] ? 'rgba(255,255,255,0.08)' : 'rgba(14,165,233,0.28)'}`, color: collapsed['secVideo'] ? 'rgba(255,255,255,0.5)' : '#0ea5e9', fontSize:10, transform: collapsed['secVideo'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['secVideo'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['secVideo'] && <div style={{ padding:12 }}>
-          <VideoCaptureCard lift={lift} shoulderWidthCm={parseFloat(shoulderInput)||undefined} onResult={r=>{
-            // В VBT пишем ТОЛЬКО реальный замер. Демо-разбор и фолбэк «поза не распознана» —
-            // оценки: они показываются ниже, но не попадают ни в персист, ни в диагностику/экспорт.
-            if (r.measured && typeof r.barVelocity === 'number' && Number.isFinite(r.barVelocity) && r.barVelocity > 0) {
-              const v = r.barVelocity;
-              // Раньше здесь был ещё и «+0.15 м/с» к «лучшему» — синтетика уезжала в персист.
-              setVbtLast(v.toFixed(2));
-              setVbtBest(prev => {
-                const p = parseFloat(prev);
-                return (!Number.isFinite(p) || v > p) ? v.toFixed(2) : prev;
-              });
-              touchVbt();
-              setVideoMsg(null);
-            } else if (!r.measured) {
-              setVideoMsg('Демо/оценка не записана в VBT: нужен реальный замер (CV по видео или ручной ввод скорости).');
-            }
-            setVideoBarLoop(r.barXLoopCm != null && Number.isFinite(r.barXLoopCm) ? { xLoop: r.barXLoopCm, flag: barLoopFlag(r.barXLoopCm) } : null);
-            const stickDeg = r.stickingKneeDeg ?? r.stickingElbowDeg;
-            setVideoSticking(r.stickingPhase && stickDeg != null ? { phase: r.stickingPhase, joint: r.stickingKneeDeg != null ? 'knee' : 'elbow', deg: stickDeg } : null);
-            // Авто-передача траектории с видео прямо в SVG-графики/heatmap LiftMasterCard (без Kinovea CSV!).
-            if (r.measured && r.barPoints && r.barPoints.length >= 4) {
-              const autoTrack = analyzeBarTracking(r.barPoints, captureMeta);
-              if (autoTrack) {
-                const autoReps = segmentBarReps(r.barPoints);
-                setKinoveaResult(autoTrack);
-                if (autoReps.length) setKinoveaReps(autoReps.map((s) => ({ ...s, setIndex: curSet })));
-                setKinoveaMsg(
-                  `Видео → bar-path: xLoop ${autoTrack.xLoop} см · yMax ${autoTrack.yMax} см · vmax ${autoTrack.vmax} м/с · точек ${autoTrack.points.length}` +
-                    (autoReps.length ? ` · повторов ${autoReps.length}` : ''),
-                );
+          <VideoHubLinkCard
+            sport="pl"
+            lift={lift}
+            returnTab="diagnostics_hub"
+            returnLabel="Диагностику движения"
+            onSyncResult={(r) => {
+              if (r.measured && typeof r.barVelocity === 'number' && Number.isFinite(r.barVelocity) && r.barVelocity > 0) {
+                const v = r.barVelocity;
+                setVbtLast(v.toFixed(2));
+                setVbtBest(prev => {
+                  const p = parseFloat(prev);
+                  return (!Number.isFinite(p) || v > p) ? v.toFixed(2) : prev;
+                });
+                touchVbt();
+                setVideoMsg(null);
+              } else if (!r.measured) {
+                setVideoMsg('Демо/оценка не записана в VBT: нужен реальный замер (CV по видео или ручной ввод скорости).');
               }
-            }
-            setVideoNote(`Локти ${r.elbowAvgDeg ?? '—'}° · хват ${r.gripRatio ?? '—'} · скорость ${r.barVelocity ?? '—'} м/с${r.barXLoopCm != null ? ` · петля ${r.barXLoopCm} см (${barLoopFlag(r.barXLoopCm)==='crit'?'крит':barLoopFlag(r.barXLoopCm)==='warn'?'внимание':'норма'})` : ''} · ${r.note} (оценка, не LPT)`);
-          }} />
+              setVideoBarLoop(r.barXLoopCm != null && Number.isFinite(r.barXLoopCm) ? { xLoop: r.barXLoopCm, flag: barLoopFlag(r.barXLoopCm) } : null);
+              const stickDeg = r.stickingKneeDeg ?? r.stickingElbowDeg;
+              setVideoSticking(r.stickingPhase && stickDeg != null ? { phase: r.stickingPhase, joint: r.stickingKneeDeg != null ? 'knee' : 'elbow', deg: stickDeg } : null);
+              if (r.measured && r.barPoints && r.barPoints.length >= 4) {
+                const autoTrack = analyzeBarTracking(r.barPoints, captureMeta);
+                if (autoTrack) {
+                  const autoReps = segmentBarReps(r.barPoints);
+                  setKinoveaResult(autoTrack);
+                  if (autoReps.length) setKinoveaReps(autoReps.map((s) => ({ ...s, setIndex: curSet })));
+                  setKinoveaMsg(
+                    `Видео → bar-path: xLoop ${autoTrack.xLoop} см · yMax ${autoTrack.yMax} см · vmax ${autoTrack.vmax} м/с · точек ${autoTrack.points.length}` +
+                      (autoReps.length ? ` · повторов ${autoReps.length}` : ''),
+                  );
+                }
+              }
+              setVideoNote(`Локти ${r.elbowAvgDeg ?? '—'}° · хват ${r.gripRatio ?? '—'} · скорость ${r.barVelocity ?? '—'} м/с${r.barXLoopCm != null ? ` · петля ${r.barXLoopCm} см (${barLoopFlag(r.barXLoopCm)==='crit'?'крит':barLoopFlag(r.barXLoopCm)==='warn'?'внимание':'норма'})` : ''} · ${r.note || 'Видео-лаборатория PRO'} (оценка, не LPT)`);
+            }}
+          />
           {videoMsg && (
             <div data-lift="video-not-measured" role="status" style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.22)', fontSize:10, color:'#fbbf24', lineHeight:1.4 }}>
               ℹ {videoMsg}

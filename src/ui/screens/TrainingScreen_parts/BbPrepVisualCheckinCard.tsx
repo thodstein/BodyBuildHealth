@@ -16,7 +16,7 @@ import {
 } from '../../../engines/bb/bb-prep-checkin-visual.engine';
 import { CONTEST_CATEGORY_LABELS, isoToday } from '../../../engines/bb/bb-contest-prep.engine';
 import type { BbPoseSummary } from '../../../engines/bb/bb-pose-metrics.engine';
-import { BbPoseCard } from './bb-hub-pose-card';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { muscleLabel } from './bb-labels';
 
 function compressPoseThumbnail(dataUrl: string, maxDim = 480): Promise<string> {
@@ -381,19 +381,18 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
 
       {poseScanOpen && (
         <div data-bb="prep-visual-pose-panel" style={{ marginTop: 6 }}>
-          <BbPoseCard
+          <VideoHubLinkCard
+            sport="bb"
             view={poseView}
-            onView={(v) => setPoseView(v)}
-            saved={poseSummary}
-            applied={poseApplied}
-            onResult={(s) => {
-              setPoseSummary(s);
-              setPoseApplied(false);
-            }}
-            onApply={() => {
-              setPoseApplied(true);
-              setPoseScanOpen(false);
-              setSavedToast('Метрики симметрии BlazePose учтены в анализе пропорций.');
+            title="📹 Скан позы BlazePose → Видео-хаб PRO"
+            returnTab="bb_diagnostics_hub"
+            returnLabel="ББ чек-ин"
+            onSyncResult={(res) => {
+              if (res.bbSummary) {
+                setPoseSummary(res.bbSummary as any);
+                setPoseApplied(true);
+                setSavedToast('Метрики симметрии BlazePose учтены в анализе пропорций.');
+              }
             }}
           />
         </div>

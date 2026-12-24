@@ -331,7 +331,7 @@ describe('хаб стронга: каркас и визуал 1-в-1 с ТА', (
     expect(src).toMatch(/swayCm/);
     expect(src).toMatch(/correctEnodeByVariable/);
     expect(src).toMatch(/diagnoseCarrySway/);
-    expect(src).toMatch(/StrongmanVideoGoniometer/);
+    expect(src).toMatch(/VideoHubLinkCard/);
     // таб «Видео» остаётся в навигации (id через шаблон `top-tab-${t.id}`)
     const { container } = render(<StrongmanDiagnosticsHub />);
     expect(container.querySelector('[data-sm="top-tab-video"]')).toBeTruthy();

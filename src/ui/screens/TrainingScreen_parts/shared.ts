@@ -49,6 +49,7 @@ export type TrainingTab =
      | 'arm_diagnostics' | 'arm_diagnostics_hub' | 'arm_lifting_diagnostics'
     | 'wl_diagnostics' | 'wl_diagnostics_hub' | 'strongman_diagnostics' | 'strongman_diagnostics_hub'
     | 'bb_diagnostics' | 'bb_diagnostics_hub'
+    | 'video_lab' | 'video_lab_hub'
     | 'rituals' | 'tools';
 export type TrainingPage = 'hero' | 'planning' | 'constructor' | 'tabs';
 
@@ -132,6 +133,8 @@ export const TAB_LABELS: Record<TrainingTab, string> = {
     strongman_diagnostics_hub: '🏋️‍♂️ Стронг-диагностика',
     bb_diagnostics: '💪 ББ-диагностика',
     bb_diagnostics_hub: '💪 ББ-диагностика',
+    video_lab: '📹 Видео-лаборатория PRO',
+    video_lab_hub: '📹 Видео-лаборатория PRO',
 
 };
 

@@ -29,7 +29,7 @@ import {
   benchMetricRu,
 } from './arm-hub-shared';
 import { ArmPickBlock } from './arm-hub-pick';
-import { ArmVideoTracker } from './arm-video-tracker';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
 /** PRO-3 P8: позиционный чек-лист — локальный стейт ритуала (персистится в he_arm_humerus_checks).
@@ -357,8 +357,16 @@ export function HubPressureTab({ H }: { H: any }) {
             Защита плана: боковое &gt;6 первые 4 нед / &gt;9 / +10%/нед — детали во вкладке P0
           </div>
         </AdSec>
-        {/* 26.10.2026: живое видео за столом (оффлайн) — трек кисти → тип траектории */}
-        <ArmVideoTracker onCycles={H.onTrackCycles} />
+        {/* 26.10.2026: весь видео-разбор за столом вынесен в единый хаб «Видео-лаборатория PRO» */}
+        <VideoHubLinkCard
+          sport="arm"
+          title="📹 Видео за столом → Видео-хаб PRO"
+          returnTab="arm_diagnostics_hub"
+          returnLabel="Арм-диагностику"
+          onSyncResult={(r) => {
+            if (r.armCycles?.length) H.onTrackCycles?.(r.armCycles);
+          }}
+        />
         <AdSec title="🦴 Чек-лист плеча перед тяжёлым столом" collapsible defaultOpen={false} summary="5 чеков">
           <HumerusChecklist consent={!!H.consent} onChanged={H.onHumerusChanged} />
           <div className="ad-muted">

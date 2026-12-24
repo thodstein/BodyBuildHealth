@@ -136,6 +136,9 @@ import TrainingIntelligenceDashboard from './TrainingScreen_parts/TrainingIntell
 /* lazy */ const BBDiagnosticsHub = React.lazy(() =>
   import('./TrainingScreen_parts/BBDiagnosticsHub').then((m) => ({ default: m.BBDiagnosticsHub })),
 );
+/* lazy */ const VideoLabHub = React.lazy(() =>
+  import('./TrainingScreen_parts/VideoLabHub').then((m) => ({ default: m.VideoLabHub })),
+);
 /* lazy */ const PeriodizationHub = React.lazy(() =>
   import('./TrainingScreen_parts/PeriodizationHub').then((m) => ({ default: m.PeriodizationHub })),
 );
@@ -381,6 +384,7 @@ export const TrainingScreen: React.FC<{
       // TA/Strong planner: переходы из конструктора ТА/стронга в профильные хабы (белый список).
       else if (t === 'wl_diagnostics_hub' || t === 'wl_diagnostics') goTab('wl_diagnostics_hub' as TrainingTab);
       else if (t === 'strongman_diagnostics_hub') goTab('strongman_diagnostics_hub' as TrainingTab);
+      else if (t === 'video_lab_hub' || t === 'video_lab') goTab('video_lab_hub' as TrainingTab);
       else if (t === 'exercise_lab') goTab('exercise_lab' as TrainingTab);
     };
     window.addEventListener('training-open-tab', h);
@@ -2523,6 +2527,7 @@ export const TrainingScreen: React.FC<{
                 const CALC_TABS = new Set([
                   'intelligence_hub',
                   'strength_analysis',
+                  'video_lab_hub',
                   'joints_ortho',
                   'quality_hub',
                   'diagnostics_hub',
@@ -2570,6 +2575,8 @@ export const TrainingScreen: React.FC<{
                                       ? ('strongman_diagnostics_hub' as const)
                                       : (tab as string) === 'bb_diagnostics' || (tab as string) === 'bb_diagnostics_hub'
                                         ? ('bb_diagnostics_hub' as const)
+                                        : (tab as string) === 'video_lab' || (tab as string) === 'video_lab_hub'
+                                          ? ('video_lab_hub' as const)
                                         : tab === 'calc_quality' || (tab as any) === 'quality_hub'
                                           ? ('quality_hub' as const)
                                           : tab === 'quality_diagnostics' || tab === 'quality_joint_hub'
@@ -2696,6 +2703,11 @@ export const TrainingScreen: React.FC<{
                       {(effectiveTab as any) === 'bb_diagnostics_hub' && (
                         <InfoErrorBoundary label="ББ-диагностика">
                           <BBDiagnosticsHub />
+                        </InfoErrorBoundary>
+                      )}
+                      {(effectiveTab as any) === 'video_lab_hub' && (
+                        <InfoErrorBoundary label="Видео-лаборатория PRO">
+                          <VideoLabHub />
                         </InfoErrorBoundary>
                       )}
                       {effectiveTab === 'periodization_taper_hub' && (

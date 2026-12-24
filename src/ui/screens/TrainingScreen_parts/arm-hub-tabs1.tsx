@@ -25,6 +25,7 @@ import {
   platformRefLabel,
 } from '../../../engines/arm/arm-platform.engine';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import {
   WEAK_GROUPS,
   WP_LABEL_SHORT,
@@ -811,7 +812,16 @@ export function HubWristTab({ H }: { H: any }) {
           </AdChip>
         </AdBanner>
       )}
-      <ArmPoseVideoCard summary={H.poseSummary ?? null} onSummary={H.setPoseSummary} />
+      <VideoHubLinkCard
+        sport="arm"
+        title="📹 Видео-разбор углов → Видео-хаб PRO"
+        subtitle="Все углы (плечо/локоть/кисть), скорость и траектория — в едином видео-инструменте"
+        returnTab="arm_diagnostics_hub"
+        returnLabel="Арм-диагностику"
+        onSyncResult={(r) => {
+          if (r.armPoseSummary) H.setPoseSummary?.(r.armPoseSummary);
+        }}
+      />
       <AdSec
         title="🎯 12 мёртвых точек (1–3)"
         hint={`Группы Кисть/Ротация/Давление · техника ${HUB_TECHNIQUE_RU[state.technique] || state.technique} · до 3`}

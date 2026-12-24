@@ -241,20 +241,27 @@ describe('LiftMasterCard — поведение (не только смоук)',
     expect(container.textContent || '').not.toContain('Дневник: 2 из 2');
   });
 
-  it('демо-разбор видео НЕ записывается в VBT, ручной замер — записывается', () => {
+  it('демо-разбор видео НЕ записывается в VBT, реальный замер из Видео-хаба PRO — записывается', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    // Демо: скорость есть, но это оценка → VBT пуст, появляется пояснение.
-    click(container.querySelector('[data-vc="demo"]'));
+    expect(container.querySelector('[data-video-hub-link="pl"]')).toBeTruthy();
+
+    // Демо/неизмеренный результат из шины: пояснение появляется, VBT пуст.
+    act(() => {
+      window.dispatchEvent(new CustomEvent('he-video-hub-result', {
+        detail: { ts: Date.now(), sport: 'pl', lift: 'bench', measured: false, barVelocity: 0.48 },
+      }));
+    });
     expect(container.querySelector('[data-lift="video-not-measured"]'), 'пояснение про оценку').toBeTruthy();
     let saved = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}');
     expect(saved.vbtLast).toBe('');
     expect(saved.vbtBest).toBe('');
 
-    // Ручной ввод скорости человека — это замер: пишется в VBT, пояснение убирается.
-    const velInput = container.querySelector('[data-vc="manual-apply"]')!.parentElement!
-      .querySelector('input') as HTMLInputElement;
-    act(() => { fireEvent.change(velInput, { target: { value: '0.72' } }); });
-    click(container.querySelector('[data-vc="manual-apply"]'));
+    // Измеренный результат из Видео-хаба PRO — пишется в VBT, пояснение убирается.
+    act(() => {
+      window.dispatchEvent(new CustomEvent('he-video-hub-result', {
+        detail: { ts: Date.now(), sport: 'pl', lift: 'bench', measured: true, barVelocity: 0.72 },
+      }));
+    });
     saved = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}');
     expect(saved.vbtLast).toBe('0.72');
     expect(saved.vbtBest).toBe('0.72');

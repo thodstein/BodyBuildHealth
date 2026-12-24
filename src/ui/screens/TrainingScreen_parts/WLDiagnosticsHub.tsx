@@ -9,7 +9,7 @@ import { TA_BIOMECH, diagnoseTAWeakPoint, autoValidateAnglesFromPose, autoOHSFro
 import { diagnoseBarPath, type BarPathDeviation, BAR_PATH_LABELS } from '../../../engines/strength-sport/strength-sport-diagnostics';
 import { classifyTrajectoryType, computeBarPathMetrics, diagnoseBarPathFromMetrics, isRealChange, correctEnodeHorizontal, type BarPathMetrics } from '../../../engines/strength-sport/strength-sport-barpath.engine';
 import { analyzeBarTracking, loadBarTracking, saveBarTracking, videoQualityForCapture } from '../../../engines/strength-sport/strength-sport-video.engine';
-import { VideoAnalysisStage } from './VideoAnalysisStage';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { optimalFvSlopeForPmax, vbtEwma, TA_PEAK_VELOCITY_ZONES, taVthresNorms, computeFvR2, taZoneForVelocity, thresholdForTALift, velocityTypeForLift, diagnoseVelocityLossSS, vbtRecommendationSS } from '../../../engines/strength-sport/strength-sport-vbt.engine';
 import { applyToPlanner } from './planner-bridge';
 import { CARD, ACCENT } from './training-ui';
@@ -1966,33 +1966,18 @@ export const WLDiagnosticsHub: React.FC = () => {
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Bar tracking — видео-разбор и ручные метрики</div>
             <div style={{ marginBottom: 8 }}>
-              <VideoAnalysisStage
-                lift={state.barLift === 'clean' || state.barLift === 'jerk' || state.barLift === 'snatch' ? (state.barLift as any) : 'squat'}
-                title={`Видео-разбор: ${state.barLift === 'snatch' ? 'Рывок' : state.barLift === 'clean' ? 'Взятие' : state.barLift === 'jerk' ? 'Толчок' : 'Тяга'}`}
-                subtitle="Боковая камера 30+ fps · линии, углы тяги/подседа и цветная траектория"
-                captureLabel="Снять / разобрать подход"
-                onAnalyzed={(m) => {
+              <VideoHubLinkCard
+                sport="wl"
+                lift={state.barLift}
+                returnTab="wl_diagnostics_hub"
+                returnLabel="ТА-диагностику"
+                onSyncResult={(r) => {
                   setState(s => ({
                     ...s,
-                    xLoopCm: m.barXLoopCm != null ? String(m.barXLoopCm) : s.xLoopCm,
-                    yMaxCm: m.romCm != null ? String(m.romCm) : s.yMaxCm,
-                    peakVelMs: m.barVelocity != null ? String(m.barVelocity) : s.peakVelMs,
+                    xLoopCm: r.barXLoopCm != null ? String(r.barXLoopCm) : s.xLoopCm,
+                    yMaxCm: r.romCm != null ? String(r.romCm) : s.yMaxCm,
+                    peakVelMs: r.barVelocity != null ? String(r.barVelocity) : s.peakVelMs,
                   }));
-                  if (m.frames?.length) {
-                    const pts = m.frames
-                      .filter(f => f.barSmooth || f.barNorm)
-                      .map(f => {
-                        const b = (f.barSmooth || f.barNorm)!;
-                        const cm = m.cmPerPx || 0.25;
-                        const vw = m.videoSize?.w || 360;
-                        const vh = m.videoSize?.h || 640;
-                        return { t: f.t, x: b.x * vw * cm, y: (1 - b.y) * vh * cm };
-                      });
-                    if (pts.length >= 2) {
-                      const saved = analyzeBarTracking(pts);
-                      if (saved) saveBarTracking(saved);
-                    }
-                  }
                 }}
               />
             </div>

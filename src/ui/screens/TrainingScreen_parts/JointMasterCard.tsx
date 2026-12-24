@@ -12,7 +12,7 @@ import { JOINTS, jointLoadDiagnosis, type JointId } from '../../../engines/pro/j
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import { getProfile } from '../../../core/profile-manager';
 import type { Lift } from '../../../engines/lms/weakpoint-pl';
-import { VideoCaptureCard } from './VideoCaptureCard';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { distributeWeeklyLoad } from '../../../engines/orthopedic-load-engines';
 import { applyToPlanner } from './planner-bridge';
 import { JointJsiCalculatorCard } from './JointJsiCalculatorCard';
@@ -756,14 +756,17 @@ export const JointMasterCard: React.FC = () => {
           <section id="sec-video" ref={(el) => { sectionRefs.current['sec-video'] = el; }} style={{ scrollMarginTop: 56 }}>
             <div style={{ ...CARD, borderLeft: '3px solid var(--warning, #ffa502)' }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #ffa502)', marginBottom: 6 }}>5 · Видео-гид ракурса</div>
-              <VideoCaptureCard
-                lift={lift as Lift}
-                onResult={(r) => {
+              <VideoHubLinkCard
+                sport="ortho"
+                lift={lift}
+                returnTab="joints_ortho"
+                returnLabel="Суставы и ортопедию"
+                onSyncResult={(r) => {
                   if (r.measured) {
                     const parts = [
                       r.barVelocity != null ? `${r.barVelocity.toFixed(2)} м/с` : '',
                       r.barXLoopCm != null ? `xLoop ${r.barXLoopCm} см` : '',
-                      r.elbowAvgDeg > 0 ? `локти ${r.elbowAvgDeg}°` : '',
+                      r.elbowAvgDeg != null && r.elbowAvgDeg > 0 ? `локти ${r.elbowAvgDeg}°` : '',
                       r.stickingPhase ? `срыв: ${r.stickingPhase}` : '',
                     ].filter(Boolean);
                     setVideoNote(`🎥 Видео разобрано: ${parts.join(' · ')}`);

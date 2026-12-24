@@ -5,7 +5,8 @@
  * Использует pro/vbt.engine. Питается от хаба (snapshot).
  */
 import React, { useMemo, useState, useEffect } from 'react';
-import { VideoAnalysisStage } from './VideoAnalysisStage';
+import { VideoHubLinkCard } from './VideoHubLinkCard';
+import { readLatestVideoHubResult } from '../../../engines/cv/video-hub-bridge';
 import {
   LOAD_VELOCITY_PROFILE,
   INTENT_ZONES,
@@ -282,27 +283,31 @@ export const VBTCalcTab: React.FC<Props> = ({ snapshot, onHubPatch }) => {
       {/* Видео-захват VBT и импорт последнего замера */}
       <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>📹 Скорость с камеры (BlazePose / Bar Path PRO)</div>
-        <VideoAnalysisStage
-          lift={lift === 'row' ? 'bench' : (lift as Lift)}
-          title={`VBT-разбор: ${LIFT_RU[lift]}`}
-          subtitle="Авто-замер скорости по повторам, ROM и потери скорости %"
-          captureLabel="Снять / разобрать подход"
-          onAnalyzed={(m) => {
-            if (m.meanConcentricMs != null) setMeasuredVelocity(m.meanConcentricMs);
-            else if (m.barVelocity != null) setMeasuredVelocity(m.barVelocity);
-            const repVs = (m.reps ?? [])
-              .map((r) => r.meanConcentricMs ?? r.peakConcentricMs)
-              .filter((v): v is number => v != null && v > 0.05);
-            if (repVs.length >= 2) {
-              setVelocitiesStr(repVs.map((v) => v.toFixed(2)).join(', '));
-            } else if (m.barVelocity != null) {
-              setVelocitiesStr(m.barVelocity.toFixed(2));
+        <VideoHubLinkCard
+          sport="vbt"
+          lift={lift === 'row' ? 'bench' : lift}
+          returnTab="strength_analysis"
+          returnLabel="Анализ силы (VBT)"
+          onSyncResult={(r) => {
+            if (r.meanConcentricMs != null) setMeasuredVelocity(r.meanConcentricMs);
+            else if (r.barVelocity != null) setMeasuredVelocity(r.barVelocity);
+            if (r.repVelocities && r.repVelocities.length >= 2) {
+              setVelocitiesStr(r.repVelocities.map((v) => v.toFixed(2)).join(', '));
+            } else if (r.barVelocity != null) {
+              setVelocitiesStr(r.barVelocity.toFixed(2));
             }
           }}
         />
         <button
           type="button"
           onClick={() => {
+            const latest = readLatestVideoHubResult('vbt') || readLatestVideoHubResult();
+            if (latest?.measured && (latest.meanConcentricMs != null || latest.barVelocity != null)) {
+              const v = latest.meanConcentricMs ?? latest.barVelocity!;
+              setMeasuredVelocity(Number(v));
+              setVelocitiesStr(latest.repVelocities && latest.repVelocities.length >= 2 ? latest.repVelocities.map((x) => x.toFixed(2)).join(', ') : String(v));
+              return;
+            }
             try {
               const raw = JSON.parse(localStorage.getItem('he_cv_reports') || '[]');
               const list = Array.isArray(raw) ? raw : [];

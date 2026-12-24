@@ -86,15 +86,10 @@ beforeEach(() => {
 });
 
 describe('карточка в хабе (АПК)', () => {
-  it('системная камера через input capture, галерея и ракурсы', () => {
+  it('карточка ссылки в единый Видео-хаб PRO и переключатель ракурсов', () => {
     goScreening();
-    expect(document.querySelector('[data-bb="pose-capture"]')).not.toBeNull();
-    const cam = document.querySelector('[data-bb="pose-camera"] input[type="file"]') as HTMLInputElement;
-    expect(cam).not.toBeNull();
-    expect(cam.getAttribute('accept')).toContain('video');
-    // АПК-путь: камера телефона, а не getUserMedia (в WebView он часто недоступен)
-    expect(cam.getAttribute('capture')).toBe('environment');
-    expect(document.querySelector('[data-bb="pose-gallery"] input[type="file"]')).not.toBeNull();
+    expect(document.querySelector('[data-video-hub-link="bb"]')).not.toBeNull();
+    expect(document.querySelector('[data-video-hub-open="bb"]')).not.toBeNull();
     expect(document.querySelector('[data-bb="pose-view-front"]')?.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(document.querySelector('[data-bb="pose-view-side"]') as HTMLElement);
     expect(document.querySelector('[data-bb="pose-view-side"]')?.getAttribute('aria-pressed')).toBe('true');

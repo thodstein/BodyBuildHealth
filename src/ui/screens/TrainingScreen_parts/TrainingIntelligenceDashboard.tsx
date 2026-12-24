@@ -211,6 +211,14 @@ export default function TrainingIntelligenceDashboard(p: Props) {
         color: 'var(--accent-purple, #a78bfa)',
         tools: [
           {
+            icon: '📹',
+            label: 'Видео-лаборатория PRO',
+            desc: 'Единый видео-инструмент для всех видов спорта: скелет, углы, ZNCC-трек блина, VBT e1RM, ЦМ/баланс, сравнение и экспорт',
+            tab: 'video_lab_hub' as any,
+            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
+            badge: badges.video_lab_hub,
+          },
+          {
             icon: '⭐',
             label: 'Качество',
             desc: '0-100 + MEV/MAV/MRV, проверка программы и авто-лечение',
@@ -221,7 +229,7 @@ export default function TrainingIntelligenceDashboard(p: Props) {
           {
             icon: '🔬',
             label: 'Диагностика',
-            desc: 'Мастер движения 12 лифтов + видео + срывы (дневник)',
+            desc: 'Мастер движения 12 лифтов + срывы + VBT (дневник)',
             tab: 'diagnostics_hub' as any,
             sports: ['all', 'bb', 'pl', 'wl', 'sm'],
           },

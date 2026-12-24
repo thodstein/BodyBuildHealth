@@ -53,42 +53,24 @@ const openWristTab = () => {
 };
 
 describe('карточка «видео → углы» в арм-хабе', () => {
-  it('рендерится в табе Кисть/Ротация: файловый input (video/*) и кнопка анализа', () => {
+  it('рендерится в табе Кисть/Ротация: ссылка на единый Видео-хаб PRO без локального дубля видео', () => {
     openWristTab();
-    const card = document.querySelector('[data-arm="pose-video"]') as HTMLElement;
+    const card = document.querySelector('[data-video-hub-link="arm"]') as HTMLElement;
     expect(card).not.toBeNull();
-    const input = card.querySelector('input[type="file"]') as HTMLInputElement;
-    expect(input).not.toBeNull();
-    expect(input.getAttribute('accept')).toContain('video');
-    const btn = card.querySelector('[data-arm="pose-analyze"]') as HTMLButtonElement;
-    expect(btn).not.toBeNull();
-    expect(btn.textContent).toContain('Анализировать углы');
-    // без файла кнопка честно выключена — анализ нечего запускать
-    expect(btn.disabled).toBe(true);
-    // АПК: никаких нативных <select>/checkbox в карточке
-    expect(card.querySelector('select')).toBeNull();
-    expect(card.querySelector('input[type="checkbox"]')).toBeNull();
+    const openBtn = card.querySelector('[data-video-hub-open="arm"]') as HTMLButtonElement;
+    expect(openBtn).not.toBeNull();
+    expect(card.querySelector('input[type="file"]')).toBeNull();
   });
 
-  it('выбор файла → анализ без модели: «не удалось распознать», без падения и без цифр', async () => {
+  it('кнопка открывает единый video_lab_hub с контекстом arm', () => {
+    const dispatched: CustomEvent[] = [];
+    const onOpen = (e: Event) => dispatched.push(e as CustomEvent);
+    window.addEventListener('training-open-tab', onOpen);
     openWristTab();
-    const card = document.querySelector('[data-arm="pose-video"]') as HTMLElement;
-    const input = card.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: { files: [new File(['x'], 'arm-press.mp4', { type: 'video/mp4' })] },
-    });
-    const video = card.querySelector('[data-arm="pose-el"]') as HTMLVideoElement;
-    expect(video).not.toBeNull();
-    expect(video.getAttribute('src')).toMatch(/^blob:/);
-    const btn = card.querySelector('[data-arm="pose-analyze"]') as HTMLButtonElement;
-    expect(btn.disabled).toBe(false);
-
-    fireEvent.click(btn);
-    await waitFor(() =>
-      expect(card.querySelector('[data-arm="pose-status"]')?.textContent || '').toContain('не удалось распознать'),
-    );
-    // никакого результата «на глазок»: модели нет — градусов нет
-    expect(card.querySelector('[data-arm="pose-result"]')).toBeNull();
+    const openBtn = document.querySelector('[data-video-hub-open="arm"]') as HTMLButtonElement;
+    fireEvent.click(openBtn);
+    expect(dispatched.some((e) => e.detail?.tab === 'video_lab_hub')).toBe(true);
+    window.removeEventListener('training-open-tab', onOpen);
   });
 
   it('итог разбора: диапазоны плеча/локтя/кисти и «кадров: n» без файла — из сводки', () => {
