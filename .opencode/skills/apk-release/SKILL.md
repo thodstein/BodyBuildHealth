@@ -10,8 +10,13 @@ description: Release via GitHub Actions — Android APK (keystore) and iOS IPA (
 - The web app is built by Vite into `dist/`, then Capacitor syncs it into `android/` and `ios/`.
 - Locally there is **no** `java`, `gradle`, `ANDROID_HOME`, `xcodebuild` or CocoaPods — Android builds only in
   `.github/workflows/android-apk.yml`; iOS only in `.github/workflows/ios-build.yml` (`runs-on: macos-15`).
-- Release APKs are signed only when the keystore secrets exist (see `docs/NATIVE-APP.md` §7). Otherwise the
-  workflow produces a debug APK.
+- Android CI requires the four `ANDROID_*` keystore secrets: the `build` job fails early at
+  `Guard signing secrets` instead of producing an unsigned APK. Debug and release APKs of one run are signed
+  with the same key, so they install over each other.
+- CI APKs carry v2/v3 signatures only (no `META-INF/*.RSA`), so `keytool -printcert -jarfile` prints nothing.
+  Verify with `"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs <apk>`. Known cert:
+  `CN=Health Engine`, SHA-256 `3e42efa8999f43dacf68b23aa4fc12da13e5e1c18a0eccb0fd95570e3f17739d`
+  (same in v3.0.29 and v3.0.30; created 2026-11-05).
 - The iOS IPA is signed only when Apple secrets exist; otherwise the workflow produces an unsigned IPA
   that is installed via Sideloadly/AltStore. Details: `docs/IOS-APP.md`.
 
@@ -35,8 +40,20 @@ description: Release via GitHub Actions — Android APK (keystore) and iOS IPA (
    `gh workflow run android-apk.yml --ref main -f version=X.Y.Z -f publish=true`
 4. `publish: true` creates the GitHub Release with APK + OTA (live update) assets, but only for a tag ref
    or `main`; `workflow_dispatch` on a branch that is not `main` cannot publish.
-5. Never commit a keystore or secrets; `.gitignore`, `.opencodeignore` and `opencode.json` permissions
+5. Publication gates: `publish` runs only when both `build` and the signed `release` job succeeded
+   (`needs.release.result == 'success'`), refuses to publish without `app-release.apk`, and both artifact
+   jobs run `apksigner verify --print-certs`. A green `build` with a red `release` publishes nothing.
+6. Never commit a keystore or secrets; `.gitignore`, `.opencodeignore` and `opencode.json` permissions
    already block editing `.env*`.
+
+## If android-apk fails before signing
+
+- Ignore the job name `release`; find the failed step with
+  `gh run view <id> --json jobs --jq '.jobs[]|{name,steps:[.steps[]|{name,conclusion}]}'`.
+  `--log-failed` shows `UNKNOWN STEP` plus checkout noise; the real error is at the tail.
+- A failure in `Web build + Capacitor sync` (~1 min, before JDK/SDK) is Vite/TypeScript, not signing. Most often
+  code imports a new file that was never committed (`Could not resolve './x'`). Run `npm run type-check`
+  locally, commit the whole wave (all new modules together), then re-dispatch the workflow.
 
 ## How to release (iOS)
 
