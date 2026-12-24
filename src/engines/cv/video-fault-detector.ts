@@ -8,7 +8,7 @@
 import type { Lift } from '../lms/weakpoint-pl';
 import type { AnalyzedVideoFrame, PoseMetrics } from './pose-engine';
 
-export type FaultSeverity = 'crit' | 'warn' | 'ok';
+export type FaultSeverity = 'crit' | 'warn' | 'info' | 'ok';
 
 export interface TechnicalFault {
   id: string;
@@ -142,6 +142,46 @@ export function analyzeTechnicalFaults(metrics: PoseMetrics, lift: Lift): Techni
         highlightJoints: [11, 12, 23, 24],
       });
     }
+
+    // Фронтальный вальгус коленей.
+    if (metrics.minKneeValgusRatio != null && metrics.minKneeValgusRatio < 0.82) {
+      const worstV = frames.reduce<AnalyzedVideoFrame | null>(
+        (best, f) =>
+          f.kneeValgusRatio != null && (!best || f.kneeValgusRatio < (best.kneeValgusRatio ?? 9)) ? f : best,
+        null,
+      );
+      faults.push({
+        id: 'squat_knee_valgus',
+        title: 'Сведение коленей внутрь (вальгус)',
+        detail: 'Колени смещаются ближе стоп — возрастает нагрузка на связки и снижается мощность.',
+        drill: 'Присед с мини-бэндом над коленями + укрепление средней ягодичной.',
+        severity: metrics.minKneeValgusRatio < 0.72 ? 'crit' : 'warn',
+        atT: worstV?.t ?? reps[0]?.bottomT ?? null,
+        measured: `×${metrics.minKneeValgusRatio.toFixed(2)}`,
+        norm: '≥ ×0.85',
+        highlightJoints: [25, 26, 27, 28],
+      });
+    }
+
+    // Отрыв пятки в нижней точке.
+    if (reps.length > 0 && frames.length >= 4 && deepFrame) {
+      const startF = frames[0];
+      const h0 = activePair(startF, 29, 30);
+      const h1 = activePair(deepFrame, 29, 30);
+      if (h0 && h1 && (h0.visibility ?? 1) >= 0.4 && (h1.visibility ?? 1) >= 0.4 && h0.y - h1.y > 0.025) {
+        faults.push({
+          id: 'squat_heel_lift',
+          title: 'Отрыв пятки внизу',
+          detail: 'Опора смещается на носок в нижней точке — теряется стабильность стопы.',
+          drill: 'Мобильность голеностопа (колено-стена), штангетки или небольшая подкладка под пятку.',
+          severity: 'warn',
+          atT: deepFrame.t,
+          measured: `+${Math.round((h0.y - h1.y) * 100)}%`,
+          norm: 'пятка прижата',
+          highlightJoints: [27, 28, 29, 30],
+        });
+      }
+    }
   }
 
   // ── ЖИМ ЛЁЖА ──
@@ -200,6 +240,25 @@ export function analyzeTechnicalFaults(metrics: PoseMetrics, lift: Lift): Techni
           measured: `${metrics.gripRatio}×`,
           norm: '1.3–1.7×',
           highlightJoints: [15, 16],
+        });
+      }
+    }
+
+    // Соревновательная пауза на груди.
+    if (reps[0]?.pauseSec != null) {
+      if (reps[0].pauseSec >= 0.45) {
+        positives.push(`Уверенная пауза на груди (${reps[0].pauseSec.toFixed(2)} с)`);
+      } else if (reps[0].pauseSec < 0.25 && reps[0].eccentricSec != null && reps[0].eccentricSec > 0.2) {
+        faults.push({
+          id: 'bench_short_pause',
+          title: 'Короткая пауза на груди',
+          detail: 'Для соревновательного жима нужна чёткая остановка грифа на груди без отбива.',
+          drill: 'Для соревновательного жима удерживайте паузу ≥ 0.5 с (Spoto / пауза 1–2 с).',
+          severity: 'info',
+          atT: reps[0].bottomT,
+          measured: `${reps[0].pauseSec.toFixed(2)} с`,
+          norm: '≥ 0.45 с',
+          highlightJoints: [13, 14, 15, 16],
         });
       }
     }
@@ -271,10 +330,46 @@ export function analyzeTechnicalFaults(metrics: PoseMetrics, lift: Lift): Techni
           highlightJoints: [13, 14, 15, 16],
         });
       }
+      const concHips = frames.filter((f) => f.phase === 'concentric' && f.hipDeg != null);
+      if (frames.length >= 6 && concHips.length >= 2) {
+        const maxHip = Math.max(...concHips.map((f) => f.hipDeg!));
+        if (maxHip < 162) {
+          const bestF = concHips.reduce((b, c) => (c.hipDeg! > b.hipDeg! ? c : b), concHips[0]);
+          faults.push({
+            id: 'wl_incomplete_extension',
+            title: 'Неполное разгибание таза в подрыве',
+            detail: 'Таз не раскрывается до конца перед уходом — теряется высота подрыва.',
+            drill: 'Вытягивания с паузой в силовой позиции и высокие тяги до полного раскрытия таза.',
+            severity: 'warn',
+            atT: bestF.t,
+            measured: `таз ${Math.round(maxHip)}°`,
+            norm: '≥ 165°',
+            highlightJoints: [11, 12, 23, 24, 25, 26],
+          });
+        }
+      }
     }
   }
 
-  // ── ОБЩИЕ ПРОВЕРКИ: ТРАЕКТОРИЯ И ПОТЕРЯ СКОРОСТИ ──
+  // ── ОБЩИЕ ПРОВЕРКИ: ПЕРЕКОС ГРИФА, ТРАЕКТОРИЯ И ПОТЕРЯ СКОРОСТИ ──
+  if (metrics.maxBarTiltDeg != null && metrics.maxBarTiltDeg >= 5) {
+    const worstTilt = frames.reduce<AnalyzedVideoFrame | null>(
+      (best, f) =>
+        f.barTiltDeg != null && (!best || Math.abs(f.barTiltDeg) > Math.abs(best.barTiltDeg ?? 0)) ? f : best,
+      null,
+    );
+    faults.push({
+      id: 'bar_tilt_asymmetry',
+      title: 'Асимметричный перекос грифа',
+      detail: 'Одна сторона штанги идёт выше другой — дисбаланс тяги/жима и риск перегрузки.',
+      drill: 'Односторонняя работа (гантели/унилатеральные тяги) и контроль ровного локаута.',
+      severity: metrics.maxBarTiltDeg >= 8 ? 'crit' : 'warn',
+      atT: worstTilt?.t ?? null,
+      measured: `${metrics.maxBarTiltDeg.toFixed(1)}°`,
+      norm: '≤ 4°',
+      highlightJoints: [15, 16, 11, 12],
+    });
+  }
   if (metrics.barXLoopCm != null) {
     const critThr = isBench ? 10 : 6;
     const warnThr = isBench ? 7 : 4;

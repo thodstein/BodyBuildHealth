@@ -2703,13 +2703,19 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                   subtitle="Снимите тягу сбоку — авто-замер углов, скорости и траектории"
                   captureLabel="Снять / разобрать тягу"
                   onAnalyzed={(m) => {
+                    const patch: Partial<typeof diag> = {};
                     if (m.frames?.length) {
                       const elbows = m.frames.map((f) => f.elbowDeg).filter((v): v is number => v != null);
                       if (elbows.length) {
                         const avg = Math.round(elbows.reduce((a, b) => a + b, 0) / elbows.length);
-                        setD({ videoWristDeg: String(avg) });
+                        patch.videoWristDeg = String(avg);
                       }
                     }
+                    if (m.maxBarTiltDeg != null) {
+                      if (m.maxBarTiltDeg >= 6) patch.videoParallelBad = true;
+                      else if (m.maxBarTiltDeg < 4) patch.videoParallelBad = false;
+                    }
+                    if (Object.keys(patch).length > 0) setD(patch);
                   }}
                 />
               </div>

@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   computeContainRect,
   drawCoachMarkups,
+  drawComBalanceOverlay,
   drawGhostSessionPath,
   drawLiveCameraHud,
   drawReferenceGrid,
   drawSquatDepthLine,
+  drawTouchLoupe,
+  drawVelocityVectorAndTilt,
   exportAnnotatedVideo,
   findFrameAtTime,
   velocityColor,
@@ -80,6 +83,9 @@ describe('video-overlay-renderer', () => {
       arc: () => {},
       arcTo: () => {},
       closePath: () => {},
+      clip: () => calls.push('clip'),
+      fillRect: () => {},
+      drawImage: () => {},
       stroke: () => calls.push('stroke'),
       fill: () => calls.push('fill'),
       setLineDash: () => {},
@@ -127,6 +133,15 @@ describe('video-overlay-renderer', () => {
     lm[25] = { x: 0.55, y: 0.68, visibility: 0.9 };
     expect(drawSquatDepthLine(mockCtx, rect, lm, 'left')).toBe(true);
     drawLiveCameraHud(mockCtx, rect, lm, { recording: true, elapsedSec: 12, liveKneeDeg: 90 });
+    expect(drawComBalanceOverlay(mockCtx, rect, { comNorm: { x: 0.5, y: 0.5 }, landmarks: lm })).toBe(true);
+    drawVelocityVectorAndTilt(mockCtx, rect, {
+      barNorm: { x: 0.5, y: 0.4 },
+      barSmooth: { x: 0.5, y: 0.4 },
+      velocityMs: 0.72,
+      barTiltDeg: 5.5,
+      landmarks: lm,
+    });
+    drawTouchLoupe(mockCtx, rect, { x: 0.5, y: 0.5 }, { width: 360, height: 640 } as any, '45 см');
     expect(calls).toContain('stroke');
     expect(calls).toContain('quad');
     expect(calls).toContain('text');

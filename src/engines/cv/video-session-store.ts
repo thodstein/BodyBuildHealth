@@ -19,6 +19,7 @@ export interface VideoProSession {
   lift: Lift;
   label?: string;
   weightKg?: number | null;
+  note?: string;
   score: number;
   grade: TechnicalScorecard['grade'];
   vmax: number | null;
@@ -88,6 +89,7 @@ export function saveVideoSession(input: {
   scorecard: TechnicalScorecard;
   label?: string;
   weightKg?: number | null;
+  note?: string;
 }): VideoProSession {
   const entry: VideoProSession = {
     id: `vs_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -95,6 +97,7 @@ export function saveVideoSession(input: {
     lift: input.lift,
     label: input.label,
     weightKg: input.weightKg ?? null,
+    note: input.note,
     score: input.scorecard.score,
     grade: input.scorecard.grade,
     vmax: input.metrics.barVelocity ?? null,
@@ -129,6 +132,20 @@ export function updateVideoSessionWeight(id: string, weightKg: number | null): v
     const idx = items.findIndex((s) => s.id === id);
     if (idx === -1) return;
     items[idx] = { ...items[idx], weightKg };
+    st.setItem(VIDEO_PRO_SESSIONS_KEY, JSON.stringify(items));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function updateVideoSessionNote(id: string, note: string): void {
+  const st = getStorage();
+  if (!st) return;
+  try {
+    const items = loadVideoSessions();
+    const idx = items.findIndex((s) => s.id === id);
+    if (idx === -1) return;
+    items[idx] = { ...items[idx], note };
     st.setItem(VIDEO_PRO_SESSIONS_KEY, JSON.stringify(items));
   } catch {
     /* ignore */
@@ -180,7 +197,7 @@ export function buildFrameSeriesCsv(
   videoSize: { w: number; h: number },
   cmPerPx = 0.25,
 ): string {
-  const header = 't_s,x_cm,y_cm,velocity_ms,phase,knee_deg,hip_deg,trunk_deg,elbow_deg,ankle_deg';
+  const header = 't_s,x_cm,y_cm,velocity_ms,phase,knee_deg,hip_deg,trunk_deg,elbow_deg,ankle_deg,accel_ms2,bar_tilt_deg,com_x,com_y';
   const rows = frames.map((f) => {
     const b = f.barSmooth ?? f.barNorm;
     const xCm = b ? (b.x * videoSize.w * cmPerPx).toFixed(2) : '';
@@ -197,6 +214,10 @@ export function buildFrameSeriesCsv(
       f.trunkDeg != null ? f.trunkDeg.toFixed(1) : '',
       f.elbowDeg != null ? f.elbowDeg.toFixed(1) : '',
       f.ankleDeg != null ? f.ankleDeg.toFixed(1) : '',
+      f.accelMs2 != null ? f.accelMs2.toFixed(2) : '',
+      f.barTiltDeg != null ? f.barTiltDeg.toFixed(1) : '',
+      f.comNorm ? f.comNorm.x.toFixed(3) : '',
+      f.comNorm ? f.comNorm.y.toFixed(3) : '',
     ].join(',');
   });
   return [header, ...rows].join('\n');

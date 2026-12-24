@@ -760,9 +760,13 @@ export const JointMasterCard: React.FC = () => {
                 lift={lift as Lift}
                 onResult={(r) => {
                   if (r.measured) {
-                    setVideoNote(
-                      `🎥 Видео разобрано: ${r.barVelocity != null ? `${r.barVelocity.toFixed(2)} м/с` : ''}${r.barXLoopCm != null ? ` · xLoop ${r.barXLoopCm} см` : ''}`,
-                    );
+                    const parts = [
+                      r.barVelocity != null ? `${r.barVelocity.toFixed(2)} м/с` : '',
+                      r.barXLoopCm != null ? `xLoop ${r.barXLoopCm} см` : '',
+                      r.elbowAvgDeg > 0 ? `локти ${r.elbowAvgDeg}°` : '',
+                      r.stickingPhase ? `срыв: ${r.stickingPhase}` : '',
+                    ].filter(Boolean);
+                    setVideoNote(`🎥 Видео разобрано: ${parts.join(' · ')}`);
                   }
                 }}
               />

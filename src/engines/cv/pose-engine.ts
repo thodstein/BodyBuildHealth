@@ -41,6 +41,16 @@ export interface AnalyzedVideoFrame {
   ankleDeg: number | null;
   shoulderDeg?: number | null;
   velocityMs: number | null;
+  /** Вертикальное ускорение грифа, м/с². */
+  accelMs2?: number | null;
+  /** Перекос грифа (угол линии запястий к горизонту), °. */
+  barTiltDeg?: number | null;
+  /** Перекос таза к горизонту (фронтальный ракурс), °. */
+  hipTiltDeg?: number | null;
+  /** Отношение ширины коленей к ширине голеностопов (< 0.82 = вальгус). */
+  kneeValgusRatio?: number | null;
+  /** 2D центр масс тела (Winter 2009) в нормализованных координатах 0..1. */
+  comNorm?: { x: number; y: number } | null;
   phase: LiftPhaseLabel;
   /** Активная сторона в боковом ракурсе. */
   activeSide?: 'left' | 'right' | 'both';
@@ -98,6 +108,9 @@ export interface PoseMetrics {
   meanConcentricMs?: number | null;
   velocityLossPct?: number | null;
   romCm?: number | null;
+  maxBarTiltDeg?: number | null;
+  minKneeValgusRatio?: number | null;
+  peakAccelMs2?: number | null;
   frames?: AnalyzedVideoFrame[];
   reps?: RepSummary[];
   videoSize?: { w: number; h: number };
@@ -449,6 +462,57 @@ function extractFrameGeometry(
   }
   const barPx = barNorm ? { x: barNorm.x * w, y: barNorm.y * h } : null;
 
+function computeComNorm(lmks: PoseLandmark[]): { x: number; y: number } | null {
+  const segMean = (ids: number[]) => {
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (const id of ids) {
+      const p = lmks[id];
+      if (visOk(p, 0.25)) {
+        sx += p.x;
+        sy += p.y;
+        n++;
+      }
+    }
+    return n ? { x: sx / n, y: sy / n } : null;
+  };
+  const parts: Array<{ pt: { x: number; y: number } | null; w: number }> = [
+    { pt: segMean([11, 12, 23, 24]), w: 0.58 },
+    { pt: segMean([23, 25, 24, 26]), w: 0.2 },
+    { pt: segMean([25, 27, 26, 28]), w: 0.1 },
+    { pt: segMean([11, 13, 15, 12, 14, 16]), w: 0.12 },
+  ];
+  let wSum = 0;
+  let cx = 0;
+  let cy = 0;
+  let active = 0;
+  for (const part of parts) {
+    if (!part.pt) continue;
+    cx += part.pt.x * part.w;
+    cy += part.pt.y * part.w;
+    wSum += part.w;
+    active++;
+  }
+  if (active < 2 || wSum <= 0) return null;
+  return { x: cx / wSum, y: cy / wSum };
+}
+
+function pairTiltDeg(a: PoseLandmark | undefined, b: PoseLandmark | undefined, w: number, h: number, minDx: number): number | null {
+  if (!visOk(a) || !visOk(b) || Math.abs(b.x - a.x) <= minDx) return null;
+  const dx = Math.abs(b.x - a.x) * w;
+  const dy = (b.y - a.y) * h;
+  return Math.round(((Math.atan2(dy, dx) * 180) / Math.PI) * 10) / 10;
+}
+
+  const barTiltDeg = pairTiltDeg(lWr, rWr, w, h, 0.08);
+  const hipTiltDeg = pairTiltDeg(lHip, rHip, w, h, 0.06);
+  const kneeValgusRatio =
+    visOk(lKnee) && visOk(rKnee) && visOk(lAnkle) && visOk(rAnkle) && Math.abs(lAnkle.x - rAnkle.x) > 0.05
+      ? Math.round((Math.abs(lKnee.x - rKnee.x) / Math.abs(lAnkle.x - rAnkle.x)) * 100) / 100
+      : null;
+  const comNorm = computeComNorm(lmks);
+
   let bridgeVote: boolean | null = null;
   if (visOk(lHip) && visOk(rHip) && visOk(lSh) && visOk(rSh)) {
     bridgeVote = (lHip.y + rHip.y) / 2 < (lSh.y + rSh.y) / 2 + 0.05;
@@ -467,6 +531,11 @@ function extractFrameGeometry(
       ankleDeg,
       shoulderDeg,
       velocityMs: null,
+      accelMs2: null,
+      barTiltDeg,
+      hipTiltDeg,
+      kneeValgusRatio,
+      comNorm,
       phase: 'idle',
       activeSide,
     },
@@ -605,6 +674,18 @@ function segmentAndMeasure(
       const vMs = (dyPx * cmPerPx) / 100 / dt;
       vs[k] = Math.round(vMs * 1000) / 1000;
       frames[validIdx[k]].velocityMs = Math.round(vMs * 100) / 100;
+    }
+  }
+
+  // Вертикальное ускорение (м/с²) по сглаженной скорости.
+  const smVs = smoothSeriesZeroPhase(vs, 1);
+  for (let k = 0; k < validIdx.length; k++) {
+    const k0 = Math.max(0, k - 1);
+    const k1 = Math.min(validIdx.length - 1, k + 1);
+    const dt = frames[validIdx[k1]].t - frames[validIdx[k0]].t;
+    if (dt > 0) {
+      const a = Math.max(-25, Math.min(25, (smVs[k1] - smVs[k0]) / dt));
+      frames[validIdx[k]].accelMs2 = Math.round(a * 100) / 100;
     }
   }
 
@@ -860,6 +941,55 @@ export function estimateRepPowerWatts(
   return { meanW, peakW, vbtZone };
 }
 
+export interface VbtLoadEstimate {
+  meanPowerW: number | null;
+  peakPowerW: number | null;
+  peakForceN: number | null;
+  workJ: number | null;
+  estPct1RM: number | null;
+  est1RMKg: number | null;
+  vbtZone: string | null;
+}
+
+const LVP_TABLE: Record<string, { v100: number; v50: number }> = {
+  bench: { v100: 0.17, v50: 0.86 },
+  incline_press: { v100: 0.17, v50: 0.86 },
+  squat: { v100: 0.3, v50: 0.98 },
+  front_squat: { v100: 0.3, v50: 0.98 },
+  deadlift: { v100: 0.15, v50: 0.8 },
+  sumo: { v100: 0.15, v50: 0.8 },
+  ohp: { v100: 0.2, v50: 0.85 },
+};
+
+/** Комплексная VBT-оценка нагрузки: мощность, сила, работа, %1RM и расчётный 1RM. */
+export function estimateVbtLoadMetrics(
+  lift: Lift,
+  weightKg: number,
+  meanConcentricMs: number | null | undefined,
+  peakConcentricMs: number | null | undefined,
+  romCm?: number | null,
+  peakAccelMs2?: number | null,
+): VbtLoadEstimate {
+  if (!Number.isFinite(weightKg) || weightKg <= 0) {
+    return { meanPowerW: null, peakPowerW: null, peakForceN: null, workJ: null, estPct1RM: null, est1RMKg: null, vbtZone: null };
+  }
+  const { meanW, peakW, vbtZone } = estimateRepPowerWatts(weightKg, meanConcentricMs, peakConcentricMs);
+  const peakForceN = Math.round(weightKg * (9.81 + Math.max(0, Math.min(15, peakAccelMs2 ?? 0))));
+  const workJ = romCm && romCm > 0 ? Math.round(weightKg * 9.81 * (romCm / 100)) : null;
+
+  let estPct1RM: number | null = null;
+  let est1RMKg: number | null = null;
+  if (meanConcentricMs != null && meanConcentricMs >= 0.08 && meanConcentricMs <= 1.4) {
+    const prof = LVP_TABLE[lift as string] ?? { v100: 0.25, v50: 0.9 };
+    const rawPct = 100 - ((meanConcentricMs - prof.v100) / (prof.v50 - prof.v100)) * 50;
+    const pct = Math.max(40, Math.min(102, rawPct));
+    estPct1RM = Math.round(pct);
+    est1RMKg = Math.round((weightKg / (pct / 100)) * 2) / 2;
+  }
+
+  return { meanPowerW: meanW, peakPowerW: peakW, peakForceN, workJ, estPct1RM, est1RMKg, vbtZone };
+}
+
 /**
  * Мгновенный пересчёт всех биомеханических метрик по уже распознанным кадрам
  * (например, когда пользователь сделал 2-точковую калибровку диска 45 см в плеере).
@@ -910,6 +1040,15 @@ export function recomputePoseMetricsFromFrames(
     : null;
   const bridge = bridgeTotal > 0 ? bridgeVotes / bridgeTotal > 0.6 : null;
 
+  const barTilts = seg.frames.map((f) => f.barTiltDeg).filter((v): v is number => v != null);
+  const maxBarTiltDeg = barTilts.length
+    ? Math.round(Math.max(...barTilts.map((v) => Math.abs(v))) * 10) / 10
+    : null;
+  const valgusVals = seg.frames.map((f) => f.kneeValgusRatio).filter((v): v is number => v != null);
+  const minKneeValgusRatio = valgusVals.length ? Math.min(...valgusVals) : null;
+  const accels = seg.frames.map((f) => f.accelMs2).filter((v): v is number => v != null);
+  const peakAccelMs2 = accels.length ? Math.round(Math.max(...accels) * 100) / 100 : null;
+
   const isLowerLift = lift === 'squat' || lift === 'deadlift' || lift === 'sumo';
   return {
     elbowAvgDeg: isLowerLift ? null : elbowAvgDeg,
@@ -929,6 +1068,9 @@ export function recomputePoseMetricsFromFrames(
     meanConcentricMs: seg.meanConcentricMs,
     velocityLossPct: seg.velocityLossPct,
     romCm: seg.romCm,
+    maxBarTiltDeg,
+    minKneeValgusRatio,
+    peakAccelMs2,
     frames: seg.frames,
     reps: seg.reps,
     videoSize,

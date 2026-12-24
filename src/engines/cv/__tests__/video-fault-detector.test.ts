@@ -106,4 +106,82 @@ describe('video-fault-detector', () => {
     expect(sc.faults.some((f) => f.id === 'bar_path_loop_crit')).toBe(true);
     expect(sc.grade).toBe('FIX');
   });
+
+  it('detects bilateral bar tilt, squat knee valgus, short bench pause and WL incomplete extension', () => {
+    const sq = analyzeTechnicalFaults(
+      {
+        elbowAvgDeg: null,
+        gripRatio: null,
+        barVelocity: 0.6,
+        bridge: null,
+        kneeMinDeg: 85,
+        minKneeValgusRatio: 0.7,
+        maxBarTiltDeg: 8.5,
+        frames: [],
+        reps: [],
+      },
+      'squat',
+    );
+    expect(sq.faults.some((f) => f.id === 'squat_knee_valgus')).toBe(true);
+    expect(sq.faults.some((f) => f.id === 'bar_tilt_asymmetry')).toBe(true);
+
+    const bn = analyzeTechnicalFaults(
+      {
+        elbowAvgDeg: 55,
+        gripRatio: 1.45,
+        barVelocity: 0.5,
+        bridge: true,
+        frames: [],
+        reps: [
+          {
+            repIndex: 1,
+            startT: 0,
+            bottomT: 0.8,
+            endT: 1.5,
+            romCm: 42,
+            meanConcentricMs: 0.5,
+            peakConcentricMs: 0.65,
+            velocityLossPct: null,
+            stickingT: null,
+            stickingKneeDeg: null,
+            stickingElbowDeg: null,
+            stickingPhase: null,
+            xLoopCm: 3,
+            eccentricSec: 0.7,
+            pauseSec: 0.1,
+            concentricSec: 0.7,
+          },
+        ],
+      },
+      'bench',
+    );
+    const pauseFault = bn.faults.find((f) => f.id === 'bench_short_pause');
+    expect(pauseFault?.severity).toBe('info');
+    expect(bn.score).toBe(100); // info fault carries zero score penalty
+
+    const wl = analyzeTechnicalFaults(
+      {
+        elbowAvgDeg: null,
+        gripRatio: null,
+        barVelocity: 1.2,
+        bridge: null,
+        frames: Array.from({ length: 6 }, (_, i) => ({
+          t: i * 0.1,
+          landmarks: [],
+          barNorm: null,
+          barPx: null,
+          kneeDeg: 130,
+          hipDeg: 145,
+          trunkDeg: 25,
+          elbowDeg: 170,
+          ankleDeg: 80,
+          velocityMs: 1.1,
+          phase: 'concentric' as const,
+        })),
+        reps: [],
+      },
+      'snatch' as any,
+    );
+    expect(wl.faults.some((f) => f.id === 'wl_incomplete_extension')).toBe(true);
+  });
 });

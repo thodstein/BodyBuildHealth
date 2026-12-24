@@ -6,6 +6,7 @@ import {
   deleteVideoSession,
   loadVideoSessions,
   saveVideoSession,
+  updateVideoSessionNote,
   updateVideoSessionWeight,
 } from '../video-session-store';
 import type { AnalyzedVideoFrame } from '../pose-engine';
@@ -40,7 +41,9 @@ describe('video-session-store', () => {
     expect(loadVideoSessions().length).toBe(2);
     expect(loadVideoSessions('squat').length).toBe(1);
     updateVideoSessionWeight(s1.id, 152.5);
+    updateVideoSessionNote(s1.id, 'Глубина отличная');
     expect(loadVideoSessions('squat')[0].weightKg).toBe(152.5);
+    expect(loadVideoSessions('squat')[0].note).toBe('Глубина отличная');
     deleteVideoSession(s1.id);
     expect(loadVideoSessions('squat').length).toBe(0);
   });
@@ -75,7 +78,7 @@ describe('video-session-store', () => {
     ];
     const csv = buildFrameSeriesCsv(frames, { w: 360, h: 640 }, 0.25);
     const lines = csv.split('\n');
-    expect(lines[0]).toBe('t_s,x_cm,y_cm,velocity_ms,phase,knee_deg,hip_deg,trunk_deg,elbow_deg,ankle_deg');
+    expect(lines[0]).toBe('t_s,x_cm,y_cm,velocity_ms,phase,knee_deg,hip_deg,trunk_deg,elbow_deg,ankle_deg,accel_ms2,bar_tilt_deg,com_x,com_y');
     expect(lines[1]).toContain('0.500,45.00,96.00,0.420,concentric,95.0,88.0,32.0,,72.0');
   });
 });

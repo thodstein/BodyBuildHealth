@@ -43,6 +43,8 @@ export interface OverlayLayerFlags {
   grid?: boolean;
   depthLine?: boolean;
   ghostSession?: boolean;
+  comBalance?: boolean;
+  velocityVector?: boolean;
 }
 
 export const DEFAULT_OVERLAY_LAYERS: OverlayLayerFlags = {
@@ -55,6 +57,8 @@ export const DEFAULT_OVERLAY_LAYERS: OverlayLayerFlags = {
   grid: false,
   depthLine: true,
   ghostSession: false,
+  comBalance: false,
+  velocityVector: true,
 };
 
 /** Основные анатомические связи MediaPipe BlazePose (33 точки). */
@@ -896,12 +900,161 @@ export function drawCoachMarkups(
   ctx.restore();
 }
 
+/** 6g. 2D Центр масс тела (Winter 2009) и проекция на середину стопы. */
+export function drawComBalanceOverlay(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  frame: Pick<AnalyzedVideoFrame, 'comNorm' | 'landmarks'>,
+): boolean {
+  if (!frame.comNorm) return false;
+  const com = toPx(rect, frame.comNorm);
+  let footY = rect.y + rect.h - 14;
+  let midfootXNorm: number | null = null;
+  if (frame.landmarks?.length >= 33) {
+    const la = frame.landmarks[27], ra = frame.landmarks[28], lt = frame.landmarks[31], rt = frame.landmarks[32];
+    const pts = [la, ra, lt, rt].filter((p) => visOk(p, 0.25));
+    if (pts.length) {
+      footY = rect.y + Math.max(...pts.map((p) => p.y)) * rect.h;
+      midfootXNorm = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+    }
+  }
+  const balanced = midfootXNorm != null ? Math.abs(frame.comNorm.x - midfootXNorm) <= 0.045 : true;
+  const col = balanced ? '#10b981' : '#f59e0b';
+
+  ctx.save();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(com.x, com.y);
+  ctx.lineTo(com.x, footY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Классический чёрно-белый/цветной маркер ЦМ.
+  ctx.fillStyle = col;
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(com.x, com.y, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#0b0f14';
+  ctx.beginPath();
+  ctx.moveTo(com.x, com.y);
+  ctx.arc(com.x, com.y, 6.5, 0, Math.PI / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(com.x, com.y);
+  ctx.arc(com.x, com.y, 6.5, Math.PI, Math.PI * 1.5);
+  ctx.closePath();
+  ctx.fill();
+
+  drawPill(ctx, balanced ? 'ЦМ ✓' : 'ЦМ →', com.x, footY - 10, col, 9.5);
+  ctx.restore();
+  return balanced;
+}
+
+/** 6h. Вектор мгновенной скорости грифа и линия перекоса (симметрия L/R). */
+export function drawVelocityVectorAndTilt(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  frame: Pick<AnalyzedVideoFrame, 'barSmooth' | 'barNorm' | 'velocityMs' | 'barTiltDeg' | 'landmarks'>,
+): void {
+  ctx.save();
+  const anchor = frame.barSmooth || frame.barNorm;
+  if (anchor && frame.velocityMs != null && Math.abs(frame.velocityMs) >= 0.12) {
+    const p0 = toPx(rect, anchor);
+    const lenPx = Math.max(16, Math.min(72, Math.abs(frame.velocityMs) * 58));
+    const dir = frame.velocityMs > 0 ? -1 : 1; // вверх = экранный Y минус
+    const p1 = { x: p0.x, y: p0.y + dir * lenPx };
+    const col = frame.velocityMs > 0 ? (frame.velocityMs >= 0.6 ? C_OK : C_MID) : 'rgba(148,163,184,0.85)';
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p1.x - 6, p1.y - dir * 10);
+    ctx.lineTo(p1.x + 6, p1.y - dir * 10);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (frame.barTiltDeg != null && Math.abs(frame.barTiltDeg) >= 2.5 && frame.landmarks?.length >= 17) {
+    const lw = frame.landmarks[15];
+    const rw = frame.landmarks[16];
+    if (visOk(lw, 0.25) && visOk(rw, 0.25)) {
+      const a = toPx(rect, lw);
+      const b = toPx(rect, rw);
+      const col = Math.abs(frame.barTiltDeg) >= 6 ? C_SLOW : C_MID;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      drawPill(ctx, `Перекос ${Math.abs(frame.barTiltDeg).toFixed(1)}°`, (a.x + b.x) / 2, (a.y + b.y) / 2 - 16, col, 9.5);
+    }
+  }
+  ctx.restore();
+}
+
+/** 6i. Круглая зум-лупа для точной калибровки диска и захвата центра блина. */
+export function drawTouchLoupe(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  focusNorm: { x: number; y: number },
+  sourceEl: HTMLVideoElement | HTMLCanvasElement,
+  label?: string,
+): void {
+  const r = 40;
+  const lx = rect.x + r + 12;
+  const ly = rect.y + r + 12;
+  const sw = sourceEl instanceof HTMLVideoElement ? sourceEl.videoWidth || rect.w : sourceEl.width || rect.w;
+  const sh = sourceEl instanceof HTMLVideoElement ? sourceEl.videoHeight || rect.h : sourceEl.height || rect.h;
+  const cropR = Math.max(18, Math.min(sw, sh) * 0.08);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(lx, ly, r, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#000';
+  ctx.fillRect(lx - r, ly - r, r * 2, r * 2);
+  try {
+    ctx.drawImage(sourceEl, focusNorm.x * sw - cropR, focusNorm.y * sh - cropR, cropR * 2, cropR * 2, lx - r, ly - r, r * 2, r * 2);
+  } catch { /* ignore */ }
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(lx - 10, ly);
+  ctx.lineTo(lx + 10, ly);
+  ctx.moveTo(lx, ly - 10);
+  ctx.lineTo(lx, ly + 10);
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(lx, ly, r, 0, Math.PI * 2);
+  ctx.stroke();
+  if (label) drawPill(ctx, label, lx, ly + r + 12, '#fbbf24', 9.5);
+  ctx.restore();
+}
+
 function mirrorFrameX(f: AnalyzedVideoFrame): AnalyzedVideoFrame {
   return {
     ...f,
     landmarks: f.landmarks.map((p) => ({ ...p, x: 1 - p.x })),
     barNorm: f.barNorm ? { x: 1 - f.barNorm.x, y: f.barNorm.y } : null,
     barSmooth: f.barSmooth ? { x: 1 - f.barSmooth.x, y: f.barSmooth.y } : f.barSmooth,
+    comNorm: f.comNorm ? { x: 1 - f.comNorm.x, y: f.comNorm.y } : f.comNorm,
+    barTiltDeg: f.barTiltDeg != null ? -f.barTiltDeg : f.barTiltDeg,
+    hipTiltDeg: f.hipTiltDeg != null ? -f.hipTiltDeg : f.hipTiltDeg,
   };
 }
 
@@ -954,6 +1107,8 @@ export function renderAnalysisOverlay(
     ghostTrail?: Array<{ x: number; y: number }>;
     /** Отражает координаты скелета, траектории и разметки по X (текст остаётся читаемым). */
     mirror?: boolean;
+    /** Текущая позиция указателя (0..1) для живой зум-лупы в режимах калибровки / трека блина. */
+    hoverNorm?: { x: number; y: number } | null;
     /** Если true — не очищает canvas (нужно при прожиге поверх кадра видео). */
     skipClear?: boolean;
   },
@@ -992,6 +1147,12 @@ export function renderAnalysisOverlay(
       drawFullPath: opts?.drawFullPath,
     });
   }
+  if (layers.velocityVector && frame) {
+    drawVelocityVectorAndTilt(ctx, rect, frame);
+  }
+  if (layers.comBalance && frame) {
+    drawComBalanceOverlay(ctx, rect, frame);
+  }
   if (layers.skeleton && frame?.landmarks?.length) {
     drawSkeletonOverlay(ctx, rect, frame.landmarks, { highlightJoints: opts?.highlightJoints });
   }
@@ -1006,8 +1167,73 @@ export function renderAnalysisOverlay(
   }
   if (useCalibP1 || useCalibP2) {
     drawCalibrationRuler(ctx, rect, useCalibP1, useCalibP2, opts?.calibCm ?? 45, opts?.sourceEl);
+  } else if (opts?.hoverNorm && opts?.sourceEl) {
+    const focus = mir ? { x: 1 - opts.hoverNorm.x, y: opts.hoverNorm.y } : opts.hoverNorm;
+    drawTouchLoupe(ctx, rect, focus, opts.sourceEl);
   }
   return rect;
+}
+
+/** 7b. Экспорт одного текущего стоп-кадра с полным оверлеем (PNG высокого разрешения). */
+export async function renderCurrentFramePng(
+  video: HTMLVideoElement,
+  frames: AnalyzedVideoFrame[],
+  reps: RepSummary[],
+  layers: OverlayLayerFlags,
+  currentTime: number,
+  opts?: {
+    title?: string;
+    cue?: string | null;
+    markups?: CoachMarkup[];
+    highlightJoints?: number[];
+    ghostTrail?: Array<{ x: number; y: number }>;
+    mirror?: boolean;
+    maxDim?: number;
+  },
+): Promise<Blob | null> {
+  if (!video || typeof document === 'undefined') return null;
+  const vw = video.videoWidth || 360;
+  const vh = video.videoHeight || 640;
+  const maxDim = opts?.maxDim ?? 1080;
+  const scale = Math.min(1, maxDim / Math.max(vw, vh));
+  const w = Math.max(2, Math.round(vw * scale));
+  const h = Math.max(2, Math.round(vh * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  try {
+    if (opts?.mirror) {
+      ctx.save();
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, w, h);
+      ctx.restore();
+    } else {
+      ctx.drawImage(video, 0, 0, w, h);
+    }
+  } catch {
+    ctx.fillStyle = '#0b0f14';
+    ctx.fillRect(0, 0, w, h);
+  }
+  renderAnalysisOverlay(ctx, w, h, w, h, frames, currentTime, layers, {
+    reps,
+    title: opts?.title,
+    cue: opts?.cue,
+    markups: opts?.markups,
+    highlightJoints: opts?.highlightJoints,
+    ghostTrail: opts?.ghostTrail,
+    mirror: opts?.mirror,
+    skipClear: true,
+  });
+  return new Promise<Blob | null>((resolve) => {
+    try {
+      canvas.toBlob((blob) => resolve(blob), 'image/png');
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 /**

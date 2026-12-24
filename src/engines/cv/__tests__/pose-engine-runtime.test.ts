@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   estimateRepPowerWatts,
+  estimateVbtLoadMetrics,
   nextPoseTimestampMs,
   resetPoseLandmarkerForTest,
   recomputePoseMetricsFromFrames,
@@ -153,5 +154,46 @@ describe('pose-engine runtime & biomechanics', () => {
 
     const bad = estimateRepPowerWatts(0, 0.8, 1.1);
     expect(bad).toEqual({ meanW: null, peakW: null, vbtZone: null });
+  });
+
+  it('recomputePoseMetricsFromFrames aggregates peakAccelMs2, maxBarTiltDeg and minKneeValgusRatio', () => {
+    const videoSize = { w: 360, h: 640 };
+    const frames: AnalyzedVideoFrame[] = Array.from({ length: 12 }, (_, i) => {
+      const t = i * 0.1;
+      const p = Math.sin((Math.PI * i) / 11);
+      return {
+        t,
+        landmarks: makeLandmarks({ 11: { x: 0.5, y: 0.2 + 0.35 * p } }),
+        barNorm: { x: 0.5, y: 0.2 + 0.35 * p },
+        barPx: { x: 180, y: 128 + 224 * p },
+        kneeDeg: Math.round(170 - 85 * p),
+        hipDeg: 120,
+        trunkDeg: 25,
+        elbowDeg: null,
+        ankleDeg: 75,
+        barTiltDeg: i === 5 ? 6.4 : 1.2,
+        kneeValgusRatio: i === 6 ? 0.74 : 0.96,
+        comNorm: { x: 0.5, y: 0.52 },
+        velocityMs: null,
+        phase: 'idle',
+        activeSide: 'left',
+      };
+    });
+    const m = recomputePoseMetricsFromFrames(frames, 'squat', videoSize, { calibrationCmPerPx: 0.25 });
+    expect(m.maxBarTiltDeg).toBe(6.4);
+    expect(m.minKneeValgusRatio).toBe(0.74);
+    expect(m.peakAccelMs2).not.toBeNull();
+    expect(m.frames![5].accelMs2).not.toBeNull();
+  });
+
+  it('estimateVbtLoadMetrics computes power, force, work, %1RM and e1RM', () => {
+    const v = estimateVbtLoadMetrics('bench', 100, 0.515, 0.7, 45, 2.5);
+    expect(v.meanPowerW).toBe(Math.round(100 * 9.81 * 0.515));
+    expect(v.peakPowerW).toBe(Math.round(100 * 9.81 * 0.7));
+    expect(v.peakForceN).toBe(Math.round(100 * (9.81 + 2.5)));
+    expect(v.workJ).toBe(Math.round(100 * 9.81 * 0.45));
+    expect(v.estPct1RM).toBe(75);
+    expect(v.est1RMKg).toBe(133.5);
+    expect(v.vbtZone).toBe('Макс. сила');
   });
 });

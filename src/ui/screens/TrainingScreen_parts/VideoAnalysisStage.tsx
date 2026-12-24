@@ -23,7 +23,7 @@ import { createPortal } from 'react-dom';
 import type { Lift } from '../../../engines/lms/weakpoint-pl';
 import {
   analyzeVideoWithWorker,
-  estimateRepPowerWatts,
+  estimateVbtLoadMetrics,
   getPoseLandmarker,
   interpretMetrics,
   jointAngleDeg,
@@ -41,6 +41,7 @@ import {
   exportAnnotatedVideo,
   findFrameAtTime,
   renderAnalysisOverlay,
+  renderCurrentFramePng,
   renderKeyframesSummaryPng,
   type CoachMarkup,
   type OverlayLayerFlags,
@@ -59,6 +60,7 @@ import {
   deleteVideoSession,
   loadVideoSessions,
   saveVideoSession,
+  updateVideoSessionNote,
   updateVideoSessionWeight,
   type VideoProSession,
 } from '../../../engines/cv/video-session-store';
@@ -179,6 +181,9 @@ export function VideoAnalysisStage({
 
   const [metrics, setMetrics] = useState<PoseMetrics | null>(null);
   const [weightKg, setWeightKg] = useState<string>('');
+  const [coachNote, setCoachNote] = useState<string>('');
+  const [chartMode, setChartMode] = useState<'vel' | 'accel' | 'xy'>('vel');
+  const [hoverNorm, setHoverNorm] = useState<{ x: number; y: number } | null>(null);
   const [layers, setLayers] = useState<OverlayLayerFlags>(DEFAULT_OVERLAY_LAYERS);
   const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(1);
 
@@ -422,6 +427,7 @@ export function VideoAnalysisStage({
         draftMarkupPts,
         ghostTrail: ghostSession?.trail,
         mirror: mirrored,
+        hoverNorm: calibrating || plateMode ? hoverNorm : null,
       });
       ctx.restore();
     },
@@ -437,6 +443,7 @@ export function VideoAnalysisStage({
       draftMarkupPts,
       frames,
       ghostSession?.trail,
+      hoverNorm,
       isLiveCam,
       isRecording,
       layers,
@@ -568,6 +575,7 @@ export function VideoAnalysisStage({
           scorecard: sc,
           label: fileName,
           weightKg: Number.isFinite(wNum) && wNum > 0 ? wNum : null,
+          note: coachNote.trim() || undefined,
         });
         activeSessionIdRef.current = saved.id;
         setSessions(loadVideoSessions(lift));
@@ -781,8 +789,11 @@ export function VideoAnalysisStage({
   };
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingPenRef.current.active || markupTool !== 'pen') return;
     const pt = normPointFromClient(e.clientX, e.clientY);
+    if (calibrating || plateMode) {
+      setHoverNorm(pt);
+    }
+    if (!drawingPenRef.current.active || markupTool !== 'pen') return;
     if (!pt) return;
     const pts = drawingPenRef.current.pts;
     const last = pts[pts.length - 1];
@@ -912,6 +923,26 @@ export function VideoAnalysisStage({
     if (refVideoRef.current) refVideoRef.current.playbackRate = s;
   };
 
+  const handleExportFramePng = async () => {
+    const v = videoRef.current;
+    if (!v || !frames.length) return;
+    setExportMsg('Сохранение снимка текущего кадра…');
+    const blob = await renderCurrentFramePng(v, frames, reps, layers, curTime, {
+      title: title || `Кадр: ${lift}`,
+      cue,
+      markups,
+      highlightJoints: activeFault?.highlightJoints,
+      ghostTrail: layers.ghostSession ? ghostSession?.trail : undefined,
+      mirror: mirrored,
+    });
+    if (!blob) {
+      setExportMsg('Не удалось сохранить PNG кадра.');
+      return;
+    }
+    const outcome = await saveBlobApk(`kadr-${lift}-${Date.now()}.png`, blob);
+    setExportMsg(outcome === 'failed' ? 'Не удалось сохранить PNG кадра.' : 'Снимок кадра сохранён.');
+  };
+
   const handleExportPng = async () => {
     const v = videoRef.current;
     if (!v || !frames.length) return;
@@ -981,15 +1012,27 @@ export function VideoAnalysisStage({
       metrics.barXLoopCm != null ? `xLoop: ${metrics.barXLoopCm} см` : '',
       metrics.romCm != null ? `ROM: ${metrics.romCm} см` : '',
       metrics.velocityLossPct != null ? `Потеря скорости: −${metrics.velocityLossPct}%` : '',
+      metrics.maxBarTiltDeg != null ? `Макс. перекос грифа: ${metrics.maxBarTiltDeg.toFixed(1)}°` : '',
+      vbtStats.meanPowerW != null ? `Мощность: ${vbtStats.meanPowerW} Вт (пик ${vbtStats.peakPowerW ?? '—'} Вт)` : '',
+      vbtStats.est1RMKg != null ? `Оценка 1RM: ${vbtStats.est1RMKg} кг (${vbtStats.estPct1RM}%)` : '',
+      coachNote.trim() ? `Заметка тренера: ${coachNote.trim()}` : '',
       ...scorecard.faults.map((f) => `• ${f.title}: ${f.measured} (норма ${f.norm}) → ${f.drill}`),
     ].filter(Boolean);
     const outcome = await copyOrShareText(lines.join('\n'), title || 'Видео-разбор');
     setExportMsg(outcome === 'failed' ? 'Не удалось скопировать отчёт.' : 'Отчёт скопирован.');
   };
 
-  const powerStats = useMemo(
-    () => estimateRepPowerWatts(parseFloat(weightKg), metrics?.meanConcentricMs, metrics?.barVelocity),
-    [metrics?.barVelocity, metrics?.meanConcentricMs, weightKg],
+  const vbtStats = useMemo(
+    () =>
+      estimateVbtLoadMetrics(
+        lift,
+        parseFloat(weightKg),
+        metrics?.meanConcentricMs,
+        metrics?.barVelocity,
+        metrics?.romCm,
+        metrics?.peakAccelMs2,
+      ),
+    [lift, metrics?.barVelocity, metrics?.meanConcentricMs, metrics?.peakAccelMs2, metrics?.romCm, weightKg],
   );
 
   // Горячие клавиши для десктопа (Esc, Space, ← / →) при открытом полноэкранном разборе.
@@ -1172,6 +1215,7 @@ export function VideoAnalysisStage({
                         onPointerMove={handleCanvasPointerMove}
                         onPointerUp={finishPenStroke}
                         onPointerCancel={finishPenStroke}
+                        onPointerLeave={() => setHoverNorm(null)}
                         style={{
                           position: 'absolute',
                           inset: 0,
@@ -1405,84 +1449,226 @@ export function VideoAnalysisStage({
                         aria-label="Позиция видео"
                         style={{ width: '100%', accentColor: 'var(--accent, #38bdf8)' }}
                       />
-                      {frames.length >= 4 && duration > 0 && (() => {
-                        const W = 320;
-                        const H = 56;
-                        const vs = frames.map((f) => f.velocityMs ?? 0);
-                        const vMax = Math.max(0.4, ...vs.map((v) => Math.abs(v)));
-                        const angs = frames.map((f) => f.kneeDeg ?? f.elbowDeg);
-                        const validAngs = angs.filter((a): a is number => a != null);
-                        const aMin = validAngs.length ? Math.min(...validAngs) : 0;
-                        const aSpan = validAngs.length ? Math.max(10, Math.max(...validAngs) - aMin) : 1;
-                        const xOf = (t: number) => Math.max(0, Math.min(W, (t / duration) * W));
-                        const vyOf = (v: number) => H / 2 - (v / vMax) * (H * 0.42);
-                        const vPath = frames
-                          .map((f, i) => `${i === 0 ? 'M' : 'L'}${xOf(f.t).toFixed(1)},${vyOf(f.velocityMs ?? 0).toFixed(1)}`)
-                          .join(' ');
-                        const aPath = frames
-                          .map((f, i) => {
-                            const a = angs[i];
-                            if (a == null) return '';
-                            const ay = H - 6 - ((a - aMin) / aSpan) * (H - 14);
-                            return `${xOf(f.t).toFixed(1)},${ay.toFixed(1)}`;
-                          })
-                          .filter(Boolean)
-                          .join(' ');
-                        const playX = xOf(curTime);
-                        return (
-                          <svg
-                            data-testid={`${testId}-chart`}
-                            viewBox={`0 0 ${W} ${H}`}
-                            onClick={(ev) => {
-                              const box = ev.currentTarget.getBoundingClientRect();
-                              const frac = Math.max(0, Math.min(1, (ev.clientX - box.left) / Math.max(1, box.width)));
-                              seekTo(frac * duration);
-                            }}
-                            role="img"
-                            aria-label="График скорости и угла по времени"
-                            style={{
-                              width: '100%',
-                              height: 56,
-                              borderRadius: 8,
-                              background: 'var(--surface-0, rgba(0,0,0,0.35))',
-                              borderWidth: 1,
-                              borderStyle: 'solid',
-                              borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
-                              cursor: 'pointer',
-                              display: 'block',
-                            }}
-                          >
-                            <line x1={0} y1={H / 2} x2={W} y2={H / 2} stroke="var(--border-subtle, rgba(255,255,255,0.12))" strokeDasharray="3 3" />
-                            {reps.map((r) => (
-                              <rect
-                                key={r.repIndex}
-                                x={xOf(r.startT)}
-                                y={0}
-                                width={Math.max(2, xOf(r.endT) - xOf(r.startT))}
-                                height={H}
-                                fill="var(--ok-soft, rgba(34,197,94,0.12))"
-                              />
+                      {frames.length >= 4 && duration > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <div style={{ display: 'flex', gap: 4 }} data-testid={`${testId}-chart-tabs`}>
+                            {([
+                              ['vel', 'Скорость / ∠'],
+                              ['accel', 'Ускорение'],
+                              ['xy', 'XY путь (см)'],
+                            ] as const).map(([mode, label]) => (
+                              <button
+                                key={mode}
+                                type="button"
+                                aria-pressed={chartMode === mode}
+                                onClick={() => setChartMode(mode)}
+                                style={chartMode === mode ? { ...BTN_ACTIVE, minHeight: 30, fontSize: 10.5, padding: '3px 8px' } : { ...BTN_BASE, minHeight: 30, fontSize: 10.5, padding: '3px 8px' }}
+                              >
+                                {label}
+                              </button>
                             ))}
-                            {aPath && (
-                              <polyline points={aPath} fill="none" stroke="var(--warning, #f59e0b)" strokeWidth={1.4} opacity={0.85} />
-                            )}
-                            <path d={vPath} fill="none" stroke="var(--accent, #38bdf8)" strokeWidth={2} />
-                            {reps.map(
-                              (r) =>
-                                r.stickingT != null && (
-                                  <circle
-                                    key={`pt-${r.repIndex}`}
-                                    cx={xOf(r.stickingT)}
-                                    cy={vyOf(findFrameAtTime(frames, r.stickingT)?.velocityMs ?? 0)}
-                                    r={3.5}
-                                    fill="var(--danger, #ef4444)"
+                          </div>
+                          {chartMode === 'vel' && (() => {
+                            const W = 320;
+                            const H = 56;
+                            const vs = frames.map((f) => f.velocityMs ?? 0);
+                            const vMax = Math.max(0.4, ...vs.map((v) => Math.abs(v)));
+                            const angs = frames.map((f) => f.kneeDeg ?? f.elbowDeg);
+                            const validAngs = angs.filter((a): a is number => a != null);
+                            const aMin = validAngs.length ? Math.min(...validAngs) : 0;
+                            const aSpan = validAngs.length ? Math.max(10, Math.max(...validAngs) - aMin) : 1;
+                            const xOf = (t: number) => Math.max(0, Math.min(W, (t / duration) * W));
+                            const vyOf = (v: number) => H / 2 - (v / vMax) * (H * 0.42);
+                            const vPath = frames
+                              .map((f, i) => `${i === 0 ? 'M' : 'L'}${xOf(f.t).toFixed(1)},${vyOf(f.velocityMs ?? 0).toFixed(1)}`)
+                              .join(' ');
+                            const aPath = frames
+                              .map((f, i) => {
+                                const a = angs[i];
+                                if (a == null) return '';
+                                const ay = H - 6 - ((a - aMin) / aSpan) * (H - 14);
+                                return `${xOf(f.t).toFixed(1)},${ay.toFixed(1)}`;
+                              })
+                              .filter(Boolean)
+                              .join(' ');
+                            const playX = xOf(curTime);
+                            return (
+                              <svg
+                                data-testid={`${testId}-chart`}
+                                viewBox={`0 0 ${W} ${H}`}
+                                onClick={(ev) => {
+                                  const box = ev.currentTarget.getBoundingClientRect();
+                                  const frac = Math.max(0, Math.min(1, (ev.clientX - box.left) / Math.max(1, box.width)));
+                                  seekTo(frac * duration);
+                                }}
+                                role="img"
+                                aria-label="График скорости и угла по времени"
+                                style={{
+                                  width: '100%',
+                                  height: 56,
+                                  borderRadius: 8,
+                                  background: 'var(--surface-0, rgba(0,0,0,0.35))',
+                                  borderWidth: 1,
+                                  borderStyle: 'solid',
+                                  borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+                                  cursor: 'pointer',
+                                  display: 'block',
+                                }}
+                              >
+                                <line x1={0} y1={H / 2} x2={W} y2={H / 2} stroke="var(--border-subtle, rgba(255,255,255,0.12))" strokeDasharray="3 3" />
+                                {reps.map((r) => (
+                                  <rect
+                                    key={r.repIndex}
+                                    x={xOf(r.startT)}
+                                    y={0}
+                                    width={Math.max(2, xOf(r.endT) - xOf(r.startT))}
+                                    height={H}
+                                    fill="var(--ok-soft, rgba(34,197,94,0.12))"
                                   />
-                                ),
-                            )}
-                            <line x1={playX} y1={0} x2={playX} y2={H} stroke="var(--text, #f8fafc)" strokeWidth={1.6} />
-                          </svg>
-                        );
-                      })()}
+                                ))}
+                                {aPath && (
+                                  <polyline points={aPath} fill="none" stroke="var(--warning, #f59e0b)" strokeWidth={1.4} opacity={0.85} />
+                                )}
+                                <path d={vPath} fill="none" stroke="var(--accent, #38bdf8)" strokeWidth={2} />
+                                {reps.map(
+                                  (r) =>
+                                    r.stickingT != null && (
+                                      <circle
+                                        key={`pt-${r.repIndex}`}
+                                        cx={xOf(r.stickingT)}
+                                        cy={vyOf(findFrameAtTime(frames, r.stickingT)?.velocityMs ?? 0)}
+                                        r={3.5}
+                                        fill="var(--danger, #ef4444)"
+                                      />
+                                    ),
+                                )}
+                                <line x1={playX} y1={0} x2={playX} y2={H} stroke="var(--text, #f8fafc)" strokeWidth={1.6} />
+                              </svg>
+                            );
+                          })()}
+                          {chartMode === 'accel' && (() => {
+                            const W = 320;
+                            const H = 56;
+                            const accs = frames.map((f) => f.accelMs2 ?? 0);
+                            const aMax = Math.max(2, ...accs.map((a) => Math.abs(a)));
+                            const xOf = (t: number) => Math.max(0, Math.min(W, (t / duration) * W));
+                            const yOf = (a: number) => H / 2 - (a / aMax) * (H * 0.42);
+                            const aPath = frames
+                              .map((f, i) => `${i === 0 ? 'M' : 'L'}${xOf(f.t).toFixed(1)},${yOf(f.accelMs2 ?? 0).toFixed(1)}`)
+                              .join(' ');
+                            const playX = xOf(curTime);
+                            return (
+                              <svg
+                                data-testid={`${testId}-accel-chart`}
+                                viewBox={`0 0 ${W} ${H}`}
+                                onClick={(ev) => {
+                                  const box = ev.currentTarget.getBoundingClientRect();
+                                  const frac = Math.max(0, Math.min(1, (ev.clientX - box.left) / Math.max(1, box.width)));
+                                  seekTo(frac * duration);
+                                }}
+                                role="img"
+                                aria-label="График ускорения по времени"
+                                style={{
+                                  width: '100%',
+                                  height: 56,
+                                  borderRadius: 8,
+                                  background: 'var(--surface-0, rgba(0,0,0,0.35))',
+                                  borderWidth: 1,
+                                  borderStyle: 'solid',
+                                  borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+                                  cursor: 'pointer',
+                                  display: 'block',
+                                }}
+                              >
+                                <line x1={0} y1={H / 2} x2={W} y2={H / 2} stroke="var(--border-subtle, rgba(255,255,255,0.12))" strokeDasharray="3 3" />
+                                <path d={aPath} fill="none" stroke="var(--ok, #22c55e)" strokeWidth={2} />
+                                <line x1={playX} y1={0} x2={playX} y2={H} stroke="var(--text, #f8fafc)" strokeWidth={1.6} />
+                              </svg>
+                            );
+                          })()}
+                          {chartMode === 'xy' && (() => {
+                            const valid = frames.filter((f) => f.barSmooth || f.barNorm);
+                            if (valid.length < 2) return null;
+                            const vw = metrics?.videoSize?.w || 360;
+                            const vh = metrics?.videoSize?.h || 640;
+                            const cm = metrics?.cmPerPx || 0.25;
+                            const b0 = (valid[0].barSmooth || valid[0].barNorm)!;
+                            const pts = valid.map((f) => {
+                              const b = (f.barSmooth || f.barNorm)!;
+                              return { t: f.t, x: (b.x - b0.x) * vw * cm, y: (b0.y - b.y) * vh * cm, v: f.velocityMs ?? 0 };
+                            });
+                            const minX = Math.min(-6, ...pts.map((p) => p.x));
+                            const maxX = Math.max(6, ...pts.map((p) => p.x));
+                            const minY = Math.min(...pts.map((p) => p.y));
+                            const maxY = Math.max(minY + 10, ...pts.map((p) => p.y));
+                            const W = 220;
+                            const H = 120;
+                            const pad = 12;
+                            const spanX = Math.max(12, maxX - minX);
+                            const spanY = Math.max(12, maxY - minY);
+                            const sx = (x: number) => pad + ((x - minX) / spanX) * (W - pad * 2);
+                            const sy = (y: number) => H - pad - ((y - minY) / spanY) * (H - pad * 2);
+                            const curF = findFrameAtTime(valid, curTime);
+                            const curB = curF ? (curF.barSmooth || curF.barNorm)! : b0;
+                            const curX = sx((curB.x - b0.x) * vw * cm);
+                            const curY = sy((b0.y - curB.y) * vh * cm);
+                            const poly = pts.map((p) => `${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+                            return (
+                              <svg
+                                data-testid={`${testId}-xymap`}
+                                viewBox={`0 0 ${W} ${H}`}
+                                onClick={(ev) => {
+                                  const box = ev.currentTarget.getBoundingClientRect();
+                                  const gx = ((ev.clientX - box.left) / Math.max(1, box.width)) * W;
+                                  const gy = ((ev.clientY - box.top) / Math.max(1, box.height)) * H;
+                                  let bestT = pts[0].t;
+                                  let bestD = Infinity;
+                                  for (const p of pts) {
+                                    const d = Math.hypot(sx(p.x) - gx, sy(p.y) - gy);
+                                    if (d < bestD) { bestD = d; bestT = p.t; }
+                                  }
+                                  seekTo(bestT);
+                                }}
+                                role="img"
+                                aria-label="2D траектория грифа XY в сантиметрах"
+                                style={{
+                                  width: '100%',
+                                  height: 112,
+                                  borderRadius: 8,
+                                  background: 'var(--surface-0, rgba(0,0,0,0.35))',
+                                  borderWidth: 1,
+                                  borderStyle: 'solid',
+                                  borderColor: 'var(--border-subtle, rgba(255,255,255,0.08))',
+                                  cursor: 'pointer',
+                                  display: 'block',
+                                }}
+                              >
+                                <line x1={sx(0)} y1={0} x2={sx(0)} y2={H} stroke="var(--border-subtle, rgba(255,255,255,0.22))" strokeDasharray="3 3" />
+                                <polyline points={poly} fill="none" stroke="var(--accent, #38bdf8)" strokeWidth={2} />
+                                {reps.map((r) => {
+                                  if (r.stickingT == null) return null;
+                                  const sf = findFrameAtTime(valid, r.stickingT);
+                                  if (!sf) return null;
+                                  const sb = (sf.barSmooth || sf.barNorm)!;
+                                  return (
+                                    <circle
+                                      key={`xy-s-${r.repIndex}`}
+                                      cx={sx((sb.x - b0.x) * vw * cm)}
+                                      cy={sy((b0.y - sb.y) * vh * cm)}
+                                      r={4}
+                                      fill="var(--danger, #ef4444)"
+                                    />
+                                  );
+                                })}
+                                <circle cx={curX} cy={curY} r={4.5} fill="var(--ok, #22c55e)" stroke="var(--text, #f8fafc)" strokeWidth={1.5} />
+                                <text x={6} y={12} fill="var(--text-dim, rgba(248,250,252,0.65))" fontSize={8.5}>
+                                  {`x: ${minX.toFixed(0)}…+${maxX.toFixed(0)} см · y: ${spanY.toFixed(0)} см`}
+                                </text>
+                              </svg>
+                            );
+                          })()}
+                        </div>
+                      )}
                     </div>
 
                     {/* Воспроизведение, шаг кадра, скорость и зум */}
@@ -1606,6 +1792,8 @@ export function VideoAnalysisStage({
                       {layerToggle('plumb', 'Отвес')}
                       {layerToggle('depthLine', 'Глубина')}
                       {layerToggle('grid', 'Сетка')}
+                      {layerToggle('comBalance', 'ЦМ/баланс')}
+                      {layerToggle('velocityVector', 'Вектор v')}
                       {layerToggle('barPath', 'Траектория')}
                       {reps.length >= 2 && layerToggle('compareReps', 'Rep 1 vs N')}
                       <button
@@ -1905,6 +2093,33 @@ export function VideoAnalysisStage({
                             }}
                           />
                         </div>
+                        <input
+                          type="text"
+                          value={coachNote}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setCoachNote(val);
+                            if (activeSessionIdRef.current) {
+                              updateVideoSessionNote(activeSessionIdRef.current, val);
+                              setSessions(loadVideoSessions(lift));
+                            }
+                          }}
+                          placeholder="Заметка тренера по подходу…"
+                          aria-label="Заметка тренера"
+                          style={{
+                            width: '100%',
+                            minHeight: 34,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderStyle: 'solid',
+                            borderColor: 'var(--border-subtle, rgba(255,255,255,0.14))',
+                            background: 'var(--surface-2, rgba(255,255,255,0.05))',
+                            color: 'var(--text, #f8fafc)',
+                            padding: '4px 8px',
+                            fontSize: 11.5,
+                            boxSizing: 'border-box',
+                          }}
+                        />
                         {scorecard.positives.length > 0 && (
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                             {scorecard.positives.map((p) => (
@@ -1999,8 +2214,22 @@ export function VideoAnalysisStage({
                                     ? `${(r.eccentricSec ?? 0).toFixed(1)}/${(r.pauseSec ?? 0).toFixed(1)}/${(r.concentricSec ?? 0).toFixed(1)}`
                                     : '—'}
                                 </td>
-                                <td style={{ padding: '6px', color: 'var(--accent, #38bdf8)' }}>
-                                  {r.stickingT != null ? `${r.stickingT.toFixed(2)}с →` : 'низ →'}
+                                <td style={{ padding: '6px', color: 'var(--accent, #38bdf8)', whiteSpace: 'nowrap' }}>
+                                  {r.stickingT != null ? `${r.stickingT.toFixed(2)}с →` : 'низ →'}{' '}
+                                  <button
+                                    type="button"
+                                    aria-label={`Зациклить повтор ${r.repIndex}`}
+                                    onClick={(ev) => {
+                                      ev.stopPropagation();
+                                      setTrimStart(r.startT);
+                                      setTrimEnd(r.endT);
+                                      setAbLoop(true);
+                                      seekTo(r.startT);
+                                    }}
+                                    style={{ ...BTN_BASE, minHeight: 24, padding: '1px 5px', fontSize: 10 }}
+                                  >
+                                    ↻
+                                  </button>
                                 </td>
                               </tr>
                             ))}
@@ -2027,14 +2256,25 @@ export function VideoAnalysisStage({
                         {metrics.velocityLossPct != null && (
                           <span className="ath-badge ath-num">Δv −{metrics.velocityLossPct}%</span>
                         )}
-                        {powerStats.meanW != null && (
-                          <span className="ath-badge ath-num">Мощность {powerStats.meanW} Вт</span>
+                        {vbtStats.meanPowerW != null && (
+                          <span className="ath-badge ath-num">Мощность {vbtStats.meanPowerW} Вт</span>
                         )}
-                        {powerStats.peakW != null && (
-                          <span className="ath-badge ath-num">Пик {powerStats.peakW} Вт</span>
+                        {vbtStats.peakPowerW != null && (
+                          <span className="ath-badge ath-num">Пик {vbtStats.peakPowerW} Вт</span>
                         )}
-                        {powerStats.vbtZone && (
-                          <span className="ath-badge">{powerStats.vbtZone}</span>
+                        {vbtStats.workJ != null && (
+                          <span className="ath-badge ath-num">Работа {vbtStats.workJ} Дж</span>
+                        )}
+                        {vbtStats.est1RMKg != null && (
+                          <span className="ath-badge ath-num">≈{vbtStats.estPct1RM}% · e1RM {vbtStats.est1RMKg} кг</span>
+                        )}
+                        {vbtStats.vbtZone && (
+                          <span className="ath-badge">{vbtStats.vbtZone}</span>
+                        )}
+                        {metrics.maxBarTiltDeg != null && metrics.maxBarTiltDeg >= 3 && (
+                          <span className="ath-badge ath-num" style={{ color: metrics.maxBarTiltDeg >= 6 ? 'var(--danger, #f87171)' : 'var(--warning, #fbbf24)' }}>
+                            Перекос {metrics.maxBarTiltDeg.toFixed(1)}°
+                          </span>
                         )}
                         {currentFrame?.kneeDeg != null && (
                           <span className="ath-badge ath-num">кол {Math.round(currentFrame.kneeDeg)}°</span>
@@ -2052,6 +2292,14 @@ export function VideoAnalysisStage({
                       >
                         <AthIcon name="cpu" size={14} />
                         Пересчитать
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleExportFramePng()}
+                        disabled={!frames.length}
+                        style={BTN_BASE}
+                      >
+                        PNG кадра
                       </button>
                       <button
                         type="button"

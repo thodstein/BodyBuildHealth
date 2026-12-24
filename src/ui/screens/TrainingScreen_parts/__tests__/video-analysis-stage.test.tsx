@@ -41,7 +41,10 @@ describe('VideoAnalysisStage', () => {
     expect(screen.getAllByText('Отвес').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Глубина')).toBeTruthy();
     expect(screen.getByText('Сетка')).toBeTruthy();
+    expect(screen.getByText('ЦМ/баланс')).toBeTruthy();
+    expect(screen.getByText('Вектор v')).toBeTruthy();
     expect(screen.getByText('Траектория')).toBeTruthy();
+    expect(screen.getByText('PNG кадра')).toBeTruthy();
     expect(screen.getByText('Трек блина')).toBeTruthy();
     expect(screen.getByText('Сравнение')).toBeTruthy();
     expect(screen.getByText('−1f')).toBeTruthy();
