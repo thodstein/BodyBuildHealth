@@ -114,7 +114,10 @@ describe('fitCycleToWeeks: производные без ссылок на ор�
     expect(res.mode).toBe('proposed_extend');
     expect(res.needsConsent).toBe(true);
     expect(res.cycle.meta.weeks).toBe(orig + 2);
-    expect(res.cycle.weeks).toBeUndefined();
+    // Копия получает циклически повторённые недели (волновая структура сохранена), не ссылки на оригинал.
+    expect(res.cycle.weeks).toHaveLength(orig + 2);
+    expect(res.cycle.weeks).not.toBe(CYCLE_09K.weeks);
+    expect(res.cycle.weeks![orig]).toEqual(CYCLE_09K.weeks![0]);
     expect(CYCLE_09K).toEqual(before);
   });
 

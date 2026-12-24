@@ -285,14 +285,15 @@ describe('хаб стронга: каркас и визуал 1-в-1 с ТА', (
     expect(src).not.toMatch(/rgba\(22,30,52/);
     // #0f1c33 — не токен ТА (TA-карточка #0a1629): в прошлом раунде я сам называл его «блоком ТА»
     expect(src).not.toMatch(/#0f1c33/);
-    // rgba(140,190,255) остался только как ручка шита — и это значение ТА (arm-design.css .ad-sheet-handle)
+    // rgba(140,190,255) остался только как ручка шита Strongman (инлайн-значение ТА);
+    // в arm-design.css ручка шита переведена на токен Athletic Precision.
     expect(src).not.toMatch(/rgba\(140,190,255,0\.(1[0-9]|2[0-9])/);
     expect((src.match(/rgba\(140,190,255,0\.30\)/g) || []).length).toBe(2);
     const taSheet = fs.readFileSync(
       path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'arm-design.css'),
       'utf-8',
     );
-    expect(taSheet).toContain('rgba(140, 190, 255, 0.3)');
+    expect(taSheet).toMatch(/\.ad-sheet-handle\s*\{[^}]*background:\s*var\(--border-strong\)/);
     // 2) не-TA градиенты кнопок вымерли, остался только TA 135° #3b82f6→#a855f7
     for (const g of ['#f59e0b,#ef4444', '#a855f7,#6366f1', '#16a34a,#30d158', '#0a84ff,#30d158']) {
       expect(src, g).not.toContain(g);

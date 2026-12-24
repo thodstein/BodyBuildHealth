@@ -56,7 +56,7 @@ const chooseOtherPopupSelect = (labelRe: RegExp): { before: string; after: strin
   fireEvent.click(card[0]);
   const fresh = allButtons().filter((b) => !oldSet.has(b));
   const pick = fresh.find((b) => {
-    const t = (b.textContent || '').replace(/ ✓$/, '').trim();
+    const t = (b.textContent || '').replace(/\s*·?\s*✓$/, '').trim();
     return t.length > 0 && !before.includes(t);
   });
   if (!pick) throw new Error(`no alternative option for: ${labelRe} (fresh=${fresh.length})`);

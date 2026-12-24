@@ -19,8 +19,36 @@ import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
 import { trueMuscleOf } from '../movement-pattern';
 import { isMobilityRestricted, resolveInjurySyndromeFilters } from './bb-mobility.engine';
 import { isAxialLoadExercise } from '../exercise-selector.engine';
+import { buildExerciseInstructions, formatExerciseInstructions } from './bb-exercise-instructions.engine';
 
 export const COMPOSITE_TARGET_KEYS: ReadonlySet<string> = new Set(['shoulders', 'arms', 'legs', 'core', 'delts']);
+
+const AUTO_BACKFILL_LEG_MUSCLES = new Set(['quads', 'hamstrings', 'glutes', 'calves', 'legs']);
+
+/** Сессия, в которую уместно автодобать пропущенную мышцу (не леги в Chest/Arms/Back и т.п.). */
+function autoBackfillSessionAllows(tag: string, muscle: string): boolean {
+  const t = String(tag || '');
+  const m = String(muscle || '').toLowerCase();
+  if (m === 'abs' || m === 'core') return true;
+  if (t === '' || /FullBody|Torso|Limbs/i.test(t)) return true;
+  const isLegDay = /Legs|Lower|Glute/i.test(t);
+  if (AUTO_BACKFILL_LEG_MUSCLES.has(m)) return isLegDay;
+  if (isLegDay) return false;
+  if (/Arms/i.test(t)) {
+    if (/ShouldersArms/i.test(t)) return ['shoulders', 'biceps', 'triceps', 'forearms', 'traps'].includes(m);
+    return ['biceps', 'triceps', 'forearms'].includes(m);
+  }
+  if (/Push/i.test(t) && !/Pull|Back|Upper|ChestBack/i.test(t)) {
+    return ['chest', 'shoulders', 'triceps', 'forearms', 'traps'].includes(m);
+  }
+  if (/Pull/i.test(t) && !/Push|Chest|Upper|ChestBack/i.test(t)) {
+    return ['back', 'biceps', 'forearms', 'traps', 'shoulders'].includes(m);
+  }
+  if (/Shoulders/i.test(t) && !/Chest|Back|Upper|ChestBack/i.test(t)) {
+    return ['shoulders', 'traps', 'triceps', 'forearms'].includes(m);
+  }
+  return /Upper|Chest|Back|ChestBack|ShouldersArms|Torso/i.test(t);
+}
 
 /** Прямой вклад упражнения в мышцу (с учётом разбиения плеч по головкам). */
 export function isDirectContributor(e: any, muscle: string): boolean {
@@ -172,6 +200,8 @@ export function expandPlanToTargets(
     trainingYears?: number;
     onCourse?: boolean;
     maxWorkingSets?: number;
+    maxExercises?: number;
+    workMax?: Record<string, number>;
     caps?: Record<string, number>;
     equipment?: string[];
     mobilityRestrictions?: string[];
@@ -260,31 +290,58 @@ export function expandPlanToTargets(
             }
             return true;
           });
-          if (pick) {
-            const targetSess = [...week.sessions].sort(
-              (a, b) => (a.exercises?.length || 0) - (b.exercises?.length || 0),
+          const backfillSets = Math.max(1, Math.min(3, Math.round(t)));
+          const maxExBackfill = opts.maxExercises ?? 10;
+          const maxSetsBackfill = opts.maxWorkingSets;
+          const workingCountOf = (sess: any) =>
+            (sess.exercises || []).filter((e: any) => !e.warmupActivator && !e.optional).length;
+          const workingSetsOf = (sess: any) =>
+            (sess.exercises || [])
+              .filter((e: any) => !e.warmupActivator && !e.optional)
+              .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+          const targetSess = [...week.sessions]
+            .filter((sess: any) => autoBackfillSessionAllows(sess.sessionTag || '', muscle))
+            .filter((sess: any) => workingCountOf(sess) < maxExBackfill)
+            .filter((sess: any) => maxSetsBackfill == null || workingSetsOf(sess) + backfillSets <= maxSetsBackfill)
+            .sort(
+              (a: any, b: any) =>
+                (a.exercises?.length || 0) - (b.exercises?.length || 0) || (a.day || 0) - (b.day || 0),
             )[0];
-            const backfillSets = Math.max(1, Math.min(3, Math.round(t)));
+          if (pick && targetSess) {
+            const wm = opts.workMax?.[muscle] || 40;
+            const isCompoundPick = String((pick as any).type || '') === 'compound';
+            const w = Math.max(5, Math.round(wm * (isCompoundPick ? 0.5 : 0.3) * 10) / 10);
+            const backfillRest = 75;
             const workSets = Array.from({ length: backfillSets }, () => ({
               reps: 12,
               rir: 2,
-              weight: 20,
+              weight: w,
               tempo: '3-1-1-0',
-              restSeconds: 75,
+              restSeconds: backfillRest,
             }));
+            const instrInput = {
+              exerciseName: pick.name,
+              muscle,
+              role: 'accessory' as const,
+              restSeconds: backfillRest,
+            };
             targetSess.exercises.push({
               muscle,
               name: pick.name,
               exerciseName: pick.name,
+              movementPattern: (pick as any).movementPattern,
               role: 'accessory',
+              character: 'памп',
               sets: backfillSets,
               repsRange: [10, 15],
               rir: 2,
               tempoSpec: '3-1-1-0',
-              restSeconds: 75,
+              restSeconds: backfillRest,
               warmupSets: [],
               workSets,
-              comment: 'Auto-backfill: закрытие пропущенной мышцы',
+              comment: `Auto-backfill: закрытие пропущенной мышцы · ${formatExerciseInstructions(instrInput)}`,
+              executionProfile: buildExerciseInstructions(instrInput),
+              rationale: `Автодобор пропущенной мышцы «${muscle}»: недельный объём ниже цели · позиция в сессии: добивка (#${targetSess.exercises.length + 1})`,
             } as any);
             recompute();
           }

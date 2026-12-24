@@ -177,7 +177,7 @@ describe('Кнопки настроек: клик → состояние (бат
     fireEvent.click(card[0]);
     const fresh = allButtons().filter((b) => !oldSet.has(b));
     const pick = fresh.find((b) => {
-      const t = (b.textContent || '').replace(/ ✓$/, '').trim();
+      const t = (b.textContent || '').replace(/\s*·?\s*✓$/, '').trim();
       return t.length > 0 && !before.includes(t);
     });
     expect(pick).toBeTruthy();

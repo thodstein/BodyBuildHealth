@@ -6722,7 +6722,9 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       deload: !!base.deload || !!extra.deload,
     };
   };
-  const effAutoReg = input.autoRegResult ? mergeAutoReg(input.autoRegResult, vbtReg) : vbtReg || undefined;
+  // W-6: standalone VBT (без autoRegResult) применяется проходом ниже только к неделе 1;
+  // не отдаём его в applyPostPhaseProcessing (иначе объём режется на всех неделях).
+  const effAutoReg = input.autoRegResult ? mergeAutoReg(input.autoRegResult, vbtReg) : input.autoRegResult;
   // Применяем пост-обработку (техники/фидеры/авто-делод/загрузка/авторег) внутри buildBBPlan,
   // чтобы оба вызывающих пути (BbAutoConstructor и TrainingConstructor) получали результат.
   // Условие покрывает ВСЕ признаки, а не только technique/weakPoints — иначе loadStrategy

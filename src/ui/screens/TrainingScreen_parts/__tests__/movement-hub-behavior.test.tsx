@@ -71,8 +71,12 @@ describe('LiftMasterCard — поведение (не только смоук)',
     click(container.querySelector('[data-lift="apply-all"]'));
     unsub();
 
-    const limiter = seen.filter(p => p.kind === 'limiter').pop();
-    const weak = seen.filter(p => p.kind === 'weakpoints').pop();
+    // applyAll кладёт оба пакета в he_planner_apply_queue: первый (weakpoints)
+    // доставляется сразу в planner-bridge, limiter SRCBBScreen подтянет из очереди.
+    const queue = JSON.parse(localStorage.getItem('he_planner_apply_queue') || '[]') as PlannerApply[];
+    expect(queue.map(p => p.kind)).toEqual(expect.arrayContaining(['weakpoints', 'limiter']));
+    const limiter = queue.find(p => p.kind === 'limiter') ?? seen.filter(p => p.kind === 'limiter').pop();
+    const weak = seen.filter(p => p.kind === 'weakpoints').pop() ?? queue.find(p => p.kind === 'weakpoints');
     expect(limiter, 'limiter-payload').toBeTruthy();
     expect(weak, 'weakpoints-payload').toBeTruthy();
 

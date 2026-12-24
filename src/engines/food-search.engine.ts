@@ -326,7 +326,8 @@ function matchName(
 
 /**
  * Поиск по локальному каталогу. Не мутирует входной массив; результат
- * детерминирован: score ↑, затем название по алфавиту, затем id.
+ * детерминирован: score ↑, затем меньше слов в названии (точнее совпадение),
+ * затем название по алфавиту, затем id.
  */
 export function searchLocalFoods<T extends SearchableFood>(
   items: readonly T[],
@@ -367,7 +368,17 @@ export function searchLocalFoods<T extends SearchableFood>(
 
   matches.sort((a, b) => {
     if (a.score !== b.score) return a.score - b.score;
-    const byName = normalizeFoodQuery(a.item.name).localeCompare(normalizeFoodQuery(b.item.name), 'ru');
+    // При равном score более конкретное (короткое) название релевантнее длинного:
+    // «Творог ВкусВилл рассыпчатый 5%» (4 слова) должен идти выше
+    // «Творог ВкусВилл обезжиренный 0.5%» (5 слов) и бонусного
+    // «Творог безлактозный 5% (ВкусВилл / Parmalat)» (6 слов) при запросе
+    // «Творог ВкусВилл 5%».
+    const nameA = normalizeFoodQuery(a.item.name);
+    const nameB = normalizeFoodQuery(b.item.name);
+    const wordsA = nameA.split(' ').length;
+    const wordsB = nameB.split(' ').length;
+    if (wordsA !== wordsB) return wordsA - wordsB;
+    const byName = nameA.localeCompare(nameB, 'ru');
     if (byName !== 0) return byName;
     return String(a.item.id ?? '').localeCompare(String(b.item.id ?? ''));
   });

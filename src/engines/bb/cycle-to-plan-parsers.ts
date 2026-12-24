@@ -26,13 +26,14 @@ export function replacePLForBB(exName: string, group: string): { name: string; g
   const s = stripped || n;
 
   const isBBPosteriorChain =
-    /румынск|rdl|мёртв.*найк|мёртв.*прям|stiff.?leg|гудмор|good.?morning|гиперэкстенз|обратн.*гипер|reverse.?hyper/i.test(
+    /румынск|rdl|romanian.?deadlift|мёртв.*найк|мёртв.*прям|stiff.?leg|гудмор|good.?morning|гиперэкстенз|обратн.*гипер|reverse.?hyper/i.test(
       s,
     );
   const isDeadliftVariant =
     !isBBPosteriorChain &&
     (/станова|станов/i.test(s) ||
       /^станов/.test(s) ||
+      /deadlift|sumo.?deadlift/i.test(s) ||
       (/^(классич|сумо|дефицит|рывков|толчков)/.test(s) && /станова|станов|тяга|deadlift/i.test(s)) ||
       /трап.?гриф|trap.?bar/i.test(s) ||
       /pendlay/i.test(s));
@@ -105,13 +106,14 @@ export function replacePLForBB(exName: string, group: string): { name: string; g
 
   const rawN = (exName || '').toLowerCase().trim();
   const isBBPosteriorChainRaw =
-    /румынск|rdl|мёртв.*найк|мёртв.*прям|stiff.?leg|гудмор|good.?morning|гиперэкстенз|обратн.*гипер|reverse.?hyper/i.test(
+    /румынск|rdl|romanian.?deadlift|мёртв.*найк|мёртв.*прям|stiff.?leg|гудмор|good.?morning|гиперэкстенз|обратн.*гипер|reverse.?hyper/i.test(
       rawN,
     );
   const isDeadliftVariantRaw =
     !isBBPosteriorChainRaw &&
     (/станова|станов/i.test(rawN) ||
       /^станов/.test(rawN) ||
+      /deadlift|sumo.?deadlift/i.test(rawN) ||
       (/^(классич|сумо|дефицит|рывков|толчков)/.test(rawN) && /станова|станов|тяга|deadlift/i.test(rawN)) ||
       /трап.?гриф|trap.?bar/i.test(rawN) ||
       /pendlay/i.test(rawN));

@@ -15231,7 +15231,7 @@ html.app-native .plan-tabbar-sticky {
   box-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  background: var(--surface-1, #111827) !important;
+  background: var(--surface-1) !important;
 }
 html.app-native .train-library .lib-hero,
 html.app-native .train-library .lib-seg,
@@ -15247,7 +15247,7 @@ html.app-native .manual-sticky-top,
 html.app-native .editor-compactbar {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  background: var(--surface-1, #111827) !important;
+  background: var(--surface-1) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -15271,13 +15271,13 @@ html.app-native nav.tabs {
   height: calc(var(--nav-height, 76px) + max(env(safe-area-inset-bottom, 0px), 28px)) !important;
   padding: 6px max(env(safe-area-inset-right, 0px), 8px) max(env(safe-area-inset-bottom, 0px), 28px) max(env(safe-area-inset-left, 0px), 8px) !important;
   border-radius: 20px 20px 0 0 !important;
-  background: var(--surface-1, #111827) !important;
+  background: var(--surface-1) !important;
   border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
 }
 html.app-native .manual-sticky-top,
 html.app-native .editor-compactbar {
   background: transparent !important;
-  color: var(--text, #f8fafc) !important;
+  color: var(--text) !important;
 }
 html.app-native .manual-sticky-top *,
 html.app-native .editor-compactbar * {
@@ -15295,7 +15295,7 @@ html.app-native .pharma-hero-quickstats,
 html.app-native .nutrition-hero-stat,
 html.app-native .risk-hero-stat,
 html.app-native .labs-hero-stat {
-  background: var(--surface-1, #12161d) !important;
+  background: var(--surface-1) !important;
 }
 
 /* Арт «Поддержки» — плотнее: запечённые подписи инфографики не спорят

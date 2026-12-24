@@ -44,7 +44,7 @@ const NUMERIC_LIKE_RE = /^[+-]?\d+(?:[.,]\d+)?(?:\s*%|\s+[a-zA-Zа-яА-ЯёЁ/]
 
 /** Нормализовать старый вызов (dateFrom, dateTo, type) и новый (meta / periodMode) к мета-объекту. */
 function normalizePeriodMeta(
-  metaOrFrom?: ReportPeriodMetaLike | ReportPeriodMode | null,
+  metaOrFrom?: ReportPeriodMetaLike | ReportPeriodMode | string | null,
   maybeToOrMode?: string,
   maybeType?: 'weekly' | 'monthly',
 ): ReportPeriodMetaLike {
@@ -74,7 +74,7 @@ function normalizeExportLocale(locale?: ExportLocale): ExportLocale {
  * и необязательный locale (4-й аргумент; короткая форма `(meta, 'en')` тоже поддержана).
  */
 function resolvePeriodArgs(
-  metaOrFrom: ReportPeriodMetaLike | ReportPeriodMode | null | undefined,
+  metaOrFrom: ReportPeriodMetaLike | ReportPeriodMode | string | null | undefined,
   maybeToOrMode: string | undefined,
   maybeType: 'weekly' | 'monthly' | undefined,
   locale: ExportLocale,
@@ -106,7 +106,7 @@ function resolvePeriodArgs(
  * или legacy-аргументы (dateFrom, dateTo, type); locale по умолчанию 'ru'.
  */
 export function reportPeriodLabel(
-  metaOrFrom?: ReportPeriodMetaLike | ReportPeriodMode | null,
+  metaOrFrom?: ReportPeriodMetaLike | ReportPeriodMode | string | null,
   maybeToOrMode?: string,
   maybeType?: 'weekly' | 'monthly',
   locale: ExportLocale = 'ru',
@@ -120,7 +120,7 @@ export function reportPeriodLabel(
  * произвольный — «Произвольный период · DD.MM.YYYY — DD.MM.YYYY» (без дубля ISO).
  */
 export function reportPeriodSummary(
-  metaOrFrom?: ReportPeriodMetaLike | ReportPeriodMode | null,
+  metaOrFrom?: ReportPeriodMetaLike | ReportPeriodMode | string | null,
   maybeToOrMode?: string,
   maybeType?: 'weekly' | 'monthly',
   locale: ExportLocale = 'ru',

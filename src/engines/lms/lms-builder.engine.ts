@@ -481,6 +481,26 @@ function pmForInjected(exName: string, mainName: string, pmRow: Record<string, n
   return fallback;
 }
 
+/** PM для упражнения-лимитера: лимитер привязан к соревновательному лифту, а его протокол
+ *  задан в % от ПМ этого лифта. Вариации базового движения (бокс-присед, дожим, дефицит,
+ *  пауза и т.п.) наследуют 100% ПМ лифта; изоляция/подсобки — через pmForInjected (доля). */
+function pmForLimiterExercise(exName: string, mainName: string, pmRow: Record<string, number>, fallback: number): number {
+  const t = norm(exName).replace(/ё/g, 'е');
+  const mn = norm(mainName).replace(/ё/g, 'е');
+  const isMainFamilies = /присед|squat|станов|deadlift|сумо|bench/.test(t) || /^жим\b|жим\s+(штанги\s+)?(лежа|лёжа|узк|с\s|без ног|ларсен)|дожим|тяга\s+(классич|сумо|с\s|до\s+колен|из\s+ямы)/.test(t);
+  const isAccessory = /француз|разгибан|гантел|сведен|разведен|бицепс|икр|пресс|махи|шраг|жим\s+ноги|жим\s+ногами|болгар|сплит|выпад|пистолет/.test(t);
+  if (isMainFamilies && !isAccessory) {
+    const directMain = pmRow[mainName];
+    if (directMain != null && directMain > 0) return directMain;
+    if (mn) {
+      for (const [k, v] of Object.entries(pmRow)) {
+        if (v > 0 && norm(k).replace(/ё/g, 'е') === mn) return v;
+      }
+    }
+  }
+  return pmForInjected(exName, mainName, pmRow, fallback);
+}
+
 // Нормализация load (Тяжелая/Средняя/Легкая): в шаблонах поле load иногда содержало
 // мусор (имя упражнения из-за бага парсера). Берём валидный тег дня, иначе 'Средняя'.
 const VALID_LOAD = /^(Тяжелая|Средняя|Легкая)$/;
@@ -1451,7 +1471,7 @@ function injectLimiterExercises(
         continue;
       }
       if (day.exercises.length >= 10) continue;
-      const pm = pmForInjected(name, mainName, pmRow, fallbackPm);
+      const pm = pmForLimiterExercise(name, mainName, pmRow, fallbackPm);
       const group = limiterInjGroup(name) ?? diagnosticGroupForExercise(name);
       const sets = Math.max(1, protocol.sets);
       if (countsTowardMrv && group) {
@@ -1781,7 +1801,15 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
       );
 
     const allowMod = input.allowCycleModification === true;
-    const explicitKeepVerbatim = hasExplicitWeeks && !allowMod && pmAuto?.mode !== 'auto' && pmAuto?.mode !== 'diary';
+    // Consent-guard: дословное сохранение исходных weeks[] (без прогрессии ПМ) — только когда
+    // вызывающий явно требует согласие на изменение авторского цикла. Прямой вызов движка
+    // (без requireSourceChangeConsent) сохраняет прежнее поведение: ПМ прогрессирует по умолчанию.
+    const explicitKeepVerbatim =
+      input.requireSourceChangeConsent === true &&
+      hasExplicitWeeks &&
+      !allowMod &&
+      pmAuto?.mode !== 'auto' &&
+      pmAuto?.mode !== 'diary';
     const pmRow: Record<string, number> = {};
     for (const name of exercises) {
       if (input.progressionEnabled === false || explicitKeepVerbatim) {

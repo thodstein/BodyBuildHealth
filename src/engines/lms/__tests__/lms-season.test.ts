@@ -73,7 +73,11 @@ describe('fitCycleToWeeks', () => {
     expect(r.mode).toBe('proposed_extend');
     expect(r.weeks).toBe(16);
     expect(r.needsConsent).toBe(true);
-    expect(r.cycle.weeks).toBeUndefined();
+    // Растяжение сохраняет волновую структуру: недели цикла циклически повторяются до 16 нед.
+    expect(r.cycle.weeks).toHaveLength(16);
+    expect(r.cycle.weeks).not.toBe(CYCLE_01.weeks);
+    expect(r.cycle.weeks![0]).toEqual(CYCLE_01.weeks![0]);
+    expect(r.cycle.weeks![12]).toEqual(CYCLE_01.weeks![0]);
     expect(r.cycle.meta.weeks).toBe(16);
     expect(r.cycle.week1).toEqual(CYCLE_01.week1);
     const applied = applyFitConsent(r, true);

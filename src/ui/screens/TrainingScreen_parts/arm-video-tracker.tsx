@@ -382,9 +382,9 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
                   width: Math.max(2, Math.abs(rulerCss.x1 - rulerCss.x0)),
                   height: 3,
                   marginTop: -1.5,
-                  background: 'var(--ad-amber, #fbbf24)',
-                  borderLeft: '2px solid var(--ad-amber, #fbbf24)',
-                  borderRight: '2px solid var(--ad-amber, #fbbf24)',
+                  background: 'var(--ad-amber)',
+                  borderLeft: '2px solid var(--ad-amber)',
+                  borderRight: '2px solid var(--ad-amber)',
                   boxShadow: '0 0 6px rgba(251,191,36,0.7)',
                   pointerEvents: 'none',
                 }}

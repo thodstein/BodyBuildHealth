@@ -10,9 +10,9 @@ import { readFileSync } from 'node:fs';
  *  - `BbAutoConstructor` — выбранная в конструкторе дата старта мезоцикла
  *    (`planAnchorIso()` = `startDateInput` или «сегодня»): от неё же считаются
  *    недели, ICS и печать, иначе план недель расходится с плеером;
- *  - `SRCBBScreen` — `anchorForWrite(readPlRuntime(), playerDays)`: экран
- *    зеркалит план при каждом монтировании, и безусловный «сегодня» сдвигал
- *    старт уже отправленного плана;
+ *  - `SRCBBScreen` — `anchorForWrite(existingRt, playerDays)`, где
+ *    `existingRt = readPlRuntime()`: экран зеркалит план при каждом монтировании,
+ *    и безусловный «сегодня» сдвигал старт уже отправленного плана;
  *  - `PLPlanView` — момент отправки (`localIsoDate()`);
  *  - `ProgramEditorView` — payload и `startDate` собирает движок
  *    `program-runtime.ts` (`buildManualRuntimePayload`), файл лишь пишет его.
@@ -54,7 +54,7 @@ const PRODUCERS: Producer[] = [
     // payload (`he_pl_runtime_pending`) пишет уже валидированный объект как есть.
     // Диапазон: файл живёт в параллельной волне (replay добавляется/убирается).
     file: 'src/ui/screens/SRCBBScreen.tsx',
-    expr: 'anchorForWrite(readPlRuntime(), playerDays)',
+    expr: 'anchorForWrite(existingRt, playerDays)',
     writes: [1, 2],
     anchors: 1,
     importName: 'anchorForWrite',
@@ -161,7 +161,9 @@ describe('he_pl_runtime — якорь startDate у всех продюсеро�
 
   it('зеркальная запись SRCBBScreen сохраняет якорь, а не перештамповывает его', () => {
     const src = readFileSync('src/ui/screens/SRCBBScreen.tsx', 'utf8');
-    expect(src).toContain('anchorForWrite(readPlRuntime(), playerDays)');
+    // Якорь считается от текущего he_pl_runtime, а не от «сегодня».
+    expect(src).toMatch(/const existingRt = readPlRuntime\(\);/);
+    expect(src).toContain('startDate: anchorForWrite(existingRt, playerDays)');
     // Безусловного «сегодня» в этой записи быть не должно.
     expect(src).not.toMatch(/startDate: isoToday\(\),/);
   });
