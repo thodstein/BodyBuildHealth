@@ -102,9 +102,9 @@ describe('DashboardNative landing', () => {
     // Картинка — contain от верха: запечённые HUD-надписи не режутся.
     expect(css).toContain('object-fit: contain');
     expect(css).toContain('object-position: center top');
-    // Фон ниже шторки: fixed идёт от viewport, верх картинки не под статус-баром.
-    // max(): страховка на случай битого env в WebView (минимум высота шторки).
-    const bgRule = css.slice(css.indexOf('.native-home-bg {'), css.indexOf('.native-home-bg {') + 400);
-    expect(bgRule).toContain('top: max(env(safe-area-inset-top');
+    // Фон ниже статус-бара И системных кнопок (⚠️/EN): --app-safe-top = max(env, tg, 32px),
+    // hero стартует на 52px ниже — запечённый заголовок не уходит под кнопки.
+    const bgRule = css.slice(css.indexOf('.native-home-bg {'), css.indexOf('.native-home-bg {') + 600);
+    expect(bgRule).toContain('top: calc(var(--app-safe-top, 32px) + 52px)');
   });
 });

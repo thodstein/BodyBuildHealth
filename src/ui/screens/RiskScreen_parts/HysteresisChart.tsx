@@ -125,6 +125,8 @@ export const HysteresisChart: React.FC = () => {
         </div>
       )}
 
+      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom: 4 }}>Эффект</div>
+
       {/* SVG Chart */}
       <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} style={{ display: 'block', width: '100%', height: 'auto' }}>
         {/* Background grid */}
@@ -139,8 +141,6 @@ export const HysteresisChart: React.FC = () => {
         <text x={MARGIN.left} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="var(--text, #f8fafc)" textAnchor="middle">0</text>
         <text x={scaleX(maxHours * 0.5)} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="var(--text, #f8fafc)" textAnchor="middle">{Math.round(maxHours / 2)}ч</text>
         <text x={scaleX(maxHours)} y={CHART_H - 4} fontSize={10} fontWeight={700} fill="var(--text, #f8fafc)" textAnchor="middle">{Math.round(maxHours)}ч</text>
-        {/* Y-axis label */}
-        <text x={2} y={MARGIN.top + INNER_H / 2} fontSize={10} fontWeight={700} fill="var(--text, #f8fafc)" textAnchor="middle" transform={`rotate(-90, 4, ${MARGIN.top + INNER_H / 2})`}>Эффект</text>
       </svg>
 
       {/* Legend */}

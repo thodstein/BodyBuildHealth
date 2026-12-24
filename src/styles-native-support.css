@@ -1229,10 +1229,10 @@ html.app-native .train-sup.sup-apk .sup-weekplan {
 
 /* ─── 18.7. МАТРИЦЫ — СТЕКЛО СКРОЛЛ-КОНТЕЙНЕРА ──────────────────── */
 html.app-native .train-sup.sup-apk .sup-synergy {
-  scrollbar-width: thin !important;
+  scrollbar-width: none !important;
 }
 html.app-native .train-sup.sup-apk .sup-interact {
-  scrollbar-width: thin !important;
+  scrollbar-width: none !important;
 }
 
 /* ─── 18.8. КОМПАКТ 380px ───────────────────────────────────────── */

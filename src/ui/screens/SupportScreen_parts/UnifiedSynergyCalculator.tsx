@@ -1514,7 +1514,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                 разделению.
               </div>
               <div style={{ display: 'inline-block' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: `40px repeat(${validIds.length}, 36px)`, gap: 0 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: `64px repeat(${validIds.length}, 46px)`, gap: 0 }}>
                   <div style={{ padding: '2px', background: 'rgba(0,0,0,0.2)' }} />
                   {validIds.map((id, ci) => (
                     <div
@@ -1525,10 +1525,9 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                         fontSize: 9,
                         color: 'rgba(255,255,255,0.72)',
                         textAlign: 'center',
-                        writingMode: validIds.length > 5 ? 'vertical-rl' : 'horizontal-tb',
-                        transform: validIds.length > 5 ? 'rotate(180deg)' : 'none',
-                        lineHeight: 1.1,
+                        lineHeight: 1.15,
                         overflow: 'hidden',
+                        wordBreak: 'break-word',
                       }}
                     >
                       {shortN(id)}
@@ -1560,8 +1559,8 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                           <div
                             key={ci}
                             style={{
-                              width: 36,
-                              height: 36,
+                              width: 46,
+                              height: 46,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',

@@ -107,6 +107,8 @@ export const SupportInteractionsView: React.FC<{ s: Record<string, any> }> = ({ 
     pharmaInteractSearch, setPharmaInteractSearch,
   } = s;
 
+  // ids нужен и вне IIFE матрицы (заключение + монографии) — держим на уровне компонента.
+  const ids: string[] = validInteractionIds || [];
   const allItems = mergedInteractions || [];
   const stats = [
     { label: '🤝 Синергии', count: allItems.filter((i:any) => i?.type === 'synergy').length, color: '#22c55e' },
@@ -333,23 +335,23 @@ export const SupportInteractionsView: React.FC<{ s: Record<string, any> }> = ({ 
                     {ids.length >= 2 && ids.length <= 8 && (() => {
                       const names = ids.map((id: string) => resolveSubName(id) || id);
                       const shortNames = names.map((n: string) => n.length > 8 ? n.substring(0,7)+'…' : n);
-                      const cellSize = Math.max(28, Math.min(48, Math.floor(280 / ids.length)));
+                      const cellSize = Math.max(44, Math.min(52, Math.floor(340 / ids.length)));
                       return (
                         <div style={{ marginBottom:8, overflowX:'auto' }}>
-                          <div style={{ fontSize:8, color:'var(--text-dim)', marginBottom:4 }}>🔬 Матрица совместимости {ids.length}×{ids.length}</div>
+                          <div style={{ fontSize:9, color:'var(--text-dim)', marginBottom:4 }}>🔬 Матрица совместимости {ids.length}×{ids.length}</div>
                           <div style={{ display:'inline-block', border:'1px solid var(--border)', borderRadius:8, overflow:'hidden' }}>
-                            <div style={{ display:'grid', gridTemplateColumns:`${cellSize+4}px repeat(${ids.length}, ${cellSize}px)`, gap:0 }}>
+                            <div style={{ display:'grid', gridTemplateColumns:`68px repeat(${ids.length}, ${cellSize}px)`, gap:0 }}>
                               <div style={{ padding:'2px', background:'rgba(0,0,0,0.2)' }} />
                               {shortNames.map((n: string, ci: number) => (
-                                <div key={ci} style={{ padding:'2px', background:'rgba(0,0,0,0.2)', fontSize:5, color:'var(--text-dim)', textAlign:'center', writingMode:ids.length > 5 ? 'vertical-rl' : 'horizontal-tb', transform: ids.length > 5 ? 'rotate(180deg)' : 'none', lineHeight:1.1 }}>{n}</div>
+                                <div key={ci} style={{ padding:'4px 2px', background:'rgba(0,0,0,0.2)', fontSize:9, color:'var(--text-dim)', textAlign:'center', lineHeight:1.15, wordBreak:'break-word', overflow:'hidden' }}>{n}</div>
                               ))}
                               {ids.map((rowId: string, ri: number) => (
                                 <React.Fragment key={ri}>
-                                  <div style={{ padding:'2px 4px', background:'rgba(0,0,0,0.2)', fontSize:5, color:'var(--text-dim)', display:'flex', alignItems:'center', justifyContent:'flex-end', whiteSpace:'nowrap', overflow:'hidden' }}>{shortNames[ri]}</div>
+                                  <div style={{ padding:'2px 4px', background:'rgba(0,0,0,0.2)', fontSize:9, color:'var(--text-dim)', display:'flex', alignItems:'center', justifyContent:'flex-end', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{shortNames[ri]}</div>
                                   {ids.map((colId: string, ci: number) => {
                                     const cell = pairCell(rowId, colId);
                                     return (
-                                      <div key={ci} style={{ width:cellSize, height:cellSize, display:'flex', alignItems:'center', justifyContent:'center', background:cell ? cellColor(cell.type)+'15' : 'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.04)', fontSize:cellSize > 32 ? 10 : 7, color:cell ? cellColor(cell.type) : 'rgba(255,255,255,0.2)', fontWeight:700, cursor:'default' }} title={cell ? `${cell.aName} + ${cell.bName}: ${cell.effect}` : ''}>
+                                      <div key={ci} style={{ width:cellSize, height:cellSize, display:'flex', alignItems:'center', justifyContent:'center', background:cell ? cellColor(cell.type)+'15' : 'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.04)', fontSize:10, color:cell ? cellColor(cell.type) : 'rgba(255,255,255,0.2)', fontWeight:700, cursor:'default' }} title={cell ? `${cell.aName} + ${cell.bName}: ${cell.effect}` : ''}>
                                         {cell ? cellEmoji(cell.type) : '·'}
                                       </div>
                                     );
@@ -358,7 +360,7 @@ export const SupportInteractionsView: React.FC<{ s: Record<string, any> }> = ({ 
                               ))}
                             </div>
                           </div>
-                          <div style={{ display:'flex', gap:6, marginTop:4, fontSize:6, color:'var(--text-dim)' }}>
+                          <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginTop:4, fontSize:9, color:'var(--text-dim)' }}>
                             <span><span style={{ color:'#22c55e', fontWeight:700 }}>⊕</span> синергия</span>
                             <span><span style={{ color:'#ef4444', fontWeight:700 }}>⊖</span> конфликт</span>
                             <span><span style={{ color:'#f59e0b', fontWeight:700 }}>⚠</span> осторожность</span>
@@ -390,6 +392,7 @@ export const SupportInteractionsView: React.FC<{ s: Record<string, any> }> = ({ 
                 <div style={{ fontSize:8, fontWeight:700, color:'#22c55e', marginBottom:3 }}>📋 Фармацевтическое заключение</div>
                 {(() => {
                   const ol = calcOrganLoad(ids);
+                  const stackScore = calcStackSynergyScore(ids);
                   const lines = buildConclusion(ids, stackScore.score, ol, stackScore.conflicts);
                   return lines.map((l,i) => <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.7)', lineHeight:1.4 }}>{l}</div>);
                 })()}

@@ -936,7 +936,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                       {card.title}
                       <span style={{ width:5, height:5, borderRadius:'50%', background:card.color }} />
                     </div>
-                    <div style={{ fontSize:10.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight:1.3, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{card.desc}</div>
+                    <div style={{ fontSize:10.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight:1.3, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden' }}>{card.desc}</div>
                   </div>
                   <span style={{ width:26, height:26, borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize:12, flexShrink:0 }}>→</span>
                 </button>

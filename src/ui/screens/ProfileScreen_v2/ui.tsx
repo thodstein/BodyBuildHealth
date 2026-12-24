@@ -1241,11 +1241,14 @@ export const PopupValueEditor: React.FC<{
             fontSize: 16,
             fontWeight: 800,
             color: hasValue ? '#fff' : colors.textSubtle,
-            whiteSpace: 'nowrap',
+            whiteSpace: 'normal',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
             overflow: 'hidden',
-            textOverflow: 'ellipsis',
             maxWidth: '100%',
             letterSpacing: '-0.2px',
+            lineHeight: 1.2,
             fontVariantNumeric: 'tabular-nums',
           }}
         >

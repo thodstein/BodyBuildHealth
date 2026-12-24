@@ -407,9 +407,10 @@ html.app-native .native-home::-webkit-scrollbar {
 html.app-native .native-home-bg {
   position: fixed;
   inset: 0;
-  /* Ниже шторки (fixed — от viewport). Fallback 56px: WebView часто даёт
-   * env()=0, а реальная шторка с вырезом — 40-56px. */
-  top: max(env(safe-area-inset-top, 0px), 56px);
+  /* Ниже верхних системных кнопок (⚠️/EN): #app резервирует --app-safe-top,
+   * пилюли занимают app-safe-top + 8..44px. Hero стартует ниже с зазором 8px,
+   * иначе запечённый заголовок «Anabolic Insight» уходил под кнопки. */
+  top: calc(var(--app-safe-top, 32px) + 52px);
   pointer-events: none;
 }
 
@@ -5008,11 +5009,11 @@ html.app-native .native-home-landing {
  * Причина: edge-to-edge WebView часто отдаёт env(top)=0, а реальная шторка
  * с камерой — 40-56px: верх hero-картинки (HUD + макушка) уходил под неё. */
 html.app-native .native-home {
-  top: max(env(safe-area-inset-top, 0px), 56px) !important;
+  top: calc(var(--app-safe-top, 32px) + 52px) !important;
 }
 
 html.app-native .native-home-landing {
-  padding-top: calc(max(env(safe-area-inset-top, 0px), 56px) + 12px) !important;
+  padding-top: 12px !important;
 }
 
 /* Липкие шапки разделов ниже статус-бара */
@@ -7943,7 +7944,7 @@ html.app-native .train-library .lib-exlab .lib-list {
   gap: 8px !important;
   max-height: 60vh !important;
   overflow-y: auto !important;
-  scrollbar-width: thin !important;
+  scrollbar-width: none !important;
 }
 
 html.app-native .train-library .lib-exlab .lib-list > div {
@@ -9720,7 +9721,7 @@ html.app-native .training-constructor {
 }
 html.app-native .training-constructor .tp-cbody {
   padding: 12px 12px calc(var(--nav-height) + max(env(safe-area-inset-bottom, 0px), 28px) + 12px) !important;
-  scrollbar-width: thin !important;
+  scrollbar-width: none !important;
 }
 html.app-native .training-constructor .tp-ctrack {
   gap: 10px !important;
@@ -15281,4 +15282,65 @@ html.app-native .editor-compactbar {
 html.app-native .manual-sticky-top *,
 html.app-native .editor-compactbar * {
   color: inherit;
+}
+
+/* 116d. FLAT HUB CARDS — Athletic Precision: плотные поверхности вместо
+ * полупрозрачных «стёкол» поверх hero-арта: картинка больше не просвечивает
+ * сквозь карточки хабов, текст читается без шума от фона. */
+html.app-native .support-hero-card,
+html.app-native .profile-hero-card,
+html.app-native .nutrition-hero-card,
+html.app-native .articles-hero-card,
+html.app-native .pharma-hero-quickstats,
+html.app-native .nutrition-hero-stat,
+html.app-native .risk-hero-stat,
+html.app-native .labs-hero-stat {
+  background: var(--surface-1, #12161d) !important;
+}
+
+/* Арт «Поддержки» — плотнее: запечённые подписи инфографики не спорят
+ * с заголовком и карточками (картинка остаётся фоном, не выключена). */
+html.app-native .support-hero > img {
+  opacity: 0.58 !important;
+}
+
+/* 116f. APK PROFILE — чистая шапка и читаемые поля:
+ *  - .pf-head-icon (дубль иконки раздела) прячем — освобождает место под
+ *    подпись «АВТО-СОХРАНЕНИЕ ВКЛЮЧЕНО», которая раньше резалась;
+ *  - 3–4-колоночные FieldRow на телефоне → 2 колонки: подписи и значения
+ *    («Ширина плеч (биакром.)», «Авто (по антропометрии)») влезают целиком. */
+html.app-native .pf-head-icon {
+  display: none !important;
+}
+@media (max-width: 480px) {
+  html.app-native .profile-fieldrow[data-cols='3'],
+  html.app-native .profile-fieldrow[data-cols='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 116g. APK HUB FAB CLEARANCE — hero-хабы резервируют нижнюю полосу под
+ * плавающую кнопку «+» (56px + зазор): последняя карточка больше не уходит
+ * под FAB. Картинка и градиенты absolute inset:0 — их отступ не двигает. */
+html.app-native .training-hero,
+html.app-native .nutrition-hero,
+html.app-native .labs-hero,
+html.app-native .risk-hero,
+html.app-native .pharma-hero,
+html.app-native .support-hero,
+html.app-native .articles-hero {
+  padding-bottom: 96px !important;
+}
+
+/* 116e. APK SCROLLBARS — без классических полос и 15px gutter на подэкранах:
+ * нативный скролл жестом, контент занимает всю ширину (.tp-cbody, .labs-body,
+ * .risk-body, .pharma-body, .nutrition-tabs-body, .profile-body …).
+ * TG/web не тронуты — правило только под html.app-native. */
+html.app-native ::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+html.app-native * {
+  scrollbar-width: none !important;
 }

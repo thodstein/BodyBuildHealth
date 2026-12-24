@@ -274,14 +274,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'm
         <text x={SVG_W / 2} y={SVG_H - 6} textAnchor="middle" fill="#ffffff" fontSize="10">
           {pick(locale, 'Вес', 'Weight')}, {weightDisplayUnit(units, locale)}
         </text>
-        <text
-          x={12}
-          y={SVG_H / 2}
-          textAnchor="middle"
-          fill="#ffffff"
-          fontSize="10"
-          transform={`rotate(-90 12 ${SVG_H / 2})`}
-        >
+        <text x={PAD} y={20} textAnchor="start" fill="#ffffff" fontSize="10">
           {pick(locale, '% жира', '% fat')}
         </text>
 

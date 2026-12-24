@@ -882,9 +882,10 @@ export const ProfileHero: React.FC<{
                       color: 'var(--text-dim, rgba(248,250,252,0.68))',
                       lineHeight: 1.25,
                       marginTop: 2,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
                       overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
                     }}
                   >
                     {pick(locale, t.desc, t.descEn)}

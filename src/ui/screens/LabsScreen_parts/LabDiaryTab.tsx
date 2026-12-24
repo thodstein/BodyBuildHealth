@@ -49,6 +49,7 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
   const topMarkers = useMemo(() => getTopTestedMarkers(diary, 20), [diary]);
   const abnormalMarkers = useMemo(() => getRecentAbnormalMarkers(diary, 365), [diary]);
   const summary = useMemo(() => getLabDiarySummary(diary, 90), [diary]);
+  const visibleSummary = summary.slice(-30);
 
   const chartData = useMemo(() => {
     if (!selectedMarker) return null;
@@ -68,6 +69,15 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
       uln: data.uln,
     };
   }, [selectedMarker, diary, chartDays]);
+
+  const chartLabelTicks = useMemo(() => {
+    if (!chartData || chartData.labels.length === 0) return [];
+    const labels = chartData.labels;
+    const short = (s: string) => s.slice(-5);
+    if (labels.length === 1) return [short(labels[0])];
+    if (labels.length === 2) return [short(labels[0]), short(labels[1])];
+    return [short(labels[0]), short(labels[Math.floor((labels.length - 1) / 2)]), short(labels[labels.length - 1])];
+  }, [chartData]);
 
   const handleImportNow = () => {
     syncLabsToDiary(labs, sex);
@@ -194,21 +204,22 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                 📊 Аномалии по дням
               </div>
               <div style={{ display:'flex', gap:4, alignItems:'flex-end', minHeight:56, padding:'6px 0' }}>
-                {summary.slice(-30).map(d => {
+                {visibleSummary.map(d => {
                   const h = Math.max(4, d.pct);
                   return (
-                    <div key={d.date} style={{ flex:1, display:'flex', flexDirection:'column', alignItems:'center', gap:2 }}>
+                    <div key={d.date} title={`${d.date}: ${d.pct}%`} style={{ flex:1, display:'flex', flexDirection:'column', alignItems:'center', gap:2 }}>
                       <div style={{
                         width:'100%', borderRadius:'3px 3px 0 0',
                         height: h, background: d.pct > 30 ? '#ef4444' : d.pct > 10 ? '#f59e0b' : 'var(--accent, #00e68a)',
                         opacity: 0.85,
                       }} />
-                      <div style={{ fontSize:10, color: 'var(--text, #f8fafc)', writingMode:'vertical-lr' as any, fontWeight:700 }}>
-                        {d.date.slice(5)}
-                      </div>
                     </div>
                   );
                 })}
+              </div>
+              <div style={{ display:'flex', justifyContent:'space-between', fontSize:9, color:'var(--text-dim, rgba(248,250,252,0.68))', fontWeight:700, marginTop:2 }}>
+                <span>{visibleSummary[0].date.slice(5)}</span>
+                <span>{visibleSummary[visibleSummary.length - 1].date.slice(5)}</span>
               </div>
             </div>
           )}
@@ -296,13 +307,16 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                   const tone = inRange === true ? 'var(--accent, #00e68a)' : inRange === false ? '#ef4444' : '#94a3b8';
                   return (
                     <div key={i} data-range={inRange === true ? 'in' : inRange === false ? 'out' : 'unknown'} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                      <div style={{
-                        width: '100%', borderRadius: '4px 4px 0 0',
-                        height: h,
-                        background: tone,
-                        opacity: 0.85,
-                        position: 'relative',
-                      }}>
+                      <div
+                        title={`${chartData.labels[i]}: ${labValueLabel(v, chartData.bounds[i])}${chartData.unit ? ' ' + chartData.unit : ''}`}
+                        style={{
+                          width: '100%', borderRadius: '4px 4px 0 0',
+                          height: h,
+                          background: tone,
+                          opacity: 0.85,
+                          position: 'relative',
+                        }}
+                      >
                         <span style={{
                           position:'absolute', top:-16, left:'50%', transform:'translateX(-50%)',
                           fontSize:10, color: tone, fontWeight:800, whiteSpace:'nowrap',
@@ -310,13 +324,17 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                           {labValueLabel(v, chartData.bounds[i])}
                         </span>
                       </div>
-                      <div style={{ fontSize:10, color: 'var(--text, #f8fafc)', writingMode:'vertical-lr' as any, fontWeight:700 }}>
-                        {chartData.labels[i].slice(-5)}
-                      </div>
                     </div>
                   );
                 })}
               </div>
+              {chartLabelTicks.length > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text, #f8fafc)', fontWeight: 700, marginTop: 2 }}>
+                  {chartLabelTicks.map((tick, i) => (
+                    <span key={i}>{tick}</span>
+                  ))}
+                </div>
+              )}
               {/* ULN/LLN references */}
               {(chartData.uln || chartData.lln) && (
                 <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 6, display: 'flex', gap: 12, fontWeight: 600 }}>

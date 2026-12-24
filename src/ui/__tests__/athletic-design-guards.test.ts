@@ -52,3 +52,66 @@ describe('Athletic Precision: темы и каскад', () => {
     expect(athletic).not.toMatch(/\/\*\s*=+\s*\n\s*\/\* Cardio Studio/);
   });
 });
+
+describe('Athletic Precision: APK-полировка (hero, скроллбары, карточки)', () => {
+  const appTsx = readFileSync('src/App.tsx', 'utf8');
+  const labsScreen = readFileSync('src/ui/screens/LabsScreen.tsx', 'utf8');
+  const profileHero = readFileSync('src/ui/screens/ProfileScreen_v2/ProfileHero.tsx', 'utf8');
+  const nativeSupport = readFileSync('src/styles-native-support.css', 'utf8');
+
+  it('APK: классические скроллбары скрыты (нет 15px gutter), thin-полос не осталось', () => {
+    expect(native).toContain('116e. APK SCROLLBARS');
+    expect(native).toMatch(/html\.app-native ::-webkit-scrollbar\s*\{[^}]*display:\s*none !important/);
+    expect(native).toMatch(/html\.app-native \*\s*\{[^}]*scrollbar-width:\s*none !important/);
+    expect(native).not.toContain('scrollbar-width: thin !important');
+    expect(nativeSupport).not.toContain('scrollbar-width: thin !important');
+  });
+
+  it('APK Главная: hero стартует ниже системных кнопок (--app-safe-top)', () => {
+    expect(native).toMatch(
+      /html\.app-native \.native-home-bg\s*\{[^}]*top:\s*calc\(var\(--app-safe-top, 32px\) \+ 52px\)/,
+    );
+    expect(native).toMatch(
+      /html\.app-native \.native-home\s*\{[^}]*top:\s*calc\(var\(--app-safe-top, 32px\) \+ 52px\) !important/,
+    );
+    expect(native).toMatch(/html\.app-native \.support-hero > img\s*\{[^}]*opacity:\s*0\.58/);
+  });
+
+  it('APK: FAB не перекрывает плитки Главной; карточки хабов плотные (без стёкол)', () => {
+    expect(appTsx).toMatch(/hidden=\{\s*fabHidden \|\|\s*tab === 'home' \|\|/);
+    expect(native).toContain('116d. FLAT HUB CARDS');
+    for (const sel of ['.support-hero-card', '.profile-hero-card', '.nutrition-hero-card', '.articles-hero-card']) {
+      expect(native).toContain(`html.app-native ${sel},`);
+    }
+  });
+
+  it('подписи hero-карточек Лаборатории и Профиля переносятся на 2 строки (не режутся)', () => {
+    expect(labsScreen).toContain('WebkitLineClamp:2');
+    expect(profileHero).toContain('WebkitLineClamp: 2');
+  });
+
+  it('APK hero-хабы резервируют нижнюю полосу под FAB «+» (padding-bottom 96px)', () => {
+    expect(native).toContain('116g. APK HUB FAB CLEARANCE');
+    for (const sel of [
+      '.training-hero',
+      '.nutrition-hero',
+      '.labs-hero',
+      '.risk-hero',
+      '.pharma-hero',
+      '.support-hero',
+      '.articles-hero',
+    ]) {
+      expect(native).toContain(`html.app-native ${sel},`);
+    }
+    expect(native).toMatch(/html\.app-native \.articles-hero\s*\{[^}]*padding-bottom:\s*96px !important/);
+  });
+
+  it('APK Профиль: дубль-иконка шапки скрыта, 3–4-колоночные поля → 2 колонки', () => {
+    expect(native).toMatch(/html\.app-native \.pf-head-icon\s*\{[^}]*display:\s*none !important/);
+    expect(native).toMatch(
+      /html\.app-native \.profile-fieldrow\[data-cols='4'\]\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) !important/,
+    );
+    const profileUi = readFileSync('src/ui/screens/ProfileScreen_v2/ui.tsx', 'utf8');
+    expect(profileUi).toContain('WebkitLineClamp: 2');
+  });
+});

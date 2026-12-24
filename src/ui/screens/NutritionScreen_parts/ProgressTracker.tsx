@@ -394,28 +394,34 @@ export const ProgressTracker: React.FC = () => {
                   justifyContent: 'flex-end',
                 }}
               >
-                <div
-                  title={`${e.date}: ${e.weight} кг`}
-                  style={{
-                    width: '100%',
-                    maxWidth: 30,
-                    height: `${barH(e.weight)}%`,
-                    borderRadius: '4px 4px 0 0',
-                    background: deltaColor(i === 0 ? 0 : e.weight - entries[i - 1].weight),
-                    opacity: 0.85,
-                    transition: 'height 0.2s',
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: 10,
-                    color: 'rgba(255,255,255,0.9)',
-                    marginTop: 2,
-                    writingMode: 'vertical-lr' as any,
-                  }}
-                >
-                  {e.weight}
-                </span>
+                <div style={{ flex: 1, width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+                  <div
+                    title={`${e.date}: ${e.weight} кг`}
+                    style={{
+                      width: '100%',
+                      maxWidth: 30,
+                      height: `${barH(e.weight)}%`,
+                      borderRadius: '4px 4px 0 0',
+                      background: deltaColor(i === 0 ? 0 : e.weight - entries[i - 1].weight),
+                      opacity: 0.85,
+                      transition: 'height 0.2s',
+                    }}
+                  />
+                </div>
+                {entries.length <= 6 && (
+                  <span
+                    title={`${e.date}: ${e.weight} кг`}
+                    style={{
+                      fontSize: 9,
+                      lineHeight: '11px',
+                      color: 'rgba(255,255,255,0.9)',
+                      marginTop: 2,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {e.weight}
+                  </span>
+                )}
               </div>
             ))}
           </div>

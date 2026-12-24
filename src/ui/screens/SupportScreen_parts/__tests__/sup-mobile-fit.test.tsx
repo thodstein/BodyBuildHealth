@@ -383,9 +383,9 @@ describe('SUP mobile fit (360px)', () => {
       'repeat(2, 1fr)',
       'flex-wrap: wrap',
       // §31 плоский скролл: колодцы распрямлены, лента без минусовых полей
+      // (sticky-лента хаба удалена в Athletic Precision — её margin-хук больше не нужен)
       'max-height: none',
       'overflow: visible',
-      'margin: 0 0 10px',
     ]) {
       expect(css, hook).toContain(hook);
     }

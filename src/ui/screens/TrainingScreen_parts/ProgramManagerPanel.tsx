@@ -602,7 +602,7 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
           }}
         >
           <span style={{ fontSize: 16, flexShrink: 0 }}>👋</span>
-          <span style={{ fontSize: 12.5, fontWeight: 900, color: 'var(--text, #f8fafc)', flex: '1 1 auto', ...ONE_LINE }}>
+          <span style={{ fontSize: 12.5, fontWeight: 900, color: 'var(--text, #f8fafc)', flex: '1 1 auto', minWidth: 0, lineHeight: 1.2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             Как работает ручной конструктор
           </span>
           <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap', flexShrink: 0 }}>3 шага · 1 мин</span>

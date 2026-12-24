@@ -137,7 +137,7 @@ export const PharmaScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubT
                     {c.title}
                     <span style={{ width:5, height:5, borderRadius:'50%', background:c.color }} />
                   </div>
-                  <div style={{ fontSize:10.5, color:'#fff', lineHeight:1.3, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', textShadow:'0 1px 8px rgba(0,0,0,0.6)' }}>{c.desc}</div>
+                  <div style={{ fontSize:10.5, color:'#fff', lineHeight:1.3, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden', textShadow:'0 1px 8px rgba(0,0,0,0.6)' }}>{c.desc}</div>
                 </div>
                 <span style={{ width:26, height:26, borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.10)', border:'1px solid rgba(255,255,255,0.14)', color:'#fff', fontSize:12, flexShrink:0 }}>→</span>
               </button>
@@ -163,7 +163,7 @@ export const PharmaScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubT
           <span style={{ width:36, height:36, borderRadius:11, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--accent-soft, rgba(0,230,138,0.14))', border:'1px solid var(--accent-line, rgba(0,230,138,0.45))', color:'var(--accent, #00e68a)', flexShrink:0 }}><NativeIcon name={pageIcon[page]} size={16} /></span>
           <div style={{ minWidth:0, flex:1 }}>
             <div style={{ fontSize:14, fontWeight:900, color:'var(--text, #f8fafc)', lineHeight:1, letterSpacing:-0.2 }}>{pageTitle[page]}</div>
-            <div style={{ fontSize:11, color:'var(--text-secondary, rgba(248,250,252,0.82))', lineHeight:1.2, marginTop:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
+            <div style={{ fontSize:11, color:'var(--text-secondary, rgba(248,250,252,0.82))', lineHeight:1.2, marginTop:2, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', whiteSpace:'normal', overflow:'hidden' }}>
               {page==='course' ? `${linked.course.length} преп. • ${Math.max(1, linked.course.reduce((m,c)=>Math.max(m,(c.endWeek||12)-(c.startWeek||0)),4))} нед` : page==='calculators' ? 'PK/PD · Дозировки · Пептиды · Маппер · Диагностика' : page==='info' ? `${pharmaSubstances.length} веществ • каталог` : page==='reports' ? 'Состав · валидация · взаимодействия · риск' : ''}
             </div>
           </div>

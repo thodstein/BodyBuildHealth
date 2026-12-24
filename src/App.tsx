@@ -1279,6 +1279,7 @@ export default function App() {
           // hero на профиле и самостоятельных экранах — там свои действия.
           hidden={
             fabHidden ||
+            tab === 'home' ||
             tab === 'profile' ||
             tab === 'calendar' ||
             tab === 'notes' ||
