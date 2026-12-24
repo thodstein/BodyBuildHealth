@@ -437,6 +437,34 @@ async function run() {
       await requireSelector(page, sel, 'attached');
     }
 
+    // 25.12.2026: план-первый экран (PRO-аналитика свёрнута), быстрые действия и калькуляторы нагрузки.
+    for (const sel of ['[data-ss="plan-runner-open"]', '[data-ss="plan-meet-open"]', '[data-ss="plan-analytics"]']) {
+      await requireSelector(page, sel, 'attached');
+    }
+    {
+      const calcHead = page.getByRole('button', { name: /Калькуляторы нагрузки/ }).first();
+      await calcHead.waitFor({ state: 'visible', timeout: 30000 });
+      await calcHead.click();
+      const calc = page.locator('[data-ss="load-calc"]').first();
+      await calc.waitFor({ state: 'visible', timeout: 30000 });
+      await page.locator('[data-ss="load-calc-weight"]').first().fill('100');
+      if ((await page.locator('[data-ss="load-calc-warmup-step"]').count()) < 1) {
+        throw new Error('Калькулятор разминки: нет ступеней для 100 кг');
+      }
+      await calc.locator('[aria-label="Калькулятор блинов"]').first().click();
+      const platesText = (await page.locator('[data-ss="load-calc-plates"]').first().textContent()) || '';
+      if (!/25\+10\+2\.5/.test(platesText)) {
+        throw new Error(`Калькулятор блинов: неожиданная раскладка: ${platesText.slice(0, 120)}`);
+      }
+      await calc.locator('[aria-label="Оценка 1ПМ и проценты"]').first().click();
+      await page.locator('[data-ss="load-calc-weight"]').first().fill('100');
+      await page.locator('[data-ss="load-calc-reps"]').first().fill('5');
+      const onermText = (await page.locator('[data-ss="load-calc-onerm-result"]').first().textContent()) || '';
+      if (!/116\.5/.test(onermText)) {
+        throw new Error(`Калькулятор 1ПМ: неожиданный результат: ${onermText.slice(0, 120)}`);
+      }
+    }
+
     // Волна 17: панель «＋ Упражнение» — открытие, поиск по каталогу, закрытие без правки плана.
     {
       const addExBtn = page.locator('[data-ss="add-exercise"]').first();

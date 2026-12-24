@@ -77,6 +77,7 @@ import { StrengthTrendsCard } from './StrengthTrendsCard';
 import { StrengthLogProgressCard } from './StrengthLogProgressCard';
 import { StrengthPlanIntensityCard } from './StrengthPlanIntensityCard';
 import { StrengthPlanVisualsCard } from './StrengthPlanVisualsCard';
+import { StrengthLoadCalculatorCard } from './StrengthLoadCalculatorCard';
 import { StrengthCueLibraryCard } from './StrengthCueLibraryCard';
 import { StrengthCalendarCard } from './StrengthCalendarCard';
 import { StrengthRemindersCard } from './StrengthRemindersCard';
@@ -1055,6 +1056,34 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             icon="⚖️"
           />
         </div>
+        <div
+          data-ss="plan-quick-actions"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}
+        >
+          <button
+            type="button"
+            data-ss="plan-runner-open"
+            aria-label={L('Открыть тренировку по этому плану', 'Open a workout from this plan')}
+            onClick={() => {
+              setRunnerFromLog(false);
+              setRunnerOpen(true);
+            }}
+            style={{ ...BTN, minHeight: 44 }}
+          >
+            {L('🏋 Тренировка', '🏋 Workout')}
+          </button>
+          {(plan.mode === 'weightlifting' || !!plan.wlMeetPlan) && (
+            <button
+              type="button"
+              data-ss="plan-meet-open"
+              aria-label={L('Открыть соревновательный день', 'Open meet day')}
+              onClick={() => setMeetOpen(true)}
+              style={{ ...BTN, minHeight: 44 }}
+            >
+              {L('🏁 Старт', '🏁 Meet')}
+            </button>
+          )}
+        </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`}>
             {modeText(plan.mode)}
@@ -1289,6 +1318,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           </div>
         </div>
       </SectionCard>
+
+      <StrengthLoadCalculatorCard plan={plan} />
 
       <SectionCard
         icon="📚"
@@ -2274,7 +2305,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                             {sess.day}
                           </span>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.2 }}>
+                            <div
+                              style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.2 }}
+                            >
                               {L('День', 'Day')} {sess.day} · {sessionTagRu(sess.sessionTag)}
                             </div>
                             <div
@@ -2875,7 +2908,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                         }}
                                       >
-                                        {ex.weight} {L('кг', 'kg')}
+                                        {Number(ex.weight) > 0
+                                          ? `${ex.weight} ${L('кг', 'kg')}`
+                                          : L('свой вес', 'bodyweight')}
                                       </span>
                                       <span
                                         style={{
@@ -4099,7 +4134,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       </div>
                                     )}
                                     {ex.warmupSets && ex.warmupSets.length > 0 && (
-                                      <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', opacity: 0.86, marginTop: 6 }}>
+                                      <div
+                                        style={{
+                                          fontSize: 12,
+                                          color: 'var(--text, #f8fafc)',
+                                          opacity: 0.86,
+                                          marginTop: 6,
+                                        }}
+                                      >
                                         {L('Разминка:', 'Warm-up:')}{' '}
                                         {ex.warmupSets.map((s) => `${s.reps}×${s.weight}${L('кг', 'kg')}`).join(' → ')}{' '}
                                         → {L('рабочие', 'working')}
@@ -4429,7 +4471,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                     }}
                   >
-                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'var(--text, #f8fafc)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
                       {idx + 1}. {b.weeks}
                       {L('нед', 'wk')}
                     </span>
@@ -4594,7 +4643,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       color: '#0b0f14',
                       fontWeight: 800,
                       fontVariantNumeric: 'tabular-nums',
-                                          }}
+                    }}
                   >
                     {b.weeks}
                   </div>

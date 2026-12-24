@@ -8,6 +8,7 @@ import type { StrengthSportWorkMode } from './strength-sport-params-schema';
 import type { StrengthSportStep } from './useStrengthSportWizard';
 import { demoWorkMaxKeys, SS_WORK_MODE_LABELS_RU } from './strength-sport-wizard-nav';
 import { BTN_SMALL, InfoBanner, SectionCard, TEXT_2 } from './StrengthUI';
+import { StrengthLoadCalculatorCard } from './StrengthLoadCalculatorCard';
 import { useSsT } from './strength-sport-i18n';
 
 export type StrengthSportToolsStepProps = {
@@ -124,11 +125,13 @@ export const StrengthSportToolsStep: React.FC<StrengthSportToolsStepProps> = ({
         {plan && (
           <InfoBanner tone="info">
             {L(
-              'Источники и доказательность — в листе «Почему?» на шаге «План» и в карточках «Качество» (реестр strength-sport-evidence.ts).',
+              'Источники и доказательность — в листе «Почему?» на шаге «План» и в карточках «Качество» (реестр strength-sport-evidence.ts). Калькуляторы нагрузки — ниже.',
+              'Sources and evidence levels live in “Why?” on the Plan step and in Quality cards (strength-sport-evidence.ts). Load calculators are below.',
             )}
           </InfoBanner>
         )}
       </SectionCard>
+      <StrengthLoadCalculatorCard plan={plan} />
       {navRow}
     </div>
   );

@@ -1266,7 +1266,7 @@ export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string, no
           } catch {
             /* no-op */
           }
-          return `${e.name} ${e.sets}x${e.reps} ${e.weight}кг${extra}`;
+          return `${e.name} ${e.sets}x${e.reps} ${Number(e.weight) > 0 ? `${e.weight}кг` : 'свой вес'}${extra}`;
         })
         .join('\n');
       const descRaw = exerciseLines ? `${exerciseLines}\n${provenanceLine}` : provenanceLine;

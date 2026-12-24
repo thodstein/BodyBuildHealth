@@ -156,9 +156,9 @@ describe('PlanView: правки упражнений и сетов реальн
   it('волна 8: plan-coach и log-progress смонтированы (свёрнуты), строки-якоря экспорта сохранены', () => {
     expect(CTOR).toContain("import { StrengthPlanCoachCard } from './StrengthPlanCoachCard'");
     expect(CTOR).toContain('data-ss="plan-coach-host"');
-    expect(CTOR).toContain('<StrengthPlanCoachCard plan={plan}');
-    expect(CTOR).toContain('refreshTick={coachRefreshTick}');
-    expect(CTOR).toContain('defaultOpen={false} />');
+    expect(CTOR).toMatch(
+      /<StrengthPlanCoachCard\s+plan=\{plan\}[\s\S]{0,160}refreshTick=\{coachRefreshTick\}[\s\S]{0,160}onOpenStep=\{goStep\}[\s\S]{0,120}defaultOpen=\{false\}\s*\/>/,
+    );
     expect(CTOR).toContain('onLogChange={() => setCoachRefreshTick((t) => t + 1)}');
     expect(VIEW).toContain("import { StrengthLogProgressCard } from './StrengthLogProgressCard'");
     expect(VIEW).toContain(

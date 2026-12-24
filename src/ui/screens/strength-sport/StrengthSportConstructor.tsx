@@ -7208,10 +7208,29 @@ export const StrengthSportConstructor: React.FC = () => {
 
       {step === 'plan' && plan && (
         <>
-          <TaAuditCards plan={plan} />
-          <div data-ss="plan-coach-host">
-            <StrengthPlanCoachCard plan={plan} refreshTick={coachRefreshTick} onOpenStep={goStep} defaultOpen={false} />
-          </div>
+          <SectionCard
+            icon="📊"
+            title={L('Аналитика плана (PRO)', 'Plan analytics (PRO)')}
+            subtitle={L(
+              'Соотношения лифтов · объём/INOL · прогноз · попытки · GAMX',
+              'Lift ratios · volume/INOL · forecast · attempts · GAMX',
+            )}
+            collapsible
+            defaultOpen={false}
+            summary={L('PRO-отчёты свёрнуты — раскрыть', 'PRO reports are collapsed — open')}
+          >
+            <div data-ss="plan-analytics">
+              <TaAuditCards plan={plan} />
+            </div>
+            <div data-ss="plan-coach-host">
+              <StrengthPlanCoachCard
+                plan={plan}
+                refreshTick={coachRefreshTick}
+                onOpenStep={goStep}
+                defaultOpen={false}
+              />
+            </div>
+          </SectionCard>
           {renderWeightCutProtocol()}
           <StrengthSportPlanView
             plan={plan}
