@@ -23,6 +23,7 @@ import { createPortal } from 'react-dom';
 import type { Lift } from '../../../engines/lms/weakpoint-pl';
 import {
   analyzeVideoWithWorker,
+  estimateRepPowerWatts,
   getPoseLandmarker,
   interpretMetrics,
   jointAngleDeg,
@@ -47,6 +48,7 @@ import {
 import { releaseVideoElement, sampleVideoFrames } from '../../../engines/cv/video-frame-sampler';
 import {
   applyPlateTrackToFrames,
+  summarizePlateTrackQuality,
   trackPlateOnFrames,
   type TrackableImageFrame,
 } from '../../../engines/cv/bar-plate-tracker';
@@ -57,6 +59,7 @@ import {
   deleteVideoSession,
   loadVideoSessions,
   saveVideoSession,
+  updateVideoSessionWeight,
   type VideoProSession,
 } from '../../../engines/cv/video-session-store';
 import { preferredVideoMime } from '../../../engines/pro/trajectory-overlay.engine';
@@ -84,7 +87,7 @@ const FRAME_STEP_SEC = 1 / 30;
 const SPEEDS = [0.25, 0.5, 1] as const;
 const ZOOMS = [1, 1.5, 2] as const;
 
-type MarkupTool = 'none' | 'line' | 'arrow' | 'circle' | 'angle' | 'plumb' | 'horizon';
+type MarkupTool = 'none' | 'line' | 'arrow' | 'circle' | 'angle' | 'plumb' | 'horizon' | 'pen';
 
 const MARKUP_COLORS: ReadonlyArray<{ hex: string; cssVar: string; label: string }> = [
   { hex: '#facc15', cssVar: 'var(--warning, #facc15)', label: 'Жёлтый' },
@@ -119,11 +122,20 @@ const BTN_ACTIVE: React.CSSProperties = {
   color: 'var(--accent, #38bdf8)',
 };
 
+let sharedAudioCtx: AudioContext | null = null;
+
 function playDepthChime(): void {
   try {
     const AudioCtx = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    const ctx = sharedAudioCtx;
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -189,6 +201,11 @@ export function VideoAnalysisStage({
   const [ghostSessionId, setGhostSessionId] = useState<string | null>(null);
   const [refVideoUrl, setRefVideoUrl] = useState<string | null>(null);
   const [refOffsetSec, setRefOffsetSec] = useState<number>(0);
+  const [mirrored, setMirrored] = useState(false);
+  const [refMirrored, setRefMirrored] = useState(false);
+  const [trimStart, setTrimStart] = useState<number | null>(null);
+  const [trimEnd, setTrimEnd] = useState<number | null>(null);
+  const [abLoop, setAbLoop] = useState(false);
 
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
@@ -206,7 +223,9 @@ export function VideoAnalysisStage({
   const abortRef = useRef<AbortController | null>(null);
   const liveLmRef = useRef<any>(null);
   const lastDepthBeepRef = useRef<number>(0);
-  const pendingAutoAnalyzeRef = useRef<string | null>(null);
+  const pendingAutoAnalyzeRef = useRef<string | null>(initialUrl ? (title || 'video') : null);
+  const activeSessionIdRef = useRef<string | null>(null);
+  const drawingPenRef = useRef<{ active: boolean; pts: Array<{ x: number; y: number }> }>({ active: false, pts: [] });
   const plateFramesRef = useRef<TrackableImageFrame[]>([]);
   const camInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -325,9 +344,14 @@ export function VideoAnalysisStage({
       setVideoUrl(initialUrl);
       setIsFullscreen(true);
       setMetrics(null);
-      setStatusMsg(null);
+      setTrimStart(null);
+      setTrimEnd(null);
+      setAbLoop(false);
+      setMirrored(false);
+      setStatusMsg('Подготовка видео к разбору…');
+      pendingAutoAnalyzeRef.current = title || 'video';
     }
-  }, [initialUrl, revokeOwnedUrl, videoUrl]);
+  }, [initialUrl, revokeOwnedUrl, title, videoUrl]);
 
   const drawOverlay = useCallback(
     (timeOverride?: number) => {
@@ -397,6 +421,7 @@ export function VideoAnalysisStage({
         markups,
         draftMarkupPts,
         ghostTrail: ghostSession?.trail,
+        mirror: mirrored,
       });
       ctx.restore();
     },
@@ -417,6 +442,7 @@ export function VideoAnalysisStage({
       layers,
       markups,
       metrics?.videoSize,
+      mirrored,
       plateMode,
       recElapsedSec,
       reps,
@@ -436,9 +462,15 @@ export function VideoAnalysisStage({
       if (!alive) return;
       if (!isLiveCam) {
         const cur = video.currentTime || 0;
-        setCurTime(cur);
+        if (abLoop && !video.paused && trimEnd != null && cur >= trimEnd) {
+          const loopStart = trimStart ?? 0;
+          try { video.currentTime = loopStart; } catch { /* ignore */ }
+          setCurTime(loopStart);
+        } else {
+          setCurTime(cur);
+        }
         if (refVideoRef.current && refVideoUrl && !video.paused) {
-          const targetRef = Math.max(0, cur + refOffsetSec);
+          const targetRef = Math.max(0, (abLoop && trimEnd != null && cur >= trimEnd ? trimStart ?? 0 : cur) + refOffsetSec);
           if (Math.abs((refVideoRef.current.currentTime || 0) - targetRef) > 0.18) {
             try { refVideoRef.current.currentTime = targetRef; } catch { /* ignore */ }
           }
@@ -490,7 +522,7 @@ export function VideoAnalysisStage({
       window.removeEventListener('resize', onResize);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawOverlay, isFullscreen, isLiveCam, refOffsetSec, refVideoUrl, videoUrl]);
+  }, [abLoop, drawOverlay, isFullscreen, isLiveCam, refOffsetSec, refVideoUrl, trimEnd, trimStart, videoUrl]);
 
   useEffect(() => {
     drawOverlay();
@@ -517,6 +549,8 @@ export function VideoAnalysisStage({
           {
             athleteHeightCm: athleteHeightCm ?? undefined,
             shoulderWidthCm: shoulderWidthCm ?? undefined,
+            startTime: trimStart ?? undefined,
+            endTime: trimEnd ?? undefined,
             signal: ctrl.signal,
           },
         );
@@ -528,13 +562,14 @@ export function VideoAnalysisStage({
         setMetrics(res);
         const sc = analyzeTechnicalFaults(res, lift);
         const wNum = parseFloat(weightKg);
-        saveVideoSession({
+        const saved = saveVideoSession({
           lift,
           metrics: res,
           scorecard: sc,
           label: fileName,
           weightKg: Number.isFinite(wNum) && wNum > 0 ? wNum : null,
         });
+        activeSessionIdRef.current = saved.id;
         setSessions(loadVideoSessions(lift));
         setStatusMsg(
           `Оценка ${sc.score}/100 (${sc.grade}) · ${res.frames.length} кадров` +
@@ -549,7 +584,7 @@ export function VideoAnalysisStage({
         setProgress(100);
       }
     },
-    [athleteHeightCm, lift, onAnalyzed, shoulderWidthCm, weightKg],
+    [athleteHeightCm, lift, onAnalyzed, shoulderWidthCm, trimEnd, trimStart, weightKg],
   );
 
   const loadBlobOrFile = useCallback(
@@ -574,6 +609,11 @@ export function VideoAnalysisStage({
       setDraftMarkupPts([]);
       setActiveFaultId(null);
       setZoom(1);
+      setTrimStart(null);
+      setTrimEnd(null);
+      setAbLoop(false);
+      setMirrored(false);
+      activeSessionIdRef.current = null;
       setExportMsg(null);
       plateFramesRef.current = [];
       setIsFullscreen(true);
@@ -696,6 +736,8 @@ export function VideoAnalysisStage({
         }
       }
       const track = trackPlateOnFrames(cached, { xNorm: seedX, yNorm: seedY, frameIndex: seedIdx });
+      const q = summarizePlateTrackQuality(track);
+      const qLabel = q.quality === 'high' ? 'высокое' : q.quality === 'medium' ? 'среднее' : 'низкое';
       const size = metrics.videoSize ?? { w: video.videoWidth || 360, h: video.videoHeight || 640 };
       const patchedFrames = applyPlateTrackToFrames(metrics.frames, track, size);
       const updated = recomputePoseMetricsFromFrames(patchedFrames, lift, size, {
@@ -706,7 +748,7 @@ export function VideoAnalysisStage({
       setMetrics(updated);
       setPlateMode(false);
       setStatusMsg(
-        `Трек блина применён (${track.length} кадров) · xLoop ${updated.barXLoopCm ?? '—'} см · vmax ${updated.barVelocity?.toFixed(2) ?? '—'} м/с`,
+        `Трек блина (${track.length} к., качество ${qLabel} ${Math.round(q.avgScore * 100)}%${q.lostCount ? `, потерь ${q.lostCount}` : ''}) · xLoop ${updated.barXLoopCm ?? '—'} см · vmax ${updated.barVelocity?.toFixed(2) ?? '—'} м/с`,
       );
       onAnalyzed?.(updated, videoFile?.name);
     } catch {
@@ -716,16 +758,59 @@ export function VideoAnalysisStage({
     }
   };
 
-  // Интерактивные клики: трек блина, калибровка 45 см, тренерская разметка.
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if ((!calibrating && !plateMode && markupTool === 'none') || !canvasRef.current || !videoRef.current) return;
+  const normPointFromClient = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    if (!canvasRef.current || !videoRef.current) return null;
     const box = canvasRef.current.getBoundingClientRect();
     const vw = videoRef.current.videoWidth || metrics?.videoSize?.w || box.width;
     const vh = videoRef.current.videoHeight || metrics?.videoSize?.h || box.height;
     const contain = computeContainRect(box.width, box.height, vw, vh);
-    const nx = (e.clientX - box.left - contain.x) / Math.max(1, contain.w);
-    const ny = (e.clientY - box.top - contain.y) / Math.max(1, contain.h);
-    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+    let nx = (clientX - box.left - contain.x) / Math.max(1, contain.w);
+    const ny = (clientY - box.top - contain.y) / Math.max(1, contain.h);
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
+    if (mirrored) nx = 1 - nx;
+    return { x: nx, y: ny };
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (markupTool !== 'pen' || calibrating || plateMode) return;
+    const pt = normPointFromClient(e.clientX, e.clientY);
+    if (!pt) return;
+    drawingPenRef.current = { active: true, pts: [pt] };
+    setDraftMarkupPts([pt]);
+    try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingPenRef.current.active || markupTool !== 'pen') return;
+    const pt = normPointFromClient(e.clientX, e.clientY);
+    if (!pt) return;
+    const pts = drawingPenRef.current.pts;
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.008) {
+      pts.push(pt);
+      setDraftMarkupPts(pts.slice());
+    }
+  };
+
+  const finishPenStroke = () => {
+    if (!drawingPenRef.current.active) return;
+    const pts = drawingPenRef.current.pts.slice();
+    drawingPenRef.current = { active: false, pts: [] };
+    setDraftMarkupPts([]);
+    if (pts.length >= 2) {
+      setMarkups((prev) => [...prev, { kind: 'pen', points: pts, color: markupColor }]);
+    }
+  };
+
+  // Интерактивные клики: трек блина, калибровка 45 см, тренерская разметка.
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if ((!calibrating && !plateMode && (markupTool === 'none' || markupTool === 'pen')) || !canvasRef.current || !videoRef.current) return;
+    const box = canvasRef.current.getBoundingClientRect();
+    const vw = videoRef.current.videoWidth || metrics?.videoSize?.w || box.width;
+    const vh = videoRef.current.videoHeight || metrics?.videoSize?.h || box.height;
+    const pt = normPointFromClient(e.clientX, e.clientY);
+    if (!pt) return;
+    const { x: nx, y: ny } = pt;
 
     if (plateMode) {
       void runPlateTracking(nx, ny);
@@ -856,14 +941,18 @@ export function VideoAnalysisStage({
   };
 
   const handleExportVideo = async () => {
-    if (!videoFile || !frames.length) return;
+    const src = videoFile || videoUrl;
+    if (!src || !frames.length) return;
     setExportMsg('Рендер видео со скелетом, углами и траекторией…');
-    const res = await exportAnnotatedVideo(videoFile, frames, reps, layers, {
+    const res = await exportAnnotatedVideo(src, frames, reps, layers, {
       title: title || lift,
       cue,
       markups,
       highlightJoints: activeFault?.highlightJoints,
       ghostTrail: layers.ghostSession ? ghostSession?.trail : undefined,
+      trimStart: trimStart ?? undefined,
+      trimEnd: trimEnd ?? undefined,
+      mirror: mirrored,
       onProgress: (p) => setExportMsg(`Рендер видео… ${p}%`),
     });
     if (!res?.blob) {
@@ -897,6 +986,35 @@ export function VideoAnalysisStage({
     const outcome = await copyOrShareText(lines.join('\n'), title || 'Видео-разбор');
     setExportMsg(outcome === 'failed' ? 'Не удалось скопировать отчёт.' : 'Отчёт скопирован.');
   };
+
+  const powerStats = useMemo(
+    () => estimateRepPowerWatts(parseFloat(weightKg), metrics?.meanConcentricMs, metrics?.barVelocity),
+    [metrics?.barVelocity, metrics?.meanConcentricMs, weightKg],
+  );
+
+  // Горячие клавиши для десктопа (Esc, Space, ← / →) при открытом полноэкранном разборе.
+  useEffect(() => {
+    if (!isFullscreen || typeof window === 'undefined') return;
+    const onKey = (ev: KeyboardEvent) => {
+      const tag = (ev.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closeStage();
+      } else if (ev.key === ' ' && videoUrl && !isLiveCam) {
+        ev.preventDefault();
+        togglePlay();
+      } else if (ev.key === 'ArrowLeft' && videoUrl && !isLiveCam) {
+        ev.preventDefault();
+        stepFrame(-1);
+      } else if (ev.key === 'ArrowRight' && videoUrl && !isLiveCam) {
+        ev.preventDefault();
+        stepFrame(1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const currentFrame: AnalyzedVideoFrame | null = useMemo(
     () => (frames.length ? findFrameAtTime(frames, curTime) : null),
@@ -1039,16 +1157,27 @@ export function VideoAnalysisStage({
                         src={!isLiveCam && videoUrl ? videoUrl : undefined}
                         playsInline
                         muted={isLiveCam}
-                        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'contain',
+                          display: 'block',
+                          transform: mirrored ? 'scaleX(-1)' : undefined,
+                        }}
                       />
                       <canvas
                         ref={canvasRef}
                         onClick={handleCanvasClick}
+                        onPointerDown={handleCanvasPointerDown}
+                        onPointerMove={handleCanvasPointerMove}
+                        onPointerUp={finishPenStroke}
+                        onPointerCancel={finishPenStroke}
                         style={{
                           position: 'absolute',
                           inset: 0,
                           width: '100%',
                           height: '100%',
+                          touchAction: markupTool === 'pen' ? 'none' : undefined,
                           pointerEvents: calibrating || plateMode || markupTool !== 'none' ? 'auto' : 'none',
                           cursor: calibrating || plateMode || markupTool !== 'none' ? 'crosshair' : 'default',
                         }}
@@ -1072,7 +1201,13 @@ export function VideoAnalysisStage({
                         src={refVideoUrl}
                         playsInline
                         muted
-                        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'contain',
+                          display: 'block',
+                          transform: refMirrored ? 'scaleX(-1)' : undefined,
+                        }}
                       />
                       <div
                         style={{
@@ -1204,6 +1339,30 @@ export function VideoAnalysisStage({
                           overflow: 'hidden',
                         }}
                       >
+                        {duration > 0 && trimStart != null && trimStart > 0 && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              top: 0,
+                              bottom: 0,
+                              left: 0,
+                              width: `${Math.min(100, (trimStart / duration) * 100)}%`,
+                              background: 'var(--overlay, rgba(0,0,0,0.52))',
+                            }}
+                          />
+                        )}
+                        {duration > 0 && trimEnd != null && trimEnd < duration && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              top: 0,
+                              bottom: 0,
+                              left: `${Math.max(0, (trimEnd / duration) * 100)}%`,
+                              right: 0,
+                              background: 'var(--overlay, rgba(0,0,0,0.52))',
+                            }}
+                          />
+                        )}
                         {duration > 0 &&
                           reps.map((r) => (
                             <div
@@ -1360,6 +1519,58 @@ export function VideoAnalysisStage({
                           </button>
                         ))}
                       </div>
+                      <button
+                        type="button"
+                        aria-label="Отразить видео"
+                        aria-pressed={mirrored}
+                        onClick={() => setMirrored((v) => !v)}
+                        style={mirrored ? BTN_ACTIVE : BTN_BASE}
+                      >
+                        ↔
+                      </button>
+                      <div style={{ display: 'flex', gap: 4 }} data-testid={`${testId}-trim`}>
+                        <button
+                          type="button"
+                          aria-pressed={trimStart != null}
+                          onClick={() => {
+                            setTrimStart(Math.round(curTime * 100) / 100);
+                            if (trimEnd != null && curTime >= trimEnd) setTrimEnd(null);
+                          }}
+                          style={trimStart != null ? BTN_ACTIVE : BTN_BASE}
+                        >
+                          {trimStart != null ? `[A ${trimStart.toFixed(1)}` : '[A'}
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={trimEnd != null}
+                          onClick={() => {
+                            const nextEnd = Math.round(curTime * 100) / 100;
+                            if (trimStart == null || nextEnd > trimStart + 0.1) setTrimEnd(nextEnd);
+                          }}
+                          style={trimEnd != null ? BTN_ACTIVE : BTN_BASE}
+                        >
+                          {trimEnd != null ? `B] ${trimEnd.toFixed(1)}` : 'B]'}
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={abLoop}
+                          disabled={trimStart == null && trimEnd == null}
+                          onClick={() => setAbLoop((v) => !v)}
+                          style={abLoop ? BTN_ACTIVE : BTN_BASE}
+                        >
+                          ↻ A–B
+                        </button>
+                        {(trimStart != null || trimEnd != null) && (
+                          <button
+                            type="button"
+                            onClick={() => { setTrimStart(null); setTrimEnd(null); setAbLoop(false); }}
+                            style={BTN_BASE}
+                            aria-label="Сбросить обрезку A–B"
+                          >
+                            ✕ A–B
+                          </button>
+                        )}
+                      </div>
                       <span
                         className="ath-num"
                         style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.72))', marginLeft: 'auto' }}
@@ -1471,6 +1682,7 @@ export function VideoAnalysisStage({
                         ['angle', 'Угол'],
                         ['plumb', 'Отвес'],
                         ['horizon', 'Горизонт'],
+                        ['pen', 'Маркер'],
                       ] as const).map(([id, label]) => (
                         <button
                           key={id}
@@ -1557,6 +1769,14 @@ export function VideoAnalysisStage({
                               </button>
                               <button type="button" onClick={() => setRefOffsetSec((v) => Math.round((v + 0.033) * 1000) / 1000)} style={BTN_BASE}>
                                 Эталон +1f
+                              </button>
+                              <button
+                                type="button"
+                                aria-pressed={refMirrored}
+                                onClick={() => setRefMirrored((v) => !v)}
+                                style={refMirrored ? BTN_ACTIVE : BTN_BASE}
+                              >
+                                Эталон ↔
                               </button>
                               <button
                                 type="button"
@@ -1660,7 +1880,15 @@ export function VideoAnalysisStage({
                           <input
                             type="number"
                             value={weightKg}
-                            onChange={(e) => setWeightKg(e.target.value)}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setWeightKg(raw);
+                              if (activeSessionIdRef.current) {
+                                const w = parseFloat(raw);
+                                updateVideoSessionWeight(activeSessionIdRef.current, Number.isFinite(w) && w > 0 ? w : null);
+                                setSessions(loadVideoSessions(lift));
+                              }
+                            }}
                             placeholder="Вес, кг"
                             aria-label="Вес штанги кг"
                             style={{
@@ -1744,6 +1972,7 @@ export function VideoAnalysisStage({
                               <th style={{ padding: '4px 6px' }}>Δv%</th>
                               <th style={{ padding: '4px 6px' }}>ROM</th>
                               <th style={{ padding: '4px 6px' }}>xLoop</th>
+                              <th style={{ padding: '4px 6px' }}>Темп</th>
                               <th style={{ padding: '4px 6px' }}>Срыв</th>
                             </tr>
                           </thead>
@@ -1765,6 +1994,11 @@ export function VideoAnalysisStage({
                                 </td>
                                 <td className="ath-num" style={{ padding: '6px' }}>{r.romCm} см</td>
                                 <td className="ath-num" style={{ padding: '6px' }}>{r.xLoopCm} см</td>
+                                <td className="ath-num" style={{ padding: '6px', whiteSpace: 'nowrap' }}>
+                                  {r.eccentricSec != null || r.pauseSec != null || r.concentricSec != null
+                                    ? `${(r.eccentricSec ?? 0).toFixed(1)}/${(r.pauseSec ?? 0).toFixed(1)}/${(r.concentricSec ?? 0).toFixed(1)}`
+                                    : '—'}
+                                </td>
                                 <td style={{ padding: '6px', color: 'var(--accent, #38bdf8)' }}>
                                   {r.stickingT != null ? `${r.stickingT.toFixed(2)}с →` : 'низ →'}
                                 </td>
@@ -1792,6 +2026,15 @@ export function VideoAnalysisStage({
                         )}
                         {metrics.velocityLossPct != null && (
                           <span className="ath-badge ath-num">Δv −{metrics.velocityLossPct}%</span>
+                        )}
+                        {powerStats.meanW != null && (
+                          <span className="ath-badge ath-num">Мощность {powerStats.meanW} Вт</span>
+                        )}
+                        {powerStats.peakW != null && (
+                          <span className="ath-badge ath-num">Пик {powerStats.peakW} Вт</span>
+                        )}
+                        {powerStats.vbtZone && (
+                          <span className="ath-badge">{powerStats.vbtZone}</span>
                         )}
                         {currentFrame?.kneeDeg != null && (
                           <span className="ath-badge ath-num">кол {Math.round(currentFrame.kneeDeg)}°</span>
@@ -1822,7 +2065,7 @@ export function VideoAnalysisStage({
                       <button
                         type="button"
                         onClick={() => void handleExportVideo()}
-                        disabled={!frames.length || !videoFile}
+                        disabled={!frames.length || (!videoFile && !videoUrl)}
                         style={BTN_ACTIVE}
                       >
                         <AthIcon name="zap" size={14} />

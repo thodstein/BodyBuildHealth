@@ -76,6 +76,7 @@ describe('video-overlay-renderer', () => {
       beginPath: () => {},
       moveTo: () => {},
       lineTo: () => {},
+      quadraticCurveTo: () => calls.push('quad'),
       arc: () => {},
       arcTo: () => {},
       closePath: () => {},
@@ -104,6 +105,15 @@ describe('video-overlay-renderer', () => {
         { kind: 'plumb', x: 0.5 },
         { kind: 'horizon', y: 0.6 },
         { kind: 'angle', a: { x: 0.3, y: 0.3 }, b: { x: 0.3, y: 0.6 }, c: { x: 0.6, y: 0.6 } },
+        {
+          kind: 'pen',
+          points: [
+            { x: 0.1, y: 0.2 },
+            { x: 0.2, y: 0.3 },
+            { x: 0.3, y: 0.25 },
+          ],
+          color: '#facc15',
+        },
       ],
       [{ x: 0.1, y: 0.1 }],
     );
@@ -118,6 +128,7 @@ describe('video-overlay-renderer', () => {
     expect(drawSquatDepthLine(mockCtx, rect, lm, 'left')).toBe(true);
     drawLiveCameraHud(mockCtx, rect, lm, { recording: true, elapsedSec: 12, liveKneeDeg: 90 });
     expect(calls).toContain('stroke');
+    expect(calls).toContain('quad');
     expect(calls).toContain('text');
     expect(calls).toContain('save');
     expect(calls).toContain('restore');

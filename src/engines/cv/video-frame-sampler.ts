@@ -28,6 +28,10 @@ export interface SampleVideoOptions {
   maxFrames?: number;
   /** Минимум кадров, если видео валидно. */
   minFrames?: number;
+  /** Начало окна анализа, сек. */
+  startTime?: number;
+  /** Конец окна анализа, сек. */
+  endTime?: number;
   /** Таймаут ожидания одного seek, мс. */
   seekTimeoutMs?: number;
   /** Колбэк прогресса 0..100. */
@@ -141,16 +145,20 @@ export async function seekVideoTo(
 /** Вычисляет равномерную сетку таймкодов (сек) с адаптивной частотой выборки. */
 export function buildSampleTimes(
   duration: number,
-  opts: Pick<SampleVideoOptions, 'targetFps' | 'maxFrames' | 'minFrames'> = {},
+  opts: Pick<SampleVideoOptions, 'targetFps' | 'maxFrames' | 'minFrames' | 'startTime' | 'endTime'> = {},
 ): number[] {
   if (!Number.isFinite(duration) || duration <= 0) return [];
-  const targetFps = opts.targetFps ?? (duration <= 12 ? 15 : 8);
+  const t0 = Math.max(0, Math.min(duration, opts.startTime ?? 0));
+  const t1 = opts.endTime != null && opts.endTime > t0 + 0.05 ? Math.min(duration, opts.endTime) : duration;
+  const span = t1 - t0;
+  if (span <= 0) return [];
+  const targetFps = opts.targetFps ?? (span <= 12 ? 15 : 8);
   const maxFrames = Math.min(180, Math.max(8, opts.maxFrames ?? 120));
   const minFrames = Math.min(maxFrames, Math.max(2, opts.minFrames ?? 8));
-  const count = Math.min(maxFrames, Math.max(minFrames, Math.round(duration * targetFps)));
+  const count = Math.min(maxFrames, Math.max(minFrames, Math.round(span * targetFps)));
   const times: number[] = [];
   for (let i = 0; i < count; i++) {
-    times.push((duration * (i + 0.5)) / count);
+    times.push(t0 + (span * (i + 0.5)) / count);
   }
   return times;
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { estimateAnglesFromLandmarks, type Landmark } from '../../../engines/strength-sport/strength-sport-pose.engine';
 import { getPoseLandmarker, nextPoseTimestampMs } from '../../../engines/cv/pose-engine';
-import { releaseVideoElement } from '../../../engines/cv/video-frame-sampler';
+import { releaseVideoElement, sampleVideoFrames } from '../../../engines/cv/video-frame-sampler';
 
 const SF = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
 
@@ -278,6 +278,59 @@ export const StrongmanVideoGoniometer: React.FC<{
     }
   };
 
+  const autoTrackSeries = async () => {
+    const v = videoRef.current;
+    if (!v) {
+      setNote('Сначала загрузите видео.');
+      return;
+    }
+    setAutoBusy(true);
+    setNote('Авто-разбор серии кадров BlazePose…');
+    try {
+      const lm = await getPoseLandmarker();
+      if (!lm) {
+        setNote('Модель позы недоступна (офлайн) — отметьте 6 точек вручную.');
+        return;
+      }
+      let added = 0;
+      await sampleVideoFrames(
+        v,
+        ({ t, width, height, canvas }) => {
+          const res = lm.detectForVideo(canvas, nextPoseTimestampMs());
+          const pts = res?.landmarks?.[0];
+          if (!pts || pts.length < 33) return;
+          const leftVis = (pts[11]?.visibility ?? 0) + (pts[23]?.visibility ?? 0) + (pts[25]?.visibility ?? 0) + (pts[27]?.visibility ?? 0);
+          const rightVis = (pts[12]?.visibility ?? 0) + (pts[24]?.visibility ?? 0) + (pts[26]?.visibility ?? 0) + (pts[28]?.visibility ?? 0);
+          const R = rightVis > leftVis;
+          const map = (idx: number): Landmark => ({
+            x: Math.round(pts[idx].x * width * 10) / 10,
+            y: Math.round(pts[idx].y * height * 10) / 10,
+          });
+          const a = estimateAnglesFromLandmarks({
+            landmarks: {
+              shoulder: map(R ? 12 : 11),
+              elbow: map(R ? 14 : 13),
+              hip: map(R ? 24 : 23),
+              knee: map(R ? 26 : 25),
+              ankle: map(R ? 28 : 27),
+              foot: map(R ? 32 : 31),
+            },
+            t,
+          });
+          const ts = Math.round(t * 100) / 100;
+          onAppend(`${ts},${a.hip},${a.knee},${a.ankle},${a.shoulder}`);
+          added++;
+        },
+        { maxDim: 480, targetFps: 2, maxFrames: 8 },
+      );
+      setNote(added > 0 ? `✓ Авто-серия: добавлено ${added} кадров в таблицу углов.` : 'Поза не найдена в кадрах видео — попробуйте ручные точки.');
+    } catch {
+      setNote('Ошибка авто-серии — отметьте точки вручную.');
+    } finally {
+      setAutoBusy(false);
+    }
+  };
+
   const onCanvasTap = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!nextId) return;
     try {
@@ -341,6 +394,9 @@ export const StrongmanVideoGoniometer: React.FC<{
             <button type="button" onClick={grabFrame} style={{ ...btn, flex: '1 1 130px' }}>🖼 Кадр ({curTime.toFixed(2)}с)</button>
             <button type="button" onClick={() => void autoDetectFrame()} disabled={autoBusy} style={{ ...btn, flex: '1 1 150px', background: 'rgba(56,189,248,0.16)', borderColor: 'rgba(56,189,248,0.45)', color: '#38bdf8' }}>
               {autoBusy ? '⏳ Ищу позу…' : '✨ Авто-скелет'}
+            </button>
+            <button type="button" onClick={() => void autoTrackSeries()} disabled={autoBusy} style={{ ...btn, flex: '1 1 150px', background: 'rgba(168,85,247,0.16)', borderColor: 'rgba(168,85,247,0.45)', color: '#e9d5ff' }}>
+              {autoBusy ? '⏳ Считаю…' : '🎬 Авто-серия'}
             </button>
           </div>
         </>

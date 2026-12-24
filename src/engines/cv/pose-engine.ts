@@ -60,6 +60,9 @@ export interface RepSummary {
   stickingElbowDeg: number | null;
   stickingPhase: string | null;
   xLoopCm: number;
+  eccentricSec?: number | null;
+  pauseSec?: number | null;
+  concentricSec?: number | null;
 }
 
 export type CalibrationSource = 'plate_45cm' | 'height' | 'shoulder';
@@ -72,6 +75,8 @@ export interface AnalyzeVideoOptions {
   athleteHeightCm?: number | null;
   targetFps?: number;
   maxFrames?: number;
+  startTime?: number;
+  endTime?: number;
   signal?: AbortSignal;
 }
 
@@ -801,6 +806,15 @@ function buildRep(
     stickingPhase = phaseForBenchElbowDeg(stickingElbowDeg);
   }
 
+  // Темп повтора (эксцентрика / пауза внизу / концентрика) вокруг bottomK.
+  let pStart = bottomK;
+  while (pStart > startK && Math.abs(vs[pStart - 1]) < 0.05) pStart--;
+  let pEnd = bottomK;
+  while (pEnd < endK && Math.abs(vs[pEnd + 1]) < 0.05) pEnd++;
+  const pauseSec = Math.round(Math.max(0, frames[validIdx[pEnd]].t - frames[validIdx[pStart]].t) * 100) / 100;
+  const eccentricSec = Math.round(Math.max(0, frames[validIdx[pStart]].t - startT) * 100) / 100;
+  const concentricSec = Math.round(Math.max(0, endT - frames[validIdx[pEnd]].t) * 100) / 100;
+
   return {
     repIndex,
     startT,
@@ -815,7 +829,35 @@ function buildRep(
     stickingElbowDeg,
     stickingPhase,
     xLoopCm,
+    eccentricSec,
+    pauseSec,
+    concentricSec,
   };
+}
+
+/** Оценка механической мощности (Вт) и VBT-зоны по весу и скорости концентрики. */
+export function estimateRepPowerWatts(
+  weightKg: number,
+  meanConcentricMs: number | null | undefined,
+  peakConcentricMs: number | null | undefined,
+): { meanW: number | null; peakW: number | null; vbtZone: string | null } {
+  if (!Number.isFinite(weightKg) || weightKg <= 0) {
+    return { meanW: null, peakW: null, vbtZone: null };
+  }
+  const meanW = meanConcentricMs && meanConcentricMs > 0 ? Math.round(weightKg * 9.81 * meanConcentricMs) : null;
+  const peakW = peakConcentricMs && peakConcentricMs > 0 ? Math.round(weightKg * 9.81 * peakConcentricMs) : null;
+  const refV = meanConcentricMs ?? peakConcentricMs ?? null;
+  const vbtZone =
+    refV == null
+      ? null
+      : refV >= 1.0
+        ? 'Скорость-сила'
+        : refV >= 0.75
+          ? 'Сила-скорость'
+          : refV >= 0.5
+            ? 'Макс. сила'
+            : 'Околопредел';
+  return { meanW, peakW, vbtZone };
 }
 
 /**
@@ -832,6 +874,7 @@ export function recomputePoseMetricsFromFrames(
   const seg = segmentAndMeasure(rawFrames, lift, videoSize, cmPerPx);
 
   const elbows = seg.frames.map((f) => f.elbowDeg).filter((v): v is number => v != null);
+  const shoulders = seg.frames.map((f) => f.shoulderDeg).filter((v): v is number => v != null);
   const knees = seg.frames.map((f) => f.kneeDeg).filter((v): v is number => v != null);
   const hips = seg.frames.map((f) => f.hipDeg).filter((v): v is number => v != null);
   const trunks = seg.frames.map((f) => f.trunkDeg).filter((v): v is number => v != null);
@@ -853,7 +896,10 @@ export function recomputePoseMetricsFromFrames(
     }
   }
 
-  const elbowAvgDeg = elbows.length ? Math.round(elbows.reduce((a, b) => a + b, 0) / elbows.length) : null;
+  // Для жима лёжа/наклонного жима угол отведения (разведения локтей) — угол таз-плечо-локоть (`shoulderDeg`).
+  const isBenchLift = lift === 'bench' || lift === 'incline_press';
+  const elbowSrc = isBenchLift && shoulders.length > 0 ? shoulders : elbows;
+  const elbowAvgDeg = elbowSrc.length ? Math.round(elbowSrc.reduce((a, b) => a + b, 0) / elbowSrc.length) : null;
   const kneeAvgDeg = knees.length ? Math.round(knees.reduce((a, b) => a + b, 0) / knees.length) : null;
   const kneeMinDeg = knees.length ? Math.round(Math.min(...knees)) : null;
   const hipMinDeg = hips.length ? Math.round(Math.min(...hips)) : null;
@@ -931,6 +977,8 @@ export async function analyzeVideoElement(
       maxDim: 640,
       targetFps: opts?.targetFps,
       maxFrames: opts?.maxFrames ?? 120,
+      startTime: opts?.startTime,
+      endTime: opts?.endTime,
       onProgress,
       signal: opts?.signal,
     },
@@ -1012,51 +1060,51 @@ export async function analyzeVideoWithWorker(
     return analyzeVideoElement(video, lift, opts, onProgress);
   }
 
-  const captured: { imageData: ImageData; ts: number; width: number; height: number }[] = [];
-  let videoSize = { w: 640, h: 480 };
-  await sampleVideoFrames(
-    video,
-    ({ t, width, height, ctx }) => {
-      videoSize = { w: width, h: height };
-      captured.push({ imageData: ctx.getImageData(0, 0, width, height), ts: t, width, height });
-    },
-    {
-      maxDim: 640,
-      targetFps: opts?.targetFps,
-      maxFrames: opts?.maxFrames ?? 120,
-      onProgress: (p) => onProgress?.(Math.round(p * 0.45)),
-      signal: opts?.signal,
-    },
-  );
-
+  // Потоковая передача кадров в воркер (без накопления 120 сырых ImageData в ОЗУ).
   const collected: AnalyzedVideoFrame[] = [];
-  for (let idx = 0; idx < captured.length; idx++) {
-    if (opts?.signal?.aborted) break;
-    const { imageData, ts, width, height } = captured[idx];
-    // eslint-disable-next-line no-await-in-loop
-    const lmks: PoseLandmark[] | null = await new Promise((resolve) => {
-      const id = idx;
-      const to = setTimeout(() => {
-        worker!.removeEventListener('message', handler);
-        resolve(null);
-      }, 2000);
-      const handler = (e: MessageEvent) => {
-        if (e.data?.type === 'result' && e.data.id === id) {
-          clearTimeout(to);
-          worker!.removeEventListener('message', handler);
-          resolve(e.data.landmarks ?? null);
-        }
-      };
-      worker!.addEventListener('message', handler);
-      worker!.postMessage({ type: 'detect', id, imageData, timestamp: nextPoseTimestampMs() });
-    });
-    onProgress?.(45 + Math.round(((idx + 1) / Math.max(1, captured.length)) * 55));
-    if (!lmks || lmks.length < 33) continue;
-    const { frame } = extractFrameGeometry(ts, lmks, lift, width, height, !SIDE_VIEW_LIFTS.has(lift) ? imageData : null);
-    collected.push(frame);
+  let videoSize = { w: 640, h: 480 };
+  let frameSeq = 0;
+
+  try {
+    await sampleVideoFrames(
+      video,
+      async ({ t, width, height, ctx }) => {
+        videoSize = { w: width, h: height };
+        const imageData = ctx.getImageData(0, 0, width, height);
+        const id = frameSeq++;
+        const lmks: PoseLandmark[] | null = await new Promise((resolve) => {
+          const to = setTimeout(() => {
+            worker!.removeEventListener('message', handler);
+            resolve(null);
+          }, 2000);
+          const handler = (e: MessageEvent) => {
+            if (e.data?.type === 'result' && e.data.id === id) {
+              clearTimeout(to);
+              worker!.removeEventListener('message', handler);
+              resolve(e.data.landmarks ?? null);
+            }
+          };
+          worker!.addEventListener('message', handler);
+          worker!.postMessage({ type: 'detect', id, imageData, timestamp: nextPoseTimestampMs() });
+        });
+        if (!lmks || lmks.length < 33) return;
+        const { frame } = extractFrameGeometry(t, lmks, lift, width, height, !SIDE_VIEW_LIFTS.has(lift) ? imageData : null);
+        collected.push(frame);
+      },
+      {
+        maxDim: 640,
+        targetFps: opts?.targetFps,
+        maxFrames: opts?.maxFrames ?? 120,
+        startTime: opts?.startTime,
+        endTime: opts?.endTime,
+        onProgress,
+        signal: opts?.signal,
+      },
+    );
+  } finally {
+    worker.terminate();
   }
 
-  worker.terminate();
   if (collected.length < 3) {
     // Если воркер не распознал ни одного валидного кадра (например, сбой ImageData в WebView),
     // даём один честный шанс главному потоку.

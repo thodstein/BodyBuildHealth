@@ -737,6 +737,29 @@ export async function playSetVideo(uri: string): Promise<boolean> {
 }
 
 /**
+ * Преобразует сохранённый URI видео подхода в воспроизводимый WebView/браузерный URL.
+ * На web возвращает null для локальных Android-путей (`content://`, `file://`),
+ * чтобы плеер не пытался загрузить недоступный URI.
+ */
+export async function resolvePlayableVideoUrl(uri: string): Promise<string | null> {
+  const clean = String(uri ?? '').trim();
+  if (!clean) return null;
+  if (/^(https?:|blob:|data:)/i.test(clean)) return clean;
+  if (isCapacitorNative()) {
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor && typeof Capacitor.convertFileSrc === 'function') {
+        return Capacitor.convertFileSrc(clean);
+      }
+      return clean;
+    } catch {
+      return clean;
+    }
+  }
+  return null;
+}
+
+/**
  * Лучшая попытка удалить файл видео подхода (только APK). Не бросает:
  * ссылку мы убираем в любом случае, а «файл остался» — не повод ронять плеер.
  */

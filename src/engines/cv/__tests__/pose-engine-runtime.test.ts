@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  estimateRepPowerWatts,
   nextPoseTimestampMs,
   resetPoseLandmarkerForTest,
   recomputePoseMetricsFromFrames,
@@ -106,5 +107,51 @@ describe('pose-engine runtime & biomechanics', () => {
     expect(m.barXLoopCm).toBeLessThan(10);
     expect(m.kneeMinDeg).toBeLessThan(95);
     expect(m.elbowAvgDeg).toBeNull();
+    expect(m.reps![0].eccentricSec).toBeGreaterThanOrEqual(0);
+    expect(m.reps![0].concentricSec).toBeGreaterThanOrEqual(0);
+    expect(m.reps![0].pauseSec).toBeGreaterThanOrEqual(0);
+  });
+
+  it('buildSampleTimes respects trim window startTime and endTime', () => {
+    const times = buildSampleTimes(20, { startTime: 5, endTime: 9, maxFrames: 120 });
+    expect(times.length).toBeGreaterThanOrEqual(30);
+    expect(times[0]).toBeGreaterThanOrEqual(5);
+    expect(times[times.length - 1]).toBeLessThanOrEqual(9);
+  });
+
+  it('bench elbowAvgDeg uses shoulder abduction angle (shoulderDeg) instead of elbow flexion', () => {
+    const videoSize = { w: 640, h: 480 };
+    const frames: AnalyzedVideoFrame[] = Array.from({ length: 10 }, (_, i) => ({
+      t: i * 0.1,
+      landmarks: makeLandmarks({
+        11: { x: 0.4, y: 0.4 },
+        13: { x: 0.5, y: 0.5 },
+        15: { x: 0.5, y: 0.3 },
+        23: { x: 0.4, y: 0.7 },
+      }),
+      barNorm: { x: 0.5, y: 0.3 + 0.05 * Math.sin(i * 0.6) },
+      barPx: { x: 320, y: 150 },
+      kneeDeg: null,
+      hipDeg: null,
+      trunkDeg: null,
+      elbowDeg: 95,
+      shoulderDeg: 58,
+      ankleDeg: null,
+      velocityMs: null,
+      phase: 'idle',
+      activeSide: 'left',
+    }));
+    const m = recomputePoseMetricsFromFrames(frames, 'bench', videoSize, { calibrationCmPerPx: 0.25 });
+    expect(m.elbowAvgDeg).toBe(58);
+  });
+
+  it('estimateRepPowerWatts computes Watts and VBT zone cleanly', () => {
+    const p = estimateRepPowerWatts(100, 0.8, 1.1);
+    expect(p.meanW).toBe(Math.round(100 * 9.81 * 0.8));
+    expect(p.peakW).toBe(Math.round(100 * 9.81 * 1.1));
+    expect(p.vbtZone).toBe('Сила-скорость');
+
+    const bad = estimateRepPowerWatts(0, 0.8, 1.1);
+    expect(bad).toEqual({ meanW: null, peakW: null, vbtZone: null });
   });
 });

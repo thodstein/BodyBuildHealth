@@ -250,6 +250,15 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
             (m.kneeAvgDeg != null && Number.isFinite(Number(m.kneeAvgDeg))) ||
             (m.barVelocity != null && Number.isFinite(Number(m.barVelocity))) ||
             (m.barXLoopCm != null && Number.isFinite(Number(m.barXLoopCm)));
+          const barPoints = (m.frames ?? [])
+            .filter((fr: any) => fr.barSmooth || fr.barNorm)
+            .map((fr: any) => {
+              const b = (fr.barSmooth || fr.barNorm)!;
+              const cm = m.cmPerPx || 0.25;
+              const vw = m.videoSize?.w || 360;
+              const vh = m.videoSize?.h || 640;
+              return { t: fr.t, x: Math.round(b.x * vw * cm * 10) / 10, y: Math.round((1 - b.y) * vh * cm * 10) / 10 };
+            });
           out = {
             elbowAvgDeg: m.elbowAvgDeg ?? 0,
             gripRatio: m.gripRatio ?? 0,
@@ -260,6 +269,7 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
             stickingKneeDeg: m.stickingKneeDeg ?? null,
             stickingElbowDeg: m.stickingElbowDeg ?? null,
             stickingPhase: m.stickingPhase ?? null,
+            ...(barPoints.length >= 2 ? { barPoints } : {}),
             measured: realPose,
             note: realPose
               ? `CV-анализ BlazePose (${m.frames?.length ?? 0} кадров${m.reps?.length ? `, ${m.reps.length} повт.` : ''}${m.calibrationSource ? `, масштаб: ${m.calibrationSource === 'plate_45cm' ? 'диск 45 см' : m.calibrationSource === 'height' ? 'рост' : 'плечи'}` : ''}).`
@@ -305,7 +315,7 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
   return (
     <div className="train-videocap" style={{ padding: 12, borderRadius: 10, background: 'rgba(24,24,27,0.45)', border: '1px dashed rgba(56,189,248,0.25)', marginTop: 8 }}>
       <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>📹 Видео-анализ · {g.title}</div>
-      {!isOnline && <div style={{ marginTop: 4, fontSize: 10, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', padding: '4px 6px', borderRadius: 6 }}>Офлайн: CV недоступен — используйте ручной ввод ниже.</div>}
+      {!isOnline && <div style={{ marginTop: 4, fontSize: 10, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', padding: '4px 6px', borderRadius: 6 }}>Офлайн-режим: локальный CV BlazePose работает без интернета.</div>}
       <div style={{ fontSize: 10, color: DIM, marginTop: 2, lineHeight: 1.4 }}>
         {isNative ? 'АПК: съёмка идёт системной камерой телефона, видео откроется на весь экран.' : isTg ? 'Telegram Mini App — камера по клику, HTTPS.' : 'Браузер — камера по клику.'} {g.cam}
       </div>

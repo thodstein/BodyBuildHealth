@@ -4,6 +4,7 @@ import {
   matchTemplateInWindow,
   trackPlateOnFrames,
   applyPlateTrackToFrames,
+  summarizePlateTrackQuality,
   type TrackableImageFrame,
 } from '../bar-plate-tracker';
 import type { AnalyzedVideoFrame } from '../pose-engine';
@@ -67,9 +68,33 @@ describe('bar-plate-tracker', () => {
       radiusNorm: 0.08,
     });
     expect(track.length).toBe(5);
-    expect(track[0].yNorm * h).toBeCloseTo(25, -1);
-    expect(track[4].yNorm * h).toBeCloseTo(57, -1);
+    expect(Math.abs(track[0].yNorm * h - 25)).toBeLessThanOrEqual(5);
+    expect(Math.abs(track[4].yNorm * h - 57)).toBeLessThanOrEqual(5);
     expect(track[2].score).toBe(1);
+    const q = summarizePlateTrackQuality(track);
+    expect(q.quality).toBe('high');
+    expect(q.lostCount).toBe(0);
+  });
+
+  it('summarizePlateTrackQuality classifies high, medium and low tracks', () => {
+    expect(
+      summarizePlateTrackQuality([
+        { t: 0, xNorm: 0.5, yNorm: 0.5, score: 0.9 },
+        { t: 0.1, xNorm: 0.5, yNorm: 0.5, score: 0.85 },
+      ]).quality,
+    ).toBe('high');
+    expect(
+      summarizePlateTrackQuality([
+        { t: 0, xNorm: 0.5, yNorm: 0.5, score: 0.55 },
+        { t: 0.1, xNorm: 0.5, yNorm: 0.5, score: 0.52 },
+      ]).quality,
+    ).toBe('medium');
+    const low = summarizePlateTrackQuality([
+      { t: 0, xNorm: 0.5, yNorm: 0.5, score: 0.2 },
+      { t: 0.1, xNorm: 0.5, yNorm: 0.5, score: 0.15 },
+    ]);
+    expect(low.quality).toBe('low');
+    expect(low.lostCount).toBe(2);
   });
 
   it('applyPlateTrackToFrames replaces barNorm/barPx on matching timestamps', () => {

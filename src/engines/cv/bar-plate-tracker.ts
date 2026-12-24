@@ -217,7 +217,7 @@ export function trackPlateOnFrames(
 
   const seedX = Math.max(0, Math.min(ref.width - 1, seed.xNorm * ref.width));
   const seedY = Math.max(0, Math.min(ref.height - 1, seed.yNorm * ref.height));
-  const template = extractPatch(ref.imageData, seedX, seedY, halfSize);
+  const baseTemplate = extractPatch(ref.imageData, seedX, seedY, halfSize);
 
   const rawPoints = new Array<PlateTrackPoint>(capturedFrames.length);
   rawPoints[seedIdx] = {
@@ -232,16 +232,24 @@ export function trackPlateOnFrames(
     let curY = seedY;
     let vx = 0;
     let vy = 0;
+    const curTemplate = new Float32Array(baseTemplate);
     for (let i = seedIdx + dir; i >= 0 && i < capturedFrames.length; i += dir) {
       const f = capturedFrames[i];
       const predX = Math.max(0, Math.min(f.width - 1, curX + vx));
       const predY = Math.max(0, Math.min(f.height - 1, curY + vy));
-      const hit = matchTemplateInWindow(f.imageData, template, halfSize, predX, predY, searchRadius);
+      const hit = matchTemplateInWindow(f.imageData, curTemplate, halfSize, predX, predY, searchRadius);
       if (hit.score >= 0.35) {
         vx = (hit.x - curX) * 0.65 + vx * 0.35;
         vy = (hit.y - curY) * 0.65 + vy * 0.35;
         curX = hit.x;
         curY = hit.y;
+        // Адаптивное обновление, заякоренное к базовому шаблону (без дрейфа).
+        if (hit.score >= 0.78) {
+          const fresh = extractPatch(f.imageData, hit.x, hit.y, halfSize);
+          for (let j = 0; j < curTemplate.length; j++) {
+            curTemplate[j] = baseTemplate[j] * 0.9 + fresh[j] * 0.1;
+          }
+        }
       } else {
         // При потере захвата удерживаем демпфированный прогноз, чтобы кривая не улетала на фон.
         vx *= 0.4;
@@ -268,6 +276,25 @@ export function trackPlateOnFrames(
     xNorm: smX[i],
     yNorm: smY[i],
   }));
+}
+
+/** Оценивает качество сопровождения блина по средней корреляции и числу потерянных кадров. */
+export function summarizePlateTrackQuality(track: PlateTrackPoint[]): {
+  avgScore: number;
+  lostCount: number;
+  quality: 'high' | 'medium' | 'low';
+} {
+  if (!track.length) return { avgScore: 0, lostCount: 0, quality: 'low' };
+  const sum = track.reduce((s, p) => s + p.score, 0);
+  const avgScore = Math.round((sum / track.length) * 100) / 100;
+  const lostCount = track.filter((p) => p.score < 0.35).length;
+  const quality: 'high' | 'medium' | 'low' =
+    avgScore >= 0.72 && lostCount <= Math.ceil(track.length * 0.1)
+      ? 'high'
+      : avgScore >= 0.48
+        ? 'medium'
+        : 'low';
+  return { avgScore, lostCount, quality };
 }
 
 /**

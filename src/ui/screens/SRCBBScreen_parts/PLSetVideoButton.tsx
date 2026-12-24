@@ -21,6 +21,7 @@ import {
   isVideoCaptureSupported,
   playSetVideo,
   recordSetVideo,
+  resolvePlayableVideoUrl,
 } from '../../../core/native-bridge';
 import { hapticImpact } from '../../../core/telegram';
 import { VideoAnalysisStage } from '../TrainingScreen_parts/VideoAnalysisStage';
@@ -49,7 +50,26 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
   const [store, setStore] = React.useState<PLSetVideoStore>(() => readSetVideoStore(getStorage()));
   const [busy, setBusy] = React.useState(false);
   const [analyzeOpen, setAnalyzeOpen] = React.useState(false);
+  const [playableUrl, setPlayableUrl] = React.useState<string | null>(null);
   const ref = findSetVideo(store, date, exercise, setNumber);
+
+  React.useEffect(() => {
+    let alive = true;
+    if (!analyzeOpen || !ref?.uri) {
+      setPlayableUrl(null);
+      return;
+    }
+    if (typeof resolvePlayableVideoUrl !== 'function') {
+      setPlayableUrl(null);
+      return;
+    }
+    void resolvePlayableVideoUrl(ref.uri).then((resolved) => {
+      if (alive) setPlayableUrl(resolved);
+    }).catch(() => {
+      if (alive) setPlayableUrl(null);
+    });
+    return () => { alive = false; };
+  }, [analyzeOpen, ref?.uri]);
 
   const persistFresh = (mutator: (fresh: PLSetVideoStore) => { store: PLSetVideoStore; removed?: string | null }) => {
     // Перечитываем свежий стор прямо перед записью, чтобы соседние строки не перезаписали друг друга.
@@ -142,9 +162,10 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
         <VideoAnalysisStage
           lift={lift}
           title={`${exercise} · подход ${setNumber}`}
+          initialUrl={playableUrl}
           defaultFullscreen
           hideControlsWhenEmpty
-          onClose={() => setAnalyzeOpen(false)}
+          onClose={() => { setAnalyzeOpen(false); setPlayableUrl(null); }}
           onAnalyzed={(m, fileName) => {
             try {
               const raw = JSON.parse(localStorage.getItem('he_cv_reports') || '[]');

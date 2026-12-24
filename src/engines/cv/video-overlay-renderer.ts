@@ -23,7 +23,8 @@ export type CoachMarkup =
   | { kind: 'circle'; center: { x: number; y: number }; radiusNorm: number; color?: string }
   | { kind: 'plumb'; x: number; color?: string }
   | { kind: 'horizon'; y: number; color?: string }
-  | { kind: 'angle'; a: { x: number; y: number }; b: { x: number; y: number }; c: { x: number; y: number }; color?: string };
+  | { kind: 'angle'; a: { x: number; y: number }; b: { x: number; y: number }; c: { x: number; y: number }; color?: string }
+  | { kind: 'pen'; points: Array<{ x: number; y: number }>; color?: string };
 
 export interface ContainRect {
   x: number;
@@ -816,6 +817,23 @@ export function drawCoachMarkups(
       ctx.stroke();
       ctx.setLineDash([]);
       drawPill(ctx, 'ГОРИЗ.', rect.x + 36, py - 12, col, 9.5);
+    } else if (m.kind === 'pen' && m.points.length >= 2) {
+      const col = m.color || DEFAULT_MARK;
+      const pts = m.points.map((p) => toPx(rect, p));
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) / 2;
+        const my = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
     } else if (m.kind === 'angle') {
       const col = m.color || DEFAULT_ANGLE;
       const pa = toPx(rect, m.a);
@@ -878,6 +896,39 @@ export function drawCoachMarkups(
   ctx.restore();
 }
 
+function mirrorFrameX(f: AnalyzedVideoFrame): AnalyzedVideoFrame {
+  return {
+    ...f,
+    landmarks: f.landmarks.map((p) => ({ ...p, x: 1 - p.x })),
+    barNorm: f.barNorm ? { x: 1 - f.barNorm.x, y: f.barNorm.y } : null,
+    barSmooth: f.barSmooth ? { x: 1 - f.barSmooth.x, y: f.barSmooth.y } : f.barSmooth,
+  };
+}
+
+function mirrorMarkupX(m: CoachMarkup): CoachMarkup {
+  if (m.kind === 'line' || m.kind === 'arrow') {
+    return { ...m, p1: { x: 1 - m.p1.x, y: m.p1.y }, p2: { x: 1 - m.p2.x, y: m.p2.y } };
+  }
+  if (m.kind === 'circle') {
+    return { ...m, center: { x: 1 - m.center.x, y: m.center.y } };
+  }
+  if (m.kind === 'plumb') {
+    return { ...m, x: 1 - m.x };
+  }
+  if (m.kind === 'angle') {
+    return {
+      ...m,
+      a: { x: 1 - m.a.x, y: m.a.y },
+      b: { x: 1 - m.b.x, y: m.b.y },
+      c: { x: 1 - m.c.x, y: m.c.y },
+    };
+  }
+  if (m.kind === 'pen') {
+    return { ...m, points: m.points.map((p) => ({ x: 1 - p.x, y: p.y })) };
+  }
+  return m;
+}
+
 /** Единый вызов отрисовки всех активных слоёв на canvas. */
 export function renderAnalysisOverlay(
   ctx: CanvasRenderingContext2D,
@@ -901,19 +952,29 @@ export function renderAnalysisOverlay(
     markups?: CoachMarkup[];
     draftMarkupPts?: Array<{ x: number; y: number }>;
     ghostTrail?: Array<{ x: number; y: number }>;
+    /** Отражает координаты скелета, траектории и разметки по X (текст остаётся читаемым). */
+    mirror?: boolean;
     /** Если true — не очищает canvas (нужно при прожиге поверх кадра видео). */
     skipClear?: boolean;
   },
 ): ContainRect {
   if (!opts?.skipClear) ctx.clearRect(0, 0, canvasW, canvasH);
   const rect = computeContainRect(canvasW, canvasH, videoW, videoH);
-  const frame = findFrameAtTime(frames, currentTime);
+  const mir = Boolean(opts?.mirror);
+  const useFrames = mir ? frames.map(mirrorFrameX) : frames;
+  const frame = findFrameAtTime(useFrames, currentTime);
+  const useGhost = mir && opts?.ghostTrail ? opts.ghostTrail.map((p) => ({ x: 1 - p.x, y: p.y })) : opts?.ghostTrail;
+  const useMarkups = mir && opts?.markups ? opts.markups.map(mirrorMarkupX) : opts?.markups;
+  const useDraftPts =
+    mir && opts?.draftMarkupPts ? opts.draftMarkupPts.map((p) => ({ x: 1 - p.x, y: p.y })) : opts?.draftMarkupPts;
+  const useCalibP1 = mir && opts?.calibP1 ? { x: 1 - opts.calibP1.x, y: opts.calibP1.y } : opts?.calibP1 ?? null;
+  const useCalibP2 = mir && opts?.calibP2 ? { x: 1 - opts.calibP2.x, y: opts.calibP2.y } : opts?.calibP2 ?? null;
 
   if (layers.grid) {
     drawReferenceGrid(ctx, rect);
   }
   if (layers.plumb) {
-    const startBar = frames.find((f) => f.barSmooth || f.barNorm);
+    const startBar = useFrames.find((f) => f.barSmooth || f.barNorm);
     drawReferenceLines(ctx, rect, frame?.landmarks ?? [], {
       plumbXNorm: startBar ? (startBar.barSmooth || startBar.barNorm)!.x : null,
     });
@@ -921,11 +982,11 @@ export function renderAnalysisOverlay(
   if (layers.depthLine && frame?.landmarks?.length) {
     drawSquatDepthLine(ctx, rect, frame.landmarks, frame.activeSide);
   }
-  if (layers.ghostSession && opts?.ghostTrail?.length) {
-    drawGhostSessionPath(ctx, rect, opts.ghostTrail);
+  if (layers.ghostSession && useGhost?.length) {
+    drawGhostSessionPath(ctx, rect, useGhost);
   }
-  if (layers.barPath && frames.length >= 2) {
-    drawBarPathOverlay(ctx, rect, frames, currentTime, {
+  if (layers.barPath && useFrames.length >= 2) {
+    drawBarPathOverlay(ctx, rect, useFrames, currentTime, {
       reps: opts?.reps,
       compareReps: layers.compareReps,
       drawFullPath: opts?.drawFullPath,
@@ -937,14 +998,14 @@ export function renderAnalysisOverlay(
   if (layers.angles && frame?.landmarks?.length) {
     drawAngleArcs(ctx, rect, frame.landmarks, frame);
   }
-  if (opts?.markups?.length || opts?.draftMarkupPts?.length) {
-    drawCoachMarkups(ctx, rect, opts?.markups ?? [], opts?.draftMarkupPts);
+  if (useMarkups?.length || useDraftPts?.length) {
+    drawCoachMarkups(ctx, rect, useMarkups ?? [], useDraftPts);
   }
   if (layers.hud && frame) {
     drawHudOverlay(ctx, rect, frame, { title: opts?.title, cue: opts?.cue });
   }
-  if (opts?.calibP1 || opts?.calibP2) {
-    drawCalibrationRuler(ctx, rect, opts.calibP1 ?? null, opts.calibP2 ?? null, opts.calibCm ?? 45, opts.sourceEl);
+  if (useCalibP1 || useCalibP2) {
+    drawCalibrationRuler(ctx, rect, useCalibP1, useCalibP2, opts?.calibCm ?? 45, opts?.sourceEl);
   }
   return rect;
 }
@@ -1059,7 +1120,7 @@ export async function renderKeyframesSummaryPng(
  * маркеры срыва, пользовательская тренерская разметка и HUD-телеметрия.
  */
 export async function exportAnnotatedVideo(
-  file: Blob,
+  file: Blob | string,
   frames: AnalyzedVideoFrame[],
   reps: RepSummary[],
   layers: OverlayLayerFlags,
@@ -1069,19 +1130,25 @@ export async function exportAnnotatedVideo(
     markups?: CoachMarkup[];
     highlightJoints?: number[];
     ghostTrail?: Array<{ x: number; y: number }>;
+    trimStart?: number;
+    trimEnd?: number;
+    mirror?: boolean;
     maxDim?: number;
     onProgress?: (pct: number) => void;
   },
 ): Promise<{ blob: Blob; mime: string } | null> {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
-  if (!frames.length || !file || typeof file.size !== 'number' || file.size === 0) return null;
+  if (!frames.length || !file) return null;
+  if (typeof file !== 'string' && (typeof file.size !== 'number' || file.size === 0)) return null;
   const MR = (window as unknown as { MediaRecorder?: new (s: MediaStream, o?: { mimeType?: string }) => MediaRecorder }).MediaRecorder;
   if (typeof MR !== 'function') return null;
   const URLRef = (globalThis as unknown as { URL?: typeof URL }).URL;
-  if (!URLRef || typeof URLRef.createObjectURL !== 'function') return null;
+  if (!URLRef) return null;
 
   const container = preferredVideoMime();
-  const url = URLRef.createObjectURL(file);
+  const ownsUrl = typeof file !== 'string';
+  if (ownsUrl && typeof URLRef.createObjectURL !== 'function') return null;
+  const url = ownsUrl ? URLRef.createObjectURL(file) : file;
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -1137,9 +1204,25 @@ export async function exportAnnotatedVideo(
     });
 
     const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 1;
+    const tStart = opts?.trimStart != null && opts.trimStart > 0 && opts.trimStart < dur ? opts.trimStart : 0;
+    const tEnd = opts?.trimEnd != null && opts.trimEnd > tStart + 0.05 ? Math.min(dur, opts.trimEnd) : dur;
+    const span = Math.max(0.1, tEnd - tStart);
+
+    if (tStart > 0) {
+      await seekVideoTo(video, tStart, 600);
+    }
+
     const drawTick = () => {
       try {
-        ctx.drawImage(video, 0, 0, w, h);
+        if (opts?.mirror) {
+          ctx.save();
+          ctx.translate(w, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(video, 0, 0, w, h);
+          ctx.restore();
+        } else {
+          ctx.drawImage(video, 0, 0, w, h);
+        }
       } catch {
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, w, h);
@@ -1151,17 +1234,21 @@ export async function exportAnnotatedVideo(
         markups: opts?.markups,
         highlightJoints: opts?.highlightJoints,
         ghostTrail: opts?.ghostTrail,
+        mirror: opts?.mirror,
         skipClear: true,
       });
-      opts?.onProgress?.(Math.min(99, Math.round(((video.currentTime || 0) / dur) * 100)));
+      const pct = Math.min(99, Math.max(0, Math.round((((video.currentTime || 0) - tStart) / span) * 100)));
+      opts?.onProgress?.(pct);
     };
 
     recActive.start();
     await video.play();
     await new Promise<void>((resolve) => {
       const tick = () => {
-        if (video.ended || video.paused) {
+        const curT = video.currentTime || 0;
+        if (video.ended || video.paused || (opts?.trimEnd != null && curT >= tEnd)) {
           drawTick();
+          try { video.pause(); } catch { /* ignore */ }
           resolve();
           return;
         }
@@ -1188,6 +1275,8 @@ export async function exportAnnotatedVideo(
     try { stream?.getTracks().forEach((t) => t.stop()); } catch {}
     try { video.pause(); } catch {}
     try { video.removeAttribute('src'); video.load(); } catch {}
-    try { URLRef.revokeObjectURL(url); } catch {}
+    if (ownsUrl) {
+      try { URLRef.revokeObjectURL(url); } catch {}
+    }
   }
 }

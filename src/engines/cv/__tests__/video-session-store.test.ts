@@ -6,6 +6,7 @@ import {
   deleteVideoSession,
   loadVideoSessions,
   saveVideoSession,
+  updateVideoSessionWeight,
 } from '../video-session-store';
 import type { AnalyzedVideoFrame } from '../pose-engine';
 
@@ -38,6 +39,8 @@ describe('video-session-store', () => {
     });
     expect(loadVideoSessions().length).toBe(2);
     expect(loadVideoSessions('squat').length).toBe(1);
+    updateVideoSessionWeight(s1.id, 152.5);
+    expect(loadVideoSessions('squat')[0].weightKg).toBe(152.5);
     deleteVideoSession(s1.id);
     expect(loadVideoSessions('squat').length).toBe(0);
   });

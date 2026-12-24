@@ -69,7 +69,21 @@ describe('VideoAnalysisStage', () => {
     fireEvent.click(screen.getByText('1.5×z'));
     expect(screen.getByText('1.5×z').getAttribute('aria-pressed')).toBe('true');
 
-    fireEvent.click(screen.getByLabelText('Закрыть разбор'));
+    // Trim, Mirror & Freehand Pen controls
+    expect(screen.getByTestId('video-analysis-stage-trim')).toBeTruthy();
+    expect(screen.getByText('[A')).toBeTruthy();
+    expect(screen.getByText('B]')).toBeTruthy();
+
+    const mirrorBtn = screen.getByLabelText('Отразить видео');
+    fireEvent.click(mirrorBtn);
+    expect(mirrorBtn.getAttribute('aria-pressed')).toBe('true');
+
+    const penBtn = screen.getByText('Маркер');
+    fireEvent.click(penBtn);
+    expect(penBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // Escape closes fullscreen modal
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('video-analysis-stage-modal')).toBeNull();
   });
 });

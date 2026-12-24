@@ -121,6 +121,20 @@ export function saveVideoSession(input: {
   return entry;
 }
 
+export function updateVideoSessionWeight(id: string, weightKg: number | null): void {
+  const st = getStorage();
+  if (!st) return;
+  try {
+    const items = loadVideoSessions();
+    const idx = items.findIndex((s) => s.id === id);
+    if (idx === -1) return;
+    items[idx] = { ...items[idx], weightKg };
+    st.setItem(VIDEO_PRO_SESSIONS_KEY, JSON.stringify(items));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function deleteVideoSession(id: string): void {
   const st = getStorage();
   if (!st) return;
