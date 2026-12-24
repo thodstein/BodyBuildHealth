@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   computeContainRect,
   drawCoachMarkups,
+  drawGhostSessionPath,
+  drawLiveCameraHud,
+  drawReferenceGrid,
+  drawSquatDepthLine,
   exportAnnotatedVideo,
   findFrameAtTime,
   velocityColor,
@@ -64,7 +68,7 @@ describe('video-overlay-renderer', () => {
     }
   });
 
-  it('drawCoachMarkups renders lines, plumb guides and angle protractors safely', () => {
+  it('drawCoachMarkups renders lines, arrows, circles, horizons, plumb guides and angle protractors', () => {
     const calls: string[] = [];
     const mockCtx: any = {
       save: () => calls.push('save'),
@@ -89,16 +93,30 @@ describe('video-overlay-renderer', () => {
       textAlign: 'center',
       textBaseline: 'middle',
     };
+    const rect = { x: 0, y: 0, w: 360, h: 640 };
     drawCoachMarkups(
       mockCtx,
-      { x: 0, y: 0, w: 360, h: 640 },
+      rect,
       [
-        { kind: 'line', p1: { x: 0.2, y: 0.2 }, p2: { x: 0.8, y: 0.3 } },
+        { kind: 'line', p1: { x: 0.2, y: 0.2 }, p2: { x: 0.8, y: 0.3 }, color: '#22c55e' },
+        { kind: 'arrow', p1: { x: 0.2, y: 0.4 }, p2: { x: 0.7, y: 0.5 }, color: '#ef4444' },
+        { kind: 'circle', center: { x: 0.5, y: 0.5 }, radiusNorm: 0.1 },
         { kind: 'plumb', x: 0.5 },
+        { kind: 'horizon', y: 0.6 },
         { kind: 'angle', a: { x: 0.3, y: 0.3 }, b: { x: 0.3, y: 0.6 }, c: { x: 0.6, y: 0.6 } },
       ],
       [{ x: 0.1, y: 0.1 }],
     );
+    drawReferenceGrid(mockCtx, rect);
+    drawGhostSessionPath(mockCtx, rect, [
+      { x: 0.5, y: 0.2 },
+      { x: 0.52, y: 0.6 },
+    ]);
+    const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
+    lm[23] = { x: 0.45, y: 0.72, visibility: 0.9 };
+    lm[25] = { x: 0.55, y: 0.68, visibility: 0.9 };
+    expect(drawSquatDepthLine(mockCtx, rect, lm, 'left')).toBe(true);
+    drawLiveCameraHud(mockCtx, rect, lm, { recording: true, elapsedSec: 12, liveKneeDeg: 90 });
     expect(calls).toContain('stroke');
     expect(calls).toContain('text');
     expect(calls).toContain('save');

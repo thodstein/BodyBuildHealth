@@ -18,9 +18,12 @@ import { preferredVideoMime } from '../pro/trajectory-overlay.engine';
 
 /** Пользовательская тренерская разметка (стиль OnForm) в нормализованных координатах видео 0..1. */
 export type CoachMarkup =
-  | { kind: 'line'; p1: { x: number; y: number }; p2: { x: number; y: number } }
-  | { kind: 'plumb'; x: number }
-  | { kind: 'angle'; a: { x: number; y: number }; b: { x: number; y: number }; c: { x: number; y: number } };
+  | { kind: 'line'; p1: { x: number; y: number }; p2: { x: number; y: number }; color?: string }
+  | { kind: 'arrow'; p1: { x: number; y: number }; p2: { x: number; y: number }; color?: string }
+  | { kind: 'circle'; center: { x: number; y: number }; radiusNorm: number; color?: string }
+  | { kind: 'plumb'; x: number; color?: string }
+  | { kind: 'horizon'; y: number; color?: string }
+  | { kind: 'angle'; a: { x: number; y: number }; b: { x: number; y: number }; c: { x: number; y: number }; color?: string };
 
 export interface ContainRect {
   x: number;
@@ -36,6 +39,9 @@ export interface OverlayLayerFlags {
   barPath: boolean;
   compareReps: boolean;
   hud: boolean;
+  grid?: boolean;
+  depthLine?: boolean;
+  ghostSession?: boolean;
 }
 
 export const DEFAULT_OVERLAY_LAYERS: OverlayLayerFlags = {
@@ -45,6 +51,9 @@ export const DEFAULT_OVERLAY_LAYERS: OverlayLayerFlags = {
   barPath: true,
   compareReps: false,
   hud: true,
+  grid: false,
+  depthLine: true,
+  ghostSession: false,
 };
 
 /** Основные анатомические связи MediaPipe BlazePose (33 точки). */
@@ -595,7 +604,139 @@ export function drawHudOverlay(
   ctx.restore();
 }
 
-/** 6b. Отрисовка пользовательской тренерской разметки (линии, отвесы, угломер). */
+/** 6b. Сетка выравнивания камеры (6×6 + центральное перекрестие). */
+export function drawReferenceGrid(ctx: CanvasRenderingContext2D, rect: ContainRect): void {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.16)';
+  ctx.lineWidth = 1;
+  const cols = 6;
+  const rows = 6;
+  for (let i = 1; i < cols; i++) {
+    const x = rect.x + (rect.w * i) / cols;
+    ctx.beginPath();
+    ctx.moveTo(x, rect.y);
+    ctx.lineTo(x, rect.y + rect.h);
+    ctx.stroke();
+  }
+  for (let j = 1; j < rows; j++) {
+    const y = rect.y + (rect.h * j) / rows;
+    ctx.beginPath();
+    ctx.moveTo(rect.x, y);
+    ctx.lineTo(rect.x + rect.w, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.setLineDash([4, 4]);
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, rect.y);
+  ctx.lineTo(cx, rect.y + rect.h);
+  ctx.moveTo(rect.x, cy);
+  ctx.lineTo(rect.x + rect.w, cy);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 6c. Линия параллели приседа (уровень колена vs тазобедренная складка). */
+export function drawSquatDepthLine(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  landmarks: PoseLandmark[],
+  activeSide?: 'left' | 'right' | 'both',
+): boolean {
+  if (!landmarks || landmarks.length < 27) return false;
+  const right = activeSide === 'right';
+  const hp = landmarks[right ? 24 : 23];
+  const kn = landmarks[right ? 26 : 25];
+  if (!visOk(hp, 0.25) || !visOk(kn, 0.25)) return false;
+  const pHip = toPx(rect, hp);
+  const pKnee = toPx(rect, kn);
+  const below = hp.y >= kn.y - 0.012;
+  const col = below ? C_OK : C_MID;
+
+  ctx.save();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(Math.max(rect.x + 8, pKnee.x - rect.w * 0.28), pKnee.y);
+  ctx.lineTo(Math.min(rect.x + rect.w - 8, pKnee.x + rect.w * 0.28), pKnee.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = col;
+  ctx.strokeStyle = '#0b0f14';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(pHip.x, pHip.y, 4.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  if (below) {
+    drawPill(ctx, 'ПАРАЛЛЕЛЬ ✓', pKnee.x, pKnee.y + 18, C_OK, 9.5);
+  }
+  ctx.restore();
+  return below;
+}
+
+/** 6d. Призрачная траектория прошлой/PR-сессии для визуального сравнения прогресса. */
+export function drawGhostSessionPath(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  ghostTrail: Array<{ x: number; y: number }>,
+): void {
+  if (!ghostTrail || ghostTrail.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+  ctx.lineWidth = 2.4;
+  ctx.setLineDash([6, 5]);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ghostTrail.forEach((pt, idx) => {
+    const p = toPx(rect, pt);
+    if (idx === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const first = toPx(rect, ghostTrail[0]);
+  drawPill(ctx, 'PR / пред.', first.x + 34, first.y - 12, '#c084fc', 9.5);
+  ctx.restore();
+}
+
+/** 6e. HUD для живой камеры (REC-таймер + живой угол + индикатор глубины). */
+export function drawLiveCameraHud(
+  ctx: CanvasRenderingContext2D,
+  rect: ContainRect,
+  landmarks: PoseLandmark[] | null,
+  opts?: { recording?: boolean; elapsedSec?: number; activeSide?: 'left' | 'right' | 'both'; liveKneeDeg?: number | null },
+): void {
+  ctx.save();
+  if (opts?.recording) {
+    const s = Math.max(0, Math.floor(opts.elapsedSec ?? 0));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    drawPill(ctx, `● REC ${mm}:${ss}`, rect.x + 62, rect.y + 20, C_SLOW, 11);
+  }
+  if (landmarks && landmarks.length >= 29) {
+    const below = drawSquatDepthLine(ctx, rect, landmarks, opts?.activeSide);
+    if (opts?.liveKneeDeg != null) {
+      drawPill(
+        ctx,
+        `Колено ${Math.round(opts.liveKneeDeg)}°${below ? ' ✓' : ''}`,
+        rect.x + rect.w - 64,
+        rect.y + 20,
+        below ? C_OK : C_CYAN,
+        11,
+      );
+    }
+  }
+  ctx.restore();
+}
+
+/** 6f. Отрисовка пользовательской тренерской разметки (линии, стрелки, круги, отвесы, горизонты, угломер). */
 export function drawCoachMarkups(
   ctx: CanvasRenderingContext2D,
   rect: ContainRect,
@@ -603,35 +744,58 @@ export function drawCoachMarkups(
   draftPts?: Array<{ x: number; y: number }>,
 ): void {
   if (!markups?.length && !draftPts?.length) return;
-  const C_MARK = '#facc15';
-  const C_ANGLE_M = '#e879f9';
+  const DEFAULT_MARK = '#facc15';
+  const DEFAULT_ANGLE = '#e879f9';
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
   for (const m of markups || []) {
-    if (m.kind === 'line') {
+    if (m.kind === 'line' || m.kind === 'arrow') {
+      const col = m.color || DEFAULT_MARK;
       const a = toPx(rect, m.p1);
       const b = toPx(rect, m.p2);
-      ctx.strokeStyle = C_MARK;
+      ctx.strokeStyle = col;
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
-      for (const pt of [a, b]) {
-        ctx.fillStyle = C_MARK;
-        ctx.strokeStyle = '#0b0f14';
-        ctx.lineWidth = 1.6;
+      if (m.kind === 'arrow') {
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const headLen = 12;
+        ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - headLen * Math.cos(ang - Math.PI / 6), b.y - headLen * Math.sin(ang - Math.PI / 6));
+        ctx.lineTo(b.x - headLen * Math.cos(ang + Math.PI / 6), b.y - headLen * Math.sin(ang + Math.PI / 6));
+        ctx.closePath();
         ctx.fill();
-        ctx.stroke();
+      } else {
+        for (const pt of [a, b]) {
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#0b0f14';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       }
+    } else if (m.kind === 'circle') {
+      const col = m.color || DEFAULT_MARK;
+      const c = toPx(rect, m.center);
+      const r = Math.max(8, m.radiusNorm * Math.min(rect.w, rect.h));
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.stroke();
     } else if (m.kind === 'plumb') {
+      const col = m.color || DEFAULT_MARK;
       const px = rect.x + m.x * rect.w;
-      ctx.strokeStyle = C_MARK;
+      ctx.strokeStyle = col;
       ctx.lineWidth = 2;
       ctx.setLineDash([7, 5]);
       ctx.beginPath();
@@ -639,12 +803,25 @@ export function drawCoachMarkups(
       ctx.lineTo(px, rect.y + rect.h - 6);
       ctx.stroke();
       ctx.setLineDash([]);
-      drawPill(ctx, 'ЛИНИЯ', px, rect.y + rect.h - 32, C_MARK, 9.5);
+      drawPill(ctx, 'ВЕРТ.', px, rect.y + rect.h - 32, col, 9.5);
+    } else if (m.kind === 'horizon') {
+      const col = m.color || DEFAULT_MARK;
+      const py = rect.y + m.y * rect.h;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(rect.x + 6, py);
+      ctx.lineTo(rect.x + rect.w - 6, py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawPill(ctx, 'ГОРИЗ.', rect.x + 36, py - 12, col, 9.5);
     } else if (m.kind === 'angle') {
+      const col = m.color || DEFAULT_ANGLE;
       const pa = toPx(rect, m.a);
       const pb = toPx(rect, m.b);
       const pc = toPx(rect, m.c);
-      ctx.strokeStyle = C_ANGLE_M;
+      ctx.strokeStyle = col;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(pa.x, pa.y);
@@ -662,9 +839,9 @@ export function drawCoachMarkups(
       ctx.arc(pb.x, pb.y, r, ang1, ang1 + delta, delta < 0);
       ctx.stroke();
       const mid = ang1 + delta / 2;
-      drawPill(ctx, `${deg.toFixed(0)}°`, pb.x + Math.cos(mid) * (r + 18), pb.y + Math.sin(mid) * (r + 16), C_ANGLE_M, 11);
+      drawPill(ctx, `${deg.toFixed(0)}°`, pb.x + Math.cos(mid) * (r + 18), pb.y + Math.sin(mid) * (r + 16), col, 11);
       for (const pt of [pa, pb, pc]) {
-        ctx.fillStyle = C_ANGLE_M;
+        ctx.fillStyle = col;
         ctx.strokeStyle = '#0b0f14';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -679,7 +856,7 @@ export function drawCoachMarkups(
   if (draftPts && draftPts.length > 0) {
     const pxPts = draftPts.map((p) => toPx(rect, p));
     if (pxPts.length >= 2) {
-      ctx.strokeStyle = C_ANGLE_M;
+      ctx.strokeStyle = DEFAULT_ANGLE;
       ctx.lineWidth = 2;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -689,7 +866,7 @@ export function drawCoachMarkups(
       ctx.setLineDash([]);
     }
     for (const pt of pxPts) {
-      ctx.fillStyle = C_MARK;
+      ctx.fillStyle = DEFAULT_MARK;
       ctx.strokeStyle = '#0b0f14';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -723,6 +900,7 @@ export function renderAnalysisOverlay(
     drawFullPath?: boolean;
     markups?: CoachMarkup[];
     draftMarkupPts?: Array<{ x: number; y: number }>;
+    ghostTrail?: Array<{ x: number; y: number }>;
     /** Если true — не очищает canvas (нужно при прожиге поверх кадра видео). */
     skipClear?: boolean;
   },
@@ -731,11 +909,20 @@ export function renderAnalysisOverlay(
   const rect = computeContainRect(canvasW, canvasH, videoW, videoH);
   const frame = findFrameAtTime(frames, currentTime);
 
+  if (layers.grid) {
+    drawReferenceGrid(ctx, rect);
+  }
   if (layers.plumb) {
     const startBar = frames.find((f) => f.barSmooth || f.barNorm);
     drawReferenceLines(ctx, rect, frame?.landmarks ?? [], {
       plumbXNorm: startBar ? (startBar.barSmooth || startBar.barNorm)!.x : null,
     });
+  }
+  if (layers.depthLine && frame?.landmarks?.length) {
+    drawSquatDepthLine(ctx, rect, frame.landmarks, frame.activeSide);
+  }
+  if (layers.ghostSession && opts?.ghostTrail?.length) {
+    drawGhostSessionPath(ctx, rect, opts.ghostTrail);
   }
   if (layers.barPath && frames.length >= 2) {
     drawBarPathOverlay(ctx, rect, frames, currentTime, {
@@ -770,7 +957,7 @@ export async function renderKeyframesSummaryPng(
   video: HTMLVideoElement,
   frames: AnalyzedVideoFrame[],
   reps: RepSummary[],
-  opts?: { title?: string; footer?: string; markups?: CoachMarkup[] },
+  opts?: { title?: string; footer?: string; markups?: CoachMarkup[]; scoreText?: string; ghostTrail?: Array<{ x: number; y: number }> },
 ): Promise<Blob | null> {
   if (!frames.length || !Number.isFinite(video.duration) || video.duration <= 0) return null;
   const r0 = reps[0];
@@ -807,6 +994,9 @@ export async function renderKeyframesSummaryPng(
   ctx.fillStyle = '#f8fafc';
   ctx.font = '700 20px system-ui, sans-serif';
   ctx.fillText(opts?.title || 'Видео-разбор техники', gap + 4, 34);
+  if (opts?.scoreText) {
+    drawPill(ctx, opts.scoreText, outW - 96, 26, C_OK, 13);
+  }
 
   const prevTime = video.currentTime;
   const vw = video.videoWidth || 360;
@@ -836,6 +1026,7 @@ export async function renderKeyframesSummaryPng(
 
     const frame = findFrameAtTime(frames, kf.t);
     drawReferenceLines(ctx, shiftedRect, frame?.landmarks ?? []);
+    if (opts?.ghostTrail?.length) drawGhostSessionPath(ctx, shiftedRect, opts.ghostTrail);
     drawBarPathOverlay(ctx, shiftedRect, frames, kf.t, { reps, drawFullPath: i === 3 });
     if (frame?.landmarks?.length) {
       drawSkeletonOverlay(ctx, shiftedRect, frame.landmarks);
@@ -876,6 +1067,8 @@ export async function exportAnnotatedVideo(
     title?: string;
     cue?: string | null;
     markups?: CoachMarkup[];
+    highlightJoints?: number[];
+    ghostTrail?: Array<{ x: number; y: number }>;
     maxDim?: number;
     onProgress?: (pct: number) => void;
   },
@@ -956,6 +1149,8 @@ export async function exportAnnotatedVideo(
         title: opts?.title,
         cue: opts?.cue,
         markups: opts?.markups,
+        highlightJoints: opts?.highlightJoints,
+        ghostTrail: opts?.ghostTrail,
         skipClear: true,
       });
       opts?.onProgress?.(Math.min(99, Math.round(((video.currentTime || 0) / dur) * 100)));

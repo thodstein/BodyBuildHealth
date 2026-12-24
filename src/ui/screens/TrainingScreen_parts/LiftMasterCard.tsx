@@ -2945,6 +2945,19 @@ export const LiftMasterCard: React.FC<{
             setVideoBarLoop(r.barXLoopCm != null && Number.isFinite(r.barXLoopCm) ? { xLoop: r.barXLoopCm, flag: barLoopFlag(r.barXLoopCm) } : null);
             const stickDeg = r.stickingKneeDeg ?? r.stickingElbowDeg;
             setVideoSticking(r.stickingPhase && stickDeg != null ? { phase: r.stickingPhase, joint: r.stickingKneeDeg != null ? 'knee' : 'elbow', deg: stickDeg } : null);
+            // Авто-передача траектории с видео прямо в SVG-графики/heatmap LiftMasterCard (без Kinovea CSV!).
+            if (r.measured && r.barPoints && r.barPoints.length >= 4) {
+              const autoTrack = analyzeBarTracking(r.barPoints, captureMeta);
+              if (autoTrack) {
+                const autoReps = segmentBarReps(r.barPoints);
+                setKinoveaResult(autoTrack);
+                if (autoReps.length) setKinoveaReps(autoReps.map((s) => ({ ...s, setIndex: curSet })));
+                setKinoveaMsg(
+                  `Видео → bar-path: xLoop ${autoTrack.xLoop} см · yMax ${autoTrack.yMax} см · vmax ${autoTrack.vmax} м/с · точек ${autoTrack.points.length}` +
+                    (autoReps.length ? ` · повторов ${autoReps.length}` : ''),
+                );
+              }
+            }
             setVideoNote(`Локти ${r.elbowAvgDeg ?? '—'}° · хват ${r.gripRatio ?? '—'} · скорость ${r.barVelocity ?? '—'} м/с${r.barXLoopCm != null ? ` · петля ${r.barXLoopCm} см (${barLoopFlag(r.barXLoopCm)==='crit'?'крит':barLoopFlag(r.barXLoopCm)==='warn'?'внимание':'норма'})` : ''} · ${r.note} (оценка, не LPT)`);
           }} />
           {videoMsg && (
