@@ -6,19 +6,18 @@
  * public/exercise-media — ГЕНЕРИРУЕТСЯ этим скриптом, руками не править.
  *
  * Состав бандла (bundle=true):
- *   - основное видео на упражнение: namnq/<slug>.mp4 (CC0), movekit/<slug>.mp4 (3D MoveKit, watermark),
- *     gymvisual/<id>.mp4 (© Gym visual 180×180) или motion/<id>.mp4 (видео-анимация по 2 кадрам LibreFit);
- *   - постер: posters/<id>.webp (namnq), movekit/<slug>.webp, gymvisual/<id>.webp или librefit/<Ref>/0.webp (motion);
- *   - исходные кадры LibreFit 1.webp остаются в assets-src (bundle=false) для пересборки motion.
+ *   - основное видео на упражнение: namnq/<slug>.mp4 (CC0), brick/<name>.mp4 (3D Brick 720×720, без watermark)
+ *     или movekit/<slug>.mp4 (3D MoveKit, watermark — олимпийские движения, которых нет в Brick);
+ *   - постер: posters/<id>.webp (namnq), brick/<name>.webp или movekit/<slug>.webp.
  *
  * Команды:
  *   --from-repo     копирует bundle-ассеты из assets-src в public/exercise-media с проверкой sha256/bytes
  *                   и удаляет устаревшие файлы из public/exercise-media;
  *   --check         проверяет манифест, SHA256SUMS, наличие/хэши/сигнатуры файлов, полноту 121 упражнения,
- *                   аспект/длительность motion-клипов, отсутствие сирот, внешних URL в UI-данных и
- *                   соответствие сгенерированных TS-файлов манифесту (scripts/build-exercise-media-data.mjs --check);
- *   --pull-upstream докачивает отсутствующие/битые файлы с http sourceUrl (namnq, librefit) и сверяет sha256;
- *                   movekit/gymvisual/motion/постеры — перекачать/пересобрать вручную (sourceUrl в манифесте)
+ *                   отсутствие сирот, внешних URL в UI-данных и соответствие сгенерированных TS-файлов
+ *                   манифесту (scripts/build-exercise-media-data.mjs --check);
+ *   --pull-upstream докачивает отсутствующие/битые файлы с http sourceUrl (namnq) и сверяет sha256;
+ *                   brick/movekit/постеры — перекачать/пересобрать вручную (sourceUrl в манифесте)
  *                   и обновить хэши: node scripts/build-exercise-media-data.mjs --refresh.
  */
 import fs from 'node:fs';
@@ -39,15 +38,12 @@ const UI_DATA_FILES = [
   'src/data/exercise-media-bundle.ts',
 ];
 const EXERCISE_COUNT = 121;
-const EXPECTED_KIND_COUNTS = { namnq: 28, movekit: 61, gymvisual: 4, motion: 28 };
+const EXPECTED_KIND_COUNTS = { namnq: 28, brick: 78, movekit: 15 };
 const KINDS = new Set(Object.keys(EXPECTED_KIND_COUNTS));
-const ASSET_KINDS = new Set(['namnq', 'movekit', 'gymvisual', 'motion', 'librefit', 'poster']);
-const SAFE_REL = /^(namnq|movekit|gymvisual|motion|posters|librefit)\/[A-Za-z0-9._/-]+$/;
+const ASSET_KINDS = new Set(['namnq', 'brick', 'movekit', 'poster']);
+const SAFE_REL = /^(namnq|brick|movekit|posters)\/[A-Za-z0-9._/-]+$/;
+const VIDEO_KINDS = new Set(['namnq', 'brick', 'movekit']);
 const MAX_REMOTE_BYTES = 8 * 1024 * 1024;
-const MOTION_TWO_FRAME_SEC = 3.3;
-const MOTION_ONE_FRAME_SEC = 4.0;
-const MOTION_SEC_TOL = 0.15;
-const MOTION_ASPECT_TOL = 0.02;
 
 const args = new Set(process.argv.slice(2));
 const mode = args.has('--from-repo')
@@ -134,17 +130,13 @@ function validateManifestShape(m) {
     }
     kindCounts[ex.kind] = (kindCounts[ex.kind] || 0) + 1;
     if (!isSafeRel(ex.video) || !isSafeRel(ex.poster)) errors.push(`exercise ${id}: небезопасные пути`);
-    if (ex.kind === 'motion') {
-      if (ex.video !== `motion/${id}.mp4` || !ex.poster || !ex.poster.startsWith(`librefit/${ex.ref}/`)) {
-        errors.push(`exercise ${id}: неверные пути motion`);
+    if (ex.kind === 'brick') {
+      if (ex.video !== `brick/${ex.ref}.mp4` || ex.poster !== `brick/${ex.ref}.webp`) {
+        errors.push(`exercise ${id}: неверные пути brick`);
       }
     } else if (ex.kind === 'movekit') {
       if (ex.video !== `movekit/${ex.ref}.mp4` || ex.poster !== `movekit/${ex.ref}.webp`) {
         errors.push(`exercise ${id}: неверные пути movekit`);
-      }
-    } else if (ex.kind === 'gymvisual') {
-      if (ex.video !== `gymvisual/${ex.ref}.mp4` || ex.poster !== `gymvisual/${ex.ref}.webp`) {
-        errors.push(`exercise ${id}: неверные пути gymvisual`);
       }
     }
   }
@@ -191,56 +183,21 @@ function checkManifest(m) {
       errors.push(`exercise ${id}: assets должен содержать video и poster`);
     }
     if (ex.variant && (!ex.note || !ex.noteEn)) errors.push(`exercise ${id}: variant без note/noteEn`);
-    if (ex.kind === 'motion') {
-      if (ex.frames !== 1 && ex.frames !== 2) errors.push(`exercise ${id}: motion frames=${ex.frames}`);
-      if (ex.video !== `motion/${id}.mp4`) errors.push(`exercise ${id}: motion видео должно быть motion/${id}.mp4`);
-      if (ex.poster !== `librefit/${ex.ref}/0.webp`)
-        errors.push(`exercise ${id}: motion постер должен быть librefit/${ex.ref}/0.webp`);
-      const second = `librefit/${ex.ref}/1.webp`;
-      if (ex.frames === 2 && !assets[second]) errors.push(`exercise ${id}: frames=2, но нет ассета ${second}`);
-      if (ex.frames === 1 && assets[second])
-        errors.push(`exercise ${id}: frames=1, но существует ${second} (рендер соберёт 2 кадра)`);
-      const v = assets[ex.video];
-      const p = assets[ex.poster];
-      if (
-        v &&
-        p &&
-        finitePositive(v.width) &&
-        finitePositive(v.height) &&
-        finitePositive(p.width) &&
-        finitePositive(p.height)
-      ) {
-        const va = v.width / v.height;
-        const pa = p.width / p.height;
-        if (Math.abs(va - pa) / pa > MOTION_ASPECT_TOL) {
-          errors.push(
-            `exercise ${id}: аспект видео ${v.width}×${v.height} не совпадает с кадром ${p.width}×${p.height}`,
-          );
-        }
-      }
-      if (v && finitePositive(v.durationSec)) {
-        const want = ex.frames === 1 ? MOTION_ONE_FRAME_SEC : MOTION_TWO_FRAME_SEC;
-        if (Math.abs(v.durationSec - want) > MOTION_SEC_TOL) {
-          errors.push(
-            `exercise ${id}: длительность motion ${v.durationSec}s != ~${want}s (пересоберите render-exercise-videos.mjs)`,
-          );
-        }
-      }
-    } else if (ex.kind === 'namnq') {
+    if (ex.kind === 'namnq') {
       if (ex.video !== `namnq/${ex.ref}.mp4`)
         errors.push(`exercise ${id}: namnq видео должно быть namnq/${ex.ref}.mp4`);
       if (ex.poster !== `posters/${id}.webp`)
         errors.push(`exercise ${id}: namnq постер должен быть posters/${id}.webp`);
+    } else if (ex.kind === 'brick') {
+      if (ex.video !== `brick/${ex.ref}.mp4`)
+        errors.push(`exercise ${id}: brick видео должно быть brick/${ex.ref}.mp4`);
+      if (ex.poster !== `brick/${ex.ref}.webp`)
+        errors.push(`exercise ${id}: brick постер должен быть brick/${ex.ref}.webp`);
     } else if (ex.kind === 'movekit') {
       if (ex.video !== `movekit/${ex.ref}.mp4`)
         errors.push(`exercise ${id}: movekit видео должно быть movekit/${ex.ref}.mp4`);
       if (ex.poster !== `movekit/${ex.ref}.webp`)
         errors.push(`exercise ${id}: movekit постер должен быть movekit/${ex.ref}.webp`);
-    } else if (ex.kind === 'gymvisual') {
-      if (ex.video !== `gymvisual/${ex.ref}.mp4`)
-        errors.push(`exercise ${id}: gymvisual видео должно быть gymvisual/${ex.ref}.mp4`);
-      if (ex.poster !== `gymvisual/${ex.ref}.webp`)
-        errors.push(`exercise ${id}: gymvisual постер должен быть gymvisual/${ex.ref}.webp`);
     }
     if (ex.video) videoRefs.add(ex.video);
     if (ex.poster) posterRefs.add(ex.poster);
@@ -310,8 +267,7 @@ function checkManifest(m) {
       if (buf.length < 12 || buf.toString('ascii', 4, 8) !== 'ftyp')
         errors.push(`asset ${rel}: нет MP4-сигнатуры ftyp`);
       if (!finitePositive(a.durationSec)) errors.push(`asset ${rel}: нет durationSec > 0`);
-      if (!['namnq', 'movekit', 'gymvisual', 'motion'].includes(a.kind))
-        errors.push(`asset ${rel}: видео kind ${a.kind}`);
+      if (!VIDEO_KINDS.has(a.kind)) errors.push(`asset ${rel}: видео kind ${a.kind}`);
     } else if (/\.webp$/i.test(rel)) {
       if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') {
         errors.push(`asset ${rel}: нет WebP-сигнатуры RIFF/WEBP`);
@@ -324,10 +280,7 @@ function checkManifest(m) {
         errors.push(`asset ${rel}: bundle=true, но не используется ни одним упражнением (video/poster)`);
       }
     } else {
-      if (videoRefs.has(rel) || posterRefs.has(rel))
-        errors.push(`asset ${rel}: используется как video/poster, но bundle=false`);
-      if (a.kind !== 'librefit')
-        errors.push(`asset ${rel}: вне бандла допустимы только исходные кадры librefit (kind ${a.kind})`);
+      errors.push(`asset ${rel}: вне бандла файлов быть не должно (kind ${a.kind})`);
     }
     totalBytes += a.bytes;
   }
@@ -467,13 +420,11 @@ async function pullUpstream(m) {
         continue;
       }
     }
-    const pullable = (a.kind === 'namnq' || a.kind === 'librefit') && /^https?:\/\//.test(a.sourceUrl || '');
+    const pullable = a.kind === 'namnq' && /^https?:\/\//.test(a.sourceUrl || '');
     if (!pullable) {
       failed++;
       console.error(
-        a.kind === 'motion'
-          ? `[exercise-media] ${rel}: motion-клип пересоберите локально: node scripts/render-exercise-videos.mjs --ffmpeg <ffmpeg> --ffprobe <ffprobe>, затем node scripts/build-exercise-media-data.mjs --refresh`
-          : `[exercise-media] ${rel}: ассет (${a.kind}) не докачивается автоматически — перекачайте/пересоберите вручную (sourceUrl в manifest.json), затем node scripts/build-exercise-media-data.mjs --refresh`,
+        `[exercise-media] ${rel}: ассет (${a.kind}) не докачивается автоматически — перекачайте/пересоберите вручную (sourceUrl в manifest.json), затем node scripts/build-exercise-media-data.mjs --refresh`,
       );
       continue;
     }

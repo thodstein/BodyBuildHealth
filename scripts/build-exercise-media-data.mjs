@@ -5,7 +5,7 @@
  * Пишет (детерминированно, с форматированием по .prettierrc):
  *   - assets-src/exercise-media/SHA256SUMS (все ассеты манифеста, сортировка по пути);
  *   - src/data/exercise-media-manifest.ts (метаданные ассетов, без внешних URL);
- *   - src/data/exercise-media-map.ts (121 упражнение: kind/ref/video/poster/frames/variant/note/noteEn);
+ *   - src/data/exercise-media-map.ts (121 упражнение: kind/ref/video/poster/variant/note/noteEn);
  *   - src/data/exercise-media-bundle.ts (bundle=true пути, счётчики видео/постеров).
  *
  * Режимы:
@@ -77,7 +77,7 @@ function buildManifestTs(m) {
   );
   lines.push(' * Внешних URL здесь нет (sourceUrl остаётся только в manifest.json).');
   lines.push(' */');
-  lines.push("export type ExerciseMediaKind = 'namnq' | 'movekit' | 'gymvisual' | 'motion' | 'librefit' | 'poster';");
+  lines.push("export type ExerciseMediaKind = 'namnq' | 'brick' | 'movekit' | 'poster';");
   lines.push('export interface ExerciseMediaAssetMetadata {');
   lines.push('  bytes: number;');
   lines.push('  sha256: string;');
@@ -88,7 +88,6 @@ function buildManifestTs(m) {
   lines.push('  width?: number;');
   lines.push('  height?: number;');
   lines.push('  durationSec?: number;');
-  lines.push('  frames?: number;');
   lines.push('}');
   lines.push("export const EXERCISE_MEDIA_PUBLIC_BASE = '/exercise-media';");
   lines.push('export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMetadata> = {');
@@ -105,20 +104,19 @@ function buildMapTs(m) {
   lines.push('/**');
   lines.push(' * exercise-media-map.ts — покрытие 121 упражнения ТА/стронга (strength-sport) медиа-ассетами.');
   lines.push(
-    ' * kind: namnq (реальное CC0-видео) | movekit (3D-анимация MoveKit, watermark) | gymvisual (© Gym visual) | motion (видео-анимация по 2 кадрам LibreFit, не съёмка выполнения).',
+    ' * kind: namnq (CC0 AI-синтетическое видео-демо) | brick (3D-анимация Brick, 720×720, без watermark) | movekit (3D-анимация MoveKit, watermark).',
   );
   lines.push(
     ' * variant=true — базовая/вариантная демонстрация, а не точная копия упражнения (note/noteEn показываются в подписи).',
   );
   lines.push(' * Сгенерировано scripts/build-exercise-media-data.mjs из manifest.json.');
   lines.push(' */');
-  lines.push("export type StrengthExerciseMediaKind = 'namnq' | 'movekit' | 'gymvisual' | 'motion';");
+  lines.push("export type StrengthExerciseMediaKind = 'namnq' | 'brick' | 'movekit';");
   lines.push('export interface StrengthExerciseMediaRef {');
   lines.push('  kind: StrengthExerciseMediaKind;');
   lines.push('  ref: string;');
   lines.push('  video: string;');
   lines.push('  poster: string;');
-  lines.push('  frames?: number;');
   lines.push('  variant?: boolean;');
   lines.push('  note?: string;');
   lines.push('  noteEn?: string;');
@@ -128,7 +126,6 @@ function buildMapTs(m) {
   for (const id of Object.keys(m.exercises)) {
     const e = m.exercises[id];
     const obj = { kind: e.kind, ref: e.ref, video: e.video, poster: e.poster };
-    if (e.frames) obj.frames = e.frames;
     if (e.variant) obj.variant = true;
     if (e.note) obj.note = e.note;
     if (e.noteEn) obj.noteEn = e.noteEn;

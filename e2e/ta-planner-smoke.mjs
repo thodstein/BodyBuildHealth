@@ -364,13 +364,12 @@ async function run() {
       await mediaEl.waitFor({ state: 'visible', timeout: 15000 });
       const readMedia = async () => {
         const kind = await mediaEl.getAttribute('data-kind');
-        const frames = await mediaEl.getAttribute('data-frames');
         const v = mediaEl.locator('[data-ss="exercise-media-video"]').first();
         const src = (await v.getAttribute('src')) || '';
         const poster = (await v.getAttribute('poster')) || '';
         const caption = (await mediaEl.locator('[data-ss="exercise-media-caption"]').first().textContent()) || '';
         const muted = await v.evaluate((el) => el.muted === true && el.loop === true && el.playsInline === true);
-        return { kind, frames, src, poster, caption, muted };
+        return { kind, src, poster, caption, muted };
       };
       const expectMedia = async (id, kind, src, poster, captionRe, extra = () => {}) => {
         const box = page.locator(`[data-ss="exercise-media"][data-ex-id="${id}"]`).first();
@@ -412,21 +411,18 @@ async function run() {
           );
         }
       };
-      // motion (2 кадра LibreFit) — yoke_walk
+      // brick: чистая 3D-анимация 720×720 без watermark — yoke_walk
       await expectMedia(
         'yoke_walk',
-        'motion',
-        '/exercise-media/motion/yoke_walk.mp4',
-        '/exercise-media/librefit/Yoke_Walk/0.webp',
-        /2 кадрам.*не съёмка выполнения.*LibreFit/,
-        (m) => {
-          if (m.frames !== '2') throw new Error(`yoke_walk: frames ${m.frames} != 2`);
-        },
+        'brick',
+        '/exercise-media/brick/yoke_walk.mp4',
+        '/exercise-media/brick/yoke_walk.webp',
+        /3D-анимация упражнения.*Brick — brickgym\.app.*no watermark/,
       );
       if (!/Йок/.test(detailText) || !/Техника по шагам/.test(detailText)) {
         throw new Error('Библиотека: карточка yoke_walk без техники');
       }
-      // motion по 2 кадрам LibreFit: back_squat (namnq, CC0 AI-демо) + movekit squat (barbell-squat) + gymvisual pin_press
+      // back_squat (namnq, CC0 AI-демо) + brick squat + brick pin_press + movekit split_jerk + brick variant conan_wheel
       await page.locator('[data-ss="library-search"]').first().fill('присед');
       await page.locator('[data-ss="library-item"][data-ex-id="back_squat"]').first().click();
       await expectMedia(
@@ -439,23 +435,39 @@ async function run() {
       await page.locator('[data-ss="library-item"][data-ex-id="squat"]').first().click();
       await expectMedia(
         'squat',
-        'movekit',
-        '/exercise-media/movekit/barbell-squat.mp4',
-        '/exercise-media/movekit/barbell-squat.webp',
-        /3D-анимация упражнения.*MoveKit/,
-        (m) => {
-          if (m.frames !== null) throw new Error(`squat: у movekit не должно быть data-frames (${m.frames})`);
-        },
+        'brick',
+        '/exercise-media/brick/barbell_squat.mp4',
+        '/exercise-media/brick/barbell_squat.webp',
+        /3D-анимация упражнения.*Brick — brickgym\.app/,
       );
-      // gymvisual: 3D-анимация © Gym visual (180×180) — pin_press
       await page.locator('[data-ss="library-search"]').first().fill('пинов');
       await page.locator('[data-ss="library-item"][data-ex-id="pin_press"]').first().click();
       await expectMedia(
         'pin_press',
-        'gymvisual',
-        '/exercise-media/gymvisual/1751.mp4',
-        '/exercise-media/gymvisual/1751.webp',
-        /3D-анимация упражнения.*Gym visual/,
+        'brick',
+        '/exercise-media/brick/pin_presses.mp4',
+        '/exercise-media/brick/pin_presses.webp',
+        /3D-анимация упражнения.*Brick — brickgym\.app/,
+      );
+      // movekit: олимпийское движение, которого нет в Brick — split_jerk
+      await page.locator('[data-ss="library-search"]').first().fill('ножницы');
+      await page.locator('[data-ss="library-item"][data-ex-id="split_jerk"]').first().click();
+      await expectMedia(
+        'split_jerk',
+        'movekit',
+        '/exercise-media/movekit/split-jerk.mp4',
+        '/exercise-media/movekit/split-jerk.webp',
+        /3D-анимация упражнения.*MoveKit.*watermark/,
+      );
+      // brick variant с честным пояснением базы — conan_wheel
+      await page.locator('[data-ss="library-search"]').first().fill('конана');
+      await page.locator('[data-ss="library-item"][data-ex-id="conan_wheel"]').first().click();
+      await expectMedia(
+        'conan_wheel',
+        'brick',
+        '/exercise-media/brick/dumbbell_suitcase_carry.mp4',
+        '/exercise-media/brick/dumbbell_suitcase_carry.webp',
+        /3D-анимация упражнения.*Brick — brickgym\.app.*базовая демонстрация.*колесо конана/,
       );
       await assertNoMobileOverflow(page, 'library-media');
       await page.locator('[data-ss="library-back"]').first().click();
