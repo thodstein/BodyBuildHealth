@@ -147,6 +147,7 @@ import { TaReferencePanel } from './TaReferencePanel';
 import { StrengthPelvicFloorCard } from './StrengthPelvicFloorCard';
 import { StrengthPlansLibraryCard } from './StrengthPlansLibraryCard';
 import { StrengthTwoPathsHome } from './StrengthTwoPathsHome';
+import { StrengthExerciseLibraryScreen } from './StrengthExerciseLibraryScreen';
 import { StrengthProgramCatalogScreen } from './StrengthProgramCatalogScreen';
 import { StrengthPedContextCard } from './StrengthPedContextCard';
 import { mergeSourceAdaptations } from '../../../engines/strength-sport/strength-sport-plan-source.engine';
@@ -856,8 +857,9 @@ export const StrengthSportConstructor: React.FC = () => {
     });
   }, [applyPlanSnapshot]);
   // W3A-int: стартовый выбор пути («Что делаем?» → каталог / мастер / мои планы).
-  const [entryPath, setEntryPath] = React.useState<'home' | 'builder' | 'catalog' | 'saved'>('home');
-  const savedReturnRef = React.useRef<'home' | 'builder' | 'catalog'>('home');
+  const [entryPath, setEntryPath] = React.useState<'home' | 'builder' | 'catalog' | 'saved' | 'library'>('home');
+  const savedReturnRef = React.useRef<'home' | 'builder' | 'catalog' | 'library'>('home');
+  const libraryReturnRef = React.useRef<'home' | 'builder' | 'catalog' | 'saved'>('home');
   // W7B (TP-B-10): возврат из каталога туда, откуда открыли (home / мастер «Сплит»).
   const catalogReturnRef = React.useRef<'home' | 'builder'>('home');
   // W7B (TP-B-01-UI/09): ошибки валидации схемы (последняя попытка сборки) и скрытие PM-подсказки.
@@ -3194,6 +3196,14 @@ export const StrengthSportConstructor: React.FC = () => {
   const closeSavedView = () => {
     setEntryPath(savedReturnRef.current || 'home');
   };
+  /** Библиотека упражнений — верхнеуровневый экран; возврат туда, откуда открыли. */
+  const openLibraryView = () => {
+    if (entryPath !== 'library') libraryReturnRef.current = entryPath;
+    setEntryPath('library');
+  };
+  const closeLibraryView = () => {
+    setEntryPath(libraryReturnRef.current || 'home');
+  };
   /** W7B (TP-B-10): открыть каталог с запоминанием, куда вернуться (home / мастер). */
   const openCatalogFrom = (source: 'home' | 'builder') => {
     catalogReturnRef.current = source;
@@ -3636,6 +3646,28 @@ export const StrengthSportConstructor: React.FC = () => {
       </div>
     );
   }
+  if (entryPath === 'library') {
+    return (
+      <div
+        className={isNativeApp() ? 'train-strong ss-apk ath-scope' : 'train-strong ath-scope'}
+        data-ss="root"
+        data-entry-path="library"
+        style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
+      >
+        <div style={PLANNER_HEAD_BAR}>
+          <span style={PLANNER_HEAD_TITLE}>
+            {mode === 'weightlifting'
+              ? L('🏋️ Тяжёлая атлетика — PRO', '🏋️ Olympic Weightlifting — PRO')
+              : mode === 'strongman'
+                ? L('🪨 Силовой экстрим — PRO', '🪨 Strongman — PRO')
+                : L('🔀 Гибрид — PRO', '🔀 Hybrid — PRO')}
+          </span>
+          <StrengthSportLocaleToggle />
+        </div>
+        <StrengthExerciseLibraryScreen onBack={closeLibraryView} />
+      </div>
+    );
+  }
   if (entryPath === 'saved') {
     return (
       <div
@@ -3730,6 +3762,22 @@ export const StrengthSportConstructor: React.FC = () => {
             }}
           >
             {L('📋 Мои планы', '📋 My plans')}
+          </button>
+          <button
+            type="button"
+            data-ss="open-library"
+            aria-label={L('Открыть библиотеку упражнений', 'Open the exercise library')}
+            onClick={openLibraryView}
+            style={{
+              ...BTN_SMALL,
+              minHeight: 44,
+              padding: '8px 12px',
+              fontSize: 12,
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
+            }}
+          >
+            {L('📚 Библиотека', '📚 Library')}
           </button>
           <button
             type="button"
@@ -3955,6 +4003,7 @@ export const StrengthSportConstructor: React.FC = () => {
           onPickCatalog={() => openCatalogFrom('home')}
           onPickBuilder={() => setEntryPath('builder')}
           onOpenSaved={openSavedView}
+          onOpenLibrary={openLibraryView}
         />
       )}
       {entryPath === 'builder' && !plan && step !== 'plan' && (

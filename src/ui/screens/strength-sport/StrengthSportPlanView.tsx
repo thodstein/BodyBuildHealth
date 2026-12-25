@@ -1321,342 +1321,6 @@ export const StrengthSportPlanView: React.FC<Props> = ({
 
       <StrengthLoadCalculatorCard plan={plan} />
 
-      <SectionCard
-        icon="📚"
-        title={
-          plan.mode === 'strongman'
-            ? L('Методика тренинга стронга', 'Strongman training methodology')
-            : plan.mode === 'hybrid'
-              ? L('Методика тренинга ТА и стронга', 'Weightlifting and strongman training methodology')
-              : L('Методика тренинга тяжёлой атлетики', 'Olympic weightlifting training methodology')
-        }
-        subtitle={L('Что, зачем и почему в плане · источники', 'What, why and how in the plan · sources')}
-        collapsible
-        defaultOpen={false}
-        summary={L(
-          `${methodology.length} принципов · что/зачем/почему`,
-          `${methodology.length} principles · what/why/how`,
-        )}
-      >
-        <div data-ss="methodology" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {methodology.map((r) => (
-            <div
-              key={r.id}
-              data-ss={`methodology-${r.id}`}
-              style={{
-                background: 'var(--surface-2, #181d26)',
-                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                borderRadius: 8,
-                padding: '8px 10px',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 12.5,
-                  fontWeight: 800,
-                  color: plan.mode === 'strongman' ? ACCENT_STRONG : ACCENT,
-                }}
-              >
-                {r.title}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{r.body}</div>
-              <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4, marginTop: 2 }}>
-                {L('Источник:', 'Source:')} {r.source}
-              </div>
-            </div>
-          ))}
-        </div>
-      </SectionCard>
-
-      <SectionCard
-        icon="🗓️"
-        title={L('Gantt фаз', 'Phase Gantt')}
-        subtitle={L(
-          'Накопление · интенсификация · пик · taper 1-2нед перед стартом',
-          'Accumulation · intensification · peak · taper 1-2 wks before the meet',
-        )}
-        collapsible
-        defaultOpen={false}
-        summary={`${L(`${plan.weeks} нед`, `${plan.weeks} wks`)} · ${L(
-          ruCount(plan.weeksData.length, RU_BLOCKS),
-          `${plan.weeksData.length} ${plan.weeksData.length === 1 ? 'block' : 'blocks'}`,
-        )}`}
-      >
-        <StrengthGantt weeks={plan.weeksData} totalWeeks={plan.weeks} />
-        <div
-          style={{
-            fontSize: 12,
-            color: TEXT_3,
-            background: 'var(--surface-2, #181d26)',
-            padding: '10px 12px',
-            borderRadius: 12,
-            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-            lineHeight: 1.5,
-          }}
-        >
-          {L(
-            'Тапер (разгрузка объёма) 1–2 нед выносится отдельной фазой в Gantt.',
-            'Taper (volume deload) 1–2 wks is shown as a separate phase in the Gantt.',
-          )}{' '}
-          {plan.mode === 'weightlifting' ? (
-            <>
-              {L(
-                'С датой старта — дат-тейпер ТА: cessation по таблице TAPER_CESSATION_DAYS — классика',
-                'With a meet date — WL date taper: cessation per the TAPER_CESSATION_DAYS table — classic',
-              )}{' '}
-              {cessationDaysFor('snatch', sex)}/{cessationDaysFor('clean_and_jerk', sex)}
-              {L(' д, приседы', ' d, squats')} {cessationDaysFor('front_squat', sex)}/
-              {cessationDaysFor('back_squat', sex)}
-              {L(' д', ' d')}
-              {sex === 'male' ? L(' (мужчинам +1 д к базе таблицы)', ' (+1 d for men vs the table base)') : ''}
-              {L('; W-1 объём ', '; W-1 volume ')}
-              <b>×0.60</b>
-              {L(' вес ', ' weight ')}
-              <b>×0.90</b>, W-2 <b>×0.70</b> / <b>×0.92</b> (WL_TAPER).{' '}
-              {L('Без даты — внешний тапер', 'Without a date — external taper')} <b>×0.55 → ×0.45</b>.
-            </>
-          ) : (
-            <>
-              {L('С датой старта работает', 'With a meet date, the')} <b>{L('дат-тейпер', 'date taper')}</b>
-              {L(
-                ': per-event cessation (йок/камень/тяга 7-8 д, лог/фермер 5-6 д) + Winwood W-1 ',
-                ': per-event cessation (yoke/stone/deadlift 7-8 d, log/farmers 5-6 d) + Winwood W-1 ',
-              )}
-              <b>×0.45 int ×0.50</b>, W-2 <b>×0.55 int ×0.75</b>;{' '}
-              {L('модель toro4 — мягче (', 'toro4 model is softer (')}
-              <b>×0.65</b>
-              {L('). Без даты — внешний тапер', '). Without a date — external taper')} <b>×0.55 → ×0.45</b>.
-            </>
-          )}
-        </div>
-      </SectionCard>
-
-      <StrengthPlanVisualsCard plan={plan} />
-
-      <PlanWlMeetCard plan={plan} bodyweight={bodyweight} sex={sex} />
-      {(plan as any).mockMeet ? (
-        <SectionCard
-          icon="🏁"
-          title={L('Mock-старт', 'Mock meet')}
-          subtitle={L('Симуляция 3+3, не реальный старт', '3+3 simulation, not a real meet')}
-          collapsible
-          defaultOpen={false}
-          summary={L(`тотал ${(plan as any).mockMeet.total} кг`, `total ${(plan as any).mockMeet.total} kg`)}
-        >
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
-            <Badge>
-              {L('Рывок', 'Snatch')} <Highlight color="#30d158">{(plan as any).mockMeet.snatch.join(' / ')}</Highlight>
-            </Badge>
-            <Badge>
-              {L('Толчок', 'Clean & Jerk')}{' '}
-              <Highlight color="#30d158">{(plan as any).mockMeet.cleanJerk.join(' / ')}</Highlight>
-            </Badge>
-            <Badge>
-              {L('Тотал', 'Total')} <Highlight color="#f59e0b">{(plan as any).mockMeet.total}</Highlight>
-            </Badge>
-          </div>
-          {(plan as any).mockMeet.snatchWarmup?.length || (plan as any).mockMeet.cleanJerkWarmup?.length ? (
-            <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
-              {L('Разминка:', 'Warm-up:')} {L('рывок', 'snatch')}{' '}
-              {(plan as any).mockMeet.snatchWarmup
-                ?.map((w: any) => `${Math.round(w.pct * 100)}%×${w.reps}`)
-                .join(' → ') || '—'}
-              {' · '}
-              {L('толчок', 'clean & jerk')}{' '}
-              {(plan as any).mockMeet.cleanJerkWarmup
-                ?.map((w: any) => `${Math.round(w.pct * 100)}%×${w.reps}`)
-                .join(' → ') || '—'}
-            </div>
-          ) : null}
-          {((plan as any).mockMeet.warnings || []).slice(0, 3).map((w: string, i: number) => (
-            <div key={i} style={{ fontSize: 11, color: '#ff9f0a', marginTop: 4 }}>
-              ⚠ {w}
-            </div>
-          ))}
-          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{(plan as any).mockMeet.note}</div>
-        </SectionCard>
-      ) : null}
-      {(plan.inputSnapshot as any)?.contest?.events?.length ? (
-        <SectionCard
-          icon="🏆"
-          title={L('Контест-пакет', 'Contest package')}
-          subtitle={`${L(
-            ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS),
-            `${(plan.inputSnapshot as any).contest.events.length} ${
-              (plan.inputSnapshot as any).contest.events.length === 1 ? 'event' : 'events'
-            }`,
-          )} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} · ${L(
-            `тапер ≈${taperLengthDaysFor(plan.mode, sex)}д`,
-            `taper ≈${taperLengthDaysFor(plan.mode, sex)}d`,
-          )}`}
-          strong
-          collapsible
-          defaultOpen={false}
-          summary={`${L(
-            ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS),
-            `${(plan.inputSnapshot as any).contest.events.length} ${
-              (plan.inputSnapshot as any).contest.events.length === 1 ? 'event' : 'events'
-            }`,
-          )} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)}`}
-        >
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {(plan.inputSnapshot as any).contest.events.map((e: any, i: number) => (
-              <span
-                key={i}
-                style={{
-                  padding: '7px 12px',
-                  borderRadius: 12,
-                  background: 'rgba(245,158,11,0.10)',
-                  border: '1px solid rgba(245,158,11,0.20)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: 'var(--text, #f8fafc)',
-                }}
-              >
-                <HighlightStrong>{(EVENT_META as any)[e.id]?.label || e.id}</HighlightStrong>{' '}
-                {ruLabel(CONTEST_FORMAT_RU as Record<string, string>, e.format) || e.format}{' '}
-                {e.weight ? `${e.weight}${L('кг', 'kg')}` : ''} {e.distanceM ? `${e.distanceM}${L('м', 'm')}` : ''}{' '}
-                {e.timeCapS ? `cap${e.timeCapS}${L('с', 's')}` : ''} {e.heightCm ? `${e.heightCm}${L('см', 'cm')}` : ''}{' '}
-                {e.turn ? L('разв.', 'turn') : ''}{' '}
-                {TAPER_CESSATION_DAYS[e.id] ? `· cess ${cessationDaysFor(e.id, sex)}${L('д', 'd')}` : ''}
-              </span>
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-            {(() => {
-              const rows = (plan.inputSnapshot as any).contest.events.map((e: any) => {
-                // P1-11: единый источник ПМ — тот же basePmFor, что у движка (без дублей цепочки).
-                const label = (EVENT_META as any)[e.id]?.label || e.id;
-                const weightKg = Number(e.weight);
-                if (!(Number.isFinite(weightKg) && weightKg > 0)) {
-                  return (
-                    <span
-                      key={e.id}
-                      data-contest-event={e.id}
-                      title={L(
-                        'Вес ивента не задан — % ПМ не считается',
-                        'Event weight not set — % 1RM is not calculated',
-                      )}
-                      style={{
-                        padding: '7px 12px',
-                        borderRadius: 12,
-                        background: 'rgba(255,159,10,0.10)',
-                        border: '1px solid rgba(255,159,10,0.18)',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: 'var(--text, #f8fafc)',
-                      }}
-                    >
-                      {label} {L('— нет данных', '— no data')}
-                    </span>
-                  );
-                }
-                const pm = basePmFor(e.id, plan.workMax);
-                const fallbackKey = basePmFallbackKey(e.id, plan.workMax);
-                const ratio = Math.round((pm / weightKg) * 100);
-                const place = ratio >= 100 ? 1 : ratio >= 95 ? 2 : ratio >= 90 ? 3 : 4;
-                return (
-                  <span
-                    key={e.id}
-                    data-contest-event={e.id}
-                    data-ratio={ratio}
-                    data-demo-pm={fallbackKey ? '1' : undefined}
-                    title={
-                      fallbackKey
-                        ? L(
-                            `ПМ не задан (${fallbackKey}) — демо-ПМ basePmFor`,
-                            `1RM not set (${fallbackKey}) — demo 1RM basePmFor`,
-                          )
-                        : undefined
-                    }
-                    style={{
-                      padding: '7px 12px',
-                      borderRadius: 12,
-                      background: ratio >= 100 ? 'rgba(48,209,88,0.12)' : 'rgba(255,159,10,0.10)',
-                      border: `1px solid ${ratio >= 100 ? 'rgba(48,209,88,0.22)' : 'rgba(255,159,10,0.18)'}`,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: 'var(--text, #f8fafc)',
-                    }}
-                  >
-                    {label} {ratio}% · P{place}
-                  </span>
-                );
-              });
-              return rows;
-            })()}
-          </div>
-          <InfoBanner tone="strong" live={false}>
-            {L(
-              'Прогрессия: 85%→100% к контесту · дистанции/высота/cap/разворот из пакета · medley по implements контеста · стратегия ',
-              'Progression: 85%→100% to the contest · distance/height/cap/turn from the package · medley by contest implements · strategy ',
-            )}
-            {contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} →{' '}
-            {(() => {
-              const s = (plan.inputSnapshot as any).contestStrategy;
-              const p = (SM_STRATEGY_PCT as any)[s] || SM_STRATEGY_PCT.balanced;
-              return `${Math.round(p.opener * 100)}/${Math.round(p.second * 100)}/${Math.round(p.third * 100)}%`;
-            })()}
-          </InfoBanner>
-        </SectionCard>
-      ) : null}
-      {(() => {
-        const cond = buildConditioningRationale(1, plan.weeks, plan.mode);
-        return cond.length && plan.mode === 'strongman' ? (
-          <SectionCard
-            icon="🏃"
-            title={L('Кондиция', 'Conditioning')}
-            subtitle={cond.join(' · ')}
-            collapsible
-            defaultOpen={false}
-            summary={buildConditioningRationale(1, plan.weeks, plan.mode).join(' · ')}
-          >
-            <InfoBanner tone="info" live={false}>
-              {L(
-                'Фаза: alactic 8×10с/50с → lactic 5×60с/90с → aerobic Zone2 30′ · внезала high — пауза (Winwood 54% plyo)',
-                'Phase: alactic 8×10s/50s → lactic 5×60s/90s → aerobic Zone2 30′ · outside high — pause (Winwood 54% plyo)',
-              )}
-            </InfoBanner>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {cond.map((c, i) => (
-                <Badge key={i} color="#0a84ff" bg="rgba(10,132,255,0.08)" border="rgba(10,132,255,0.16)">
-                  {c}
-                </Badge>
-              ))}
-            </div>
-          </SectionCard>
-        ) : null;
-      })()}
-      {plan.mode !== 'weightlifting' && <SmEventPlanCard plan={plan} />}
-
-      {/* Heatmap 4 rows (carry/stone/overhead / squat+deadlift) — P2 как CardioUI */}
-      <SectionCard
-        icon="🔥"
-        title={L('Heatmap · 4 ряда', 'Heatmap · 4 rows')}
-        subtitle={L(
-          'Carry м / Stone подъёмы / Overhead+Жим / Присед+Тяга — как CardioUI 4 rows',
-          'Carry m / Stone lifts / Overhead+Press / Squat+Deadlift — like CardioUI 4 rows',
-        )}
-        collapsible
-        defaultOpen={false}
-        summary={L('Carry · Stone · Overhead · Присед+Тяга', 'Carry · Stone · Overhead · Squat+Deadlift')}
-      >
-        <StrengthHeatmap weeksData={plan.weeksData as any} level={plan.level} />
-      </SectionCard>
-
-      {/* Medley EventCard — глобальные слайдеры distance/timeCap как в ТЗ K UI */}
-      {plan.mode === 'strongman' && eventDaysCount > 0 && (
-        <EventCard
-          title={L('⛓️ Medley — цепь 2+1 в плане', '⛓️ Medley — chain 2+1 in the plan')}
-          subtitle={`${L(
-            ruCount(eventDaysCount, RU_EVENT_DAYS),
-            `${eventDaysCount} ${eventDaysCount === 1 ? 'event day' : 'event days'}`,
-          )} · ${L('90с переход · cap 30-180с (на ивент)', '90s transition · cap 30-180s (per event)')}`}
-          events={medleyEvents}
-          onChange={(id, patch) => onMedleyChange(id, patch)}
-        />
-      )}
-
       {/* Недели — collapsible Apple accordion */}
       {plan.weeksData.map((wk, wkIdx) => {
         const isOpen = expandedWeek === wkIdx;
@@ -4355,6 +4019,342 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           </div>
         );
       })}
+
+      <SectionCard
+        icon="📚"
+        title={
+          plan.mode === 'strongman'
+            ? L('Методика тренинга стронга', 'Strongman training methodology')
+            : plan.mode === 'hybrid'
+              ? L('Методика тренинга ТА и стронга', 'Weightlifting and strongman training methodology')
+              : L('Методика тренинга тяжёлой атлетики', 'Olympic weightlifting training methodology')
+        }
+        subtitle={L('Что, зачем и почему в плане · источники', 'What, why and how in the plan · sources')}
+        collapsible
+        defaultOpen={false}
+        summary={L(
+          `${methodology.length} принципов · что/зачем/почему`,
+          `${methodology.length} principles · what/why/how`,
+        )}
+      >
+        <div data-ss="methodology" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {methodology.map((r) => (
+            <div
+              key={r.id}
+              data-ss={`methodology-${r.id}`}
+              style={{
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                borderRadius: 8,
+                padding: '8px 10px',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  color: plan.mode === 'strongman' ? ACCENT_STRONG : ACCENT,
+                }}
+              >
+                {r.title}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>{r.body}</div>
+              <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4, marginTop: 2 }}>
+                {L('Источник:', 'Source:')} {r.source}
+              </div>
+            </div>
+          ))}
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        icon="🗓️"
+        title={L('Gantt фаз', 'Phase Gantt')}
+        subtitle={L(
+          'Накопление · интенсификация · пик · taper 1-2нед перед стартом',
+          'Accumulation · intensification · peak · taper 1-2 wks before the meet',
+        )}
+        collapsible
+        defaultOpen={false}
+        summary={`${L(`${plan.weeks} нед`, `${plan.weeks} wks`)} · ${L(
+          ruCount(plan.weeksData.length, RU_BLOCKS),
+          `${plan.weeksData.length} ${plan.weeksData.length === 1 ? 'block' : 'blocks'}`,
+        )}`}
+      >
+        <StrengthGantt weeks={plan.weeksData} totalWeeks={plan.weeks} />
+        <div
+          style={{
+            fontSize: 12,
+            color: TEXT_3,
+            background: 'var(--surface-2, #181d26)',
+            padding: '10px 12px',
+            borderRadius: 12,
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            lineHeight: 1.5,
+          }}
+        >
+          {L(
+            'Тапер (разгрузка объёма) 1–2 нед выносится отдельной фазой в Gantt.',
+            'Taper (volume deload) 1–2 wks is shown as a separate phase in the Gantt.',
+          )}{' '}
+          {plan.mode === 'weightlifting' ? (
+            <>
+              {L(
+                'С датой старта — дат-тейпер ТА: cessation по таблице TAPER_CESSATION_DAYS — классика',
+                'With a meet date — WL date taper: cessation per the TAPER_CESSATION_DAYS table — classic',
+              )}{' '}
+              {cessationDaysFor('snatch', sex)}/{cessationDaysFor('clean_and_jerk', sex)}
+              {L(' д, приседы', ' d, squats')} {cessationDaysFor('front_squat', sex)}/
+              {cessationDaysFor('back_squat', sex)}
+              {L(' д', ' d')}
+              {sex === 'male' ? L(' (мужчинам +1 д к базе таблицы)', ' (+1 d for men vs the table base)') : ''}
+              {L('; W-1 объём ', '; W-1 volume ')}
+              <b>×0.60</b>
+              {L(' вес ', ' weight ')}
+              <b>×0.90</b>, W-2 <b>×0.70</b> / <b>×0.92</b> (WL_TAPER).{' '}
+              {L('Без даты — внешний тапер', 'Without a date — external taper')} <b>×0.55 → ×0.45</b>.
+            </>
+          ) : (
+            <>
+              {L('С датой старта работает', 'With a meet date, the')} <b>{L('дат-тейпер', 'date taper')}</b>
+              {L(
+                ': per-event cessation (йок/камень/тяга 7-8 д, лог/фермер 5-6 д) + Winwood W-1 ',
+                ': per-event cessation (yoke/stone/deadlift 7-8 d, log/farmers 5-6 d) + Winwood W-1 ',
+              )}
+              <b>×0.45 int ×0.50</b>, W-2 <b>×0.55 int ×0.75</b>;{' '}
+              {L('модель toro4 — мягче (', 'toro4 model is softer (')}
+              <b>×0.65</b>
+              {L('). Без даты — внешний тапер', '). Without a date — external taper')} <b>×0.55 → ×0.45</b>.
+            </>
+          )}
+        </div>
+      </SectionCard>
+
+      <StrengthPlanVisualsCard plan={plan} />
+
+      <PlanWlMeetCard plan={plan} bodyweight={bodyweight} sex={sex} />
+      {(plan as any).mockMeet ? (
+        <SectionCard
+          icon="🏁"
+          title={L('Mock-старт', 'Mock meet')}
+          subtitle={L('Симуляция 3+3, не реальный старт', '3+3 simulation, not a real meet')}
+          collapsible
+          defaultOpen={false}
+          summary={L(`тотал ${(plan as any).mockMeet.total} кг`, `total ${(plan as any).mockMeet.total} kg`)}
+        >
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
+            <Badge>
+              {L('Рывок', 'Snatch')} <Highlight color="#30d158">{(plan as any).mockMeet.snatch.join(' / ')}</Highlight>
+            </Badge>
+            <Badge>
+              {L('Толчок', 'Clean & Jerk')}{' '}
+              <Highlight color="#30d158">{(plan as any).mockMeet.cleanJerk.join(' / ')}</Highlight>
+            </Badge>
+            <Badge>
+              {L('Тотал', 'Total')} <Highlight color="#f59e0b">{(plan as any).mockMeet.total}</Highlight>
+            </Badge>
+          </div>
+          {(plan as any).mockMeet.snatchWarmup?.length || (plan as any).mockMeet.cleanJerkWarmup?.length ? (
+            <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
+              {L('Разминка:', 'Warm-up:')} {L('рывок', 'snatch')}{' '}
+              {(plan as any).mockMeet.snatchWarmup
+                ?.map((w: any) => `${Math.round(w.pct * 100)}%×${w.reps}`)
+                .join(' → ') || '—'}
+              {' · '}
+              {L('толчок', 'clean & jerk')}{' '}
+              {(plan as any).mockMeet.cleanJerkWarmup
+                ?.map((w: any) => `${Math.round(w.pct * 100)}%×${w.reps}`)
+                .join(' → ') || '—'}
+            </div>
+          ) : null}
+          {((plan as any).mockMeet.warnings || []).slice(0, 3).map((w: string, i: number) => (
+            <div key={i} style={{ fontSize: 11, color: '#ff9f0a', marginTop: 4 }}>
+              ⚠ {w}
+            </div>
+          ))}
+          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{(plan as any).mockMeet.note}</div>
+        </SectionCard>
+      ) : null}
+      {(plan.inputSnapshot as any)?.contest?.events?.length ? (
+        <SectionCard
+          icon="🏆"
+          title={L('Контест-пакет', 'Contest package')}
+          subtitle={`${L(
+            ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS),
+            `${(plan.inputSnapshot as any).contest.events.length} ${
+              (plan.inputSnapshot as any).contest.events.length === 1 ? 'event' : 'events'
+            }`,
+          )} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} · ${L(
+            `тапер ≈${taperLengthDaysFor(plan.mode, sex)}д`,
+            `taper ≈${taperLengthDaysFor(plan.mode, sex)}d`,
+          )}`}
+          strong
+          collapsible
+          defaultOpen={false}
+          summary={`${L(
+            ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS),
+            `${(plan.inputSnapshot as any).contest.events.length} ${
+              (plan.inputSnapshot as any).contest.events.length === 1 ? 'event' : 'events'
+            }`,
+          )} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)}`}
+        >
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {(plan.inputSnapshot as any).contest.events.map((e: any, i: number) => (
+              <span
+                key={i}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: 12,
+                  background: 'rgba(245,158,11,0.10)',
+                  border: '1px solid rgba(245,158,11,0.20)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: 'var(--text, #f8fafc)',
+                }}
+              >
+                <HighlightStrong>{(EVENT_META as any)[e.id]?.label || e.id}</HighlightStrong>{' '}
+                {ruLabel(CONTEST_FORMAT_RU as Record<string, string>, e.format) || e.format}{' '}
+                {e.weight ? `${e.weight}${L('кг', 'kg')}` : ''} {e.distanceM ? `${e.distanceM}${L('м', 'm')}` : ''}{' '}
+                {e.timeCapS ? `cap${e.timeCapS}${L('с', 's')}` : ''} {e.heightCm ? `${e.heightCm}${L('см', 'cm')}` : ''}{' '}
+                {e.turn ? L('разв.', 'turn') : ''}{' '}
+                {TAPER_CESSATION_DAYS[e.id] ? `· cess ${cessationDaysFor(e.id, sex)}${L('д', 'd')}` : ''}
+              </span>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+            {(() => {
+              const rows = (plan.inputSnapshot as any).contest.events.map((e: any) => {
+                // P1-11: единый источник ПМ — тот же basePmFor, что у движка (без дублей цепочки).
+                const label = (EVENT_META as any)[e.id]?.label || e.id;
+                const weightKg = Number(e.weight);
+                if (!(Number.isFinite(weightKg) && weightKg > 0)) {
+                  return (
+                    <span
+                      key={e.id}
+                      data-contest-event={e.id}
+                      title={L(
+                        'Вес ивента не задан — % ПМ не считается',
+                        'Event weight not set — % 1RM is not calculated',
+                      )}
+                      style={{
+                        padding: '7px 12px',
+                        borderRadius: 12,
+                        background: 'rgba(255,159,10,0.10)',
+                        border: '1px solid rgba(255,159,10,0.18)',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'var(--text, #f8fafc)',
+                      }}
+                    >
+                      {label} {L('— нет данных', '— no data')}
+                    </span>
+                  );
+                }
+                const pm = basePmFor(e.id, plan.workMax);
+                const fallbackKey = basePmFallbackKey(e.id, plan.workMax);
+                const ratio = Math.round((pm / weightKg) * 100);
+                const place = ratio >= 100 ? 1 : ratio >= 95 ? 2 : ratio >= 90 ? 3 : 4;
+                return (
+                  <span
+                    key={e.id}
+                    data-contest-event={e.id}
+                    data-ratio={ratio}
+                    data-demo-pm={fallbackKey ? '1' : undefined}
+                    title={
+                      fallbackKey
+                        ? L(
+                            `ПМ не задан (${fallbackKey}) — демо-ПМ basePmFor`,
+                            `1RM not set (${fallbackKey}) — demo 1RM basePmFor`,
+                          )
+                        : undefined
+                    }
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: 12,
+                      background: ratio >= 100 ? 'rgba(48,209,88,0.12)' : 'rgba(255,159,10,0.10)',
+                      border: `1px solid ${ratio >= 100 ? 'rgba(48,209,88,0.22)' : 'rgba(255,159,10,0.18)'}`,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: 'var(--text, #f8fafc)',
+                    }}
+                  >
+                    {label} {ratio}% · P{place}
+                  </span>
+                );
+              });
+              return rows;
+            })()}
+          </div>
+          <InfoBanner tone="strong" live={false}>
+            {L(
+              'Прогрессия: 85%→100% к контесту · дистанции/высота/cap/разворот из пакета · medley по implements контеста · стратегия ',
+              'Progression: 85%→100% to the contest · distance/height/cap/turn from the package · medley by contest implements · strategy ',
+            )}
+            {contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} →{' '}
+            {(() => {
+              const s = (plan.inputSnapshot as any).contestStrategy;
+              const p = (SM_STRATEGY_PCT as any)[s] || SM_STRATEGY_PCT.balanced;
+              return `${Math.round(p.opener * 100)}/${Math.round(p.second * 100)}/${Math.round(p.third * 100)}%`;
+            })()}
+          </InfoBanner>
+        </SectionCard>
+      ) : null}
+      {(() => {
+        const cond = buildConditioningRationale(1, plan.weeks, plan.mode);
+        return cond.length && plan.mode === 'strongman' ? (
+          <SectionCard
+            icon="🏃"
+            title={L('Кондиция', 'Conditioning')}
+            subtitle={cond.join(' · ')}
+            collapsible
+            defaultOpen={false}
+            summary={buildConditioningRationale(1, plan.weeks, plan.mode).join(' · ')}
+          >
+            <InfoBanner tone="info" live={false}>
+              {L(
+                'Фаза: alactic 8×10с/50с → lactic 5×60с/90с → aerobic Zone2 30′ · внезала high — пауза (Winwood 54% plyo)',
+                'Phase: alactic 8×10s/50s → lactic 5×60s/90s → aerobic Zone2 30′ · outside high — pause (Winwood 54% plyo)',
+              )}
+            </InfoBanner>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {cond.map((c, i) => (
+                <Badge key={i} color="#0a84ff" bg="rgba(10,132,255,0.08)" border="rgba(10,132,255,0.16)">
+                  {c}
+                </Badge>
+              ))}
+            </div>
+          </SectionCard>
+        ) : null;
+      })()}
+      {plan.mode !== 'weightlifting' && <SmEventPlanCard plan={plan} />}
+
+      {/* Heatmap 4 rows (carry/stone/overhead / squat+deadlift) — P2 как CardioUI */}
+      <SectionCard
+        icon="🔥"
+        title={L('Heatmap · 4 ряда', 'Heatmap · 4 rows')}
+        subtitle={L(
+          'Carry м / Stone подъёмы / Overhead+Жим / Присед+Тяга — как CardioUI 4 rows',
+          'Carry m / Stone lifts / Overhead+Press / Squat+Deadlift — like CardioUI 4 rows',
+        )}
+        collapsible
+        defaultOpen={false}
+        summary={L('Carry · Stone · Overhead · Присед+Тяга', 'Carry · Stone · Overhead · Squat+Deadlift')}
+      >
+        <StrengthHeatmap weeksData={plan.weeksData as any} level={plan.level} />
+      </SectionCard>
+
+      {/* Medley EventCard — глобальные слайдеры distance/timeCap как в ТЗ K UI */}
+      {plan.mode === 'strongman' && eventDaysCount > 0 && (
+        <EventCard
+          title={L('⛓️ Medley — цепь 2+1 в плане', '⛓️ Medley — chain 2+1 in the plan')}
+          subtitle={`${L(
+            ruCount(eventDaysCount, RU_EVENT_DAYS),
+            `${eventDaysCount} ${eventDaysCount === 1 ? 'event day' : 'event days'}`,
+          )} · ${L('90с переход · cap 30-180с (на ивент)', '90s transition · cap 30-180s (per event)')}`}
+          events={medleyEvents}
+          onChange={(id, patch) => onMedleyChange(id, patch)}
+        />
+      )}
 
       <PlanWeeksCompareCard
         plan={plan}

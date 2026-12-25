@@ -8,6 +8,7 @@
  */
 import React from 'react';
 import { SS_CYCLES } from '../../../data/ss-cycles/ss-cycle-index';
+import { exerciseLibrarySize } from '../../../engines/strength-sport/strength-sport-exercise-library.engine';
 import {
   ACCENT,
   ACCENT_HAIRLINE,
@@ -30,6 +31,7 @@ export interface StrengthTwoPathsHomeProps {
   onPickCatalog: () => void;
   onPickBuilder: () => void;
   onOpenSaved?: () => void;
+  onOpenLibrary?: () => void;
   workModeSlot?: React.ReactNode;
   disclaimer?: string;
 }
@@ -89,6 +91,7 @@ export const StrengthTwoPathsHome: React.FC<StrengthTwoPathsHomeProps> = ({
   onPickCatalog,
   onPickBuilder,
   onOpenSaved,
+  onOpenLibrary,
   workModeSlot,
   disclaimer,
 }) => {
@@ -195,6 +198,45 @@ export const StrengthTwoPathsHome: React.FC<StrengthTwoPathsHomeProps> = ({
           </button>
         </section>
       </div>
+
+      {onOpenLibrary ? (
+        <section
+          aria-labelledby="ss-two-paths-library-title"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 12px',
+            borderRadius: RADIUS_LG,
+            border: `1px solid ${SEPARATOR}`,
+            background: 'var(--surface-2, #181d26)',
+            minWidth: 0,
+          }}
+        >
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <h3 id="ss-two-paths-library-title" style={{ ...cardTitleStyle, fontSize: 15.5 }}>
+              {L('Библиотека упражнений', 'Exercise library')}
+            </h3>
+            <p style={{ ...metaTextStyle, marginTop: 2 }}>
+              {L(
+                `${exerciseLibrarySize()} упражнений ТА и стронга: техника по шагам, cue, ошибки, альтернативы и биомеханика — доступны до сборки плана.`,
+                `${exerciseLibrarySize()} weightlifting and strongman exercises: step-by-step technique, cues, mistakes, alternatives and biomechanics — available before building a plan.`,
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-ss="path-library"
+            aria-label={L('Открыть библиотеку упражнений', 'Open the exercise library')}
+            onClick={onOpenLibrary}
+            style={{ ...BTN_SMALL, minHeight: 44 }}
+          >
+            {L('Открыть библиотеку', 'Open library')}
+          </button>
+        </section>
+      ) : null}
 
       {onOpenSaved ? (
         <section

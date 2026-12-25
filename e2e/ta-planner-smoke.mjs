@@ -321,6 +321,39 @@ async function run() {
       .first()
       .waitFor({ state: 'visible', timeout: 30000 });
 
+    // 25.12.2026 (вечер): верхнеуровневая библиотека 121 упражнения — поиск, карточка, назад.
+    {
+      const libBtn = page.locator('[data-ss="open-library"]').first();
+      await libBtn.waitFor({ state: 'visible', timeout: 15000 });
+      await libBtn.click();
+      const lib = page.locator('[data-ss="exercise-library"]').first();
+      await lib.waitFor({ state: 'visible', timeout: 30000 });
+      if ((await page.locator('[data-ss="library-item"]').count()) < 121) {
+        throw new Error(
+          `Библиотека упражнений: показано ${await page.locator('[data-ss="library-item"]').count()} из 121`,
+        );
+      }
+      await page.locator('[data-ss="library-search"]').first().fill('йок');
+      const found = page.locator('[data-ss="library-item"]').first();
+      await found.waitFor({ state: 'visible', timeout: 15000 });
+      if ((await page.locator('[data-ss="library-item"]').count()) !== 1) {
+        throw new Error('Библиотека: поиск «йок» должен оставить 1 упражнение');
+      }
+      if ((await found.getAttribute('data-ex-id')) !== 'yoke_walk') {
+        throw new Error('Библиотека: поиск «йок» дал не yoke_walk');
+      }
+      const detailText = (await page.locator('[data-ss="library-detail"]').first().textContent()) || '';
+      if (!/Йок/.test(detailText) || !/Техника по шагам/.test(detailText)) {
+        throw new Error('Библиотека: карточка yoke_walk без техники');
+      }
+      await page.locator('[data-ss="library-back"]').first().click();
+      await requireSelector(page, '[data-ss="steps"]', 'visible');
+      await page
+        .getByText(/Тяжёлая атлетика — PRO/)
+        .first()
+        .waitFor({ state: 'visible', timeout: 20000 });
+    }
+
     // Шаг 2 «Атлет» → 4 «Сплит» → собрать план (async Worker-путь, в headless — sync-fallback).
     // W7B (TP-B-02): на «Атлете» — новые поля входа (исключения/предпочтения/лимит сессии).
     await clickStep(page, /2 Атлет/);
@@ -437,6 +470,19 @@ async function run() {
       await requireSelector(page, sel, 'attached');
     }
 
+    // 25.12.2026 (вечер): недели идут в DOM раньше методики/Gantt/визуала (план-первый экран).
+    {
+      const order = await page.evaluate(() => {
+        const wk = document.querySelector('[data-ss="week"]');
+        const sections = Array.from(document.querySelectorAll('section'));
+        const meth = sections.find((el) => (el.textContent || '').includes('Методика тренинга'));
+        if (!wk || !meth) return { ok: false, reason: 'missing week or methodology' };
+        return { ok: !!(wk.compareDocumentPosition(meth) & Node.DOCUMENT_POSITION_FOLLOWING) };
+      });
+      if (!order.ok) {
+        throw new Error('План-первый экран: неделя должна идти раньше методики — ' + JSON.stringify(order));
+      }
+    }
     // 25.12.2026: план-первый экран (PRO-аналитика свёрнута), быстрые действия и калькуляторы нагрузки.
     for (const sel of ['[data-ss="plan-runner-open"]', '[data-ss="plan-meet-open"]', '[data-ss="plan-analytics"]']) {
       await requireSelector(page, sel, 'attached');
