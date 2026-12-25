@@ -15,9 +15,12 @@ import {
   exerciseLibraryDetail,
   exerciseLibrarySize,
   filterExerciseLibrary,
+  libraryEquipmentFacets,
   libraryFamilyFacets,
   libraryGroupFacets,
+  libraryRestrictionFacets,
 } from '../../../engines/strength-sport/strength-sport-exercise-library.engine';
+import { ExerciseMedia } from './ExerciseMedia';
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
 import { formatExerciseInstruction } from '../../../engines/strength-sport/strength-sport-exercise-instructions.engine';
 import { copyText } from './clipboard';
@@ -138,19 +141,24 @@ export const StrengthExerciseLibraryScreen: React.FC<StrengthExerciseLibraryScre
   }, []);
   const familyFacets = React.useMemo(() => libraryFamilyFacets(), []);
   const groupFacets = React.useMemo(() => libraryGroupFacets(), []);
+  const equipmentFacets = React.useMemo(() => libraryEquipmentFacets(), []);
+  const restrictionFacets = React.useMemo(() => libraryRestrictionFacets(), []);
   const total = exerciseLibrarySize();
 
   const [query, setQuery] = React.useState('');
   const [group, setGroup] = React.useState(ALL);
   const [family, setFamily] = React.useState(ALL);
+  const [equipment, setEquipment] = React.useState(ALL);
+  const [safeFor, setSafeFor] = React.useState(ALL);
+  const [nonAxialOnly, setNonAxialOnly] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState(() =>
     initialId && entries.some((e) => e.id === initialId) ? initialId : entries[0]?.id || 'snatch',
   );
   const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
 
   const filtered = React.useMemo(
-    () => filterExerciseLibrary(entries, { query, group, family }),
-    [entries, query, group, family],
+    () => filterExerciseLibrary(entries, { query, group, family, equipment, safeFor, nonAxialOnly }),
+    [entries, query, group, family, equipment, safeFor, nonAxialOnly],
   );
 
   React.useEffect(() => {
@@ -159,11 +167,15 @@ export const StrengthExerciseLibraryScreen: React.FC<StrengthExerciseLibraryScre
     }
   }, [filtered, selectedId]);
 
-  const hasFilter = query.trim().length > 0 || group !== ALL || family !== ALL;
+  const hasFilter =
+    query.trim().length > 0 || group !== ALL || family !== ALL || equipment !== ALL || safeFor !== ALL || nonAxialOnly;
   const resetFilters = () => {
     setQuery('');
     setGroup(ALL);
     setFamily(ALL);
+    setEquipment(ALL);
+    setSafeFor(ALL);
+    setNonAxialOnly(false);
   };
   const selectedEntry = filtered.length > 0 ? filtered.find((e) => e.id === selectedId) || filtered[0] : null;
   const detail = selectedEntry ? exerciseLibraryDetail(selectedEntry.id) : null;
@@ -199,6 +211,19 @@ export const StrengthExerciseLibraryScreen: React.FC<StrengthExerciseLibraryScre
           `group: ${groupFacets.find((g) => g.id === group)?.labelEn || group}`,
         )
       : null,
+    equipment !== ALL
+      ? L(
+          `инвентарь: ${equipmentFacets.find((e) => e.id === equipment)?.labelRu || equipment}`,
+          `equipment: ${equipmentFacets.find((e) => e.id === equipment)?.labelEn || equipment}`,
+        )
+      : null,
+    safeFor !== ALL
+      ? L(
+          `здоровье: ${restrictionFacets.find((r) => r.id === safeFor)?.labelRu || safeFor}`,
+          `health: ${restrictionFacets.find((r) => r.id === safeFor)?.labelEn || safeFor}`,
+        )
+      : null,
+    nonAxialOnly ? L('без осевой нагрузки', 'non-axial only') : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -316,6 +341,73 @@ export const StrengthExerciseLibraryScreen: React.FC<StrengthExerciseLibraryScre
             </div>
           </div>
 
+          <div>
+            <div style={rowLabelStyle}>{L('Инвентарь', 'Equipment')}</div>
+            <div style={chipWrapStyle} role="group" aria-label={L('Фильтр по инвентарю', 'Filter by equipment')}>
+              <span data-ss="library-equipment-all">
+                <ChipToggle
+                  active={equipment === ALL}
+                  onClick={() => setEquipment(ALL)}
+                  ariaLabel={L('Инвентарь: все', 'Equipment: all')}
+                >
+                  {L('Все', 'All')}
+                </ChipToggle>
+              </span>
+              {equipmentFacets.map((eq) => (
+                <span key={eq.id} data-ss={`library-equipment-${eq.id}`}>
+                  <ChipToggle
+                    active={equipment === eq.id}
+                    onClick={() => setEquipment(eq.id)}
+                    ariaLabel={L(`Инвентарь: ${eq.labelRu} (${eq.count})`, `Equipment: ${eq.labelEn} (${eq.count})`)}
+                  >
+                    {L(eq.labelRu, eq.labelEn)} · {eq.count}
+                  </ChipToggle>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div style={rowLabelStyle}>
+              {L('Здоровье и нагрузка (ориентир, не диагноз)', 'Health and load (guide, not diagnosis)')}
+            </div>
+            <div
+              style={chipWrapStyle}
+              role="group"
+              aria-label={L('Фильтр по ограничениям здоровья', 'Filter by health restrictions')}
+            >
+              <span data-ss="library-safe-all">
+                <ChipToggle
+                  active={safeFor === ALL}
+                  onClick={() => setSafeFor(ALL)}
+                  ariaLabel={L('Здоровье: без фильтра', 'Health: no filter')}
+                >
+                  {L('Все', 'All')}
+                </ChipToggle>
+              </span>
+              {restrictionFacets.map((r) => (
+                <span key={r.id} data-ss={`library-safe-${r.id}`}>
+                  <ChipToggle
+                    active={safeFor === r.id}
+                    onClick={() => setSafeFor(r.id)}
+                    ariaLabel={L(`Здоровье: ${r.labelRu} (${r.count})`, `Health: ${r.labelEn} (${r.count})`)}
+                  >
+                    {L(r.labelRu, r.labelEn)} · {r.count}
+                  </ChipToggle>
+                </span>
+              ))}
+              <span data-ss="library-non-axial">
+                <ChipToggle
+                  active={nonAxialOnly}
+                  onClick={() => setNonAxialOnly((v) => !v)}
+                  ariaLabel={L('Только без осевой нагрузки', 'Non-axial exercises only')}
+                >
+                  {L('Без осевой нагрузки', 'Non-axial only')}
+                </ChipToggle>
+              </span>
+            </div>
+          </div>
+
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <div
               data-ss="library-status"
@@ -427,6 +519,10 @@ export const StrengthExerciseLibraryScreen: React.FC<StrengthExerciseLibraryScre
               <Badge>{detail.summary.id}</Badge>
               <Badge>{L(detail.summary.groupLabelRu, detail.summary.groupLabelEn)}</Badge>
               <Badge>{L(detail.summary.familyLabelRu, detail.summary.familyLabelEn)}</Badge>
+            </div>
+
+            <div data-ss="library-detail-media" style={{ marginBottom: 10 }}>
+              <ExerciseMedia exerciseId={detail.summary.id} exerciseName={detail.summary.name} />
             </div>
 
             {why && (

@@ -3998,6 +3998,46 @@ export const StrengthSportConstructor: React.FC = () => {
           </InfoBanner>
         </div>
       )}
+      {step === 'params' && plan && entryPath === 'home' && (
+        <div
+          data-ss="plan-continue-card"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 12px',
+            borderRadius: 14,
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: 'var(--surface-2, #181d26)',
+          }}
+        >
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', lineHeight: 1.35 }}>
+              {L(
+                `Продолжить сохранённый план: ${plan.weeks} нед · ${plan.patternId}`,
+                `Continue saved plan: ${plan.weeks} wks · ${plan.patternId}`,
+              )}
+            </div>
+            <div style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45 }}>
+              {L(
+                'План уже собран и сохранён на устройстве — откройте недели или начните тренировку.',
+                'The plan is already built and saved on this device — open weeks or start a workout.',
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            data-ss="continue-plan"
+            aria-label={L('Открыть сохранённый план', 'Open the saved plan')}
+            onClick={() => setStep('plan')}
+            style={{ ...BTN_SMALL, minHeight: 44 }}
+          >
+            {L('▶ Продолжить план', '▶ Continue plan')}
+          </button>
+        </div>
+      )}
       {step === 'params' && !plan && entryPath === 'home' && (
         <StrengthTwoPathsHome
           onPickCatalog={() => openCatalogFrom('home')}

@@ -277,7 +277,10 @@ async function run() {
   let context = null;
   try {
     await waitForServer(BASE_URL, serverState);
-    browser = await playwrightMod.chromium.launch({ headless: true });
+    browser = await playwrightMod.chromium.launch({
+      headless: true,
+      ...(process.env.E2E_CHROME_PATH ? { executablePath: process.env.E2E_CHROME_PATH } : {}),
+    });
     context = await browser.newContext({
       viewport: { width: 430, height: 932 },
       serviceWorkers: 'block',
@@ -343,6 +346,20 @@ async function run() {
         throw new Error('Библиотека: поиск «йок» дал не yoke_walk');
       }
       const detailText = (await page.locator('[data-ss="library-detail"]').first().textContent()) || '';
+      const mediaEl = page.locator('[data-ss="library-detail-media"] [data-ss="exercise-media"]').first();
+      await mediaEl.waitFor({ state: 'visible', timeout: 15000 });
+      const mediaKind = await mediaEl.getAttribute('data-kind');
+      const mediaCaption = (await mediaEl.locator('[data-ss="exercise-media-caption"]').first().textContent()) || '';
+      if (!/не эталон/.test(mediaCaption)) throw new Error('Медиа: нет подписи «не эталон техники»');
+      if (mediaKind === 'librefit') {
+        const frames = await mediaEl.locator('[data-ss="exercise-media-frame"]').count();
+        const src0 = (await mediaEl.locator('[data-ss="exercise-media-frame"]').first().getAttribute('src')) || '';
+        if (frames < 1 || !/^\/exercise-media\/librefit\//.test(src0)) {
+          throw new Error(`Медиа: кадры LibreFit не загружены (${frames}, ${src0})`);
+        }
+      } else if (mediaKind !== 'namnq') {
+        throw new Error('Медиа: неизвестный kind ' + mediaKind);
+      }
       if (!/Йок/.test(detailText) || !/Техника по шагам/.test(detailText)) {
         throw new Error('Библиотека: карточка yoke_walk без техники');
       }

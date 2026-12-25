@@ -8,6 +8,7 @@ dist
 .vite
 
 # Generated OCR assets (synced from node_modules via scripts/sync-ocr-assets.mjs)
+public/exercise-media/
 public/tesseract
 public/pdfjs
 
@@ -111,3 +112,6 @@ web-bundle*.zip
 android/assets/
 
 .vercel
+
+# Rust guard build artifacts (tools/he-verify)
+tools/he-verify/target/
