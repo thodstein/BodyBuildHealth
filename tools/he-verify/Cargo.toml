@@ -1,0 +1,19 @@
+[package]
+name = "he-verify"
+version = "1.0.0"
+edition = "2021"
+description = "Native (Rust) guard/verify checks for the BodyBuildHealth repository"
+publish = false
+
+[[bin]]
+name = "he-verify"
+path = "src/main.rs"
+
+[dependencies]
+regex = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+codegen-units = 1

@@ -111,3 +111,6 @@ web-bundle*.zip
 android/assets/
 
 .vercel
+
+# Rust guard build artifacts (tools/he-verify)
+tools/he-verify/target/
