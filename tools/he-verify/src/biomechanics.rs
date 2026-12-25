@@ -49,13 +49,16 @@ pub fn run(root: &Path) -> i32 {
     }
 
     // 2. R3 / DoD-9: forbidden stubs in production code of the module.
-    let biomech_tsx_re = js_re(r"Biomechanics[A-Za-z0-9]*\.tsx$");
+    let biomech_ui_re = js_re(r"Biomechanics[A-Za-z0-9]*\.(tsx|ts)$");
     let module_files: Vec<String> = rel_files
         .drain(..)
         .filter(|rel| {
             let rel_fwd = rel.replace('\\', "/");
             (rel_fwd.starts_with("src/engines/biomechanics/") && !rel_fwd.contains("__tests__"))
-                || biomech_tsx_re.is_match(&rel_fwd)
+                || biomech_ui_re.is_match(&rel_fwd)
+                || (rel_fwd.starts_with("src/data/biomechanics/")
+                    && rel_fwd.ends_with(".ts")
+                    && !rel_fwd.contains("__tests__"))
                 || rel_fwd == "src/core/thermal-native.ts"
                 || (rel_fwd.starts_with("scripts/")
                     && rel_fwd.to_lowercase().contains("biomech")
@@ -180,11 +183,12 @@ pub fn run(root: &Path) -> i32 {
                 continue;
             }
         };
-        if buf.len() < 12
+        if buf.len() < 20
             || &buf[0..4] != b"glTF"
             || u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) != 2
+            || u32::from_le_bytes([buf[16], buf[17], buf[18], buf[19]]) != 0x4E4F534A
         {
-            ctx.fail(format!("{rel}: невалидный glTF 2.0 заголовок"));
+            ctx.fail(format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк"));
             continue;
         }
         let size_mb = buf.len() as f64 / 1_048_576.0;
@@ -411,6 +415,133 @@ pub fn run(root: &Path) -> i32 {
         }
     }
 
+    // 6. HQ Open Anatomy (open-anatomy-3d, CC BY 4.0): GLB models, catalog, attribution.
+    let mut oa_meshes = [0usize; 2];
+    for (idx, rel) in [
+        "public/models/open-anatomy-male.glb",
+        "public/models/open-anatomy-female.glb",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let p = root.join(rel);
+        let buf = match fs::read(&p) {
+            Ok(b) => b,
+            Err(_) => {
+                ctx.fail(format!("MISS {rel}"));
+                continue;
+            }
+        };
+        if buf.len() < 20
+            || &buf[0..4] != b"glTF"
+            || u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) != 2
+            || u32::from_le_bytes([buf[16], buf[17], buf[18], buf[19]]) != 0x4E4F534A
+        {
+            ctx.fail(format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк"));
+            continue;
+        }
+        let size_mb = buf.len() as f64 / 1_048_576.0;
+        if size_mb > 35.0 {
+            ctx.fail(format!("{rel}: {size_mb:.1} МБ > 35 МБ"));
+        }
+        let chunk_len = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]) as usize;
+        let chunk_end = (20 + chunk_len).min(buf.len());
+        let chunk_text = String::from_utf8_lossy(&buf[20..chunk_end]).into_owned();
+        let j: Value = match serde_json::from_str(&chunk_text) {
+            Ok(v) => v,
+            Err(e) => {
+                ctx.fail(format!("{rel}: JSON-чанк невалиден: {e}"));
+                continue;
+            }
+        };
+        let meshes = json_len(j.get("meshes"));
+        oa_meshes[idx] = meshes;
+        if meshes < 120 {
+            ctx.fail(format!("{rel}: мешей {meshes} < 120"));
+        }
+        let ext_used: Vec<String> = j
+            .get("extensionsUsed")
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().map(json_str).collect())
+            .unwrap_or_default();
+        for need in ["EXT_meshopt_compression", "KHR_mesh_quantization"] {
+            if !ext_used.iter().any(|e| e == need) {
+                ctx.fail(format!(
+                    "{rel}: extensionsUsed не содержит {need} (есть: {})",
+                    ext_used.join(", ")
+                ));
+            }
+        }
+    }
+
+    let mut oa_catalog_len = 0usize;
+    let mut oa_muscle_count = 0usize;
+    let catalog_rel = "src/data/biomechanics/open-anatomy-catalog.json";
+    if !root.join(catalog_rel).exists() {
+        ctx.fail(format!("MISS {catalog_rel}"));
+    } else {
+        match fs::read_to_string(root.join(catalog_rel))
+            .map_err(|e| e.to_string())
+            .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()))
+        {
+            Ok(v) => match v.as_array() {
+                Some(arr) => {
+                    oa_catalog_len = arr.len();
+                    if oa_catalog_len < 147 {
+                        ctx.fail(format!("{catalog_rel}: структур {oa_catalog_len} < 147"));
+                    }
+                    oa_muscle_count = arr
+                        .iter()
+                        .filter(|e| e.get("system").and_then(|s| s.as_str()) == Some("muscles"))
+                        .count();
+                    if oa_muscle_count < 41 {
+                        ctx.fail(format!("{catalog_rel}: групп мышц {oa_muscle_count} < 41"));
+                    }
+                    let mut seen = std::collections::HashSet::new();
+                    let mut empty_keys = 0usize;
+                    let mut dup_keys: Vec<String> = Vec::new();
+                    for e in arr {
+                        let key = e.get("key").and_then(|k| k.as_str()).unwrap_or("").trim();
+                        if key.is_empty() {
+                            empty_keys += 1;
+                        } else if !seen.insert(key.to_string()) {
+                            dup_keys.push(key.to_string());
+                        }
+                    }
+                    if empty_keys > 0 {
+                        ctx.fail(format!("{catalog_rel}: пустых key — {empty_keys}"));
+                    }
+                    if !dup_keys.is_empty() {
+                        let first5: Vec<&str> =
+                            dup_keys.iter().take(5).map(|s| s.as_str()).collect();
+                        ctx.fail(format!(
+                            "{catalog_rel}: дублирующиеся key: {}",
+                            first5.join(", ")
+                        ));
+                    }
+                }
+                None => ctx.fail(format!("{catalog_rel}: ожидался JSON-массив")),
+            },
+            Err(e) => ctx.fail(format!("{catalog_rel} невалиден: {e}")),
+        }
+    }
+
+    let attr_rel = "public/models/OPEN_ANATOMY_ATTRIBUTION.md";
+    if !root.join(attr_rel).exists() {
+        ctx.fail(format!("MISS {attr_rel}"));
+    } else {
+        match fs::read_to_string(root.join(attr_rel)) {
+            Ok(text) => {
+                for needle in ["CC BY 4.0", "BodyParts3D", "MakeHuman"] {
+                    if !text.contains(needle) {
+                        ctx.fail(format!("{attr_rel}: нет «{needle}»"));
+                    }
+                }
+            }
+            Err(e) => ctx.fail(format!("{attr_rel}: не читается: {e}")),
+        }
+    }
+
     if !ctx.fails.is_empty() {
         eprintln!("[verify-biomechanics-guards] FAIL:");
         for f in &ctx.fails {
@@ -419,7 +550,7 @@ pub fn run(root: &Path) -> i32 {
         return 1;
     }
     println!(
-        "[verify-biomechanics-guards] OK: 0 Python files · {} prod-файлов без заглушек/Math.random · каталог {} упражнений · манифест {} костей / {} пучков · anatomy_athlete.glb {} muscle_* sub-mesh / {} суставов скина / {} PBR-материалов (normalTexture у всех, текстур: {}) · equip_barbell OK",
+        "[verify-biomechanics-guards] OK: 0 Python files · {} prod-файлов без заглушек/Math.random · каталог {} упражнений · манифест {} костей / {} пучков · anatomy_athlete.glb {} muscle_* sub-mesh / {} суставов скина / {} PBR-материалов (normalTexture у всех, текстур: {}) · equip_barbell OK · open-anatomy.glb {}/{} мешей / {} структур / {} группа мышц (CC BY 4.0) OK",
         module_files.len(),
         exercise_count,
         manifest_bone_count,
@@ -427,7 +558,11 @@ pub fn run(root: &Path) -> i32 {
         glb_muscle_count,
         glb_joint_count,
         glb_material_count,
-        glb_texture_count
+        glb_texture_count,
+        oa_meshes[0],
+        oa_meshes[1],
+        oa_catalog_len,
+        oa_muscle_count
     );
     0
 }

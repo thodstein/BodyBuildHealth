@@ -1,4 +1,6 @@
 import React from 'react';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { FullBodyFrame } from '../../../../engines/biomechanics/full-body';
@@ -425,5 +427,54 @@ describe('BiomechanicsLabHub — 7-я вкладка «Анатомия»', () =
     fireEvent.click(container.querySelector('[data-biomech-section="sim"]')!);
     expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
     expect(screen.queryByTestId('biomech-anatomy-panel')).toBeNull();
+  });
+});
+
+describe('HQ Open Anatomy — ассеты и каталог (файлы репо)', () => {
+  const root = process.cwd();
+  const readGlb = (rel: string) => {
+    const p = resolve(root, rel);
+    expect(existsSync(p)).toBe(true);
+    const buf = readFileSync(p);
+    expect(buf.subarray(0, 4).toString('ascii')).toBe('glTF');
+    expect(buf.readUInt32LE(4)).toBe(2);
+    expect(buf.length).toBeLessThanOrEqual(35 * 1024 * 1024);
+    const jsonLen = buf.readUInt32LE(12);
+    const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
+      meshes: unknown[];
+      extensionsUsed?: string[];
+    };
+    return { buf, json };
+  };
+
+  it('open-anatomy-male/female.glb: glTF 2.0 + Meshopt/quantization, 128/133 меша, ≤35 МБ', () => {
+    const male = readGlb('public/models/open-anatomy-male.glb');
+    const female = readGlb('public/models/open-anatomy-female.glb');
+    expect(male.json.meshes.length).toBe(128);
+    expect(female.json.meshes.length).toBe(133);
+    expect(male.buf.length).toBe(7_614_076);
+    expect(female.buf.length).toBe(8_134_732);
+    for (const g of [male, female]) {
+      expect(g.json.extensionsUsed).toEqual(
+        expect.arrayContaining(['EXT_meshopt_compression', 'KHR_mesh_quantization']),
+      );
+      expect(g.json.meshes.length).toBeGreaterThanOrEqual(120);
+    }
+  });
+
+  it('каталог 147 структур / 41 группа мышц, ключи уникальны; атрибуция CC BY 4.0 на месте', () => {
+    const catalog = JSON.parse(
+      readFileSync(resolve(root, 'src/data/biomechanics/open-anatomy-catalog.json'), 'utf8'),
+    ) as Array<{ key: string; system: string }>;
+    expect(Array.isArray(catalog)).toBe(true);
+    expect(catalog.length).toBe(147);
+    expect(catalog.filter((e) => e.system === 'muscles').length).toBe(41);
+    const keys = catalog.map((e) => e.key);
+    expect(keys.every((k) => typeof k === 'string' && k.length > 0)).toBe(true);
+    expect(new Set(keys).size).toBe(keys.length);
+    const attr = readFileSync(resolve(root, 'public/models/OPEN_ANATOMY_ATTRIBUTION.md'), 'utf8');
+    expect(attr).toContain('CC BY 4.0');
+    expect(attr).toContain('BodyParts3D');
+    expect(attr).toContain('MakeHuman');
   });
 });

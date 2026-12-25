@@ -1,6 +1,6 @@
 ---
 name: biomechanics-3d-ui
-description: '3D-вьюер и UX «Биомеханика-лаборатории» BodyBuildHealth: BiomechanicsLabHub (7 секций sim/video/poses/anatomy/diary/optimize/match, дисциплины ББ/ПЛ/ТА, каталог 32 упражнений, Custom Builder, режимы sim fullbody/exercise, immersive/fullscreen, 2-фото скан), BiomechanicsMotionSim (Motion Studio полного тела 35/107: 5 табов, сцена — HQ Open Anatomy 3D по умолчанию / «Кинематика» / SVG-фолбэк, 3 ракурса, инспектор, график, таймлайн, scoped CSS .bm-*), BiomechanicsOpenAnatomy3D (open-anatomy-3d 147/41, Meshopt, CC BY 4.0), BiomechanicsAnatomyPanel (вкладка «Анатомия», 41 мышца, слои, M/F), BiomechanicsPosesPanel (вкладка «Позы · бодибилдинг»), BiomechanicsVideoPanel + Stage/Overlay (видео-студия, чёткие линии live/burn-in 960×540), Biomechanics3DView (режим exercise: Three.js 0.160.1 WebGL2 PBR, anatomy_athlete.glb 35 костей/107 muscle_*, слои 0–3, Heatmap, raycast, силы/GRF/плечи/ЦМ, траектория, Ghost, камеры, retarget, FPS, HUD и selectedBundleId), связка с biomechanics-motion-sim и body-map; токены var(--...), 44px, safe-area, aria, prefers-reduced-motion, light/dark/amoled, APK-маркеры и verify:apk-design, визуальный QA 390×844/1440×900, производительность WebView/память. Используй, когда меняешь BiomechanicsLabHub.tsx, BiomechanicsMotionSim.tsx, BiomechanicsOpenAnatomy3D.tsx, BiomechanicsFullBody3D.tsx, BiomechanicsAnatomyPanel.tsx, BiomechanicsPosesPanel.tsx, BiomechanicsVideo*.tsx/.ts, Biomechanics3DView.tsx, 3D-вьюер/секции лаборатории/Motion Studio/HQ-анатомию/позы/видео-студию/слои/Heatmap/raycast/Ghost/камеры/rAF/dispose/токены/доступность/APK-вид или проводишь визуальный QA биомеханики.'
+description: '3D-вьюер и UX «Биомеханика-лаборатории» BodyBuildHealth: BiomechanicsLabHub (7 секций sim/video/poses/anatomy/diary/optimize/match, дисциплины ББ/ПЛ/ТА, каталог 32 упражнений, Custom Builder, режимы sim fullbody/exercise, immersive/fullscreen, 2-фото скан), BiomechanicsMotionSim (Motion Studio полного тела 35/107: 5 табов, сцена — HQ Open Anatomy 3D по умолчанию / «Кинематика» / SVG-фолбэк, 3 ракурса, инспектор, график, таймлайн, scoped CSS .bm-*), BiomechanicsOpenAnatomy3D (open-anatomy-3d 147/41, Meshopt, CC BY 4.0), BiomechanicsAnatomyPanel (вкладка «Анатомия», 41 мышца, слои, M/F), BiomechanicsPosesPanel (вкладка «Позы · бодибилдинг»: 9 поз, измерения без вердикта, экспорт JSON/CSV), BiomechanicsVideoPanel + Stage/Overlay (видео-студия, чёткие линии live/burn-in 960×540), Biomechanics3DView (режим exercise: Three.js 0.160.1 WebGL2 PBR, anatomy_athlete.glb 35 костей/107 muscle_*, слои 0–3, Heatmap, raycast, силы/GRF/плечи/ЦМ, траектория, Ghost, камеры, retarget, FPS, HUD и selectedBundleId), связка с biomechanics-motion-sim и body-map; токены var(--...), 44px, safe-area, aria, prefers-reduced-motion, light/dark/amoled, APK-маркеры и verify:apk-design, визуальный QA 390×844/1440×900, производительность WebView/память. Используй, когда меняешь BiomechanicsLabHub.tsx, BiomechanicsMotionSim.tsx, BiomechanicsOpenAnatomy3D.tsx, BiomechanicsFullBody3D.tsx, BiomechanicsAnatomyPanel.tsx, BiomechanicsPosesPanel.tsx, BiomechanicsVideo*.tsx/.ts, Biomechanics3DView.tsx, 3D-вьюер/секции лаборатории/Motion Studio/HQ-анатомию/позы/видео-студию/слои/Heatmap/raycast/Ghost/камеры/rAF/dispose/токены/доступность/APK-вид или проводишь визуальный QA биомеханики.'
 ---
 
 # Biomechanics 3D UI & Lab Hub: 3D-вьюер, секции лаборатории и UX
@@ -12,7 +12,7 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
 ## Когда применять
 
 - Правки `src/ui/screens/TrainingScreen_parts/`: `BiomechanicsLabHub.tsx`, `BiomechanicsMotionSim.tsx` (+ `.css`), `BiomechanicsOpenAnatomy3D.tsx` (+ `.css`), `BiomechanicsFullBody3D.tsx`, `BiomechanicsAnatomyPanel.tsx` (+ `.css`), `BiomechanicsPosesPanel.tsx` (+ `.css`), `Biomechanics3DView.tsx`, `BiomechanicsVideoPanel.tsx`, `BiomechanicsVideoStage.tsx`, `BiomechanicsVideoOverlay.ts`, `BiomechanicsVideoStudio.css`; их тестов.
-- Вопросы «как устроены 7 секций», «режимы sim fullbody/exercise», «фаза/play/speed», «каталог 32 упражнений», «Custom Builder», «immersive/fullscreen», «2-фото скан», «Motion Studio/табы/сцена/ракурсы/HQ Open Anatomy/Кинематика/инспектор/график/порог тяги», «вкладка Анатомия/слои/пол», «вкладка Позы/ориентиры/симметрия», «видео-студия/оверлей/burn-in», «3D HUD/selectedBundleId», «Heatmap/слои/raycast/Ghost/камеры/силы/FPS».
+- Вопросы «как устроены 7 секций», «режимы sim fullbody/exercise», «фаза/play/speed», «каталог 32 упражнений», «Custom Builder», «immersive/fullscreen», «2-фото скан», «Motion Studio/табы/сцена/ракурсы/HQ Open Anatomy/Кинематика/инспектор/график/порог тяги», «вкладка Анатомия/слои/пол», «вкладка Позы/9 поз/измерения без вердикта/экспорт JSON/CSV/симметрия», «видео-студия/оверлей/burn-in», «3D HUD/selectedBundleId», «Heatmap/слои/raycast/Ghost/камеры/силы/FPS».
 - «3D-вьюер тормозит/течёт память», «пауза rAF на скрытой секции», «dispose()», «WebView/APK-вид», «FPS-бейдж».
 - «Токены/44px/safe-area/aria/prefers-reduced-motion/light-dark-amoled», «verify:apk-design», «визуальный QA 390×844 и 1440×900».
 - Любые изменения связки `BiomechanicsLabHub` ↔ `Biomechanics3DView` ↔ `BiomechanicsVideoPanel` (Split-Screen).
@@ -24,13 +24,13 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
 - CV/видео-панель и её экспорт — `biomechanics-cv-video`; тесты/GLB-валидация/эмулятор — `biomechanics-testing-qa`; данные/бэкапы/OTA — `biomechanics-data-export`; скоринг/Safe Zone —
   `biomechanics-scoring-rehab`; медицинские границы — `biomechanics-safety-medical`.
 - Никаких процедурных примитивов (Sphere/Cylinder/Capsule/Box) и «палка-палка-огуречик»: анатомия — только реальные `.glb`: HQ Open Anatomy 3D (`open-anatomy-male.glb` 7 614 076 Б, `open-anatomy-female.glb`
-  8 134 732 Б; Meshopt+quantization, ~1.03 млн треуг., 128 мешей, 147 структур/41 группа мышц) и риггированный `anatomy_athlete.glb` (109 sub-mesh: кожа, скелет, 107 `muscle_*`; 35 костей; 2.44 МБ,
+  8 134 732 Б; Meshopt+quantization, ~1.03 млн треуг., 128 (male) / 133 (female) мешей, 147 структур/41 группа мышц) и риггированный `anatomy_athlete.glb` (109 sub-mesh: кожа, скелет, 107 `muscle_*`; 35 костей; 2.44 МБ,
   0 примитивов). Инвентарь — `equipment_atlas.glb` (5 мешей, включая `equip_barbell`). Второй WebGL-рендер не создавать: секции взаимоисключающе монтируются.
 - Не подменяй данные: экраны показывают реальный вывод `simulateExercise`/`simulateExerciseCurve`/`simulateFullBodyCurve`/CV/`evaluateBodybuildingPose`; числа — из модели, а не «на глаз». Модельные оценки помечаются как модельные;
   полное тело (`full-body.ts`) — кинематико-нормированный слой (0..1, PULL, не Ньютоны), это не медицинская диагностика. Motion Studio по умолчанию показывает **HQ Open Anatomy 3D** (статическая
   анатомическая поза: меняются Heatmap/выбор, не анимация по фазам; Heatmap групповой 41 vs 107), опционально — «Кинематика» (анимация синтетического рига 35/107 по фазам), без WebGL — SVG-фолбэк.
   `Biomechanics3DView` (режим `exercise`) ставит позу/силы упражнения из legacy `SimulationFrame` (`fullBodyFrame` — опциональный хук Heatmap, из Hub не передаётся; `selectedBundleId` передаётся для HUD).
-  HQ Open Anatomy — open-anatomy-3d, CC BY 4.0; атрибуция BodyParts3D/HuBMAP/MakeHuman обязательна (`OPEN_ANATOMY_ATTRIBUTION.md`). Вкладка «Позы» — скрининговая оценка (не судейская и не медицинская), «Анатомия» — справка, не диагноз.
+  HQ Open Anatomy — open-anatomy-3d, CC BY 4.0; атрибуция BodyParts3D/HuBMAP/MakeHuman обязательна (`OPEN_ANATOMY_ATTRIBUTION.md`); GLB/каталог/атрибуция проверяются guard (43 prod) и 2 файловыми тестами. Вкладка «Позы» — 9 поз: 2 reference с ориентирами прототипа (у `double_biceps_back` пороги явно перенесены с переднего ракурса; не судейская оценка), 6 measure без вердикта/без порогов, `free`; подсказки ракурса по выбранной позе (`viewHintRu`/`poseViewHintRu`); экспорт результата JSON/CSV локально (в APK — `saveTextFileApk`, на web — `Blob` + отложенный `revokeObjectURL`); «Анатомия» — справка, не диагноз.
 
 ## Точки входа и оболочка `BiomechanicsLabHub`
 
@@ -64,7 +64,7 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
     `data-scene="webgl-hq"`) / **«Кинематика»** (`motion-stage-kinematic`, `data-scene="webgl-3d"`) /
     SVG-фолбэк без WebGL (`data-scene="svg-fallback"`). HQ — `BiomechanicsOpenAnatomy3D` (`motion-anatomy-3d`,
     `open-anatomy-canvas`, `open-anatomy-fallback`): `open-anatomy-{male,female}.glb` (Meshopt+quantization,
-    ~1.03 млн треуг., 128 мешей, 147 структур/41 группа мышц, статическая анатомическая поза, CC BY 4.0);
+    ~1.03 млн треуг., 128 (male) / 133 (female) мешей, 147 структур/41 группа мышц, статическая анатомическая поза, CC BY 4.0);
     flesh `#9b4a3f`, Heatmap по 41 группе из `FullBodyFrame` (`activationByAnatomyKey`), выбранная группа
     amber `#fbbf24`; слои кожа/скелет/мышцы (органы/сосуды/нервы скрыты по умолчанию), пол M/F; 3 ракурса
     `motion-view-oblique|side|front`, тумблеры `motion-toggle-labels|pull|com|grid`, зум 1..2.2
@@ -116,18 +116,36 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
   `currentTime = ((frames[0]?.tMs ?? 0) + d.timestampMs)/1000`, подпись «+{ms} мс от начала разбора» (без
   «PTS»); ранний отказ live закрывает `AudioContext` и чистит `video.srcObject`; file-input сбрасывает
   `value`; гонка burn-in — UI обновляется только для актуального `ctrl`.
-- Секция `poses`: `BiomechanicsPosesPanel.tsx/.css` (`biomech-poses-panel`) — русский UI, фото/камера/
-  демо-кадр (`public/biomechanics/poses/demo_double_biceps.jpg` 124 264 Б), MediaPipe Pose 33 точки
-  (`detectForVideo(canvas, nextPoseTimestampMs())`, fallback `detect()`), «Двойной бицепс спереди»
-  (локоть 60–110°, плечо ≥140°, симметрия L/R ≤15° — warn-эвристика «Хорошо · проверьте симметрию»),
-  «Свободная поза» (neutral, без вердикта), `no_person`; дисклеймер «не судейская оценка и не медицинская
-  диагностика». Логика — `src/engines/biomechanics/poses.ts` (+ реэкспорт в `index.ts`). Углы считаются в
-  пиксельном/аспект-пространстве: панель передаёт реальные размеры кадра (`videoWidth/Height`,
-  `naturalWidth/Height`) в `PoseFrameSize` (3-й аргумент `evaluateBodybuildingPose`/`angleDeg`, дефолт 1:1);
-  при `valueDeg === null` — подсказка «Угол не рассчитан — проверьте кадр и видимость точек…» (без ложных
-  «согните/раскройте»); гонка камеры закрыта `cameraStartingRef`/`cameraSessionRef`/`activeRef` (guard до
-  `await getUserMedia`, устаревший поток останавливается, фото/демо/повторный клик/`active=false`/unmount
-  инвалидируют pending).
+- Секция `poses`: `BiomechanicsPosesPanel.tsx/.css` (`biomech-poses-panel`) — русский UI, 9 кнопок `bp-pose-<id>`
+  (`POSE_IDS`), фото/камера/демо-кадр (`public/biomechanics/poses/demo_double_biceps.jpg` 124 264 Б), MediaPipe
+  Pose 33 точки (`detectForVideo(canvas, nextPoseTimestampMs())`, fallback `detect()`). 2 reference — «Двойной
+  бицепс спереди» и «Двойной бицепс сзади» (локоть 60–110°, плечо ≥140°, симметрия L/R ≤15° — warn-эвристика
+  «Хорошо · проверьте симметрию»; у заднего ракурса пороги **явно помечены как перенесённые с переднего**;
+  карточка критериев `bp-criteria`). 6 measure-поз (`side_chest` «Боковая грудь», `triceps_side` «Трицепс
+  сбоку», `lat_spread_front` «Широчайшие спереди», `lat_spread_back` «Широчайшие сзади», `abs_thigh` «Пресс и
+  бедро», `most_muscular` «Самая мускулистая») — карточка `bp-measure-note` вместо критериев, `verdict:
+'neutral'`, `criteria: []`, Δ>15° — только эвристическое предупреждение, подпись «Ориентиры не калиброваны;
+  только измерения, без оценки», headline «Измерения позы (без вердикта)», без выдуманных порогов; таблица углов
+  у measure включает колени/ТБС; «Свободная поза» (neutral, без вердикта), `no_person`; дисклеймер «не судейская
+  оценка и не медицинская диагностика». Подсказки ракурса: `poseViewHintRu(poseId)` (`double_biceps_front`/
+  `lat_spread_front`/`abs_thigh`/`most_muscular` — спереди/произвольный, `double_biceps_back`/`lat_spread_back` —
+  сзади, `side_chest`/`triceps_side` — сбоку, `free` — произвольный) в статусах `no_person`/ошибки детекции,
+  пустой сцене и «Как снять кадр» — под выбранную позу, не всегда «спереди». Экспорт: карточка `bp-export`,
+  кнопки `bp-export-json` / `bp-export-csv` (disabled без результата), фиксированные имена
+  `biomech-pose-result.json/.csv` (без `Date.now`); в APK (`isNativeApp()`) — `saveTextFileApk(filename,
+text, mime)` (Документы + системный Share, статусы «Файл … передан/сохранён (APK)» / честная ошибка), на
+  web — локально `Blob` + `URL.createObjectURL` + `<a download>` (ссылка удаляется) + отложенный
+  `revokeObjectURL` через `setTimeout(..., 0)` (не синхронно), статус «Скачивание … начато локально» /
+  ошибка Blob/object URL без падения; JSON: `poseId`, `poseLabelRu`,
+  `personFound`, `visibilityOk`, `verdict`, `headlineRu`, `summaryRu`, `angles`, `symmetry`, `criteria`,
+  `warningsRu`, `tipsRu`, `sourceNoteRu`, `disclaimerRu`, `disclaimerSubRu`; CSV — BOM `\uFEFF`,
+  RFC-4180-экранирование, кириллица, CRLF; сеть не используется. Логика —
+  `src/engines/biomechanics/poses.ts` (+ реэкспорт в `index.ts`). Углы считаются в пиксельном/аспект-пространстве:
+  панель передаёт реальные размеры кадра (`videoWidth/Height`, `naturalWidth/Height`) в `PoseFrameSize`
+  (3-й аргумент `evaluateBodybuildingPose`/`angleDeg`, дефолт 1:1); при `valueDeg === null` — подсказка «Угол
+  не рассчитан — проверьте кадр и видимость точек…» (без ложных «согните/раскройте»); гонка камеры закрыта
+  `cameraStartingRef`/`cameraSessionRef`/`activeRef` (guard до `await getUserMedia`, устаревший поток
+  останавливается, фото/демо/повторный клик/`active=false`/unmount инвалидируют pending).
 - Секция `anatomy`: `BiomechanicsAnatomyPanel.tsx/.css` (`biomech-anatomy-panel`) — пол M/F
   (`anatomy-sex-male|female`), слои `anatomy-layer-skin|skeleton|muscles|organs|vessels|nerves` (по
   умолчанию кожа/скелет/мышцы), сцена `anatomy-scene` (`BiomechanicsOpenAnatomy3D`), русский список 41
@@ -154,7 +172,7 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
 - Three.js 0.160.1, `GLTFLoader` + `MeshoptDecoder` (`three/examples/jsm/libs/meshopt_decoder.module.js`),
   `OrbitControls`, PMREM/RoomEnvironment, ACESFilmic, свет/сетка/фон `#050b16`; грузит
   `assetUrl('models/open-anatomy-${sex}.glb')` (male 7 614 076 Б, female 8 134 732 Б; glTF 2.0 +
-  `EXT_meshopt_compression` + `KHR_mesh_quantization`, ~1.03 млн треуг., 128 мешей; материалов/текстур в
+  `EXT_meshopt_compression` + `KHR_mesh_quantization`, ~1.03 млн треуг., 128 (male) / 133 (female) мешей; материалов/текстур в
   GLB нет — цвета задаёт вьюер; статическая анатомическая поза, **без рига/анимации**).
 - Props: `sex`, `frame?`, `selectedBundleId?`, `selectedAnatomyKey?`, `showSkin/showSkeleton/showMuscles/
 showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `view`, `zoom`, `fitNonce`,
@@ -259,15 +277,21 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   `%TEMP%\biomech-oan-qa\*`): HQ-модель, фазы/Heatmap/выбор, «Кинематика», вкладка «Анатомия»
   (male+female, слои), overflow 0. Честные ограничения: HQ статична (поза не анимируется; Heatmap/выбор),
   Heatmap групповой 41 vs 107, ~1.03M треуг. — FPS/RAM на физическом GPU/Android не измерялись.
+- QA итерации 7: `biomech-wave7-qa` перезапущен на сборке после полировки P3 (`✓ built in 3m 11s`,
+  PWA v1.0.3 precache 353 entries, 94618.85 KiB) — exit 0, `QA_ISSUES=[]` (390×844/1440×900: HQ `webgl-hq`,
+  «Кинематика» `webgl-3d`, упражнение canvas, видео-демо → вердикт, 9 поз/good/6 критериев, measure note/0
+  критериев, `double_biceps_back` 6 критериев + пометка переноса, экспорт JSON/CSV ok, «Анатомия» 41 +
+  CC BY 4.0, темы overflow 0, errors `[]`); `biomech-realvideo-qa` (реальный MP4: VFR, `result: true`,
+  burn-in webm 143 КБ / 7.9 с / 960×540 30 FPS) выполнялся до полировки P3 — код видео не менялся.
 - QA-волна видео-студии/камеры (`%TEMP%\biomech-camera-qa\*`, ранее `biomech-final-qa`/`biomech-video-qa`):
   fake-camera Chrome 960×540 (cyan/amber-пиксели, заглушка без позы), burn-in синтетика `video/webm` ~540 КБ /
   4.2 с, 960×540; реальный mp4 из `public/exercise-media/namnq/barbell-back-squat.mp4` (ассеты другой сессии,
   НЕ наши) проанализирован и записан. Реальная Android-камера/ThermalGuard/30 FPS не проверялись.
 - Проверки: `npm run type-check` (tsgo) — exit 0; `npm run test:biomechanics` → `Test Files 13 passed (13)`,
-  `Tests 218 passed (218)`; `verify:biomechanics` / `verify:apk-design` — OK; валидатор `straight-punch` —
+  `Tests 268 passed (268)`; `verify:biomechanics` (OK, 43 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
   OK; `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
-  `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 (проверено verifier
-  26.12: sync-скрипты OK, PWA 353 entries); прямой
+  `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
+  (`✓ built in 3m 11s`, sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой
   `node --max-old-space-size=8192 ./node_modules/vite/bin/vite.js build` тоже OK. Ранее `npm run build`
   временно падал на чужом `sync:exercise-media` (manifest v2 vs v1), блокер снят внешней сессией;
   APK/устройство фиксирует lead в отчёте.
@@ -296,21 +320,29 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   отмена при `active=false`), `active=false` отменяет анализ файла/второй проекции и burn-in с сохранением
   objectURL, `jumpToDefect` = PTS первого кадра + `timestampMs`, ранний отказ live чистит `AudioContext`/
   `srcObject`, сброс `input.value`, гонка burn-in (UI только для актуального `ctrl`).
-- `biomechanics-poses-panel.test.tsx` (26) и `biomechanics-open-anatomy.test.tsx` (8): см.
-  `biomechanics-testing-qa`. Позже: аспект реального кадра (`naturalWidth/Height`, `videoWidth/Height`),
-  подсказка при `valueDeg === null`, гонка камеры (`cameraStartingRef`/`cameraSessionRef`/`activeRef`);
-  анатомия: `comToOpenAnatomyPosition`, `shoulder: []`, русские категории, `chooseSex`/`key={sex}`, «статичная
-  поза», fallback «3D-сцена отключена; … список мышц и карточка», OrbitControls `resetDir`/pan.
-- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 13 файлов / 218 тестов
-  (движок 8/131 + UI 5/87: lab-hub 11, motion-sim 18, video-studio 24, poses-panel 26, open-anatomy 8;
-  история 6/89 → 9/129 → 13/189 → 13/218); `test:biomechanics` включает все 5 UI-тестов.
+- `biomechanics-poses-panel.test.tsx` (46): 9 кнопок `bp-pose-<id>`, measure-поза → `bp-measure-note` без
+  критериев и с коленями/ТБС, `double_biceps_back` с пометкой переноса, экспорт `bp-export-json`/`bp-export-csv`
+  (фиксированные имена `biomech-pose-result.json/.csv`; JSON-поля; CSV BOM/RFC-4180/кириллица/CRLF; **native APK** —
+  `saveTextFileApk` + статус «передан/сохранён (APK)» / честная ошибка при отказе/исключении; **web** — `Blob` +
+  `<a download>` + отложенный `revokeObjectURL` через `setTimeout(..., 0)` (не синхронно) / честный статус при
+  ошибке `createObjectURL`), подсказки ракурсов `no_person`/«Как снять кадр»/пустая сцена для front/back/side/free/measure,
+  аспект реального кадра (`naturalWidth/Height`, `videoWidth/Height`), подсказка при
+  `valueDeg === null`, гонка камеры (`cameraStartingRef`/`cameraSessionRef`/`activeRef`).
+- `biomechanics-open-anatomy.test.tsx` (10) и остальные: см. `biomechanics-testing-qa`. Анатомия:
+  `comToOpenAnatomyPosition`, `shoulder: []`, русские категории, `chooseSex`/`key={sex}`, «статичная поза»,
+  fallback «3D-сцена отключена; … список мышц и карточка», OrbitControls `resetDir`/pan; 2 файловых теста —
+  GLB `open-anatomy-male/female.glb` (glTF 2.0, Meshopt/quantization, 128/133 меша, ≤35 МБ) и каталог
+  147/41/уникальные ключи + атрибуция CC BY 4.0.
+- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 13 файлов / 268 тестов
+  (движок 8/159 + UI 5/109: lab-hub 11, motion-sim 18, video-studio 24, poses-panel 46, open-anatomy 10; poses 49;
+  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268); `test:biomechanics` включает все 5 UI-тестов.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 13 файлов / 218 тестов (8 движок 131 + 5 UI 87), single-fork, 8 GB heap
-npm run verify:biomechanics    # Rust CLI tools/he-verify: 41 prod-файл, guard/GLB/манифест
+npm run test:biomechanics      # 13 файлов / 268 тестов (8 движок 159 + 5 UI 109), single-fork, 8 GB heap
+npm run verify:biomechanics    # Rust CLI tools/he-verify: 43 prod-файла + HQ-валидация, guard/GLB/манифест
 npm run verify:apk-design      # APK-маркеры, TAP-44, запрет select/checkbox (Rust CLI, OK)
-npm run build                  # Vite build; exit 0 (проверено verifier 26.12: sync-скрипты OK, PWA 353 entries); прямой vite build тоже OK
+npm run build                  # Vite build; exit 0 после полировки P3 (✓ built in 3m 11s; sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой vite build тоже OK
 npm run build:native           # build + cap sync android
 npx prettier --check <изменённые файлы>
 git diff --check
@@ -332,7 +364,7 @@ git diff --check
 - Live-камера/ThermalGuard/голос и FPS/RAM (включая HQ ~1.03M треуг.) на физическом Android-устройстве не
   проверялись; fake-camera Chrome QA — 960×540, burn-in синтетика webm ~540 КБ/4.2 с; реальный GPU-замер —
   открыт. Эмулятор/SwiftShader: ~9 FPS полной сцены, 59–61 FPS вне области/split.
-- Coverage ≥85% инструментом покрытия не измерялся; 218 тестов (13 файлов: 8 движок 131 + 5 UI 87) покрывают
+- Coverage ≥85% инструментом покрытия не измерялся; 268 тестов (13 файлов: 8 движок 159 + 5 UI 109) покрывают
   ядро/CV/store/полное тело/позы/анатомию/видео/UI. Release APK/AAB и iOS-сборка — только через GitHub Actions (`.github/workflows/android-apk.yml`,
   `ios-build.yml`).
 

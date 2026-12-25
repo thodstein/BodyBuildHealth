@@ -140,6 +140,13 @@ description: 'Оценка техники 0–100 и её компоненты/�
 
 - CV-эвристики (вальгус, отрыв пятки, поясница по 2D/3D pose) и Safe Zone — скрининговые биомеханические
   ориентиры, не медицинская диагностика (`docs/biomechanics-execution-report.md`, §3 п. 8).
+- Вкладка «Позы»: 2 reference-позы используют ориентиры прототипа (локоть 60–110°, плечо ≥140°, симметрия
+  ≤15° — warn-эвристика; у `double_biceps_back` пороги явно помечены как перенесённые с переднего ракурса);
+  6 measure-поз (`side_chest`, `triceps_side`, `lat_spread_front`, `lat_spread_back`, `abs_thigh`, `most_muscular`)
+  — только измерения без вердикта (`neutral`, `criteria: []`, Δ>15° — предупреждение), без выдуманных порогов
+  и без судейской оценки. Экспорт JSON/CSV содержит `sourceNoteRu`/`disclaimerRu`/`disclaimerSubRu`; подсказки
+  ракурса кадра — `viewHintRu`/`poseViewHintRu(poseId)` (спереди/сзади/сбоку/произвольный, без ложных
+  требований «только спереди»).
 - Не выдавай `passed: true` за допуск к тренировкам/реабилитации, не назначай лечение, дозировки и сроки; при
   боли, травме, красных флагах — остановись и направь к врачу/специалисту (`aas-medicine`, `biomechanics-safety-medical`).
   Модельные силы/моменты/активации — оценки модели, не измерение пациента. При правках — не коммить/не пушить без просьбы.
@@ -148,7 +155,7 @@ description: 'Оценка техники 0–100 и её компоненты/�
 
 ```bash
 npm run type-check
-npm run test:biomechanics        # 13 файлов, 218 тестов (8 движок 131 + 5 UI 87; история 6/89 → 9/129 → 13/189 → 13/218)
+npm run test:biomechanics        # 13 файлов, 268 тестов (8 движок 159 + 5 UI 109; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268)
 npm run verify:biomechanics      # guard R1/R3/R5, каталог/GLB
 npm run build:biomechanics-assets # при изменении exercises.json/генератора
 npm run verify:apk-design && npm run build # при правках UI

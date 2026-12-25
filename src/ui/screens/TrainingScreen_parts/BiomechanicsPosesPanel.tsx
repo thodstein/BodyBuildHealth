@@ -12,8 +12,14 @@
  *
  * Границы: скрининговая оценка позы, не судейская оценка и не медицинская
  * диагностика/рекомендация. Ориентиры двойного бицепса спереди взяты из референсного
- * прототипа (см. BODYBUILDING_POSES_SOURCE_NOTE), порог симметрии ≤15° — эвристика приложения.
- * Детерминированно: без случайных величин, времени и отладочного вывода.
+ * прототипа (см. BODYBUILDING_POSES_SOURCE_NOTE), для двойного бицепса сзади пороги
+ * перенесены с переднего ракурса прототипа на задний (эвристика, не судейская оценка).
+ * Позы-измерения (side_chest, triceps_side, lat_spread_front, lat_spread_back, abs_thigh,
+ * most_muscular) и «Свободная поза» показывают измерения без вердикта: их ориентиры не
+ * калиброваны. Порог симметрии ≤15° — эвристика приложения. Экспорт JSON/CSV формируется
+ * локально, без сети: в APK (Capacitor) — через saveTextFileApk (Документы + системный Share),
+ * на web — Blob + временная ссылка с отложенным revokeObjectURL. Детерминированно: без
+ * случайных величин, времени и отладочного вывода.
  */
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { getPoseLandmarker, nextPoseTimestampMs } from '../../../engines/cv/pose-engine';
@@ -24,11 +30,14 @@ import {
   POSE_VISIBILITY_MIN,
   evaluateBodybuildingPose,
   formatPoseAngleRu,
+  poseViewHintRu,
   type BodybuildingPoseId,
   type BodybuildingPoseResult,
   type PoseCriterionSeverity,
   type PoseLandmarkLike,
 } from '../../../engines/biomechanics/poses';
+import { isNativeApp } from '../../../core/app-platform';
+import { saveTextFileApk } from '../../../core/apk-share';
 import './BiomechanicsPosesPanel.css';
 
 export interface BiomechanicsPosesPanelProps {
@@ -80,6 +89,102 @@ const SEVERITY_WORD_RU: Record<PoseCriterionSeverity, string> = {
   fail: 'не выполнено',
   info: 'измерение',
 };
+
+const POSE_EXPORT_JSON_FILENAME = 'biomech-pose-result.json';
+const POSE_EXPORT_CSV_FILENAME = 'biomech-pose-result.csv';
+const POSE_DISCLAIMER_RU = 'Скрининговая оценка позы, не судейская оценка и не медицинская диагностика/рекомендация.';
+const POSE_DISCLAIMER_SUB_RU =
+  'При боли или травме остановитесь и обратитесь к врачу. Фото обрабатывается локально на устройстве и не отправляется в сеть.';
+
+interface PoseExportPayload {
+  poseId: BodybuildingPoseId;
+  poseLabelRu: string;
+  personFound: boolean;
+  visibilityOk: boolean;
+  verdict: BodybuildingPoseResult['verdict'];
+  headlineRu: string;
+  summaryRu: string;
+  angles: BodybuildingPoseResult['angles'];
+  symmetry: BodybuildingPoseResult['symmetry'];
+  criteria: BodybuildingPoseResult['criteria'];
+  warningsRu: string[];
+  tipsRu: string[];
+  sourceNoteRu: string;
+  disclaimerRu: string;
+  disclaimerSubRu: string;
+}
+
+function buildPoseExportPayload(result: BodybuildingPoseResult): PoseExportPayload {
+  return {
+    poseId: result.poseId,
+    poseLabelRu: POSE_DEFINITIONS[result.poseId]?.labelRu ?? result.poseId,
+    personFound: result.personFound,
+    visibilityOk: result.visibilityOk,
+    verdict: result.verdict,
+    headlineRu: result.headlineRu,
+    summaryRu: result.summaryRu,
+    angles: result.angles,
+    symmetry: result.symmetry,
+    criteria: result.criteria,
+    warningsRu: result.warningsRu,
+    tipsRu: result.tipsRu,
+    sourceNoteRu: BODYBUILDING_POSES_SOURCE_NOTE,
+    disclaimerRu: POSE_DISCLAIMER_RU,
+    disclaimerSubRu: POSE_DISCLAIMER_SUB_RU,
+  };
+}
+
+function buildPoseExportJson(result: BodybuildingPoseResult): string {
+  return JSON.stringify(buildPoseExportPayload(result), null, 2);
+}
+
+function escapeCsvField(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+function csvNumber(value: number | null | undefined): string {
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
+}
+
+function buildPoseExportCsv(result: BodybuildingPoseResult): string {
+  const payload = buildPoseExportPayload(result);
+  const rows: string[][] = [
+    ['раздел', 'параметр', 'значение'],
+    ['поза', 'poseId', payload.poseId],
+    ['поза', 'labelRu', payload.poseLabelRu],
+    ['результат', 'personFound', String(payload.personFound)],
+    ['результат', 'visibilityOk', String(payload.visibilityOk)],
+    ['результат', 'verdict', payload.verdict],
+    ['результат', 'headlineRu', payload.headlineRu],
+    ['результат', 'summaryRu', payload.summaryRu],
+    ['угол', 'leftElbow', csvNumber(payload.angles.leftElbow)],
+    ['угол', 'rightElbow', csvNumber(payload.angles.rightElbow)],
+    ['угол', 'leftShoulder', csvNumber(payload.angles.leftShoulder)],
+    ['угол', 'rightShoulder', csvNumber(payload.angles.rightShoulder)],
+    ['угол', 'leftKnee', csvNumber(payload.angles.leftKnee)],
+    ['угол', 'rightKnee', csvNumber(payload.angles.rightKnee)],
+    ['угол', 'leftHip', csvNumber(payload.angles.leftHip)],
+    ['угол', 'rightHip', csvNumber(payload.angles.rightHip)],
+    ['симметрия', 'elbowDelta', csvNumber(payload.symmetry.elbowDelta)],
+    ['симметрия', 'shoulderDelta', csvNumber(payload.symmetry.shoulderDelta)],
+    ['симметрия', 'kneeDelta', csvNumber(payload.symmetry.kneeDelta)],
+    ['симметрия', 'hipDelta', csvNumber(payload.symmetry.hipDelta)],
+  ];
+  for (const c of payload.criteria) {
+    const valueText = c.valueDeg === null ? '—' : `${csvNumber(c.valueDeg)}°`;
+    rows.push([
+      'критерий',
+      c.id,
+      `${c.labelRu} | ${valueText} | ${c.requiredRu} | ${c.severity} | ${c.passed ? 'выполнено' : 'не выполнено'} | ${c.noteRu}`,
+    ]);
+  }
+  payload.warningsRu.forEach((w, i) => rows.push(['предупреждение', String(i + 1), w]));
+  payload.tipsRu.forEach((t, i) => rows.push(['подсказка', String(i + 1), t]));
+  rows.push(['источник', 'sourceNoteRu', payload.sourceNoteRu]);
+  rows.push(['дисклеймер', 'disclaimerRu', payload.disclaimerRu]);
+  rows.push(['дисклеймер', 'disclaimerSubRu', payload.disclaimerSubRu]);
+  return `\uFEFF${rows.map((fields) => fields.map(escapeCsvField).join(',')).join('\r\n')}\r\n`;
+}
 
 type StatusTone = 'info' | 'busy' | 'error' | 'ok';
 
@@ -226,7 +331,10 @@ function buildVerdictPlate(result: BodybuildingPoseResult | null, busy: boolean,
   if (result.verdict === 'neutral') {
     return {
       tone: 'neutral',
-      kicker: 'СВОБОДНАЯ ПОЗА · БЕЗ ВЕРДИКТА',
+      kicker:
+        result.poseId === 'free'
+          ? 'СВОБОДНАЯ ПОЗА · БЕЗ ВЕРДИКТА'
+          : `${POSE_DEFINITIONS[result.poseId]?.labelRu ?? 'ПОЗА'} · БЕЗ ВЕРДИКТА`,
       headline: result.headlineRu,
       lead: result.summaryRu,
     };
@@ -256,8 +364,10 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
   const cameraSessionRef = useRef(0);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const cameraRafRef = useRef<number | null>(null);
+  const poseIdRef = useRef<BodybuildingPoseId>(poseId);
 
   activeRef.current = active;
+  poseIdRef.current = poseId;
 
   // Углы считаются в пиксельном пространстве кадра (x*w, y*h): размеры берём у фактического
   // источника (live-кадр canvas / фото / демо — naturalWidth×naturalHeight), чтобы неквадратный
@@ -451,7 +561,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
         setBusy(false);
         setStatus({
           tone: 'info',
-          text: 'Человек не найден на кадре: поза не распознана. Вердикт не выносится — загрузите фото в полный рост спереди при ровном свете.',
+          text: `Человек не найден на кадре: поза не распознана. Вердикт не выносится — загрузите фото в полный рост, ${poseViewHintRu(poseIdRef.current)}, при ровном свете.`,
         });
         return;
       }
@@ -464,7 +574,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       setBusy(false);
       setStatus({
         tone: 'error',
-        text: 'Не удалось распознать позу на кадре. Попробуйте другое фото: полный рост, спереди, ровный свет.',
+        text: `Не удалось распознать позу на кадре. Попробуйте другое фото: полный рост, ${poseViewHintRu(poseIdRef.current)}, ровный свет.`,
       });
     }
   }, []);
@@ -670,9 +780,109 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
     setPoseId(id);
   }, []);
 
+  const onExport = useCallback(
+    async (format: 'json' | 'csv') => {
+      if (!result) return;
+      const isJson = format === 'json';
+      const filename = isJson ? POSE_EXPORT_JSON_FILENAME : POSE_EXPORT_CSV_FILENAME;
+      const mime = isJson ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8';
+      let text: string;
+      try {
+        text = isJson ? buildPoseExportJson(result) : buildPoseExportCsv(result);
+      } catch {
+        setStatus({
+          tone: 'error',
+          text: `Не удалось сформировать файл ${filename}: ошибка сериализации результата.`,
+        });
+        return;
+      }
+
+      // APK (Capacitor WebView): <a download> может молча не сохранить файл — идём через
+      // существующий мост apk-share (Filesystem Documents + системный Share), без сети.
+      if (isNativeApp()) {
+        setStatus({ tone: 'busy', text: `Сохранение ${filename} (APK: Документы/Share)…` });
+        try {
+          const outcome = await saveTextFileApk(filename, text, mime);
+          if (!mountedRef.current) return;
+          if (outcome === 'saved' || outcome === 'shared' || outcome === 'copied') {
+            setStatus({ tone: 'ok', text: `Файл ${filename} передан/сохранён (APK), без сети.` });
+          } else {
+            setStatus({
+              tone: 'error',
+              text: `Не удалось сохранить файл ${filename} (APK): хранилище или системный Share недоступны.`,
+            });
+          }
+        } catch {
+          if (!mountedRef.current) return;
+          setStatus({
+            tone: 'error',
+            text: `Не удалось сохранить файл ${filename} (APK): хранилище или системный Share недоступны.`,
+          });
+        }
+        return;
+      }
+
+      // Web/Telegram: классический <a download>; revokeObjectURL отложен, чтобы не оборвать
+      // скачивание до того, как WebView заберёт Blob.
+      let url: string | null = null;
+      let anchor: HTMLAnchorElement | null = null;
+      try {
+        if (
+          typeof Blob === 'undefined' ||
+          typeof URL === 'undefined' ||
+          typeof URL.createObjectURL !== 'function' ||
+          typeof document === 'undefined'
+        ) {
+          setStatus({
+            tone: 'error',
+            text: `Не удалось сформировать файл ${filename}: Blob/URL.createObjectURL недоступны в этом окружении.`,
+          });
+          return;
+        }
+        const blob = new Blob([text], { type: mime });
+        url = URL.createObjectURL(blob);
+        anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.rel = 'noopener';
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        anchor.click();
+        setStatus({ tone: 'ok', text: `Скачивание ${filename} начато локально (без сети).` });
+      } catch {
+        setStatus({
+          tone: 'error',
+          text: `Не удалось сформировать файл ${filename}: Blob/URL.createObjectURL недоступны в этом окружении.`,
+        });
+      } finally {
+        if (anchor && anchor.parentNode) {
+          try {
+            anchor.parentNode.removeChild(anchor);
+          } catch {
+            /* удаление временной ссылки не должно ронять панель */
+          }
+        }
+        if (url !== null) {
+          const urlToRevoke = url;
+          setTimeout(() => {
+            try {
+              if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+                URL.revokeObjectURL(urlToRevoke);
+              }
+            } catch {
+              /* освобождение blob-URL не должно ронять панель */
+            }
+          }, 0);
+        }
+      }
+    },
+    [result],
+  );
+
   const poseDef = POSE_DEFINITIONS[poseId];
+  const viewHintRu = poseViewHintRu(poseId);
   const plate = buildVerdictPlate(result, busy, status);
-  const showLegRows = poseId === 'free';
+  const showLegRows = poseId === 'free' || poseDef.kind === 'measure';
 
   const stageRect: RectBox = stage ? containRect(stage.w, stage.h) : containRect(4, 3);
 
@@ -722,7 +932,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       className: string;
       testId: string;
     }> = [];
-    const isRef = result.poseId === 'double_biceps_front';
+    const isRef = POSE_DEFINITIONS[result.poseId]?.kind === 'reference';
     const pushChip = (
       key: 'leftElbow' | 'rightElbow' | 'leftShoulder' | 'rightShoulder',
       labelRu: string,
@@ -799,7 +1009,13 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
               onClick={() => onSelectPose(id)}
             >
               <span className="bp-tab-label">{def.labelRu}</span>
-              <span className="bp-tab-kind">{def.kind === 'reference' ? 'ориентиры' : 'без вердикта'}</span>
+              <span className="bp-tab-kind">
+                {def.kind === 'reference'
+                  ? 'ориентиры'
+                  : def.kind === 'measure'
+                    ? 'измерения · без вердикта'
+                    : 'без вердикта'}
+              </span>
             </button>
           );
         })}
@@ -866,7 +1082,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 </span>
                 <p className="bp-stage-empty-title">Загрузите фото или включите камеру</p>
                 <p className="bp-stage-empty-sub">
-                  Кадр в полный рост спереди, руки видны полностью, ровный свет. Обработка — на устройстве.
+                  Кадр в полный рост, {viewHintRu}, руки видны полностью, ровный свет. Обработка — на устройстве.
                 </p>
               </div>
             )}
@@ -931,11 +1147,43 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
             </p>
           </div>
 
-          {result && result.poseId === 'double_biceps_front' && result.criteria.length > 0 && (
+          <div className="bp-card bp-export" data-testid="bp-export">
+            <div className="bp-card-head">
+              <span className="bp-kicker">ЭКСПОРТ РЕЗУЛЬТАТА</span>
+              <span className="bp-card-sub">Локально, без сети · JSON/CSV с кириллицей</span>
+            </div>
+            <div className="bp-export-actions">
+              <button
+                type="button"
+                className="bp-btn"
+                data-testid="bp-export-json"
+                disabled={!result}
+                onClick={() => void onExport('json')}
+              >
+                Экспорт JSON
+              </button>
+              <button
+                type="button"
+                className="bp-btn"
+                data-testid="bp-export-csv"
+                disabled={!result}
+                onClick={() => void onExport('csv')}
+              >
+                Экспорт CSV
+              </button>
+            </div>
+            {!result && <p className="bp-card-empty">Экспорт станет доступен после распознавания кадра.</p>}
+          </div>
+
+          {result && poseDef.kind === 'reference' && result.criteria.length > 0 && (
             <div className="bp-card" data-testid="bp-criteria">
               <div className="bp-card-head">
-                <span className="bp-kicker">КРИТЕРИИ · ДВОЙНОЙ БИЦЕПС СПЕРЕДИ</span>
-                <span className="bp-card-sub">Ориентиры референсного прототипа — не судейские нормы</span>
+                <span className="bp-kicker">КРИТЕРИИ · {poseDef.labelRu.toUpperCase()}</span>
+                <span className="bp-card-sub">
+                  {poseDef.id === 'double_biceps_back'
+                    ? 'Пороги перенесены с переднего ракурса прототипа — не судейская оценка'
+                    : 'Ориентиры референсного прототипа — не судейские нормы'}
+                </span>
               </div>
               <ul className="bp-criteria-list">
                 {result.criteria.map((c) => (
@@ -970,6 +1218,17 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
               <p className="bp-free-title">Свободная поза: измерения без вердикта</p>
               <p className="bp-card-sub">
                 Вердикт «хорошо/исправить» не выносится; доступные углы и разница L/R показаны ниже.
+              </p>
+            </div>
+          )}
+
+          {result && poseDef.kind === 'measure' && result.verdict === 'neutral' && (
+            <div className="bp-card bp-free-card bp-measure-card" data-testid="bp-measure-note">
+              <span className="bp-kicker">ИЗМЕРЕНИЯ БЕЗ ВЕРДИКТА</span>
+              <p className="bp-free-title">«{poseDef.labelRu}»: измерения без вердикта</p>
+              <p className="bp-card-sub">
+                Ориентиры не калиброваны; только измерения, без оценки. Доступные углы и разница L/R показаны ниже;
+                вердикт «хорошо/исправить» не выносится.
               </p>
             </div>
           )}
@@ -1087,7 +1346,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
             <div className="bp-card" data-testid="bp-howto">
               <span className="bp-kicker">КАК СНЯТЬ КАДР</span>
               <ul className="bp-bullets">
-                <li>Полный рост спереди, камера примерно на уровне груди.</li>
+                <li>Полный рост, {viewHintRu}, камера примерно на уровне груди.</li>
                 <li>Плечи, локти и запястья полностью в кадре, без обрезки по краям.</li>
                 <li>Ровный свет без жёстких теней; фон не сливается с телом.</li>
               </ul>

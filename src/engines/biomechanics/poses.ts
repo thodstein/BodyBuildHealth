@@ -7,10 +7,17 @@
  * Источник ориентиров двойного бицепса спереди — референсный прототип
  * BODYBUILDING-POSES-DETECTION (guilhermegobbo): угол локтя 60–110°,
  * угол плеча ≥140°. Это ориентиры для скрининга, а не судейские нормы и не
- * медицинские нормативы. Порог симметрии L/R ≤15° — скрининговая эвристика
- * приложения, не норматив. Модуль не ставит диагнозов и не назначает лечение.
+ * медицинские нормативы. Для двойного бицепса сзади те же пороги перенесены
+ * с переднего ракурса прототипа на задний и помечены как эвристика (не
+ * судейская оценка). Позы-измерения (side_chest, triceps_side, lat_spread_front,
+ * lat_spread_back, abs_thigh, most_muscular) возвращают только измерения без
+ * вердикта: их ориентиры не калиброваны. Порог симметрии L/R ≤15° — скрининговая
+ * эвристика приложения, не норматив. Модуль не ставит диагнозов и не назначает лечение.
  */
-export type BodybuildingPoseId = 'double_biceps_front' | 'free';
+export type ReferencePoseId = 'double_biceps_front' | 'double_biceps_back';
+export type MeasurePoseId =
+  'side_chest' | 'triceps_side' | 'lat_spread_front' | 'lat_spread_back' | 'abs_thigh' | 'most_muscular';
+export type BodybuildingPoseId = ReferencePoseId | MeasurePoseId | 'free';
 
 /** Точка MediaPipe Pose (33 точки, индексы 11/12 плечи, 13/14 локти, 15/16 запястья, 23/24 бёдра, 25/26 колени, 27/28 лодыжки). */
 export interface PoseLandmarkLike {
@@ -69,7 +76,7 @@ export interface PoseSymmetry {
 }
 
 export interface BodybuildingPoseResult {
-  /** true — оценка состоялась и вердикт положительный (для free — измерения получены). */
+  /** true — оценка состоялась и вердикт положительный (для free/measure — измерения получены). */
   ok: boolean;
   personFound: boolean;
   poseId: BodybuildingPoseId;
@@ -88,10 +95,12 @@ export interface PoseDefinition {
   id: BodybuildingPoseId;
   labelRu: string;
   shortRu: string;
-  kind: 'reference' | 'free';
+  kind: 'reference' | 'measure' | 'free';
   descriptionRu: string;
   referenceNoteRu: string;
   criteriaSummaryRu: string[];
+  /** Честный ракурс съёмки для этой позы (подсказки/пустая сцена/no_person, без выдуманных порогов). */
+  viewHintRu: string;
 }
 
 /** Минимальная уверенность видимости ключевой точки MediaPipe (как в pose-engine/видео-панели). */
@@ -111,9 +120,27 @@ export const DOUBLE_BICEPS_FRONT_REFERENCE = {
 } as const;
 
 export const BODYBUILDING_POSES_SOURCE_NOTE =
-  'Ориентиры двойного бицепса спереди взяты из референсного прототипа BODYBUILDING-POSES-DETECTION (guilhermegobbo): это ориентиры для скрининга, не судейские нормы и не медицинские нормативы. Порог симметрии L/R ≤15° — скрининговая эвристика приложения, не норматив.';
+  'Ориентиры двойного бицепса спереди взяты из референсного прототипа BODYBUILDING-POSES-DETECTION (guilhermegobbo): это ориентиры для скрининга, не судейские нормы и не медицинские нормативы. Для двойного бицепса сзади те же пороги перенесены с переднего ракурса прототипа на задний — это эвристика, не судейская оценка. Остальные позы — измерения без калиброванных ориентиров и без вердикта. Порог симметрии L/R ≤15° — скрининговая эвристика приложения, не норматив.';
 
-export const POSE_IDS: readonly BodybuildingPoseId[] = ['double_biceps_front', 'free'];
+export const POSE_IDS: readonly BodybuildingPoseId[] = [
+  'double_biceps_front',
+  'double_biceps_back',
+  'side_chest',
+  'triceps_side',
+  'lat_spread_front',
+  'lat_spread_back',
+  'abs_thigh',
+  'most_muscular',
+  'free',
+];
+
+const MEASURE_REFERENCE_NOTE_RU = 'Ориентиры не калиброваны; только измерения, без оценки.';
+
+const MEASURE_CRITERIA_SUMMARY_RU: string[] = [
+  'Доступные углы: локти, плечи, колени, ТБС',
+  'Разница L/R — информационно, без порога',
+  'Вердикт «хорошо/исправить» не выносится',
+];
 
 export const POSE_DEFINITIONS: Record<BodybuildingPoseId, PoseDefinition> = {
   double_biceps_front: {
@@ -121,6 +148,7 @@ export const POSE_DEFINITIONS: Record<BodybuildingPoseId, PoseDefinition> = {
     labelRu: 'Двойной бицепс спереди',
     shortRu: 'Двойной бицепс',
     kind: 'reference',
+    viewHintRu: 'спереди (или произвольный ракурс, где видны точки)',
     descriptionRu: 'Фронтальная поза: локти согнуты, плечи раскрыты, левая и правая стороны сравниваются по симметрии.',
     referenceNoteRu: 'Ориентиры из референсного прототипа (не судейские нормы и не медицинские нормативы).',
     criteriaSummaryRu: [
@@ -129,11 +157,95 @@ export const POSE_DEFINITIONS: Record<BodybuildingPoseId, PoseDefinition> = {
       'Симметрия L/R (разница): ≤15° — скрининговая эвристика приложения',
     ],
   },
+  double_biceps_back: {
+    id: 'double_biceps_back',
+    labelRu: 'Двойной бицепс сзади',
+    shortRu: 'Двойной бицепс сзади',
+    kind: 'reference',
+    viewHintRu: 'сзади',
+    descriptionRu:
+      'Задняя поза: локти согнуты, плечи раскрыты; пороги-ориентиры перенесены с переднего ракурса прототипа на задний, это не судейская оценка.',
+    referenceNoteRu:
+      'Пороги перенесены с переднего ракурса прототипа на задний: ориентиры для скрининга, не судейская оценка и не медицинские нормативы.',
+    criteriaSummaryRu: [
+      'Угол локтя (плечо–локоть–запястье): 60–110° — порог перенесён с переднего ракурса прототипа',
+      'Угол плеча (локоть–плечо–плечо): ≥140° — порог перенесён с переднего ракурса прототипа',
+      'Симметрия L/R (разница): ≤15° — скрининговая эвристика приложения',
+      'Не судейская оценка: пороги не калиброваны под задний ракурс',
+    ],
+  },
+  side_chest: {
+    id: 'side_chest',
+    labelRu: 'Боковая грудь',
+    shortRu: 'Боковая грудь',
+    kind: 'measure',
+    viewHintRu: 'сбоку',
+    descriptionRu:
+      'Поза «Боковая грудь»: боковой ракурс, измеряются видимые углы рук, коленей и ТБС и разница L/R; вердикт не выносится.',
+    referenceNoteRu: MEASURE_REFERENCE_NOTE_RU,
+    criteriaSummaryRu: [...MEASURE_CRITERIA_SUMMARY_RU],
+  },
+  triceps_side: {
+    id: 'triceps_side',
+    labelRu: 'Трицепс сбоку',
+    shortRu: 'Трицепс сбоку',
+    kind: 'measure',
+    viewHintRu: 'сбоку',
+    descriptionRu:
+      'Поза «Трицепс сбоку»: боковой ракурс с отведённой рукой, измеряются видимые углы и разница L/R; вердикт не выносится.',
+    referenceNoteRu: MEASURE_REFERENCE_NOTE_RU,
+    criteriaSummaryRu: [...MEASURE_CRITERIA_SUMMARY_RU],
+  },
+  lat_spread_front: {
+    id: 'lat_spread_front',
+    labelRu: 'Широчайшие спереди',
+    shortRu: 'Широчайшие спереди',
+    kind: 'measure',
+    viewHintRu: 'спереди',
+    descriptionRu:
+      'Поза «Широчайшие спереди»: фронтальный ракурс с раскрытыми руками, измеряются видимые углы и разница L/R; вердикт не выносится.',
+    referenceNoteRu: MEASURE_REFERENCE_NOTE_RU,
+    criteriaSummaryRu: [...MEASURE_CRITERIA_SUMMARY_RU],
+  },
+  lat_spread_back: {
+    id: 'lat_spread_back',
+    labelRu: 'Широчайшие сзади',
+    shortRu: 'Широчайшие сзади',
+    kind: 'measure',
+    viewHintRu: 'сзади',
+    descriptionRu:
+      'Поза «Широчайшие сзади»: задний ракурс с раскрытыми руками, измеряются видимые углы и разница L/R; вердикт не выносится.',
+    referenceNoteRu: MEASURE_REFERENCE_NOTE_RU,
+    criteriaSummaryRu: [...MEASURE_CRITERIA_SUMMARY_RU],
+  },
+  abs_thigh: {
+    id: 'abs_thigh',
+    labelRu: 'Пресс и бедро',
+    shortRu: 'Пресс и бедро',
+    kind: 'measure',
+    viewHintRu: 'спереди (или произвольный ракурс, где видны точки)',
+    descriptionRu:
+      'Поза «Пресс и бедро»: фронтальный ракурс, измеряются видимые углы рук, коленей и ТБС и разница L/R; вердикт не выносится.',
+    referenceNoteRu: MEASURE_REFERENCE_NOTE_RU,
+    criteriaSummaryRu: [...MEASURE_CRITERIA_SUMMARY_RU],
+  },
+  most_muscular: {
+    id: 'most_muscular',
+    labelRu: 'Самая мускулистая',
+    shortRu: 'Самая мускулистая',
+    kind: 'measure',
+    viewHintRu: 'спереди (или произвольный ракурс, где видны точки)',
+    descriptionRu:
+      'Поза «Самая мускулистая»: произвольный ракурс, измеряются видимые углы и разница L/R; вердикт не выносится.',
+    referenceNoteRu: MEASURE_REFERENCE_NOTE_RU,
+    criteriaSummaryRu: [...MEASURE_CRITERIA_SUMMARY_RU],
+  },
   free: {
     id: 'free',
     labelRu: 'Свободная поза',
     shortRu: 'Свободная',
     kind: 'free',
+    viewHintRu: 'произвольный ракурс',
     descriptionRu: 'Любая поза: измеряются доступные углы и разница L/R, вердикт «хорошо/исправить» не выносится.',
     referenceNoteRu:
       'Свободная поза: измерения без вердикта; ориентиры не заданы — выберите «Двойной бицепс спереди» для проверки.',
@@ -144,6 +256,11 @@ export const POSE_DEFINITIONS: Record<BodybuildingPoseId, PoseDefinition> = {
     ],
   },
 };
+
+/** Честная подсказка ракурса съёмки по ID позы (не всегда «спереди»). */
+export function poseViewHintRu(poseId: BodybuildingPoseId): string {
+  return POSE_DEFINITIONS[poseId]?.viewHintRu ?? 'произвольный ракурс';
+}
 
 /** Индексы MediaPipe Pose (33 точки). */
 const LM = {
@@ -325,11 +442,12 @@ function emptyResult(
   points: Array<PoseLandmarkLike | undefined>,
   visibilityOk: boolean,
   warningsRu: string[],
+  viewHintRu: string = poseViewHintRu(poseId),
 ): BodybuildingPoseResult {
   const noArms = ARM_KEY_IDS.every((id) => !isVisiblePoint(points[id]));
   const summaryRu = noArms
-    ? 'Человек не найден на кадре: ключевые точки (плечи, локти, запястья) не распознаны или не видны. Вердикт не выносится — загрузите фото в полный рост спереди при ровном свете.'
-    : 'Человек не найден на кадре: часть ключевых точек (плечи, локти, запястья) не видна достаточно уверенно. Вердикт не выносится — загрузите фото в полный рост спереди при ровном свете.';
+    ? `Человек не найден на кадре: ключевые точки (плечи, локти, запястья) не распознаны или не видны. Вердикт не выносится — загрузите фото в полный рост, ${viewHintRu}, при ровном свете.`
+    : `Человек не найден на кадре: часть ключевых точек (плечи, локти, запястья) не видна достаточно уверенно. Вердикт не выносится — загрузите фото в полный рост, ${viewHintRu}, при ровном свете.`;
   return {
     ok: false,
     personFound: false,
@@ -350,7 +468,7 @@ function emptyResult(
     headlineRu: 'Нет человека',
     summaryRu,
     tipsRu: [
-      'Загрузите фото в полный рост, спереди, при ровном свете.',
+      `Загрузите фото в полный рост, ${viewHintRu}, при ровном свете.`,
       'Убедитесь, что плечи, локти и запястья не обрезаны краем кадра и видны полностью.',
     ],
     visibilityOk,
@@ -358,14 +476,22 @@ function emptyResult(
   };
 }
 
-// ── Двойной бицепс спереди ────────────────────────────────────────────────
+// ── Двойной бицепс (спереди — референс прототипа; сзади — пороги перенесены) ──
 
-function evaluateDoubleBicepsFront(
+function evaluateDoubleBicepsReference(
+  poseId: ReferencePoseId,
   points: Array<PoseLandmarkLike | undefined>,
   frame?: PoseFrameSize | number | null,
 ): BodybuildingPoseResult {
   const { elbowMinDeg, elbowMaxDeg, shoulderMinDeg, symmetryMaxDeltaDeg, visibilityMin } =
     DOUBLE_BICEPS_FRONT_REFERENCE;
+  const isBack = poseId === 'double_biceps_back';
+  const viewRu = isBack ? 'сзади' : 'спереди';
+  const transferredRu = isBack ? ', перенесён с переднего ракурса на задний' : '';
+  const notJudgingRu = isBack ? '; не судейская оценка' : '';
+  const transferSummaryRu = isBack
+    ? ' (пороги перенесены с переднего ракурса прототипа на задний; не судейская оценка)'
+    : '';
 
   const missing = missingNames(points, ARM_KEY_IDS, visibilityMin);
   const visibilityOk = missing.length === 0;
@@ -375,7 +501,7 @@ function evaluateDoubleBicepsFront(
     const warningsRu = anyPoint
       ? [`Не видны или отсутствуют ключевые точки: ${missing.join(', ')} (порог visibility ≥ ${visibilityMin}).`]
       : ['Точки позы не найдены: человек не распознан на кадре.'];
-    return emptyResult('double_biceps_front', points, false, warningsRu);
+    return emptyResult(poseId, points, false, warningsRu, poseViewHintRu(poseId));
   }
 
   const angles: PoseAngles = {
@@ -406,8 +532,8 @@ function evaluateDoubleBicepsFront(
     hipDelta: null,
   };
 
-  const elbowRequiredRu = `${elbowMinDeg}–${elbowMaxDeg}° (ориентир прототипа)`;
-  const shoulderRequiredRu = `≥${shoulderMinDeg}° (ориентир прототипа)`;
+  const elbowRequiredRu = `${elbowMinDeg}–${elbowMaxDeg}° (ориентир прототипа${transferredRu}${notJudgingRu})`;
+  const shoulderRequiredRu = `≥${shoulderMinDeg}° (ориентир прототипа${transferredRu}${notJudgingRu})`;
   const symmetryRequiredRu = `≤${symmetryMaxDeltaDeg}° (скрининговая эвристика приложения)`;
 
   const elbowCriterion = (
@@ -575,7 +701,7 @@ function evaluateDoubleBicepsFront(
   if (allAnglesPassed && !symmetryExceeded) {
     verdict = 'good';
     headlineRu = 'Хорошо';
-    summaryRu = `Ориентиры двойного бицепса спереди выполнены: локти ${formatPoseAngleRu(angles.leftElbow)} и ${formatPoseAngleRu(angles.rightElbow)} (${elbowMinDeg}–${elbowMaxDeg}°), плечи ${formatPoseAngleRu(angles.leftShoulder)} и ${formatPoseAngleRu(angles.rightShoulder)} (≥${shoulderMinDeg}°), разница L/R ≤${symmetryMaxDeltaDeg}° (скрининговая эвристика приложения).`;
+    summaryRu = `Ориентиры двойного бицепса ${viewRu} выполнены${transferSummaryRu}: локти ${formatPoseAngleRu(angles.leftElbow)} и ${formatPoseAngleRu(angles.rightElbow)} (${elbowMinDeg}–${elbowMaxDeg}°), плечи ${formatPoseAngleRu(angles.leftShoulder)} и ${formatPoseAngleRu(angles.rightShoulder)} (≥${shoulderMinDeg}°), разница L/R ≤${symmetryMaxDeltaDeg}° (скрининговая эвристика приложения).`;
     tipsRu.push('Ориентиры выполнены — сравните кадр с эталоном и проверьте симметрию на следующем фото.');
   } else if (allAnglesPassed && symmetryExceeded) {
     // Базовые ориентиры референса (углы) выполнены; симметрия — наша скрининговая эвристика,
@@ -589,27 +715,27 @@ function evaluateDoubleBicepsFront(
     if (symmetry.shoulderDelta !== null && symmetry.shoulderDelta > symmetryMaxDeltaDeg) {
       parts.push(`плечи Δ ${formatPoseAngleRu(symmetry.shoulderDelta)}`);
     }
-    summaryRu = `Углы локтей и плеч в ориентирах, но симметрия L/R выходит за ${symmetryMaxDeltaDeg}° (${parts.join(', ')}). Проверьте симметрию положения рук — это скрининговая эвристика приложения, не норматив.`;
+    summaryRu = `Углы локтей и плеч в ориентирах${transferSummaryRu}, но симметрия L/R выходит за ${symmetryMaxDeltaDeg}° (${parts.join(', ')}). Проверьте симметрию положения рук — это скрининговая эвристика приложения, не норматив.`;
   } else {
     verdict = 'fix';
     headlineRu = 'Проверьте углы';
     const failedText = failedAngles
       .map((c) => `${c.labelRu.replace(/\s*\(.*\)\s*$/, '')}: ${formatPoseAngleRu(c.valueDeg)} (нужно ${c.requiredRu})`)
       .join('; ');
-    summaryRu = `Есть отклонения от ориентиров: ${failedText}.${symmetryExceeded ? ' Также превышена симметрия L/R (скрининговая эвристика).' : ''}`;
+    summaryRu = `Есть отклонения от ориентиров${transferSummaryRu}: ${failedText}.${symmetryExceeded ? ' Также превышена симметрия L/R (скрининговая эвристика).' : ''}`;
   }
 
   if (verdict !== 'good') {
     tipsRu.push('Снимите кадр ещё раз после коррекции и сравните углы и симметрию.');
   }
   if (tipsRu.length === 0) {
-    tipsRu.push('Проверьте кадр в полный рост спереди при ровном свете — так углы определяются точнее.');
+    tipsRu.push(`Проверьте кадр в полный рост ${viewRu} при ровном свете — так углы определяются точнее.`);
   }
 
   return {
     ok: verdict === 'good',
     personFound: true,
-    poseId: 'double_biceps_front',
+    poseId,
     angles,
     symmetry,
     criteria,
@@ -750,7 +876,137 @@ function evaluateFreePose(
     tipsRu: [
       'Выберите «Двойной бицепс спереди» для проверки по ориентирам прототипа.',
       'Свободная поза показывает только измерения — вердикт «хорошо/исправить» не выносится.',
-      'Снимите в полный рост спереди при ровном свете, чтобы все ключевые точки были видны.',
+      `Снимите в полный рост, ${poseViewHintRu('free')}, при ровном свете, чтобы все ключевые точки были видны.`,
+    ],
+    visibilityOk,
+    warningsRu,
+  };
+}
+
+// ── Позы-измерения (без вердикта и без калиброванных ориентиров) ──────────
+
+function measureFullBodyAngles(
+  points: Array<PoseLandmarkLike | undefined>,
+  visibilityMin: number,
+  frame?: PoseFrameSize | number | null,
+): { angles: PoseAngles; symmetry: PoseSymmetry } {
+  const angles: PoseAngles = {
+    leftElbow: visibleAngle(points, { a: LM.leftShoulder, b: LM.leftElbow, c: LM.leftWrist }, visibilityMin, frame),
+    rightElbow: visibleAngle(points, { a: LM.rightShoulder, b: LM.rightElbow, c: LM.rightWrist }, visibilityMin, frame),
+    leftShoulder: visibleAngle(
+      points,
+      { a: LM.leftElbow, b: LM.leftShoulder, c: LM.rightShoulder },
+      visibilityMin,
+      frame,
+    ),
+    rightShoulder: visibleAngle(
+      points,
+      { a: LM.rightElbow, b: LM.rightShoulder, c: LM.leftShoulder },
+      visibilityMin,
+      frame,
+    ),
+    leftKnee: visibleAngle(points, { a: LM.leftHip, b: LM.leftKnee, c: LM.leftAnkle }, visibilityMin, frame),
+    rightKnee: visibleAngle(points, { a: LM.rightHip, b: LM.rightKnee, c: LM.rightAnkle }, visibilityMin, frame),
+    leftHip: visibleAngle(points, { a: LM.leftShoulder, b: LM.leftHip, c: LM.leftKnee }, visibilityMin, frame),
+    rightHip: visibleAngle(points, { a: LM.rightShoulder, b: LM.rightHip, c: LM.rightKnee }, visibilityMin, frame),
+  };
+  const symmetry: PoseSymmetry = {
+    elbowDelta: deltaDeg(angles.leftElbow, angles.rightElbow),
+    shoulderDelta: deltaDeg(angles.leftShoulder, angles.rightShoulder),
+    kneeDelta: deltaDeg(angles.leftKnee, angles.rightKnee),
+    hipDelta: deltaDeg(angles.leftHip, angles.rightHip),
+  };
+  return { angles, symmetry };
+}
+
+function evaluateMeasurePose(
+  poseId: MeasurePoseId,
+  points: Array<PoseLandmarkLike | undefined>,
+  frame?: PoseFrameSize | number | null,
+): BodybuildingPoseResult {
+  const visibilityMin = POSE_VISIBILITY_MIN;
+  const def = POSE_DEFINITIONS[poseId];
+  const visibleBodyPoints = FREE_POINT_IDS.some((id) => isVisiblePoint(points[id], visibilityMin));
+
+  if (!visibleBodyPoints) {
+    const anyBodyPoint = FREE_POINT_IDS.some((id) => isFinitePoint(points[id]));
+    const warningsRu = anyBodyPoint
+      ? [`Не видны ключевые точки тела (порог visibility ≥ ${visibilityMin}).`]
+      : ['Точки позы не найдены: человек не распознан на кадре.'];
+    return emptyResult(poseId, points, false, warningsRu, poseViewHintRu(poseId));
+  }
+
+  const { angles, symmetry } = measureFullBodyAngles(points, visibilityMin, frame);
+
+  const availableValues = Object.values(angles).filter((v): v is number => v !== null && Number.isFinite(v));
+  if (availableValues.length === 0) {
+    return emptyResult(
+      poseId,
+      points,
+      false,
+      [
+        `Точки видны, но углы не рассчитаны: пары точек вырождены (совпадают) или скрыты (порог visibility ≥ ${visibilityMin}).`,
+      ],
+      poseViewHintRu(poseId),
+    );
+  }
+
+  const armsReady =
+    angles.leftElbow !== null &&
+    angles.rightElbow !== null &&
+    angles.leftShoulder !== null &&
+    angles.rightShoulder !== null;
+  const legsReady =
+    angles.leftKnee !== null && angles.rightKnee !== null && angles.leftHip !== null && angles.rightHip !== null;
+  const visibilityOk = armsReady && legsReady;
+
+  const warningsRu: string[] = [];
+  if (!armsReady) {
+    warningsRu.push(
+      `Точки рук видны не полностью — часть углов рук не рассчитана (нужно visibility ≥ ${visibilityMin} для плеч, локтей и запястий).`,
+    );
+  }
+  if (!legsReady) {
+    warningsRu.push(
+      `Точки ног видны не полностью — часть углов ног не рассчитана (нужно visibility ≥ ${visibilityMin} для бёдер, коленей и лодыжек).`,
+    );
+  }
+
+  // Симметрия — только информационный ориентир-эвристика; на вердикт (neutral) не влияет.
+  const symmetryMaxDeltaDeg = DOUBLE_BICEPS_FRONT_REFERENCE.symmetryMaxDeltaDeg;
+  const symmetryParts: string[] = [];
+  if (symmetry.elbowDelta !== null && symmetry.elbowDelta > symmetryMaxDeltaDeg) {
+    symmetryParts.push(`локти Δ ${formatPoseAngleRu(symmetry.elbowDelta)}`);
+  }
+  if (symmetry.shoulderDelta !== null && symmetry.shoulderDelta > symmetryMaxDeltaDeg) {
+    symmetryParts.push(`плечи Δ ${formatPoseAngleRu(symmetry.shoulderDelta)}`);
+  }
+  if (symmetry.kneeDelta !== null && symmetry.kneeDelta > symmetryMaxDeltaDeg) {
+    symmetryParts.push(`колени Δ ${formatPoseAngleRu(symmetry.kneeDelta)}`);
+  }
+  if (symmetry.hipDelta !== null && symmetry.hipDelta > symmetryMaxDeltaDeg) {
+    symmetryParts.push(`ТБС Δ ${formatPoseAngleRu(symmetry.hipDelta)}`);
+  }
+  if (symmetryParts.length > 0) {
+    warningsRu.push(
+      `Разница L/R больше ${symmetryMaxDeltaDeg}° (${symmetryParts.join(', ')}) — скрининговая эвристика приложения, не норматив; вердикт не выносится.`,
+    );
+  }
+
+  return {
+    ok: true,
+    personFound: true,
+    poseId,
+    angles,
+    symmetry,
+    criteria: [],
+    verdict: 'neutral',
+    headlineRu: 'Измерения позы (без вердикта)',
+    summaryRu: `Поза «${def.labelRu}». Ориентиры не калиброваны; только измерения, без оценки. Рассчитано углов: ${availableValues.length} из 8 (локти, плечи, колени, ТБС); разница L/R показана в таблице. Порог симметрии ≤${symmetryMaxDeltaDeg}° — скрининговая эвристика приложения, не вердикт и не норматив.`,
+    tipsRu: [
+      `Поза «${def.labelRu}»: ориентиры не калиброваны — показываются только измерения, без вердикта «хорошо/исправить».`,
+      `Снимите кадр в полный рост, ${poseViewHintRu(poseId)}, при ровном свете, чтобы все ключевые точки были видны.`,
+      'Для проверки по ориентирам прототипа выберите «Двойной бицепс спереди» или «Двойной бицепс сзади» (пороги перенесены с переднего ракурса).',
     ],
     visibilityOk,
     warningsRu,
@@ -763,6 +1019,8 @@ function evaluateFreePose(
  * углы считаются в пиксельном пространстве (x*w, y*h), чтобы не искажаться на
  * неквадратном кадре (1280×778, 16:9 и т.п.); без него — квадрат 1:1 (обратная совместимость).
  * Чистая функция: не бросает исключений на пустых/битых данных, не использует случайность/время.
+ * Двойной бицепс спереди/сзади — ориентиры прототипа (сзади пороги перенесены с переднего
+ * ракурса); free и measure-позы — измерения без вердикта (neutral).
  */
 export function evaluateBodybuildingPose(
   poseId: BodybuildingPoseId,
@@ -771,6 +1029,12 @@ export function evaluateBodybuildingPose(
 ): BodybuildingPoseResult {
   const points = asPointList(landmarks);
   const aspect = resolveFrameAspect(frame);
-  if (poseId === 'double_biceps_front') return evaluateDoubleBicepsFront(points, aspect);
+  if (poseId === 'double_biceps_front' || poseId === 'double_biceps_back') {
+    return evaluateDoubleBicepsReference(poseId, points, aspect);
+  }
+  if (poseId === 'free') return evaluateFreePose(points, aspect);
+  if (Object.prototype.hasOwnProperty.call(POSE_DEFINITIONS, poseId)) {
+    return evaluateMeasurePose(poseId, points, aspect);
+  }
   return evaluateFreePose(points, aspect);
 }

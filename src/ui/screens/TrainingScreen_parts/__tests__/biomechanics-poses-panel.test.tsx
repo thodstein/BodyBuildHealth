@@ -12,16 +12,27 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import React from 'react';
 import { BiomechanicsPosesPanel } from '../BiomechanicsPosesPanel';
-import type { PoseLandmarkLike } from '../../../../engines/biomechanics/poses';
+import { POSE_DEFINITIONS, POSE_IDS, type PoseLandmarkLike } from '../../../../engines/biomechanics/poses';
 
-const { detectMock, getPoseLandmarkerMock } = vi.hoisted(() => ({
+const { detectMock, getPoseLandmarkerMock, saveTextFileApkMock, nativeFlag } = vi.hoisted(() => ({
   detectMock: vi.fn(),
   getPoseLandmarkerMock: vi.fn(),
+  saveTextFileApkMock: vi.fn(),
+  nativeFlag: { native: false },
 }));
 
 vi.mock('../../../../engines/cv/pose-engine', () => ({
   getPoseLandmarker: (...args: unknown[]) => getPoseLandmarkerMock(...args),
   nextPoseTimestampMs: () => 123456,
+}));
+
+vi.mock('../../../../core/app-platform', () => ({
+  isCapacitorNative: () => nativeFlag.native,
+  isNativeApp: () => nativeFlag.native,
+}));
+
+vi.mock('../../../../core/apk-share', () => ({
+  saveTextFileApk: (...args: unknown[]) => saveTextFileApkMock(...args),
 }));
 
 const D2R = Math.PI / 180;
@@ -143,6 +154,9 @@ beforeEach(() => {
   );
   createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:pose-${++blobCounter}`);
   revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  nativeFlag.native = false;
+  saveTextFileApkMock.mockReset();
+  saveTextFileApkMock.mockResolvedValue('saved');
 });
 
 afterEach(() => {
@@ -830,5 +844,483 @@ describe('BiomechanicsPosesPanel — камера: гонки запуска и 
     expect(screen.getByTestId('bp-status').textContent).toContain('Поза распознана');
     expect(track.stop).toHaveBeenCalled();
     expect(screen.getByTestId('bp-camera').getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('BiomechanicsPosesPanel — классические позы и позы-измерения', () => {
+  it('рендерит кнопки всех поз из POSE_IDS; measure-поза показывает пояснение без вердикта, колени/ТБС и не показывает критерии', () => {
+    const { container } = render(<BiomechanicsPosesPanel />);
+
+    expect(container.querySelectorAll('button[data-testid^="bp-pose-"]').length).toBe(POSE_IDS.length);
+    expect(POSE_IDS.length).toBe(9);
+    for (const id of POSE_IDS) {
+      const btn = screen.getByTestId(`bp-pose-${id}`);
+      expect(btn.getAttribute('aria-pressed')).toBe(id === 'double_biceps_front' ? 'true' : 'false');
+      expect(btn.textContent).toContain(POSE_DEFINITIONS[id].labelRu);
+    }
+    expect(screen.getByTestId('bp-pose-double_biceps_back').textContent).toContain('Двойной бицепс сзади');
+    expect(screen.getByTestId('bp-pose-side_chest').textContent).toContain('Боковая грудь');
+    expect(screen.getByTestId('bp-pose-most_muscular').textContent).toContain('Самая мускулистая');
+    expect((screen.getByTestId('bp-export-json') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId('bp-export-csv') as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByTestId('bp-pose-lat_spread_back'));
+    expect(screen.getByTestId('bp-pose-lat_spread_back').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('bp-pose-double_biceps_front').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('bp-pose-note').textContent).toContain(
+      'Ориентиры не калиброваны; только измерения, без оценки',
+    );
+    expect(screen.getByTestId('bp-angle-row-knee')).toBeTruthy();
+    expect(screen.getByTestId('bp-angle-row-hip')).toBeTruthy();
+    expect(screen.queryByTestId('bp-measure-note')).toBeNull();
+    expect(screen.queryByTestId('bp-criteria')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    expect(screen.getByTestId('bp-pose-side_chest').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('bp-pose-note').textContent).toContain(
+      'Ориентиры не калиброваны; только измерения, без оценки',
+    );
+  });
+
+  it('«Двойной бицепс сзади» после распознавания: критерии как у reference с пометкой о переносе порогов', async () => {
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+
+    fireEvent.click(screen.getByTestId('bp-pose-double_biceps_back'));
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+    const plate = screen.getByTestId('bp-verdict').textContent ?? '';
+    expect(plate).toContain('двойного бицепса сзади');
+    expect(plate).toContain('не судейская оценка');
+    expect(screen.getByTestId('bp-pose-note').textContent).toContain(
+      'перенесены с переднего ракурса прототипа на задний',
+    );
+
+    const criteriaCard = screen.getByTestId('bp-criteria');
+    expect(criteriaCard.textContent).toContain('Пороги перенесены с переднего ракурса прототипа');
+    expect(criteriaCard.querySelectorAll('[data-testid^="bp-criterion-"]').length).toBe(6);
+    const elbow = screen.getByTestId('bp-criterion-elbow_left').textContent ?? '';
+    expect(elbow).toContain('90.0°');
+    expect(elbow).toContain('60–110°');
+    expect(elbow).toContain('перенесён с переднего ракурса на задний');
+    expect(elbow).toContain('не судейская оценка');
+    expect(screen.getByTestId('bp-criterion-symmetry_elbow').textContent).toContain('5.0°');
+
+    expect(screen.queryByTestId('bp-angle-row-knee')).toBeNull();
+    expect(screen.queryByTestId('bp-free-note')).toBeNull();
+    expect(screen.queryByTestId('bp-measure-note')).toBeNull();
+    expect(detectMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('переключение на measure-позу после распознавания: neutral, пояснение «без вердикта», колени/ТБС, без критериев', async () => {
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('neutral');
+    const plate = screen.getByTestId('bp-verdict').textContent ?? '';
+    expect(plate).toContain('Измерения позы (без вердикта)');
+    expect(plate).toContain('Ориентиры не калиброваны; только измерения, без оценки');
+    expect(plate).not.toContain('Хорошо');
+    expect(plate).not.toContain('Проверьте углы');
+
+    const measureNote = screen.getByTestId('bp-measure-note').textContent ?? '';
+    expect(measureNote).toContain('«Боковая грудь»: измерения без вердикта');
+    expect(measureNote).toContain('Ориентиры не калиброваны; только измерения, без оценки');
+    expect(screen.queryByTestId('bp-free-note')).toBeNull();
+    expect(screen.queryByTestId('bp-criteria')).toBeNull();
+    expect(screen.queryByTestId('bp-criterion-elbow_left')).toBeNull();
+    expect(screen.queryByTestId('bp-criterion-free_elbow_left')).toBeNull();
+
+    expect(screen.getByTestId('bp-angle-row-elbow').textContent).toContain('90.0°');
+    expect(screen.getByTestId('bp-angle-row-knee').textContent).toContain('180.0°');
+    expect(screen.getByTestId('bp-angle-row-hip')).toBeTruthy();
+    expect(screen.getByTestId('bp-angle-label-leftElbow').textContent).toBe('Локоть Л 90.0°');
+    expect(screen.getByTestId('bp-angle-label-leftElbow').className).toContain('bp-angle-chip--info');
+    expect(detectMock).toHaveBeenCalledTimes(1);
+
+    for (const id of ['triceps_side', 'lat_spread_front', 'lat_spread_back', 'abs_thigh', 'most_muscular'] as const) {
+      fireEvent.click(screen.getByTestId(`bp-pose-${id}`));
+      expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('neutral');
+      expect(screen.getByTestId('bp-measure-note').textContent).toContain(POSE_DEFINITIONS[id].labelRu);
+      expect(screen.queryByTestId('bp-criteria')).toBeNull();
+    }
+    expect(detectMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('bp-pose-double_biceps_front'));
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+    expect(screen.getByTestId('bp-criteria')).toBeTruthy();
+    expect(screen.queryByTestId('bp-measure-note')).toBeNull();
+  });
+
+  it('measure-поза с асимметрией 40°: neutral, предупреждение-эвристика, без критериев', async () => {
+    detectMock.mockResolvedValue({ landmarks: [makeLandmarks({ leftElbowDeg: 60, rightElbowDeg: 100 })] });
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+
+    fireEvent.click(screen.getByTestId('bp-pose-abs_thigh'));
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('neutral');
+    const warnings = screen.getByTestId('bp-warnings').textContent ?? '';
+    expect(warnings).toMatch(/15°/);
+    expect(warnings).toMatch(/эвристика/);
+    expect(warnings).toMatch(/вердикт не выносится/);
+    expect(screen.getByTestId('bp-measure-note')).toBeTruthy();
+    expect(screen.queryByTestId('bp-criteria')).toBeNull();
+  });
+});
+
+describe('BiomechanicsPosesPanel — подсказки ракурса по выбранной позе', () => {
+  it('пустая сцена и «Как снять кадр» честно меняют ракурс: сзади/сбоку/спереди/произвольный', () => {
+    render(<BiomechanicsPosesPanel />);
+    const stageSub = () => screen.getByTestId('bp-stage-empty').textContent ?? '';
+    const howto = () => screen.getByTestId('bp-howto').textContent ?? '';
+
+    expect(stageSub()).toContain('спереди (или произвольный ракурс, где видны точки)');
+    expect(howto()).toContain('спереди (или произвольный ракурс, где видны точки)');
+
+    fireEvent.click(screen.getByTestId('bp-pose-double_biceps_back'));
+    expect(stageSub()).toContain('сзади');
+    expect(stageSub()).not.toMatch(/спереди/);
+    expect(howto()).toContain('сзади');
+    expect(howto()).not.toMatch(/спереди/);
+
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    expect(stageSub()).toContain('сбоку');
+    expect(stageSub()).not.toMatch(/спереди/);
+    expect(howto()).toContain('сбоку');
+    expect(howto()).not.toMatch(/спереди/);
+
+    fireEvent.click(screen.getByTestId('bp-pose-lat_spread_back'));
+    expect(stageSub()).toContain('сзади');
+    expect(stageSub()).not.toMatch(/спереди/);
+    expect(howto()).toContain('сзади');
+    expect(howto()).not.toMatch(/спереди/);
+
+    fireEvent.click(screen.getByTestId('bp-pose-lat_spread_front'));
+    expect(stageSub()).toContain('спереди');
+    expect(howto()).toContain('спереди');
+
+    fireEvent.click(screen.getByTestId('bp-pose-free'));
+    expect(stageSub()).toContain('произвольный ракурс');
+    expect(stageSub()).not.toMatch(/спереди/);
+    expect(howto()).toContain('произвольный ракурс');
+    expect(howto()).not.toMatch(/спереди/);
+  });
+
+  it.each([
+    ['double_biceps_back', /сзади/, /спереди/],
+    ['lat_spread_back', /сзади/, /спереди/],
+    ['side_chest', /сбоку/, /спереди/],
+    ['triceps_side', /сбоку/, /спереди/],
+    ['lat_spread_front', /спереди/, null],
+    ['abs_thigh', /спереди \(или произвольный ракурс, где видны точки\)/, null],
+    ['most_muscular', /спереди \(или произвольный ракурс, где видны точки\)/, null],
+    ['free', /произвольный ракурс/, /спереди/],
+  ] as const)(
+    'no_person для %s: статус, плашка и подсказки называют верный ракурс',
+    async (id, expected, forbidden) => {
+      detectMock.mockResolvedValue({ landmarks: [] });
+      const { unmount } = render(<BiomechanicsPosesPanel />);
+      fireEvent.click(screen.getByTestId(`bp-pose-${id}`));
+      fireEvent.click(screen.getByTestId('bp-demo'));
+      await waitFor(
+        () => {
+          expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('no_person');
+        },
+        { timeout: 5000 },
+      );
+      const status = screen.getByTestId('bp-status').textContent ?? '';
+      const plate = screen.getByTestId('bp-verdict').textContent ?? '';
+      const tips = screen.getByTestId('bp-tips').textContent ?? '';
+      for (const text of [status, plate, tips]) {
+        expect(text).toMatch(expected);
+        if (forbidden) expect(text).not.toMatch(forbidden);
+      }
+      unmount();
+    },
+  );
+
+  it('ошибка распознавания называет ракурс выбранной позы, а не всегда «спереди»', async () => {
+    detectMock.mockRejectedValue(new Error('detector failed'));
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-status').textContent).toContain('Не удалось распознать позу');
+      },
+      { timeout: 5000 },
+    );
+    expect(screen.getByTestId('bp-status').textContent).toContain('сбоку');
+    expect(screen.getByTestId('bp-status').textContent).not.toMatch(/спереди/);
+  });
+});
+
+describe('BiomechanicsPosesPanel — экспорт результата JSON/CSV', () => {
+  function setupAnchorSpy() {
+    const clicks: Array<{ download: string; href: string }> = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push({ download: this.getAttribute('download') ?? '', href: this.getAttribute('href') ?? '' });
+    });
+    return clicks;
+  }
+
+  async function readBlobText(blob: Blob): Promise<string> {
+    if (typeof blob.text === 'function') return blob.text();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+  }
+
+  async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
+    if (typeof blob.arrayBuffer === 'function') return new Uint8Array(await blob.arrayBuffer());
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob);
+    });
+  }
+
+  it('«Экспорт JSON»: доступен после результата, создаёт biomech-pose-result.json с полями и освобождает URL', async () => {
+    const clicks = setupAnchorSpy();
+    render(<BiomechanicsPosesPanel />);
+    const jsonBtn = screen.getByTestId('bp-export-json') as HTMLButtonElement;
+    expect(jsonBtn.disabled).toBe(true);
+
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+    expect(jsonBtn.disabled).toBe(false);
+
+    fireEvent.click(jsonBtn);
+    expect(saveTextFileApkMock).not.toHaveBeenCalled();
+    expect(createUrlSpy).toHaveBeenCalledTimes(1);
+    const blob = createUrlSpy.mock.calls[0][0] as Blob;
+    expect(blob.type).toContain('application/json');
+    expect(clicks).toEqual([{ download: 'biomech-pose-result.json', href: 'blob:pose-1' }]);
+    // web-ветка: revoke отложен (не синхронно до возврата), временная ссылка уже удалена.
+    expect(revokeUrlSpy).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('a[download]').length).toBe(0);
+    expect(screen.getByTestId('bp-status').textContent).toContain('biomech-pose-result.json');
+    expect(screen.getByTestId('bp-status').textContent).toContain('Скачивание');
+    await waitFor(() => expect(revokeUrlSpy).toHaveBeenCalledWith('blob:pose-1'));
+
+    const raw = await readBlobText(blob);
+    expect(raw).toContain('\n  "poseId": "double_biceps_front"');
+    const payload = JSON.parse(raw);
+    expect(payload.poseId).toBe('double_biceps_front');
+    expect(payload.poseLabelRu).toBe('Двойной бицепс спереди');
+    expect(payload.personFound).toBe(true);
+    expect(payload.visibilityOk).toBe(true);
+    expect(payload.verdict).toBe('good');
+    expect(payload.headlineRu).toBe('Хорошо');
+    expect(payload.summaryRu).toContain('Ориентиры двойного бицепса спереди выполнены');
+    expect(payload.angles.leftElbow).toBeCloseTo(90, 1);
+    expect(payload.angles.rightElbow).toBeCloseTo(95, 1);
+    expect(payload.angles.leftKnee).toBeNull();
+    expect(payload.symmetry.elbowDelta).toBeCloseTo(5, 1);
+    expect(payload.criteria.length).toBe(6);
+    expect(payload.criteria[0].id).toBe('elbow_left');
+    expect(payload.criteria[0].severity).toBe('ok');
+    expect(payload.warningsRu).toEqual([]);
+    expect(payload.tipsRu.length).toBeGreaterThan(0);
+    expect(payload.sourceNoteRu).toContain('BODYBUILDING-POSES-DETECTION');
+    expect(payload.sourceNoteRu).toContain('не судейская оценка');
+    expect(payload.disclaimerRu).toContain('не судейская оценка');
+    expect(payload.disclaimerRu).toContain('не медицинская диагностика');
+  });
+
+  it('«Экспорт CSV» для measure-позы: BOM, кириллица, экранирование, neutral без критериев, колени/ТБС', async () => {
+    const clicks = setupAnchorSpy();
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    fireEvent.click(screen.getByTestId('bp-export-csv'));
+
+    expect(saveTextFileApkMock).not.toHaveBeenCalled();
+    expect(createUrlSpy).toHaveBeenCalledTimes(1);
+    const blob = createUrlSpy.mock.calls[0][0] as Blob;
+    expect(blob.type).toContain('text/csv');
+    expect(clicks).toEqual([{ download: 'biomech-pose-result.csv', href: 'blob:pose-1' }]);
+    expect(revokeUrlSpy).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('a[download]').length).toBe(0);
+    await waitFor(() => expect(revokeUrlSpy).toHaveBeenCalledWith('blob:pose-1'));
+
+    // BOM проверяем на уровне байтов: Blob.text() декодирует UTF-8 и снимает BOM.
+    const bytes = await readBlobBytes(blob);
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const text = (await readBlobText(blob)).replace(/^\uFEFF/, '');
+    expect(text).toContain('раздел,параметр,значение');
+    expect(text).toContain('поза,poseId,side_chest');
+    expect(text).toContain('поза,labelRu,Боковая грудь');
+    expect(text).toContain('результат,verdict,neutral');
+    expect(text).toContain('угол,leftElbow,90');
+    expect(text).toContain('угол,leftKnee,180');
+    expect(text).toContain('угол,leftHip,');
+    expect(text).toContain('симметрия,elbowDelta,5');
+    expect(text).not.toContain('критерий,');
+    const lines = text.split('\r\n');
+    const summaryLine = lines.find((l) => l.startsWith('результат,summaryRu,'));
+    expect(summaryLine).toBeTruthy();
+    expect(summaryLine!.startsWith('результат,summaryRu,"')).toBe(true);
+    expect(summaryLine!.endsWith('"')).toBe(true);
+    expect(text).toContain('источник,sourceNoteRu,');
+    expect(text).toContain('дисклеймер,disclaimerRu,');
+  });
+
+  it('URL.createObjectURL недоступен → честное сообщение статуса, без падения и без временных ссылок', async () => {
+    const clicks = setupAnchorSpy();
+    createUrlSpy.mockImplementation(() => {
+      throw new Error('createObjectURL unavailable');
+    });
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+
+    expect(() => fireEvent.click(screen.getByTestId('bp-export-json'))).not.toThrow();
+    expect(screen.getByTestId('bp-status').textContent).toContain(
+      'Не удалось сформировать файл biomech-pose-result.json',
+    );
+    expect(clicks.length).toBe(0);
+    expect(revokeUrlSpy).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('a[download]').length).toBe(0);
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+  });
+
+  it('native (APK): «Экспорт JSON» вызывает saveTextFileApk с именем/MIME/JSON без BOM и без web-скачивания', async () => {
+    nativeFlag.native = true;
+    saveTextFileApkMock.mockResolvedValue('saved');
+    const clicks = setupAnchorSpy();
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+
+    fireEvent.click(screen.getByTestId('bp-export-json'));
+    await waitFor(() => expect(saveTextFileApkMock).toHaveBeenCalledTimes(1));
+    const [filename, content, mime] = saveTextFileApkMock.mock.calls[0] as [string, string, string];
+    expect(filename).toBe('biomech-pose-result.json');
+    expect(mime).toBe('application/json;charset=utf-8');
+    expect(content.charCodeAt(0)).not.toBe(0xfeff);
+    expect(content).toContain('Двойной бицепс спереди');
+    const payload = JSON.parse(content);
+    expect(payload.poseId).toBe('double_biceps_front');
+    expect(payload.verdict).toBe('good');
+    expect(payload.summaryRu).toContain('Ориентиры двойного бицепса спереди выполнены');
+
+    await waitFor(() => {
+      const status = screen.getByTestId('bp-status').textContent ?? '';
+      expect(status).toContain('biomech-pose-result.json');
+      expect(status).toContain('передан/сохранён (APK)');
+    });
+    expect(createUrlSpy).not.toHaveBeenCalled();
+    expect(clicks.length).toBe(0);
+    expect(revokeUrlSpy).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('a[download]').length).toBe(0);
+  });
+
+  it('native (APK): «Экспорт CSV» передаёт имя/MIME/CSV с BOM, кириллицей и CRLF', async () => {
+    nativeFlag.native = true;
+    saveTextFileApkMock.mockResolvedValue('saved');
+    const clicks = setupAnchorSpy();
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    fireEvent.click(screen.getByTestId('bp-export-csv'));
+
+    await waitFor(() => expect(saveTextFileApkMock).toHaveBeenCalledTimes(1));
+    const [filename, content, mime] = saveTextFileApkMock.mock.calls[0] as [string, string, string];
+    expect(filename).toBe('biomech-pose-result.csv');
+    expect(mime).toBe('text/csv;charset=utf-8');
+    expect(content.charCodeAt(0)).toBe(0xfeff);
+    expect(content.slice(1)).toContain('поза,poseId,side_chest');
+    expect(content).toContain('Боковая грудь');
+    expect(content).toContain('\r\n');
+    await waitFor(() => {
+      const status = screen.getByTestId('bp-status').textContent ?? '';
+      expect(status).toContain('biomech-pose-result.csv');
+      expect(status).toContain('передан/сохранён (APK)');
+    });
+    expect(createUrlSpy).not.toHaveBeenCalled();
+    expect(clicks.length).toBe(0);
+    expect(revokeUrlSpy).not.toHaveBeenCalled();
+  });
+
+  it('native (APK): отказ/ошибка saveTextFileApk → честный статус ошибки, без web-скачивания и падения', async () => {
+    nativeFlag.native = true;
+    saveTextFileApkMock.mockResolvedValueOnce('failed').mockRejectedValueOnce(new Error('bridge down'));
+    const clicks = setupAnchorSpy();
+    render(<BiomechanicsPosesPanel />);
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+
+    fireEvent.click(screen.getByTestId('bp-export-json'));
+    await waitFor(() => {
+      const status = screen.getByTestId('bp-status').textContent ?? '';
+      expect(status).toContain('Не удалось сохранить файл biomech-pose-result.json');
+      expect(status).toContain('APK');
+    });
+
+    fireEvent.click(screen.getByTestId('bp-export-csv'));
+    await waitFor(() => {
+      expect(saveTextFileApkMock).toHaveBeenCalledTimes(2);
+      const status = screen.getByTestId('bp-status').textContent ?? '';
+      expect(status).toContain('Не удалось сохранить файл biomech-pose-result.csv');
+      expect(status).toContain('APK');
+    });
+    expect(createUrlSpy).not.toHaveBeenCalled();
+    expect(clicks.length).toBe(0);
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
   });
 });

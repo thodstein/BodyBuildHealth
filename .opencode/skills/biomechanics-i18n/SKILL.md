@@ -44,8 +44,15 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
     `ANATOMY_SYSTEM_LABELS_RU`/`ANATOMY_CATEGORY_LABELS_RU`/`anatomyCategoryRu` — в `open-anatomy-map.ts`; чип
     «статичная поза», fallback «3D-сцена отключена; … список мышц и карточка»), `BiomechanicsPosesPanel.tsx`
     и `poses.ts` (`labelRu`/критерии/подсказки, «Угол не рассчитан — проверьте кадр и видимость точек…» при
-    `valueDeg === null`, дисклеймер «не судейская оценка и не медицинская диагностика»),
-    `BiomechanicsFullBody3D`-подписи; EN-локализации этих панелей пока нет.
+    `valueDeg === null`, 9 поз: русские названия/пометки «Ориентиры не калиброваны; только измерения, без
+    оценки»/«Измерения позы (без вердикта)» для 6 measure-поз, пометка переноса порогов у `double_biceps_back`,
+    подписи экспорта `bp-export` и статусов (в APK — «Файл … передан/сохранён (APK)»/ошибка, на web —
+    «Скачивание … начато локально»/ошибка), подсказки ракурса выбранной позы `viewHintRu`/`poseViewHintRu`
+    (спереди/сзади/сбоку/произвольный — в no_person tips, статусах, пустой сцене, «Как снять кадр»),
+    дисклеймер «не судейская оценка и не медицинская диагностика»;
+    имена файлов `biomech-pose-result.json/.csv` и поля JSON-ключей — неизменяемые ID),
+    `BiomechanicsFullBody3D`-подписи; EN-локализации этих панелей пока нет. Новые инструменты итерации 7
+    (9 поз, экспорт JSON/CSV, подсказки ракурса) и полировки P3 — RU-only, EN-словарь не добавлялся.
   - Тексты движка: `scoring.ts` (`message`, `cue`, `verdict`, `recommendations`), `disciplines.ts`
     (`label`, `disciplineLabel`), `whatif.ts` (`recommendation`), `safe-zone.ts` (`message`, `advice`),
     `matchmaker.ts` (`note`, `machineSeatHint`, `preset.note`), `archetype.ts` (`summary`, рекомендации),
@@ -81,7 +88,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
 - **Никогда не переводить и не менять:** `BodyBuildHealth`, `Three.js`, `MediaPipe`, `WebGL`, `GLB`/`glTF`,
   `Capacitor`, `Android`/`iOS`, `anatomy_athlete.glb`, `equipment_atlas.glb`, `exercise.slug`/`id`,
   `data-testid`/`data-biomech-*`, ключи `he_biomech_*`, имена файлов (`biomech_backup.json`,
-  `biomech_exercises_catalog.json`), схему `biomechanics.telemetry.v1`, поля CSV/JSON, `IPF`/`WRPF`/`FPR`,
+  `biomech_exercises_catalog.json`, `biomech-pose-result.json`, `biomech-pose-result.csv`), схему `biomechanics.telemetry.v1`, поля CSV/JSON, `IPF`/`WRPF`/`FPR`,
   `IWF`. Бренды интеграций (Garmin, Polar, Suunto, Fitbit, Huawei Health, Samsung Health, Apple Health,
   Hevy, Strong, StrongLifts, FitNotes, Mesomorph, Speediance) — как в оригинале.
 
@@ -113,7 +120,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
   отображение — `toLocaleDateString('ru-RU' | 'en-US')`. Не используй `open`/`relative` без локали.
 - **Детерминизм:** не читай `localStorage`/локаль внутри чистых функций движка без явного параметра locale;
   форматирование и словарь — в UI/адаптере или в отдельном `*-en` модуле. `scoring.ts`/`safe-zone.ts`/`whatif.ts`
-  возвращают RU-строки — чтобы не ломать 218 существующих тестов (13 файлов), добавляй EN-словарь/форматтер поверх
+  возвращают RU-строки — чтобы не ломать 268 существующих тестов (13 файлов), добавляй EN-словарь/форматтер поверх
   или локализуй через `pick(locale, ruStr, enStr)` в UI-слое.
 
 ## Доступность и контраст
@@ -153,9 +160,10 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- UI-тесты биомеханики (5 файлов / 87 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
+- UI-тесты биомеханики (5 файлов / 109 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
   `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (18),
-  `biomechanics-video-studio.test.tsx` (24), `biomechanics-poses-panel.test.tsx` (26),
-  `biomechanics-open-anatomy.test.tsx` (8).
+  `biomechanics-video-studio.test.tsx` (24), `biomechanics-poses-panel.test.tsx` (46),
+  `biomechanics-open-anatomy.test.tsx` (10). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268
+  (движок 8/159 + UI 5/109).
 - Визуальный QA: 390×844 и 1440×900, RU и EN, light/dark/amoled — overflow/консоль/контраст.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы и не переводи чужие экраны вне задачи.

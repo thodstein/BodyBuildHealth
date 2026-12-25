@@ -7,8 +7,19 @@ import {
   angleDeg,
   evaluateBodybuildingPose,
   formatPoseAngleRu,
+  poseViewHintRu,
+  type MeasurePoseId,
   type PoseLandmarkLike,
 } from '../poses';
+
+const MEASURE_POSE_IDS: readonly MeasurePoseId[] = [
+  'side_chest',
+  'triceps_side',
+  'lat_spread_front',
+  'lat_spread_back',
+  'abs_thigh',
+  'most_muscular',
+];
 
 const D2R = Math.PI / 180;
 
@@ -171,15 +182,47 @@ describe('poses.ts — formatPoseAngleRu и определения', () => {
     expect(formatPoseAngleRu(NaN)).toBe('—');
   });
 
-  it('экспортирует обе позы и русские определения; источник — референсный прототип, не судейство', () => {
-    expect(POSE_IDS).toEqual(['double_biceps_front', 'free']);
+  it('экспортирует все классические позы и русские определения; источник — референсный прототип, не судейство', () => {
+    expect(POSE_IDS).toEqual([
+      'double_biceps_front',
+      'double_biceps_back',
+      'side_chest',
+      'triceps_side',
+      'lat_spread_front',
+      'lat_spread_back',
+      'abs_thigh',
+      'most_muscular',
+      'free',
+    ]);
+    expect(POSE_IDS.length).toBe(9);
+    expect(Object.keys(POSE_DEFINITIONS).sort()).toEqual([...POSE_IDS].sort());
     expect(POSE_DEFINITIONS.double_biceps_front.labelRu).toBe('Двойной бицепс спереди');
-    expect(POSE_DEFINITIONS.free.labelRu).toBe('Свободная поза');
     expect(POSE_DEFINITIONS.double_biceps_front.kind).toBe('reference');
+    expect(POSE_DEFINITIONS.double_biceps_back.labelRu).toBe('Двойной бицепс сзади');
+    expect(POSE_DEFINITIONS.double_biceps_back.kind).toBe('reference');
+    expect(POSE_DEFINITIONS.double_biceps_back.referenceNoteRu).toMatch(/перенесены с переднего ракурса/);
+    expect(POSE_DEFINITIONS.double_biceps_back.referenceNoteRu).toMatch(/не судейская оценка/);
+    expect(POSE_DEFINITIONS.double_biceps_back.criteriaSummaryRu.join(' ')).toMatch(/60–110°/);
+    expect(POSE_DEFINITIONS.double_biceps_back.criteriaSummaryRu.join(' ')).toMatch(/≥140°/);
+    expect(POSE_DEFINITIONS.double_biceps_back.criteriaSummaryRu.join(' ')).toMatch(/перенесён/);
+    expect(POSE_DEFINITIONS.free.labelRu).toBe('Свободная поза');
     expect(POSE_DEFINITIONS.free.kind).toBe('free');
+    for (const id of MEASURE_POSE_IDS) {
+      const def = POSE_DEFINITIONS[id];
+      expect(def.kind).toBe('measure');
+      expect(def.id).toBe(id);
+      expect(hasCyrillic(def.labelRu)).toBe(true);
+      expect(def.descriptionRu).toMatch(/вердикт не выносится/);
+      expect(def.referenceNoteRu).toBe('Ориентиры не калиброваны; только измерения, без оценки.');
+      expect(def.criteriaSummaryRu.length).toBeGreaterThan(0);
+      expect(def.criteriaSummaryRu.join(' ')).not.toMatch(/\d/);
+    }
     expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/BODYBUILDING-POSES-DETECTION/);
     expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/не судейские нормы/);
     expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/не медицинские нормативы/);
+    expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/перенесены с переднего ракурса прототипа на задний/);
+    expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/не судейская оценка/);
+    expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/измерения без калиброванных ориентиров и без вердикта/);
     expect(BODYBUILDING_POSES_SOURCE_NOTE).not.toMatch(/https?:\/\//i);
     expect(DOUBLE_BICEPS_FRONT_REFERENCE).toMatchObject({
       elbowMinDeg: 60,
@@ -471,5 +514,296 @@ describe('poses.ts — свободная поза (free)', () => {
     expect(r.verdict).toBe('no_person');
     expect(r.personFound).toBe(false);
     expect(r.angles.leftElbow).toBeNull();
+  });
+});
+
+describe('poses.ts — двойной бицепс сзади (пороги перенесены с переднего ракурса)', () => {
+  const BACK_REQUIRED_NOTE = /перенесён с переднего ракурса на задний; не судейская оценка/;
+
+  it('те же ориентиры, что у переднего: корректные углы → good, poseId — double_biceps_back, пометка о переносе', () => {
+    const r = evaluateBodybuildingPose('double_biceps_back', buildFrontDoubleBiceps());
+
+    expect(r.poseId).toBe('double_biceps_back');
+    expect(r.personFound).toBe(true);
+    expect(r.visibilityOk).toBe(true);
+    expect(r.ok).toBe(true);
+    expect(r.verdict).toBe('good');
+    expect(r.headlineRu).toBe('Хорошо');
+    expect(r.angles.leftElbow).toBeCloseTo(90, 1);
+    expect(r.angles.rightElbow).toBeCloseTo(95, 1);
+    expect(r.angles.leftShoulder).toBeCloseTo(155, 1);
+    expect(r.angles.rightShoulder).toBeCloseTo(160, 1);
+    expect(r.symmetry.elbowDelta).toBeCloseTo(5, 1);
+    expect(r.criteria.map((c) => c.id)).toEqual([
+      'elbow_left',
+      'elbow_right',
+      'shoulder_left',
+      'shoulder_right',
+      'symmetry_elbow',
+      'symmetry_shoulder',
+    ]);
+    for (const c of r.criteria) {
+      expect(c.passed).toBe(true);
+      expect(c.severity).toBe('ok');
+    }
+    expect(r.summaryRu).toMatch(/Ориентиры двойного бицепса сзади выполнены/);
+    expect(r.summaryRu).toMatch(/перенесены с переднего ракурса прототипа на задний/);
+    expect(r.summaryRu).toMatch(/не судейская оценка/);
+    expect(criterionById(r, 'elbow_left').requiredRu).toMatch(/60–110°/);
+    expect(criterionById(r, 'elbow_left').requiredRu).toMatch(BACK_REQUIRED_NOTE);
+    expect(criterionById(r, 'shoulder_left').requiredRu).toMatch(/≥140°/);
+    expect(criterionById(r, 'shoulder_left').requiredRu).toMatch(BACK_REQUIRED_NOTE);
+    expect(criterionById(r, 'symmetry_elbow').requiredRu).toMatch(/≤15°/);
+    expect(criterionById(r, 'symmetry_elbow').requiredRu).toMatch(/эвристика/);
+    expect(r.warningsRu).toEqual([]);
+  });
+
+  it('отклонения локтя/плеча → verdict fix с пометкой о переносе порогов', () => {
+    const elbow = evaluateBodybuildingPose('double_biceps_back', buildFrontDoubleBiceps({ leftElbowDeg: 120 }));
+    expect(elbow.poseId).toBe('double_biceps_back');
+    expect(elbow.verdict).toBe('fix');
+    expect(elbow.ok).toBe(false);
+    expect(elbow.headlineRu).toBe('Проверьте углы');
+    expect(criterionById(elbow, 'elbow_left').passed).toBe(false);
+    expect(criterionById(elbow, 'elbow_left').severity).toBe('fail');
+    expect(criterionById(elbow, 'elbow_left').requiredRu).toMatch(BACK_REQUIRED_NOTE);
+    expect(elbow.summaryRu).toMatch(/Есть отклонения от ориентиров/);
+    expect(elbow.summaryRu).toMatch(/перенесены с переднего ракурса прототипа на задний/);
+    expect(elbow.summaryRu).toMatch(/не судейская оценка/);
+
+    const shoulder = evaluateBodybuildingPose('double_biceps_back', buildFrontDoubleBiceps({ leftShoulderDeg: 130 }));
+    expect(shoulder.poseId).toBe('double_biceps_back');
+    expect(shoulder.verdict).toBe('fix');
+    expect(criterionById(shoulder, 'shoulder_left').passed).toBe(false);
+    expect(criterionById(shoulder, 'shoulder_left').requiredRu).toMatch(BACK_REQUIRED_NOTE);
+  });
+
+  it('асимметрия 25° при углах в ориентирах → good + warn-критерий и пометка о переносе', () => {
+    const r = evaluateBodybuildingPose(
+      'double_biceps_back',
+      buildFrontDoubleBiceps({ leftElbowDeg: 75, rightElbowDeg: 100 }),
+    );
+    expect(r.poseId).toBe('double_biceps_back');
+    expect(r.verdict).toBe('good');
+    expect(r.headlineRu).toMatch(/проверьте симметрию/i);
+    expect(r.symmetry.elbowDelta).toBeCloseTo(25, 1);
+    expect(criterionById(r, 'symmetry_elbow').severity).toBe('warn');
+    expect(r.warningsRu.join(' ')).toMatch(/Симметрия L\/R/);
+    expect(r.summaryRu).toMatch(/перенесены с переднего ракурса прототипа на задний/);
+    expect(r.summaryRu).toMatch(/не судейская оценка/);
+  });
+
+  it('нет человека/точек → no_person с poseId double_biceps_back и подсказкой про задний ракурс', () => {
+    const empty = evaluateBodybuildingPose('double_biceps_back', []);
+    expect(empty.poseId).toBe('double_biceps_back');
+    expect(empty.verdict).toBe('no_person');
+    expect(empty.personFound).toBe(false);
+    expect(empty.criteria).toEqual([]);
+    expect(empty.summaryRu).toMatch(/Человек не найден/);
+    expect(empty.summaryRu).toMatch(/сзади/);
+
+    const hidden = evaluateBodybuildingPose('double_biceps_back', buildFrontDoubleBiceps({ visibility: 0.2 }));
+    expect(hidden.poseId).toBe('double_biceps_back');
+    expect(hidden.verdict).toBe('no_person');
+    expect(hidden.warningsRu.join(' ')).toMatch(/visibility/);
+
+    const garbage = [{ x: NaN, y: 0 }, null, undefined] as unknown as PoseLandmarkLike[];
+    expect(() => evaluateBodybuildingPose('double_biceps_back', garbage)).not.toThrow();
+    expect(evaluateBodybuildingPose('double_biceps_back', garbage).verdict).toBe('no_person');
+  });
+
+  it('детерминирован: одинаковый вход → глубоко равный результат', () => {
+    const lm = buildFrontDoubleBiceps({ rightElbowDeg: 120 });
+    expect(evaluateBodybuildingPose('double_biceps_back', lm)).toEqual(
+      evaluateBodybuildingPose('double_biceps_back', lm),
+    );
+  });
+});
+
+describe('poses.ts — позы-измерения (без вердикта и без калиброванных ориентиров)', () => {
+  it.each(MEASURE_POSE_IDS)(
+    '%s: углы и симметрия измеряются, verdict neutral, criteria пуст, poseId совпадает',
+    (id) => {
+      const r = evaluateBodybuildingPose(id, buildFrontDoubleBiceps());
+
+      expect(r.poseId).toBe(id);
+      expect(r.personFound).toBe(true);
+      expect(r.visibilityOk).toBe(true);
+      expect(r.ok).toBe(true);
+      expect(r.verdict).toBe('neutral');
+      expect(r.headlineRu).toBe('Измерения позы (без вердикта)');
+      expect(r.headlineRu).not.toBe('Хорошо');
+      expect(r.headlineRu).not.toBe('Проверьте углы');
+      expect(r.summaryRu).toMatch(/Ориентиры не калиброваны; только измерения, без оценки/);
+      expect(r.summaryRu).toMatch(/скрининговая эвристика/);
+      expect(r.summaryRu).not.toMatch(/выполнены/);
+      expect(r.criteria).toEqual([]);
+      expect(r.angles.leftElbow).toBeCloseTo(90, 1);
+      expect(r.angles.rightElbow).toBeCloseTo(95, 1);
+      expect(r.angles.leftShoulder).toBeCloseTo(155, 1);
+      expect(r.angles.rightShoulder).toBeCloseTo(160, 1);
+      expect(r.angles.leftKnee).toBeCloseTo(180, 0);
+      expect(r.angles.rightKnee).toBeCloseTo(180, 0);
+      expect(r.angles.leftHip).not.toBeNull();
+      expect(r.angles.rightHip).not.toBeNull();
+      expect(r.symmetry.elbowDelta).toBeCloseTo(5, 1);
+      expect(r.symmetry.kneeDelta).not.toBeNull();
+      expect(r.warningsRu).toEqual([]);
+      expect(r.tipsRu.length).toBeGreaterThan(0);
+      expect(r.tipsRu.join(' ')).toMatch(/без вердикта/);
+    },
+  );
+
+  it('асимметрия >15° — только предупреждение-эвристика, вердикт остаётся neutral, критериев нет', () => {
+    for (const id of MEASURE_POSE_IDS) {
+      const r = evaluateBodybuildingPose(id, buildFrontDoubleBiceps({ leftElbowDeg: 60, rightElbowDeg: 100 }));
+      expect(r.poseId).toBe(id);
+      expect(r.verdict).toBe('neutral');
+      expect(r.ok).toBe(true);
+      expect(r.criteria).toEqual([]);
+      expect(r.symmetry.elbowDelta).toBeCloseTo(40, 1);
+      const warnings = r.warningsRu.join(' ');
+      expect(warnings).toMatch(/15°/);
+      expect(warnings).toMatch(/эвристика/);
+      expect(warnings).toMatch(/вердикт не выносится/);
+    }
+  });
+
+  it('без ног — предупреждает о невидимых точках ног, остаётся neutral и personFound', () => {
+    for (const id of MEASURE_POSE_IDS) {
+      const r = evaluateBodybuildingPose(id, buildFrontDoubleBiceps({ withLegs: false }));
+      expect(r.poseId).toBe(id);
+      expect(r.personFound).toBe(true);
+      expect(r.verdict).toBe('neutral');
+      expect(r.criteria).toEqual([]);
+      expect(r.angles.leftKnee).toBeNull();
+      expect(r.angles.leftHip).toBeNull();
+      expect(r.visibilityOk).toBe(false);
+      expect(r.warningsRu.join(' ')).toMatch(/Точки ног видны не полностью/);
+    }
+  });
+
+  it('пустой вход/низкая видимость/null → no_person с сохранением poseId, без исключений', () => {
+    for (const id of MEASURE_POSE_IDS) {
+      const empty = evaluateBodybuildingPose(id, []);
+      expect(empty.poseId).toBe(id);
+      expect(empty.verdict).toBe('no_person');
+      expect(empty.personFound).toBe(false);
+      expect(empty.criteria).toEqual([]);
+
+      const low = evaluateBodybuildingPose(id, buildFrontDoubleBiceps({ visibility: 0.1 }));
+      expect(low.poseId).toBe(id);
+      expect(low.verdict).toBe('no_person');
+      expect(low.angles.leftElbow).toBeNull();
+
+      expect(() => evaluateBodybuildingPose(id, null)).not.toThrow();
+      const emptyNull = evaluateBodybuildingPose(id, null);
+      expect(emptyNull.poseId).toBe(id);
+      expect(emptyNull.verdict).toBe('no_person');
+    }
+  });
+
+  it('аспект кадра применяется и к measure-позам: 1280×778 дают 90°/95°, neutral', () => {
+    const frame = { width: 1280, height: 778 };
+    const lm = buildFrontDoubleBicepsInFrame(frame.width, frame.height);
+    const r = evaluateBodybuildingPose('triceps_side', lm, frame);
+    expect(r.poseId).toBe('triceps_side');
+    expect(r.verdict).toBe('neutral');
+    expect(r.angles.leftElbow).toBeCloseTo(90, 1);
+    expect(r.angles.rightElbow).toBeCloseTo(95, 1);
+    expect(r.angles.leftShoulder).toBeCloseTo(160, 1);
+  });
+
+  it('детерминированы: одинаковый вход → глубоко равный результат', () => {
+    const lm = buildFrontDoubleBiceps();
+    for (const id of MEASURE_POSE_IDS) {
+      expect(evaluateBodybuildingPose(id, lm)).toEqual(evaluateBodybuildingPose(id, lm));
+    }
+  });
+});
+
+describe('poses.ts — подсказки ракурса (viewHintRu)', () => {
+  const FRONT_OR_ARBITRARY = 'спереди (или произвольный ракурс, где видны точки)';
+
+  it('маппинг poseId → ракурс честный: спереди / сзади / сбоку / произвольный', () => {
+    expect(poseViewHintRu('double_biceps_front')).toBe(FRONT_OR_ARBITRARY);
+    expect(poseViewHintRu('abs_thigh')).toBe(FRONT_OR_ARBITRARY);
+    expect(poseViewHintRu('most_muscular')).toBe(FRONT_OR_ARBITRARY);
+    expect(poseViewHintRu('double_biceps_back')).toBe('сзади');
+    expect(poseViewHintRu('lat_spread_back')).toBe('сзади');
+    expect(poseViewHintRu('side_chest')).toBe('сбоку');
+    expect(poseViewHintRu('triceps_side')).toBe('сбоку');
+    expect(poseViewHintRu('lat_spread_front')).toBe('спереди');
+    expect(poseViewHintRu('free')).toBe('произвольный ракурс');
+    for (const id of POSE_IDS) {
+      expect(POSE_DEFINITIONS[id].viewHintRu).toBe(poseViewHintRu(id));
+    }
+  });
+
+  it.each(['double_biceps_back', 'lat_spread_back'] as const)(
+    '%s без человека: подсказки про ракурс «сзади», не «спереди»',
+    (id) => {
+      const r = evaluateBodybuildingPose(id, []);
+      expect(r.poseId).toBe(id);
+      expect(r.verdict).toBe('no_person');
+      expect(r.summaryRu).toMatch(/сзади/);
+      expect(r.summaryRu).not.toMatch(/спереди/);
+      expect(r.tipsRu.join(' ')).toMatch(/сзади/);
+      expect(r.tipsRu.join(' ')).not.toMatch(/спереди/);
+    },
+  );
+
+  it.each(['side_chest', 'triceps_side'] as const)(
+    '%s без человека: подсказки про ракурс «сбоку», не «спереди»',
+    (id) => {
+      const r = evaluateBodybuildingPose(id, []);
+      expect(r.poseId).toBe(id);
+      expect(r.verdict).toBe('no_person');
+      expect(r.summaryRu).toMatch(/сбоку/);
+      expect(r.summaryRu).not.toMatch(/спереди/);
+      expect(r.tipsRu.join(' ')).toMatch(/сбоку/);
+      expect(r.tipsRu.join(' ')).not.toMatch(/спереди/);
+    },
+  );
+
+  it('lat_spread_front без человека: ракурс «спереди»', () => {
+    const r = evaluateBodybuildingPose('lat_spread_front', []);
+    expect(r.verdict).toBe('no_person');
+    expect(r.summaryRu).toMatch(/спереди/);
+    expect(r.tipsRu.join(' ')).toMatch(/спереди/);
+  });
+
+  it.each(['double_biceps_front', 'abs_thigh', 'most_muscular'] as const)(
+    '%s без человека: «спереди (или произвольный ракурс, где видны точки)»',
+    (id) => {
+      const r = evaluateBodybuildingPose(id, []);
+      expect(r.verdict).toBe('no_person');
+      expect(r.summaryRu).toContain(FRONT_OR_ARBITRARY);
+      expect(r.tipsRu.join(' ')).toContain(FRONT_OR_ARBITRARY);
+    },
+  );
+
+  it('free без человека: подсказка «произвольный ракурс», не «спереди»', () => {
+    const r = evaluateBodybuildingPose('free', []);
+    expect(r.verdict).toBe('no_person');
+    expect(r.summaryRu).toContain('произвольный ракурс');
+    expect(r.summaryRu).not.toMatch(/спереди/);
+    expect(r.tipsRu.join(' ')).toContain('произвольный ракурс');
+    expect(r.tipsRu.join(' ')).not.toMatch(/спереди/);
+  });
+
+  it('measure-позы в обычном режиме сохраняют свой ракурс в подсказках', () => {
+    const lm = buildFrontDoubleBiceps();
+    for (const id of MEASURE_POSE_IDS) {
+      const r = evaluateBodybuildingPose(id, lm);
+      expect(r.verdict).toBe('neutral');
+      expect(r.tipsRu.join(' ')).toContain(poseViewHintRu(id));
+    }
+  });
+
+  it('free в обычном режиме подсказывает произвольный ракурс, а не «спереди»', () => {
+    const r = evaluateBodybuildingPose('free', buildFrontDoubleBiceps());
+    expect(r.tipsRu[2]).toContain('произвольный ракурс');
+    expect(r.tipsRu[2]).not.toMatch(/спереди/);
   });
 });

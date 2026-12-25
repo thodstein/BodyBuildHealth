@@ -1,6 +1,6 @@
 ---
 name: biomechanics-data-export
-description: 'Хранение, синхронизация и экспорт модуля биомеханики BodyBuildHealth: store.ts (localStorage-схемы, Golden Reference, дневник, backup/restore, лимиты pose_track_json ≤720 точек/≤96 000 символов), sync.ts (опциональный OTA SHA-256 с откатом, лимит 30 КБ UTF-8, приватность без видео), export.ts (CSV/JSON/SVG/PDF/PNG/burn-in, APK-share), glb.ts. Используй при правках localStorage-записей, бэкапа/восстановления, синхронизации/OTA, экспорта отчётов и файлов, валидации GLB или разборе квот/атомарности/офлайна.'
+description: 'Хранение, синхронизация и экспорт модуля биомеханики BodyBuildHealth: store.ts (localStorage-схемы, Golden Reference, дневник, backup/restore, лимиты pose_track_json ≤720 точек/≤96 000 символов), sync.ts (опциональный OTA SHA-256 с откатом, лимит 30 КБ UTF-8, приватность без видео), export.ts (CSV/JSON/SVG/PDF/PNG/burn-in, APK-share), экспорт результата «Поз» JSON/CSV в BiomechanicsPosesPanel (в APK — saveTextFileApk, на web — Blob + <a download> + отложенный revokeObjectURL через setTimeout(...,0), фиксированные имена biomech-pose-result.json/.csv), glb.ts. Используй при правках localStorage-записей, бэкапа/восстановления, синхронизации/OTA, экспорта отчётов и файлов, валидации GLB или разборе квот/атомарности/офлайна.'
 ---
 
 # Biomechanics Data & Export: офлайн-хранилище, OTA-синк, экспорт и APK-share
@@ -13,7 +13,8 @@ description: 'Хранение, синхронизация и экспорт м�
 
 - Меняешь localStorage-ключи/записи, `saveAnalysisSession`, дневник, Golden Reference, backup/restore.
 - Правки `sync.ts`: настройки, OTA-манифест/SHA-256, `pushPendingReports`, лимит 30 КБ, откат.
-- Правки `export.ts`/`BiomechanicsVideoPanel`: CSV/JSON/SVG/PDF/PNG, burn-in, «До/После», share.
+- Правки `export.ts`/`BiomechanicsVideoPanel`: CSV/JSON/SVG/PDF/PNG, burn-in, «До/После», share; экспорт
+  результата «Поз» JSON/CSV в `BiomechanicsPosesPanel` (`bp-export-json`/`bp-export-csv`).
 - Работаешь с `glb.ts` (`validateAnatomyGlb`, `validateGlbBufferLayout`, импорт `.glb`) или
   разбираешь квоту localStorage / откат записи / приватность синхронизации.
 
@@ -128,6 +129,22 @@ sessions, reps, diary, golden, exerciseConfigs }`. `importBiomechBackup(json)`:
   сохраняются для возврата во вкладку.
   QA: fake-camera Chrome 960×540, burn-in синтетика `video/webm` ~540 КБ / 4.2 с; реальная Android-камера не проверялась.
 - **«До/После»:** `buildSideBySideCompare` — оценка/MCV/дрейф/вес и дельты, пометка о DTW-выравнивании.
+- **Экспорт результата «Поз» (в панели `BiomechanicsPosesPanel.tsx`, без сети и без записи в store; итерация 7 + полировка P3):** карточка `bp-export` с
+  кнопками `bp-export-json` / `bp-export-csv` (disabled без результата). Фиксированные имена
+  `biomech-pose-result.json` / `biomech-pose-result.csv` (без `Date.now`), MIME `application/json;charset=utf-8` /
+  `text/csv;charset=utf-8`. Ветка native (`isNativeApp()`): `saveTextFileApk(filename, text, mime)`
+  (Filesystem Documents + системный Share; успех `'saved' | 'shared' | 'copied'` → статус «Файл … передан/
+  сохранён (APK), без сети», иначе/исключение → честная ошибка, без падения). Ветка web: `Blob` +
+  `URL.createObjectURL` + `<a download>` (+ `rel="noopener"`, ссылка удаляется из DOM), `revokeObjectURL`
+  **отложен** через `setTimeout(..., 0)` (не синхронно, чтобы WebView успел забрать Blob), статус «Скачивание …
+  начато локально»; ошибки Blob/object URL (`Blob`/`URL.createObjectURL`/`document` недоступны) → честный статус,
+  без падения.
+  JSON: `poseId`, `poseLabelRu`, `personFound`, `visibilityOk`, `verdict`, `headlineRu`, `summaryRu`, `angles`,
+  `symmetry`, `criteria`, `warningsRu`, `tipsRu`, `sourceNoteRu`, `disclaimerRu`, `disclaimerSubRu`.
+  CSV: BOM `\uFEFF`, RFC-4180-экранирование (кавычки/запятые/переносы), кириллица, разделитель строк CRLF,
+  завершающий `\r\n`; строки включают позу, вердикт, углы, симметрию, критерии/предупреждения, источник и дисклеймеры.
+  Тесты (`biomechanics-poses-panel.test.tsx`): native JSON/CSV — имя/MIME/кириллица/BOM/CRLF, отказ и исключение
+  `saveTextFileApk`; web — отложенный revoke (не синхронно), BOM/RFC-4180, ошибка `createObjectURL`.
 - **APK-share:** `shareBiomechFile(filename, content, mime)` → `saveTextFileApk`/`saveBlobApk` из
   `src/core/apk-share.ts`: на native — Filesystem Documents + Share, на web — скачивание; успех только
   при `'saved' | 'shared'` для blob и `'saved' | 'shared' | 'copied'` для текста; исключений наружу
@@ -177,12 +194,16 @@ sessions, reps, diary, golden, exerciseConfigs }`. `importBiomechBackup(json)`:
 - Ключевые тесты: `engine.test.ts` (store/closed-loop/sync/export/GLB), `extras.test.ts`
   (Closed-Loop contract), `review-fixes.test.ts` (P2: pose_track_json, backup validation, 30 КБ UTF-8,
   OTA-откат, JPEG-размеры, GLB buffer layout), `biomechanics-lab-hub.test.tsx` (экспорт CSV/PDF,
-  сохранение в дневник).
+  сохранение в дневник), `biomechanics-poses-panel.test.tsx` (46: экспорт JSON/CSV —
+  `bp-export-json`/`bp-export-csv`, фиксированные имена `biomech-pose-result.json/.csv`, JSON-поля,
+  CSV BOM/RFC-4180/кириллица/CRLF, native APK `saveTextFileApk` (имя/MIME/кириллица/BOM/CRLF, отказ/исключение),
+  web — отложенный `revokeObjectURL` через `setTimeout(..., 0)` + ошибка `createObjectURL`, подсказки ракурсов).
+  Набор `test:biomechanics` — 13 файлов / 268 тестов.
 
 ```bash
 npm run type-check
-npm run test:biomechanics
-npm run verify:biomechanics
+npm run test:biomechanics          # 13 файлов / 268 тестов (движок 8/159 + UI 5/109)
+npm run verify:biomechanics        # Rust CLI tools/he-verify: 43 prod-файла + HQ-валидация (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
 npm run build:biomechanics-assets
 npx prettier --check <изменённые файлы>
 git diff --check

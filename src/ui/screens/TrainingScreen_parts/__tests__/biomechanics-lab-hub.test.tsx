@@ -165,7 +165,7 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     fireEvent.click(container.querySelector('[data-biomech-section="poses"]')!);
     expect(screen.getByTestId('biomech-poses-panel')).toBeTruthy();
     expect(screen.getByText(/Разбор позы/)).toBeTruthy();
-    expect(screen.getByText(/не судейская оценка/)).toBeTruthy();
+    expect(screen.getAllByText(/не судейская оценка/).length).toBeGreaterThan(0);
     // Новая 7-я секция «Анатомия · 3D»: Open Anatomy (в jsdom WebGL недоступен → честный fallback).
     fireEvent.click(container.querySelector('[data-biomech-section="anatomy"]')!);
     expect(screen.getByTestId('biomech-anatomy-panel')).toBeTruthy();

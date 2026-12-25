@@ -32,12 +32,12 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   `GET Range: bytes=0-0` (без `HEAD`), и только при их отсутствии откатывается на CDN версии 1.0.1. Для строгого офлайна не удаляй `public/mediapipe` (`npm run sync-mediapipe-assets`). Синхронизация
   опциональна и по умолчанию выключена; видео не выгружается (`videoBackupEnabled: false`), отправляются только JSON-метаданные ≤30 КБ UTF-8 на подход. Сеть для анализа не требуется.
 - **R3 (детерминизм/чистота):** `synthetic-tracks.ts` без случайных величин; одинаковые кадры и опции дают одинаковый результат (`resetCvPipelineCaches()` вызывается в начале `analyzeVideoSamples`).
-  Guard — Rust CLI `tools/he-verify/src/biomechanics.rs` (`npm run verify:biomechanics`, 41 prod-файл: 29 TS
-  движка включая `poses.ts`/`index.ts` + 9 `Biomechanics*.tsx` + `thermal-native.ts` + 2 build-скрипта) —
+  Guard — Rust CLI `tools/he-verify/src/biomechanics.rs` (`npm run verify:biomechanics`, 43 prod-файла: 29 TS
+  движка включая `poses.ts`/`index.ts` + 9 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` +
+  `src/data/biomechanics/open-anatomy-map.ts` + `thermal-native.ts` + 2 build-скрипта) —
   запрещает `Math.random()`, маркеры незавершённости и нереализованные исключения в проверяемом
-  production-модуле (включая CV-файлы, `BiomechanicsVideoPanel.tsx`, `BiomechanicsVideoStage.tsx`);
-  `BiomechanicsVideoOverlay.ts` и `src/data/biomechanics/open-anatomy-map.ts` в фильтр не входят,
-  проверены вручную — запрещённых паттернов нет.
+  production-модуле (включая CV-файлы, `BiomechanicsVideoPanel.tsx`, `BiomechanicsVideoStage.tsx`,
+  `BiomechanicsVideoOverlay.ts`); также валидирует HQ-анатомию (GLB 128/133, каталог 147/41, атрибуция CC BY 4.0).
 - **Оверлей/линии:** для кадров и live используется один и тот же `BiomechanicsVideoOverlay.ts` (`drawPoseOverlay`):
   14 пар, 2 слоя (тёмная подложка + cyan `#38bdf8`), amber-суставы `#f5b942`, тёмные капсулы углов
   (Колено/ТБС/Голеностоп/Локоть/Плечо), ось/гриф/траектория/пол/статус, `uiScale`, честная заглушка
@@ -195,17 +195,17 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   (сброс `busy/progress`, поздние промисы игнорируются, objectURL сохраняются), сброс `input.value`
   (основное видео и вторая проекция), гонка burn-in (UI обновляет только актуальный `ctrl`).
 - `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (18), `biomechanics-poses-panel.test.tsx`
-  (26), `biomechanics-open-anatomy.test.tsx` (8) — остальные UI-тесты. Итого **13 файлов / 218 тестов** (движок
-  8/131 + UI 5/87); история: 6/89 → 9/129 → 13/189 → 13/218. Последний прогон фиксирует lead в
+  (46), `biomechanics-open-anatomy.test.tsx` (10: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция) — остальные UI-тесты. Итого **13 файлов / 268 тестов** (движок
+  8/159 + UI 5/109); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268. Последний прогон фиксирует lead в
   `docs/biomechanics-execution-report.md`.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 13 файлов / 218 тестов (8 движок 131 + 5 UI 87), single-fork, 8 GB heap
-npm run verify:biomechanics    # Rust CLI tools/he-verify: 41 prod-файл, без Math.random/маркеров, каталог/GLB/манифест
+npm run test:biomechanics      # 13 файлов / 268 тестов (8 движок 159 + 5 UI 109), single-fork, 8 GB heap
+npm run verify:biomechanics    # Rust CLI tools/he-verify: 43 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
 npm run verify:apk-design      # при UI/APK-правках (Rust CLI)
 npm run sync-mediapipe-assets  # синхронизировать public/mediapipe (также в postinstall/build)
-npm run build                  # при UI/движке; exit 0 (проверено verifier 26.12: sync-скрипты OK, PWA 353 entries); прямой vite build тоже OK (ранее падал на sync:exercise-media, блокер снят)
+npm run build                  # при UI/движке; exit 0 после полировки P3 (✓ built in 3m 11s; sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой vite build тоже OK (ранее падал на sync:exercise-media, блокер снят)
 npx prettier --check <изменённые файлы>
 git diff --check
 ```

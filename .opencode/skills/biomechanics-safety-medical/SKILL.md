@@ -73,13 +73,20 @@ description: 'Медицинские границы модуля биомеха�
   «Анатомия» (`OPEN_ANATOMY_DISCLAIMER_RU`: «анатомическая справка; не диагноз»; чип «статичная поза» и
   fallback «3D-сцена отключена; … список мышц и карточка» — без подмены примитивами), вкладка «Позы»
   (`BiomechanicsPosesPanel`: «не судейская оценка и не медицинская диагностика»; при `valueDeg === null`
-  подсказка «Угол не рассчитан — проверьте кадр и видимость точек…» без ложных «согните/раскройте»),
+  подсказка «Угол не рассчитан — проверьте кадр и видимость точек…» без ложных «согните/раскройте»; 9 поз —
+  2 reference с ориентирами прототипа, у `double_biceps_back` пороги **явно помечены как перенесённые с
+  переднего ракурса**; 6 measure-поз — `verdict: 'neutral'`, `criteria: []`, подпись «Ориентиры не
+  калиброваны; только измерения, без оценки», headline «Измерения позы (без вердикта)», Δ>15° — только
+  эвристическое предупреждение, без выдуманных порогов; подсказки ракурса выбранной позы
+  (`viewHintRu`/`poseViewHintRu` — спереди/сзади/сбоку/произвольный); экспорт JSON/CSV локально
+  (в APK — `saveTextFileApk`, на web — `Blob` + отложенный `revokeObjectURL`) и содержит `sourceNoteRu`,
+  `disclaimerRu`, `disclaimerSubRu`),
   `Biomechanics3DView` HUD («выбран в 3D-сцене · модельная оценка»). **Остаётся проверить при UI-правках:**
   `BiomechanicsLabHub` и `Biomechanics3DView` (режим `exercise`) не имеют отдельного видимого текста
   дисклеймера — добавляй рядом с оценкой/вердиктом/Safe Zone/экспортом и фиксируй тестом. Вкладка «Позы» не
   является судейской оценкой, а «Анатомия» — медицинской рекомендацией; ориентации double biceps (локоть
   60–110°, плечо ≥140°) — из референсного прототипа, симметрия ≤15° — скрининговая эвристика приложения, не
-  норматив.
+  норматив; measure-позы намеренно без вердикта и без порогов.
 
 ## Red flags: когда остановить анализ и направить к врачу
 
@@ -145,7 +152,7 @@ description: 'Медицинские границы модуля биомеха�
 
 ```bash
 npm run type-check
-npm run test:biomechanics      # engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx
+npm run test:biomechanics      # 13 файлов / 268 тестов; engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (46)
 npm run verify:biomechanics
 npm run verify:apk-design      # при UI/APK-правках
 npx prettier --check <изменённые файлы>

@@ -60,20 +60,29 @@ GLB-ассетами **загружай оба навыка**: `biomechanics-mot
   одинаковый кадр. Нет `TODO/FIXME/NotImplementedError` и пустых `catch` в production-коде.
 - **R5:** только реальные `.glb`: риггированный `public/models/anatomy_athlete.glb` (2.44 МБ, 109
   sub-mesh, 35 костей, 107 `muscle_*`, 0 primitive) и HQ-анатомия `public/models/open-anatomy-{male,female}.glb`
-  (7.61/8.13 МБ, Meshopt+quantization, ~1.03 млн треуг., 128 мешей, 147 структур/41 группа мышц, статическая
-  поза, CC BY 4.0 — атрибуция `OPEN_ANATOMY_ATTRIBUTION.md`); никаких процедурных Sphere/Cylinder/Capsule/
+  (7.61/8.13 МБ, Meshopt+quantization, ~1.03 млн треуг., 128 (male) / 133 (female) мешей, 147 структур/41 группа мышц, статическая
+  поза, CC BY 4.0 — атрибуция `OPEN_ANATOMY_ATTRIBUTION.md`; GLB/каталог/атрибуция проверяются guard и 2 файловыми тестами); никаких процедурных Sphere/Cylinder/Capsule/
   Box-заглушек вместо анатомии. Если 3D-ассет не поддерживает новую степень свободы — честно пометь
   упрощение или расширь риг/модель с тестами.
 - **Существующие API:** переиспользуй `kinematics.ts` (кватернионы, Two-Bone IK, ROM clamp),
   `inverse-dynamics.ts`, `muscles.ts` (`MUSCLE_CATALOG`, `computeMuscleActivations`),
   `simulator.ts` (`simulateExercise`, `simulateExerciseCurve`), `full-body.ts` (`validateFullBodyMotionSpec`,
-  `simulateFullBodyMotion`, `simulateFullBodyCurve`, `FullBodyFrame`), `poses.ts` (позы бодибилдинга),
+  `simulateFullBodyMotion`, `simulateFullBodyCurve`, `FullBodyFrame`), `poses.ts` (позы бодибилдинга: 9 —
+  2 reference `double_biceps_front`/`double_biceps_back`, 6 measure `side_chest`/`triceps_side`/`lat_spread_front`/
+  `lat_spread_back`/`abs_thigh`/`most_muscular` без вердикта, `free`),
   `open-anatomy-map.ts`, `Biomechanics3DView`/`BiomechanicsLabHub`/`BiomechanicsMotionSim`/
   `BiomechanicsOpenAnatomy3D`/`BiomechanicsFullBody3D`/`BiomechanicsAnatomyPanel`/`BiomechanicsPosesPanel`.
   В `poses.ts` углы считаются в пиксельном/аспект-пространстве: `PoseFrameSize` (`{width,height}` или
   `{aspect}`) — 3-й опциональный аргумент `evaluateBodybuildingPose`/`angleDeg` (дефолт 1:1); панель
   передаёт реальные размеры кадра (`videoWidth/Height`, `naturalWidth/Height`), при `valueDeg === null`
-  подсказка «Угол не рассчитан — проверьте кадр и видимость точек…». В `open-anatomy-map.ts` —
+  подсказка «Угол не рассчитан — проверьте кадр и видимость точек…»; `PoseDefinition.viewHintRu` +
+  `poseViewHintRu(poseId)` дают честный ракурс выбранной позы (спереди/произвольный для
+  `double_biceps_front`/`lat_spread_front`/`abs_thigh`/`most_muscular`, сзади для `double_biceps_back`/
+  `lat_spread_back`, сбоку для `side_chest`/`triceps_side`, произвольный для `free`) — его используют
+  `emptyResult`/no_person tips, статусы панели, пустая сцена и «Как снять кадр»; экспорт результата позы
+  JSON/CSV — локально в `BiomechanicsPosesPanel` (в APK — `saveTextFileApk`, на web — `Blob` +
+  `URL.createObjectURL` + `<a download>`, отложенный `revokeObjectURL` через `setTimeout(..., 0)`).
+  В `open-anatomy-map.ts` —
   `comToOpenAnatomyPosition` (`{x:-z,y,z:x}` без зеркалирования, `z>0` справа → `x<0`), `shoulder: []`
   (не дельты), `ANATOMY_CATEGORY_LABELS_RU`/`anatomyCategoryRu` (12 категорий).
 - **Не трогай** чужие WIP-файлы; коммит/push — только по явной просьбе пользователя.
@@ -231,7 +240,7 @@ durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кад�
   `motion-tab-*`/`motion-panel-*`): `Сводка`, `Пучки (31)`, `Суставы (20)`, `Кривые`, `Методика`.
   Сцена `motion-stage`:
   - **по умолчанию HQ Open Anatomy 3D** (`motion-stage-hq`, `data-scene="webgl-hq"`): `BiomechanicsOpenAnatomy3D`
-    (`motion-anatomy-3d`/`open-anatomy-canvas`) — open-anatomy-3d (147 структур, 128 мешей, 41 группа мышц,
+    (`motion-anatomy-3d`/`open-anatomy-canvas`) — open-anatomy-3d (147 структур, 128 (male) / 133 (female) мешей, 41 группа мышц,
     ~1.03 млн треуг., Meshopt+quantization), статическая анатомическая поза; Heatmap по 41 группе из
     `FullBodyFrame` (`activationByAnatomyKey`), выбранная группа amber `#fbbf24`, flesh `#9b4a3f`, слои
     кожа/скелет/мышцы (органы/сосуды/нервы по умолчанию скрыты), пол M/F; 3 ракурса `3/4 | Сбоку | Спереди`
@@ -315,9 +324,11 @@ durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кад�
   детерминизм, PULL/≥0, ЦМ/контакты, ошибка на невалидной спеке, `simulateFullBodyCurve`, пример
   `straight-punch`), `full-body-rig.test.ts` (4: манифест 35/107, копии равны, `validateRigManifest`,
   `validateAnatomyGlb`/`validateGlbBufferLayout`, skin 35, bind-поза, все `muscle_<id>` в GLB, equipment) и
-  `poses.test.ts` (21: аспект `PoseFrameSize` 1280×778, подсказка при `valueDeg === null`, критерии,
-  симметрия, `free`/`no_person`).
-- UI-тесты (Vitest + jsdom, 5 файлов / 87): `biomechanics-motion-sim.test.tsx` (18: счётчики 35/107/8 и
+  `poses.test.ts` (49: 9 поз — `double_biceps_front` и `double_biceps_back` с пометкой переноса порогов с
+  переднего ракурса, 6 measure — `neutral`/`criteria: []`/Δ>15° только предупреждение, `free`, аспект
+  `PoseFrameSize` 1280×778, подсказка при `valueDeg === null`, подсказки ракурса `viewHintRu`/`poseViewHintRu`
+  для front/back/side/free/measure, `no_person`, детерминизм).
+- UI-тесты (Vitest + jsdom, 5 файлов / 109): `biomechanics-motion-sim.test.tsx` (18: счётчики 35/107/8 и
   2D-проекция; slider/клик фазы; Play/Pause/cleanup; reduced-motion; 5 табов и Arrow/Home/End; выбор пучка/
   сустава; значение и бар `tensionNorm` окрашены по `tensionNorm` (не `activationNorm`); график и combobox
   без нативного select; тумблеры/зум; порог тяги; 3 ракурса; сегменты/ореолы/брюшко/выноска; compact ≤719px;
@@ -328,33 +339,40 @@ durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кад�
   сброс `immersive` при `exercise → fullbody`, 2-фото скан с таймаутом 10 с/`AbortSignal`/очисткой objectURL),
   `biomechanics-video-studio.test.tsx` (24: + отмена при `active=false`, Split-Screen только на `scene3d`,
   `jumpToDefect` = PTS первого кадра + `timestampMs`, очистка live при раннем отказе, гонка burn-in),
-  `biomechanics-poses-panel.test.tsx` (26: + аспект реального кадра, подсказка при `valueDeg === null`,
-  гонка камеры `cameraStartingRef`/`cameraSessionRef`/`activeRef`), `biomechanics-open-anatomy.test.tsx` (8:
+  `biomechanics-poses-panel.test.tsx` (46: 9 кнопок `bp-pose-<id>`, measure-поза → `bp-measure-note` без
+  критериев и с коленями/ТБС, `double_biceps_back` с пометкой переноса, экспорт `bp-export-json`/`bp-export-csv`
+  с фиксированными именами `biomech-pose-result.json/.csv`, BOM/RFC-4180/кириллица/CRLF; **native (APK)** —
+  `saveTextFileApk` с тем же именем/MIME/кириллицей/BOM/CRLF, отказ/исключение → честный статус; **web** —
+  `Blob` + `<a download>` + отложенный `revokeObjectURL` через `setTimeout(..., 0)` (не синхронно), ошибка
+  `createObjectURL` → честный статус; подсказки ракурсов `no_person`/«Как снять кадр»/пустая сцена для
+  front/back/side/free/measure; аспект реального кадра, подсказка при `valueDeg === null`,
+  гонка камеры `cameraStartingRef`/`cameraSessionRef`/`activeRef`), `biomechanics-open-anatomy.test.tsx` (10:
   `comToOpenAnatomyPosition`, `shoulder: []`, русские категории, `chooseSex`/`key={sex}`, OrbitControls
-  `resetDir`/pan). Итого `test:biomechanics` — 13 файлов / 218 тестов (движок 8/131 + UI 5/87). Последний
-  прогон фиксирует lead в `docs/biomechanics-execution-report.md`.
+  `resetDir`/pan; 2 файловых теста — GLB 128/133/Meshopt/≤35 МБ, каталог 147/41/атрибуция CC BY 4.0).
+  Итого `test:biomechanics` — 13 файлов / 268 тестов (движок 8/159 + UI 5/109; история 6/89 → 9/129 →
+  13/189 → 13/218 → 13/243 → 13/268). Последний прогон фиксирует lead в `docs/biomechanics-execution-report.md`.
 - Команды:
 
 ```bash
 node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs src/data/biomechanics/motion-sim/<slug>.json
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # 13 файлов / 218 тестов (8 движок 131 + 5 UI 87)
-npm run verify:biomechanics        # Rust CLI tools/he-verify (41 prod-файл)
+npm run test:biomechanics          # 13 файлов / 268 тестов (8 движок 159 + 5 UI 109)
+npm run verify:biomechanics        # Rust CLI tools/he-verify (43 prod-файла + HQ-валидация GLB/каталога/атрибуции)
 npm run verify:apk-design          # при UI/APK-правках
-npm run build                      # при UI/движке; exit 0 (проверено verifier 26.12: sync-скрипты OK, PWA 353 entries); прямой vite build тоже OK
+npm run build                      # при UI/движке; exit 0 после полировки P3 (✓ built in 3m 11s; sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой vite build тоже OK
 npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
 Дополнительно при 3D/ассетах — `npm run build:biomechanics-assets` и проверка `GLTFLoader`+`MeshoptDecoder`
 (HQ Open Anatomy) / `GLTFLoader` (риг). Визуальный QA — 390×844 и 1440×900 (light/dark/amoled).
-`npm run build` → exit 0 (проверено verifier 26.12: sync-скрипты OK, PWA 353 entries); прямой
-`node --max-old-space-size=8192 ./node_modules/vite/bin/vite.js build` тоже OK. Ранее временно падал на
+`npm run build` → exit 0 после полировки P3 (`✓ built in 3m 11s`; sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB);
+прямой `node --max-old-space-size=8192 ./node_modules/vite/bin/vite.js build` тоже OK. Ранее временно падал на
 чужом `sync:exercise-media` (manifest v2 vs v1), блокер снят внешней сессией. `type-check:tests` — 3
 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1, `arm-top-tier-residuals-2026-12-26.test.tsx` 2),
 наши файлы 0; `type-check` (tsgo) — exit 0; `test:biomechanics` — `Test Files 13 passed (13)`,
-`Tests 218 passed (218)`; `verify:biomechanics` / `verify:apk-design` — OK; валидатор `straight-punch` —
-OK. Для крупных изменений — независимый reviewer/verifier.
+`Tests 268 passed (268)`; `verify:biomechanics` / `verify:apk-design` — OK (43 prod + HQ-валидация);
+валидатор `straight-punch` — OK. Для крупных изменений — независимый reviewer/verifier.
 
 ### 7. Отчёт
 
@@ -371,24 +389,29 @@ OK. Для крупных изменений — независимый reviewer
   полного тела — 35 суставов/8 регионов и 107 пучков (34 existing + 73 proposed) в
   `src/data/biomechanics/full-body-{joints,muscles}.json`; манифест — 35 костей / 107 пучков,
   `anatomy_athlete.glb` 2.44 МБ (109 sub-mesh, 35 костей, 107 `muscle_*`), `equipment_atlas.glb` 0.04 МБ;
-  HQ Open Anatomy 3D — `open-anatomy-male.glb` 7 614 076 Б, `open-anatomy-female.glb` 8 134 732 Б
-  (Meshopt+quantization, ~1.03 млн треуг., 128 мешей, 147 структур/41 группа мышц, статическая поза).
+  HQ Open Anatomy 3D — `open-anatomy-male.glb` 7 614 076 Б (128 мешей), `open-anatomy-female.glb` 8 134 732 Б (133 меша)
+  (Meshopt+quantization, ~1.03 млн треуг., 128 (male) / 133 (female) мешей, 147 структур/41 группа мышц, статическая поза; GLB/каталог/атрибуция проверяются guard и файловыми тестами).
 - `simulateExerciseCurve` отдаёт `frames[]`, `muscleSummaries`, пики моментов/активации;
   `simulateFullBodyCurve` — `frames[]` (по умолчанию 21, UI 101), `peakJointAngleDeg`,
   `peakMuscleTensionNorm`, `jointCount`/`muscleCount`; `straight-punch` в кадре: 35 суставов, 107 пучков,
   `engineSupport 7/13`.
-- Замки: 13 тест-файлов / 218 тестов (движок 8/131 + UI 5/87: lab-hub 11, motion-sim 18, video-studio 24,
-  poses-panel 26, open-anatomy 8; история 6/89 → 9/129 → 13/189 → 13/218); guard — Rust CLI `tools/he-verify`
-  (`npm run verify:biomechanics`, 41 prod-файл: 29 TS движка включая `poses.ts`/`index.ts` + 9
-  `Biomechanics*.tsx` + `thermal-native.ts` + 2 build-скрипта; `open-anatomy-map.ts` и
-  `BiomechanicsVideoOverlay.ts` в фильтр не входят, проверены вручную — запрещённых паттернов нет;
-  ≥107 пучков, ≥35 костей, ≥107 `muscle_*`, ≥35 суставов скина, 109 PBR с `normalTexture`, 3 текстуры,
-  0 primitive).
+- Замки: 13 тест-файлов / 268 тестов (движок 8/159 + UI 5/109: lab-hub 11, motion-sim 18, video-studio 24,
+  poses-panel 46, open-anatomy 10; poses 49, история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268); guard — Rust CLI `tools/he-verify`
+  (`npm run verify:biomechanics`, 43 prod-файла: 29 TS движка включая `poses.ts`/`index.ts` + 9
+  `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `src/data/biomechanics/open-anatomy-map.ts` +
+  `thermal-native.ts` + 2 build-скрипта; HQ-валидация: `open-anatomy-male/female.glb` ≤35 МБ, glTF 2.0,
+  `buf.len() ≥ 20` + JSON-чанк `0x4E4F534A`, `meshes ≥120` — 128/133, Meshopt/quantization; каталог ≥147/`muscles` ≥41/уникальные ключи;
+  атрибуция CC BY 4.0/BodyParts3D/MakeHuman; ≥107 пучков, ≥35 костей, ≥107 `muscle_*`, ≥35 суставов скина,
+  109 PBR с `normalTexture`, 3 текстуры, 0 primitive).
 - Ограничения: полное тело — кинематико-нормированный слой (не полная физика ОД для 28 новых суставов/73
   proposed); HQ Open Anatomy статична (Heatmap/выбор, без анимации по фазам; анимация фаз — только в
   опциональной «Кинематике» на синтетическом риге), маппинг Heatmap групповой 41 vs 107; ~1.03M треуг. —
   FPS/RAM на физическом GPU/Android не измерялись; `Biomechanics3DView` упражнения — legacy
-  `SimulationFrame`; вкладка «Позы» — скрининговая оценка (не судейская/не медицинская), `free` без вердикта.
+  `SimulationFrame`; вкладка «Позы» — 9 поз: 2 reference с ориентирами прототипа (у `double_biceps_back`
+  пороги перенесены с переднего ракурса; не судейская оценка), 6 measure без вердикта/без порогов, `free`;
+  подсказки ракурса выбранной позы (`viewHintRu`/`poseViewHintRu`); экспорт результата JSON/CSV локально
+  (`biomech-pose-result.json/.csv`): в APK — `saveTextFileApk`, на web — `Blob` + `<a download>` + отложенный
+  `revokeObjectURL` через `setTimeout(..., 0)`, честные статусы ошибок.
 - Подробности: `references/spec-schema.md`, `references/engine-and-ui-contract.md`,
   `references/full-body-joints.json`, `references/full-body-muscles.json`,
   `examples/straight-punch.spec.json`; 3D-контракт — `body-map/references/3d-anatomy-rig.md`.
