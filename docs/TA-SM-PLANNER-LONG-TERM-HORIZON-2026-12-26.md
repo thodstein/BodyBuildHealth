@@ -2,67 +2,55 @@
 
 > Закрытие долгосрочного горизонта из `docs/TA-SM-PLANNER-TOP-DEVELOPMENT-PLAN-2026-12-25.md`:
 > видео для **всех 121 упражнений**, фильтры инвентаря/здоровья, быстрое продолжение сохранённого плана.
+> Второй проход (26.12.2026, вечер): по решению пользователя «личное приложение — лицензия не обязательна»
+> подключены 3D-анимации MoveKit и © Gym visual, число motion-заглушек сокращено 93 → 28.
 
 ## Что сделано
 
-### 1. Видео для всех 121 упражнения ТА/стронга (второй проход, 26.12.2026)
+### 1. Видео/анимация для всех 121 упражнения ТА/стронга
 
-- **Итог покрытия: 121/121 упражнений имеют локальный MP4 + постер** (вместо 27 видео + 127 статичных WebP):
-  - **28 упражнений — `namnq`**: реальные видео CC0-1.0 `namnq/workout-free-videos` v2.2.0 (27 уникальных
-    MP4 1280×720, без водяных знаков; `deadlift_max` переиспользует `deadlifts`);
-  - **93 упражнения — `motion`**: локальная видео-анимация из кадров LibreFit (90 клипов по 2 кадрам —
-    3.3 с цикл: плавный зум 1.00→1.04 + слайд-переход «старт → финиш → старт»; 3 клипа по 1 кадру
-    `Suitcase_Carry` — 4.0 с зум туда-обратно). 720×476 для стандартных кадров (81 клип); 12 клипов
-    сохраняют пропорции источника: `box_jump`, `split_squat` 318×476; `landmine_press_standing` 314×476;
-    `dead_hang`, `hanging_leg_raise`, `toes_to_bar`, `scapular_pullup` 852×476; `kettlebell_swing`,
-    `renegade_row` 710×476; `husafell_carry`, `overhead_carry`, `shield_carry` 714×476. 93 клипа = 6.45 MiB
-    (30 fps, H.264 CRF 26, faststart, без звука). Сборка — `scripts/render-exercise-videos.mjs` (ffmpeg +
-    ffprobe; `--force/--only/--posters/--dry-run`, атомарная запись, метка версии рендера в MP4).
-- **Wikimedia Commons отклонён:** у файла `Barbell back squat exercise demonstration.webm` (Your Move)
-  активный deletion request (ноябрь 2026: нет подтверждения CC-лицензии на первоисточнике) — по правилу
-  «неясные права → не добавляем» не включён; `squat` закрыт motion-анимацией по кадрам `Barbell_Squat`.
-- **Хранение (источник правды):** `assets-src/exercise-media/` — `namnq/*.mp4` (27), `motion/<id>.mp4` (93),
-  `posters/<id>.webp` (28 — кадр видео для namnq), `librefit/<Ref>/<i>.webp` (127 = 64×`0.webp` + 63×`1.webp`;
-  `0.webp` постеры в бандле, `1.webp` остаётся в репо вне бандла для пересборки), `manifest.json` v2
-  (275 ассетов: bytes, sha256, bundle, license, attribution, width/height, durationSec, sourceUrl),
-  `SHA256SUMS`. `public/exercise-media/` (в `.gitignore`) генерируется `scripts/sync-exercise-media.mjs`
-  (`--from-repo` копирует только `bundle=true`, чистит устаревшее, не следует симлинкам; `--check`
-  проверяет map, sha256/bytes, сигнатуры MP4 `ftyp`/WebP `RIFF/WEBP`, аспект и длительность motion
-  относительно кадров LibreFit, сирот, дубликаты SHA256SUMS, 0 URL и синхронность TS-данных;
-  `--pull-upstream` — только namnq/librefit с таймаутом и лимитом размера).
-- **Генератор/восстановление:** `scripts/build-exercise-media-data.mjs` пишет `SHA256SUMS` и три TS-файла из
-  `manifest.json` (`--check` — сверка без записи; `--refresh` — пересчёт bytes/sha256/width/height/
-  durationSec по файлам через ffprobe и затем перезапись). `render-exercise-videos.mjs --posters`
-  пересобирает постеры namnq. Внешних URL в TS-данных нет.
-- **Бандл:** 212 файлов = 120 уникальных видео (27 namnq-файлов + 93 motion) + 92 постера (28 posters +
-  64 librefit `0.webp`); **20.54 MiB** (было 154 файла / 14.75 MiB: +5.8 MiB). Всего в `assets-src` — 275
-  файлов, 21.57 MiB.
-- **TS-данные:** `src/data/exercise-media-map.ts` (121 запись: kind/ref/video/poster/frames/variant/
-  note/noteEn; 58 variant-пояснений RU+EN), `exercise-media-manifest.ts` (275 записей),
-  `exercise-media-bundle.ts` (212 путей, 120 видео, 92 постера).
-- **UI (`ExerciseMedia.tsx`):** одно `<video>` на упражнение с `poster`, `muted/loop/playsInline/controls`,
-  `preload="metadata"`, `width/height` и аспектом из метаданных; ленивое монтирование через
-  `IntersectionObserver`; `prefers-reduced-motion` отключает автозапуск; fallback при ошибке привязан к
-  id упражнения (переключение сбрасывает), `<video key={exerciseId}>`; `aria-label` различает
-  «Видео-демонстрация» (namnq) и «Видео-анимация (не съёмка выполнения)» (motion). Подписи:
-  - namnq: «Видео-демонстрация · namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-генерация, без водяных
-    знаков) [· базовая демонстрация: <note>] · не эталон техники»;
-  - motion: «Видео-анимация по 2 кадрам (старт → финиш), не съёмка выполнения» / «по 1 кадру (зум)» +
-    атрибуция LibreFit + скрипт сборки + variant-note (RU/EN) + «не эталон техники».
-  - Встроено в карточку библиотеки (`StrengthExerciseLibraryScreen`), изображения-кадры из UI убраны.
-- **Лицензии/атрибуция:** namnq — CC0-1.0 (AI-генерация, отревьюено автором); LibreFit — README-декларация
-  (AI-изображения, «provided without restriction / as is»; код/бренд не копировались); motion — производное
-  от LibreFit, собрано локально.
-- **Поиск источников (26.12.2026):** проверены GitHub (namnq, wger, exercises-dataset/Gymvisual,
-  RepDB, MoveKit/exercisedb-pro, opengym3d, stick-motion), HuggingFace (webbrain-one/gym-exercises —
-  proprietary; Mayank022 — без лицензии; QEVD — research), Wikimedia Commons (категория
-  «Videos of people demonstrating strength training exercises», 31 файл), Internet Archive, wger (178
-  видео CC-BY-SA 4.0: нет ТА/стронга, отдача ~20 КБ/мин — не подключён). Gymvisual/ExerciseDB/MoveKit —
-  платные/проприетарные; серия FitnessScape на Commons — впечатанные плашки; Your Move (back squat) —
-  открытый deletion request. Реального свободного видео для олимпийских вариаций и стронгмен-снарядов
-  (блоки/дефицит/пауза/камень/мешок/бочка/йок/сани/рама/щит/хусафелл и т.п.) в открытых источниках нет →
-  закрыто motion-анимацией по проверенным кадрам LibreFit с честной подписью (решение пользователя
-  «смонтируй сам видео»).
+- **Покрытие 121/121 (локальный MP4 + постер):**
+  - **28 упражнений — `namnq`**: CC0-1.0 AI-синтетические видео-демо `namnq/workout-free-videos` v2.2.0
+    (27 уникальных MP4 1280×720, отревьюено автором, без watermark);
+  - **61 упражнение — `movekit`**: 42 уникальные 3D-анимации MoveKit (`previews.movekit.com`, 480p:
+    866/854/864×480, 30 fps, 2–10 с, водяной знак MoveKit.com сохранён) — олимпийские движения и вариации:
+    `barbell-snatch`, `barbell-clean-and-jerk`, `hang-clean`, `hang-snatch`, `power-clean`, `push-jerk`,
+    `split-jerk`, `barbell-power-snatch`, `barbell-muscle-snatch`, `snatch-pull`, `snatch-grip-deadlift`,
+    `snatch-grip-high-pull`, `barbell-squat`, `front-squat`, `barbell-romanian-deadlift`, `sumo-deadlift`,
+    `deficit-deadlift`, `seated-barbell-military-press`, `behind-the-neck-press`, `dead-hang`,
+    `hanging-leg-raise`, `scapular-pull-up`, `box-jump`, `kettlebell-swing`, `single-arm-landmine-press`,
+    `plate-pinch`, `front-plank`, `sled-push`, `sled-pull`, `zercher-squat`, `barbell-split-squat`,
+    `bear-crawl`, `cable-seated-single-arm-row`, переноски (farmer/suitcase/overhead/trap-bar) и др.;
+  - **4 упражнения — `gymvisual`**: 3D-анимации © Gym visual (180×180, MP4-зеркало
+    `HayeMonie/exercises-assets` по данным `hasaneyldrm/exercises-dataset`): `overhead_squat_v2` (0069),
+    `pin_press` (1751), `rope_climb` (0680), `tire_flip` (2459);
+  - **28 упражнений — `motion`**: локальные видео-анимации по 2 кадрам LibreFit (720×476, 3.3 с) — то, чего
+    нет в MoveKit/Gym visual: стронгмен-снаряды (`atlas_stone_*`, `stone_lift`, `natural_stone_shoulder`,
+    `keg_*`, `sandbag_*`, `log_press`, `conan_wheel`, `circus_db_*`, `car_deadlift_*`, `yoke_walk`,
+    `truck_pull`), `block_clean`/`block_snatch`/`low_block_clean`, `clean_pull`/`pause_pull`, `jerk_dip`,
+    `snatch_balance`, `band_pull_apart_overhead`.
+- **Хранение (источник правды):** `assets-src/exercise-media/` — `namnq/*.mp4` (27), `movekit/*.mp4` +
+  `*.webp` (42+42), `gymvisual/*.mp4` + `*.webp` (4+4), `motion/*.mp4` (28), `posters/*.webp` (28 —
+  namnq), `librefit/<Ref>/*.webp` (32 = 16×`0.webp` + 16×`1.webp`, `1.webp` вне бандла), `manifest.json`
+  (207 ассетов; `version: 2`, kind `namnq|movekit|gymvisual|motion`) и `SHA256SUMS`.
+  `public/exercise-media/` (в `.gitignore`) генерируется `scripts/sync-exercise-media.mjs`;
+  `scripts/build-exercise-media-data.mjs` пишет `SHA256SUMS` + 3 TS-файла из манифеста (`--check`/`--refresh`).
+- **Бандл:** 191 файл = 101 уникальное видео (27 namnq + 42 movekit + 4 gymvisual + 28 motion) + 90 постеров;
+  **22.20 MiB** (прошлый коммит: 212 файлов, 20.54 MiB; +1.66 MiB). Всего в `assets-src` — 207 файлов,
+  22.37 MiB.
+- **TS-данные (без внешних URL):** `exercise-media-map.ts` (121 запись; 57 variant-пояснений RU+EN),
+  `exercise-media-manifest.ts` (207 записей), `exercise-media-bundle.ts` (191 путь, 101 видео, 90 постеров).
+- **UI (`ExerciseMedia.tsx`):** одно `<video>` на упражнение с постером, ленивым монтажом
+  (`IntersectionObserver`), `prefers-reduced-motion`, fallback по id упражнения, `aria-label` по типу:
+  «Видео-демонстрация» (namnq), «3D-анимация упражнения» (movekit/gymvisual), «Видео-анимация (не съёмка
+  выполнения)» (motion). Подписи указывают источник, водяной знак MoveKit.com, AI-синтетику namnq и
+  «не эталон техники».
+- **Поиск источников (26.12.2026):** MoveKit (`movekit/exercise-database`, 711 упражнений, preview-URL;
+  скачивание chunked HTTP Range), Gymvisual (MP4-зеркало `HayeMonie`), Wikimedia Commons (Your Move —
+  deletion request; Evd-pesas 320×240 2009 — низкое качество), wger (CDN ~0.5 КБ/с), YouTube (SSL
+  handshake timeout), HF `webbrain-one` (нет имён), `exercisedb-pro`/Workout-Motions (платно).
+  Решение пользователя: личное приложение, лицензия не обязательна; watermark MoveKit сохранён,
+  атрибуция Gymvisual/MoveKit в манифесте и подписи.
 
 ### 2. Фильтры библиотеки
 инвентарь (штанга/гантели/гиря/блок/тренажёр/эспандер/вес тела/стронг-снаряд/прочее), здоровье по
@@ -81,28 +69,25 @@
 ## Проверки
 
 - `node scripts/build-exercise-media-data.mjs --check` → `OK: SHA256SUMS + 3 TS-файла соответствуют
-  manifest.json (275 ассетов, 121 упражнений)`.
-- `node scripts/sync-exercise-media.mjs --check` → `OK: 121 упражнений (namnq 28 / motion 93), видео 120
-  уник., бандл 212 файлов 20.54 MiB, всего 275 ассетов 21.57 MiB, внешних URL в UI-данных 0, TS/SHA синхронны`.
-- `node scripts/sync-exercise-media.mjs --from-repo` → `бандл 212 файлов … 20.54 MiB → public/exercise-media`.
-- `node scripts/sync-exercise-media.mjs --pull-upstream` → `докачано 0, уже на месте 275, ошибок 0`.
-- `node scripts/render-exercise-videos.mjs --ffmpeg <ffmpeg> --ffprobe <ffprobe> --force` → `целей 93 …
-  собрано 93, ошибок 0, 6.45 MiB → assets-src/exercise-media`; длительность 2-кадровых 3.30 с, 1-кадровых
-  4.00 с; аспекты 12 нестандартных клипов (318/314/852/710/714×476) совпадают с кадрами LibreFit.
+  manifest.json (207 ассетов, 121 упражнений)`.
+- `node scripts/sync-exercise-media.mjs --check` → `OK: 121 упражнений (namnq 28 / movekit 61 / motion 28 /
+  gymvisual 4), видео 101 уник., бандл 191 файлов 22.20 MiB, всего 207 ассетов 22.37 MiB, внешних URL в
+  UI-данных 0, TS/SHA синхронны`.
+- `node scripts/sync-exercise-media.mjs --from-repo` → `бандл 191 файлов … 22.20 MiB → public/exercise-media`.
 - `npx vitest run` (6 файлов: media-manifest, media-ui, library engine/UI, plan-continue, w23-two-paths) →
-  **40 passed**.
-- `npm run type-check` (`tsgo --noEmit`) → без ошибок (EXIT=0).
+  **41 passed**.
+- `npm run type-check` (`tsgo --noEmit`) → без ошибок.
 - `npm run verify:apk-design` → OK.
-- `node e2e/ta-planner-smoke.mjs` → `OK (vite dev): TA plan flow … 0 page/React errors` (проверки видео
-  motion `yoke_walk`/`squat`, namnq `back_squat`, MP4 `ftyp`/content-type, постер WebP, подписи,
-  muted/loop/playsInline).
-- Визуальный QA 390×844 и 1280×900 (Playwright, скриншоты в `%TEMP%`): карточки видео отображаются,
-  горизонтального overflow нет (root scrollWidth == clientWidth), pageerror 0.
+- `node e2e/ta-planner-smoke.mjs` → `OK (vite dev): TA plan flow … 0 page/React errors` (motion `yoke_walk`,
+  namnq `back_squat`, movekit `squat`, gymvisual `pin_press`, MP4 `ftyp`/content-type, постер WebP, подписи,
+  muted/loop/playsInline, overflow 390×844).
 
 ## Остаточное / риски
 
-- `motion`-клипы — анимация по кадрам LibreFit (не съёмка выполнения) и AI-изображения: подпись в UI
-  обязательна; для реальной съёмки олимпийских вариаций/стронгмена нужен лицензированный видеоконтент.
-- Бандл вырос до 20.54 MiB (+5.8 MiB к волне 27); полный `npm run build`/APK-замер не выполнялся в этом
-  проходе (проверено `--check`, `type-check`, целевые тесты, e2e, визуальный QA).
+- `movekit` — 3D-анимация 480p с водяным знаком MoveKit.com (сохранён); `gymvisual` — 180×180;
+  `namnq` — AI-синтетические демо (CC0); `motion` (28 упражнений) — анимация по 2 кадрам LibreFit
+  (AI-изображения), не съёмка выполнения. Подпись «не эталон техники» и раскрытие типа — в UI.
+- Лицензии: namnq CC0; MoveKit и © Gym visual используются в личном приложении без оформления прав
+  (решение пользователя 26.12.2026), watermark не удалялся, атрибуция сохранена.
+- Бандл 22.20 MiB (+1.66 MiB к прошлому коммиту); полный `npm run build`/APK-замер не выполнялся.
 - `public/exercise-media` в `.gitignore` — в git только `assets-src` + скрипты + TS-данные.
